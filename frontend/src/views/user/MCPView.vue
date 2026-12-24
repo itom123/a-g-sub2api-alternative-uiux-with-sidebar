@@ -1,31 +1,37 @@
 <template>
   <AppLayout>
     <div class="ag-set">
-      <!-- The page's one figure: the address an assistant connects to -->
-      <section class="ag-star" aria-labelledby="mcp-connection-title" :aria-busy="connectionLoading">
-        <h2 id="mcp-connection-title" class="account-caption">{{ t('mcp.endpoint') }}</h2>
-        <p v-if="connectionError" role="alert" class="mcp-address-error">{{ connectionError }}</p>
-        <code id="mcp-endpoint" class="mcp-address" aria-labelledby="mcp-connection-title"><template v-if="connectionLoading">{{ t('mcp.connectionLoading') }}</template><AddressText v-else-if="endpoint" :value="endpoint" /></code>
-        <!-- Without an address there is nothing to copy: the main act is to ask for it again -->
-        <button v-if="connectionError" data-testid="retry-connection" class="btn btn-primary" data-span="quarter" type="button" :disabled="connectionLoading" @click="loadConnection">{{ t('mcp.retry') }}</button>
-        <button v-else data-testid="copy-endpoint" class="btn btn-primary" data-span="quarter" type="button" :disabled="!endpoint || connectionLoading" @click="copyToClipboard(endpoint)">{{ t('mcp.copyEndpoint') }}</button>
-      </section>
+      <!-- One picture: the address an assistant connects to, and the three steps that use it. -->
+      <div>
+        <div class="ag-sections">
+          <section class="ag-star" aria-labelledby="mcp-connection-title" :aria-busy="connectionLoading">
+            <h2 id="mcp-connection-title" class="account-caption">{{ t('mcp.endpoint') }}</h2>
+            <p v-if="connectionError" role="alert" class="mcp-address-error">{{ connectionError }}</p>
+            <!-- The address on its way: a pale line in its place. -->
+            <code id="mcp-endpoint" class="mcp-address" aria-labelledby="mcp-connection-title"><template v-if="connectionLoading"><span class="sr-only">{{ t('mcp.connectionLoading') }}</span><span class="ag-waiting mcp-waiting" aria-hidden="true"></span></template><AddressText v-else-if="endpoint" :value="endpoint" /></code>
+            <!-- Without an address there is nothing to copy: the main act is to ask for it again -->
+            <button v-if="connectionError" data-testid="retry-connection" class="btn btn-primary" data-span="quarter" type="button" :disabled="connectionLoading" @click="loadConnection">{{ t('mcp.retry') }}</button>
+            <button v-else data-testid="copy-endpoint" class="btn btn-primary" data-span="quarter" type="button" :disabled="!endpoint || connectionLoading" @click="copyToClipboard(endpoint)">{{ t('mcp.copyEndpoint') }}</button>
+          </section>
 
-      <ol class="ag-rooms mcp-steps" style="--ag-rooms: 3" data-stack>
-        <li v-for="step in 3" :key="step" class="ag-room"><strong aria-hidden="true">{{ step }}</strong><span>{{ t(`mcp.connectStep${step}`) }}</span></li>
-      </ol>
+          <ol class="ag-rooms mcp-steps" style="--ag-rooms: 3" data-stack>
+            <li v-for="step in 3" :key="step" class="ag-room"><strong aria-hidden="true">{{ step }}</strong><span>{{ t(`mcp.connectStep${step}`) }}</span></li>
+          </ol>
+        </div>
+      </div>
 
-      <SetSection :title="t('mcp.grantsTitle')" :level="2" bare>
-        <template #left>
-          <button type="button" class="btn btn-secondary" :aria-expanded="showCapabilities" aria-controls="mcp-capabilities" @click="showCapabilities = !showCapabilities">{{ t('mcp.capabilitiesTitle') }}</button>
-        </template>
-        <template #right>
-          <RefreshButton :loading="loading" :disabled="loading || revoking" data-testid="refresh-grants" @refresh="loadGrants" />
-        </template>
-        <div class="ag-sections" :aria-busy="loading">
-          <p v-if="showCapabilities" id="mcp-capabilities" class="mcp-note">{{ t('mcp.capabilities') }}</p>
-          <p v-if="loadError" role="alert" class="ag-room-state mcp-failure">{{ loadError }}</p>
-          <DataTable v-else :columns="columns" :data="grants" :loading="loading" row-key="id">
+      <section class="ag-part" aria-labelledby="mcp-grants-title">
+        <TitleCard :title="t('mcp.grantsTitle')" title-id="mcp-grants-title" :level="2">
+          <template #left>
+            <button type="button" class="btn btn-secondary" :aria-expanded="showCapabilities" aria-controls="mcp-capabilities" @click="showCapabilities = !showCapabilities">{{ t('mcp.capabilitiesTitle') }}</button>
+          </template>
+          <template #right>
+            <RefreshButton :loading="loading" :disabled="loading || revoking" data-testid="refresh-grants" @refresh="loadGrants" />
+          </template>
+        </TitleCard>
+        <p v-if="showCapabilities" id="mcp-capabilities" class="mcp-note">{{ t('mcp.capabilities') }}</p>
+        <div ref="grantsFrame" class="mcp-grants" :class="{ 'ag-frameless': stacked }" :aria-busy="loading">
+          <DataTable :cards="compactCards" :columns="columns" :data="grants" :loading="loading" row-key="id" :error="loadError || undefined" selectable :selected-keys="bulk.ids" :selection-label="(grant: MCPGrant) => t('common.selectRow', { name: grant.client_name })" @update:selected-keys="bulk.setIds" @retry="loadGrants">
             <template #cell-client_name="{ row }">
               <div class="ag-cell-lines" :data-grant-id="row.id">
                 <span class="mcp-name" :title="row.client_name">{{ row.client_name }}</span>
@@ -49,8 +55,9 @@
             </template>
             <template #empty><EmptyState :title="t('mcp.empty')" /></template>
           </DataTable>
+          <BulkBand :list="bulk" :acts="bulkActs" />
         </div>
-      </SetSection>
+      </section>
     </div>
 
     <BaseDialog :show="!!revokeTarget" :title="t('mcp.revokeTitle')" width="narrow" :close-on-escape="!revoking" :show-close-button="!revoking" @close="closeRevoke">
@@ -68,6 +75,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { mcpAPI, type MCPGrant } from '@/api/mcp'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -75,11 +83,14 @@ import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
 import RowActions from '@/components/common/RowActions.vue'
-import SetSection from '@/components/common/SetSection.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
 import AddressText from '@/components/keys/AddressText.vue'
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
+import { useBulkList } from '@/composables/useBulkList'
 import { useClipboard } from '@/composables/useClipboard'
+import { useCompactCards } from '@/composables/useCompactCards'
 import { useAppStore } from '@/stores/app'
 import { formatDate } from '@/utils/format'
 
@@ -96,12 +107,17 @@ const revokeTarget = ref<MCPGrant | null>(null)
 const revoking = ref(false)
 const revokeError = ref('')
 const showCapabilities = ref(false)
+// Without the room for eight columns the table is cards (DataTable), and a card brings its own frame.
+const grantsFrame = ref<HTMLElement | null>(null)
+const desktop = useMediaQuery('(min-width: 1024px)')
+const compactCards = useCompactCards(grantsFrame)
+const stacked = computed(() => !desktop.value || compactCards.value)
 const columns = computed<Column[]>(() => [
   { key: 'client_name', label: t('mcp.application'), mobileRole: 'title' },
   { key: 'scope', label: t('mcp.scope'), mobileRole: 'pair' },
   { key: 'read_only', label: t('mcp.permissions'), mobileRole: 'pair' },
   { key: 'status', label: t('common.status'), mobileRole: 'corner' },
-  { key: 'created_at', label: t('mcp.granted') },
+  { key: 'created_at', label: t('mcp.granted'), mobileRole: 'pair' },
   { key: 'expires_at', label: t('mcp.expires'), mobileRole: 'pair' },
   { key: 'last_used_at', label: t('mcp.lastUsed'), mobileRole: 'pair' },
   { key: 'actions', label: t('common.actions') }
@@ -154,6 +170,25 @@ async function loadGrants(): Promise<void> {
   }
 }
 
+const bulk = useBulkList<MCPGrant, string>({
+  rows: grants,
+  getId: (grant) => grant.id,
+  getName: (grant) => grant.client_name,
+  reload: () => loadGrants(),
+  dropMissing: true,
+  describeError: (error) => errorMessage(error, t('mcp.revokeFailed'))
+})
+const bulkActs = computed<BulkActItem[]>(() => {
+  const open = bulk.rows.filter((grant) => !grant.revoked_at)
+  return [{
+    key: 'revoke',
+    label: t('mcp.revoke'),
+    danger: true,
+    count: open.length,
+    onSelect: () => void bulk.act({ verb: t('mcp.revoke'), title: t('mcp.revokeTitle'), message: t('bulk.mcp.revoke'), rows: open, danger: true }, (grant) => mcpAPI.revokeGrant(grant.id))
+  }]
+})
+
 function closeRevoke(): void {
   if (revoking.value) return
   revokeTarget.value = null
@@ -186,18 +221,28 @@ onBeforeUnmount(() => { unmounted = true })
 </script>
 
 <style scoped>
-:root body .mcp-address:not(#ag) { padding: 0; background: transparent !important; font-size: var(--ag-type-heading); font-weight: 700; line-height: 32px; overflow-wrap: anywhere; font-variant-ligatures: none; user-select: all; }
+:root body .mcp-address:not(#ag) { padding: 0; background: transparent !important; font-size: var(--ag-type-heading); font-weight: 600; line-height: var(--ag-lead-heading); overflow-wrap: anywhere; font-variant-ligatures: none; user-select: all; }
 :root body .mcp-address:empty { display: none; }
+.mcp-waiting { display: block; width: calc(2 * var(--ag-space-13)); max-width: 100%; margin-block: calc((var(--ag-lead-heading) - var(--ag-space-03)) / 2); }
 :root body .mcp-address-error:not(#ag), :root body .mcp-failure:not(#ag) { margin: 0; color: var(--ag-crit-ink) !important; }
-:root body .ag-star > .btn:not(#ag) { height: var(--ag-band); }
+.mcp-address-error { display: grid; align-content: center; min-height: var(--ag-lead-heading); text-wrap: balance; }
 .mcp-steps { margin: 0; padding: 0; list-style: none; }
-.mcp-steps > li { gap: 8px; justify-content: flex-start; text-wrap: balance; }
-.mcp-steps strong { font-size: var(--ag-type-heading); line-height: 32px; font-variant-numeric: tabular-nums; }
-:root body .mcp-note:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
-:root body .mcp-client:not(#ag):not(#ag) { max-width: 100%; overflow: hidden; font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; font-variant-ligatures: none; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-steps > li { gap: var(--ag-space-03); justify-content: flex-start; text-wrap: balance; }
+.mcp-steps strong { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; }
+:root body .mcp-note:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-06); text-align: center; text-wrap: balance; }
+:root body .mcp-client:not(#ag):not(#ag) { max-width: 100%; overflow: hidden; font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); font-variant-ligatures: none; text-overflow: ellipsis; white-space: nowrap; }
 .mcp-name { font-weight: 600; }
+/* A word or a day keeps its own width on one line; the application's name and number have the rest. */
+:root body .mcp-grants :deep(.table-wrapper tr > [data-column='client_name']):not(#ag):not(#ag) { width: auto; }
+:root body .mcp-grants :deep(.table-wrapper tr > [data-column]:not([data-column='client_name'], [data-column='actions'])):not(#ag):not(#ag) { width: 108px; padding-inline: var(--ag-space-03) !important; }
+:root body .mcp-grants :deep(.table-wrapper tr > [data-column='actions']):not(#ag):not(#ag) { width: var(--ag-space-12); }
 @media (min-width: 1024px) { .mcp-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-@media (max-width: 767px) { :root body .mcp-address:not(#ag) { font-size: var(--ag-type-title); line-height: 24px; } }
+@media (max-width: 767px) {
+  :root body .mcp-address:not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
+  .mcp-waiting { margin-block: calc((var(--ag-lead-title) - var(--ag-space-03)) / 2); }
+  .mcp-address-error { min-height: var(--ag-lead-title); }
+}
 /* Chinese lines break after a mark, never inside a word. */
-:root:lang(zh) body .mcp-steps > li:not(#ag), :root:lang(zh) body .mcp-note:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+:root:lang(zh) body .mcp-steps > li:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+@media (min-width: 768px) { :root:lang(zh) body .mcp-note:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 </style>

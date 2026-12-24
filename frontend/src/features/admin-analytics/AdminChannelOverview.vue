@@ -15,37 +15,58 @@
         </div>
       </div>
     </header>
-    <div class="ag-tool-room channel-overview-controls">
-      <Select v-if="platformOptions.length > 2 || platform" v-model="platform" :options="platformOptions" :aria-label="localT('platform')" data-testid="monitor-platform" />
-      <Select v-if="groupOptions.length > 2 || group" v-model="group" :options="groupOptions" :aria-label="localT('group')" data-testid="monitor-group" />
-      <button v-if="platform || group" type="button" class="btn btn-secondary" @click="clearFilters">{{ localT('clear') }}</button>
-      <button type="button" class="btn btn-secondary" @click="settingsOpen = true">{{ localT('settings') }}</button>
+    <div class="ag-controls">
+      <!-- Before the first answer the two filters stand and wait: the button beside them keeps its place. -->
+      <div class="ag-tool-room channel-overview-controls">
+        <Select v-if="platformOptions.length > 2 || platform || firstReading" v-model="platform" :options="platformOptions" :disabled="firstReading" :aria-label="localT('platform')" data-testid="monitor-platform" />
+        <Select v-if="groupOptions.length > 2 || group || firstReading" v-model="group" :options="groupOptions" :disabled="firstReading" :aria-label="localT('group')" data-testid="monitor-group" />
+        <button v-if="platform || group" type="button" class="btn btn-secondary" @click="clearFilters">{{ localT('clear') }}</button>
+        <button type="button" class="btn btn-secondary" @click="settingsOpen = true">{{ localT('settings') }}</button>
+      </div>
     </div>
 
     <p v-if="!systemModeV2" class="channel-overview-notice" role="status">{{ localT('modeOff') }} <RouterLink to="/admin/settings">{{ globalT('nav.settings') }}</RouterLink></p>
     <p v-if="visibleSnapshot && !visibleSnapshot.config.enabled" class="channel-overview-notice" role="status">{{ localT('disabled') }}</p>
-    <div v-if="error && visibleSnapshot" class="ag-title-card" role="alert">
-      <div class="ag-title-side" />
-      <p class="channel-overview-notice"><StatusMark state="bad" />{{ localT('retained') }}</p>
-      <div class="ag-title-side"><button type="button" class="btn btn-secondary" @click="refresh">{{ localT('retry') }}</button></div>
-    </div>
-    <EmptyState v-else-if="error && !loading" role="alert" :title="localT('loadFailed')"><template #action><button type="button" class="btn btn-secondary" @click="refresh">{{ localT('retry') }}</button></template></EmptyState>
+    <p v-if="error && visibleSnapshot" class="channel-overview-notice" role="alert"><StatusMark state="warn" /><span>{{ localT('retained') }}</span><button type="button" @click="refresh">{{ localT('retry') }}</button></p>
+    <EmptyState v-else-if="error && !loading" role="alert" :title="localT('loadFailed')" retry @retry="refresh" />
     <!-- What limits the figures stands over them, not at the end of the page. -->
     <p v-if="visibleSnapshot && (old || !visibleSnapshot.coverage.coverage_complete)" class="channel-overview-notice" role="status" data-testid="monitor-limits"><StatusMark state="warn" /><span v-if="old">{{ localT('outdated') }}</span><span v-if="!visibleSnapshot.coverage.coverage_complete">{{ localT('partial') }}</span></p>
-    <div v-if="loading && !visibleSnapshot" class="ag-room-state channel-overview-wait" role="status"><LoadingSpinner /></div>
+    <!-- On its way: the page's own shape in pale lines (the score and its four readings, the plot, the two lists), so
+         nothing jumps when the figures arrive. -->
+    <template v-if="loading && !visibleSnapshot">
+      <div class="ag-rooms" style="--ag-rooms: 1" role="status">
+        <span class="sr-only">{{ globalT('common.loading') }}</span>
+        <div class="ag-star account-star channel-overview-star" aria-hidden="true">
+          <div class="channel-overview-wait" data-line="score" style="--ag-wait: var(--ag-size-2xl)"><span class="ag-waiting" /></div>
+          <div class="channel-overview-wait" data-line="meter" data-span="half" style="--ag-wait: 100%"><span class="ag-waiting" /></div>
+          <div class="channel-overview-wait" data-line="state" style="--ag-wait: calc(var(--ag-size-2xl) * 3)"><span class="ag-waiting" /></div>
+        </div>
+        <div class="ag-rooms ag-figures" data-pair style="--ag-rooms: 4" aria-hidden="true"><div v-for="room in 4" :key="room" class="channel-overview-wait" data-line="reading"><span class="ag-waiting" /></div></div>
+      </div>
+      <MonitorTrendChart :trend="[]" :coverage="null" loading />
+      <div class="ag-rooms" data-stack aria-hidden="true">
+        <div v-for="half in 2" :key="half" class="channel-overview-wait-list">
+          <span class="ag-waiting" style="--ag-wait: 24%" />
+          <span v-for="row in 5" :key="row" class="ag-waiting" />
+        </div>
+      </div>
+    </template>
 
     <template v-if="visibleSnapshot">
-      <section class="ag-star account-star channel-overview-star" :aria-label="localT('health')">
-        <div class="account-hero-amount"><p class="account-hero-figure" data-testid="monitor-health" :style="{ '--ag-digits': 4 }">{{ score ?? '—' }}</p></div>
-        <div v-if="score != null" data-span="half"><OpsMeter :value="score" :tone="healthTone" :label="localT('health')" :value-text="`${score} / 100 · ${localT(health)}`" :scale="[{ at: 0, label: '0' }, { at: 100, label: '100' }]" /></div>
-        <p class="channel-overview-state" :data-state="health"><StatusMark :state="marks[health]" /><strong>{{ localT(health) }}</strong><span>{{ localT('sample', { count: number(visibleSnapshot.metrics.request_count), minimum: visibleSnapshot.health.minimum_sample }) }}</span></p>
-      </section>
-      <dl class="ag-rooms ag-figures" data-pair style="--ag-rooms: 4" :aria-label="localT('overview')">
-        <div><dt>{{ localT('requests') }}</dt><dd>{{ number(visibleSnapshot.metrics.request_count) }}</dd><dd class="ag-figure-note">{{ localT('perMinute', { count: number(visibleSnapshot.metrics.rpm) }) }}</dd></div>
-        <div :title="said.requests"><dt>{{ localT('success') }}</dt><dd data-testid="monitor-success">{{ observed ? formatMonitorPercent(1 - visibleSnapshot.metrics.error_rate) : '—' }}</dd><dd class="ag-figure-note">{{ localT('counted', { count: number(visibleSnapshot.metrics.error_requests) }) }}</dd></div>
-        <div :title="said.ttft"><dt>{{ localT('ttft') }}</dt><dd>{{ ms(visibleSnapshot.metrics.ttft.p50_ms) }}</dd><dd class="ag-figure-note">{{ localT('p95', { value: ms(visibleSnapshot.metrics.ttft.p95_ms) }) }}</dd></div>
-        <div><dt>{{ localT('cache') }}</dt><dd>{{ visibleSnapshot.metrics.cache_rate_denominator > 0 ? formatMonitorPercent(visibleSnapshot.metrics.cache_rate) : '—' }}</dd><dd class="ag-figure-note">{{ localT('cacheHint') }}</dd></div>
-      </dl>
+      <!-- The score and the four readings it is read with are one picture, in one frame. -->
+      <div class="ag-rooms" style="--ag-rooms: 1">
+        <section class="ag-star account-star channel-overview-star" :aria-label="localT('health')">
+          <div class="account-hero-amount"><p class="account-hero-figure" data-testid="monitor-health" :style="{ '--ag-digits': 4 }">{{ score ?? '—' }}</p></div>
+          <div v-if="score != null" data-span="half"><OpsMeter :value="score" :tone="healthTone" :label="localT('health')" :value-text="`${score} / 100 · ${localT(health)}`" :scale="[{ at: 0, label: '0' }, { at: 100, label: '100' }]" /></div>
+          <p class="channel-overview-state" :data-state="health"><StatusMark :state="marks[health]" /><strong>{{ localT(health) }}</strong><span>{{ localT('sample', { count: number(visibleSnapshot.metrics.request_count), minimum: visibleSnapshot.health.minimum_sample }) }}</span></p>
+        </section>
+        <dl class="ag-rooms ag-figures" data-pair style="--ag-rooms: 4" :aria-label="localT('overview')">
+          <div><dt>{{ localT('requests') }}</dt><dd>{{ number(visibleSnapshot.metrics.request_count) }}</dd><dd class="ag-figure-note">{{ localT('perMinute', { count: number(visibleSnapshot.metrics.rpm) }) }}</dd></div>
+          <div :title="said.requests"><dt>{{ localT('success') }}</dt><dd data-testid="monitor-success">{{ observed ? formatMonitorPercent(1 - visibleSnapshot.metrics.error_rate) : '—' }}</dd><dd class="ag-figure-note">{{ localT('counted', { count: number(visibleSnapshot.metrics.error_requests) }) }}</dd></div>
+          <div :title="said.ttft"><dt>{{ localT('ttft') }}</dt><dd>{{ ms(visibleSnapshot.metrics.ttft.p50_ms) }}</dd><dd class="ag-figure-note">{{ localT('p95', { value: ms(visibleSnapshot.metrics.ttft.p95_ms) }) }}</dd></div>
+          <div><dt>{{ localT('cache') }}</dt><dd>{{ visibleSnapshot.metrics.cache_rate_denominator > 0 ? formatMonitorPercent(visibleSnapshot.metrics.cache_rate) : '—' }}</dd><dd class="ag-figure-note">{{ localT('cacheHint') }}</dd></div>
+        </dl>
+      </div>
       <MonitorTrendChart :trend="visibleSnapshot.trend" :coverage="visibleSnapshot.coverage" />
       <!-- Where it stands: groups beside errors, two lists of one pitch. -->
       <div class="ag-rooms" data-stack>
@@ -58,7 +79,7 @@
                 <td>{{ number(row.metrics.request_count) }}</td>
                 <td>{{ row.metrics.request_count ? formatMonitorPercent(row.metrics.error_rate) : '—' }}</td>
                 <td>{{ ms(row.metrics.ttft.p50_ms) }}</td>
-                <td><span class="channel-overview-state" :data-state="row.health.overall"><StatusMark :state="marks[row.health.overall]" />{{ localT(row.health.overall) }}</span></td>
+                <td><span class="channel-overview-state" :data-state="stateOf(row)"><StatusMark :state="marks[stateOf(row)]" />{{ localT(stateOf(row)) }}</span></td>
               </tr>
             </tbody>
           </table>
@@ -80,17 +101,17 @@
           <div v-else class="ag-room-state"><EmptyState shape="rows" compact :title="localT('noErrors')" /></div>
         </SetSection>
       </div>
-      <footer class="ag-title-card">
-        <div class="ag-title-side"><button type="button" class="btn btn-secondary" :aria-expanded="explained" :aria-controls="`${uid}-how`" @click="explained = !explained">{{ localT('how') }}</button></div>
-        <div class="channel-overview-through" data-testid="monitor-freshness"><span>{{ localT('freshness', { time: time(visibleSnapshot.coverage.data_through) }) }}</span><span>{{ localT('lag', { seconds: number(visibleSnapshot.coverage.aggregation_lag_seconds) }) }}</span></div>
-        <div class="ag-title-side" />
+      <!-- How far the figures reach, then how they are scored; what that opens stands under its button. -->
+      <footer class="ag-part">
+        <p class="ag-frameless channel-overview-through" data-testid="monitor-freshness"><span>{{ localT('freshness', { time: time(visibleSnapshot.coverage.data_through) }) }}</span><span>{{ localT('lag', { seconds: number(visibleSnapshot.coverage.aggregation_lag_seconds) }) }}</span></p>
+        <div class="ag-floor"><button type="button" class="btn btn-secondary" :aria-expanded="explained" :aria-controls="`${uid}-how`" @click="explained = !explained">{{ localT('how') }}</button></div>
+        <div v-show="explained" :id="`${uid}-how`" class="channel-overview-how">
+          <!-- What the figures above have as a hint is written out here: a finger cannot ask for a hint. -->
+          <p class="channel-overview-parts"><span>{{ localT('requests') }} {{ number(visibleSnapshot.metrics.request_count) }}</span><span v-for="part in said.requests.split(' · ')" :key="part">{{ part }}</span></p>
+          <p class="channel-overview-parts"><span>{{ localT('ttft') }} {{ ms(visibleSnapshot.metrics.ttft.p50_ms) }}</span><span v-for="part in said.ttft.split(' · ')" :key="part">{{ part }}</span></p>
+          <p>{{ localT('healthHint') }}</p><p>{{ localT('successHint') }}</p><p>{{ localT('channelsHint') }}</p>
+        </div>
       </footer>
-      <div v-show="explained" :id="`${uid}-how`" class="channel-overview-how">
-        <!-- What the figures above have as a hint is written out here: a finger cannot ask for a hint. -->
-        <p>{{ localT('requests') }} {{ number(visibleSnapshot.metrics.request_count) }} · {{ said.requests }}</p>
-        <p>{{ localT('ttft') }} {{ ms(visibleSnapshot.metrics.ttft.p50_ms) }} · {{ said.ttft }}</p>
-        <p>{{ localT('healthHint') }}</p><p>{{ localT('successHint') }}</p><p>{{ localT('channelsHint') }}</p>
-      </div>
     </template>
     <BaseDialog :show="settingsOpen" :title="localT('settings')" width="extra-wide" @close="closeSettings"><MonitorSettingsPanel v-if="settingsOpen" /></BaseDialog>
   </div>
@@ -108,7 +129,6 @@ import OpsMeter, { type MeterTone } from '@/views/admin/ops/components/OpsMeter.
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Select from '@/components/common/Select.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import StatusMark from '@/components/user/monitor/StatusMark.vue'
@@ -142,6 +162,7 @@ const filterKey = computed(() => JSON.stringify(filter))
 const visibleSnapshot = computed(() => dataKey.value === filterKey.value ? snapshot.value : null)
 const availableGroups = computed(() => dimensions.value.groups.filter(item => !platform.value || item.platform === platform.value))
 const systemModeV2 = computed(() => isChannelMonitorV2Mode())
+const firstReading = computed(() => loading.value && !snapshot.value)
 const observed = computed(() => (visibleSnapshot.value?.metrics.request_count || 0) > 0)
 /** The figures end too long ago to speak for the present. Without a time there was never any data, and nothing has grown old. */
 const old = computed(() => {
@@ -160,6 +181,8 @@ function time(value: string) { const date = new Date(value); return Number.isNaN
 const marks = { healthy: 'ok', warning: 'warn', critical: 'bad', unknown: 'none', stale: 'warn' } as const
 /** Old figures are called old, not healthy. */
 const health = computed<HealthState | 'stale'>(() => !observed.value || !visibleSnapshot.value ? 'unknown' : old.value ? 'stale' : visibleSnapshot.value.health.overall)
+/** The same for each group: where nothing was observed there is nothing to grow old. */
+const stateOf = (row: MonitorMatrixRow): HealthState | 'stale' => old.value && row.health.overall !== 'unknown' ? 'stale' : row.health.overall
 /** Beside a short list of errors a long one of groups shows its head and whatever needs a look; the rest waits behind its count. */
 const shortRows = computed(() => {
   const limit = Math.max(8, errors.value.length)
@@ -225,45 +248,68 @@ onUnmounted(() => { controller?.abort(); clearInterval(timer); document.removeEv
 </script>
 
 <style scoped>
-.channel-overview-wait { min-height: 448px; }
-:root body .channel-overview-half .ag-floor > .btn:not(#ag) { gap: 8px; }
-:root body .channel-overview-notice:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; min-height: var(--ag-band); margin: 0; padding: 8px 24px; font-size: var(--ag-type-body); line-height: 24px; text-align: center; }
-.channel-overview-notice > a { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
-:root body .channel-overview-state:not(#ag) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: 20px; white-space: nowrap; }
-:root body .channel-overview-star > .channel-overview-state:not(#ag) { flex-wrap: wrap; gap: 0 12px; font-size: var(--ag-type-body); line-height: 24px; }
+/* Each pale line stands in the height of what it stands for. */
+.channel-overview-wait { display: flex; align-items: center; justify-content: center; }
+.channel-overview-wait:not([data-span]) { width: 100%; }
+.channel-overview-wait[data-line='score'] { min-height: var(--ag-lead-display); }
+.channel-overview-wait[data-line='meter'] { min-height: var(--ag-size-sm); }
+.channel-overview-wait[data-line='state'] { min-height: var(--ag-lead-body); }
+:root body .ag-figures > .channel-overview-wait[data-line='reading']:not(#ag) { display: flex; min-height: calc(2 * var(--ag-pad-room) + 2 * var(--ag-lead-caption) + 2 * var(--ag-space-02) + var(--ag-lead-heading)); }
+.channel-overview-wait-list { display: grid; grid-auto-rows: var(--ag-row-list-tall); grid-template-rows: calc(2 * var(--ag-band)); align-items: center; }
+.channel-overview-wait-list > .ag-waiting:not(:first-child) { width: auto; margin-inline: var(--ag-pad-room); }
+@media (max-width: 767px) {
+  :root body .ag-figures > .channel-overview-wait[data-line='reading']:not(#ag) { min-height: calc(2 * var(--ag-pad-room) + 2 * var(--ag-lead-caption) + 2 * var(--ag-space-02) + var(--ag-lead-title)); }
+  .channel-overview-wait-list { grid-auto-rows: var(--ag-space-11); }
+}
+/* The settings alone are no bar: as wide as the free button at the foot, on the axis. */
+:root body .channel-overview-controls:has(> :only-child):not(#ag) { grid-auto-columns: calc((100% - 2 * var(--ag-pad-room) - 3 * var(--ag-gap-group)) / 4); justify-content: center; }
+:root body .channel-overview-half .ag-floor > .btn:not(#ag) { gap: var(--ag-space-03); }
+:root body .channel-overview-notice:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--ag-space-04); min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-space-06); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; }
+:root body .channel-overview-notice > :is(a, button):not(#ag) { min-height: var(--ag-size-xs); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 767px) {
+  /* A sentence of two lines keeps its mark at its first word. */
+  :root body .channel-overview-notice.channel-overview-notice:not(#ag) { display: block; }
+  .channel-overview-notice > .status-mark { margin-inline-end: var(--ag-gap-icon); }
+  :root body .channel-overview-notice > :is(a, button):not(#ag) { min-height: var(--ag-control); margin-inline-start: var(--ag-gap-icon); }
+}
+:root body .channel-overview-state:not(#ag) { display: inline-flex; align-items: center; justify-content: center; gap: var(--ag-space-03); margin: 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); white-space: nowrap; }
+:root body .channel-overview-star > .channel-overview-state:not(#ag) { flex-wrap: wrap; gap: 0 var(--ag-space-04); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 :root body .channel-overview-star > .channel-overview-state > span:last-child:not(#ag) { font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .channel-overview-state:is([data-state='warning'], [data-state='stale']) > :is(strong, :not(span:last-child)):not(#ag), :root body td > .channel-overview-state[data-state='warning']:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .channel-overview-state:is([data-state='warning'], [data-state='stale']) > :is(strong, :not(span:last-child)):not(#ag), :root body td > .channel-overview-state:is([data-state='warning'], [data-state='stale']):not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .channel-overview-state[data-state='critical'] > :is(strong, :not(span:last-child)):not(#ag), :root body td > .channel-overview-state[data-state='critical']:not(#ag) { color: var(--ag-crit-ink) !important; }
 
 /* Two halves on one pitch: a head that names the figures once, then rows of 64. */
 .channel-overview-half { container: channel-half / inline-size; }
-:root body .channel-overview-table :is(tbody th, tbody td):not(#ag):not(#ag) { height: 64px; }
-:root body .channel-overview-table :is(th, td):not(#ag):not(#ag) { padding-inline: 4px; }
-:root body .channel-overview-table tr > :first-child:not(#ag):not(#ag) { width: 32%; padding-inline-start: 24px; }
-:root body .channel-overview-table tr > :last-child:not(#ag):not(#ag) { width: 24%; padding-inline-end: 24px; }
+:root body .channel-overview-table :is(tbody th, tbody td):not(#ag):not(#ag) { height: var(--ag-row-list-tall); }
+:root body .channel-overview-table :is(th, td):not(#ag):not(#ag) { padding-inline: var(--ag-space-02); }
+/* Three lines fill the 64px of a row without more air over and under them. */
+:root body .channel-overview-table tbody > tr > .ag-ranks-name:not(#ag):not(#ag) { padding-block: 0; }
+:root body .channel-overview-table tr > :first-child:not(#ag):not(#ag) { width: 34%; padding-inline-start: var(--ag-space-06); }
+:root body .channel-overview-table tr > :last-child:not(#ag):not(#ag) { width: 22%; padding-inline-end: var(--ag-space-06); }
 :root body .channel-overview-table tr > :nth-child(3):not(:last-child):not(#ag):not(#ag) { width: 14%; }
 :root body .channel-overview-table tr > :nth-child(4):not(:last-child):not(#ag):not(#ag) { width: 17%; }
 :root body .channel-overview-table .ag-ranks-name:not(#ag):not(#ag) { color: var(--ag-ink) !important; }
-.channel-overview-table .ag-ranks-name > strong { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.channel-overview-table .ag-ranks-name > small { display: block; font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+/* A long name takes a second line inside the row's 64px. */
+.channel-overview-table .ag-ranks-name > strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; text-overflow: ellipsis; overflow-wrap: anywhere; }
+.channel-overview-table .ag-ranks-name > small { display: block; font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
 :root body .channel-overview-table[data-share] tr > :last-child:not(#ag):not(#ag) { width: 16%; }
-:root body .channel-overview-table[data-share] tbody td:last-child:not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 700; }
-:root body .channel-overview-meter:not(#ag) { box-sizing: border-box; height: 12px; border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; }
+:root body .channel-overview-table[data-share] tbody td:last-child:not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; }
+:root body .channel-overview-meter:not(#ag) { box-sizing: border-box; height: var(--ag-space-04); border: var(--ag-line) solid var(--ag-rule) !important; background: var(--ag-paper) !important; }
 :root body .channel-overview-meter > span:not(#ag) { display: block; height: 100%; background: var(--ag-zone) !important; }
 /* A narrow half: name and state on the walls, the three figures under their head. */
 @container channel-half (max-width: 30rem) {
   :root body .channel-overview-table:not(#ag), :root body .channel-overview-table > :is(thead, tbody):not(#ag) { display: block; }
-  :root body .channel-overview-table tr:not(#ag):not(#ag) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-content: center; align-items: center; row-gap: 4px; height: auto; min-height: 80px; padding-block: 12px; padding-inline: 24px; }
+  :root body .channel-overview-table tr:not(#ag):not(#ag) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-content: center; align-items: center; row-gap: var(--ag-space-02); height: auto; min-height: var(--ag-space-11); padding-block: var(--ag-space-04); padding-inline: var(--ag-space-06); }
   :root body .channel-overview-table thead > tr:not(#ag):not(#ag) { min-height: var(--ag-band); padding-block: 0; }
   :root body .channel-overview-table tr > :is(th, td):not(#ag):not(#ag):not(#ag) { width: auto; height: auto; padding: 0; }
   :root body .channel-overview-table tr > :is(:nth-child(2), :nth-child(3), :nth-child(4)):not(#ag):not(#ag) { grid-column: span 4; }
   :root body .channel-overview-table tr > :nth-child(2):not(#ag):not(#ag) { text-align: left; }
   :root body .channel-overview-table tr > :nth-child(4):not(#ag):not(#ag) { text-align: right; }
   :root body .channel-overview-table:not([data-share]) thead > tr > :is(:first-child, :last-child):not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  :root body .channel-overview-table tbody > tr > :first-child:not(#ag):not(#ag) { display: flex; grid-row: 1; grid-column: 1 / 8; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+  :root body .channel-overview-table tbody > tr > :first-child:not(#ag):not(#ag) { display: flex; grid-row: 1; grid-column: 1 / 8; flex-wrap: wrap; align-items: baseline; gap: 0 var(--ag-space-04); }
   :root body .channel-overview-table tbody > tr > :last-child:not(#ag):not(#ag) { grid-row: 1; grid-column: 8 / -1; }
   /* There is no hint to ask for here: a long name is written out, what it belongs to goes under it. */
-  :root body .channel-overview-table .ag-ranks-name > strong:not(#ag) { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  :root body .channel-overview-table .ag-ranks-name > strong:not(#ag) { display: block; flex: 0 1 auto; min-width: 0; }
   .channel-overview-table .ag-ranks-name > small { flex: none; }
   :root body .channel-overview-table[data-share] tr > :nth-child(2):not(#ag):not(#ag) { grid-column: 1 / -1; }
   :root body .channel-overview-table[data-share] thead > tr > :nth-child(2):not(#ag):not(#ag) { display: none; }
@@ -272,17 +318,21 @@ onUnmounted(() => { controller?.abort(); clearInterval(timer); document.removeEv
   :root body .channel-overview-table[data-share] tbody > tr > :last-child:not(#ag):not(#ag) { grid-column: 11 / -1; }
 }
 
-.channel-overview-through { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 24px; padding: 4px 16px; font-size: var(--ag-type-caption); line-height: 20px; font-variant-numeric: tabular-nums; }
-.channel-overview-through > span { text-align: center; text-wrap: balance; }
-.channel-overview-how { display: grid; justify-items: center; gap: 8px; padding: 24px; text-align: center; }
-:root body .channel-overview-how > p:not(#ag) { max-width: 72ch; margin: 0; font-size: var(--ag-type-caption); line-height: 20px; text-wrap: balance; }
-:root:lang(zh) body .channel-overview-how > p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+:root body .channel-overview-through:not(#ag) { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--ag-space-06); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; font-variant-numeric: tabular-nums; }
+.channel-overview-how { display: grid; justify-items: center; gap: var(--ag-space-03); padding: var(--ag-space-06); text-align: center; }
+:root body .channel-overview-how > p:not(#ag) { max-width: var(--ag-measure); margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; }
+/* A figure and its word stay on one line; the dot ends the line it closes. */
+.channel-overview-parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1ch; }
+.channel-overview-parts > span:not(:last-child)::after { content: ' ·'; }
+/* Chinese breaks between clauses where the line holds one; on a phone it breaks by its own rules, never before a stop. */
+@media (min-width: 768px) { :root:lang(zh) body .channel-overview-how > p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 /* Two filters with their words need a line each on the narrowest screens. */
 @media (max-width: 359px) { :root body .channel-overview-controls:not(#ag):not(#ag):not(#ag) { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) {
-  :root body .channel-overview-table tr:not(#ag):not(#ag) { padding-inline: 16px; }
+  :root body .channel-overview-table tr:not(#ag):not(#ag) { padding-inline: var(--ag-space-05); }
   :root body .channel-overview-controls:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root body .channel-overview-controls > :last-child:nth-child(odd):not(#ag):not(#ag) { grid-column: 1 / -1 !important; }
-  .channel-overview-through { grid-row: 1; grid-column: 1 / -1; min-height: var(--ag-band); }
 }
+/* On a phone a sentence is reading type (owner, 10 December 2026). */
+@media (max-width: 639px) { :root body .channel-overview-how > p:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
 </style>

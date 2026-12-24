@@ -1,7 +1,7 @@
 <template>
-  <!-- Which models: one room says how many and opens the list in place; closed, the chosen ones stand in thirds. Then what fills or empties the
-       list, and a room for a name the list does not have. -->
-  <div class="ag-sections model-picker" @keydown.esc="closeOnEscape">
+  <!-- Which models: one field says how many and opens the list in place; closed, the chosen ones stand in thirds under it. Then a field for a
+       name the list does not have, and last, on the axis, what fills or empties the list. -->
+  <div class="model-picker" @keydown.esc="closeOnEscape">
     <div class="ag-tool-room">
       <button
         type="button"
@@ -16,7 +16,7 @@
       </button>
     </div>
 
-    <div v-if="showDropdown" :id="listId" class="ag-sections">
+    <div v-if="showDropdown" :id="listId" class="model-menu">
       <div class="ag-tool-room">
         <input
           v-model="searchQuery"
@@ -71,7 +71,21 @@
       </li>
     </ul>
 
-    <div class="ag-floor">
+    <div class="ag-tool-room model-custom">
+      <input
+        v-model="customModel"
+        type="text"
+        class="input"
+        :aria-label="t('admin.accounts.customModelName')"
+        :placeholder="t('admin.accounts.enterCustomModelName')"
+        @keydown.enter.prevent="handleEnter"
+        @compositionstart="isComposing = true"
+        @compositionend="isComposing = false"
+      />
+      <button type="button" class="btn btn-secondary" @click="addCustom"><Icon name="plus" size="sm" aria-hidden="true" />{{ t('admin.accounts.addModel') }}</button>
+    </div>
+
+    <div class="ag-floor model-acts">
       <button type="button" class="btn btn-secondary" @click="fillRelated">{{ t('admin.accounts.fillRelatedModels') }}</button>
       <button
         v-if="canSyncUpstream && showSyncButton"
@@ -84,21 +98,6 @@
         {{ isSyncingUpstream ? t('admin.accounts.syncUpstreamModelsLoading') : t('admin.accounts.syncUpstreamModels') }}
       </button>
       <button type="button" class="btn btn-secondary" :disabled="modelValue.length === 0" @click="clearAll">{{ t('admin.accounts.clearAllModels') }}</button>
-    </div>
-
-    <div class="ag-tool-room model-custom">
-      <span aria-hidden="true" />
-      <input
-        v-model="customModel"
-        type="text"
-        class="input"
-        :aria-label="t('admin.accounts.customModelName')"
-        :placeholder="t('admin.accounts.enterCustomModelName')"
-        @keydown.enter.prevent="handleEnter"
-        @compositionstart="isComposing = true"
-        @compositionend="isComposing = false"
-      />
-      <button type="button" class="btn btn-secondary" @click="addCustom">{{ t('admin.accounts.addModel') }}</button>
     </div>
   </div>
 </template>
@@ -371,24 +370,24 @@ const clearAll = () => {
 </script>
 
 <style scoped>
-/* On its own it is framed; as a part of a section it shares the section's walls. */
-.model-picker { border: 1px solid var(--ag-rule); }
-:is(.ag-sections, .ag-form-bare) > .model-picker { border: 0; }
+.model-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-group); min-width: 0; }
+/* As a room of a section's stack it keeps the room's air; as a field of a form it is only its parts. */
+:is(.ag-sections, .ag-form-bare) > .model-picker { padding: var(--ag-space-05) var(--ag-pad-room); }
+.model-menu { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-set); }
+:root body .model-acts:not(#ag) { padding: 0; }
 /* Six rows of 40px and the five lines between them. */
-.model-list { max-height: 245px; overflow-y: auto; }
-.model-chosen { margin: 0; padding: 0; list-style: none; }
-.model-cell { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: stretch; min-height: var(--ag-control); font-size: var(--ag-type-caption); line-height: 16px; }
-.model-name { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 0 4px 16px; text-align: left; overflow-wrap: anywhere; }
-.model-name > :last-child { min-width: 0; }
+.model-list { max-height: 247px; overflow-y: auto; border: 1px solid var(--ag-wall) !important; }
+.model-chosen { margin: 0; padding: 0; border: 1px solid var(--ag-wall) !important; list-style: none; }
+.model-cell { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: stretch; min-height: var(--ag-control); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+.model-name { display: flex; align-items: center; gap: var(--ag-space-03); min-width: 0; padding: var(--ag-space-02) 0 var(--ag-space-02) var(--ag-space-05); text-align: left; overflow-wrap: anywhere; }
+.model-name > :last-child { min-width: 0; text-wrap: balance; }
 .model-tool { display: flex; align-items: center; justify-content: center; }
 .model-more { grid-column: 1 / -1; font-weight: 600; }
-.model-cell button:is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
-.model-none { margin: 0; padding: 12px; text-align: center; font-size: var(--ag-type-caption); line-height: 16px; }
-/* The button stands on the quarter line of the title cards. */
-:root body .model-custom.ag-tool-room:not(#ag) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
-/* A phone has no room for the empty quarter: the name of the model takes it. */
-@media (max-width: 767px) {
-  :root body .model-custom.ag-tool-room:not(#ag) { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
-  .model-custom > :first-child:empty { display: none; }
-}
+.model-cell button:hover { background: var(--ag-hover); }
+.model-cell button:focus-visible { outline-offset: -4px; }
+.model-none { margin: 0; padding: var(--ag-space-04); text-align: center; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* A model's name is long: on a phone each one has the whole line. */
+@media (max-width: 767px) { :root body .model-picker .ag-rooms[data-full] > .model-cell:not(#ag):not(#ag) { grid-column: span 12; } }
+/* From wall to wall like the field over it: the name, and in the last quarter the button that takes it in. */
+:root body .model-custom.ag-tool-room:not(#ag) { grid-template-columns: minmax(0, 1fr) calc(25% - var(--ag-gap-set) / 2); }
 </style>

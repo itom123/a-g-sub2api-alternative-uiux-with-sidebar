@@ -254,6 +254,7 @@ export default {
         invitation: '邀请码',
         // 管理员在用户管理页面调整余额/并发时产生的记录
         admin_balance: '余额（管理员）',
+        affiliate_balance: '余额（返利）',
         admin_concurrency: '并发数（管理员）'
       },
       // 用于选择器和筛选器的直接键
@@ -438,6 +439,9 @@ export default {
       unread: '未读',
       searchUsers: '邮箱、用户名',
       failedToLoad: '公告加载失败',
+      created: '公告创建成功',
+      updated: '公告更新成功',
+      deleted: '公告删除成功',
       failedToCreate: '创建公告失败',
       failedToUpdate: '更新公告失败',
       failedToDelete: '删除公告失败',
@@ -513,7 +517,7 @@ export default {
         title: '模型、用户与速度',
         basis: { requested: '按请求模型', upstream: '按上游模型', mapping: '请求 → 上游' },
         updated: '更新于 {time}',
-        failed: '模型与速度数据加载失败，页面其他内容不受影响。',
+        failed: '模型与速度数据加载失败',
         activity: '请求趋势',
         activityLabel: '最忙模型每个时间段的完成请求数',
         perBucket: { hour: '完成请求 / 小时', day: '完成请求 / 天' },
@@ -579,6 +583,7 @@ export default {
       cacheCreation1hTokens: '缓存创建',
       cacheReadTokens: '缓存读取 Token',
       failedToLoad: '加载使用记录失败',
+      figuresFailed: '部分数据加载失败',
       billingType: '计费类型',
       allBillingTypes: '全部计费类型',
       billingTypeBalance: '钱包余额',
@@ -604,9 +609,9 @@ export default {
         columns: {
           user: '用户',
           requests: '请求数',
-          inputTokens: '输入 Token',
-          outputTokens: '输出 Token',
-          cacheTokens: '缓存 Token',
+          inputTokens: '输入',
+          outputTokens: '输出',
+          cacheTokens: '缓存',
           totalTokens: '总 Token',
           cost: '费用'
         }

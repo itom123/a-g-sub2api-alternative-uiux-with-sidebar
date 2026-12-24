@@ -54,7 +54,7 @@ const isVisible = computed(() => isLoading.value)
   left: 0;
   width: 33%;
   background: var(--ag-ink, currentColor);
-  animation: navigation-progress-run 1.1s ease-in-out infinite;
+  animation: navigation-progress-run 1.4s ease-in-out infinite; /* Carbon, indeterminate progress bar */
 }
 
 @keyframes navigation-progress-run {
@@ -67,11 +67,11 @@ const isVisible = computed(() => isLoading.value)
 }
 
 .progress-fade-enter-active {
-  transition: opacity 0.15s ease-out;
+  transition: opacity var(--ag-moderate-01) var(--ag-ease);
 }
 
 .progress-fade-leave-active {
-  transition: opacity 0.2s ease-out;
+  transition: opacity var(--ag-moderate-01) var(--ag-ease);
 }
 
 .progress-fade-enter-from,

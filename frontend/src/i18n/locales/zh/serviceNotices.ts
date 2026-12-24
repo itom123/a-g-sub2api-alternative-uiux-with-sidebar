@@ -14,7 +14,7 @@ export default {
   },
   policyTitle: '额度池与余额兜底', manageOverflow: '余额兜底设置', walletTitle: '近期钱包扣款',
   walletCharge: '用量记录显示：{date} 有一笔 {amount} 从钱包扣除（{group}）。',
-  walletEvidenceNote: '此记录确认过去 24 小时内发生过钱包扣款，但未记录原因为订阅兜底还是仅使用钱包的请求。',
+  walletEvidenceNote: '此记录确认过去 24\u00a0小时内发生过钱包扣款，但未记录原因为订阅兜底\u200b还是仅使用钱包的请求。',
   groupFallback: '分组 #{id}', viewUsage: '查看用量与资金来源', plans: '查看订阅方案',
   unavailable: '部分额度或资金来源信息暂未刷新成功，请刷新后再核实当前情况。'
 }

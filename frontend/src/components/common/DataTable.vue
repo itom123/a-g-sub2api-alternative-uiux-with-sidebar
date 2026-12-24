@@ -1,10 +1,19 @@
 <template>
-  <div v-if="!isDesktopViewport" class="data-card-list space-y-3">
+  <div v-if="!isDesktopViewport" class="data-card-list" :aria-busy="loading || undefined">
+    <!-- Records on their way keep their frames: the name, the pairs and the floor each card will have. -->
     <template v-if="loading">
-      <div v-for="i in 5" :key="i" class="rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
-        <div class="grid gap-3">
-          <div v-for="n in 3" :key="n" class="ag-waiting" :style="{ '--ag-wait': `${[56, 88, 72][n - 1]}%` }"></div>
+      <div v-for="i in waitingCount" :key="i" class="data-card data-card-waiting rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900" aria-hidden="true">
+        <div class="ag-waiting" :style="{ '--ag-wait': `${[56, 72, 48][i % 3]}%` }"></div>
+        <div v-if="waitingPairs" class="data-card-waiting-pairs">
+          <div v-for="n in waitingPairs" :key="n" class="ag-waiting" :style="{ '--ag-wait': `${[72, 48, 56, 64][(i + n) % 4]}%` }"></div>
         </div>
+        <div v-if="hasActionsColumn" class="data-card-waiting-floor"></div>
+      </div>
+    </template>
+
+    <template v-else-if="failed">
+      <div class="rounded-lg border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-900">
+        <EmptyState role="alert" :title="error" retry @retry="emit('retry')" />
       </div>
     </template>
 
@@ -41,17 +50,14 @@
         v-for="(row, index) in sortedData"
         :key="resolveRowKey(row, index)"
         class="data-card rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900"
-        :class="{
-          'cursor-pointer': clickableRows,
-          'border-primary-300 bg-primary-50/40 dark:border-primary-700 dark:bg-primary-900/10': selectable && isRowSelected(row, index)
-        }"
+        :class="{ 'cursor-pointer': clickableRows }"
         :data-selected="selectable && isRowSelected(row, index) || undefined"
         :tabindex="clickableRows ? 0 : undefined"
         @keydown.enter.self.prevent="clickableRows && emit('rowClick', row)"
         @keydown.space.self.prevent="clickableRows && emit('rowClick', row)"
         @click="activateRow($event, row)"
       >
-        <div :class="hasMobileRoles ? 'data-card-roles' : 'space-y-3'">
+        <div :class="hasMobileRoles ? 'data-card-roles' : 'space-y-4'">
           <div v-if="selectable" class="flex justify-end" data-mobile-role="select">
             <input
               type="checkbox"
@@ -100,6 +106,8 @@
     v-else
     ref="tableWrapperRef"
     class="table-wrapper"
+    :data-lines="lines"
+    :aria-busy="loading || undefined"
     :tabindex="isScrollable ? 0 : undefined"
     :role="isScrollable ? 'region' : undefined"
     :aria-label="isScrollable ? t('common.scrollTable') : undefined"
@@ -110,7 +118,7 @@
   >
     <table class="w-full min-w-max" :style="tableSizing" :class="{ 'ag-auto-table': !hasColumnWidths }">
       <colgroup v-if="hasColumnWidths">
-        <col v-if="selectable" style="width: 44px" />
+        <col v-if="selectable" style="width: 48px" />
         <col v-for="column in columns" :key="column.key" :style="column.width ? { width: `${column.width}px` } : undefined" />
       </colgroup>
       <thead class="table-header bg-gray-50 dark:bg-dark-800">
@@ -125,6 +133,7 @@
               class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-800"
               :checked="allVisibleSelected"
               :indeterminate="someVisibleSelected"
+              :disabled="loading || !visibleRowKeys.length"
               :aria-label="t('common.selectAll')"
               data-test="select-all"
               @change="toggleAllVisible(($event.target as HTMLInputElement).checked)"
@@ -138,10 +147,11 @@
             :title="column.fullLabel || column.label"
             :aria-label="column.fullLabel || column.label || undefined"
             :aria-sort="column.sortable ? getColumnAriaSort(column.key) : undefined"
+            :data-numeric="column.numeric || undefined"
             :class="[
-              'sticky-header-cell py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-dark-400',
+              'sticky-header-cell text-left',
               getAdaptivePaddingClass(),
-              { 'cursor-pointer hover:bg-gray-100 dark:hover:bg-dark-700': column.sortable },
+              { 'cursor-pointer': column.sortable },
               getStickyColumnClass(column, index),
               column.class
             ]"
@@ -150,7 +160,7 @@
             @keydown.space.self.prevent="column.sortable && handleSort(column.key)"
             @click="column.sortable && handleSort(column.key)"
           >
-            <div :class="['flex items-center space-x-1', getHeaderContentAlignmentClass(column)]">
+            <div :class="['ag-th flex items-center gap-1', getHeaderContentAlignmentClass(column)]">
               <slot
                 :name="`header-${column.key}`"
                 :column="column"
@@ -171,11 +181,20 @@
         </tr>
       </thead>
       <tbody class="table-body bg-white dark:bg-dark-900">
-        <!-- Loading skeleton -->
-        <tr v-if="loading" v-for="i in 5" :key="i">
-          <td v-if="selectable" class="w-11 min-w-11 px-3 py-4"></td>
-          <td v-for="column in columns" :key="column.key" :data-column="column.key" :class="['whitespace-nowrap py-4', getAdaptivePaddingClass()]">
-            <div v-if="column.key !== 'select' && column.key !== 'actions'" class="ag-waiting" :style="{ '--ag-wait': `${40 + ((i * 7 + column.key.length * 11) % 5) * 8}%` }"></div>
+        <!-- Rows on their way: pale lines in rows of the final height, as many as are on screen -->
+        <template v-if="loading">
+          <tr v-for="i in waitingCount" :key="i" aria-hidden="true">
+            <td v-if="selectable" class="w-11 min-w-11 px-3 py-4"></td>
+            <td v-for="column in columns" :key="column.key" :data-column="column.key" :class="['whitespace-nowrap py-4', getAdaptivePaddingClass()]">
+              <div v-if="column.key !== 'select' && column.key !== 'actions'" class="ag-waiting" :style="{ '--ag-wait': `${40 + ((i * 7 + column.key.length * 11) % 5) * 8}%` }"></div>
+            </td>
+          </tr>
+        </template>
+
+        <!-- A list that could not be read says so and offers to read again -->
+        <tr v-else-if="failed">
+          <td :colspan="tableColumnCount" class="p-0">
+            <EmptyState role="alert" :title="error" retry @retry="emit('retry')" />
           </td>
         </tr>
 
@@ -204,11 +223,7 @@
             :data-row-id="resolveRowKey(item.row, item.index)"
             :data-index="item.index"
             :ref="item.measure ? measureElement : undefined"
-            class="hover:bg-gray-50 dark:hover:bg-dark-800"
-            :class="{
-              'cursor-pointer': clickableRows,
-              'bg-primary-50/40 dark:bg-primary-900/10': selectable && isRowSelected(item.row, item.index)
-            }"
+            :class="{ 'cursor-pointer': clickableRows }"
             :aria-selected="selectable ? isRowSelected(item.row, item.index) : undefined"
             :tabindex="clickableRows ? 0 : undefined"
             @keydown.enter.self.prevent="clickableRows && emit('rowClick', item.row)"
@@ -230,6 +245,7 @@
               v-for="(column, colIndex) in columns"
               :key="column.key"
               :data-column="column.key"
+              :data-numeric="column.numeric || undefined"
               :class="[
                 'whitespace-nowrap py-4 text-sm text-gray-900 dark:text-gray-100',
                 getAdaptivePaddingClass(),
@@ -237,7 +253,20 @@
                 column.class
               ]"
             >
-              <slot :name="`cell-${column.key}`"
+              <!-- A figure: on the axis of its column, in the width of the column's longest one (alignFigures) -->
+              <div v-if="column.numeric" class="ag-figure" :data-figure="colIndex" :style="{ width: `var(--ag-figure-${colIndex}, max-content)` }">
+                <div class="ag-figure-content">
+                  <slot :name="`cell-${column.key}`"
+                        :row="item.row"
+                        :value="item.row[column.key]"
+                        :expanded="actionsExpanded" :mobile="false">
+                    {{ column.formatter
+                       ? column.formatter(item.row[column.key], item.row)
+                       : item.row[column.key] }}
+                  </slot>
+                </div>
+              </div>
+              <slot v-else :name="`cell-${column.key}`"
                     :row="item.row"
                     :value="item.row[column.key]"
                     :expanded="actionsExpanded" :mobile="false">
@@ -281,6 +310,8 @@ const emit = defineEmits<{
   rowClick: [row: any]
   'update:selectedKeys': [keys: Array<string | number>]
   selectionChange: [keys: Array<string | number>]
+  /** The one button of a list that could not be read (prop `error`). */
+  retry: []
 }>()
 
 // 表格容器引用
@@ -316,6 +347,9 @@ const checkScrollable = () => {
   isScrollable.value = frame.scrollWidth > frame.clientWidth + 1
   const head = frame.querySelector('thead')
   if (!head) return
+  // The second pinned column starts where the box column ends, whatever width that column was given.
+  const box = head.querySelector<HTMLElement>('.sticky-col-left-first')
+  if (box) frame.style.setProperty('--select-col-width', `${box.offsetWidth}px`, 'important')
   const left = head.querySelectorAll<HTMLElement>('.sticky-col-left, .sticky-col-left-first, .sticky-col-left-second')
   const right = head.querySelector<HTMLElement>('.sticky-col-right')
   const start = Array.from(left).reduce((sum, cell) => sum + cell.offsetWidth, 0)
@@ -392,9 +426,36 @@ let resizeHandler: (() => void) | null = null
 let desktopViewportMediaQuery: MediaQueryList | null = null
 let desktopViewportListener: ((event: MediaQueryListEvent) => void) | null = null
 
+// A numeric column's values take the width of the longest one and end flush right inside it, so their digits stand under
+// each other on the axis of the head (contract: tables). Measured, because a value is whatever a slot draws.
+let figureObserver: MutationObserver | null = null
+const figureWidths = new Map<number, number>()
+
+function alignFigures() {
+  const frame = tableWrapperRef.value
+  if (!frame) return
+  const indexes = props.columns.flatMap((column, index) => (column.numeric ? [index] : []))
+  if (!indexes.length) return
+  // Every value shows its own width again before it is read.
+  for (const index of indexes) frame.style.removeProperty(`--ag-figure-${index}`)
+  const widths = indexes.map((index) => Math.max(0, ...Array.from(
+    frame.querySelectorAll<HTMLElement>(`[data-figure="${index}"] > .ag-figure-content`),
+    (value) => value.getBoundingClientRect().width
+  )))
+  indexes.forEach((index, i) => {
+    // A windowed list draws some of its rows: a width once needed stays, so scrolling never shifts the column.
+    const width = shouldVirtualize.value ? Math.max(widths[i], figureWidths.get(index) ?? 0) : widths[i]
+    figureWidths.set(index, width)
+    if (width) frame.style.setProperty(`--ag-figure-${index}`, `${Math.ceil(width)}px`)
+  })
+}
+
 const detachDesktopTableTracking = () => {
   resizeObserver?.disconnect()
   resizeObserver = null
+  figureObserver?.disconnect()
+  figureObserver = null
+  if (typeof document !== 'undefined') document.fonts?.removeEventListener?.('loadingdone', alignFigures)
   if (resizeHandler) {
     window.removeEventListener('resize', resizeHandler)
     resizeHandler = null
@@ -404,6 +465,14 @@ const detachDesktopTableTracking = () => {
 const attachDesktopTableTracking = () => {
   checkScrollable()
   checkActionsColumnWidth()
+  alignFigures()
+  // New rows, new words (sorting, paging, another language, a cell that reads its own data): measured before the paint.
+  const body = tableWrapperRef.value?.querySelector('tbody')
+  if (body && typeof MutationObserver !== 'undefined') {
+    figureObserver = new MutationObserver(alignFigures)
+    figureObserver.observe(body, { childList: true, characterData: true, subtree: true })
+  }
+  document.fonts?.addEventListener?.('loadingdone', alignFigures)
   if (tableWrapperRef.value && typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
       checkScrollable()
@@ -459,6 +528,10 @@ interface Props {
   showMobileField?: (key: string, row: any) => boolean
   data: any[]
   loading?: boolean
+  /** Records of one line stand on rows of 48px, of two lines on 64 (Carbon, Data table: 48 and 64). */
+  lines?: 1 | 2
+  /** Why the list could not be read. The rows give way to it and to one button that reads again (`retry`). */
+  error?: string
   stickyFirstColumn?: boolean
   stickyActionsColumn?: boolean
   expandableActions?: boolean
@@ -481,7 +554,7 @@ interface Props {
   serverSideSort?: boolean
   /** Emit 'rowClick' on row/card click and show pointer cursor (interactive cells should @click.stop) */
   clickableRows?: boolean
-  /** Estimated row height in px for the virtualizer (default 56) */
+  /** Estimated row height in px for the virtualizer (default: the row's own 64, or 48 for one line) */
   estimateRowHeight?: number
   /** Number of rows to render beyond the visible area (default 5) */
   overscan?: number
@@ -501,6 +574,8 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   loading: false,
+  lines: 2,
+  error: undefined,
   stickyFirstColumn: true,
   stickyActionsColumn: true,
   expandableActions: true,
@@ -514,7 +589,7 @@ const props = withDefaults(defineProps<Props>(), {
 const hasColumnWidths = computed(() => props.columns.some(column => column.width != null))
 const tableSizing = computed(() => hasColumnWidths.value ? {
   tableLayout: 'fixed' as const,
-  minWidth: `${props.columns.reduce((sum, column) => sum + (column.width ?? column.minWidth ?? 0), props.selectable ? 44 : 0)}px`
+  minWidth: `${props.columns.reduce((sum, column) => sum + (column.width ?? column.minWidth ?? 0), props.selectable ? 48 : 0)}px`
 } : undefined)
 
 const sortKey = ref<string>('')
@@ -593,13 +668,12 @@ const getColumnAriaSort = (key: string) => {
   return sortOrder.value === 'asc' ? 'ascending' : 'descending'
 }
 
+// The sort mark hangs beside the word (ag-composition.css §8), so a label lines up with its column's values however it
+// is aligned.
 const getHeaderContentAlignmentClass = (column: Column) => {
   const className = column.class || ''
-  // The sort arrows hang beside the label instead of shifting it, so a centred or right-aligned label lines up
-  // with the column's values: a centred label is balanced by padding as wide as the arrows (w-4 + space-x-1),
-  // and a right-aligned one puts the arrows on its left.
-  if (className.includes('text-center')) return column.sortable ? 'justify-center pl-5' : 'justify-center'
-  if (className.includes('text-right')) return column.sortable ? 'flex-row-reverse justify-start space-x-reverse' : 'justify-end'
+  if (className.includes('text-center')) return 'justify-center'
+  if (className.includes('text-right')) return 'justify-end'
   return 'justify-start'
 }
 
@@ -751,6 +825,10 @@ const sortedData = computed(() => {
 })
 
 const tableColumnCount = computed(() => props.columns.length + (props.selectable ? 1 : 0))
+const failed = computed(() => !props.loading && !!props.error)
+// Loading keeps the list's height: as many pale records as it already shows, else five.
+const waitingCount = computed(() => Math.min(Array.isArray(props.data) && props.data.length ? props.data.length : 5, 20))
+const waitingPairs = computed(() => Math.min(6, Math.max(0, dataColumns.value.filter((column) => column.key !== 'select').length - 1)))
 const selectedKeySet = computed(() => new Set(props.selectedKeys))
 const visibleRowKeys = computed(() =>
   (sortedData.value ?? []).map((row, index) => resolveRowKey(row, index))
@@ -812,7 +890,7 @@ const rowVirtualizer = useVirtualizer(computed(() => ({
     const row = sortedData.value?.[index]
     return row != null ? resolveRowKey(row, index) : index
   },
-  estimateSize: () => props.estimateRowHeight ?? 56,
+  estimateSize: () => props.estimateRowHeight ?? (props.lines === 1 ? 48 : 64),
   overscan: props.overscan ?? 5,
   // 兜底高度:首个有效高度读数到来前,先按一屏渲染,避免空白帧
   initialRect: { width: 0, height: estimatedViewportHeight() },
@@ -874,6 +952,7 @@ watch(
 
     // The virtualizer owns caches across option updates. A new page/filter result
     // must release detached rows and sizes, while pure reordering keeps them.
+    figureWidths.clear()
     rowVirtualizer.value.measureElement(null)
     rowVirtualizer.value.measure()
   },
@@ -997,8 +1076,16 @@ defineExpose({
 </script>
 
 <style scoped>
-.ag-card-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ag-g-12); }
+.ag-card-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ag-gap-set); }
 .ag-card-tools > label { margin-inline-start: auto; min-height: var(--ag-control); }
+/* Records stand 16px apart (contract: records on a phone). */
+.data-card-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-group); }
+/* A record on its way: its name, its pairs and its floor, so the card that arrives takes the same room. */
+.data-card-waiting { display: grid; gap: var(--ag-space-05); }
+.data-card-waiting > .ag-waiting { margin-inline: 0 auto; margin-block: var(--ag-space-03); }
+.data-card-waiting-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-space-05); }
+.data-card-waiting-pairs > .ag-waiting { margin-inline: 0 auto; margin-block: var(--ag-space-05); }
+.data-card-waiting-floor { height: var(--ag-band); margin: 0 calc(var(--ag-space-05) * -1) calc(var(--ag-space-05) * -1); border-top: 1px solid var(--ag-wall) !important; }
 .data-card-label {
   flex-shrink: 0;
   max-width: 40%;
@@ -1026,7 +1113,7 @@ defineExpose({
 
 .data-card-field-stacked {
   flex-direction: column;
-  gap: 4px;
+  gap: var(--ag-space-02);
 }
 
 .data-card-field-stacked > .data-card-label,
@@ -1042,7 +1129,7 @@ defineExpose({
 
 /* 表格横向滚动 */
 .table-wrapper {
-  --select-col-width: 52px; /* 勾选列宽度：px-6 (24px*2) + checkbox (16px) */
+  --select-col-width: var(--ag-size-lg); /* the box column (ag-composition.css §8): the second pinned column starts after it */
   position: relative;
   overflow-x: auto;
   overflow-y: auto;
@@ -1071,11 +1158,7 @@ defineExpose({
   position: sticky;
   top: 0;
   z-index: 200;
-  background-color: rgb(249 250 251);
-}
-
-.dark .table-wrapper .table-header {
-  background-color: rgb(31 41 55);
+  background-color: var(--ag-paper-2);
 }
 
 /* 表体保持在表头下方 */
@@ -1089,11 +1172,7 @@ defineExpose({
   position: sticky;
   top: 0;
   z-index: 210; /* 必须高于所有表体内容 */
-  background-color: rgb(249 250 251);
-}
-
-.dark .sticky-header-cell {
-  background-color: rgb(31 41 55);
+  background-color: var(--ag-paper-2);
 }
 
 /* Sticky 列基础样式 */
@@ -1131,22 +1210,9 @@ defineExpose({
   z-index: 220; /* 高于普通表头单元格和表体固定列 */
 }
 
-/* 表体 sticky 列背景 */
+/* A pinned cell is opaque; its surface under the pointer and when chosen is the row's (ag-composition.css §8). */
 tbody .sticky-col {
-  background-color: white;
-}
-
-.dark tbody .sticky-col {
-  background-color: rgb(17 24 39);
-}
-
-/* hover 状态保持 */
-tbody tr:hover .sticky-col {
-  background-color: rgb(249 250 251);
-}
-
-.dark tbody tr:hover .sticky-col {
-  background-color: rgb(31 41 55);
+  background-color: var(--ag-paper);
 }
 
 /* Each frozen column owns one crisp separator, without a second shadow edge. */
@@ -1180,41 +1246,28 @@ tbody tr:hover .sticky-col {
 }
 
 .table-wrapper::-webkit-scrollbar-track {
-  background-color: rgba(0, 0, 0, 0.03) !important;
-  border-radius: 6px !important;
-  margin: 0 4px !important;
-}
-.dark .table-wrapper::-webkit-scrollbar-track {
-  background-color: rgba(255, 255, 255, 0.05) !important;
+  background-color: transparent !important;
+  border-radius: 0 !important;
+  margin: 0 var(--ag-space-02) !important;
 }
 
-/* 常驻、不透明的滑块，无视鼠标是否 hover 都在那！ */
+/* 常驻、不透明的滑块，无视鼠标是否 hover 都在那！ Square, in the ink ladder. */
 .table-wrapper::-webkit-scrollbar-thumb {
-  background-color: rgba(107, 114, 128, 0.75) !important; 
-  border-radius: 6px !important;
+  background-color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important;
+  border-radius: 0 !important;
   border: 2px solid transparent !important;
   background-clip: padding-box !important;
   -webkit-appearance: none !important;
 }
 .table-wrapper::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(75, 85, 99, 0.9) !important;
-}
-
-.dark .table-wrapper::-webkit-scrollbar-thumb {
-  background-color: rgba(156, 163, 175, 0.75) !important;
-}
-.dark .table-wrapper::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(209, 213, 219, 0.9) !important;
+  background-color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important;
 }
 
 /* 3. 仅给真正的 Firefox 留的后路 */
 @supports (-moz-appearance:none) {
   .table-wrapper {
     scrollbar-width: thin !important;
-    scrollbar-color: rgba(156, 163, 175, 0.5) rgba(0, 0, 0, 0.03) !important;
-  }
-  .dark .table-wrapper {
-    scrollbar-color: rgba(75, 85, 99, 0.5) rgba(255, 255, 255, 0.05) !important;
+    scrollbar-color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) transparent !important;
   }
 }
 </style>

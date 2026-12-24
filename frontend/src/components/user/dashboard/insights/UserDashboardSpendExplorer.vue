@@ -154,3 +154,26 @@ const standardUsd = computed(() => (typeof props.rangeStats?.total_cost === 'num
 const savedUsd = computed(() => (standardUsd.value === null ? null : standardUsd.value - paidUsd.value))
 const savedShare = computed(() => (standardUsd.value && savedUsd.value ? `${percent((savedUsd.value / standardUsd.value) * 100)}%` : ''))
 </script>
+
+<style scoped>
+/* The rows are equal rooms from wall to wall and share the height of the plot beside them, each at least a list's row high:
+   two keys fill the room as nine do. What the total would have cost is the foot, as under the token chart. */
+:root body .account-explorer-body:has(> .account-explorer-rows):not(#ag) { padding: 0; }
+.account-explorer-rows { flex: 1; grid-auto-rows: minmax(var(--ag-row-list), 1fr); }
+.account-explorer-rows > .account-explorer-row { position: relative; align-content: center; padding: var(--ag-space-02) var(--ag-pad-room) var(--ag-space-03); }
+/* The shares stand on one line, and so do the figures. */
+@container explorer (max-width: 44rem) {
+  .account-explorer-rows { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--ag-space-05); }
+  .account-explorer-rows > .account-explorer-row { grid-column: 1 / -1; grid-template-columns: subgrid; }
+}
+/* A key's whole row opens its details; its figure keeps its own hint. */
+:root body button.account-explorer-name:not(#ag):not(#ag) { min-height: var(--ag-size-xs); margin-block: calc(var(--ag-space-01) * -1); }
+button.account-explorer-name::after { content: ''; position: absolute; inset: 0; }
+:root body button.account-explorer-name:focus-visible:not(#ag):not(#ag) { outline: 0 !important; }
+button.account-explorer-name:focus-visible::after { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(var(--ag-focus) * -1); }
+.account-explorer-row:has(> button):hover { background: var(--ag-hover); }
+.account-explorer-row > .account-explorer-value { position: relative; z-index: 1; }
+.account-explorer-value > :deep(.exact-figure) { justify-content: flex-end; }
+:root body .account-explorer-totals:not(#ag):not(#ag) { flex: none; align-content: center; min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-05); border-top: 1px solid var(--ag-wall) !important; }
+:root body .account-explorer-totals dd:not(#ag):not(#ag) { gap: var(--ag-gap-icon); }
+</style>

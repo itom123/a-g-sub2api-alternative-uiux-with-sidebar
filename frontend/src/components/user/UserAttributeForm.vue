@@ -216,6 +216,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.ag-attribute-options { display: flex; flex-wrap: wrap; gap: 1px; border: 1px solid var(--ag-rule); background: var(--ag-rule); }
-.ag-attribute-options > label { display: flex; flex: 1 1 120px; align-items: center; justify-content: center; gap: 8px; min-height: calc(var(--ag-control) - 2px); padding: 4px 12px; background: var(--ag-paper); cursor: pointer; }
+.ag-attribute-options { display: flex; flex-wrap: wrap; gap: 1px; border: 1px solid var(--ag-rule); background: var(--ag-wall); }
+.ag-attribute-options > label { display: flex; flex: 1 1 120px; align-items: center; justify-content: center; gap: var(--ag-space-03); min-height: calc(var(--ag-control) - 2px); padding: var(--ag-space-02) var(--ag-space-04); background: var(--ag-paper); cursor: pointer; }
 </style>

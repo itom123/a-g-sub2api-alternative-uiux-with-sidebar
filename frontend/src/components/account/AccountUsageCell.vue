@@ -204,7 +204,7 @@
         />
       </div>
       <p v-else-if="!aiCreditsDisplay && !todayStats" class="ag-usage-band">—</p>
-      <div v-if="isForbidden && validationURL" class="ag-floor">
+      <div v-if="isForbidden && validationURL" class="ag-floor" data-bleed>
         <a class="btn btn-secondary" :href="validationURL" target="_blank" rel="noopener noreferrer">{{ t('admin.accounts.openVerification') }}</a>
         <button type="button" class="btn btn-secondary" @click="copyValidationURL">{{ linkCopied ? t('admin.accounts.linkCopied') : t('admin.accounts.copyLink') }}</button>
       </div>
@@ -216,7 +216,7 @@
         and OpenAI cells: an account upgraded or reset upstream otherwise shows old figures for
         the cache TTL. Shown in every state, including errors, where a retry matters most.
       -->
-      <div v-if="!loading" class="ag-floor">
+      <div v-if="!loading" class="ag-floor" data-bleed>
         <button type="button" class="btn btn-secondary" data-testid="antigravity-active-query" :disabled="activeQueryLoading" @click="loadActiveUsage">
           <Icon v-if="activeQueryLoading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
           {{ t('admin.accounts.usageWindow.activeQuery') }}

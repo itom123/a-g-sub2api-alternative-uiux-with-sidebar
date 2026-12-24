@@ -4,7 +4,12 @@
     <div class="ag-auth-body ag-auth-say">
       <p><Sentences :text="notice" /></p>
     </div>
-    <nav class="ag-rooms ag-auth-documents" :aria-label="t('legal.loginAgreementPrompt.relatedDocuments')" :style="{ '--ag-rooms': columns }">
+    <nav
+      class="ag-rooms ag-auth-documents"
+      :aria-label="t('legal.loginAgreementPrompt.relatedDocuments')"
+      :style="{ '--ag-rooms': columns }"
+      :data-last-wide="columns === 2 && documents.length % 2 ? '' : undefined"
+    >
       <RouterLink
         v-for="doc in documents"
         :key="doc.id || doc.title"
@@ -15,7 +20,7 @@
         {{ doc.title }}
       </RouterLink>
     </nav>
-    <div class="ag-floor">
+    <div class="ag-floor" data-bleed>
       <button type="button" class="btn btn-secondary" @click="emit('reject')">{{ t('legal.loginAgreementPrompt.reject') }}</button>
       <button type="button" class="btn btn-primary" @click="emit('accept')">{{ t('legal.loginAgreementPrompt.accept') }}</button>
     </div>
@@ -47,9 +52,9 @@ const documents = computed(() => props.documents.filter((doc) => doc.title.trim(
 const notice = computed(() =>
   t('legal.loginAgreementPrompt.dialogDescription', { date: props.updatedAt || t('legal.loginAgreementPrompt.recently') })
 )
-// Rows are always full: two or four abreast, three when the count is a multiple of three, otherwise one under the other.
+// Rows are always full: three abreast when the count is a multiple of three, else two, an odd last one taking its row.
 const columns = computed(() => {
   const count = documents.value.length
-  return count % 2 === 0 ? 2 : count % 3 === 0 ? 3 : 1
+  return count % 2 && count % 3 === 0 ? 3 : count === 1 ? 1 : 2
 })
 </script>

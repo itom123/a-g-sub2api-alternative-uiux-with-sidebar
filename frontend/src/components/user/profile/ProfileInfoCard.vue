@@ -240,15 +240,17 @@ const sourceHints = computed(() => {
 </script>
 
 <style scoped>
-.profile-star { padding-block: calc(var(--ag-u) * 2.5); }
-:root body .profile-star > h2:not(#ag) { margin: 0; font-size: var(--ag-type-hero); font-weight: 700; line-height: var(--ag-lead-hero); text-wrap: balance; }
+:root body .profile-star > h2:not(#ag) { margin: 0; font-size: var(--ag-type-hero); font-weight: 600; line-height: var(--ag-lead-hero); text-wrap: balance; }
 .profile-star > :deep(.profile-portrait) { max-width: none; }
-.profile-sources { display: grid; gap: 4px; text-wrap: balance; }
+.profile-sources { display: grid; gap: var(--ag-space-02); text-wrap: balance; }
 .profile-sources:empty { display: none; }
 :root body .profile-star > .btn:not(#ag) { justify-content: center; height: var(--ag-band); }
 /* A balance of any length stays on one line in its quarter. */
 .ag-figures dd { container-type: inline-size; width: 100%; }
 :root body .ag-figures .ag-reading-number:not(#ag) { font-size: clamp(var(--ag-type-caption), 160cqi / var(--ag-digits), var(--ag-type-heading)); white-space: nowrap; }
-@media (max-width: 359px) { :root body .ag-figures > div:not(#ag) { padding-inline: 4px; } }
-@media (max-width: 767px) { :root body .profile-star > h2:not(#ag) { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); } }
+@media (max-width: 359px) { :root body .ag-figures > div:not(#ag) { padding-inline: var(--ag-space-02); } }
+@media (max-width: 767px) {
+  :root body .profile-star > h2:not(#ag) { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); }
+  :root body .ag-figures .ag-reading-number:not(#ag) { font-size: clamp(var(--ag-type-caption), 160cqi / var(--ag-digits), var(--ag-type-title)); }
+}
 </style>

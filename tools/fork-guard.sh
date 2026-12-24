@@ -133,7 +133,7 @@ require_text frontend/src/components/layout/AppSidebar.vue "@/navigation/zones" 
 require_text frontend/src/components/layout/AppHeader.vue 'data-testid="header-breadcrumb"' "the header shows the zone breadcrumb"
 require_text frontend/src/utils/chartTheme.ts "agSeriesColors(" "charts take the AG series inks"
 require_text frontend/src/main.ts "observeIconOnlyButtons()" "icon-only buttons are marked so they draw as squares"
-require_text frontend/src/styles/ag-system.css "--ag-control: 40px" "controls sit on the 16px module and its 4px steps (owner, 23 December: order)"
+require_text frontend/src/styles/ag-tokens.css "--ag-size-md: 40px" "controls are 40px (Carbon size-md)"
 require_text frontend/src/main.ts "@fontsource-variable/noto-sans-sc" "Chinese text uses the self-hosted Noto Sans SC"
 require_text frontend/src/components/common/Toggle.vue "ag-switch-track" "switches use the golden track and knob"
 require_text frontend/src/components/user/dashboard/UserDashboardStats.vue 'data-testid="account-controls"' "the account page keeps one control row"
@@ -242,9 +242,11 @@ require_text backend/internal/ipcheck/check.go "StateUnverified = \"unverified\"
 require_text frontend/src/components/goblin/GoblinLanding.vue "<IpCheckTerminal />" "the landing page offers the IP check"
 require_text frontend/src/views/HomeView.vue "<GoblinLanding v-else />" "the public home is one page, the IP check, whatever the compact-home setting says"
 if grep -qE "ArcadeGame|model-plaza|CurrencyMenu|docUrl|doc_url" frontend/src/components/goblin/GoblinLanding.vue frontend/src/views/HomeView.vue; then fail "the public home shows nothing about the business (owner, 6 December)"; else ok "the public home shows nothing about the business"; fi
-require_text backend/internal/server/middleware/logger.go 'if path == "/api/v1/ip-check" {' "the IP check leaves no access-log line"
+require_text backend/internal/server/middleware/logger.go 'if path == "/api/v1/ip-check" || path == "/api/v1/ip-check/route" {' "the IP check and its route leave no access-log line"
 require_text frontend/src/api/ipCheck.ts "credentials: 'omit'" "the IP check is never tied to an account"
-if grep -qE "cacheTTL|cache map" backend/internal/ipcheck/check.go; then fail "the IP check keeps no results"; else ok "the IP check keeps no results"; fi
+require_text backend/internal/ipcheck/route.go 'url.Values{"resource": {block.String()}}' "the route asks about the announced block, never about the visitor's address"
+require_text frontend/src/components/home/IpCheckTerminal.vue '<NetworkGlobe class="ag-ipcheck-earth" :plan="plan" />' "the answer draws the route on the earth (owner, 24 December)"
+if grep -qE "cacheTTL|cache map" backend/internal/ipcheck/check.go backend/internal/ipcheck/route.go; then fail "the IP check keeps no results"; else ok "the IP check keeps no results"; fi
 require_text frontend/src/views/auth/RegisterView.vue 'data-testid="register-private-notice"' "registration states that AG_> is not open to the public"
 require_text frontend/src/views/auth/RegisterView.vue "if (!requirePrivateAck()) return" "no sign-up starts before the non-public confirmation"
 for logo in frontend/public/logo.svg assets/logo.svg; do if grep -qF "M58 356L96 164H224" "$logo"; then fail "$logo is the owner's AG STUDIO mark, not the old blocky AG"; else ok "$logo is the owner's AG STUDIO mark, not the old blocky AG"; fi; done
@@ -265,7 +267,7 @@ require_text frontend/src/components/admin/dashboard/AdminUserTrendPanel.vue 'da
 require_text frontend/src/components/admin/user/UserIdentityCell.vue 'data-testid="user-live"' "the users list marks who is using AG_> now"
 require_text backend/internal/server/routes/admin.go 'dashboard.GET("/active-users", h.Admin.Dashboard.GetActiveUsers)' "the controller lists users with a call in the last five minutes"
 require_text frontend/src/views/user/DashboardView.vue "<RefreshButton" "the account page refreshes through the shared button"
-require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue "<RefreshButton" "the ops toolbar refreshes through the shared button"
+require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue "<RefreshStamp" "the ops toolbar refreshes through the shared button"
 require_text frontend/src/views/admin/DashboardView.vue "<RefreshButton" "the admin chart toolbar refreshes through the shared button"
 require_text frontend/src/styles/ag-composition.css "grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr)" "the header is a title card: the name on the axis of the page, and a sum is never cut"
 require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue 'data-testid="ops-health-legend"' "the health bar colours only its reading and names its ranges in ink"
@@ -318,6 +320,25 @@ require_text frontend/e2e/field-hints.spec.ts "hints of switches stay in their r
 require_text frontend/e2e/long-lists.spec.ts "const ROWS = 24" "the browser checks open lists of many rows at 1280x700, so no frame cuts its rows or its pager"
 require_text frontend/src/components/layout/AppHeader.vue 'data-testid="account-rate"' "the exchange rate unfolds in the account panel, never a dialog (owner, 6 December)"
 require_text frontend/src/components/layout/AppSidebar.vue "<ApiStatus" "the API checks stand under the index for every signed-in account"
+
+# The system of 24 December 2026 (owner: Carbon's and Atlassian's spacing logic, "do not invent, stick to the rules"; DESIGN.md,
+# Spacing system; docs/fork/AG-SYSTEM.md; CUSTOMIZATIONS.md section 43).
+require_text frontend/src/main.ts "./styles/ag-tokens.css" "one file holds every space, size, weight and time"
+require_text frontend/src/styles/ag-tokens.css "--ag-gap-section: var(--ag-space-07)" "sections of a page stand 32px apart"
+require_text frontend/tailwind.config.js "var(--ag-space-" "utility classes of upstream markup land on the published scale"
+require_text frontend/src/styles/__tests__/agTokens.spec.ts "spaces are steps of the scale" "a test refuses a number that is not a token"
+require_text frontend/src/components/layout/AuthLayout.vue "ag-sheet ag-auth-frame" "sign-in is one sheet with its fields on the axis (owner, 24 December)"
+require_text frontend/src/components/home/networkGlobe.ts "code: 'SIN'" "the earth of the landing page turns between six planned cities (owner, 24 December)"
+
+# 43. Bulk editing and announcement audiences
+require_text frontend/src/composables/useBulkList.ts "watch(() => JSON.stringify(options.scope?.())" "a bulk selection ends when the filters change"
+require_text frontend/src/utils/bulkRun.ts "REQUESTS_AT_ONCE = 5" "bulk changes reuse the endpoint of one record, five at a time"
+require_text frontend/src/components/bulk/UserBulk.vue "values.notes, key)" "a bulk balance change is booked once"
+require_text backend/internal/repository/redeem_code_repo.go "redeemcode.StatusNEQ(service.StatusUsed)" "used redeem codes are kept as records"
+require_text frontend/src/components/bulk/UserBulk.vue "nextGroups(" "restricting public groups keeps the ones an account uses"
+require_text frontend/src/components/admin/announcements/AnnouncementTargetingEditor.vue 'v-if="anyOf.length > 1" #right' "the only audience group of an announcement cannot be taken away"
+require_text backend/internal/domain/announcement.go 'AnnouncementConditionTypeUser = "user"' "announcements can go to particular users"
+require_text backend/internal/service/admin_account.go 'GroupIDsModeAdd    = "add"' "bulk account edits can add and remove groups"
 
 # Fork-owned source files of the features restored on 2026-11-04 (docs/fork/CUSTOMIZATIONS.md, sections 2-6).
 for f in deploy/production/retention.py deploy/production/tests/test_retention.py; do
@@ -545,6 +566,7 @@ else
 		backend/internal/handler/admin/setting_handler_affiliate_limit_test.go
 		# 19. Home page IP check
 		backend/internal/ipcheck/check_test.go
+		backend/internal/ipcheck/route_test.go
 		# 9. OpenClaw worker cell status and WeChat login
 		backend/internal/openclawworker/worker_status_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go

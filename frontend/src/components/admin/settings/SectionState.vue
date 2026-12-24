@@ -11,7 +11,9 @@ const { t } = useI18n()
 </script>
 
 <style>
-:root body .section-state:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 8px calc(var(--ag-u) * 1.5); background: var(--ag-paper); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+:root body .section-state:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-pad-room); background: var(--ag-paper); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; }
 :root body .section-state[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 :root body .ag-form:has(> .section-state):not(#ag) { padding: 0; }
+/* A line that says "loading" is no content to end: none is drawn before the button under it. */
+:root body .ag-section > .ag-form-bare:has(> .section-state:last-child, > .ag-sections > .section-state:last-child) + .ag-floor:not([data-bleed]):not(#ag):not(#ag):not(#ag) { border-top: 0 !important; }
 </style>

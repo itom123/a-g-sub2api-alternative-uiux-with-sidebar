@@ -22,6 +22,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SetSection from '@/components/common/SetSection.vue'
 import { formatDateTime } from '@/utils/format'
+import { platformLabel } from '@/utils/platformColors'
 import { statusMark } from './errorStatus'
 import type { UserErrorRequestDetail } from '@/types'
 
@@ -39,20 +40,23 @@ const facts = computed(() => {
     { label: t('usage.errors.status'), value: d.status_code || '—', badge: d.status_code ? statusMark(d.status_code) : undefined,
       note: d.upstream_status_code != null ? `${t('usage.errors.detail.upstreamStatus')} ${d.upstream_status_code}` : undefined },
     { label: t('usage.errors.category'), value: d.category ? t('usage.errors.categories.' + d.category) : '—' },
-    { label: t('usage.errors.platform'), value: d.platform || '—' },
+    { label: t('usage.errors.platform'), value: d.platform ? platformLabel(d.platform) : '—' },
   ]
 })
 </script>
 
 <style scoped>
-:root body .user-error-cause:not(#ag) { margin: 0; padding: calc(var(--ag-u) * 1.5); background: var(--ag-paper); font-size: var(--ag-type-title); font-weight: 700; line-height: 24px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+:root body .user-error-cause:not(#ag) { margin: 0; padding: var(--ag-space-06) var(--ag-pad-room); background: var(--ag-paper); font-size: var(--ag-type-title); font-weight: 600; line-height: var(--ag-lead-title); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 .user-error-facts { margin: 0; }
-/* The rooms of a row share two lines, so a name stands beside a name and a figure beside a figure, also where one room has a
-   note under its figure. */
-:root body .user-error-facts > div:not(#ag) { display: grid; grid-row: span 2; grid-template-rows: subgrid; justify-items: center; row-gap: 4px; min-width: 0; padding: 12px var(--ag-u); text-align: center; }
-:root body .user-error-facts:has(small) dd:not(#ag) { min-height: 40px; }
-:root body .user-error-facts dt:not(#ag) { align-self: end; font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .user-error-facts dd:not(#ag) { align-self: start; max-width: 100%; margin: 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
-:root body .user-error-facts small:not(#ag) { display: block; font-size: var(--ag-type-caption); font-weight: 400; }
-:root body .user-error-body:not(#ag) { max-height: 40vh; margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); overflow: auto; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The rooms of a row share two lines, so a name stands beside a name and a figure beside a figure. A note follows its figure,
+   on the same line where the room is wide enough. */
+:root body .user-error-facts > div:not(#ag) { display: grid; grid-row: span 2; grid-template-rows: subgrid; justify-items: center; row-gap: var(--ag-space-02); min-width: 0; padding: var(--ag-space-05); text-align: center; }
+:root body .user-error-facts dd:has(small):not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; column-gap: var(--ag-space-03); }
+:root body .user-error-facts dt:not(#ag) { align-self: end; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .user-error-facts dd:not(#ag) { align-self: start; max-width: 100%; margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+:root body .user-error-facts dd > .badge:not(#ag):not(#ag) { font-size: inherit; line-height: inherit; }
+:root body .user-error-facts small:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; }
+:root body .user-error-body:not(#ag) { max-height: 40vh; margin: 0; padding: var(--ag-space-05) var(--ag-pad-room); overflow: auto; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Under its title the answer starts at the title's own distance. */
+:root body .ag-form > .user-error-body:not(#ag):not(#ag) { padding-top: 0; }
 </style>

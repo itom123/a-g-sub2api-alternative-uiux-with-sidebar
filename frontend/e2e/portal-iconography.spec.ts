@@ -100,7 +100,8 @@ for (const theme of ['light', 'dark'] as const) {
       expect(results.ornaments, 'Headings use words; working help/disclosure controls remain').toEqual([])
       expect(results.smallTargets, 'Every action with an icon keeps at least a 24px target').toEqual([])
       for (const action of results.actions) {
-        expect(action.icon.width, action.name).toBeGreaterThanOrEqual(19)
+        // One size for every mark in a control: 16px (--ag-icon-control, 24 December 2026).
+        expect(action.icon.width, action.name).toBeCloseTo(16, 1)
         expect(action.target.width, action.name).toBeGreaterThanOrEqual(30)
         expect(action.target.height, action.name).toBeGreaterThanOrEqual(30)
       }

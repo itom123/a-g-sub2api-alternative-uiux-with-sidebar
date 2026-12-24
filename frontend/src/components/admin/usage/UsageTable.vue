@@ -1,7 +1,7 @@
 <template>
   <!-- One record a row, two lines a cell at most: the fact, and under it what qualifies it. A figure stands on its column's
        axis and opens its own breakdown; what a line cannot hold whole is its hint. -->
-  <div ref="frame" class="ag-rooms usage-log" style="--ag-rooms: 1">
+  <ListFrame ref="frame" class="usage-log" :cards="compactCards">
     <IpGeoBatchToolbar v-if="showIpGeoToolbar" :ips="data.map((row) => row.ip_address)" @failed="emit('ipGeoBatchFailed')" />
     <DataTable
       :cards="compactCards"
@@ -9,10 +9,12 @@
       :show-mobile-field="showMobileField"
       :data="data"
       :loading="loading"
+      :error="error"
       :server-side-sort="serverSideSort"
       :default-sort-key="defaultSortKey"
       :default-sort-order="defaultSortOrder"
       @sort="(key, order) => $emit('sort', key, order)"
+      @retry="emit('retry')"
     >
       <template #cell-user="{ row }">
         <button v-if="row.user?.email" type="button" class="usage-detail" :title="`${row.user.email} · #${row.user_id}\n${t('admin.usage.clickToViewBalance')}`" @click="$emit('userClick', row.user_id, row.user?.email)">
@@ -38,7 +40,7 @@
       <template #cell-model="{ row }">
         <span class="ag-cell-lines" :title="modelHint(row)">
           <span class="usage-line">{{ row.model }}</span>
-          <span v-if="modelAudit(row)" class="usage-signal" data-tone="warn">{{ modelAudit(row) }}</span>
+          <span v-if="modelAudit(row)" class="badge badge-warning">{{ modelAudit(row) }}</span>
           <span v-if="modelPath(row).length" class="usage-line ag-cell-note" :class="{ 'usage-marked': modelAudit(row) }"><span v-for="(step, index) in modelPath(row)" :key="step" :class="{ 'usage-between': index < modelPath(row).length - 1 }">{{ `↳\u00a0${step} ` }}</span></span>
         </span>
       </template>
@@ -88,7 +90,7 @@
           @click.stop="activate($event, 'tokens', row)"
         >
           <span class="ag-cell-lines">
-            <span class="ag-cell-link"><span role="img" :aria-label="t('admin.usage.inputTokens')">↓</span> {{ formatUsageCount(row.input_tokens || 0) }} <span role="img" :aria-label="t('admin.usage.outputTokens')">↑</span> {{ formatUsageCount(row.output_tokens || 0) }}</span>
+            <span class="ag-cell-link"><span class="whitespace-nowrap"><span role="img" :aria-label="t('admin.usage.inputTokens')">↓</span> {{ formatUsageCount(row.input_tokens || 0) }}</span> <span class="whitespace-nowrap"><span role="img" :aria-label="t('admin.usage.outputTokens')">↑</span> {{ formatUsageCount(row.output_tokens || 0) }}</span></span>
             <span v-if="cacheTokens(row) > 0" class="ag-cell-note">{{ t('usage.cacheTotal') }} {{ formatUsageCount(cacheTokens(row)) }}</span>
           </span>
           <span class="sr-only">{{ t('usage.tokenDetails') }}</span>
@@ -118,7 +120,7 @@
       <!-- How long, then how fast. The first token's wait is in the token breakdown; a slow answer is marked. -->
       <template #cell-latency="{ row }">
         <span class="ag-cell-lines" :title="t('usage.outputTpsHint')">
-          <span v-if="row.duration_ms != null" class="usage-signal tabular-nums" :data-tone="LATENCY_TONE[durationSeverity(row.duration_ms)]">{{ formatDuration(row.duration_ms) }}</span>
+          <span v-if="row.duration_ms != null" class="tabular-nums" :class="LATENCY_MARK[durationSeverity(row.duration_ms)]">{{ formatDuration(row.duration_ms) }}</span>
           <span class="ag-cell-note" :class="{ 'sr-only': row.duration_ms != null && formatUsageOutputRate(row) === '—' }"><span class="sr-only">{{ t('usage.outputTps') }} </span><span data-testid="output-tps" class="tabular-nums">{{ formatUsageOutputRate(row) }}</span></span>
         </span>
       </template>
@@ -152,9 +154,9 @@
         <template v-else>—</template>
       </template>
 
-      <template #empty><EmptyState :message="t('usage.noRecords')" /></template>
+      <template #empty><EmptyState :title="t('usage.noRecords')" :description="t('usage.noRecordsHint')" /></template>
     </DataTable>
-  </div>
+  </ListFrame>
 
   <Teleport to="body">
     <div
@@ -178,6 +180,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useCompactCards } from '@/composables/useCompactCards'
+import ListFrame from '@/components/admin/dashboard/ListFrame.vue'
 import { cnyNumber } from '@/utils/currency'
 import { formatReasoningEffort, reasoningEffortValuesEqual } from '@/utils/format'
 import { useUsageBreakdown } from './useUsageBreakdown'
@@ -229,6 +232,8 @@ function accountBilled(row: { total_cost?: number | null; account_stats_cost?: n
 interface Props {
   data: AdminUsageLog[]
   loading?: boolean
+  /** Why the records could not be read; the table offers to read again. */
+  error?: string
   columns: Column[]
   serverSideSort?: boolean
   defaultSortKey?: string
@@ -239,6 +244,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   loading: false,
+  error: undefined,
   serverSideSort: false,
   defaultSortKey: '',
   defaultSortOrder: 'asc',
@@ -249,6 +255,7 @@ const emit = defineEmits<{
   userClick: [userID: number, email?: string]
   sort: [key: string, order: 'asc' | 'desc']
   ipGeoBatchFailed: []
+  retry: []
 }>()
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -257,8 +264,10 @@ const showAccountBilling = props.showAccountBilling
 const showUpstreamEndpoint = props.showUpstreamEndpoint
 
 /** From 1024 to 1220px the open index leaves the list less room than a tablet does. */
-const frame = ref<HTMLElement | null>(null)
+const frame = ref<InstanceType<typeof ListFrame> | null>(null)
 const compactCards = useCompactCards(frame)
+// The frame around the list draws none while it shows cards.
+defineExpose({ cards: compactCards })
 
 const showIpGeoToolbar = computed(() => props.columns.some((col) => col.key === 'ip_address'))
 
@@ -460,7 +469,8 @@ function showMobileField(key: string, row: AdminUsageLog): boolean {
 }
 
 /** An answer that kept its reader waiting is marked: over three minutes, and over five. */
-const LATENCY_TONE: Record<LatencySeverity, 'warn' | 'crit' | undefined> = { good: undefined, warn: undefined, slow: 'warn', critical: 'crit' }
+/** The mark every list gives a state that wants a look, or an act. */
+const LATENCY_MARK: Record<LatencySeverity, string> = { good: '', warn: '', slow: 'badge badge-warning', critical: 'badge badge-danger' }
 
 // 超过 1 分钟简化为 "Xm Ys"，免去人工换算（超过 1 小时再进位为 "Xh Ym"）
 const formatDuration = (ms: number | null | undefined): string => {
@@ -474,38 +484,52 @@ const formatDuration = (ms: number | null | undefined): string => {
 </script>
 
 <style scoped>
-/* On the wide list a name takes one line, so every row is the same height; a card shows its names whole. */
-.table-wrapper .usage-line { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Every row of the wide list has two lines. A name alone in its cell may take both, so a long one is still read whole; a
+   name with a note under it takes one. A card shows its names whole. */
+.table-wrapper .usage-line { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .table-wrapper .ag-cell-lines { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
-.table-wrapper .ag-cell-lines > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The model is what a record is about: it takes the name's width wherever it stands. From ten columns on the list
-   scrolls sideways, each column as wide as what it holds, a name at most 240px. */
-:root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(10))) tr > [data-column='model']):not(#ag):not(#ag) { width: 20%; }
-:root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(10))) tr > [data-column='tokens']):not(#ag):not(#ag) { width: 14%; }
-:root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(10))) tr > [data-column='model']:first-child):not(#ag):not(#ag) { width: 26%; }
-:root body .usage-log :deep(.table-wrapper table:has(th:nth-child(10)) :is(.usage-line, .usage-user > span)):not(#ag) { max-width: 240px; }
+.table-wrapper .ag-cell-lines > :not(:only-child, wbr), .table-wrapper [data-breakdown='cost'] .ag-cell-link { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The model is what a record is about: it takes the name's width wherever it stands. */
+:root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='model']):not(#ag):not(#ag) { width: 21.5%; }
+:root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='tokens']):not(#ag):not(#ag) { width: 14%; }
+:root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='user']:first-child):not(#ag):not(#ag) { width: 18.5%; }
+:root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='model']:first-child):not(#ag):not(#ag) { width: 26%; }
+/* In a window under 1400px each figure keeps the width of its longest value, so no sum is cut, and the names share the rest. */
+@media (max-width: 1399px) {
+  :root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='model']):not(#ag):not(#ag) { width: auto; }
+  :root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='account']):not(#ag):not(#ag) { width: 126px; }
+  :root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='tokens']):not(#ag):not(#ag) { width: 152px; }
+  :root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='cost']):not(#ag):not(#ag) { width: 124px; }
+  :root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='latency']):not(#ag):not(#ag) { width: 96px; }
+  :root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='created_at']):not(#ag):not(#ag) { width: 116px; }
+}
+/* From eight columns on the list scrolls sideways, each column as wide as what it holds, a name at most 240px. */
+:root body .usage-log :deep(.table-wrapper table:has(th:nth-child(8))):not(#ag):not(#ag) { width: max-content; min-width: 100%; table-layout: auto; }
+:root body .usage-log :deep(.table-wrapper table:has(th:nth-child(8)) tr > [data-column]):not(#ag):not(#ag):not(#ag) { width: auto; }
+:root body .usage-log :deep(.table-wrapper table:has(th:nth-child(8)) tr > [data-column]:not(:first-child, :last-child)):not(#ag):not(#ag):not(#ag) { padding-inline: var(--ag-space-04) !important; }
+:root body .usage-log :deep(.table-wrapper table:has(th:nth-child(8)) :is(.usage-line, .usage-user > span)):not(#ag) { max-width: 240px; }
 /* The wide list says where a request ended. The steps between, and the path beside a mark, are said where there is room
    for them: in the hint, on a card, and to a screen reader. */
 .table-wrapper :is(.usage-between, .usage-marked) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* A state that wants a look is a mark and a word in its ink. */
-:root body .usage-signal[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
-:root body .usage-signal[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
-.usage-signal[data-tone]::before { content: '▲ '; }
+/* A mark under a name is a second line like any other; where its words do not fit, their end is cut and never the mark. */
+:root body .ag-cell-lines > .badge:not(:first-child):not(#ag):not(#ag):not(#ag) { justify-content: safe center; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* A marked figure is as large as the one beside it, on a card too. */
+:root body .data-card-list .ag-cell-lines > .badge:first-child:not(#ag):not(#ag) { font-size: inherit; line-height: inherit; }
 
 /* The figure is the control: its first line carries the link's rule, the pointer finds the whole cell. On a card it stands
    on the lines of the card, and the finger finds a little more than it shows. */
-:root body .usage-detail:not(#ag) { position: relative; max-width: 100%; min-height: 40px; border: 0 !important; background: transparent !important; color: inherit; text-align: inherit; }
+:root body .usage-detail:not(#ag) { position: relative; max-width: 100%; min-height: var(--ag-control); border: 0 !important; background: transparent !important; color: inherit; text-align: inherit; }
 :root body .data-card-list .usage-detail:not(#ag) { min-height: 0; }
 .data-card-list .usage-detail::after { content: ''; position: absolute; inset: -8px 0; }
 :root body .usage-detail:is(:hover, [aria-expanded='true']) .ag-cell-link:not(#ag) { text-decoration-color: currentColor; }
 
-.usage-identifier { display: grid; grid-template-columns: minmax(0, 1fr) 32px; align-items: center; }
-.usage-identifier > button { display: inline-grid; place-items: center; width: 32px; height: 32px; }
+.usage-identifier { display: grid; grid-template-columns: minmax(0, 1fr) var(--ag-control-sm); align-items: center; }
+.usage-identifier > button { display: inline-grid; place-items: center; width: var(--ag-control-sm); height: var(--ag-control-sm); }
 
 /* Two columns, name left and figure right, in groups parted by one rule. */
-:root body .usage-breakdown:not(#ag) { z-index: 100000; padding: 8px var(--ag-u); overflow: auto; overscroll-behavior: contain; font-variant-numeric: tabular-nums; }
-:root body .usage-breakdown-group + .usage-breakdown-group:not(#ag) { margin-top: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--ag-paper) 36%, transparent) !important; }
-.usage-breakdown-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--ag-u); min-height: 24px; }
+:root body .usage-breakdown:not(#ag) { z-index: 100000; padding: var(--ag-space-03) var(--ag-space-05); overflow: auto; overscroll-behavior: contain; font-variant-numeric: tabular-nums; }
+:root body .usage-breakdown-group + .usage-breakdown-group:not(#ag) { margin-top: var(--ag-space-03); padding-top: var(--ag-space-03); border-top: 1px solid color-mix(in srgb, var(--ag-paper) 36%, transparent) !important; }
+.usage-breakdown-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--ag-space-05); min-height: var(--ag-size-xs); }
 .usage-breakdown-line > :last-child { margin-inline-start: auto; font-weight: 600; text-align: end; overflow-wrap: anywhere; }
 </style>

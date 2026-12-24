@@ -118,15 +118,17 @@
           :columns="columns"
           :data="proxies"
           :loading="loading"
+          :error="loadFailed && !proxies.length ? t('admin.proxies.failedToLoad') : undefined"
+          @retry="loadProxies"
           row-key="id"
           selectable
-          :selected-keys="selectedIds"
+          :selected-keys="bulk.ids"
           :selection-label="(proxy: Proxy) => t('common.selectRow', { name: proxy.name || '#' + proxy.id })"
           :server-side-sort="true"
           default-sort-key="id"
           default-sort-order="desc"
           @sort="handleSort"
-          @update:selected-keys="setSelectedIds($event.map(Number))"
+          @update:selected-keys="bulk.setIds"
         >
           <!-- A fold: while a column is put away, its word stands quietly under the cell it belongs to. -->
           <template #cell-name="{ value, row, mobile }">
@@ -142,7 +144,7 @@
                 <code :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="`${row.host}:${row.port}`"><BreakingText :text="row.host" /></code>
                 <span class="ag-cell-note whitespace-nowrap">{{ hiddenColumns.has('protocol') ? `${row.protocol.toUpperCase()} ${row.port}` : row.port }}</span>
               </div>
-              <span class="inline-flex shrink-0 items-center">
+              <span class="proxy-marks inline-flex shrink-0 items-center">
                 <button
                   type="button"
                   class="ag-row-action"
@@ -267,23 +269,10 @@
           </template>
 
           <template #empty>
-            <EmptyState :title="t(loadFailed ? 'admin.proxies.failedToLoad' : searchQuery.trim() || activeFilterCount ? 'admin.proxies.noMatches' : 'admin.proxies.noProxiesYet')" />
+            <EmptyState :title="t(searchQuery.trim() || activeFilterCount ? 'admin.proxies.noMatches' : 'admin.proxies.noProxiesYet')" />
           </template>
         </DataTable>
-        <SelectionBand v-if="selectedCount > 0" :label="t('admin.proxies.selectedCount', { count: selectedCount })" @clear="clearSelectedProxies">
-          <button type="button" class="btn btn-secondary" :disabled="batchTesting || loading" @click="handleBatchTest">
-            {{ t('admin.proxies.testConnection') }}
-          </button>
-          <button type="button" class="btn btn-secondary" :disabled="batchQualityChecking || loading" @click="handleBatchQualityCheck">
-            {{ t('admin.proxies.qualityCheck') }}
-          </button>
-          <button type="button" class="btn btn-secondary" @click="showExportDataDialog = true">
-            {{ t('admin.proxies.dataExport') }}
-          </button>
-          <button type="button" class="btn btn-danger" data-testid="proxies-batch-delete" @click="openBatchDelete">
-            {{ t('admin.proxies.batchDeleteAction') }}
-          </button>
-        </SelectionBand>
+        <BulkBand :list="bulk" :acts="bulkActs" />
         </div>
       </template>
 
@@ -417,6 +406,8 @@
       </template>
     </BaseDialog>
 
+    <ProxyBulkEdit :show="showBulkEdit" :list="bulk" :backup-options="backupProxyOptions()" @close="showBulkEdit = false" />
+
     <!-- Delete Confirmation Dialog -->
     <ConfirmDialog
       :show="showDeleteDialog"
@@ -434,7 +425,7 @@
     <ConfirmDialog
       :show="showBatchDeleteDialog"
       :title="t('admin.proxies.batchDelete')"
-      :subject="t('admin.proxies.selectedCount', { count: selectedCount })"
+      :subject="t('admin.proxies.selectedCount', { count: bulk.count })"
       :message="t('admin.proxies.batchDeleteConfirm')"
       :confirm-text="t('common.delete')"
       :cancel-text="t('common.cancel')"
@@ -445,7 +436,7 @@
     <ConfirmDialog
       :show="showExportDataDialog"
       :title="t('admin.proxies.exportProxies')"
-      :subject="selectedCount ? t('admin.proxies.selectedCount', { count: selectedCount }) : undefined"
+      :subject="bulk.count ? t('admin.proxies.selectedCount', { count: bulk.count }) : undefined"
       :message="t('admin.proxies.dataExportConfirmMessage')"
       :confirm-text="t('admin.proxies.dataExport')"
       :cancel-text="t('common.cancel')"
@@ -467,13 +458,15 @@
       @close="closeQualityReportDialog"
     >
       <div v-if="qualityReport" class="ag-sections">
-        <SetSection :title="qualityReportProxy?.name || ''" :level="4" />
-        <dl class="ag-figures ag-rooms proxy-report" data-pair style="--ag-rooms: 3">
-          <div v-for="reading in qualityReadings" :key="reading.label">
-            <dt>{{ reading.label }}</dt>
-            <dd>{{ reading.value }}</dd>
-          </div>
-        </dl>
+        <SetSection :title="qualityReportProxy?.name || ''" :level="4" bare>
+          <dl class="ag-figures ag-rooms proxy-report" data-pair style="--ag-rooms: 3">
+            <div v-for="reading in qualityReadings" :key="reading.label">
+              <dt>{{ reading.label }}</dt>
+              <!-- An address turns after its dots and colons, not inside a group of its digits. -->
+              <dd><template v-if="reading.address"><template v-for="(part, index) in breakAfter(String(reading.value), ':.')" :key="index">{{ part }}<wbr /></template></template><template v-else>{{ reading.value }}</template></dd>
+            </div>
+          </dl>
+        </SetSection>
         <DataTable class="proxy-report-targets" :columns="qualityColumns" :data="qualityReport.items" row-key="target">
           <template #cell-target="{ value }">{{ qualityTargetLabel(value) }}</template>
           <template #cell-status="{ value }">
@@ -481,8 +474,8 @@
           </template>
           <template #cell-message="{ row, mobile }">
             <div v-if="row.message || row.cf_ray" class="ag-cell-lines">
-              <span v-if="row.message" :class="mobile || !row.cf_ray ? 'line-clamp-2 !whitespace-normal' : 'truncate'" :title="row.message">{{ row.message }}</span>
-              <span v-if="row.cf_ray" class="ag-cell-note truncate" :title="row.cf_ray">cf-ray {{ row.cf_ray }}</span>
+              <span v-if="row.message" :class="mobile ? '[overflow-wrap:anywhere]' : row.cf_ray ? 'truncate' : 'line-clamp-2 !whitespace-normal'" :title="row.message">{{ row.message }}</span>
+              <span v-if="row.cf_ray" class="ag-cell-note" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.cf_ray">cf-ray {{ row.cf_ray }}</span>
             </div>
             <template v-else>—</template>
           </template>
@@ -500,22 +493,30 @@
       @close="closeAccountsModal"
     >
       <div class="ag-sections">
-        <SetSection :title="accountsProxy?.name || ''" :level="4" />
-        <DataTable class="proxy-accounts" :columns="accountColumns" :data="proxyAccounts" :loading="accountsLoading" row-key="id">
-          <template #cell-name="{ value, mobile }">
-            <span class="block" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="value">{{ value }}</span>
-          </template>
-          <template #cell-platform="{ row }">
-            <PlatformTypeBadge :platform="row.platform" :type="row.type" />
-          </template>
-          <template #cell-notes="{ value }">
-            <span v-if="value" class="line-clamp-2" :title="value">{{ value }}</span>
-            <template v-else>—</template>
-          </template>
-          <template #empty>
-            <EmptyState :title="accountsFailed ? t('admin.proxies.accountsFailed') : t('admin.proxies.accountsEmpty')" />
-          </template>
-        </DataTable>
+        <SetSection :title="accountsProxy?.name || ''" :level="4" bare>
+          <DataTable
+            class="proxy-accounts"
+            :lines="1"
+            :columns="accountColumns"
+            :data="proxyAccounts"
+            :loading="accountsLoading"
+            :error="accountsFailed ? t('admin.proxies.accountsFailed') : undefined"
+            row-key="id"
+            @retry="accountsProxy && openAccountsModal(accountsProxy)"
+          >
+            <template #cell-name="{ value, mobile }">
+              <span class="block" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="value">{{ value }}</span>
+            </template>
+            <template #cell-platform="{ row }">
+              <PlatformTypeBadge :platform="row.platform" :type="row.type" />
+            </template>
+            <template #cell-notes="{ value, mobile }">
+              <span v-if="value" class="block" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="value">{{ value }}</span>
+              <template v-else>—</template>
+            </template>
+            <template #empty><EmptyState :title="t('admin.proxies.accountsEmpty')" /></template>
+          </DataTable>
+        </SetSection>
       </div>
     </BaseDialog>
     <FloatingMenu
@@ -565,7 +566,8 @@ import SetSection from '@/components/common/SetSection.vue'
 import ViewTabs from '@/components/common/ViewTabs.vue'
 import BreakingText from '@/components/common/BreakingText.vue'
 import RecordTime from '@/components/admin/RecordTime.vue'
-import SelectionBand from '@/components/admin/SelectionBand.vue'
+import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
+import ProxyBulkEdit from '@/components/bulk/ProxyBulkEdit.vue'
 import ImportDataModal from '@/components/admin/proxy/ImportDataModal.vue'
 import ProxyFormFields, { type ProxyFormState } from '@/components/admin/proxy/ProxyFormFields.vue'
 import Select from '@/components/common/Select.vue'
@@ -575,9 +577,10 @@ import type { IconName } from '@/components/icons/iconPaths'
 import PlatformTypeBadge from '@/components/common/PlatformTypeBadge.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { useSwipeSelect } from '@/composables/useSwipeSelect'
-import { useTableSelection } from '@/composables/useTableSelection'
+import { useBulkList } from '@/composables/useBulkList'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatDateOnly, formatDateTime } from '@/utils/format'
+import { breakAfter } from '@/utils/breakText'
 import { daysUntil, EXPIRY_WARN_DAYS, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 import { useCompactCards } from '@/composables/useCompactCards'
 
@@ -595,8 +598,8 @@ const allColumns = computed<Column[]>(() => [
   { key: 'protocol', label: t('admin.proxies.columns.protocol'), sortable: true, mobileRole: 'pair' },
   { key: 'auth', label: t('admin.proxies.columns.auth'), sortable: false, mobileRole: 'block' },
   { key: 'location', label: t('admin.proxies.columns.location'), sortable: false, mobileRole: 'pair' },
-  { key: 'account_count', label: t('admin.proxies.columns.accounts'), sortable: true, mobileRole: 'lead' },
-  { key: 'latency', label: t('admin.proxies.columns.latency'), sortable: false, mobileRole: 'pair' },
+  { key: 'account_count', label: t('admin.proxies.columns.accounts'), sortable: true, numeric: true, mobileRole: 'lead' },
+  { key: 'latency', label: t('admin.proxies.columns.latency'), sortable: false, numeric: true, mobileRole: 'pair' },
   { key: 'expiry', label: t('admin.proxies.columns.expiry'), sortable: true, mobileRole: 'pair' },
   { key: 'created_at', label: t('admin.proxies.columns.createdAt'), sortable: true, mobileRole: 'pair' },
   { key: 'latency_checked_at', label: t('admin.proxies.qualityCheckedAt'), sortable: false, mobileRole: 'pair' },
@@ -705,26 +708,33 @@ const qualityCheckingProxyIds = ref<Set<number>>(new Set())
 const batchTesting = ref(false)
 const batchQualityChecking = ref(false)
 const proxyTableRef = ref<HTMLElement | null>(null)
-const {
-  selectedSet: selectedProxyIds,
-  selectedIds,
-  selectedCount,
-  isSelected,
-  setSelectedIds,
-  select,
-  deselect,
-  clear: clearSelectedProxies,
-  removeMany: removeSelectedProxies,
-  batchUpdate
-} = useTableSelection<Proxy>({
+const bulk = useBulkList<Proxy>({
   rows: proxies,
-  getId: (proxy) => proxy.id
+  getId: (proxy) => proxy.id,
+  getName: (proxy) => proxy.name || `${proxy.host}:${proxy.port}`,
+  reload: () => loadProxies(),
+  scope: () => [filters.protocol, filters.status, searchQuery.value],
+  fetchPage: (page, size) => adminAPI.proxies.list(page, size, { ...buildProxyQueryFilters(), sort_by: 'id', sort_order: 'asc' }),
+  total: () => pagination.total,
+  pagination
 })
+const showBulkEdit = ref(false)
+const bulkActs = computed<BulkActItem[]>(() => [
+  { key: 'edit', label: t('bulk.edit'), onSelect: () => { showBulkEdit.value = true } },
+  { key: 'test', label: t('admin.proxies.testConnection'), disabled: batchTesting.value || loading.value, onSelect: handleBatchTest },
+  { key: 'quality', label: t('admin.proxies.qualityCheck'), disabled: batchQualityChecking.value || loading.value, onSelect: handleBatchQualityCheck },
+  { key: 'export', label: t('admin.proxies.dataExport'), onSelect: () => { showExportDataDialog.value = true } },
+  { key: 'delete', label: t('admin.proxies.batchDeleteAction'), danger: true, onSelect: openBatchDelete }
+])
 useSwipeSelect(proxyTableRef, {
-  isSelected,
-  select,
-  deselect,
-  batchUpdate
+  isSelected: bulk.has,
+  select: (id) => bulk.setIds([...bulk.ids, id]),
+  deselect: (id) => bulk.remove([id]),
+  batchUpdate: (change) => {
+    const ids = new Set(bulk.ids)
+    change(ids)
+    bulk.setIds([...ids])
+  }
 })
 const accountsProxy = ref<Proxy | null>(null)
 const proxyAccounts = ref<ProxyAccountSummary[]>([])
@@ -810,10 +820,10 @@ const moreMenuOpen = ref(false)
 const moreAnchor = ref<HTMLElement | null>(null)
 const batchBusy = computed(() => batchTesting.value || batchQualityChecking.value)
 const listActions = computed<Array<{ key: string; icon: IconName; label: string; disabled?: boolean; onSelect: () => void }>>(() => [
-  { key: 'test', icon: 'checkCircle', label: t(selectedCount.value ? 'admin.proxies.testConnection' : 'admin.proxies.batchTest'), disabled: batchTesting.value || loading.value, onSelect: handleBatchTest },
-  { key: 'quality', icon: 'shield', label: t(selectedCount.value ? 'admin.proxies.qualityCheck' : 'admin.proxies.batchQualityCheck'), disabled: batchQualityChecking.value || loading.value, onSelect: handleBatchQualityCheck },
+  { key: 'test', icon: 'checkCircle', label: t(bulk.count ? 'admin.proxies.testConnection' : 'admin.proxies.batchTest'), disabled: batchTesting.value || loading.value, onSelect: handleBatchTest },
+  { key: 'quality', icon: 'shield', label: t(bulk.count ? 'admin.proxies.qualityCheck' : 'admin.proxies.batchQualityCheck'), disabled: batchQualityChecking.value || loading.value, onSelect: handleBatchQualityCheck },
   { key: 'import', icon: 'upload', label: t('admin.proxies.dataImport'), onSelect: () => { showImportData.value = true } },
-  { key: 'export', icon: 'download', label: t(selectedCount.value ? 'admin.proxies.dataExportSelected' : 'admin.proxies.dataExport'), onSelect: () => { showExportDataDialog.value = true } }
+  { key: 'export', icon: 'download', label: t(bulk.count ? 'admin.proxies.dataExportSelected' : 'admin.proxies.dataExport'), onSelect: () => { showExportDataDialog.value = true } }
 ])
 function pickListAction(run: () => void) {
   // Focus returns to the mark first, so a dialog opened from here gives focus back to something still on the page.
@@ -1359,7 +1369,7 @@ const qualityReadings = computed(() => {
     { label: t('admin.proxies.qualityScore'), value: report.score },
     { label: t('admin.proxies.qualityGradeLabel'), value: report.grade },
     { label: t('admin.proxies.qualityBaseLatency'), value: typeof report.base_latency_ms === 'number' ? `${report.base_latency_ms} ms` : '—' },
-    { label: t('admin.proxies.qualityExitIP'), value: report.exit_ip || '—' },
+    { label: t('admin.proxies.qualityExitIP'), value: report.exit_ip || '—', address: true },
     { label: t('admin.proxies.qualityCountry'), value: report.country || '—' },
     { label: t('admin.proxies.qualityCheckedAt'), value: formatDateTime(new Date(report.checked_at * 1000)) }
   ]
@@ -1368,7 +1378,7 @@ const qualityColumns = computed<Column[]>(() => [
   { key: 'target', label: t('admin.proxies.qualityTableTarget'), mobileRole: 'title' },
   { key: 'status', label: t('admin.proxies.qualityTableStatus'), mobileRole: 'corner' },
   { key: 'message', label: t('admin.proxies.qualityTableMessage'), mobileRole: 'lead' },
-  { key: 'http_status', label: 'HTTP', mobileRole: 'pair' },
+  { key: 'http_status', label: 'HTTP', numeric: true, mobileRole: 'pair' },
   { key: 'latency_ms', label: t('admin.proxies.qualityTableLatency'), mobileRole: 'pair' }
 ])
 const accountColumns = computed<Column[]>(() => [
@@ -1489,8 +1499,8 @@ const handleBatchTest = async () => {
   batchTesting.value = true
   try {
     let ids: number[] = []
-    if (selectedCount.value > 0) {
-      ids = Array.from(selectedProxyIds.value)
+    if (bulk.count > 0) {
+      ids = [...bulk.ids]
     } else {
       const allProxies = await fetchAllProxiesForBatch()
       ids = allProxies.map((proxy) => proxy.id)
@@ -1518,8 +1528,8 @@ const handleBatchQualityCheck = async () => {
   batchQualityChecking.value = true
   try {
     let ids: number[] = []
-    if (selectedCount.value > 0) {
-      ids = Array.from(selectedProxyIds.value)
+    if (bulk.count > 0) {
+      ids = [...bulk.ids]
     } else {
       const allProxies = await fetchAllProxiesForBatch()
       ids = allProxies.map((proxy) => proxy.id)
@@ -1560,8 +1570,8 @@ const handleExportData = async () => {
   exportingData.value = true
   try {
     const dataPayload = await adminAPI.proxies.exportData(
-      selectedCount.value > 0
-        ? { ids: Array.from(selectedProxyIds.value) }
+      bulk.count > 0
+        ? { ids: [...bulk.ids] }
         : {
             filters: buildProxyQueryFilters()
           }
@@ -1594,7 +1604,7 @@ const handleDelete = (proxy: Proxy) => {
 }
 
 const openBatchDelete = () => {
-  if (selectedCount.value === 0) {
+  if (bulk.count === 0) {
     return
   }
   showBatchDeleteDialog.value = true
@@ -1607,7 +1617,7 @@ const confirmDelete = async () => {
     await adminAPI.proxies.delete(deletingProxy.value.id)
     appStore.showSuccess(t('admin.proxies.proxyDeleted'))
     showDeleteDialog.value = false
-    removeSelectedProxies([deletingProxy.value.id])
+    bulk.remove([deletingProxy.value.id])
     deletingProxy.value = null
     loadProxies()
   } catch (error: any) {
@@ -1617,7 +1627,7 @@ const confirmDelete = async () => {
 }
 
 const confirmBatchDelete = async () => {
-  const ids = Array.from(selectedProxyIds.value)
+  const ids = [...bulk.ids]
   if (ids.length === 0) {
     showBatchDeleteDialog.value = false
     return
@@ -1634,7 +1644,7 @@ const confirmBatchDelete = async () => {
       appStore.showInfo(t('admin.proxies.batchDeleteSkipped', { skipped }))
     }
 
-    clearSelectedProxies()
+    bulk.clear()
     showBatchDeleteDialog.value = false
     loadProxies()
   } catch (error: any) {
@@ -1724,28 +1734,52 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* The shares of a row: the name, the address with its two marks and the credentials are long, a count is short, the
-   two states divide the rest evenly. Three actions need no more than their own width. */
-:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > .w-11 + [data-column='name']) { width: 16.5%; }
-:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='address']) { width: 18.5%; font-variant-ligatures: none; }
+/* Every short fact takes the width of its words and stays on one line; the address with its two marks takes a fifth, the name
+   the rest. Three actions need no more than their own width. A longer latency widens its column (--ag-figure-n: the longest
+   value DataTable has measured; the latency is the widest figure here, wherever the chosen columns put it). */
+:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper) { --proxy-latency: max(var(--ag-figure-1, 0px), var(--ag-figure-2, 0px), var(--ag-figure-3, 0px), var(--ag-figure-4, 0px), var(--ag-figure-5, 0px), var(--ag-figure-6, 0px)); }
+:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper :is(.ag-figure, .ag-figure-content)):not(#ag) { max-width: none; }
+:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > .w-11 + [data-column='name']) { width: auto; }
+:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='address']) { width: 22%; font-variant-ligatures: none; }
 :root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='auth']) { width: 10%; }
-:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='account_count']) { width: 7%; }
-:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='expiry']) { width: 10.5%; }
+:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='account_count']) { width: 84px; }
+:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='latency']) { width: max(104px, calc(var(--proxy-latency) + var(--ag-space-05))); }
+:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='expiry']) { width: 116px; }
+:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='status']) { width: 100px; }
 :root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='actions']) { width: 128px; }
+:root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > :is([data-column='account_count'], [data-column='latency'], [data-column='expiry'], [data-column='status'])) { white-space: nowrap; }
+@media (max-width: 1439px) {
+  :root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='address']) { width: 21%; }
+  :root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='auth']) { width: 84px; }
+  :root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='account_count']) { width: 76px; }
+  :root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='latency']) { width: max(88px, calc(var(--proxy-latency) + var(--ag-space-03))); }
+  :root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='expiry']) { width: 106px; }
+  :root body .ag-proxy-list:not(#ag) :deep(.table-wrapper tr > [data-column='status']) { width: 92px; }
+  :root body .ag-proxy-list:not(#ag) :deep(.table-wrapper.table-wrapper tr > :is([data-column='account_count'], [data-column='latency'], [data-column='expiry'], [data-column='status'])) { padding-inline: var(--ag-space-02) !important; }
+}
 /* The word over the address stands over the address, not over its two marks. */
-:root body .ag-proxy-list :deep(.table-wrapper th[data-column='address']):not(#ag):not(#ag) { padding-inline-end: 74px !important; }
-.proxy-password { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
-:root body .proxy-password > :deep(.ag-reveal):not(#ag):not(#ag) { width: 32px; height: 32px; margin: -6px -8px -6px -4px; color: var(--ag-ink) !important; }
-/* The two ways to create fill one frame: the list is as tall as the fields of a single proxy, whatever is said under it. */
+:root body .ag-proxy-list :deep(.table-wrapper th[data-column='address']):not(#ag):not(#ag):not(#ag) { padding-inline: var(--ag-space-03) var(--ag-space-11) !important; }
+/* On a card the last mark, not the edge of its square, ends on the line of the state above it. */
+.data-card .proxy-marks { margin-inline-end: calc((var(--ag-icon-control) - var(--ag-control-sm)) / 2); }
+@media (max-width: 767px) { .data-card .proxy-marks { margin-inline-end: calc((var(--ag-icon-control) - var(--ag-control)) / 2); } }
+.proxy-password { display: inline-flex; align-items: center; justify-content: center; gap: var(--ag-space-02); min-width: 0; }
+:root body .proxy-password > :deep(.ag-reveal):not(#ag):not(#ag) { width: 32px; height: 32px; margin: calc(var(--ag-space-03) * -1) calc(var(--ag-space-03) * -1) calc(var(--ag-space-03) * -1) calc(var(--ag-space-02) * -1); color: var(--ag-ink) !important; }
+/* The two ways to create fill one frame: the list is as tall as the fields of a single proxy (621px), whatever is said under
+   it, and stands 48px over the floor like every last field. On a short window it takes what the dialog can show (the window
+   less 32px of air and 149px of bands and lines), so that only the list scrolls. */
+.proxy-batch > .ag-form:last-child { padding-bottom: var(--ag-space-09); }
+/* The format breaks after its comma, never inside a word. */
+:root:lang(zh) .proxy-batch .input-hint { word-break: keep-all; }
 @media (min-width: 768px) {
-  .proxy-batch { min-height: 610px; grid-template-rows: minmax(0, 1fr); }
+  .proxy-batch { min-height: min(621px, 100dvh - 181px); grid-template-rows: minmax(0, 1fr); }
   .proxy-batch > .ag-form { align-content: stretch; }
   .proxy-batch > .ag-form > .ag-wide { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 }
 /* The first three readings are figures. An address, a place and a time under them are words. */
-:root body .proxy-report > div:nth-child(n + 4) > dd:not(#ag) { font-size: var(--ag-type-body); }
+:root body .proxy-report > div:nth-child(n + 4) > dd:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 /* In pairs a figure stands beside a word, so all six take the size of words. */
-@media (max-width: 767px) { :root body .proxy-report > div > dd:not(#ag) { font-size: var(--ag-type-body); line-height: 24px; } }
+@media (max-width: 767px) { :root body .proxy-report > div > dd:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
 :root body .proxy-accounts.table-wrapper:not(#ag) :deep(tr > [data-column='name']:first-child) { width: 33.34%; }
+:root body .proxy-accounts.table-wrapper:not(#ag) :deep(tr > [data-column='notes']) { width: 40%; }
 :root body .proxy-report-targets.table-wrapper:not(#ag) :deep(tr > [data-column='message']) { width: 36%; }
 </style>

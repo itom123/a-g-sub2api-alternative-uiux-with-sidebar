@@ -36,7 +36,7 @@
     <p v-if="isCredits && snapshotTime" class="ag-usage-band" data-testid="ollama-cloud-snapshot-time"><span>{{ t('admin.accounts.ollamaCloud.updatedAt') }}</span> <span>{{ snapshotTime }}</span></p>
     <!-- What else the account's details know (today's traffic) stands over the button, which is the floor in every panel. -->
     <slot />
-    <div v-if="state.configured" class="ag-floor">
+    <div v-if="state.configured" class="ag-floor" data-bleed>
       <button type="button" class="btn btn-secondary" :disabled="refreshing" data-testid="ollama-cloud-usage-query" @click="refreshUsage">
         <Icon v-if="refreshing" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
         {{ t('admin.accounts.usageWindow.activeQuery') }}

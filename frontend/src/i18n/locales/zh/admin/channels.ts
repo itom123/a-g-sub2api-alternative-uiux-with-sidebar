@@ -68,9 +68,10 @@ export default {
         allPlatforms: '全部平台',
         fetchedAt: '目录读取于',
         loadFailed: '标准定价加载失败',
-        showingPrevious: '正在显示上次成功的数据，请刷新重试。',
+        showingPrevious: '正在显示上次成功的数据。',
         retry: '重试',
         empty: '没有匹配的标准价格',
+        none: '目录中暂无价格',
         model: '模型',
         morePricing: '更多计价规则',
         reasoning: '推理强度',
@@ -411,7 +412,7 @@ export default {
       flaggedHashCount: '{count} 个哈希',
       flaggedHashPlaceholder: '粘贴完整 64 位输入哈希',
       deleteFlaggedHash: '删除指定哈希',
-      clearFlaggedHashes: '清空全部',
+      clearFlaggedHashes: '清空哈希',
       clearFlaggedHashesConfirm: '确定要清空全部风险输入哈希吗？此操作不会删除审核记录，但会取消所有历史哈希拦截。',
       flaggedHashDeleted: '风险哈希已删除',
       flaggedHashNotFound: '该风险哈希不存在',
@@ -872,7 +873,7 @@ export default {
         step2: {
           title: '分配给用户',
           line1: '点击本页的「分配订阅」',
-          line2: '在弹窗中搜索用户邮箱并选择目标用户',
+          line2: '在弹窗中搜索用户邮箱，选择目标用户',
           line3: '选分组、设有效期，点击「分配」'
         },
         step3: {

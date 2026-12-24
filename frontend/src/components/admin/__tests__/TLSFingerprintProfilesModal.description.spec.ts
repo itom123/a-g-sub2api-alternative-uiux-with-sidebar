@@ -22,8 +22,8 @@ const profile = {
   extensions: [0], created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z'
 }
 
-async function openProfiles() {
-  mocks.list.mockResolvedValue([profile])
+async function openProfiles(answer = () => { mocks.list.mockResolvedValue([profile]) }) {
+  answer()
   const wrapper = mount(TLSFingerprintProfilesModal, {
     props: { show: false },
     global: { stubs: {
@@ -36,7 +36,7 @@ async function openProfiles() {
   return wrapper
 }
 
-const descriptionInput = 'input[placeholder="admin.tlsFingerprintProfiles.form.descriptionPlaceholder"]'
+const descriptionInput = 'input[id$="-description"]'
 
 describe('TLS fingerprint profile description', () => {
   it('sends an empty description when the existing one is cleared on edit', async () => {
@@ -51,6 +51,19 @@ describe('TLS fingerprint profile description', () => {
     expect(mocks.update).toHaveBeenCalledOnce()
     expect(mocks.update.mock.calls[0][0]).toBe(9)
     expect(mocks.update.mock.calls[0][1]).toHaveProperty('description', '')
+  })
+
+  it('says that the list could not be read, never that there is none, and reads it again', async () => {
+    mocks.list.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = await openProfiles(() => {})
+    expect(wrapper.text()).toContain('admin.tlsFingerprintProfiles.loadFailed')
+    expect(wrapper.text()).not.toContain('admin.tlsFingerprintProfiles.noProfiles')
+    mocks.list.mockResolvedValueOnce([profile])
+    await wrapper.get('[data-testid="empty-retry"]').trigger('click')
+    await flushPromises()
+    expect(mocks.list).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('Chrome')
+    expect(wrapper.text()).toContain('Old description')
   })
 
   it('still sends null for a blank description on create', async () => {

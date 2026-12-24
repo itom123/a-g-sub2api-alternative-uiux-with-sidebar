@@ -1,5 +1,5 @@
 // The account notices' layout. PR 52's rules are covered by UserDashboardBalanceWarning.spec.ts; this checks what the
-// redesign adds: one titled room per notice with its signal, the unknown frame, one floor that ends with 充值.
+// redesign adds: one titled room per notice with its signal, the room for what is not known, one floor that ends with 充值.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { reactive } from 'vue'
@@ -79,7 +79,7 @@ describe('account notices layout', () => {
     expect(low.get('[data-testid="service-top-up"]').classes()).toContain('btn-primary')
   })
 
-  it('shows data that did not refresh in the dashed unknown frame, not as a notice', async () => {
+  it('says what did not refresh in a room of its own, not as a notice', async () => {
     mocks.progress.mockRejectedValue(new Error('offline'))
     mocks.store.currentSubscriptions = [sub(1, 85)]
     const wrapper = render(); await flushPromises()

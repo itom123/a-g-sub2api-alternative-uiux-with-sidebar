@@ -34,6 +34,23 @@ describe('monitor detail request ownership', () => {
     expect(mocks.showError).not.toHaveBeenCalled(); expect(w.text()).toContain('common.loading')
     current.resolve(detail('current')); await flushPromises(); expect(w.text()).toContain('current')
   })
+  it('waits in the shape of its table, one pale row for each model of the channel', async () => {
+    mocks.status.mockReturnValueOnce(deferred().promise)
+    const w = open(); await w.setProps({ models: 3 })
+    const waiting = w.get('[role="status"]')
+    expect(waiting.text()).toBe('common.loading')
+    // The head and three models.
+    expect(waiting.findAll('[aria-hidden="true"]')).toHaveLength(4)
+    expect(w.find('table').exists()).toBe(false)
+  })
+  it('names no state of the present when the channel was not checked lately', async () => {
+    mocks.status.mockResolvedValue(detail('model'))
+    const w = open(); await flushPromises()
+    expect(w.get('.monitor-detail-state').text()).toContain('operational')
+    await w.setProps({ stale: true })
+    expect(w.get('.monitor-detail-state').text()).toBe('monitorCommon.notChecked')
+    expect(w.get('.monitor-detail-state').attributes('data-state')).toBe('none')
+  })
   it('reports a failure for the current monitor', async () => {
     mocks.status.mockRejectedValueOnce(new Error('current failure'))
     const w = open(); await flushPromises()

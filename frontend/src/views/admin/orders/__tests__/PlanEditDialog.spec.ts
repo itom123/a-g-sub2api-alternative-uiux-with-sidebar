@@ -3,7 +3,9 @@ import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import PlanEditDialog from '../PlanEditDialog.vue'
-import type { AdminGroup } from '@/types'
+import { adminAPI } from '@/api/admin'
+import type { AdminGroup, AdminUser } from '@/types'
+import type { SubscriptionPlan } from '@/types/payment'
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
@@ -261,6 +263,31 @@ describe('PlanEditDialog with a plan stored in the old way', () => {
     unit.vm.$emit('update:modelValue', 'weeks')
     await wrapper.get('form').trigger('submit')
     expect(updatePlan).toHaveBeenLastCalledWith(5, expect.objectContaining({ validity_unit: 'weeks' }))
+    wrapper.unmount()
+  })
+
+  it('says that an account already chosen could not be read, and reads only that one again', async () => {
+    const getById = vi.mocked(adminAPI.users.getById)
+    getById.mockClear()
+    getById.mockResolvedValueOnce({ id: 7, email: 'first@example.com', username: 'First' } as AdminUser).mockRejectedValueOnce(new Error('offline'))
+    const plan = { id: 1, name: 'Campus', group_id: 1, description: 'x', price: 10, validity_days: 30, validity_unit: 'days', features: [], for_sale: true, sort_order: 0, eligible_user_ids: [7, 42] } as unknown as SubscriptionPlan
+    const wrapper = mount(PlanEditDialog, {
+      props: { show: false, plan, groups: [], paymentConfig: null },
+      global: { stubs: { BaseDialog: BaseDialogStub, Select: SelectStub, Icon: true, GroupBadge: true } },
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    expect(getById.mock.calls).toEqual([[7], [42]])
+    expect(wrapper.get('[role="alert"]').text()).toContain('admin.users.failedToLoad')
+    expect(wrapper.text()).toContain('First')
+    expect(wrapper.text()).not.toContain('Principal')
+
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(getById.mock.calls).toEqual([[7], [42], [42]])
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Principal')
+    expect(wrapper.findAll('.account-picks input:checked')).toHaveLength(2)
     wrapper.unmount()
   })
 })

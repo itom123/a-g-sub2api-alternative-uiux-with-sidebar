@@ -1,5 +1,5 @@
 <template>
-  <AuthLayout :title="stepTitle">
+  <AuthLayout :title="stepTitle" :class="{ 'ag-auth-checked': turnstileEnabled && turnstileSiteKey }">
     <!-- Two-step verification and the terms take the form's own place in the frame. -->
     <TotpLoginModal
       v-if="show2FAModal"
@@ -31,7 +31,10 @@
               :disabled="authActionDisabled"
               class="input"
               :class="{ 'input-error': errors.email }"
+              :aria-invalid="errors.email ? true : undefined"
+              :aria-describedby="errors.email ? 'email-error' : undefined"
             />
+            <p v-if="errors.email" id="email-error" class="input-error-text">{{ errors.email }}</p>
           </div>
           <div>
             <label for="password" class="input-label">{{ t('auth.passwordLabel') }}</label>
@@ -45,9 +48,12 @@
                 :disabled="authActionDisabled"
                 class="input pr-11"
                 :class="{ 'input-error': errors.password }"
+                :aria-invalid="errors.password ? true : undefined"
+                :aria-describedby="errors.password ? 'password-error' : undefined"
               />
               <RevealButton v-model="showPassword" :disabled="authActionDisabled" aria-controls="password" />
             </div>
+            <p v-if="errors.password" id="password-error" class="input-error-text">{{ errors.password }}</p>
           </div>
           <router-link v-if="passwordResetEnabled && !backendModeEnabled" to="/forgot-password" class="ag-auth-line">
             {{ t('auth.forgotPassword') }}
@@ -82,7 +88,7 @@
           @open="showAgreementModal = true"
         />
 
-        <div class="ag-floor">
+        <div class="ag-floor" data-bleed>
           <router-link
             v-if="!backendModeEnabled && registrationEnabled"
             to="/register"
@@ -101,6 +107,10 @@
           </button>
         </div>
       </div>
+
+      <!-- Why the last try stopped, or what the check before it still needs; it stands under the floor, so the button
+           that was pressed does not move. -->
+      <p v-if="errors.turnstile || errorMessage" role="alert" data-testid="login-error" class="ag-auth-error">{{ errors.turnstile || errorMessage }}</p>
 
       <div
         v-if="showPasskeyLogin || showOAuthLogin"
@@ -144,7 +154,7 @@
 
 <script setup lang="ts">
 import RevealButton from '@/components/common/RevealButton.vue'
-import { computed, nextTick, ref, reactive, onMounted, watch } from 'vue'
+import { computed, nextTick, ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
@@ -156,6 +166,7 @@ import EmailOAuthButtons from '@/components/auth/EmailOAuthButtons.vue'
 import LoginAgreementDialog from '@/components/auth/LoginAgreementDialog.vue'
 import LoginAgreementPrompt from '@/components/auth/LoginAgreementPrompt.vue'
 import TotpLoginModal from '@/components/auth/TotpLoginModal.vue'
+import { focusFirstFault } from '@/components/auth/fieldFaults'
 import Icon from '@/components/icons/Icon.vue'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
@@ -196,15 +207,15 @@ const publicSettingsLoaded = ref<boolean>(false)
 // still waits for the answer of the request below.
 const injected = appStore.cachedPublicSettings
 const registrationEnabled = ref<boolean>(injected?.registration_enabled === true)
-const turnstileEnabled = ref<boolean>(false)
-const turnstileSiteKey = ref<string>('')
-const tencentCaptchaEnabled = ref<boolean>(false)
-const tencentCaptchaAppId = ref<string>('')
-const tencentCaptchaRegion = ref<string>('cn')
-const aliyunCaptchaEnabled = ref<boolean>(false)
-const aliyunCaptchaSceneId = ref<string>('')
-const aliyunCaptchaPrefix = ref<string>('')
-const aliyunCaptchaRegion = ref<string>('cn')
+const turnstileEnabled = ref<boolean>(injected?.turnstile_enabled === true)
+const turnstileSiteKey = ref<string>(injected?.turnstile_site_key || '')
+const tencentCaptchaEnabled = ref<boolean>(injected?.tencent_captcha_enabled === true)
+const tencentCaptchaAppId = ref<string>(injected?.tencent_captcha_app_id || '')
+const tencentCaptchaRegion = ref<string>(injected?.tencent_captcha_region || 'cn')
+const aliyunCaptchaEnabled = ref<boolean>(injected?.aliyun_captcha_enabled === true)
+const aliyunCaptchaSceneId = ref<string>(injected?.aliyun_captcha_scene_id || '')
+const aliyunCaptchaPrefix = ref<string>(injected?.aliyun_captcha_prefix || '')
+const aliyunCaptchaRegion = ref<string>(injected?.aliyun_captcha_region || 'cn')
 const linuxdoOAuthEnabled = ref<boolean>(injected?.linuxdo_oauth_enabled === true)
 const dingtalkOAuthEnabled = ref<boolean>(injected?.dingtalk_oauth_enabled === true)
 const wechatOAuthEnabled = ref<boolean>(injected ? isWeChatWebOAuthEnabled(injected) : false)
@@ -263,10 +274,6 @@ const errors = reactive({
   turnstile: ''
 })
 
-const validationToastMessage = computed(
-  () => errors.email || errors.password || errors.turnstile || ''
-)
-
 const agreementGateActive = computed(
   () => loginAgreementEnabled.value && !agreementAccepted.value
 )
@@ -309,21 +316,16 @@ const stepTitle = computed(() => {
   return agreementOpen.value ? t('legal.loginAgreementPrompt.dialogTitle') : t('auth.welcomeBack')
 })
 
-watch(validationToastMessage, (value, previousValue) => {
-  if (value && value !== previousValue) {
-    appStore.showError(value)
-  }
-})
-
 // ==================== Lifecycle ====================
+
+if (injected) applyLoginAgreementSettings(injected)
 
 onMounted(async () => {
   const expiredFlag = sessionStorage.getItem('auth_expired')
   if (expiredFlag) {
     sessionStorage.removeItem('auth_expired')
-    const message = t('auth.reloginRequired')
-    errorMessage.value = message
-    appStore.showWarning(message)
+    // A warning, not a failed try: the toast alone says it.
+    appStore.showWarning(t('auth.reloginRequired'))
   }
 
   try {
@@ -429,10 +431,10 @@ function onTurnstileVerify(token: string, randstr = ''): void {
   errors.turnstile = ''
 }
 
-function onTurnstileExpire(): void {
+function onTurnstileExpire(renewed = false): void {
   turnstileToken.value = ''
   tencentCaptchaRandstr.value = ''
-  errors.turnstile = t('auth.turnstileExpired')
+  errors.turnstile = renewed ? '' : t('auth.turnstileExpired')
 }
 
 function onTurnstileError(): void {
@@ -506,12 +508,13 @@ function validateForm(): boolean {
 
 // ==================== Form Handlers ====================
 
-async function handleLogin(): Promise<void> {
+async function handleLogin(event: Event): Promise<void> {
   // Clear previous error
   errorMessage.value = ''
 
   // Validate form
   if (!validateForm()) {
+    focusFirstFault(event)
     return
   }
 
@@ -573,6 +576,7 @@ async function handlePasskeyLogin(): Promise<void> {
     return
   }
 
+  errorMessage.value = ''
   passkeyLoading.value = true
   try {
     let proof: ActionCaptchaRequestProof | undefined
@@ -614,6 +618,7 @@ async function handleOAuthStart(request: OAuthLoginStart): Promise<void> {
     return
   }
 
+  errorMessage.value = ''
   isLoading.value = true
   try {
     const proof = await turnstileRef.value?.verifyAction()

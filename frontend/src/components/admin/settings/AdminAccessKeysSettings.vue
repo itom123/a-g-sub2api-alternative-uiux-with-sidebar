@@ -16,9 +16,9 @@
       <template v-if="secret">
         <p class="key-line" data-tone="warn">{{ t('adminAccessKeys.secretWarning') }}</p>
         <p class="key-line"><code class="select-all break-all">{{ secret }}</code></p>
-        <div class="ag-tool-room">
-          <button type="button" class="btn btn-primary" @click="copySecret">{{ t('adminAccessKeys.copySecret') }}</button>
+        <div class="ag-floor">
           <button type="button" data-test="dismiss-secret" class="btn btn-secondary" @click="secret = ''">{{ t('adminAccessKeys.dismissSecret') }}</button>
+          <button type="button" class="btn btn-primary" @click="copySecret">{{ t('adminAccessKeys.copySecret') }}</button>
         </div>
       </template>
       <DataTable :cards="compactCards" :columns="columns" :data="items" :loading="loading && !items.length" row-key="id">
@@ -69,7 +69,7 @@
           />
         </template>
         <!-- After a failed load nobody knows whether there are keys. -->
-        <template #empty><EmptyState :role="error && !loaded ? 'alert' : 'status'" :title="t(error && !loaded ? 'admin.settings.failedToLoad' : 'adminAccessKeys.empty')" :description="error && !loaded ? error : undefined" /></template>
+        <template #empty><EmptyState :role="error && !loaded ? 'alert' : 'status'" :title="t(error && !loaded ? 'admin.settings.failedToLoad' : 'adminAccessKeys.empty')" :description="error && !loaded ? error : undefined" :retry="Boolean(error) && !loaded" @retry="load" /></template>
       </DataTable>
     </div>
   </SetSection>
@@ -142,7 +142,7 @@
                 </template>
               </div>
             </SetSection>
-            <div class="ag-tool-room">
+            <div class="ag-floor">
               <button type="button" data-test="add-rule" class="btn btn-secondary" @click="draft.policy.rules.push(emptyRule())">
                 <Icon name="plus" size="sm" aria-hidden="true" />
                 {{ t('adminAccessKeys.addRule') }}
@@ -411,22 +411,20 @@ onMounted(load)
 </script>
 
 <style scoped>
-:root body .key-line:not(#ag) { margin: 0; padding: 12px 24px; line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+:root body .key-line:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; }
+/* Balanced lines must not cut a Chinese word. */
+@media (min-width: 768px) { :root:lang(zh) body .key-line:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 :root body .key-line[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .key-line[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 /* A dotted line says that more hangs from these two counts. */
 .key-summary > span { text-decoration: underline dotted; text-underline-offset: 4px; }
 .key-groups { max-height: 308px; overflow: auto; }
-.key-rules { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.key-rules { display: grid; gap: var(--ag-space-03); margin: 0; padding: 0; list-style: none; text-align: left; }
 .key-panel { min-width: 0; margin: 0; padding: 0; border: 0; }
-/* Inside a rule every list has a head of the same height, as a table has. */
-:root body .key-head:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-control); margin: 0; padding: 4px 24px; font-size: var(--ag-type-caption); font-weight: 400; line-height: 16px; text-align: center; text-wrap: balance; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
-.key-ledger { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 1px; background: var(--ag-rule) !important; }
-:root body .key-ledger > h4:not(#ag) { display: flex; align-items: center; margin: 0; padding: 8px 24px; background: var(--ag-paper); font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; }
-.key-phrase { display: grid; gap: 8px; width: 100%; }
-@media (max-width: 767px) {
-  .key-ledger { grid-template-columns: minmax(0, 1fr); }
-  :root body .key-ledger > h4:not(#ag) { justify-content: center; }
-  :root body .key-line:not(#ag) { padding-inline: 16px; }
-}
+/* Inside a rule every list has a table's head, its words over the boxes. */
+:root body .key-head:not(#ag) { display: flex; align-items: center; min-height: var(--ag-control); margin: 0; padding: var(--ag-space-02) var(--ag-pad-room); background: var(--ag-paper-2); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+.key-ledger { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 1px; background: var(--ag-wall) !important; }
+:root body .key-ledger > h4:not(#ag) { display: flex; align-items: center; margin: 0; padding: var(--ag-space-03) var(--ag-pad-room); background: var(--ag-paper-2); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+.key-phrase { display: grid; gap: var(--ag-space-03); width: 100%; }
+@media (max-width: 767px) { .key-ledger { grid-template-columns: minmax(0, 1fr); } }
 </style>

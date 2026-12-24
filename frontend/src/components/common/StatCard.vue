@@ -1,8 +1,9 @@
 <template>
   <div class="stat-card">
+    <!-- The figure grammar (ag-composition.css §3): the name over the figure, both on the room's axis. -->
     <div class="min-w-0 flex-1">
       <p class="stat-label break-words">{{ title }}</p>
-      <div class="ag-stat-reading mt-1 flex flex-wrap items-baseline gap-2">
+      <div class="ag-stat-reading mt-1 flex flex-wrap items-baseline justify-center gap-2">
         <p class="stat-value" :style="{ '--ag-digits': String(formattedValue).length || 1 }" :title="String(formattedValue)">{{ formattedValue }}</p>
         <span v-if="change !== undefined" :class="['stat-trend', trendClass]">
           <Icon
@@ -69,9 +70,13 @@ const trendClass = computed(() => {
 </script>
 
 <style scoped>
+.stat-card { justify-content: center; text-align: center; }
+.stat-label { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .ag-stat-reading { container-type: inline-size; }
 .ag-stat-reading .stat-value {
   font-size: clamp(var(--ag-type-caption), 160cqi / var(--ag-digits), var(--ag-type-heading));
+  font-weight: 600;
+  line-height: var(--ag-lead-heading);
   font-variant-numeric: tabular-nums;
 }
 </style>

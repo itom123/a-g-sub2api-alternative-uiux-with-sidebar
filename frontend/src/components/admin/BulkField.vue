@@ -24,7 +24,7 @@ const on = defineModel<boolean>({ required: true })
 </script>
 
 <style scoped>
-.ag-bulk-field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; min-width: 0; padding: calc(var(--ag-u) * 1.5); }
+.ag-bulk-field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--ag-space-03); min-width: 0; padding: var(--ag-space-06); }
 .ag-bulk-field > :slotted(*) { width: 100%; }
-@media (max-width: 767px) { .ag-bulk-field { padding: var(--ag-u); } }
+@media (max-width: 767px) { .ag-bulk-field { padding: var(--ag-space-05); } }
 </style>

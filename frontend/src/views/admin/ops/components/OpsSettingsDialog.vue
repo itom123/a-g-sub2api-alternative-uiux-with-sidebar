@@ -161,11 +161,14 @@ const quotaAutoPause7dPercent = computed<number | null>({
 })
 
 // 验证
+type CheckedField = 'interval' | 'errorLogDays' | 'minuteDays' | 'hourlyDays' | 'quota5h' | 'quota7d' | 'sla' | 'ttft' | 'requestRate' | 'upstreamRate'
 const validation = computed(() => {
   const errors: string[] = []
   const views: Partial<Record<SettingsView, number>> = {}
-  const fail = (view: SettingsView, message: string) => {
+  const fields = new Map<CheckedField, string>()
+  const fail = (view: SettingsView, field: CheckedField, message: string) => {
     views[view] = (views[view] ?? 0) + 1
+    fields.set(field, message)
     if (!errors.includes(message)) errors.push(message)
   }
 
@@ -173,7 +176,7 @@ const validation = computed(() => {
   if (runtimeSettings.value) {
     const evalSeconds = runtimeSettings.value.evaluation_interval_seconds
     if (!Number.isFinite(evalSeconds) || evalSeconds < 1 || evalSeconds > 86400) {
-      fail('data', t('admin.ops.runtime.validation.evalIntervalRange'))
+      fail('data', 'interval', t('admin.ops.runtime.validation.evalIntervalRange'))
     }
   }
 
@@ -183,37 +186,39 @@ const validation = computed(() => {
   if (advancedSettings.value) {
     const { error_log_retention_days, minute_metrics_retention_days, hourly_metrics_retention_days } = advancedSettings.value.data_retention
     if (error_log_retention_days < 0 || error_log_retention_days > 365) {
-      fail('data', t('admin.ops.settings.validation.retentionDaysRange'))
+      fail('data', 'errorLogDays', t('admin.ops.settings.validation.retentionDaysRange'))
     }
     if (minute_metrics_retention_days < 0 || minute_metrics_retention_days > 365) {
-      fail('data', t('admin.ops.settings.validation.retentionDaysRange'))
+      fail('data', 'minuteDays', t('admin.ops.settings.validation.retentionDaysRange'))
     }
     if (hourly_metrics_retention_days < 0 || hourly_metrics_retention_days > 365) {
-      fail('data', t('admin.ops.settings.validation.retentionDaysRange'))
+      fail('data', 'hourlyDays', t('admin.ops.settings.validation.retentionDaysRange'))
     }
 
     const { default_threshold_5h, default_threshold_7d } = advancedSettings.value.openai_account_quota_auto_pause
-    if (default_threshold_5h < 0 || default_threshold_5h > 1 || default_threshold_7d < 0 || default_threshold_7d > 1) {
-      fail('limits', t('admin.ops.settings.validation.openaiQuotaAutoPauseRange'))
-    }
+    if (default_threshold_5h < 0 || default_threshold_5h > 1) fail('limits', 'quota5h', t('admin.ops.settings.validation.openaiQuotaAutoPauseRange'))
+    if (default_threshold_7d < 0 || default_threshold_7d > 1) fail('limits', 'quota7d', t('admin.ops.settings.validation.openaiQuotaAutoPauseRange'))
   }
 
   // 验证指标阈值
   if (metricThresholds.value.sla_percent_min != null && (metricThresholds.value.sla_percent_min < 0 || metricThresholds.value.sla_percent_min > 100)) {
-    fail('limits', t('admin.ops.settings.validation.slaMinPercentRange'))
+    fail('limits', 'sla', t('admin.ops.settings.validation.slaMinPercentRange'))
   }
   if (metricThresholds.value.ttft_p99_ms_max != null && metricThresholds.value.ttft_p99_ms_max < 0) {
-    fail('limits', t('admin.ops.settings.validation.ttftP99MaxRange'))
+    fail('limits', 'ttft', t('admin.ops.settings.validation.ttftP99MaxRange'))
   }
   if (metricThresholds.value.request_error_rate_percent_max != null && (metricThresholds.value.request_error_rate_percent_max < 0 || metricThresholds.value.request_error_rate_percent_max > 100)) {
-    fail('limits', t('admin.ops.settings.validation.requestErrorRateMaxRange'))
+    fail('limits', 'requestRate', t('admin.ops.settings.validation.requestErrorRateMaxRange'))
   }
   if (metricThresholds.value.upstream_error_rate_percent_max != null && (metricThresholds.value.upstream_error_rate_percent_max < 0 || metricThresholds.value.upstream_error_rate_percent_max > 100)) {
-    fail('limits', t('admin.ops.settings.validation.upstreamErrorRateMaxRange'))
+    fail('limits', 'upstreamRate', t('admin.ops.settings.validation.upstreamErrorRateMaxRange'))
   }
 
-  return { valid: errors.length === 0, errors, views }
+  return { valid: errors.length === 0, errors, views, fields }
 })
+/** What a field is told about its fault: the red line, and the words under it. Its view's tab says there is one. */
+const fault = (field: CheckedField) => validation.value.fields.get(field)
+const invalid = (field: CheckedField) => (fault(field) ? { class: 'input-error', 'aria-invalid': true, 'aria-describedby': `${fieldId}-${field}-error` } : {})
 
 const tabs = computed(() => {
   const wrong = validation.value.views
@@ -260,48 +265,54 @@ async function saveAllSettings() {
 
 <template>
   <BaseDialog :show="show" :title="t('admin.ops.settings.title')" width="wide" @close="emit('close')">
-    <div v-if="loading" class="ag-room-state"><LoadingSpinner size="md" /></div>
-    <EmptyState v-else-if="!(runtimeSettings && emailConfig && advancedSettings)" compact :title="t('admin.ops.settings.loadFailed')" />
-    <div v-else class="ag-sections ops-settings">
+    <div v-if="loading" class="ag-room-state ops-waiting"><LoadingSpinner size="md" /></div>
+    <div v-else-if="!(runtimeSettings && emailConfig && advancedSettings)" class="ag-room-state ops-waiting"><EmptyState role="alert" compact retry :title="t('admin.ops.settings.loadFailed')" @retry="loadAllSettings" /></div>
+    <div v-else class="ag-sections">
       <ViewTabs v-model="view" id-base="ops-settings" :tabs="tabs" :label="t('admin.ops.settings.title')" />
 
       <!-- The views share one place, as tall as the tallest: the tabs and the buttons never move. -->
       <div class="ops-views">
-      <div v-show="view === 'limits'" id="ops-settings-panel-limits" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" aria-labelledby="ops-settings-tab-limits">
+      <div v-show="view === 'limits'" id="ops-settings-panel-limits" class="ag-sections" role="tabpanel" aria-labelledby="ops-settings-tab-limits">
       <SetSection :title="t('admin.ops.settings.metricThresholds')">
         <div>
           <label :for="`${fieldId}-metric-thresholds-sla-percent-min`" class="input-label">{{ t('admin.ops.settings.slaMinPercent') }}</label>
-          <input :id="`${fieldId}-metric-thresholds-sla-percent-min`" v-model.number="metricThresholds.sla_percent_min" type="number" min="0" max="100" step="0.1" class="input" />
+          <input :id="`${fieldId}-metric-thresholds-sla-percent-min`" v-model.number="metricThresholds.sla_percent_min" type="number" min="0" max="100" step="0.1" class="input" v-bind="invalid('sla')" />
+          <p v-if="fault('sla')" :id="`${fieldId}-sla-error`" class="input-error-text">{{ fault('sla') }}</p>
         </div>
         <div>
           <label :for="`${fieldId}-metric-thresholds-ttft-p99-ms-max`" class="input-label">{{ t('admin.ops.settings.ttftP99MaxMs') }}</label>
-          <input :id="`${fieldId}-metric-thresholds-ttft-p99-ms-max`" v-model.number="metricThresholds.ttft_p99_ms_max" type="number" min="0" step="50" class="input" />
+          <input :id="`${fieldId}-metric-thresholds-ttft-p99-ms-max`" v-model.number="metricThresholds.ttft_p99_ms_max" type="number" min="0" step="50" class="input" v-bind="invalid('ttft')" />
+          <p v-if="fault('ttft')" :id="`${fieldId}-ttft-error`" class="input-error-text">{{ fault('ttft') }}</p>
         </div>
         <div>
           <label :for="`${fieldId}-metric-thresholds-request-error-rate-percent-max`" class="input-label">{{ t('admin.ops.settings.requestErrorRateMaxPercent') }}</label>
-          <input :id="`${fieldId}-metric-thresholds-request-error-rate-percent-max`" v-model.number="metricThresholds.request_error_rate_percent_max" type="number" min="0" max="100" step="0.1" class="input" />
+          <input :id="`${fieldId}-metric-thresholds-request-error-rate-percent-max`" v-model.number="metricThresholds.request_error_rate_percent_max" type="number" min="0" max="100" step="0.1" class="input" v-bind="invalid('requestRate')" />
+          <p v-if="fault('requestRate')" :id="`${fieldId}-requestRate-error`" class="input-error-text">{{ fault('requestRate') }}</p>
         </div>
         <div>
           <label :for="`${fieldId}-metric-thresholds-upstream-error-rate-percent-max`" class="input-label">{{ t('admin.ops.settings.upstreamErrorRateMaxPercent') }}</label>
-          <input :id="`${fieldId}-metric-thresholds-upstream-error-rate-percent-max`" v-model.number="metricThresholds.upstream_error_rate_percent_max" type="number" min="0" max="100" step="0.1" class="input" />
+          <input :id="`${fieldId}-metric-thresholds-upstream-error-rate-percent-max`" v-model.number="metricThresholds.upstream_error_rate_percent_max" type="number" min="0" max="100" step="0.1" class="input" v-bind="invalid('upstreamRate')" />
+          <p v-if="fault('upstreamRate')" :id="`${fieldId}-upstreamRate-error`" class="input-error-text">{{ fault('upstreamRate') }}</p>
         </div>
       </SetSection>
       <SetSection :title="t('admin.ops.settings.openaiQuotaAutoPause')">
         <div>
           <label :for="`${fieldId}-quota-auto-pause5h-percent`" class="input-label">{{ t('admin.ops.settings.openaiQuotaAutoPauseDefault5h') }}</label>
-          <input :id="`${fieldId}-quota-auto-pause5h-percent`" v-model.number="quotaAutoPause5hPercent" type="number" min="0" max="100" step="0.1" class="input" data-testid="ops-quota-auto-pause-5h" />
-          <p class="input-hint">{{ t('admin.ops.settings.openaiQuotaAutoPauseThresholdHint') }}</p>
+          <input :id="`${fieldId}-quota-auto-pause5h-percent`" v-model.number="quotaAutoPause5hPercent" type="number" min="0" max="100" step="0.1" class="input" data-testid="ops-quota-auto-pause-5h" v-bind="invalid('quota5h')" />
+          <p v-if="fault('quota5h')" :id="`${fieldId}-quota5h-error`" class="input-error-text">{{ fault('quota5h') }}</p>
+          <p v-else class="input-hint">{{ t('admin.ops.settings.openaiQuotaAutoPauseThresholdHint') }}</p>
         </div>
         <div>
           <label :for="`${fieldId}-quota-auto-pause7d-percent`" class="input-label">{{ t('admin.ops.settings.openaiQuotaAutoPauseDefault7d') }}</label>
-          <input :id="`${fieldId}-quota-auto-pause7d-percent`" v-model.number="quotaAutoPause7dPercent" type="number" min="0" max="100" step="0.1" class="input" data-testid="ops-quota-auto-pause-7d" />
-          <p class="input-hint">{{ t('admin.ops.settings.openaiQuotaAutoPauseThresholdHint') }}</p>
+          <input :id="`${fieldId}-quota-auto-pause7d-percent`" v-model.number="quotaAutoPause7dPercent" type="number" min="0" max="100" step="0.1" class="input" data-testid="ops-quota-auto-pause-7d" v-bind="invalid('quota7d')" />
+          <p v-if="fault('quota7d')" :id="`${fieldId}-quota7d-error`" class="input-error-text">{{ fault('quota7d') }}</p>
+          <p v-else class="input-hint">{{ t('admin.ops.settings.openaiQuotaAutoPauseThresholdHint') }}</p>
         </div>
         <p class="ag-wide ops-kept">{{ t('admin.ops.settings.openaiQuotaAutoPauseHint') }}</p>
       </SetSection>
       </div>
 
-      <div v-show="view === 'mail'" id="ops-settings-panel-mail" class="ag-rooms" style="--ag-rooms: 1" :data-bare-end="!emailConfig.report.enabled || undefined" role="tabpanel" aria-labelledby="ops-settings-tab-mail">
+      <div v-show="view === 'mail'" id="ops-settings-panel-mail" class="ag-sections" :data-bare-end="!emailConfig.report.enabled || undefined" role="tabpanel" aria-labelledby="ops-settings-tab-mail">
       <SetSection :title="t('admin.ops.settings.alertConfig')">
         <template #right><Toggle v-model="emailConfig.alert.enabled" compact :aria-label="t('admin.ops.settings.enableAlert')" /></template>
         <template v-if="emailConfig.alert.enabled" #default>
@@ -354,12 +365,13 @@ async function saveAllSettings() {
       </SetSection>
       </div>
 
-      <div v-show="view === 'data'" id="ops-settings-panel-data" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" aria-labelledby="ops-settings-tab-data">
+      <div v-show="view === 'data'" id="ops-settings-panel-data" class="ag-sections" role="tabpanel" aria-labelledby="ops-settings-tab-data">
       <SetSection :title="t('admin.ops.settings.dataCollection')">
         <div>
           <label :for="`${fieldId}-runtime-settings-evaluation-interval-seconds`" class="input-label">{{ t('admin.ops.settings.evaluationInterval') }}</label>
-          <input :id="`${fieldId}-runtime-settings-evaluation-interval-seconds`" v-model.number="runtimeSettings.evaluation_interval_seconds" type="number" min="1" max="86400" class="input" />
-          <p class="input-hint">{{ t('admin.ops.settings.evaluationIntervalHint') }}</p>
+          <input :id="`${fieldId}-runtime-settings-evaluation-interval-seconds`" v-model.number="runtimeSettings.evaluation_interval_seconds" type="number" min="1" max="86400" class="input" v-bind="invalid('interval')" />
+          <p v-if="fault('interval')" :id="`${fieldId}-interval-error`" class="input-error-text">{{ fault('interval') }}</p>
+          <p v-else class="input-hint">{{ t('admin.ops.settings.evaluationIntervalHint') }}</p>
         </div>
         <SettingRow class="ops-low" :label="t('admin.ops.settings.enableAggregation')" :hint="t('admin.ops.settings.aggregationHint')"><Toggle v-model="advancedSettings.aggregation.aggregation_enabled" compact :aria-label="t('admin.ops.settings.enableAggregation')" /></SettingRow>
       </SetSection>
@@ -373,15 +385,18 @@ async function saveAllSettings() {
           </div>
         <div>
           <label :for="`${fieldId}-error-log-retention-days`" class="input-label">{{ t('admin.ops.settings.errorLogRetentionDays') }}</label>
-          <input :id="`${fieldId}-error-log-retention-days`" v-model.number="advancedSettings.data_retention.error_log_retention_days" type="number" min="0" max="365" class="input" />
+          <input :id="`${fieldId}-error-log-retention-days`" v-model.number="advancedSettings.data_retention.error_log_retention_days" type="number" min="0" max="365" class="input" v-bind="invalid('errorLogDays')" />
+          <p v-if="fault('errorLogDays')" :id="`${fieldId}-errorLogDays-error`" class="input-error-text">{{ fault('errorLogDays') }}</p>
         </div>
         <div>
           <label :for="`${fieldId}-minute-metrics-retention-days`" class="input-label">{{ t('admin.ops.settings.minuteMetricsRetentionDays') }}</label>
-          <input :id="`${fieldId}-minute-metrics-retention-days`" v-model.number="advancedSettings.data_retention.minute_metrics_retention_days" type="number" min="0" max="365" class="input" />
+          <input :id="`${fieldId}-minute-metrics-retention-days`" v-model.number="advancedSettings.data_retention.minute_metrics_retention_days" type="number" min="0" max="365" class="input" v-bind="invalid('minuteDays')" />
+          <p v-if="fault('minuteDays')" :id="`${fieldId}-minuteDays-error`" class="input-error-text">{{ fault('minuteDays') }}</p>
         </div>
         <div>
           <label :for="`${fieldId}-hourly-metrics-retention-days`" class="input-label">{{ t('admin.ops.settings.hourlyMetricsRetentionDays') }}</label>
-          <input :id="`${fieldId}-hourly-metrics-retention-days`" v-model.number="advancedSettings.data_retention.hourly_metrics_retention_days" type="number" min="0" max="365" class="input" />
+          <input :id="`${fieldId}-hourly-metrics-retention-days`" v-model.number="advancedSettings.data_retention.hourly_metrics_retention_days" type="number" min="0" max="365" class="input" v-bind="invalid('hourlyDays')" />
+          <p v-if="fault('hourlyDays')" :id="`${fieldId}-hourlyDays-error`" class="input-error-text">{{ fault('hourlyDays') }}</p>
         </div>
           <p class="ag-wide ops-kept">{{ t('admin.ops.settings.retentionDaysHint') }}</p>
         </template>
@@ -394,7 +409,7 @@ async function saveAllSettings() {
       </SetSection>
       </div>
 
-      <div v-show="view === 'page'" id="ops-settings-panel-page" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" aria-labelledby="ops-settings-tab-page">
+      <div v-show="view === 'page'" id="ops-settings-panel-page" class="ag-sections" role="tabpanel" aria-labelledby="ops-settings-tab-page">
       <SetSection :title="t('admin.ops.settings.autoRefresh')">
         <template #right><Toggle v-model="advancedSettings.auto_refresh_enabled" compact :aria-label="t('admin.ops.settings.enableAutoRefresh')" /></template>
         <template v-if="advancedSettings.auto_refresh_enabled" #default>
@@ -413,7 +428,6 @@ async function saveAllSettings() {
     </div>
 
     <template #footer>
-      <p v-if="settingsLoaded && !validation.valid" class="ops-invalid" role="status">{{ validation.errors.join(' · ') }}</p>
       <button type="button" class="btn btn-secondary" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button type="button" class="btn btn-primary" :disabled="loading || !settingsLoaded || saving || !validation.valid" @click="saveAllSettings">{{ saving ? t('common.saving') : t('common.save') }}</button>
     </template>
@@ -421,25 +435,26 @@ async function saveAllSettings() {
 </template>
 
 <style scoped>
-/* What a view leaves over belongs to its last section; under a bare title it starts below the wall. */
-.ops-settings { gap: 0; background: var(--ag-paper); }
-.ops-settings > :first-child { border-bottom: 1px solid var(--ag-rule); }
-.ops-views > [data-bare-end] { margin-bottom: var(--ag-u); border-bottom: 1px solid var(--ag-rule); }
+/* From the last field to the buttons: 48px in all, 16 of them the section's own. Under a bare title what is left over starts
+   below the wall. */
+.ops-views { padding-bottom: var(--ag-space-07); }
+.ops-views > [data-bare-end] { margin-bottom: var(--ag-space-05); border-bottom: 1px solid var(--ag-wall) !important; }
 /* A view that is not shown keeps its height and nothing else. On a phone the page is as long as its own view. */
 @media (min-width: 768px) {
+  /* On their way, or not to be read, the settings keep the dialog's height: it does not jump, nor scroll in a low window. */
+  .ops-waiting { min-height: min(var(--ag-space-13) * 4 + var(--ag-space-07), 100dvh - 219px); }
   .ops-views { display: grid; align-items: start; }
   .ops-views > * { grid-area: 1 / 1; min-width: 0; }
   :root body .ops-views > [style*='display: none']:not(#ag) { display: grid !important; visibility: hidden; }
 }
-.ops-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-:root body .ops-kept:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+.ops-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ag-space-03); }
+:root body .ops-kept:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 .ops-recipients { margin: 0; padding: 0; list-style: none; }
 .ops-recipients > li { display: flex; align-items: center; justify-content: space-between; min-height: var(--ag-control); }
-.ops-recipients button { margin-inline-end: -8px; }
+.ops-recipients button { margin-inline-end: calc(var(--ag-space-03) * -1); }
 :root body .ops-recipients > li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .ops-recipients span:not(#ag) { min-width: 0; overflow: hidden; font-size: var(--ag-type-body); line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
-.ops-plan { display: grid; align-content: start; gap: 8px; }
+:root body .ops-recipients span:not(#ag) { min-width: 0; overflow: hidden; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-overflow: ellipsis; white-space: nowrap; }
+.ops-plan { display: grid; align-content: start; gap: var(--ag-space-03); }
 /* A switch beside a field stands on the field's own line. */
 .ops-low { align-self: end; }
-:root body .ops-invalid:not(#ag) { font-size: var(--ag-type-caption); line-height: 20px; color: var(--ag-crit-ink) !important; }
 </style>

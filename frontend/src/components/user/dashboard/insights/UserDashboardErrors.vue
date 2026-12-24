@@ -46,6 +46,15 @@ const columns = computed<Column[]>(() => [
 .table-wrapper .account-error-line { display: block; width: fit-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .table-wrapper td:not(:first-child) .account-error-line { margin-inline: auto; }
 .table-wrapper .account-error-words { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-:root body .account-recent-errors :deep(.table-wrapper tr > [data-column='model']):not(#ag):not(#ag) { width: 26%; }
-:root body .account-recent-errors :deep(.table-wrapper tr > [data-column='message']):not(#ag):not(#ag) { width: 20%; }
+/* Each column has the room of what it holds: no word of a kind of error breaks at 1280px, and from 1440px on an address such as
+   /v1/chat/completions stands whole. */
+.account-recent-errors { --model: 21%; --endpoint: 15%; --key: 11%; --kind: 12.3%; --status: 10.6%; --words: 18%; --when: 12.1%; }
+@media (min-width: 1440px) { .account-recent-errors { --model: 23%; --endpoint: 16.6%; --key: 10.2%; --kind: 10.6%; --status: 9.1%; --words: 19.9%; --when: 10.6%; } }
+:root body .account-recent-errors :deep(.table-wrapper tr > [data-column='model']):not(#ag):not(#ag) { width: var(--model); }
+:root body .account-recent-errors :deep(.table-wrapper tr > [data-column='inbound_endpoint']):not(#ag):not(#ag) { width: var(--endpoint); }
+:root body .account-recent-errors :deep(.table-wrapper tr > [data-column='key_name']):not(#ag):not(#ag) { width: var(--key); }
+:root body .account-recent-errors :deep(.table-wrapper tr > [data-column='category']):not(#ag):not(#ag) { width: var(--kind); }
+:root body .account-recent-errors :deep(.table-wrapper tr > [data-column='status_code']):not(#ag):not(#ag) { width: var(--status); }
+:root body .account-recent-errors :deep(.table-wrapper tr > [data-column='message']):not(#ag):not(#ag) { width: var(--words); }
+:root body .account-recent-errors :deep(.table-wrapper tr > [data-column='created_at']):not(#ag):not(#ag) { width: var(--when); }
 </style>

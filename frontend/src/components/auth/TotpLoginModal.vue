@@ -12,7 +12,7 @@
         </p>
       </div>
       <!-- Cancel without consuming the challenge. -->
-      <div class="ag-floor">
+      <div class="ag-floor" data-bleed>
         <button type="button" class="btn btn-secondary" :disabled="verifying" @click="emit('cancel')">{{ t('common.cancel') }}</button>
         <button v-if="requiresPassword" type="submit" class="btn btn-primary" :disabled="verifying || !password || code.length !== 6">
           {{ t('auth.signIn') }}

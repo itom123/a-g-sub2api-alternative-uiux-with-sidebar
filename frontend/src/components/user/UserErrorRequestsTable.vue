@@ -1,12 +1,15 @@
 <template>
-  <!-- One failed request a row: what was asked, with which key, what went wrong. A row opens the whole answer. -->
-  <div ref="frame" class="ag-rooms usage-errors" style="--ag-rooms: 1">
+  <!-- One failed request a row: what was asked, with which key, what went wrong. A row opens the whole answer. As cards,
+       each record is a frame of its own, so the list draws none around them. -->
+  <div ref="frame" class="usage-errors" :class="cards ? 'ag-frameless' : 'ag-rooms'" style="--ag-rooms: 1">
     <IpGeoBatchToolbar v-if="columns.some((column) => column.key === 'client_ip')" :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
     <DataTable
       :cards="compactCards"
       :columns="columns"
       :data="rows"
       :loading="loading"
+      :error="failed ? t('usage.errors.failedToLoad') : undefined"
+      @retry="emit('retry')"
       :show-mobile-field="(key, row) => key !== 'message' || !!row.message"
       clickable-rows
       server-side-sort
@@ -37,7 +40,7 @@
       <template #cell-endpoint="{ row }"><span class="usage-errors-line" :title="row.inbound_endpoint?.trim() || undefined">{{ row.inbound_endpoint?.trim() || '—' }}</span></template>
       <template #cell-group="{ row }"><span class="usage-errors-line" :title="row.group_name">{{ row.group_name || '—' }}</span></template>
       <template #cell-type="{ row }">{{ requestType(row) }}</template>
-      <template #cell-platform="{ row }">{{ row.platform || '—' }}</template>
+      <template #cell-platform="{ row }">{{ row.platform ? platformLabel(row.platform) : '—' }}</template>
       <template #cell-client_ip="{ row }">
         <div v-if="row.client_ip" @click.stop>
           <span class="font-mono">{{ row.client_ip }}</span>
@@ -65,6 +68,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useCompactCards } from '@/composables/useCompactCards'
 import DataTable from '@/components/common/DataTable.vue'
@@ -74,6 +78,7 @@ import UserErrorDetailModal from '@/components/user/UserErrorDetailModal.vue'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import { mapErrorSortKey, numericRequestTypeKind, requestTypeLabelKey } from '@/utils/errorBadges'
+import { platformLabel } from '@/utils/platformColors'
 import TimeCell from './TimeCell.vue'
 import { statusMark } from './errorStatus'
 import type { UserErrorRequest } from '@/types'
@@ -87,6 +92,8 @@ const props = defineProps<{
   pageSize: number
   /** 列设置:仅显示这些 key 的列;不传则全显(key 须与 allColumns 一致) */
   visibleColumnKeys?: string[]
+  /** The list could not be read: it says so and offers to read again. */
+  failed?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -94,6 +101,7 @@ const emit = defineEmits<{
   (e: 'update:pageSize', v: number): void
   (e: 'ipGeoBatchFailed'): void
   (e: 'sort', sortBy: string, sortOrder: 'asc' | 'desc'): void
+  (e: 'retry'): void
 }>()
 
 function onSort(key: string, order: 'asc' | 'desc') {
@@ -104,6 +112,8 @@ const { t } = useI18n()
 /** From 1024 to 1220px the open index leaves the list less room than a tablet does. */
 const frame = ref<HTMLElement | null>(null)
 const compactCards = useCompactCards(frame)
+const wide = useMediaQuery('(min-width: 1024px)')
+const cards = computed(() => !wide.value || compactCards.value)
 
 // 列序对齐用户端用量明细:模型 → Key → 端点 → IP → 分组 → 类型 → 平台 → 分类 → 结果(状态→消息)→ 时间 → UA
 const allColumns = computed<Column[]>(() => [
@@ -144,6 +154,7 @@ function openDetail(id: number) {
 </script>
 
 <style scoped>
+.usage-errors.ag-frameless { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-group); }
 /* A name takes one line on the wide list, what went wrong takes two; a card shows its words whole. */
 .table-wrapper .usage-errors-clamp { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .table-wrapper .usage-errors-line { display: block; width: fit-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

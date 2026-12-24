@@ -39,6 +39,10 @@ interface ImageView {
   retryFailedJob: (value: unknown) => Promise<void>
   referenceImageDrafts: unknown[]
   loadBatchJobs: () => Promise<void>
+  refreshPage: () => Promise<void>
+  isNamed: (job: { task_name: string | null; created_at: number }) => boolean
+  promptDraft: string
+  submitJob: () => Promise<void>
   openCreateModal: () => void
   closeCreateModal: () => void
   handleReferenceImageFiles: (event: Event) => Promise<void>
@@ -173,6 +177,32 @@ describe('batch list and editor lifetime', () => {
     expect(view.batchJobs).toEqual([])
   })
 
+  it('does not call the list empty when the keys could not be read, and reads them again', async () => {
+    mocks.keys.mockRejectedValueOnce(Object.assign(new Error('offline'), { status: 500, code: '500' }))
+    const { view } = await openView()
+    expect(mocks.jobs).not.toHaveBeenCalled()
+    expect(view.loadFailed).toBe(true)
+    // One sentence, one stop, and what an administrator needs after it.
+    expect(mocks.error).toHaveBeenCalledWith(expect.stringMatching(/^batchImage\.messages\.loadKeysFailed \(.+\)\. batchImage\.messages\.adminReference$/))
+    await view.refreshPage()
+    expect(view.loadFailed).toBe(false)
+    expect(view.batchJobs.map(row => row.id)).toEqual(['a', 'b'])
+    // No key for batch images is no failure: the list is simply empty.
+    mocks.keys.mockResolvedValue({ items: [] })
+    await view.refreshPage()
+    expect(view.loadFailed).toBe(false)
+    expect(view.batchJobs).toEqual([])
+  })
+
+  it('calls a job without a name by its time, and says the time once', async () => {
+    const { view } = await openView()
+    const at = Math.floor(new Date(2026, 11, 24, 16, 35, 40).getTime() / 1000)
+    for (const name of ['2026/12/24 16:35:39', '12/24/2026, 4:35:39 PM', '24/12/2026, 16:35:39', '2026. 12. 24. 오후 4:35:39', '', null]) {
+      expect(view.isNamed({ task_name: name, created_at: at }), String(name)).toBe(false)
+    }
+    for (const name of ['2026-12', '24', '主图 2026/12/24 16:35:39', '2026/12/24 16:35:39 重试失败项', 'v1.2.3.4.5.6']) expect(view.isNamed({ task_name: name, created_at: at }), name).toBe(true)
+  })
+
   it('loads models only inside the editor and cancels outstanding reads on close or navigation', async () => {
     const { wrapper, view } = await openView()
     expect(mocks.models).not.toHaveBeenCalled()
@@ -245,6 +275,125 @@ describe('retry after a retry', () => {
     const { view } = await openView()
     await view.retryFailedJob(view.visibleBatchJobs[0])
     expect(asked()).toEqual([['d', 'Prompt d']])
+  })
+
+  it('is not offered while a retry is under way, which would make and charge the same images twice', async () => {
+    const { view } = await openView()
+    await view.retryFailedJob(view.visibleBatchJobs[0])
+    expect(mocks.submit).toHaveBeenCalledTimes(1)
+    // The new retry is queued: neither the list's menu nor the detail dialog of the main job offers another.
+    const row = view.visibleBatchJobs.find(entry => entry.id === 'main')
+    expect(view.canRetry(row)).toBe(false)
+    await view.retryFailedJob(row)
+    view.selectJob('main')
+    await flushPromises()
+    expect(view.canRetry(view.currentJob)).toBe(false)
+    await view.retryFailedJob(view.currentJob)
+    expect(mocks.submit).toHaveBeenCalledTimes(1)
+    // It ended with the image still missing: now the image can be asked for again.
+    mocks.jobs.mockResolvedValue({ data: [{ ...retry, id: 'again', item_count: 1, success_count: 0, fail_count: 1 }, retry, main] })
+    await view.loadBatchJobs()
+    expect(view.canRetry(view.visibleBatchJobs.find(entry => entry.id === 'main'))).toBe(true)
+  })
+
+  it('asks from a retry only for what the whole family still misses', async () => {
+    // The second retry, of the first one's failures, made "c" too; "d" is still missing.
+    const first = { ...retry, success_count: 1, fail_count: 2 }
+    const second = { ...retry, id: 'second', item_count: 2, success_count: 1, fail_count: 1, created_at: 3 }
+    mocks.jobs.mockResolvedValue({ data: [second, first, main] })
+    const lists: Record<string, unknown[]> = { main: contents.main, retry: [made('retry', 'b_retry_m1'), failed('retry', 'c_retry_m1'), failed('retry', 'd_retry_m1')], second: [made('second', 'c_retry_m1_retry_m2'), failed('second', 'd_retry_m1_retry_m2')] }
+    mocks.items.mockImplementation(async (_key, id: string) => ({ data: lists[id] }))
+    const { view } = await openView()
+    const row = view.batchJobs.find(entry => entry.id === 'retry')
+    expect(view.canRetry(row)).toBe(true)
+    await view.retryFailedJob(row)
+    expect(asked()).toEqual([['d', 'Prompt d_retry_m1']])
+    expect(mocks.submit.mock.calls[0][1].parent_batch_id).toBe('main')
+    // Now a retry of the family is under way: no member of it offers another.
+    for (const id of ['main', 'retry', 'second']) expect(view.canRetry(view.batchJobs.find(entry => entry.id === id)), id).toBe(false)
+  })
+
+  it('is not offered for an image that another retry has made since', async () => {
+    const second = { ...retry, id: 'second', item_count: 1, success_count: 1, fail_count: 0, created_at: 3 }
+    mocks.jobs.mockResolvedValue({ data: [second, retry, main] })
+    const { view } = await openView()
+    const row = view.batchJobs.find(entry => entry.id === 'retry')
+    expect(view.canRetry(row)).toBe(false)
+    await view.retryFailedJob(row)
+    expect(mocks.submit).not.toHaveBeenCalled()
+  })
+
+  it('still retries a retry whose main job has been deleted', async () => {
+    mocks.jobs.mockResolvedValue({ data: [retry] })
+    mocks.items.mockImplementation(async (_key, id: string) => { if (id === 'main') throw Object.assign(new Error('not found'), { status: 404, code: 'BATCH_IMAGE_JOB_NOT_FOUND' }); return { data: contents[id] } })
+    const { view } = await openView()
+    await view.retryFailedJob(view.batchJobs[0])
+    expect(asked()).toEqual([['d', 'Prompt d_retry_m1']])
+  })
+
+  it('sends the same request with the same key when the first answer never came', async () => {
+    const { view } = await openView()
+    const row = () => view.batchJobs.find(entry => entry.id === 'main')
+    mocks.submit.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(Object.assign(new Error('Bad Gateway'), { status: 502, code: 502 }))
+    await view.retryFailedJob(row())
+    await view.retryFailedJob(row())
+    // The service refuses in its own words: the next press is a new request.
+    mocks.submit.mockRejectedValueOnce(Object.assign(new Error('balance'), { status: 402, code: 'INSUFFICIENT_BALANCE' }))
+    await view.retryFailedJob(row())
+    await view.retryFailedJob(row())
+    const calls = mocks.submit.mock.calls
+    expect(calls).toHaveLength(4)
+    expect(calls[1].slice(1)).toEqual(calls[0].slice(1))
+    expect(calls[2].slice(1)).toEqual(calls[0].slice(1))
+    expect(calls[3][2]).not.toBe(calls[0][2])
+  })
+
+  it('sends one job for two presses of the same button', async () => {
+    const { view } = await openView()
+    let answer!: (value: unknown) => void
+    mocks.submit.mockReturnValueOnce(new Promise(resolve => { answer = resolve }))
+    const first = view.retryFailedJob(view.visibleBatchJobs[0])
+    const second = view.retryFailedJob(view.visibleBatchJobs[0])
+    await flushPromises()
+    answer({ ...retry, id: 'again', status: 'queued' })
+    await Promise.all([first, second])
+    expect(mocks.submit).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a new job', () => {
+  it('is made once when the answer to the first press was lost, and again only for another wish', async () => {
+    const { view } = await openView()
+    view.openCreateModal()
+    await flushPromises()
+    view.promptDraft = 'A vase'
+    mocks.submit.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue({ ...job('new'), status: 'queued' })
+    await view.submitJob()
+    expect(mocks.error).toHaveBeenCalled()
+    await view.submitJob()
+    const [first, second] = mocks.submit.mock.calls
+    expect(second.slice(1)).toEqual(first.slice(1))
+    // The same words later are a wish of their own.
+    view.openCreateModal()
+    await flushPromises()
+    view.promptDraft = 'A vase'
+    await view.submitJob()
+    expect(mocks.submit.mock.calls[2][2]).not.toBe(first[2])
+    expect(mocks.submit).toHaveBeenCalledTimes(3)
+  })
+
+  it('gets a new key once the draft has changed', async () => {
+    const { view } = await openView()
+    view.openCreateModal()
+    await flushPromises()
+    view.promptDraft = 'A vase'
+    mocks.submit.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue({ ...job('new'), status: 'queued' })
+    await view.submitJob()
+    view.promptDraft = 'A chair'
+    await view.submitJob()
+    const [first, second] = mocks.submit.mock.calls
+    expect(second[2]).not.toBe(first[2])
+    expect(second[1].items.map((entry: { prompt: string }) => entry.prompt)).toEqual(['A vase', 'A chair'])
   })
 })
 

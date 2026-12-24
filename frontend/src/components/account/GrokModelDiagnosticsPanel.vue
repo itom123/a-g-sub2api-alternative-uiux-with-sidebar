@@ -1,6 +1,7 @@
 <template>
   <!-- What the provider lists against what this account maps: a state, one line of facts, and two folded lists. -->
   <section data-testid="grok-model-diagnostics" class="ag-sections min-w-0 max-w-full overflow-hidden" :aria-labelledby="titleId">
+    <div class="ag-section">
     <TitleCard :level="4" plain :title="t('admin.accounts.grokModelDiagnostics.catalogTitle')" :title-id="titleId">
       <template #left>
         <p class="ag-title-word" data-testid="grok-diagnostics-state"><span :class="needsAttention && 'badge badge-warning'">{{ headline }}</span></p>
@@ -21,6 +22,8 @@
       </template>
     </TitleCard>
 
+    <!-- What is known about it, one fact a line, and what opens the two lists: one room. -->
+    <div class="ag-form catalog-room">
     <p data-testid="grok-diagnostics-summary" class="catalog-line">
       <span v-if="modelCountLabel">{{ modelCountLabel }}</span>
       <span v-if="catalogHost">{{ catalogHost }}</span>
@@ -69,6 +72,8 @@
         {{ t('admin.accounts.grokModelDiagnostics.details') }}
         <Icon name="chevronDown" size="sm" aria-hidden="true" :class="detailsOpen && 'rotate-180'" />
       </button>
+    </div>
+    </div>
     </div>
 
     <div v-if="missingMappings.length > 0 && differencesOpen" :id="differencesId" data-testid="grok-diagnostics-difference-list" class="ag-sections">
@@ -367,12 +372,15 @@ const MappingRow = defineComponent({
 </script>
 
 <style scoped>
-.catalog-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 16px; min-height: var(--ag-control); margin: 0; padding: 8px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+.ag-form.catalog-room { grid-template-columns: minmax(0, 1fr); gap: var(--ag-space-02); }
+.catalog-room > .catalog-line { min-height: 0; padding: 0; }
+:root body .catalog-room > .ag-floor:not(#ag):not(#ag) { padding: var(--ag-space-04) 0 0; }
+.catalog-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--ag-space-05); min-height: var(--ag-control); margin: 0; padding: var(--ag-space-03) var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
 .catalog-list { margin: 0; padding: 0; list-style: none; }
-:deep(.catalog-cell), .catalog-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: var(--ag-control); padding: 4px 12px; background: var(--ag-paper); text-align: center; }
+:deep(.catalog-cell), .catalog-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: var(--ag-control); padding: var(--ag-space-02) var(--ag-space-04); background: var(--ag-paper); text-align: center; }
 :deep(.catalog-status) { word-break: normal; overflow-wrap: anywhere; text-wrap: balance; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 .catalog-facts { margin: 0; }
-.catalog-facts > div { display: grid; align-content: center; padding: 12px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+.catalog-facts > div { display: grid; align-content: center; padding: var(--ag-space-04); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
 .catalog-facts dt { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 .catalog-facts dd { margin: 0; overflow-wrap: anywhere; }
 </style>

@@ -2,7 +2,7 @@
   <!-- One failed request, read out in full. -->
   <BaseDialog :show="show" :title="t('usage.errors.detail.title')" width="wide" @close="emit('update:show', false)">
     <div v-if="loading" class="ag-room-state"><LoadingSpinner size="xl" /></div>
-    <p v-else-if="loadError" class="ag-room-state" role="alert">{{ t('usage.errors.detail.loadFailed') }}</p>
+    <div v-else-if="loadError" class="ag-room-state"><EmptyState role="alert" compact retry :title="t('usage.errors.detail.loadFailed')" @retry="errorId != null && fetchDetail(errorId)" /></div>
     <div v-else-if="detail" class="ag-sections">
       <UserErrorFacts :detail="detail" />
     </div>
@@ -13,6 +13,7 @@
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { getMyErrorDetail } from '@/api/usage'
 import UserErrorFacts from './UserErrorFacts.vue'

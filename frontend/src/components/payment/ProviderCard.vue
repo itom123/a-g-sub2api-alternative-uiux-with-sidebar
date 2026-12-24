@@ -85,21 +85,21 @@ function isSelected(type: string): boolean {
 
 <style scoped>
 .provider-row { display: grid; grid-template-columns: var(--provider-columns); align-items: center; justify-items: center; min-width: 0; min-height: 64px; }
-.provider-name { display: grid; justify-self: start; min-width: 0; padding: 8px 8px 8px 0; }
-:root body .provider-name > :first-child:not(#ag) { font-weight: 600; line-height: 24px; overflow-wrap: anywhere; }
-:root body .provider-name > :last-child:not(#ag), :root body .provider-methods > span:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
-.provider-methods { display: grid; justify-items: center; width: 100%; padding-inline: 8px; }
+.provider-name { display: grid; justify-self: start; min-width: 0; padding: var(--ag-space-03) var(--ag-space-03) var(--ag-space-03) 0; }
+:root body .provider-name > :first-child:not(#ag) { font-weight: 600; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+:root body .provider-name > :last-child:not(#ag), :root body .provider-methods > span:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
+.provider-methods { display: grid; justify-items: center; width: 100%; padding-inline: var(--ag-space-03); }
 :root body .provider-methods > .ag-segmented:not(#ag) { display: grid; width: auto; max-width: 100%; }
-.provider-actions { justify-self: end; padding-inline-end: 16px; }
+.provider-actions { justify-self: end; padding-inline-end: var(--ag-space-05); }
 .provider-row[data-off] > :is(.record-switch, .provider-actions) { opacity: .5; }
 .provider-row :deep(.record-switch-name) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* A narrow frame: name and actions on one line, then the methods, then each switch with its word. */
 @container provider-list (max-width: 52rem) {
-  .provider-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-block: 8px; }
-  .provider-actions { grid-row: 1; grid-column: 2; padding-inline-end: 8px; }
-  .provider-methods { grid-column: 1 / -1; justify-items: stretch; padding: 4px 16px 4px 0; }
+  .provider-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-block: var(--ag-space-03); }
+  .provider-actions { grid-row: 1; grid-column: 2; padding-inline-end: var(--ag-space-03); }
+  .provider-methods { grid-column: 1 / -1; justify-items: stretch; padding: var(--ag-space-02) var(--ag-space-05) var(--ag-space-02) 0; }
   .provider-none { display: none; }
-  .provider-row :deep(.record-switch) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--ag-control); padding-inline-end: 16px; }
+  .provider-row :deep(.record-switch) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--ag-control); padding-inline-end: var(--ag-space-05); }
   .provider-row :deep(.record-switch-name) { position: static; width: auto; height: auto; clip-path: none; }
 }
 </style>

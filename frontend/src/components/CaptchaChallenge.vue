@@ -4,7 +4,7 @@
     ref="turnstileRef"
     :site-key="turnstileSiteKey"
     @verify="(token) => emit('verify', token, '')"
-    @expire="emit('expire')"
+    @expire="(renewed) => emit('expire', renewed)"
     @error="emit('error')"
   />
   <TencentCaptchaGate
@@ -53,7 +53,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   verify: [tokenOrTicket: string, randstr: string]
-  expire: []
+  /** `renewed`: the widget asks again by itself. */
+  expire: [renewed?: boolean]
   error: []
 }>()
 

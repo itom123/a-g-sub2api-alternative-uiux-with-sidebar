@@ -11,7 +11,7 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
   apiKeys: { updateApiKeyGroup: updateGroup },
 } }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: vi.fn(), showSuccess: vi.fn() }) }))
-vi.mock('@/utils/format', () => ({ formatDateTime: (value: string) => value, formatDateTimeToMinute: (value: string) => value }))
+vi.mock('@/utils/format', () => ({ formatDateOnly: (value: string) => value, formatDateTime: (value: string) => value, formatDateTimeToMinute: (value: string) => value }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
 beforeEach(() => {
@@ -54,6 +54,12 @@ describe('user API key loading', () => {
     await switchUser(wrapper); await flushPromises()
     expect(wrapper.text()).toContain('user2@example.com')
     expect(wrapper.text()).not.toContain('first-user-key')
+    // The list says so and reads again on demand.
+    expect(wrapper.get('[role="alert"]').text()).toContain('admin.users.failedToLoadApiKeys')
+    getKeys.mockResolvedValueOnce(keys(2, 'second-user-key'))
+    await wrapper.get('[data-testid="empty-retry"]').trigger('click'); await flushPromises()
+    expect(getKeys).toHaveBeenLastCalledWith(2)
+    expect(wrapper.text()).toContain('second-user-key')
   })
 
   it('does not replace current keys with a late previous response', async () => {
@@ -72,10 +78,10 @@ describe('user API key loading', () => {
     const wrapper = await open()
     await switchUser(wrapper)
     old.reject(new Error('obsolete')); await flushPromises()
-    expect(wrapper.find('.animate-spin').exists()).toBe(true)
+    expect(wrapper.find('[aria-busy="true"]').exists()).toBe(true)
     current.resolve(keys(2, 'current-user-key')); await flushPromises()
     expect(wrapper.text()).toContain('current-user-key')
-    expect(wrapper.find('.animate-spin').exists()).toBe(false)
+    expect(wrapper.find('[aria-busy="true"]').exists()).toBe(false)
   })
 
   it('loads keys when the selected user changes while the dialog is open', async () => {

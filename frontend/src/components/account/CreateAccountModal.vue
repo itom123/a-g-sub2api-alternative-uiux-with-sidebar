@@ -33,15 +33,16 @@
             />
           </div>
           <div>
-            <label for="create-account-notes" class="input-label">{{ t('admin.accounts.notes') }}</label>
+            <label for="create-account-notes" class="input-label">{{ t('admin.accounts.notes') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
             <textarea id="create-account-notes" v-model="form.notes" rows="1" class="input account-notes"></textarea>
           </div>
         </div>
       </div>
 
-      <SetSection bare :title="t('admin.accounts.platform')">
+      <!-- A choice is a control: framed once, inside its section's room. -->
+      <SetSection :title="t('admin.accounts.platform')">
         <div
-          class="ag-platform-grid ag-rooms"
+          class="ag-platform-grid ag-rooms ag-frame ag-wide"
           data-pair
           :style="{ '--ag-rooms': platformColumns }"
           role="group"
@@ -62,27 +63,29 @@
       </SetSection>
 
       <!-- What kind of account: the credential for the first five platforms, the plan for the others. One choice is no choice. -->
-      <SetSection v-if="typeChoices.length > 1" bare :title="t('admin.accounts.accountType')" :data-testid="isGenericMultiProtocolPlatform ? 'generic-account-mode' : undefined">
+      <SetSection v-if="typeChoices.length > 1" :title="t('admin.accounts.accountType')" :data-testid="isGenericMultiProtocolPlatform ? 'generic-account-mode' : undefined">
         <template v-if="form.platform === 'gemini'" #right>
           <button type="button" class="btn btn-secondary" @click="showGeminiHelpDialog = true">{{ t('admin.accounts.gemini.helpButton') }}</button>
         </template>
-        <div class="ag-choice-grid ag-rooms" :data-stack="typeChoices.length > 2 || undefined" :data-pair="typeChoices.length < 3 || undefined" :style="{ '--ag-rooms': typeChoices.length === 3 ? 3 : 2 }" role="group" :aria-label="t('admin.accounts.accountType')">
-          <ChoiceButton
-            v-for="choice in typeChoices"
-            :key="choice.label"
-            :data-testid="choice.testId"
-            :label="choice.label"
-            :detail="choice.detail"
-            :selected="choice.selected"
-            @click="choice.select"
-          />
+        <div class="ag-wide">
+          <div class="ag-choice-grid ag-rooms" :data-stack="typeChoices.length > 2 || undefined" :data-pair="typeChoices.length < 3 || undefined" :style="{ '--ag-rooms': typeChoices.length === 3 ? 3 : 2 }" role="group" :aria-label="t('admin.accounts.accountType')">
+            <ChoiceButton
+              v-for="choice in typeChoices"
+              :key="choice.label"
+              :data-testid="choice.testId"
+              :label="choice.label"
+              :detail="choice.detail"
+              :selected="choice.selected"
+              @click="choice.select"
+            />
+          </div>
+          <p v-if="typeHint" class="input-hint">{{ typeHint }}</p>
         </div>
-        <p v-if="typeHint" class="input-hint">{{ typeHint }}</p>
       </SetSection>
 
       <!-- Add Method (only for Anthropic OAuth-based type) -->
-      <SetSection v-if="form.platform === 'anthropic' && isOAuthFlow" bare :title="t('admin.accounts.addMethod')">
-        <div class="ag-radio-options ag-rooms" role="radiogroup" :aria-label="t('admin.accounts.addMethod')">
+      <SetSection v-if="form.platform === 'anthropic' && isOAuthFlow" :title="t('admin.accounts.addMethod')">
+        <div class="ag-radio-options ag-rooms ag-wide" role="radiogroup" :aria-label="t('admin.accounts.addMethod')">
           <label>
             <input v-model="addMethod" :name="`${fieldId}-add-method`" type="radio" value="oauth" />
             <span>{{ t('admin.accounts.types.oauth') }}</span>
@@ -95,7 +98,7 @@
       </SetSection>
 
       <!-- OAuth Type Selection (Gemini) -->
-      <SetSection v-if="form.platform === 'gemini' && accountCategory === 'oauth-based'" bare :title="t('admin.accounts.oauth.gemini.oauthTypeLabel')">
+      <SetSection v-if="form.platform === 'gemini' && accountCategory === 'oauth-based'" :title="t('admin.accounts.oauth.gemini.oauthTypeLabel')">
         <template #right>
           <button
             type="button"
@@ -107,7 +110,7 @@
             {{ showAdvancedOAuth ? t('admin.accounts.gemini.oauthType.hideAdvanced') : t('admin.accounts.gemini.oauthType.showAdvanced') }}
           </button>
         </template>
-        <div class="ag-sections">
+        <div class="account-stack ag-wide">
           <div class="ag-choice-grid ag-rooms" data-stack role="group" :aria-label="t('admin.accounts.oauth.gemini.oauthTypeLabel')">
             <ChoiceButton
               label="Google One"
@@ -123,7 +126,7 @@
             />
           </div>
           <!-- Custom OAuth Client (Advanced) -->
-          <div v-if="showAdvancedOAuth" :id="`${fieldId}-studio-options`" class="ag-sections" data-testid="gemini-advanced">
+          <div v-if="showAdvancedOAuth" :id="`${fieldId}-studio-options`" class="account-stack" data-testid="gemini-advanced">
             <div class="ag-choice-grid ag-rooms">
               <ChoiceButton
                 :label="t('admin.accounts.gemini.oauthType.customTitle')"
@@ -134,7 +137,7 @@
                 @click="handleSelectGeminiOAuthType('ai_studio')"
               />
             </div>
-            <div v-if="!geminiAIStudioOAuthEnabled" :id="`${fieldId}-studio-hint`" class="ag-sections">
+            <div v-if="!geminiAIStudioOAuthEnabled" :id="`${fieldId}-studio-hint`" class="account-stack">
               <p class="studio-note">{{ t('admin.accounts.oauth.gemini.aiStudioNotConfiguredShort') }} · {{ t('admin.accounts.gemini.oauthType.customRequirement') }}</p>
               <dl class="ag-rooms studio-facts" data-stack style="--ag-rooms: 3">
                 <div>
@@ -157,17 +160,19 @@
       </SetSection>
 
       <!-- API Protocol Selection (every provider that speaks more than one) -->
-      <SetSection v-if="isMultiProtocolPlatform && cnProtocolOptions.length > 1" bare :title="t('admin.accounts.cnProviders.apiProtocol.title')">
-        <div class="ag-choice-grid ag-rooms" data-pair :style="{ '--ag-rooms': cnProtocolOptions.length }" role="group" :aria-label="t('admin.accounts.cnProviders.apiProtocol.title')">
-          <ChoiceButton
-            v-for="opt in cnProtocolOptions"
-            :key="opt.value"
-            :label="t(`admin.accounts.cnProviders.apiProtocol.${opt.labelKey}`)"
-            :selected="apiProtocol === opt.value"
-            @click="apiProtocol = opt.value"
-          />
+      <SetSection v-if="isMultiProtocolPlatform && cnProtocolOptions.length > 1" :title="t('admin.accounts.cnProviders.apiProtocol.title')">
+        <div class="ag-wide">
+          <div class="ag-choice-grid ag-rooms" data-pair :style="{ '--ag-rooms': cnProtocolOptions.length }" role="group" :aria-label="t('admin.accounts.cnProviders.apiProtocol.title')">
+            <ChoiceButton
+              v-for="opt in cnProtocolOptions"
+              :key="opt.value"
+              :label="t(`admin.accounts.cnProviders.apiProtocol.${opt.labelKey}`)"
+              :selected="apiProtocol === opt.value"
+              @click="apiProtocol = opt.value"
+            />
+          </div>
+          <p class="input-hint">{{ t(`admin.accounts.cnProviders.apiProtocol.${cnProtocolOptions.find(opt => opt.value === apiProtocol)?.labelKey ?? 'adaptive'}Desc`) }}</p>
         </div>
-        <p class="input-hint">{{ t(`admin.accounts.cnProviders.apiProtocol.${cnProtocolOptions.find(opt => opt.value === apiProtocol)?.labelKey ?? 'adaptive'}Desc`) }}</p>
       </SetSection>
 
       <!-- ============ Credentials: what proves who we are to the provider -->
@@ -175,25 +180,28 @@
         <div class="ag-sections">
           <!-- API key (every platform that has one) -->
           <template v-if="form.type === 'apikey' && form.platform !== 'antigravity'">
-            <template v-if="!isMultiProtocolPlatform || apiProtocol !== 'adaptive'">
-              <GrokBaseUrlPresets v-if="form.platform === 'grok'" :current-url="apiKeyBaseUrl" @select="apiKeyBaseUrl = $event" />
-              <CnBaseUrlPresets
-                v-if="isCNPlatform && !isOpenCodeGoPlatform"
-                :platform="cnPresetPlatform"
-                :mode="cnPresetMode"
-                :protocol="apiProtocol"
-                :current-url="apiKeyBaseUrl"
-                @select="onCnPresetSelect"
-              />
-            </template>
-            <div class="ag-form" data-run>
-              <div v-if="!isMultiProtocolPlatform || apiProtocol !== 'adaptive'">
+            <div class="ag-form">
+              <template v-if="!isMultiProtocolPlatform || apiProtocol !== 'adaptive'">
+                <GrokBaseUrlPresets v-if="form.platform === 'grok'" class="ag-wide" :current-url="apiKeyBaseUrl" @select="apiKeyBaseUrl = $event" />
+                <CnBaseUrlPresets
+                  v-if="isCNPlatform && !isOpenCodeGoPlatform"
+                  class="ag-wide"
+                  :platform="cnPresetPlatform"
+                  :mode="cnPresetMode"
+                  :protocol="apiProtocol"
+                  :current-url="apiKeyBaseUrl"
+                  @select="onCnPresetSelect"
+                />
+              </template>
+              <!-- Of three fields the first is the wide one: an address is the longest thing typed here. Gemini's keeps its width while
+                   it is typed, whether the tier under it stays or goes. -->
+              <div v-if="!isMultiProtocolPlatform || apiProtocol !== 'adaptive'" :class="{ 'ag-wide': form.platform === 'gemini' }">
                 <label :for="`${fieldId}-api-key-base-url`" class="input-label">{{ t('admin.accounts.baseUrl') }}</label>
                 <input :id="`${fieldId}-api-key-base-url`" v-model="apiKeyBaseUrl" type="text" class="input" :placeholder="apiKeyBaseUrlPlaceholder" />
                 <p v-if="baseUrlHint" class="input-hint">{{ baseUrlHint }}</p>
               </div>
               <template v-else>
-                <div v-for="item in cnAdaptiveProtocolOptions" :key="item.value">
+                <div v-for="(item, index) in cnAdaptiveProtocolOptions" :key="item.value" :class="{ 'ag-wide': index === 0 && cnAdaptiveProtocolOptions.length % 2 === 0 }">
                   <label :for="fieldId + '-adaptive-endpoint-' + item.value" class="input-label">{{ t(`admin.accounts.cnProviders.apiProtocol.${item.labelKey}`) }}</label>
                   <input
                     :id="fieldId + '-adaptive-endpoint-' + item.value"
@@ -207,16 +215,14 @@
                   </p>
                 </div>
               </template>
-              <div>
+              <div :class="{ 'ag-wide': form.platform === 'gemini' && !isOfficialGeminiBaseUrl(apiKeyBaseUrl) }">
                 <label :for="`${fieldId}-api-key-value`" class="input-label">{{ t('admin.accounts.apiKey') }}</label>
                 <input :id="`${fieldId}-api-key-value`" v-model="apiKeyValue" type="password" required class="input" :placeholder="apiKeyValuePlaceholder" />
                 <p v-if="apiKeyHint" class="input-hint">{{ apiKeyHint }}</p>
               </div>
-            </div>
 
-            <!-- Gemini API Key tier selection -->
-            <div v-if="form.platform === 'gemini' && isOfficialGeminiBaseUrl(apiKeyBaseUrl)" class="ag-form">
-              <div class="ag-wide">
+              <!-- Gemini API Key tier selection -->
+              <div v-if="form.platform === 'gemini' && isOfficialGeminiBaseUrl(apiKeyBaseUrl)">
                 <label :for="`${fieldId}-gemini-tier-aistudio`" class="input-label">{{ t('admin.accounts.gemini.tier.label') }}</label>
                 <select :id="`${fieldId}-gemini-tier-aistudio`" v-model="geminiTierAIStudio" class="input" data-testid="gemini-apikey-tier">
                   <option value="aistudio_free">{{ t('admin.accounts.gemini.tier.aiStudio.free') }}</option>
@@ -228,11 +234,9 @@
                   <a :href="geminiHelpLinks.apiKey" target="_blank" rel="noreferrer">{{ t('admin.accounts.gemini.accountType.apiKeyLink') }}</a>
                 </p>
               </div>
-            </div>
 
-            <!-- credits 模式的月度信用额度（USD）：额度分母，告警与面板按此派生百分比 -->
-            <div v-if="form.platform === 'ollama_cloud' && ollamaAccountMode === 'ollama_credits'" class="ag-form">
-              <div class="ag-wide">
+              <!-- credits 模式的月度信用额度（USD）：额度分母，告警与面板按此派生百分比 -->
+              <div v-if="form.platform === 'ollama_cloud' && ollamaAccountMode === 'ollama_credits'" class="ag-wide">
                 <label :for="`${fieldId}-ollama-monthly-credit-usd-input`" class="input-label">{{ t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsd') }}</label>
                 <div class="ag-quick">
                   <input
@@ -270,7 +274,7 @@
           <!-- Antigravity: a project for OAuth, an address and a key for the relay -->
           <div v-if="form.platform === 'antigravity'" class="ag-form">
             <div v-if="antigravityAccountType === 'oauth'" class="ag-wide">
-              <label :for="`${fieldId}-antigravity-project-id`" class="input-label">{{ t('admin.accounts.antigravityProjectIdLabel') }}</label>
+              <label :for="`${fieldId}-antigravity-project-id`" class="input-label">{{ t('admin.accounts.antigravityProjectIdLabel') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
               <input
                 :id="`${fieldId}-antigravity-project-id`"
                 v-model="antigravityProjectId"
@@ -294,8 +298,8 @@
           </div>
 
           <!-- Vertex: a service account file, or (Gemini only) an API key -->
-          <template v-if="(form.platform === 'gemini' || form.platform === 'anthropic') && accountCategory === 'service_account'">
-            <div v-if="form.platform === 'gemini'" class="ag-radio-options ag-rooms" role="radiogroup" :aria-label="t('admin.accounts.vertexAuthMode')">
+          <div v-if="(form.platform === 'gemini' || form.platform === 'anthropic') && accountCategory === 'service_account'" class="ag-form">
+            <div v-if="form.platform === 'gemini'" class="ag-radio-options ag-rooms ag-wide" role="radiogroup" :aria-label="t('admin.accounts.vertexAuthMode')">
               <label>
                 <input v-model="vertexAuthMode" :name="`${fieldId}-vertex-auth-mode`" type="radio" value="service_account" />
                 <span>{{ t('admin.accounts.vertexAuthModeServiceAccount') }}</span>
@@ -305,14 +309,14 @@
                 <span>{{ t('admin.accounts.vertexAuthModeApiKey') }}</span>
               </label>
             </div>
-            <div v-if="vertexUsesApiKey" class="ag-form" data-run>
+            <template v-if="vertexUsesApiKey">
               <div>
                 <label :for="`${fieldId}-vertex-api-key`" class="input-label">{{ t('admin.accounts.vertexAuthModeApiKey') }}</label>
                 <input :id="`${fieldId}-vertex-api-key`" v-model="vertexApiKey" type="password" required class="input" data-testid="vertex-api-key-input" />
                 <p class="input-hint">{{ t('admin.accounts.vertexApiKeyHint') }}</p>
               </div>
               <div>
-                <label :for="`${fieldId}-vertex-project-id`" class="input-label">{{ t('admin.accounts.vertexProject') }}</label>
+                <label :for="`${fieldId}-vertex-project-id`" class="input-label">{{ t('admin.accounts.vertexProject') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
                 <input
                   :id="`${fieldId}-vertex-project-id`"
                   v-model="vertexProjectId"
@@ -323,10 +327,10 @@
                 />
                 <p class="input-hint">{{ t('admin.accounts.vertexApiKeyProjectIdHint') }}</p>
               </div>
-              <div v-if="vertexProjectId.trim()">
+              <div v-if="vertexProjectId.trim()" class="ag-wide">
                 <CloudRegionField :id="`${fieldId}-vertex-location`" v-model="vertexLocation" service="vertex" />
               </div>
-            </div>
+            </template>
             <template v-else>
               <input
                 ref="vertexServiceAccountFileInput"
@@ -336,10 +340,10 @@
                 :aria-label="t('admin.accounts.vertexSaJsonLabel')"
                 @change="handleVertexServiceAccountFile"
               />
-              <!-- The whole room takes the file, dropped or picked. Once read it says whose it is; the key itself is never shown. -->
+              <!-- The whole field takes the file, dropped or picked. Once read it says whose it is; the key itself is never shown. -->
               <button
                 type="button"
-                class="account-drop"
+                class="account-drop ag-wide"
                 :data-over="vertexServiceAccountDragActive || undefined"
                 @click="vertexServiceAccountFileInput?.click()"
                 @dragenter.prevent="vertexServiceAccountDragActive = true"
@@ -351,22 +355,20 @@
                 <strong>{{ vertexClientEmail ? t('admin.accounts.vertexSaJsonLoaded') : t('admin.accounts.vertexSaJsonDrop') }}</strong>
                 <span>{{ vertexClientEmail || t('admin.accounts.vertexSaJsonSelectBtn') }}</span>
               </button>
-              <div class="ag-form">
-                <div>
-                  <label :for="`${fieldId}-vertex-project-id-2`" class="input-label">{{ t('admin.accounts.vertexProject') }}</label>
-                  <input :id="`${fieldId}-vertex-project-id-2`" v-model="vertexProjectId" type="text" class="input" readonly :placeholder="t('admin.accounts.vertexProjectIdPlaceholder')" />
-                  <p class="input-hint">{{ t('admin.accounts.vertexSaJsonUploadHint') }}</p>
-                </div>
-                <div>
-                  <CloudRegionField :id="`${fieldId}-vertex-location-2`" v-model="vertexLocation" service="vertex" />
-                </div>
+              <div>
+                <label :for="`${fieldId}-vertex-project-id-2`" class="input-label">{{ t('admin.accounts.vertexProject') }}</label>
+                <input :id="`${fieldId}-vertex-project-id-2`" v-model="vertexProjectId" type="text" class="input" readonly :placeholder="t('admin.accounts.vertexProjectIdPlaceholder')" />
+                <p class="input-hint">{{ t('admin.accounts.vertexSaJsonUploadHint') }}</p>
+              </div>
+              <div>
+                <CloudRegionField :id="`${fieldId}-vertex-location-2`" v-model="vertexLocation" service="vertex" />
               </div>
             </template>
-          </template>
+          </div>
 
           <!-- Bedrock: SigV4 keys or an API key -->
-          <template v-if="form.platform === 'anthropic' && accountCategory === 'bedrock'">
-            <div class="ag-radio-options ag-rooms" role="radiogroup" :aria-label="t('admin.accounts.bedrockAuthMode')">
+          <div v-if="form.platform === 'anthropic' && accountCategory === 'bedrock'" class="ag-form">
+            <div class="ag-radio-options ag-rooms ag-wide" role="radiogroup" :aria-label="t('admin.accounts.bedrockAuthMode')">
               <label>
                 <input v-model="bedrockAuthMode" :name="`${fieldId}-bedrock-auth-mode`" type="radio" value="sigv4" />
                 <span>{{ t('admin.accounts.bedrockAuthModeSigv4') }}</span>
@@ -376,34 +378,32 @@
                 <span>{{ t('admin.accounts.bedrockAuthModeApikey') }}</span>
               </label>
             </div>
-            <div class="ag-form">
-              <template v-if="bedrockAuthMode === 'sigv4'">
-                <div>
-                  <label :for="`${fieldId}-bedrock-access-key-id`" class="input-label">{{ t('admin.accounts.bedrockAccessKeyId') }}</label>
-                  <input :id="`${fieldId}-bedrock-access-key-id`" v-model="bedrockAccessKeyId" type="text" required class="input" placeholder="AKIA..." />
-                </div>
-                <div>
-                  <label :for="`${fieldId}-bedrock-secret-access-key`" class="input-label">{{ t('admin.accounts.bedrockSecretAccessKey') }}</label>
-                  <input :id="`${fieldId}-bedrock-secret-access-key`" v-model="bedrockSecretAccessKey" type="password" required class="input" />
-                </div>
-                <div>
-                  <label :for="`${fieldId}-bedrock-session-token`" class="input-label">{{ t('admin.accounts.bedrockSessionToken') }}</label>
-                  <input :id="`${fieldId}-bedrock-session-token`" v-model="bedrockSessionToken" type="password" class="input" />
-                  <p class="input-hint">{{ t('admin.accounts.bedrockSessionTokenHint') }}</p>
-                </div>
-              </template>
-              <div v-if="bedrockAuthMode === 'apikey'">
-                <label :for="`${fieldId}-bedrock-api-key-value`" class="input-label">{{ t('admin.accounts.bedrockApiKeyInput') }}</label>
-                <input :id="`${fieldId}-bedrock-api-key-value`" v-model="bedrockApiKeyValue" type="password" required class="input" />
+            <template v-if="bedrockAuthMode === 'sigv4'">
+              <div>
+                <label :for="`${fieldId}-bedrock-access-key-id`" class="input-label">{{ t('admin.accounts.bedrockAccessKeyId') }}</label>
+                <input :id="`${fieldId}-bedrock-access-key-id`" v-model="bedrockAccessKeyId" type="text" required class="input" placeholder="AKIA..." />
               </div>
               <div>
-                <CloudRegionField :id="`${fieldId}-bedrock-region`" v-model="bedrockRegion" service="bedrock" />
+                <label :for="`${fieldId}-bedrock-secret-access-key`" class="input-label">{{ t('admin.accounts.bedrockSecretAccessKey') }}</label>
+                <input :id="`${fieldId}-bedrock-secret-access-key`" v-model="bedrockSecretAccessKey" type="password" required class="input" />
               </div>
-              <SettingRow class="ag-wide" :label="t('admin.accounts.bedrockForceGlobal')" :hint="t('admin.accounts.bedrockForceGlobalHint')" :control-id="`${fieldId}-bedrock-force-global`">
-                <Toggle :id="`${fieldId}-bedrock-force-global`" v-model="bedrockForceGlobal" compact :aria-label="t('admin.accounts.bedrockForceGlobal')" />
-              </SettingRow>
+              <div>
+                <label :for="`${fieldId}-bedrock-session-token`" class="input-label">{{ t('admin.accounts.bedrockSessionToken') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
+                <input :id="`${fieldId}-bedrock-session-token`" v-model="bedrockSessionToken" type="password" class="input" />
+                <p class="input-hint">{{ t('admin.accounts.bedrockSessionTokenHint') }}</p>
+              </div>
+            </template>
+            <div v-if="bedrockAuthMode === 'apikey'">
+              <label :for="`${fieldId}-bedrock-api-key-value`" class="input-label">{{ t('admin.accounts.bedrockApiKeyInput') }}</label>
+              <input :id="`${fieldId}-bedrock-api-key-value`" v-model="bedrockApiKeyValue" type="password" required class="input" />
             </div>
-          </template>
+            <div>
+              <CloudRegionField :id="`${fieldId}-bedrock-region`" v-model="bedrockRegion" service="bedrock" />
+            </div>
+            <SettingRow class="ag-wide" :label="t('admin.accounts.bedrockForceGlobal')" :hint="t('admin.accounts.bedrockForceGlobalHint')" :control-id="`${fieldId}-bedrock-force-global`">
+              <Toggle :id="`${fieldId}-bedrock-force-global`" v-model="bedrockForceGlobal" compact :aria-label="t('admin.accounts.bedrockForceGlobal')" />
+            </SettingRow>
+          </div>
 
           <!-- Tier selection (used as fallback when auto-detection is unavailable/fails) -->
           <div v-if="form.platform === 'gemini' && accountCategory === 'oauth-based'" class="ag-form" data-testid="gemini-oauth-tier">
@@ -815,7 +815,7 @@
             <p class="input-hint">{{ t('admin.accounts.openai.compactModelMappingDesc') }}</p>
           </SetSection>
 
-          <SetSection v-if="form.platform === 'grok' && isOAuthFlow" bare :level="4" :title="t('admin.accounts.grokCustomBaseUrl.title')">
+          <SetSection v-if="form.platform === 'grok' && isOAuthFlow" :level="4" :title="t('admin.accounts.grokCustomBaseUrl.title')">
             <template #right>
               <Toggle
                 :id="`${fieldId}-grok-custom-base-url-enabled`"
@@ -827,32 +827,26 @@
               <p class="input-hint">{{ t('admin.accounts.grokCustomBaseUrl.hint') }}</p>
             </template>
             <template v-if="grokOAuthCustomBaseUrlEnabled" #default>
-              <div class="ag-sections">
-                <GrokBaseUrlPresets :current-url="grokOAuthBaseUrl" @select="grokOAuthBaseUrl = $event" />
-                <div class="ag-tool-room">
-                  <input
-                    v-model="grokOAuthBaseUrl"
-                    type="text"
-                    class="input"
-                    data-testid="grok-custom-base-url-input"
-                    :aria-label="t('admin.accounts.grokCustomBaseUrl.title')"
-                    :placeholder="t('admin.accounts.grokCustomBaseUrl.placeholder')"
-                  />
-                </div>
-              </div>
+              <GrokBaseUrlPresets class="ag-wide" :current-url="grokOAuthBaseUrl" @select="grokOAuthBaseUrl = $event" />
+              <input
+                v-model="grokOAuthBaseUrl"
+                type="text"
+                class="input ag-wide"
+                data-testid="grok-custom-base-url-input"
+                :aria-label="t('admin.accounts.grokCustomBaseUrl.title')"
+                :placeholder="t('admin.accounts.grokCustomBaseUrl.placeholder')"
+              />
             </template>
           </SetSection>
 
           <!-- Custom Base URL Relay -->
-          <SetSection v-if="form.platform === 'anthropic' && accountCategory === 'oauth-based'" bare :level="4" :title="t('admin.accounts.quotaControl.customBaseUrl.label')">
+          <SetSection v-if="form.platform === 'anthropic' && accountCategory === 'oauth-based'" :level="4" :title="t('admin.accounts.quotaControl.customBaseUrl.label')">
             <template #right>
               <Toggle :id="`${fieldId}-custom-base-url-enabled`" v-model="customBaseUrlEnabled" compact :aria-label="t('admin.accounts.quotaControl.customBaseUrl.label')" />
               <p class="input-hint">{{ t('admin.accounts.quotaControl.customBaseUrl.hint') }}</p>
             </template>
             <template v-if="customBaseUrlEnabled" #default>
-              <div class="ag-tool-room">
-                <input v-model="customBaseUrl" type="text" class="input" :aria-label="t('admin.accounts.quotaControl.customBaseUrl.label')" placeholder="https://relay.example.com" />
-              </div>
+              <input v-model="customBaseUrl" type="text" class="input ag-wide" :aria-label="t('admin.accounts.quotaControl.customBaseUrl.label')" placeholder="https://relay.example.com" />
             </template>
           </SetSection>
 
@@ -1068,7 +1062,7 @@
     :show="showMixedChannelWarning"
     :title="t('admin.accounts.mixedChannelWarningTitle')"
     :message="mixedChannelWarningMessageText"
-    :confirm-text="t('common.confirm')"
+    :confirm-text="t('admin.accounts.createAccount')"
     :cancel-text="t('common.cancel')"
     :danger="true"
     @confirm="handleMixedChannelConfirm"
@@ -4652,28 +4646,36 @@ const handleCookieAuth = async (sessionKey: string) => {
 
 <style scoped>
 .account-steps { margin: 0; padding: 0; list-style: none; }
-.account-steps > li { position: relative; display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); padding: 8px; text-align: center; text-wrap: balance; }
+.account-steps > li { position: relative; display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); padding: var(--ag-space-03); text-align: center; text-wrap: balance; }
 .account-steps > li:not([aria-current]) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-.account-steps > [aria-current] { font-weight: 700; }
-.account-steps > [aria-current]::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--ag-zone); }
+.account-steps > [aria-current] { font-weight: 600; }
+.account-steps > [aria-current]::before { content: ''; position: absolute; inset: 0 0 auto; height: var(--ag-line-selected); background: var(--ag-zone); }
 /* One line like its twin, and as many more as are written. */
-:root body .account-notes.input:not(#ag) { min-height: var(--ag-control); padding-block: 7px; field-sizing: content; }
+:root body .account-notes.input:not(#ag) { min-height: var(--ag-control); padding-block: var(--ag-space-03); field-sizing: content; }
 @supports (field-sizing: content) { .account-notes { resize: none; } }
 /* A switch beside a labelled field stands on the field's own line. */
 .account-beside { align-self: end; }
 @media (max-width: 767px) { .account-beside { align-self: auto; } }
-.account-note { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
-.account-drop { display: grid; justify-items: center; align-content: center; gap: 4px; width: 100%; min-height: calc(var(--ag-u) * 8); padding: var(--ag-u); outline: 1px dashed var(--ag-ink); outline-offset: -9px; text-align: center; overflow-wrap: anywhere; }
+.account-note { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+/* Choices and facts that belong to one field stand as far apart as fields. */
+.account-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-field); }
+/* Seven platforms to a row: the names use the whole room. */
+:root body .ag-platform-grid.ag-frame > div > .ag-choice:not(#ag):not(#ag) { padding-inline: var(--ag-space-01); }
+.account-drop { display: grid; justify-items: center; align-content: center; gap: var(--ag-space-02); width: 100%; min-height: calc(var(--ag-space-05) * 8); padding: var(--ag-space-05); outline: 1px dashed var(--ag-ink); outline-offset: -1px; text-align: center; overflow-wrap: anywhere; }
 .account-drop > span { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-.account-drop:is(:hover, :focus-visible, [data-over]) { outline: 1px solid var(--ag-ink); }
-.studio-note { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
-.studio-facts { margin: 0; }
-.studio-facts > div { display: grid; align-content: center; justify-items: center; padding: 12px 8px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; overflow-wrap: anywhere; }
+.account-drop:hover { background: var(--ag-hover); }
+.account-drop:focus-visible { outline-offset: -4px; }
+.account-drop[data-over] { outline: var(--ag-focus) solid var(--ag-ink); }
+/* A link in a note is one word. */
+.input-hint > a { white-space: nowrap; }
+.studio-note { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+.studio-facts { margin: 0; border: 1px solid var(--ag-wall) !important; }
+.studio-facts > div { display: grid; align-content: center; justify-items: center; padding: var(--ag-space-04) var(--ag-space-03); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; overflow-wrap: anywhere; }
 .studio-facts dt { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 .studio-facts dd { margin: 0; user-select: all; }
 /* Twins start on one line, however many lines follow. */
-.gemini-room, .gemini-tier { display: grid; align-content: start; justify-items: center; gap: 4px; margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
-.gemini-room > h4 { margin: 0; font-weight: 700; }
+.gemini-room, .gemini-tier { display: grid; align-content: start; justify-items: center; gap: var(--ag-space-02); margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); text-align: center; text-wrap: balance; }
+.gemini-room > h4 { margin: 0; font-weight: 600; }
 .gemini-room > p, .gemini-tier > dd { margin: 0; }
 .gemini-tier > dt { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 </style>

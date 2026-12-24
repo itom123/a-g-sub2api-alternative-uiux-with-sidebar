@@ -19,8 +19,8 @@ defineProps<{ name: string; email?: string; organisation?: string; homepage?: st
 <style scoped>
 .ag-account-name { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; min-width: 0; }
 :root body .ag-account-name > :is(.ag-account-name-line, .ag-account-mail):not(#ag) { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
-:root body .ag-account-name > .ag-account-name-line:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; }
-:root body .ag-account-name > .ag-account-mail:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+:root body .ag-account-name > .ag-account-name-line:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+:root body .ag-account-name > .ag-account-mail:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 :root body .ag-account-name[data-card] > :is(.ag-account-name-line, .ag-account-mail):not(#ag) { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
 :root body .ag-account-name[data-card] > .ag-account-mail:not(#ag) { overflow-wrap: break-word; }
 </style>

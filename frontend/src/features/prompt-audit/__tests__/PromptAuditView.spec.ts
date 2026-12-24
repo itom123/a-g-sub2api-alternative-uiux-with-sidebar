@@ -121,7 +121,7 @@ describe('PromptAuditView', () => {
   it('says on a closed view what is wrong inside it', async () => {
     const clean = mountView()
     await flushPromises()
-    for (const view of ['config', 'pool', 'policy']) expect(clean.get(`[data-test="tab-${view}"]`).text()).not.toContain('▲')
+    for (const view of ['config', 'pool', 'policy']) expect(clean.get(`[data-test="tab-${view}"]`).find('.ag-view-tab-alert').exists()).toBe(false)
 
     const config = baseConfig()
     mocks.getConfig.mockResolvedValue({ ...config, all_groups: false, group_ids: [99], endpoints: [{ ...config.endpoints[0], token_status: 'invalid' }] })
@@ -131,7 +131,7 @@ describe('PromptAuditView', () => {
     expect(wrapper.get('[data-test="tab-config"]').text()).toContain('admin.promptAudit.tabs.fault')
     expect(wrapper.get('[data-test="tab-pool"]').text()).toContain('admin.promptAudit.tabs.fault')
     expect(wrapper.get('[data-test="tab-policy"]').text()).toContain('admin.promptAudit.tabs.check')
-    expect(wrapper.get('[data-test="tab-events"]').text()).not.toContain('▲')
+    expect(wrapper.get('[data-test="tab-events"]').find('.ag-view-tab-alert').exists()).toBe(false)
   })
 
   it('requires confirmation for blocking and disables it when audit is turned off', async () => {

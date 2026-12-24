@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import type { PaymentOrder } from '@/types/payment'
 import { currencyRate } from '@/utils/currency'
@@ -69,5 +70,31 @@ describe('refund balance warning', () => {
     expect(wrapper.get('#deduct-balance').attributes('aria-checked')).toBe('false')
     expect(wrapper.text()).toContain('payment.admin.noDeduction')
     expect(wrapper.text()).not.toContain(warning)
+  })
+})
+
+describe('a refund the gateway asks about', () => {
+  it('brings the question into view and waits for its switch', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const wrapper = await openRefund()
+    await wrapper.get('textarea').setValue('Paid twice')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('confirm')).toHaveLength(1)
+    expect(scrollIntoView).not.toHaveBeenCalled()
+
+    await wrapper.setProps({ requireForce: true, warning: 'Part of the balance is spent' })
+    await nextTick()
+    expect(wrapper.get('[role="alert"]').text()).toBe('Part of the balance is spent')
+    expect(scrollIntoView.mock.instances[0]).toBe(wrapper.get('#force-refund').element.closest('.refund-source'))
+    expect(wrapper.get('.btn-danger').attributes('disabled')).toBeDefined()
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('confirm')).toHaveLength(1)
+
+    await wrapper.get('#force-refund').trigger('click')
+    expect(wrapper.get('.btn-danger').attributes('disabled')).toBeUndefined()
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('confirm')?.[1]?.[0]).toMatchObject({ reason: 'Paid twice', force: true })
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 })

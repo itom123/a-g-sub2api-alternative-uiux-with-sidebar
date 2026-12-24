@@ -1,0 +1,128 @@
+/*
+ * AG_> tokens. The only place where a size, a space, a time or a colour is written as a number. Loaded first.
+ *
+ * The steps are published, not invented. Spaces, sizes, type and motion are the tokens of IBM Carbon, by their own numbers
+ * (carbondesignsystem.com, Foundations); page margins, breakpoints, dialog widths and the focus ring are Atlassian's
+ * (atlassian.design, Foundations). The colours, the one family and the square corner are AG_>'s own face (/DESIGN.md).
+ * Use a token for every margin, padding, gap, font size, line height, weight and duration. A new number is a fault:
+ * src/styles/__tests__/agTokens.spec.ts reads every stylesheet and fails on one.
+ */
+:root {
+  /* ----- Space: Carbon $spacing-01 to -13 (Atlassian space.025 to space.1000 name the same steps up to 80px).
+     01-03 inside a control and between twins of one set; 04-06 inside a room; 07-13 between the parts of a page. */
+  --ag-space-01: 2px;
+  --ag-space-02: 4px;
+  --ag-space-03: 8px;
+  --ag-space-04: 12px;
+  --ag-space-05: 16px;
+  --ag-space-06: 24px;
+  --ag-space-07: 32px;
+  --ag-space-08: 40px;
+  --ag-space-09: 48px;
+  --ag-space-10: 64px;
+  --ag-space-11: 80px;
+  --ag-space-12: 96px;
+  --ag-space-13: 160px;
+
+  /* What the steps are for. One relationship, one space. */
+  --ag-gap-wall: 1px;                       /* rooms of one picture: Carbon's condensed gutter */
+  --ag-gap-icon: var(--ag-space-03);        /* a mark and its word */
+  --ag-gap-set: var(--ag-space-03);         /* controls of one set */
+  --ag-gap-group: var(--ag-space-05);       /* two sets in one row; a title and what it names; a toolbar and its list */
+  --ag-gap-field: var(--ag-space-06);       /* one field and the next */
+  --ag-gap-column: var(--ag-space-07);      /* two columns of fields: Carbon's wide gutter, required where fields have labels */
+  --ag-gap-label: var(--ag-space-03);       /* a label and its field */
+  --ag-gap-help: var(--ag-space-02);        /* a field and its message */
+  --ag-gap-section: var(--ag-space-07);     /* one section of a page and the next */
+  --ag-gap-part: var(--ag-space-09);        /* a new part of a page, which opens with its own title */
+  --ag-pad-room: var(--ag-space-06);        /* inside a room */
+  --ag-margin: var(--ag-space-07);          /* the page's own margin: Atlassian grid, 32px from 1024px, 16px below */
+
+  /* ----- Sizes of controls: Carbon size-xs to size-2xl */
+  --ag-size-xs: 24px;
+  --ag-size-sm: 32px;
+  --ag-size-md: 40px;
+  --ag-size-lg: 48px;
+  --ag-size-xl: 64px;
+  --ag-size-2xl: 80px;
+  --ag-control: var(--ag-size-md);
+  --ag-control-sm: var(--ag-size-sm);
+  --ag-control-lg: var(--ag-size-lg);
+  --ag-control-header: var(--ag-size-md);
+  --ag-band: var(--ag-size-lg);             /* tabs, table heads, floors */
+  --ag-row-list: var(--ag-size-lg);         /* a row of one line */
+  --ag-row-list-tall: var(--ag-size-xl);    /* a row of two lines */
+  --ag-pad-x: var(--ag-space-05);
+  --ag-pad-x-sm: var(--ag-space-04);
+  --ag-pad-x-lg: var(--ag-space-05);
+  --ag-gap-icon-sm: var(--ag-space-03);
+  --ag-gap-icon-lg: var(--ag-space-04);
+  --ag-gap-nav: var(--ag-space-04);         /* icon and name in the index */
+  --ag-gap-tight: var(--ag-space-03);
+
+  /* ----- Icons: 16px beside 14px words, 20px beside 16px words and in the header (Carbon, Icons) */
+  --ag-icon-control: 16px;
+  --ag-icon-control-sm: 16px;
+  --ag-icon-control-lg: 20px;
+  --ag-icon-nav: 16px;
+  --ag-icon-header: 20px;
+
+  /* ----- Page: Atlassian fixed-wide grid, 1296px with its margins */
+  --ag-set-limit: 1232px;
+  /* Dialogs: Atlassian small to x-large, and one for whole pages in a dialog. */
+  --ag-dialog-narrow: 400px;
+  --ag-dialog-normal: 600px;
+  --ag-dialog-wide: 800px;
+  --ag-dialog-extra: 968px;
+  --ag-dialog-full: 1280px;
+  --ag-measure: 70ch;                       /* reading text: 60 to 80 characters in a line */
+
+  /* ----- Type: Carbon's productive set. Two weights. */
+  --ag-weight: 400;
+  --ag-weight-strong: 600;
+  --ag-type-caption: 12px;   --ag-lead-caption: 16px;    /* label-01, helper-text-01 */
+  --ag-type-body: 14px;      --ag-lead-body: 20px;       /* body-01, heading-01 */
+  --ag-type-subtitle: 16px;  --ag-lead-subtitle: 24px;   /* body-02, heading-02 */
+  --ag-type-title: 20px;     --ag-lead-title: 28px;      /* heading-03 */
+  --ag-type-heading: 28px;   --ag-lead-heading: 36px;    /* heading-04 */
+  --ag-type-figure: 32px;    --ag-lead-figure: 40px;     /* heading-05 */
+  --ag-type-hero: 42px;      --ag-lead-hero: 50px;       /* heading-06 */
+  --ag-type-display: 54px;   --ag-lead-display: 64px;    /* heading-07 */
+  /* What a phone asks people to read or to type: body-02. Browsers on iPhones zoom into a smaller field. */
+  --ag-type-reading: var(--ag-type-body);
+  --ag-lead-reading: var(--ag-lead-body);
+
+  /* ----- Lines and marks */
+  --ag-line: 1px;
+  --ag-line-selected: 2px;                  /* the chosen tab or room (Atlassian border.width.selected) */
+  --ag-line-current: 4px;                   /* the current page in the index (Carbon side nav) */
+  --ag-focus: 2px;                          /* ring, 2px wide; 2px outside a free control, inside a room */
+
+  /* ----- Motion: Carbon productive */
+  --ag-fast-01: 70ms;        /* a control answers */
+  --ag-fast-02: 110ms;       /* a fade */
+  --ag-moderate-01: 150ms;   /* a small part opens, a short way */
+  --ag-moderate-02: 240ms;   /* a panel, a notice, a dialog */
+  --ag-slow-01: 400ms;       /* a large part; a notice that matters */
+  --ag-slow-02: 700ms;       /* the ground dims */
+  --ag-ease: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ag-ease-in: cubic-bezier(0, 0, 0.38, 0.9);
+  --ag-ease-out: cubic-bezier(0.2, 0, 1, 0.9);
+
+  /* ----- Ink ladder: shares of the local ink, so it also reads on inverted surfaces */
+  --ag-ink-2-share: 72%;                    /* labels, second words */
+  --ag-ink-3-share: 58%;                    /* captions, times, placeholders: 5.3:1 */
+  --ag-ink-off-share: 29%;                  /* what cannot act now (Atlassian color.text.disabled) */
+  --ag-rule-soft-share: 18%;                /* a wall between rooms and rows: Carbon's border-subtle */
+  --ag-wall: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), var(--ag-paper));
+  /* What a surface does under the pointer: Carbon background-hover, -selected and -active */
+  --ag-hover: #f1f1f1;
+  --ag-selected: #e8e8e8;
+  --ag-active: #c6c6c6;
+  --ag-ink-hover: #474747;                  /* an ink button under the pointer: background-inverse-hover */
+  --ag-paper-2: #f5f5f5;
+}
+@media (max-width: 1023px) { :root { --ag-margin: var(--ag-space-05); } }
+@media (max-width: 767px) { :root { --ag-pad-room: var(--ag-space-05); --ag-gap-section: var(--ag-space-06); --ag-gap-part: var(--ag-space-08); --ag-type-reading: var(--ag-type-subtitle); --ag-lead-reading: var(--ag-lead-subtitle); } }
+html.dark { --ag-hover: #171717; --ag-selected: #222222; --ag-active: #383838; --ag-ink-hover: #e8e8e8; --ag-paper-2: #0f0f0f; }
+@media (prefers-reduced-motion: reduce) { :root { --ag-fast-01: 0ms; --ag-fast-02: 0ms; --ag-moderate-01: 0ms; --ag-moderate-02: 0ms; --ag-slow-01: 0ms; --ag-slow-02: 0ms; } }

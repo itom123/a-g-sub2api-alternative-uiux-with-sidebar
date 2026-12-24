@@ -218,6 +218,24 @@ describe('admin UsageView route filters', () => {
     expect(pagination.props('totalIsLowerBound')).toBe(false)
   })
 
+  it.each([['the figures', getStats], ['the charts', getSnapshotV2], ['the models', getModelStats]] as const)('says over the page that %s could not be read, and reads them again on request', async (_what, read) => {
+    const failure = vi.spyOn(console, 'error').mockImplementation(() => {})
+    read.mockRejectedValueOnce(new Error('unreachable'))
+    const wrapper = mountRouteFilteredUsageView()
+    await vi.advanceTimersByTimeAsync(200)
+    await flushPromises()
+    const band = wrapper.get('.read-failed')
+    expect(band.attributes('role')).toBe('alert')
+    expect(band.text()).toContain('admin.usage.figuresFailed')
+    const reads = read.mock.calls.length
+    await band.get('button').trigger('click')
+    await vi.advanceTimersByTimeAsync(200)
+    await flushPromises()
+    expect(read.mock.calls.length).toBeGreaterThan(reads)
+    expect(wrapper.find('.read-failed').exists()).toBe(false)
+    failure.mockRestore()
+  })
+
   it('shows the routed user while applying user_id to usage requests', async () => {
     routeQuery.user_id = '42'
     getById.mockResolvedValue({ id: 42, email: 'route-user@test.com' })

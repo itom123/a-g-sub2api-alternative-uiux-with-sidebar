@@ -1,15 +1,7 @@
 <template>
-  <div class="flex items-center gap-1.5">
-    <span
-      :class="[
-        'inline-block h-2 w-2 rounded-full',
-        variantClass
-      ]"
-    ></span>
-    <span class="text-sm text-gray-700 dark:text-gray-300">
-      {{ label }}
-    </span>
-  </div>
+  <!-- One mark and one word, the shared state grammar (ag-composition.css §10): the mark's shape says the state too, so
+       colour never says it alone. -->
+  <span class="badge" :class="variantClass">{{ label }}</span>
 </template>
 
 <script setup lang="ts">
@@ -24,16 +16,14 @@ const variantClass = computed(() => {
   switch (props.status) {
     case 'active':
     case 'success':
-      return 'bg-green-500'
-    case 'disabled':
-    case 'inactive':
+      return 'badge-success'
     case 'warning':
-      return 'bg-yellow-500'
+      return 'badge-warning'
     case 'error':
     case 'danger':
-      return 'bg-red-500'
+      return 'badge-danger'
     default:
-      return 'bg-gray-400'
+      return 'badge-gray'
   }
 })
 </script>

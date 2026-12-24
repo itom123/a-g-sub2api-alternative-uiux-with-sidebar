@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import ProfilePasswordForm from '@/components/user/profile/ProfilePasswordForm.vue'
 
@@ -47,17 +47,32 @@ vi.mock('vue-i18n', async (importOriginal) => {
 })
 
 describe('ProfilePasswordForm', () => {
-  it('shows validation failures as toast messages instead of inline errors', async () => {
-    const wrapper = mount(ProfilePasswordForm)
+  // An error stands under the field at fault, as on every other form (design-audit/system-20261224/CONTRACT.md, States).
+  it.each([
+    ['different-password', 'new-password', 'confirm_password', 'New passwords do not match'],
+    ['short', 'short', 'new_password', 'Password must be at least 8 characters long'],
+  ])('says under the field what is wrong with %j, sends the keyboard there and asks the server nothing', async (confirm, next, field, message) => {
+    showErrorMock.mockClear(); changePasswordMock.mockClear()
+    const wrapper = mount(ProfilePasswordForm, { attachTo: document.body })
 
     await wrapper.get('#old_password').setValue('old-password')
-    await wrapper.get('#new_password').setValue('new-password')
-    await wrapper.get('#confirm_password').setValue('different-password')
-    await wrapper.get('form').trigger('submit.prevent')
+    await wrapper.get('#new_password').setValue(next)
+    await wrapper.get('#confirm_password').setValue(confirm)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
 
     expect(changePasswordMock).not.toHaveBeenCalled()
-    expect(showErrorMock).toHaveBeenCalledWith('New passwords do not match')
+    expect(showErrorMock).not.toHaveBeenCalled()
+    const input = wrapper.get(`#${field}`)
+    expect(wrapper.findAll('[aria-invalid="true"]').map((fault) => fault.attributes('id'))).toEqual([field])
+    expect(wrapper.findAll('.input-error-text').map((fault) => fault.text())).toEqual([message])
+    expect(wrapper.get(`#${input.attributes('aria-describedby')}`).text()).toBe(message)
+    expect(document.activeElement).toBe(input.element)
+
+    await input.setValue('another-password')
     expect(wrapper.find('.input-error-text').exists()).toBe(false)
+    expect(wrapper.find('[aria-invalid="true"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it.each([

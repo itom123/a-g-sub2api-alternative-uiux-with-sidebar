@@ -5,13 +5,14 @@ import DialogViews from '../DialogViews.vue'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 const tabs = [{ value: 'one', label: 'One' }, { value: 'two', label: 'Two' }]
 
 function openDialog(shown = tabs) {
   const view = ref('one')
   const host = defineComponent({
-    setup: () => () => h('form', [h(DialogViews, {
+    setup: () => () => h('form', { class: 'modal-body' }, [h(DialogViews, {
       modelValue: view.value,
       'onUpdate:modelValue': (value: string) => { view.value = value },
       tabs: shown, label: 'Views', idBase: 'form'
@@ -47,11 +48,20 @@ describe('DialogViews', () => {
     expect((wrapper.element as HTMLFormElement).reportValidity()).toBe(false)
     await nextTick()
     await wrapper.findAll('[role="tab"]')[0].trigger('click')
-    expect([tab(0), tab(1)]).toEqual(['One', 'Two✕admin.groups.views.invalid'])
+    expect([tab(0), tab(1)]).toEqual(['One', 'Twoadmin.groups.views.invalid'])
+    expect(wrapper.findAll('[role="tab"]')[1].find('.badge-danger').exists()).toBe(true)
     await wrapper.get('#first').setValue('elsewhere')
-    expect(tab(1)).toContain('✕')
+    expect(tab(1)).toContain('admin.groups.views.invalid')
     await wrapper.get('#second').setValue('right')
     expect(tab(1)).toBe('Two')
+  })
+
+  it('fills the window on a phone, where the dialog is the window', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 767px)' }))
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(746)
+    const { wrapper } = openDialog()
+    await nextTick()
+    expect((wrapper.get('.dialog-views').element as HTMLElement).style.minHeight).toBe('746px')
   })
 
   it('draws no tabs for a single view', () => {

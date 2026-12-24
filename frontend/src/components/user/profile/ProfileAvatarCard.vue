@@ -1,11 +1,13 @@
 <template>
-  <!-- The portrait and what can be done with it. The picture shown is the one just chosen, until it is saved; Delete is
-       drawn when there is a picture, Save waits for a new one. -->
+  <!-- The portrait, what a file must be, and what can be done with it. The picture shown is the one just chosen, until it
+       is saved; Delete is drawn when there is a picture, Save waits for a new one. -->
   <section class="ag-section" :aria-label="t('profile.avatar.title')">
     <div class="avatar-room">
       <ProfilePortrait :src="avatarPreviewUrl" :name="displayName" data-testid="profile-avatar-preview" />
+      <p :id="hintId" class="account-caption">{{ t('profile.avatar.uploadHint') }}</p>
     </div>
-    <div class="ag-floor avatar-tools">
+    <!-- Two or three short words: one row on every width, Save last. -->
+    <div class="ag-floor" data-bleed data-marks>
       <label class="btn btn-secondary avatar-upload">
         <input
           data-testid="profile-avatar-file-input"
@@ -36,7 +38,6 @@
       >
         {{ t('common.save') }}
       </button>
-      <p :id="hintId" class="input-hint">{{ t('profile.avatar.uploadHint') }}</p>
     </div>
   </section>
 </template>
@@ -231,10 +232,9 @@ async function handleAvatarDelete() {
 </script>
 
 <style scoped>
-.avatar-room { display: grid; place-items: center; padding: calc(var(--ag-u) * 1.5); }
-.avatar-tools { position: relative; }
-/* Two or three short words: one row on every width (the hanging hint is no room of the floor). */
-:root body .avatar-tools:not(#ag):not(#ag) { grid-auto-flow: column; grid-template-columns: none; }
+.avatar-room { display: grid; justify-items: center; gap: var(--ag-gap-group); padding: var(--ag-space-06); text-align: center; text-wrap: balance; }
+/* A third of a narrow dialog holds "Upload image" on one line. */
+:root body .ag-floor > .btn:not(#ag):not(#ag) { padding-inline: var(--ag-space-03) !important; }
 .avatar-upload { cursor: pointer; }
 :root body .avatar-upload:has(:focus-visible):not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -5px; }
 </style>

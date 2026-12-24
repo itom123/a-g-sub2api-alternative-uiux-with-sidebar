@@ -1,11 +1,11 @@
 <template>
-  <!-- What will be sent, and sending it: the next step is the one in ink, and while a file is sent its room fills along the
-       floor. The band under them says one thing at a time and never moves the page: how large a file may be and how long it
+  <!-- What will be sent, and sending it: one set of equal controls, the next step in ink, and while a file is sent its
+       control fills along the floor. The line under them says one thing at a time: how large a file may be and how long it
        is kept, where that is decided; then what to do meanwhile, what went wrong, what has just happened. -->
-  <form class="ag-sections" @submit.prevent="upload">
-    <div class="ag-rooms glaud-upload" data-stack>
+  <form class="ag-controls glaud-upload" @submit.prevent="upload">
+    <div class="ag-tool-room">
       <div class="glaud-file">
-        <label class="btn" :class="file ? 'btn-secondary' : 'btn-primary'" :data-disabled="!!uploadID || busy || undefined">
+        <label class="btn" :class="file ? 'btn-secondary' : 'btn-primary'" :data-disabled="!!uploadID || busy || undefined" :title="file?.name">
           <input ref="picker" type="file" class="glaud-picker" title="" :accept="extensions" :aria-label="t('glaud.file')" aria-describedby="glaud-upload-note" :disabled="!!uploadID || busy" @change="choose" />
           <Icon v-if="!file" name="plus" size="md" aria-hidden="true" />
           <span>{{ file ? file.name : t('glaud.file') }}</span>
@@ -13,15 +13,13 @@
         </label>
         <progress v-if="file && (busy || uploadID)" :value="offset" :max="file.size" :aria-label="t('glaud.upload')" />
       </div>
-      <div class="ag-floor">
-        <button v-if="uploadID && offset < (file?.size || 0)" type="button" class="btn btn-secondary" @click="cancel">{{ t('glaud.cancel') }}</button>
-        <button :disabled="busy || !file" class="btn btn-primary">{{ t(uploadID ? 'glaud.resume' : 'glaud.upload') }}</button>
-      </div>
+      <button v-if="uploadID && offset < (file?.size || 0)" type="button" class="btn btn-secondary" @click="cancel">{{ t('glaud.cancel') }}</button>
+      <button :disabled="busy || !file" class="btn btn-primary">{{ t(uploadID ? 'glaud.resume' : 'glaud.upload') }}</button>
     </div>
-    <p v-if="message || problem" class="glaud-note" role="alert">{{ message || problem }}</p>
-    <p v-else-if="busy && uploadID" class="glaud-note" role="status">{{ t('glaud.uploadHint') }}</p>
-    <p v-else-if="notice && !file" class="glaud-note" role="status">{{ notice }}</p>
-    <p v-else id="glaud-upload-note" class="glaud-note">{{ t('glaud.fileMax') }}{{ locale === 'zh' ? '' : ' ' }}{{ t('glaud.retention') }}</p>
+    <p v-if="message || problem" class="glaud-caption" data-tone="crit" role="alert">{{ message || problem }}</p>
+    <p v-else-if="busy && uploadID" class="glaud-caption" role="status">{{ t('glaud.uploadHint') }}</p>
+    <p v-else-if="notice && !file" class="glaud-caption" role="status">{{ notice }}</p>
+    <p v-else id="glaud-upload-note" class="glaud-caption">{{ t('glaud.fileMax') }}{{ locale === 'zh' ? '' : ' ' }}{{ t('glaud.retention') }}</p>
   </form>
 </template>
 
@@ -32,7 +30,7 @@ import Icon from '@/components/icons/Icon.vue'
 import { glaudAPI, httpFailure, isAccessDenied } from '@/api/glaud'
 
 const { t, te, locale } = useI18n({ useScope: 'parent' })
-/** What the list has to say (it could not be read again; a recording was deleted) stands in the same band. */
+/** What the list has to say (it could not be read again; a recording was deleted) stands in the same line. */
 defineProps<{ notice?: string; problem?: string }>()
 const emit = defineEmits<{ queued: [string]; denied: [] }>()
 const extensions = '.wav,.mp3,.m4a,.aac,.flac,.ogg,.oga,.opus,.webm,.mkv,.mp4,.mov,.3gp,.wma,.amr'

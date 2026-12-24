@@ -19,63 +19,69 @@
             <input id="edit-account-name" v-model="form.name" type="text" required class="input" />
           </div>
           <div>
-            <label :for="`${fieldId}-notes`" class="input-label">{{ t('admin.accounts.notes') }}</label>
+            <label :for="`${fieldId}-notes`" class="input-label">{{ t('admin.accounts.notes') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
             <textarea :id="`${fieldId}-notes`" v-model="form.notes" rows="1" class="input account-notes"></textarea>
+          </div>
+          <div class="ag-wide">
+            <span class="input-label block">{{ t('common.status') }}</span>
+            <div class="ag-segmented w-full" role="group" :aria-label="t('common.status')" data-testid="account-status">
+              <button v-for="option in statusOptions" :key="option.value" type="button" :aria-pressed="form.status === option.value" @click="form.status = option.value as typeof form.status">{{ option.label }}</button>
+            </div>
           </div>
         </div>
       </div>
 
-      <SetSection bare :title="t('common.status')">
-        <div class="ag-choice-grid ag-rooms" :style="{ '--ag-rooms': statusOptions.length }" role="group" :aria-label="t('common.status')" data-testid="account-status">
-          <ChoiceButton v-for="option in statusOptions" :key="option.value" :label="option.label" :selected="form.status === option.value" @click="form.status = option.value as typeof form.status" />
-        </div>
-      </SetSection>
-
       <!-- Which plan it is on (providers with an API key and more than one plan). One choice is no choice. -->
-      <SetSection v-if="typeChoices.length > 1" bare :title="t('admin.accounts.accountType')" :data-testid="isGenericMultiProtocolAccount ? 'edit-generic-account-mode' : undefined">
-        <div class="ag-choice-grid ag-rooms" :data-stack="typeChoices.length > 2 || undefined" :data-pair="typeChoices.length < 3 || undefined" :style="{ '--ag-rooms': typeChoices.length === 3 ? 3 : 2 }" role="group" :aria-label="t('admin.accounts.accountType')">
-          <ChoiceButton v-for="choice in typeChoices" :key="choice.label" :label="choice.label" :selected="choice.selected" @click="choice.select" />
+      <SetSection v-if="typeChoices.length > 1" :title="t('admin.accounts.accountType')" :data-testid="isGenericMultiProtocolAccount ? 'edit-generic-account-mode' : undefined">
+        <div class="ag-wide">
+          <div class="ag-choice-grid ag-rooms" :data-stack="typeChoices.length > 2 || undefined" :data-pair="typeChoices.length < 3 || undefined" :style="{ '--ag-rooms': typeChoices.length === 3 ? 3 : 2 }" role="group" :aria-label="t('admin.accounts.accountType')">
+            <ChoiceButton v-for="choice in typeChoices" :key="choice.label" :label="choice.label" :selected="choice.selected" @click="choice.select" />
+          </div>
+          <p v-if="typeHint" class="input-hint">{{ typeHint }}</p>
         </div>
-        <p v-if="typeHint" class="input-hint">{{ typeHint }}</p>
       </SetSection>
 
       <!-- API Protocol Selection (every provider that speaks more than one) -->
-      <SetSection v-if="isCNApiKeyAccount && cnProtocolOptions.length > 1" bare :title="t('admin.accounts.cnProviders.apiProtocol.title')">
-        <div class="ag-choice-grid ag-rooms" data-pair :style="{ '--ag-rooms': cnProtocolOptions.length }" role="group" :aria-label="t('admin.accounts.cnProviders.apiProtocol.title')">
-          <ChoiceButton
-            v-for="opt in cnProtocolOptions"
-            :key="opt.value"
-            :label="t(`admin.accounts.cnProviders.apiProtocol.${opt.labelKey}`)"
-            :selected="editApiProtocol === opt.value"
-            @click="editApiProtocol = opt.value"
-          />
+      <SetSection v-if="isCNApiKeyAccount && cnProtocolOptions.length > 1" :title="t('admin.accounts.cnProviders.apiProtocol.title')">
+        <div class="ag-wide">
+          <div class="ag-choice-grid ag-rooms" data-pair :style="{ '--ag-rooms': cnProtocolOptions.length }" role="group" :aria-label="t('admin.accounts.cnProviders.apiProtocol.title')">
+            <ChoiceButton
+              v-for="opt in cnProtocolOptions"
+              :key="opt.value"
+              :label="t(`admin.accounts.cnProviders.apiProtocol.${opt.labelKey}`)"
+              :selected="editApiProtocol === opt.value"
+              @click="editApiProtocol = opt.value"
+            />
+          </div>
+          <p class="input-hint">{{ t(`admin.accounts.cnProviders.apiProtocol.${cnProtocolDescKey}Desc`) }}</p>
         </div>
-        <p class="input-hint">{{ t(`admin.accounts.cnProviders.apiProtocol.${cnProtocolDescKey}Desc`) }}</p>
       </SetSection>
 
       <!-- ============ Credentials: what proves who we are to the provider -->
       <SetSection v-if="hasCredentialFields" bare :title="t('admin.accounts.sections.credentials')" data-testid="account-credentials">
         <div class="ag-sections">
           <template v-if="account.type === 'apikey'">
-            <template v-if="!isCNApiKeyAccount || editApiProtocol !== 'adaptive'">
-              <GrokBaseUrlPresets v-if="account.platform === 'grok'" :current-url="editBaseUrl" @select="editBaseUrl = $event" />
-              <CnBaseUrlPresets
-                v-if="isCNApiKeyAccount && isCNProviderPlatform(account.platform)"
-                :platform="cnPresetPlatform"
-                :mode="cnPresetMode"
-                :protocol="editApiProtocol"
-                :current-url="editBaseUrl"
-                @select="onCnPresetSelect"
-              />
-            </template>
-            <div class="ag-form" data-run>
+            <div class="ag-form">
+              <template v-if="!isCNApiKeyAccount || editApiProtocol !== 'adaptive'">
+                <GrokBaseUrlPresets v-if="account.platform === 'grok'" class="ag-wide" :current-url="editBaseUrl" @select="editBaseUrl = $event" />
+                <CnBaseUrlPresets
+                  v-if="isCNApiKeyAccount && isCNProviderPlatform(account.platform)"
+                  class="ag-wide"
+                  :platform="cnPresetPlatform"
+                  :mode="cnPresetMode"
+                  :protocol="editApiProtocol"
+                  :current-url="editBaseUrl"
+                  @select="onCnPresetSelect"
+                />
+              </template>
               <div v-if="!isCNApiKeyAccount || editApiProtocol !== 'adaptive'">
                 <label :for="`${fieldId}-edit-base-url`" class="input-label">{{ t('admin.accounts.baseUrl') }}</label>
                 <input :id="`${fieldId}-edit-base-url`" v-model="editBaseUrl" type="text" class="input" :placeholder="baseUrlPlaceholder" />
                 <p v-if="baseUrlHint" class="input-hint">{{ baseUrlHint }}</p>
               </div>
               <template v-else>
-                <div v-for="item in editAdaptiveProtocolOptions" :key="item.value">
+                <!-- Of three fields the first is the wide one: an address is the longest thing typed here. -->
+                <div v-for="(item, index) in editAdaptiveProtocolOptions" :key="item.value" :class="{ 'ag-wide': index === 0 && editAdaptiveProtocolOptions.length % 2 === 0 }">
                   <label :for="fieldId + '-adaptive-endpoint-' + item.value" class="input-label">{{ t(`admin.accounts.cnProviders.apiProtocol.${item.labelKey}`) }}</label>
                   <input :id="fieldId + '-adaptive-endpoint-' + item.value" v-model="editAdaptiveBaseUrls[item.value]" type="text" class="input" />
                   <p v-if="item.value === 'chat_completions' && !cnSupportsNativeResponses(account.platform, currentOpenCodeOrCNMode())" class="input-hint">
@@ -97,11 +103,9 @@
                   :placeholder="t('admin.accounts.leaveEmptyToKeep')"
                 />
               </div>
-            </div>
 
-            <!-- Ollama Cloud credits 模式的月度信用额度（USD）：额度分母 -->
-            <div v-if="isOllamaCreditsAccount" class="ag-form" data-testid="edit-ollama-monthly-credit">
-              <div class="ag-wide">
+              <!-- Ollama Cloud credits 模式的月度信用额度（USD）：额度分母 -->
+              <div v-if="isOllamaCreditsAccount" class="ag-wide" data-testid="edit-ollama-monthly-credit">
                 <label :for="`${fieldId}-edit-ollama-monthly-credit-usd`" class="input-label">{{ t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsd') }}</label>
                 <div class="ag-quick">
                   <input
@@ -139,7 +143,7 @@
           <!-- Antigravity: a project for OAuth, an address and a key for the relay -->
           <div v-if="account.platform === 'antigravity' && account.type === 'oauth'" class="ag-form">
             <div class="ag-wide">
-              <label :for="`${fieldId}-antigravity-project-id`" class="input-label">{{ t('admin.accounts.antigravityProjectIdLabel') }}</label>
+              <label :for="`${fieldId}-antigravity-project-id`" class="input-label">{{ t('admin.accounts.antigravityProjectIdLabel') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
               <input
                 :id="`${fieldId}-antigravity-project-id`"
                 v-model="antigravityProjectId"
@@ -179,7 +183,7 @@
                 <p class="input-hint">{{ t('admin.accounts.vertexApiKeyHint') }}</p>
               </div>
               <div>
-                <label :for="`${fieldId}-edit-vertex-project-id`" class="input-label">{{ t('admin.accounts.vertexProject') }}</label>
+                <label :for="`${fieldId}-edit-vertex-project-id`" class="input-label">{{ t('admin.accounts.vertexProject') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
                 <input
                   :id="`${fieldId}-edit-vertex-project-id`"
                   v-model="editVertexProjectId"
@@ -213,7 +217,7 @@
                 <input :id="`${fieldId}-edit-bedrock-secret-access-key`" v-model="editBedrockSecretAccessKey" type="password" class="input" autocomplete="new-password" :placeholder="t('admin.accounts.bedrockSecretKeyLeaveEmpty')" />
               </div>
               <div>
-                <label :for="`${fieldId}-edit-bedrock-session-token`" class="input-label">{{ t('admin.accounts.bedrockSessionToken') }}</label>
+                <label :for="`${fieldId}-edit-bedrock-session-token`" class="input-label">{{ t('admin.accounts.bedrockSessionToken') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
                 <input :id="`${fieldId}-edit-bedrock-session-token`" v-model="editBedrockSessionToken" type="password" class="input" autocomplete="new-password" :placeholder="t('admin.accounts.bedrockSecretKeyLeaveEmpty')" />
                 <p class="input-hint">{{ t('admin.accounts.bedrockSessionTokenHint') }}</p>
               </div>
@@ -863,7 +867,7 @@
             <p v-if="grokMediaEligibilityMode === 'enabled'" class="ag-wide account-warn"><span class="badge badge-warning">{{ t('admin.accounts.grokMediaEligibility.forceEnableWarning') }}</span></p>
           </SetSection>
 
-          <SetSection v-if="isGrokOAuthAccount" bare :level="4" :title="t('admin.accounts.grokCustomBaseUrl.title')">
+          <SetSection v-if="isGrokOAuthAccount" :level="4" :title="t('admin.accounts.grokCustomBaseUrl.title')">
             <template #right>
               <Toggle
                 :id="`${fieldId}-grok-custom-base-url-enabled`"
@@ -875,32 +879,26 @@
               <p class="input-hint">{{ t('admin.accounts.grokCustomBaseUrl.hint') }}</p>
             </template>
             <template v-if="grokOAuthCustomBaseUrlEnabled" #default>
-              <div class="ag-sections">
-                <GrokBaseUrlPresets :current-url="grokOAuthBaseUrl" @select="grokOAuthBaseUrl = $event" />
-                <div class="ag-tool-room">
-                  <input
-                    v-model="grokOAuthBaseUrl"
-                    type="text"
-                    class="input"
-                    data-testid="grok-custom-base-url-input"
-                    :aria-label="t('admin.accounts.grokCustomBaseUrl.title')"
-                    :placeholder="t('admin.accounts.grokCustomBaseUrl.placeholder')"
-                  />
-                </div>
-              </div>
+              <GrokBaseUrlPresets class="ag-wide" :current-url="grokOAuthBaseUrl" @select="grokOAuthBaseUrl = $event" />
+              <input
+                v-model="grokOAuthBaseUrl"
+                type="text"
+                class="input ag-wide"
+                data-testid="grok-custom-base-url-input"
+                :aria-label="t('admin.accounts.grokCustomBaseUrl.title')"
+                :placeholder="t('admin.accounts.grokCustomBaseUrl.placeholder')"
+              />
             </template>
           </SetSection>
 
           <!-- Custom Base URL Relay -->
-          <SetSection v-if="account.platform === 'anthropic' && (account.type === 'oauth' || account.type === 'setup-token')" bare :level="4" :title="t('admin.accounts.quotaControl.customBaseUrl.label')">
+          <SetSection v-if="account.platform === 'anthropic' && (account.type === 'oauth' || account.type === 'setup-token')" :level="4" :title="t('admin.accounts.quotaControl.customBaseUrl.label')">
             <template #right>
               <Toggle :id="`${fieldId}-custom-base-url-enabled`" v-model="customBaseUrlEnabled" compact :aria-label="t('admin.accounts.quotaControl.customBaseUrl.label')" />
               <p class="input-hint">{{ t('admin.accounts.quotaControl.customBaseUrl.hint') }}</p>
             </template>
             <template v-if="customBaseUrlEnabled" #default>
-              <div class="ag-tool-room">
-                <input v-model="customBaseUrl" type="text" class="input" :aria-label="t('admin.accounts.quotaControl.customBaseUrl.label')" placeholder="https://relay.example.com" />
-              </div>
+              <input v-model="customBaseUrl" type="text" class="input ag-wide" :aria-label="t('admin.accounts.quotaControl.customBaseUrl.label')" placeholder="https://relay.example.com" />
             </template>
           </SetSection>
 
@@ -1009,7 +1007,7 @@
     :show="showMixedChannelWarning"
     :title="t('admin.accounts.mixedChannelWarningTitle')"
     :message="mixedChannelWarningMessageText"
-    :confirm-text="t('common.confirm')"
+    :confirm-text="t('common.update')"
     :cancel-text="t('common.cancel')"
     :danger="true"
     @confirm="handleMixedChannelConfirm"
@@ -4281,17 +4279,17 @@ const handleMixedChannelCancel = () => {
 </script>
 
 <style scoped>
-.option-note { display: block; margin-top: 8px; }
+.option-note { display: block; margin-top: var(--ag-space-03); }
 /* One line like its twin, and as many more as are written. */
-:root body .account-notes.input:not(#ag) { min-height: var(--ag-control); padding-block: 7px; field-sizing: content; }
+:root body .account-notes.input:not(#ag) { min-height: var(--ag-control); padding-block: var(--ag-space-03); field-sizing: content; }
 @supports (field-sizing: content) { .account-notes { resize: none; } }
 /* A switch beside a labelled field stands on the field's own line. */
 .account-beside { align-self: end; }
 @media (max-width: 767px) { .account-beside { align-self: auto; } }
-.account-note { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+.account-note { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
 /* What was found out about a setting stands at the end of its label's line. */
-.account-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.account-label > span { margin-bottom: 8px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: right; }
+.account-label { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-03); }
+.account-label > span { margin-bottom: var(--ag-space-03); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: right; }
 /* A value nobody can type here stands on the line of a control. */
 .account-reading { display: flex; align-items: center; min-height: var(--ag-control); margin: 0; }
 .account-warn { display: flex; justify-content: center; margin: 0; text-align: center; }

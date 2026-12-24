@@ -1,5 +1,8 @@
 <template>
-  <AuthLayout :title="agreementOpen ? t('legal.loginAgreementPrompt.dialogTitle') : t('auth.createAccount')">
+  <AuthLayout
+    :title="agreementOpen ? t('legal.loginAgreementPrompt.dialogTitle') : t('auth.createAccount')"
+    :class="{ 'ag-auth-checked': turnstileEnabled && turnstileSiteKey }"
+  >
     <LoginAgreementDialog
       v-if="agreementOpen"
       :documents="loginAgreementDocuments"
@@ -13,21 +16,20 @@
            explicit confirmation before any sign-up, by email or by a third-party account. -->
       <aside class="ag-private-notice" role="note" data-testid="register-private-notice" :aria-label="t('auth.privateNotice.title')">
         <p class="ag-private-notice-title">{{ t('auth.privateNotice.title') }}</p>
-        <p>{{ t('auth.privateNotice.body', { siteName }) }}</p>
-        <p>{{ t('auth.privateNotice.invitedOnly') }}</p>
+        <p><Sentences :text="t('auth.privateNotice.body', { siteName })" /></p>
+        <p><Sentences :text="t('auth.privateNotice.invitedOnly')" /></p>
       </aside>
 
       <template v-if="!registrationEnabled">
         <div class="ag-auth-body ag-auth-say" role="status"><p><Sentences :text="t('auth.registrationDisabled')" /></p></div>
-        <div class="ag-floor">
+        <div class="ag-floor" data-bleed>
           <router-link to="/login" class="btn btn-primary">{{ t('auth.signIn') }}</router-link>
         </div>
       </template>
 
       <form v-else class="ag-auth-step" @submit.prevent="handleRegister">
         <div class="ag-form ag-auth-body">
-          <!-- Fields stand in pairs; when their number is odd the address takes the whole row. -->
-          <div :class="{ 'ag-wide': codeFieldCount !== 1 }">
+          <div>
             <label for="email" class="input-label">{{ t('auth.emailLabel') }}</label>
             <input
               id="email"
@@ -39,7 +41,10 @@
               :disabled="registrationActionDisabled"
               class="input"
               :class="{ 'input-error': errors.email }"
+              :aria-invalid="errors.email ? true : undefined"
+              :aria-describedby="errors.email ? 'email-error' : undefined"
             />
+            <p v-if="errors.email" id="email-error" class="input-error-text">{{ errors.email }}</p>
           </div>
 
           <!-- Invitation Code Input (Required when enabled) -->
@@ -52,7 +57,9 @@
                 type="text"
                 :disabled="registrationActionDisabled"
                 class="input pr-11"
-                :class="{ 'input-error': invitationValidation.invalid || errors.invitation_code }"
+                :class="{ 'input-error': invitationFault }"
+                :aria-invalid="invitationFault ? true : undefined"
+                :aria-describedby="invitationFault ? 'invitation-error' : affiliateEnabled && !invitationFromLink ? 'invitation-rule' : undefined"
                 @input="handleInvitationCodeInput"
               />
               <span v-if="invitationState" class="ag-auth-answer" :data-state="invitationState" role="status">
@@ -60,12 +67,13 @@
                 <span v-if="invitationState === 'valid'" class="sr-only">{{ t('auth.invitationCodeValid') }}</span>
               </span>
             </div>
-            <p v-if="invitationValidation.unavailable" class="input-hint" data-keep data-testid="invitation-check-unavailable">
+            <!-- A refused code, or one that is missing, says why under itself. -->
+            <p v-if="invitationFault" id="invitation-error" class="input-error-text">{{ invitationFault }}</p>
+            <p v-else-if="invitationValidation.unavailable" class="input-hint" data-keep data-testid="invitation-check-unavailable">
               {{ t('auth.invitationCodeCheckUnavailable') }}
             </p>
-            <p v-else-if="affiliateEnabled && !invitationValidation.valid" class="input-hint">
-              {{ t('auth.invitationCodeReferralHint') }}
-            </p>
+            <!-- It stays while a code is typed and checked, so the name beside it does not move. -->
+            <p v-if="affiliateEnabled && !invitationFromLink && !invitationFault" id="invitation-rule" class="ag-auth-aside">{{ t('auth.invitationCodeReferralHint') }}</p>
           </div>
 
           <!-- Affiliate Invitation Code Input (Optional) -->
@@ -101,13 +109,16 @@
                 :disabled="registrationActionDisabled"
                 class="input pr-11"
                 :class="{ 'input-error': promoValidation.invalid }"
+                :aria-invalid="promoValidation.invalid || undefined"
+                :aria-describedby="promoValidation.invalid ? 'promo-error' : undefined"
                 @input="handlePromoCodeInput"
               />
               <span v-if="promoState" class="ag-auth-answer" :data-state="promoState" aria-hidden="true">
                 <Icon :name="ANSWER_ICONS[promoState]" :class="{ 'animate-spin': promoState === 'checking' }" />
               </span>
             </div>
-            <p v-if="promoValidation.unavailable" class="input-hint" data-keep data-testid="promo-check-unavailable">
+            <p v-if="promoValidation.invalid && promoValidation.message" id="promo-error" class="input-error-text">{{ promoValidation.message }}</p>
+            <p v-else-if="promoValidation.unavailable" class="input-hint" data-keep data-testid="promo-check-unavailable">
               {{ t('auth.promoCodeCheckUnavailable') }}
             </p>
           </div>
@@ -124,10 +135,13 @@
                 :disabled="registrationActionDisabled"
                 class="input pr-11"
                 :class="{ 'input-error': errors.password }"
+                :aria-invalid="errors.password ? true : undefined"
+                :aria-describedby="errors.password ? 'password-error' : 'password-rule'"
               />
               <RevealButton v-model="showPassword" :disabled="registrationActionDisabled" aria-controls="password" />
             </div>
-            <p class="input-hint">{{ t('auth.passwordHint') }}</p>
+            <p v-if="errors.password" id="password-error" class="input-error-text">{{ errors.password }}</p>
+            <p v-else id="password-rule" class="ag-auth-aside">{{ t('auth.passwordHint') }}</p>
           </div>
 
           <div>
@@ -142,6 +156,8 @@
                 :disabled="registrationActionDisabled"
                 class="input pr-11"
                 :class="{ 'input-error': errors.confirmPassword }"
+                :aria-invalid="errors.confirmPassword ? true : undefined"
+                :aria-describedby="errors.confirmPassword ? 'confirmPassword-error' : undefined"
               />
               <RevealButton
                 v-model="showConfirmPassword"
@@ -150,6 +166,7 @@
                 :field="t('common.passwordConfirmation')"
               />
             </div>
+            <p v-if="errors.confirmPassword" id="confirmPassword-error" class="input-error-text">{{ errors.confirmPassword }}</p>
           </div>
         </div>
 
@@ -193,21 +210,23 @@
           @open="showAgreementModal = true"
         />
 
-        <div class="ag-floor">
-          <router-link to="/login" class="btn btn-secondary">{{ t('auth.signIn') }}</router-link>
-          <button
-            type="submit"
-            :disabled="registrationActionDisabled || (turnstileEnabled && !turnstileToken)"
-            class="btn btn-primary"
-          >
-            <Icon v-if="isLoading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-            {{ isLoading ? t('auth.processing') : emailVerifyEnabled ? t('auth.continue') : t('auth.createAccount') }}
-          </button>
-        </div>
+        <div class="ag-auth-keep">
+          <div class="ag-floor" data-bleed>
+            <router-link to="/login" class="btn btn-secondary">{{ t('auth.signIn') }}</router-link>
+            <button
+              type="submit"
+              :disabled="registrationActionDisabled || (turnstileEnabled && !turnstileToken)"
+              class="btn btn-primary"
+            >
+              <Icon v-if="isLoading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+              {{ isLoading ? t('auth.processing') : emailVerifyEnabled ? t('auth.continue') : t('auth.createAccount') }}
+            </button>
+          </div>
 
-        <!-- Why the last submit stopped; stays until the next attempt. It stands under the floor, so the button that was
-             pressed does not move. -->
-        <p v-if="errorMessage" role="alert" data-testid="register-error" class="ag-auth-error">{{ errorMessage }}</p>
+          <!-- Why the last submit stopped; stays until the next attempt. It stands under the floor, so the button that was
+               pressed does not move. -->
+          <p v-if="errorMessage" role="alert" data-testid="register-error" class="ag-auth-error">{{ errorMessage }}</p>
+        </div>
       </form>
 
       <!-- A provider opens an account too: without registration, and its confirmation above, these doors lead nowhere. -->
@@ -266,6 +285,7 @@ import EmailOAuthButtons from '@/components/auth/EmailOAuthButtons.vue'
 import LoginAgreementDialog from '@/components/auth/LoginAgreementDialog.vue'
 import LoginAgreementPrompt from '@/components/auth/LoginAgreementPrompt.vue'
 import Sentences from '@/components/auth/Sentences.vue'
+import { focusFirstFault } from '@/components/auth/fieldFaults'
 import Icon from '@/components/icons/Icon.vue'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
@@ -315,7 +335,7 @@ const confirmPassword = ref('')
 // Public settings
 const injected = appStore.cachedPublicSettings
 const registrationEnabled = ref<boolean>(injected?.registration_enabled !== false)
-const emailVerifyEnabled = ref<boolean>(false)
+const emailVerifyEnabled = ref<boolean>(injected?.email_verify_enabled === true)
 // Public settings are injected into the app store before Vue mounts. Use them
 // for the first render so a disabled field never flashes and no field changes
 // its place while the async settings request is still in flight. If injection
@@ -323,15 +343,15 @@ const emailVerifyEnabled = ref<boolean>(false)
 const promoCodeEnabled = ref<boolean>(injected?.promo_code_enabled === true)
 const invitationCodeEnabled = ref<boolean>(injected?.invitation_code_enabled === true)
 const affiliateEnabled = ref<boolean>(injected?.affiliate_enabled === true)
-const turnstileEnabled = ref<boolean>(false)
-const turnstileSiteKey = ref<string>('')
-const tencentCaptchaEnabled = ref<boolean>(false)
-const tencentCaptchaAppId = ref<string>('')
-const tencentCaptchaRegion = ref<string>('cn')
-const aliyunCaptchaEnabled = ref<boolean>(false)
-const aliyunCaptchaSceneId = ref<string>('')
-const aliyunCaptchaPrefix = ref<string>('')
-const aliyunCaptchaRegion = ref<string>('cn')
+const turnstileEnabled = ref<boolean>(injected?.turnstile_enabled === true)
+const turnstileSiteKey = ref<string>(injected?.turnstile_site_key || '')
+const tencentCaptchaEnabled = ref<boolean>(injected?.tencent_captcha_enabled === true)
+const tencentCaptchaAppId = ref<string>(injected?.tencent_captcha_app_id || '')
+const tencentCaptchaRegion = ref<string>(injected?.tencent_captcha_region || 'cn')
+const aliyunCaptchaEnabled = ref<boolean>(injected?.aliyun_captcha_enabled === true)
+const aliyunCaptchaSceneId = ref<string>(injected?.aliyun_captcha_scene_id || '')
+const aliyunCaptchaPrefix = ref<string>(injected?.aliyun_captcha_prefix || '')
+const aliyunCaptchaRegion = ref<string>(injected?.aliyun_captcha_region || 'cn')
 const siteName = ref<string>(DEFAULT_SITE_NAME)
 const linuxdoOAuthEnabled = ref<boolean>(injected?.linuxdo_oauth_enabled === true)
 const wechatOAuthEnabled = ref<boolean>(injected ? isWeChatWebOAuthEnabled(injected) : false)
@@ -441,12 +461,16 @@ const errors = reactive({
   invitation_code: ''
 })
 
+/** Why the invitation code cannot be used: refused by the check, or missing. */
+const invitationFault = computed(
+  () => (invitationValidation.invalid ? invitationValidation.message : '') || errors.invitation_code
+)
+
 const validationToastMessage = computed(() =>
   errors.email ||
   errors.password ||
   errors.confirmPassword ||
-  (invitationValidation.invalid ? invitationValidation.message : '') ||
-  errors.invitation_code ||
+  invitationFault.value ||
   (promoValidation.invalid ? promoValidation.message : '') ||
   errors.turnstile ||
   ''
@@ -469,9 +493,6 @@ const doorCount = computed(
 )
 
 const agreementOpen = computed(() => registrationEnabled.value && loginAgreementEnabled.value && showAgreementModal.value)
-const codeFieldCount = computed(
-  () => [invitationCodeEnabled.value || affiliateEnabled.value, promoCodeEnabled.value].filter(Boolean).length
-)
 
 // The mark inside a code field: being checked, accepted or refused.
 type CodeAnswer = 'checking' | 'valid' | 'invalid'
@@ -511,15 +532,19 @@ function syncAffiliateReferralCode(): string {
 
 // Invitation-only mode also accepts an inviter's affiliate code, so the code
 // from an invite link (/register?aff=CODE) fills the required invitation field.
+const invitationFromLink = ref(false)
 function prefillInvitationFromReferral(code: string): void {
   if (!code || !invitationCodeEnabled.value || !affiliateEnabled.value || formData.invitation_code.trim()) {
     return
   }
   formData.invitation_code = code
+  invitationFromLink.value = true
   void validateInvitationCodeDebounced(code)
 }
 
 // ==================== Lifecycle ====================
+
+if (injected) applyLoginAgreementSettings(injected)
 
 onMounted(async () => {
   syncAffiliateReferralCode()
@@ -860,10 +885,10 @@ function onTurnstileVerify(token: string, randstr = ''): void {
   errors.turnstile = ''
 }
 
-function onTurnstileExpire(): void {
+function onTurnstileExpire(renewed = false): void {
   turnstileToken.value = ''
   tencentCaptchaRandstr.value = ''
-  errors.turnstile = t('auth.turnstileExpired')
+  errors.turnstile = renewed ? '' : t('auth.turnstileExpired')
 }
 
 function onTurnstileError(): void {
@@ -1034,9 +1059,10 @@ function validateForm(): boolean {
 // The validation watcher already toasts a message that has just appeared in
 // validationToastMessage, so the toast is skipped then; a click must never end
 // with nothing on screen, but should not raise the same toast twice either.
-function stopSubmit(message: string, toastBefore: string): void {
+// What is wrong with a field stands under that field, not under the floor too.
+function stopSubmit(message: string, toastBefore: string, underField = false): void {
   if (!message) return
-  errorMessage.value = message
+  if (!underField) errorMessage.value = message
   const watcherToasts = message === validationToastMessage.value && message !== toastBefore
   if (!watcherToasts) {
     appStore.showError(message)
@@ -1073,7 +1099,7 @@ async function codesAllowSubmit(): Promise<boolean> {
   return true
 }
 
-async function handleRegister(): Promise<void> {
+async function handleRegister(event: Event): Promise<void> {
   if (isLoading.value) return
 
   // Clear previous error
@@ -1087,7 +1113,9 @@ async function handleRegister(): Promise<void> {
   if (!validateForm()) {
     // The agreement gate explains itself with its own warning and modal.
     if (!agreementGateActive.value) {
-      stopSubmit(validationToastMessage.value, toastBeforeValidation)
+      const atField = Boolean(errors.email || errors.password || errors.confirmPassword || errors.invitation_code)
+      stopSubmit(validationToastMessage.value, toastBeforeValidation, atField)
+      if (atField) focusFirstFault(event)
     }
     return
   }

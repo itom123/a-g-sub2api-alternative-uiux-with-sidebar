@@ -1,7 +1,7 @@
 /** Channel Monitor V2 (user + admin passive monitor UI) */
 export default {
   channelMonitorV2: {
-    title: 'Channel Monitor',
+    title: 'Channel monitor',
     showUnobserved: 'Show models awaiting observation',
     hiddenModels: '{count} models hidden',
     noObservedModels: 'No recent observations. Include models awaiting observation to see all rows.',
@@ -89,10 +89,10 @@ export default {
       saveSuccess: 'V2 monitor config saved',
       saveFailed: 'Failed to save V2 config',
       modeBanner:
-        'System mode is currently {mode}. V2 minute aggregation will not run; this config can be prepared now and takes effect after switching to {modeV2}. Change mode under System Settings → Feature switches.',
+        'System mode is currently {mode}. V2 minute aggregation will not run; this config can be prepared now and takes effect after switching to {modeV2}. Change mode under Settings → Features.',
       modeClosed: 'Channel monitor disabled',
-      modeV1: 'V1 active probes',
-      modeV2: 'V2 passive monitoring',
+      modeV1: 'V1 active',
+      modeV2: 'V2 passive',
       enableTitle: 'Enable V2 aggregation',
       enableHint:
         'Controls the aggregation of this config only. Needs system mode V2, which is under Feature switches.',

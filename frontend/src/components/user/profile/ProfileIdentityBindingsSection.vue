@@ -2,7 +2,7 @@
   <!-- The ways to sign in, one line each: name and the identity it is tied to, its state on the axis, what can be done, or
        why nothing can, at the right wall. A way this site does not offer, and that is not tied, is not drawn. -->
   <SetSection :title="t('profile.authBindings.title')" bare>
-    <ul class="binding-rows">
+    <ul class="ag-rooms binding-rows" style="--ag-rooms: 1">
       <li v-for="item in providerItems" :key="item.provider" :class="{ 'ag-sections': item.provider === 'email' && showEmailForm }">
         <ProfileRow :name="item.label" :note="identityLine(item.provider, item.details)" :reason="bindingNote(item.details)" heading>
           <template #state>
@@ -555,9 +555,7 @@ async function bindEmail(): Promise<void> {
 
 <style scoped>
 .binding-rows { margin: 0; padding: 0; list-style: none; }
-:root body .binding-rows > li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .binding-rows > li.ag-sections + li:not(#ag) { border-top-color: var(--ag-rule) !important; }
-/* The two columns keep the edges of the half rooms further down the page. */
-@media (min-width: 768px) { .binding-form { column-gap: calc(var(--ag-u) * 3 + 1px); } }
+/* The two columns keep the edges of the half rooms further down the page: 24px of each room, and the wall between them. */
+@media (min-width: 768px) { .binding-form { column-gap: var(--ag-space-09); } }
 .binding-send { align-self: end; justify-content: center; }
 </style>

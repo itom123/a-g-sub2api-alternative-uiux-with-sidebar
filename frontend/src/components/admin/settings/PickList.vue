@@ -30,7 +30,7 @@
             :data-test="testPrefix && `${testPrefix}-option-${option.id}`"
             @click="emit('pick', option.id)"
           >
-            <span :title="option.label">{{ option.label }}</span>
+            <span :title="option.label"><BreakingText :text="option.label" /></span>
             <span>{{ option.note }}</span>
             <span>{{ option.picked ? pickedLabel : `#${option.id}` }}</span>
           </button>
@@ -39,7 +39,7 @@
     </div>
     <ul v-if="chosen.length" class="pick-chosen">
       <li v-for="item in chosen" :key="item.id" class="pick-row" :data-test="testPrefix && `${testPrefix}-chip-${item.id}`">
-        <span :title="item.label">{{ item.label }}</span>
+        <span :title="item.label"><BreakingText :text="item.label" /></span>
         <!-- A name that is not known is made of the number: then the number is not said again. -->
         <span>{{ [item.label.endsWith(`#${item.id}`) ? '' : `#${item.id}`, item.note].filter(Boolean).join(' · ') }}</span>
         <button type="button" :aria-label="`${removeLabel} · ${item.label}`" :title="removeLabel" :data-test="testPrefix && `${testPrefix}-remove-${item.id}`" @click="emit('remove', item.id)">
@@ -52,6 +52,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import BreakingText from '@/components/common/BreakingText.vue'
 import Icon from '@/components/icons/Icon.vue'
 
 export interface PickItem { id: number; label: string; note?: string; picked?: boolean }
@@ -79,25 +80,30 @@ const { t } = useI18n()
 <style scoped>
 .pick-list { min-width: 0; }
 .pick-field { position: relative; }
-.pick-field > svg { position: absolute; z-index: 1; top: 50%; left: 12px; transform: translateY(-50%); pointer-events: none; }
-:root body .pick-field > .input:not(#ag):not(#ag) { width: 100%; padding: 0 16px 0 40px; text-overflow: ellipsis; }
+.pick-field > svg { position: absolute; z-index: 1; top: 50%; left: var(--ag-space-04); transform: translateY(-50%); pointer-events: none; }
+:root body .pick-field > .input:not(#ag):not(#ag) { width: 100%; padding: 0 var(--ag-space-05) 0 var(--ag-space-08); text-overflow: ellipsis; }
 /* The list hangs from the field, so its focus mark stays inside its own room. */
 :root body .pick-field > .input:focus-visible:not(#ag):not(#ag) { outline-offset: -4px; }
 .pick-options { position: absolute; z-index: 40; top: calc(100% - 1px); left: 0; right: 0; max-height: 220px; overflow: auto; border: 1px solid var(--ag-rule); background: var(--ag-paper); }
 .pick-chosen { max-height: 228px; margin: -1px 0 0; padding: 0; overflow: auto; border: 1px solid var(--ag-rule); list-style: none; }
-:root body .pick-row:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; min-height: var(--ag-control); padding: 4px 0 4px 16px; font-size: var(--ag-type-body); line-height: 24px; text-align: left; }
+:root body .pick-row:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--ag-space-03); width: 100%; min-height: var(--ag-control); padding: var(--ag-space-02) 0 var(--ag-space-02) var(--ag-space-05); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: left; }
 .pick-row > :first-child { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-:root body .pick-row > :nth-child(2):not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; text-align: center; overflow-wrap: anywhere; }
+/* One line shortens; the places where an address may turn wait for the phone. */
+@media (min-width: 640px) { .pick-row :deep(wbr) { display: none; } }
+:root body .pick-row > :nth-child(2):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; overflow-wrap: anywhere; }
 .pick-row > :last-child { justify-self: end; }
-:root body .pick-row > span:last-child:not(#ag) { padding-inline-end: 16px; font-size: var(--ag-type-caption); }
+:root body .pick-row > span:last-child:not(#ag) { padding-inline-end: var(--ag-space-05); font-size: var(--ag-type-caption); }
 :root body .pick-chosen > .pick-row + .pick-row:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
 :root body .pick-row > button:not(#ag) { display: grid; place-items: center; width: 40px; height: 32px; }
-:root body .pick-options > .pick-row:is(:hover, :focus-visible):not(:disabled):not(#ag) { outline: 0; background: var(--ag-paper-2) !important; }
-:root body .pick-options > .pick-row:disabled:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
-:root body .pick-state:not(#ag) { margin: 0; padding: 8px 16px; line-height: 24px; text-align: center; }
-/* On a phone the kind stands under the name, on its left edge. */
+:root body .pick-options > .pick-row:is(:hover, :focus-visible):not(:disabled):not(#ag), :root body .pick-chosen > .pick-row > button:hover:not(#ag) { background: var(--ag-hover) !important; }
+/* The keyboard's ring lies inside the row, as in every menu. */
+:root body .pick-options > .pick-row:focus-visible:not(#ag), :root body .pick-chosen > .pick-row > button:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -2); }
+:root body .pick-options > .pick-row:disabled:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent) !important; }
+:root body .pick-state:not(#ag) { margin: 0; padding: var(--ag-space-03) var(--ag-space-05); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; }
+/* On a phone a name turns rather than cuts, and the kind stands under it, on its left edge. */
 @media (max-width: 639px) {
-  :root body .pick-row:not(#ag) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; min-height: 56px; }
+  :root body .pick-row:not(#ag) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; min-height: var(--ag-band); font-size: var(--ag-type-reading); }
+  .pick-row > :first-child { white-space: normal; overflow-wrap: anywhere; }
   :root body .pick-row > :nth-child(2):not(#ag) { grid-row: 2; text-align: left; }
   .pick-row > :last-child { grid-area: 1 / 2 / span 2; }
   .pick-row > :nth-child(2):empty { display: none; }

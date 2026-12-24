@@ -60,15 +60,21 @@ const choosesAll = computed(() => !props.allResultsSelected && props.totalResult
 </script>
 
 <style scoped>
-.ag-account-bulk-actions { flex: none; container-type: inline-size; border-top: 1px solid var(--ag-rule); }
-.mobile-mode .ag-account-bulk-actions { position: sticky; bottom: 0; z-index: 10; }
+.ag-account-bulk-actions { flex: none; container-type: inline-size; border-top: 1px solid var(--ag-wall) !important; }
+/* It stays at the foot of the window on its own paper, so the cards pass under it, not through its gaps; no frame stands round
+   it there, so its rooms end on the edges of the cards. */
+.mobile-mode .ag-account-bulk-actions { position: sticky; bottom: 0; z-index: 10; background: var(--ag-paper); }
+:root body .mobile-mode .ag-account-selection:not(#ag):not(#ag):not(#ag) { padding-inline: 0; }
 :root body .ag-account-selection:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @container (min-width: 344px) { :root body .ag-account-selection:not(#ag):not(#ag) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container (min-width: 560px) { :root body .ag-account-selection:not(#ag):not(#ag) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @container (min-width: 1080px) { :root body .ag-account-selection:not(#ag):not(#ag) { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
-:root body .ag-account-selection > p:not(#ag):not(#ag) { grid-column: span var(--ag-count) !important; display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 4px; font-size: var(--ag-type-caption); font-weight: 700; line-height: 16px; text-align: center; text-wrap: balance; }
+:root body .ag-account-selection > p:not(#ag):not(#ag) { grid-column: span var(--ag-count) !important; display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: var(--ag-space-02); font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
 .ag-account-selection > .ag-bulk-tools { display: contents; }
-:root body .ag-account-selection .btn:not(#ag):not(#ag) { padding: 4px !important; font-size: var(--ag-type-caption) !important; line-height: 16px; white-space: normal; text-align: center; text-wrap: balance; }
+/* A room is as high as the longest label beside it. A Chinese label takes its second line at a bracket, not inside a word. */
+:root body .ag-account-selection .btn:not(#ag):not(#ag) { height: auto !important; min-height: var(--ag-control) !important; padding: var(--ag-line) var(--ag-space-02) !important; font-size: var(--ag-type-caption) !important; line-height: var(--ag-lead-caption); white-space: normal; text-align: center; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
 /* On two rows and more, how many and letting go share the first one. */
 @container (max-width: 559px) { .ag-account-selection > .ag-bulk-tools > .btn { order: 1; } }
+/* Four rooms on a phone are narrow: six Chinese characters need the air at the sides. */
+@container (max-width: 559px) { :root body .ag-account-selection .btn:not(#ag):not(#ag) { padding-inline: var(--ag-space-01) !important; } }
 </style>

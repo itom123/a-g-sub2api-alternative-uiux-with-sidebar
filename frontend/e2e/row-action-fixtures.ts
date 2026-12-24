@@ -20,8 +20,8 @@ function order(id: number, status: string) {
   return { id, user_id: 7, user_email: `buyer${id}@example.test`, amount: 50, pay_amount: 50, fee_rate: 0, payment_type: 'alipay', out_trade_no: `AG2026120700${id}`, status, order_type: 'balance', created_at: iso(-1), expires_at: iso(1), refund_amount: status === 'REFUND_REQUESTED' ? 20 : 0 }
 }
 
+const models = ['gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6', 'gpt-6.2-sol', 'fixture-model-with-a-very-long-name-for-wrapping']
 function workspace(id: number, overrides: Record<string, unknown> = {}) {
-  const models = ['gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6', 'gpt-6.2-sol', 'fixture-model-with-a-very-long-name-for-wrapping']
   return {
     id, tenant_slug: `u${id}-fixture`, name: `Fixture workspace ${id}`, status: 'running', worker_host: 'default', created_at: iso(-20), updated_at: iso(-1),
     user_id: 200 + id, user_email: `tenant${id}@example.test`, billing_group: 'openai-fixture', billing_rate: 0.225, api_key_status: 'active',

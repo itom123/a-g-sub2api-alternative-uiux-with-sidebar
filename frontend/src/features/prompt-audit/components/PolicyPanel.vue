@@ -2,25 +2,21 @@
   <!-- Whom it watches, what it looks for, how much it may carry. -->
   <SetSection bare :level="2" :title="t('admin.promptAudit.policy.scope')">
     <div class="ag-sections">
-      <div class="ag-rooms policy-scope" role="radiogroup" :aria-label="t('admin.promptAudit.policy.scope')">
-        <label :data-checked="draft.all_groups || undefined">
-          <input type="radio" name="prompt-audit-scope" class="sr-only" :checked="draft.all_groups" @change="patch({ all_groups: true, group_ids: [] })" />
-          {{ t('admin.promptAudit.policy.allGroups') }}
+      <!-- What opens the groups below: two rooms, the chosen one under the zone's bar. -->
+      <div class="ag-rooms ag-radio-options" role="radiogroup" :aria-label="t('admin.promptAudit.policy.scope')">
+        <label>
+          <input type="radio" name="prompt-audit-scope" :checked="draft.all_groups" @change="patch({ all_groups: true, group_ids: [] })" />
+          <span>{{ t('admin.promptAudit.policy.allGroups') }}</span>
         </label>
-        <label :data-checked="!draft.all_groups || undefined" :title="draft.all_groups ? undefined : t('admin.promptAudit.policy.selectedCount', { count: draft.group_ids.length })">
-          <input type="radio" name="prompt-audit-scope" class="sr-only" :checked="!draft.all_groups" @change="patch({ all_groups: false })" />
-          {{ t('admin.promptAudit.policy.selectedGroups') }}<span v-if="!draft.all_groups" class="policy-count">{{ draft.group_ids.length }}</span>
+        <label :title="draft.all_groups ? undefined : t('admin.promptAudit.policy.selectedCount', { count: draft.group_ids.length })">
+          <input type="radio" name="prompt-audit-scope" :checked="!draft.all_groups" @change="patch({ all_groups: false })" />
+          <span>{{ t('admin.promptAudit.policy.selectedGroups') }}<span v-if="!draft.all_groups" class="policy-count">{{ draft.group_ids.length }}</span></span>
         </label>
       </div>
       <template v-if="!draft.all_groups">
         <p v-if="missingGroupIds.length" class="policy-warning" role="status">▲ {{ t('admin.promptAudit.policy.missingGroups') }}: {{ missingGroupIds.join(', ') }}</p>
         <!-- Six groups are read at once; more are looked for. -->
-        <div v-if="groups.length > 6" class="ag-tool-room">
-          <div class="relative">
-            <Icon name="search" size="md" class="absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-            <input v-model="groupSearch" type="search" class="input" :aria-label="t('admin.promptAudit.policy.searchGroups')" :placeholder="t('admin.promptAudit.policy.searchGroups')" />
-          </div>
-        </div>
+        <div v-if="groups.length > 6" class="ag-tool-room"><SearchInput v-model="groupSearch" :placeholder="t('admin.promptAudit.policy.searchGroups')" /></div>
         <div v-if="filteredGroups.length" class="policy-choices policy-groups" style="--policy-columns: 2">
           <label v-for="group in filteredGroups" :key="group.id">
             <span>{{ group.name }}<small>{{ platformLabel(group.platform) }}<template v-if="group.status !== 'active'"> · {{ group.status === 'inactive' ? t('common.inactive') : group.status }}</template></small></span>
@@ -55,7 +51,7 @@
 
 <script setup lang="ts">
 import SetSection from '@/components/common/SetSection.vue'
-import Icon from '@/components/icons/Icon.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
 import { computed, ref, useId } from 'vue'
 import { platformLabel } from '@/utils/platformColors'
 import { useI18n } from 'vue-i18n'
@@ -97,21 +93,20 @@ function scannerLabel(id: string): string {
 </script>
 
 <style scoped>
-.policy-scope > label { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); padding: 0 var(--ag-u); cursor: pointer; }
-:root body .policy-scope > label[data-checked]:not(#ag) { background: var(--ag-ink); color: var(--ag-paper) !important; font-weight: 700; }
-.policy-scope > label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -5px; }
-.policy-count { margin-inline-start: 8px; font-variant-numeric: tabular-nums; opacity: 0.72; }
+.policy-count { margin-inline-start: var(--ag-space-03); font-variant-numeric: tabular-nums; opacity: 0.72; }
 /* A choice is a line: its name at the left wall, its box at the right, every row full. */
-.policy-choices { display: grid; grid-template-columns: repeat(var(--policy-columns), minmax(0, 1fr)); column-gap: calc(var(--ag-u) * 1.5); padding: var(--ag-u) calc(var(--ag-u) * 1.5); }
-.policy-groups { max-height: 366px; overflow-y: auto; }
-:root body .policy-choices > label:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-u); min-height: var(--ag-control); padding-block: 8px; cursor: pointer; }
+.policy-choices { display: grid; grid-template-columns: repeat(var(--policy-columns), minmax(0, 1fr)); grid-auto-rows: max-content; column-gap: var(--ag-gap-column); padding: var(--ag-space-03) var(--ag-pad-room); }
+/* Eight rows and half of the next, then the list scrolls. */
+.policy-groups { max-height: 356px; overflow-y: auto; }
+:root body .policy-choices > label:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-05); min-height: var(--ag-control); padding-block: var(--ag-space-03); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); cursor: pointer; }
+:root body .policy-choices > label:hover:not(#ag) { background: var(--ag-hover); }
 :root body .policy-choices[style*='2'] > label:nth-child(n + 3):not(#ag), :root body .policy-choices[style*='3'] > label:nth-child(n + 4):not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
 .policy-choices > label > span { min-width: 0; overflow-wrap: anywhere; }
-:root body .policy-choices small:not(#ag) { margin-inline-start: 12px; font-size: var(--ag-type-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .policy-choices small:not(#ag) { margin-inline-start: var(--ag-space-04); font-size: var(--ag-type-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 .policy-choices input { flex: none; }
-:root body .policy-warning:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; color: var(--ag-warn-ink) !important; }
+:root body .policy-warning:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; color: var(--ag-warn-ink) !important; }
 @media (max-width: 767px) {
-  .policy-choices { grid-template-columns: minmax(0, 1fr); padding: 8px var(--ag-u); }
+  .policy-choices { grid-template-columns: minmax(0, 1fr); }
   :root body .policy-choices > label + label:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
 }
 </style>

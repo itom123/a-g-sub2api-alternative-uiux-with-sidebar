@@ -54,6 +54,9 @@ const languages = [
   { locale: 'zh', title: 'AG_>智能体工作台', first: '添加首位员工', computers: '电脑' },
 ] as const
 
+/** As long as a real one: its prefix and 43 signs. */
+const pairing = 'hgi1.' + 'example'.repeat(6) + 'x'
+
 for (const theme of ['light', 'dark'] as const) {
   for (const { locale, title, first, computers } of languages) {
     test(`Harness ${locale} ${theme} · first employee, two paired computers and account change`, async ({ page, context }, info) => {
@@ -86,7 +89,7 @@ for (const theme of ['light', 'dark'] as const) {
         expect(route.request().method()).toBe('POST')
         expect(route.request().headers()['x-harness-owner']).toBe(String(user.id))
         expect(route.request().postDataJSON()).toEqual({ employee_id: 'member-a' })
-        return route.fulfill({ json: { code: 0, data: { request_id: 'example-invite', invitation: 'example-pairing',
+        return route.fulfill({ json: { code: 0, data: { request_id: 'example-invite', invitation: pairing,
           expires_at: new Date(Date.now() + 300000).toISOString() } } })
       })
       await gotoPortal(page, '/harness')
@@ -119,7 +122,10 @@ for (const theme of ['light', 'dark'] as const) {
       expect(invites).toBe(0)
       await capture(page, info, 'created')
       await page.getByTestId('harness-next-pair').click()
-      await expect(page.getByRole('dialog').locator('input[readonly]')).toHaveValue('example-pairing')
+      const code = page.getByRole('dialog').locator('textarea[readonly]')
+      await expect(code).toHaveValue(pairing)
+      // The whole code can be read, on a phone too.
+      expect(await code.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0])
       await capture(page, info, 'pair')
       expect(invites).toBe(1)
       expect(writes).toBe(1)

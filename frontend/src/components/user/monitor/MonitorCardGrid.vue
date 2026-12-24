@@ -1,7 +1,12 @@
 <template>
   <div class="monitor-list" data-testid="monitor-list">
-    <div v-if="loading && items.length === 0" class="ag-room-state" role="status"><LoadingSpinner /><span class="sr-only">{{ t('common.loading') }}</span></div>
-    <EmptyState v-else-if="failed && items.length === 0" role="alert" :title="t('channelStatus.loadError')"><template #action><button type="button" class="btn btn-secondary" @click="emit('reload')">{{ t('catalog.reload') }}</button></template></EmptyState>
+    <!-- On its way: the list's own rows in pale lines, so nothing jumps when they arrive. -->
+    <div v-if="loading && items.length === 0" role="status">
+      <span class="sr-only">{{ t('common.loading') }}</span>
+      <div class="monitor-head" aria-hidden="true"><span v-for="cell in 3" :key="cell" class="ag-waiting" /></div>
+      <div class="monitor-rows" aria-hidden="true"><div v-for="row in 6" :key="row" class="monitor-waiting-row"><span v-for="cell in 3" :key="cell" class="ag-waiting" /></div></div>
+    </div>
+    <EmptyState v-else-if="failed && items.length === 0" role="alert" :title="t('channelStatus.loadError')" retry @retry="emit('reload')" />
     <EmptyState v-else-if="items.length === 0" :title="t('channelStatus.empty.title')" />
     <template v-else>
       <div class="monitor-head" aria-hidden="true">
@@ -17,6 +22,8 @@
           :window="window"
           :availability-value="resolveAvailability(item)"
           :countdown-seconds="countdownSeconds"
+          :now="now"
+          :stale="failed"
           @click="emit('cardClick', item)"
         />
       </div>
@@ -33,7 +40,6 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { UserMonitorView, UserMonitorDetail } from '@/api/channelMonitor'
 import EmptyState from '@/components/common/EmptyState.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import MonitorCard from './MonitorCard.vue'
 import StatusMark from './StatusMark.vue'
 
@@ -44,6 +50,8 @@ const props = defineProps<{
   loading: boolean
   /** The last reading failed. */
   failed?: boolean
+  /** The page's clock. */
+  now?: number
   detailCache: Record<number, UserMonitorDetail>
 }>()
 
@@ -81,14 +89,18 @@ function resolveAvailability(item: UserMonitorView): number | null {
 .monitor-list { --monitor-columns: minmax(0, 1fr) 358px minmax(0, 1fr); container: monitor-list / inline-size; min-width: 0; }
 /* Waiting, empty and failed stand at one height. */
 :root body .monitor-list:not(#ag):not(#ag) { min-height: 0; }
-.monitor-head { display: grid; grid-template-columns: var(--monitor-columns); align-items: center; column-gap: 24px; min-height: var(--ag-band); padding-inline: 24px; border-bottom: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: 20px; }
-.monitor-head > span { text-align: center; opacity: .72; }
+/* The head of a list like any other (contract: tables): 48px, the second paper, the names in ink. */
+.monitor-head { display: grid; grid-template-columns: var(--monitor-columns); align-items: center; column-gap: var(--ag-space-06); min-height: var(--ag-band); padding-inline: var(--ag-space-06); border-bottom: 1px solid var(--ag-wall) !important; background: var(--ag-paper-2); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+.monitor-head > span { text-align: center; }
 .monitor-head > :first-child { text-align: left; }
 .monitor-head > :last-child { text-align: right; }
-.monitor-rows { display: grid; gap: 1px; }
+.monitor-rows { display: grid; gap: 1px; background: var(--ag-wall); }
+.monitor-waiting-row { display: grid; grid-template-columns: var(--monitor-columns); align-items: center; column-gap: var(--ag-space-06); box-sizing: border-box; min-height: var(--ag-row-list-tall); padding-inline: var(--ag-space-06); background: var(--ag-paper); }
+.monitor-waiting-row > .ag-waiting:first-child, .monitor-head > .ag-waiting:first-child { margin-inline: 0 auto; }
+.monitor-waiting-row > .ag-waiting:last-child, .monitor-head > .ag-waiting:last-child { margin-inline: auto 0; --ag-wait: 32%; }
 :root body .monitor-key:not(#ag) { margin: 0; padding: 1px 0 0; list-style: none; }
-:root body .monitor-key > li:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); font-size: var(--ag-type-caption); line-height: 20px; }
-@container monitor-list (max-width: 55.99rem) { .monitor-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
-@container monitor-list (max-width: 20rem) { .monitor-head { grid-template-columns: auto auto auto; justify-content: space-between; column-gap: 8px; } }
-@media (max-width: 767px) { .monitor-head { padding-inline: 16px; } }
+:root body .monitor-key > li:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); min-height: var(--ag-band); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+@container monitor-list (max-width: 55.99rem) { .monitor-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } .monitor-waiting-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container monitor-list (max-width: 20rem) { .monitor-head { grid-template-columns: auto auto auto; justify-content: space-between; column-gap: var(--ag-space-03); } }
+@media (max-width: 767px) { .monitor-head, .monitor-waiting-row { padding-inline: var(--ag-space-05); } }
 </style>

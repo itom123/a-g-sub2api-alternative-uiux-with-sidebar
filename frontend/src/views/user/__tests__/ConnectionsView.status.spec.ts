@@ -1,6 +1,6 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { OpenClawDashboard, OpenClawInstance } from '@/api/openclaw'
+import { createOpenClawAccessRequest, stopOpenClawInstance, type OpenClawDashboard, type OpenClawInstance } from '@/api/openclaw'
 import { currencyRate } from '@/utils/currency'
 import ConnectionsView from '../ConnectionsView.vue'
 
@@ -102,6 +102,20 @@ describe('Connections page before the workspace is known', () => {
     expect(wrapper.find('#claw-access-reason').exists()).toBe(true)
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
+  it('says under the reason why a request was refused and keeps what was written', async () => {
+    api.lifecycle.mockResolvedValue({ self_service_enabled: false, can_create: false })
+    vi.mocked(createOpenClawAccessRequest).mockRejectedValueOnce(new Error('one request a day'))
+    const wrapper = await render()
+    const reason = wrapper.get('#claw-access-reason')
+    await reason.setValue('For the lab')
+    await wrapper.get('.claw-access-form').trigger('submit')
+    await flushPromises()
+    expect(createOpenClawAccessRequest).toHaveBeenCalledWith('create', undefined, 'For the lab')
+    expect(wrapper.findAll('[role="alert"]').map(alert => alert.text())).toEqual(['one request a day'])
+    expect(wrapper.get('.claw-access-form').find('[role="alert"]').exists()).toBe(true)
+    expect(reason.attributes('aria-invalid')).toBe('true')
+    expect((reason.element as HTMLTextAreaElement).value).toBe('For the lab')
+  })
 })
 
 describe('Connections workspace status', () => {
@@ -126,6 +140,39 @@ describe('Connections workspace status', () => {
     const both = await render()
     expect(both.get('.ag-star > .btn').text()).toBe('connections.provisionAction')
     expect(quiet(both)).toEqual(['connections.start', 'connections.rename', 'connections.delete'])
+  })
+  it('keeps the workspace in sight while it is read again, and its acts wait for the answer', async () => {
+    const running = setup('running', 'running')
+    const wrapper = await render()
+    const acts = () => wrapper.findAll('.ag-star > .btn, .tenant-actions .btn').map(button => button.attributes('disabled') === undefined)
+    expect(acts()).toEqual([true, true, true, true])
+    let answer!: (value: OpenClawDashboard) => void
+    api.dashboard.mockReturnValueOnce(new Promise<OpenClawDashboard>(resolve => { answer = resolve }))
+    const reading = (wrapper.vm as unknown as { load: () => Promise<void> }).load()
+    await flushPromises()
+    expect(wrapper.get('.workspace-name').text()).toBe('Workspace')
+    expect(wrapper.find('.ag-waiting').exists()).toBe(false)
+    expect(acts()).toEqual([false, false, false, false])
+    answer({ ...running, instance: { ...running.instance, status: 'stopped' }, fleet_state: 'stopped' })
+    await reading
+    await flushPromises()
+    expect(wrapper.get('.state-pill').text()).toBe('connections.instanceStatus.stopped')
+    expect(acts()).toEqual([true, true, true])
+  })
+  it('sends an act once, however often its button is pressed', async () => {
+    setup('running', 'running')
+    let done!: () => void
+    vi.mocked(stopOpenClawInstance).mockReturnValueOnce(new Promise<void>(resolve => { done = resolve }))
+    const wrapper = await render()
+    const stop = wrapper.findAll('.tenant-actions .btn').find(button => button.text() === 'connections.stop')!
+    ;(stop.element as HTMLButtonElement).click()
+    ;(stop.element as HTMLButtonElement).click()
+    await flushPromises()
+    expect(stop.attributes('disabled')).toBeDefined()
+    expect(stopOpenClawInstance).toHaveBeenCalledTimes(1)
+    done()
+    await flushPromises()
+    expect(api.lifecycle).toHaveBeenCalledTimes(2)
   })
   it('ignores a delayed older refresh after a newer stopped observation', async () => {
     const running = setup('running', 'running')

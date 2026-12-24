@@ -109,6 +109,29 @@ it('keeps first setup available with no employee usage and opens the saved profi
   expect(wrapper.get('#harness-employee-form select').text()).not.toContain('Pool 1')
 })
 
+it('says a failed first read in the place of the page, and reads again when asked', async () => {
+  api.get.mockRejectedValueOnce(new Error('offline'))
+  await render()
+  expect(wrapper.get('[role=alert]').text()).toContain(en.loadFailed)
+  expect(wrapper.find('[data-testid=harness-add-employee]').exists()).toBe(false)
+  await wrapper.get('[role=alert] button').trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[role=alert]').exists()).toBe(false)
+  expect(mode()).toBe('personal')
+})
+
+it('shows the approvals of one person and gives the way back to everybody', async () => {
+  snapshot.employees = [employee('person-a', 'Alex', 1), employee('person-b', 'Blair', 2)]
+  inbox.requests = [request, { ...request, id: 'other', employee_id: 'person-b', employee_name: 'Blair' }]
+  await render()
+  await wrapper.get('.roster .request-link').trigger('click')
+  expect(wrapper.get('#harness-tab-approvals').attributes('aria-selected')).toBe('true')
+  expect(wrapper.findAll('.entry')).toHaveLength(1)
+  expect(wrapper.get('.entry').text()).toContain('Alex')
+  await wrapper.get('button[aria-label="' + enCommon.common.clear + ' Alex"]').trigger('click')
+  expect(wrapper.findAll('.entry')).toHaveLength(2)
+})
+
 it('offers a working key route without inventing a default group or employee', async () => {
   snapshot.keys = []
   await render()

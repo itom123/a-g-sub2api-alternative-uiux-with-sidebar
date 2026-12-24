@@ -25,6 +25,13 @@ describe('persisted provider disclosure controls', () => {
   mocks.get.mockResolvedValue({policy:{hidden_providers:['openai']},providers:[{id:'openai',visible:false}]})
   const second=mount(PricingVisibilityPanel); await flushPromises(); expect(second.get('button[role=switch]').attributes('aria-checked')).toBe('false'); second.unmount()
  })
+ it('claims no last state when the settings were never read, and reads them again on request', async () => {
+  mocks.get.mockRejectedValueOnce(new Error('offline')); const wrapper=mount(PricingVisibilityPanel); await flushPromises()
+  expect(wrapper.findAll('button[role=switch]')).toHaveLength(0)
+  expect(wrapper.get('[role=alert]').text()).not.toContain('上次确认')
+  await wrapper.get('[role=alert] button').trigger('click'); await flushPromises()
+  expect(wrapper.find('[role=alert]').exists()).toBe(false); expect(wrapper.findAll('button[role=switch]')).toHaveLength(2); wrapper.unmount()
+ })
  it('retains confirmed state on save failure and reports error',async()=>{
   mocks.set.mockRejectedValue(new Error('failed')); const wrapper=mount(PricingVisibilityPanel); await flushPromises()
   await wrapper.get('button[role=switch]').trigger('click'); await flushPromises()

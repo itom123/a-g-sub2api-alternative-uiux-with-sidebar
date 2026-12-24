@@ -23,6 +23,9 @@ export interface Column {
    */
   mobileRole?: 'select' | 'title' | 'corner' | 'lead' | 'pair' | 'block' | 'more'
   sortable?: boolean
+  /** A column of figures in the middle of a table: its values end flush right in the width of the longest one, on the
+   *  axis of the head, so digits can be compared (DataTable.vue). Phone cards are unchanged. */
+  numeric?: boolean
   class?: string
   formatter?: (value: any, row: any) => string
 }

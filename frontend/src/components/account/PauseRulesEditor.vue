@@ -25,7 +25,7 @@
           <TitleCard :level="4" :title="t('admin.accounts.tempUnschedulable.ruleIndex', { index: index + 1 })">
             <template #left>
               <template v-if="rules.length > 1">
-                <!-- Up and down share the quarter as two rooms. -->
+                <!-- Up and down are bare marks on the inset, answered by the cross at the other end. -->
                 <div class="ag-tool-room ag-title-mark rule-moves">
                   <button
                     type="button"
@@ -109,25 +109,27 @@
                 role="radiogroup"
                 :aria-labelledby="`${fieldId}-rule-scope-label-${index}`"
                 :aria-describedby="`${fieldId}-rule-scope-hint-${index}`"
-                class="ag-choice-grid ag-rooms"
+                class="ag-segmented w-full"
                 @keydown="navigateOptions"
               >
-                <ChoiceButton
+                <button
                   v-for="option in scopes"
                   :key="option.value"
-                  radio
-                  :selected="rule.scope === option.value"
-                  :label="option.label"
+                  type="button"
+                  role="radio"
+                  :class="{ 'tab-active': rule.scope === option.value }"
+                  :aria-checked="rule.scope === option.value"
+                  :tabindex="rule.scope === option.value ? 0 : -1"
                   :title="option.description"
                   :data-testid="`temp-unsched-scope-${option.value}`"
                   @click="rule.scope = option.value"
-                />
+                >{{ option.label }}</button>
               </div>
               <p :id="`${fieldId}-rule-scope-hint-${index}`" class="input-hint">{{ t('admin.accounts.tempUnschedulable.scopeHint') }}</p>
             </div>
             <div class="ag-wide">
               <label :for="`${fieldId}-rule-description-${index}`" class="input-label">
-                {{ t('admin.accounts.tempUnschedulable.description') }}
+                {{ t('admin.accounts.tempUnschedulable.description') }} <span class="ag-label-mark">{{ t('common.optional') }}</span>
               </label>
               <input
                 :id="`${fieldId}-rule-description-${index}`"
@@ -140,7 +142,7 @@
           </div>
         </section>
 
-        <div class="ag-floor ag-rooms pause-adds" data-full="4">
+        <div class="ag-floor pause-adds">
           <button :id="`${fieldId}-add`" type="button" class="btn btn-secondary" @click="addRule()">
             <Icon name="plus" size="sm" aria-hidden="true" />
             {{ t('admin.accounts.tempUnschedulable.addRule') }}
@@ -158,7 +160,6 @@
 <script setup lang="ts">
 import { computed, nextTick, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import ChoiceButton from '@/components/common/ChoiceButton.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import TitleCard from '@/components/common/TitleCard.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -267,11 +268,14 @@ function moveRule(index: number, direction: number) {
 </script>
 
 <style scoped>
-.rule-moves { flex: 1 1 0; }
-:root body .rule-moves > .btn:not(#ag):not(#ag) { min-width: 0; padding: 0 !important; }
+:root body .rule-moves:not(#ag):not(#ag) { flex: none; grid-auto-columns: var(--ag-control); gap: 0 !important; margin-inline-start: var(--ag-space-04); }
+:root body .rule-moves > .btn:not(#ag):not(#ag):not(#ag) { min-width: 0; padding: 0 !important; border: 0 !important; background: transparent !important; }
+:root body .rule-moves > .btn:not(:disabled):hover:not(#ag):not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body .rule-moves > .btn:focus-visible:not(#ag):not(#ag) { outline-offset: -4px; }
 /* A rule just added or moved takes the focus: the ring lies on the whole card, title included. */
 .rule-block { position: relative; }
 :root body .rule-block:focus-visible:not(#ag) { outline: 0 !important; }
 .rule-block:focus-visible::after { content: ''; position: absolute; z-index: 1; inset: 3px; border: 2px solid var(--ag-ink); pointer-events: none; }
-:root body .pause-adds > .btn:not(#ag):not(#ag) { padding-inline: 4px !important; }
+/* Four ways to add stand in one row of quarters. */
+:root body .pause-adds > .btn:not(#ag):not(#ag) { min-width: 0; padding-inline: var(--ag-space-02) !important; }
 </style>

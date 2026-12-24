@@ -84,7 +84,7 @@ const options = computed(() => groups.value.flatMap<SelectOption>(({ key, area, 
   display: flex;
   flex: 1;
   flex-wrap: wrap;
-  column-gap: var(--ag-g-12);
+  column-gap: var(--ag-space-04);
   min-width: 0;
   text-align: start;
   overflow-wrap: anywhere;

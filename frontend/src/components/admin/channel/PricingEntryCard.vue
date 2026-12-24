@@ -2,25 +2,27 @@
   <!-- One price for one or more models. Its band is a title card: how it bills, what it prices, and its two tools; its
        parts wait behind tabs, each a band of editable figures. -->
   <article class="price-entry" :data-open="!collapsed || undefined" @invalid.capture="revealInvalid">
-    <Select
-      class="ag-fill price-entry-mode"
-      :modelValue="entry.billing_mode"
-      :options="billingModeOptions"
-      :searchable="false"
-      :aria-label="t('admin.channels.form.billingMode')"
-      @update:modelValue="emit('update', {
-        ...entry,
-        billing_mode: $event as BillingMode,
-        intervals: [],
-        time_pricing: { ...entry.time_pricing, periods: [] },
-      })"
-    />
+    <div class="ag-title-side price-entry-mode">
+      <Select
+        class="ag-fill"
+        :modelValue="entry.billing_mode"
+        :options="billingModeOptions"
+        :searchable="false"
+        :aria-label="t('admin.channels.form.billingMode')"
+        @update:modelValue="emit('update', {
+          ...entry,
+          billing_mode: $event as BillingMode,
+          intervals: [],
+          time_pricing: { ...entry.time_pricing, periods: [] },
+        })"
+      />
+    </div>
     <h4 class="price-entry-name">
       <button type="button" :aria-expanded="!collapsed" :aria-controls="`${fieldId}-body`" :title="entry.models.join(', ') || undefined" @click="collapsed = !collapsed">
         <span v-if="entry.models.length">{{ entry.models[0] }}<template v-if="entry.models.length > 1"> +{{ entry.models.length - 1 }}</template></span>
         <span v-else data-empty>{{ t('admin.channels.form.noModels') }}</span>
         <!-- A folded card says what is wrong in it, as its tabs do once it is open. -->
-        <span v-if="collapsed && fault" class="ag-view-tab-alert" :data-tone="fault.tone">▲ {{ fault.text }}</span>
+        <span v-if="collapsed && fault" class="ag-view-tab-alert badge" :class="fault.tone === 'crit' ? 'badge-danger' : 'badge-warning'" :data-tone="fault.tone">{{ fault.text }}</span>
         <Icon name="chevronDown" size="md" aria-hidden="true" />
       </button>
     </h4>
@@ -29,7 +31,7 @@
       <Icon name="trash" size="sm" aria-hidden="true" />
     </button>
 
-    <div v-show="!collapsed" :id="`${fieldId}-body`" class="price-entry-body">
+    <div v-show="!collapsed" :id="`${fieldId}-body`" class="ag-sections price-entry-body">
       <ModelTagInput
         bare
         :models="entry.models"
@@ -333,30 +335,29 @@ async function onModelsUpdate(newModels: string[]) {
 </script>
 
 <style scoped>
-.price-entry { --ag-quarter: calc((100% - 3px) / 4); --ag-eighth: calc((var(--ag-quarter) - 1px) / 2); display: grid; grid-template-columns: var(--ag-quarter) minmax(0, 1fr) var(--ag-eighth) var(--ag-eighth); gap: 1px; min-width: 0; }
-:root body .price-entry:not(#ag), :root body .price-entry-part:not(#ag) { background: var(--ag-rule); }
+.price-entry { --ag-quarter: calc((100% - 3px) / 4); --ag-eighth: calc((var(--ag-quarter) - 1px) / 2); display: grid; grid-template-columns: var(--ag-quarter) minmax(0, 1fr) var(--ag-eighth) var(--ag-eighth); grid-auto-rows: minmax(var(--ag-band), auto); gap: 1px; min-width: 0; }
+:root body .price-entry:not(#ag), :root body .price-entry-part:not(#ag) { background: var(--ag-wall); }
 .price-entry-mode { background: var(--ag-paper); }
 :root body .price-entry-name:not(#ag) { min-width: 0; margin: 0; background: var(--ag-paper); }
-:root body .price-entry-name > button:not(#ag) { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: var(--ag-band); padding: 8px 40px; font-size: var(--ag-type-body); font-weight: 700; line-height: 20px; overflow-wrap: anywhere; text-align: center; }
+:root body .price-entry-name > button:not(#ag) { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-08); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); overflow-wrap: anywhere; text-align: center; }
 .price-entry-name > button > span { min-width: 0; }
 .price-entry-name > button > [data-empty] { font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
-.price-entry-name > button > svg { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); }
+.price-entry-name > button > svg { position: absolute; top: 50%; right: var(--ag-space-04); transform: translateY(-50%); }
 .price-entry[data-open] > .price-entry-name svg { transform: translateY(-50%) rotate(180deg); }
 .price-entry-tool, .price-entry :deep(.reference-button) { display: grid; place-items: center; min-height: var(--ag-band); background: var(--ag-paper); }
-:root body .price-entry :is(.price-entry-name > button, .price-entry-tool):is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
-.price-entry-body { display: grid; order: 2; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; }
-.price-entry-body > .model-tags-field { background: var(--ag-paper); }
+:root body .price-entry :is(.price-entry-name > button, .price-entry-tool):hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .price-entry :is(.price-entry-name > button, .price-entry-tool):focus-visible:not(#ag) { outline-offset: calc(-2 * var(--ag-focus)); }
+.price-entry-body { order: 2; grid-column: 1 / -1; min-width: 0; }
 .price-entry-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; }
 .price-entry-effort { position: relative; }
-:root body .price-entry .ag-floor:not(#ag) { margin: 0; padding: 0; }
-:root body .price-entry-error:not(#ag) { margin: 0; padding: 12px var(--ag-u); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: var(--ag-crit-ink) !important; }
+:root body .price-entry-error:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-05); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: var(--ag-crit-ink) !important; }
 /* A phone reads the name first, then the mode and the two tools as halves under it. */
 @media (max-width: 767px) {
   .price-entry { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .price-entry-name { grid-row: 1; grid-column: 1 / -1; }
   .price-entry-mode { grid-column: span 2; }
   /* The hint of the efforts opens as a line of its own (ag-overlays.css §7): a room under the others. */
-  .price-entry-effort > .input-hint { border-top: 1px solid var(--ag-rule); }
-  :root body .price-entry-effort:is(:hover, :has(:focus-visible)) > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag) { padding: 8px var(--ag-u); background: var(--ag-paper) !important; text-align: center; }
+  .price-entry-effort > .input-hint { border-top: var(--ag-line) solid var(--ag-wall); }
+  :root body .price-entry-effort:is(:hover, :has(:focus-visible)) > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag) { padding: var(--ag-space-03) var(--ag-space-05); background: var(--ag-paper) !important; text-align: center; }
 }
 </style>

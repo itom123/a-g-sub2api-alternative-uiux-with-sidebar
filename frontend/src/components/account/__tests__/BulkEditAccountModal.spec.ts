@@ -1413,4 +1413,27 @@ describe('BulkEditAccountModal', () => {
     })
     apiKeyWrapper.unmount()
   })
+
+  it('adds or removes groups without replacing the others, and refuses to do so with none', async () => {
+    const wrapper = mountModal({ selectedPlatforms: ['openai'] })
+    const submit = async () => {
+      await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+      await flushPromises()
+    }
+    vi.mocked(adminAPI.accounts.bulkUpdate).mockClear()
+    await wrapper.get('#bulk-edit-groups-enabled').setValue(true)
+    await wrapper.get('[data-testid="bulk-groups-add"]').trigger('click')
+    await submit()
+    expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+
+    wrapper.getComponent({ name: 'GroupSelector' }).vm.$emit('update:modelValue', [7])
+    await submit()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenLastCalledWith([1, 2], { group_ids: [7], group_ids_mode: 'add' })
+
+    // Replacing stays what it was, so an older caller sees no difference.
+    await wrapper.get('[data-testid="bulk-groups-replace"]').trigger('click')
+    await submit()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenLastCalledWith([1, 2], { group_ids: [7] })
+    wrapper.unmount()
+  })
 })

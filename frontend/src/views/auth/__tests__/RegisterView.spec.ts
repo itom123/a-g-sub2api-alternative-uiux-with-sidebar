@@ -314,6 +314,22 @@ describe('RegisterView', () => {
     expect(wrapper.text()).not.toContain('auth.invitationCodeReferralHint')
   })
 
+  it('says a field\'s rule beside its name until what is wrong with the field takes over', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, turnstile_enabled: false, invitation_code_enabled: true })
+    const wrapper = mountRegister()
+    await flushPromises()
+    const said = (field: string) => wrapper.get(`#${wrapper.get(field).attributes('aria-describedby')}`).text()
+    expect(said('#password')).toBe('auth.passwordHint')
+    expect(said('#invitation_code')).toBe('auth.invitationCodeReferralHint')
+
+    await wrapper.get('#email').setValue('user@example.com')
+    await wrapper.get('#password').setValue('123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(said('#password')).toBe('auth.passwordMinLength')
+    expect(wrapper.text()).not.toContain('auth.passwordHint')
+  })
+
   it('leaves the invitation field empty when the affiliate program is off', async () => {
     routeQuery.aff = 'FRIEND42'
     getPublicSettingsMock.mockResolvedValueOnce({

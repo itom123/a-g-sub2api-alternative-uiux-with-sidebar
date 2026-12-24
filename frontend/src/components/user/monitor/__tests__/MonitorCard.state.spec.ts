@@ -35,6 +35,14 @@ describe('a channel is called well only for a check made lately', () => {
     expect(wrapper.get('.monitor-facts').text()).toMatch(/^monitorCommon\.notChecked · monitorCommon\.lastChecked monitorCommon\.relativeHoursAgo 3$/)
     expect(wrapper.text()).not.toContain('operational')
   })
+  it('calls no channel well when the last reading failed, however fresh its last check', () => {
+    const props = { items: [channel({}), channel({ id: 2, timeline: [] })], window: '7d' as const, countdownSeconds: 0, loading: false, failed: true, detailCache: {} }
+    const [checked, unknown] = mount(MonitorCardGrid, { props, global: { stubs: { MonitorTimeline: true } } }).findAll('.monitor-facts')
+    expect(checked!.get('.monitor-state').attributes('data-state')).toBe('none')
+    expect(checked!.text()).toMatch(/^monitorCommon\.notChecked · monitorCommon\.lastChecked /)
+    // Without a known check there is no time to name.
+    expect(unknown!.text()).toBe('monitorCommon.notChecked')
+  })
   it('names a channel that was never checked, and gives it no share of good checks', () => {
     const never = channel({ primary_status: '' as MonitorStatus, primary_latency_ms: null, primary_ping_latency_ms: null, availability_7d: 0, timeline: [] })
     const wrapper = mount(MonitorCardGrid, { props: { items: [never], window: '7d', countdownSeconds: 0, loading: false, detailCache: {} }, global: { stubs: { MonitorTimeline: true } } })

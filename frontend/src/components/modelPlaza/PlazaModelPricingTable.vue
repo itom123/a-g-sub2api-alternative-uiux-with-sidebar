@@ -33,14 +33,14 @@
           <!-- 模型名,第二行是影响价格的条件:时段、平台、计费方式、阶梯口径、思考等级倍率 -->
           <td>
             <div class="price-model">
-              <span class="ag-model-id" :title="m.name">{{ m.name }}</span>
-              <button
+              <!-- The mark comes before the letters, or a full line would break between the last one and the mark's space. -->
+              <span class="ag-model-id" :title="m.name"><button
                 type="button"
                 class="ag-row-action"
                 :title="t('modelPlaza.table.copyModelId', { model: m.name })"
                 :aria-label="t('modelPlaza.table.copyModelId', { model: m.name })"
                 @click="copyModel(m.name)"
-              ><Icon :name="copied === m.name ? 'check' : 'clipboard'" size="sm" aria-hidden="true" /></button>
+              ><Icon :name="copied === m.name ? 'check' : 'clipboard'" size="sm" aria-hidden="true" /></button>{{ m.name }}</span>
             </div>
             <div v-if="hasNotes(m, period)" class="price-notes">
               <span v-if="period" :title="timePricingRowHint(m)"><template v-if="m.time_pricing?.weekdays_only">{{ t('modelPlaza.table.timePricingWeekdays') }}{{ ' ' }}</template>{{ formatTimeWindow(period) }}</span>
@@ -464,76 +464,87 @@ const extents = computed(() => {
 .price-list { min-width: 0; container: price-list / inline-size; }
 /* An open panel may reach over the section below. */
 .price-list:has(.pricing-cache-details[open]) { position: relative; z-index: 1; }
-:root body .price-table:not(#ag) { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
-:root body .price-table :is(th, td):not(#ag) { box-sizing: border-box; height: 64px; padding: 8px; border: 0 !important; background: transparent !important; font-weight: 600; line-height: 20px; text-align: center; vertical-align: middle; }
-:root body .price-table th:not(#ag) { height: var(--ag-band); font-size: var(--ag-type-caption); font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .price-table tr:not(#ag) { border: 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; background: transparent !important; }
-:root body .price-table > thead > tr:last-child:not(#ag) { border-bottom-color: var(--ag-rule) !important; }
+:root body .price-table:not(#ag) { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; font-size: var(--ag-type-body); font-variant-numeric: tabular-nums; }
+:root body .price-table :is(th, td):not(#ag) { box-sizing: border-box; height: var(--ag-row-list-tall); padding: var(--ag-space-02) var(--ag-space-03); border: 0 !important; background: transparent !important; font-weight: 600; line-height: var(--ag-lead-body); text-align: center; vertical-align: middle; }
+/* The head of a list like any other (contract: tables): 48px, the second paper, the names in ink. */
+:root body .price-table th:not(#ag) { height: var(--ag-band); font-size: var(--ag-type-body); font-weight: 600; color: var(--ag-ink) !important; }
+/* The line is opaque: Safari paints a row's line twice, and a clear one came out darker than every other wall. */
+:root body .price-table tr:not(#ag) { border: 0 !important; border-bottom: 1px solid var(--ag-wall) !important; background: transparent !important; }
+:root body .price-table > thead > tr:not(#ag):not(#ag) { background: var(--ag-paper-2) !important; }
 :root body .price-table > tbody > tr:last-child:not(#ag) { border-bottom: 0 !important; }
+/* The whole row answers the pointer, as in every list. */
+:root body .price-table > tbody > tr:hover:not(#ag):not(#ag) { background: var(--ag-hover) !important; }
 /* First column flush left, last one flush right, the rest centred, on the quarter lines of the title card above. */
-:root body .price-table > :is(thead > tr:first-child, tbody > tr) > :first-child:is(th, td):not(#ag), :root body .price-table > thead > tr:first-child > :first-child:not(#ag), :root body .price-table > tbody > tr > :first-child:not(#ag) { width: 25%; padding-inline: 24px 8px; text-align: left; }
-:root body .pricing-paid-only > thead > tr > :last-child:not(.price-request):not(#ag), :root body .pricing-paid-only [data-cache='paid']:not(#ag) { padding-inline-end: 24px; text-align: right; }
+:root body .price-table > :is(thead > tr:first-child, tbody > tr) > :first-child:is(th, td):not(#ag), :root body .price-table > thead > tr:first-child > :first-child:not(#ag), :root body .price-table > tbody > tr > :first-child:not(#ag) { width: 25%; padding: 0 var(--ag-space-03) 0 var(--ag-space-06); text-align: left; }
+:root body .pricing-paid-only > thead > tr > :last-child:not(.price-request):not(#ag), :root body .pricing-paid-only [data-cache='paid']:not(#ag) { padding-inline-end: var(--ag-space-06); text-align: right; }
 :root body .price-table .price-official:not(#ag) { font-weight: 400; }
 /* Two families of prices: each has its name over a rule as wide as its three columns, less a margin at both ends. */
 :root body .pricing-with-reference > thead > tr:first-child:not(#ag) { border-bottom: 0 !important; }
-.price-family { display: block; margin: 0 16px -8px; padding-bottom: 13px; border-bottom: 1px solid var(--ag-rule); }
+.price-family { display: block; margin: 0 var(--ag-space-05) calc(var(--ag-space-03) * -1); padding-bottom: var(--ag-space-04); border-bottom: 1px solid var(--ag-wall) !important; }
 
 /* With the reference beside them the prices need less room than the names. */
 :root body .pricing-with-reference > :is(thead, tbody) > tr:first-child > :first-child:not(#ag):not(#ag) { width: 28%; }
-/* A name takes one line and may reach into the empty part of the price column beside it, as far as a tier's name leaves it
-   free; the whole of a very long one is its hint and what the mark beside it copies. */
-.price-model { --reach: calc(11cqi - 76px); display: flex; align-items: center; gap: 4px; width: max-content; max-width: calc(100% + var(--reach)); }
-.pricing-with-reference .price-model { --reach: -12px; }
-:root body .price-model > .ag-model-id:not(#ag) { min-width: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root body .price-model > .ag-row-action:not(#ag) { flex: none; margin: -8px -8px -8px -4px; }
-.price-notes { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
-.price-notes > span + span::before { content: '·'; margin-inline: 8px; }
+/* A name may reach into the empty part of the price column beside it, as far as a tier's name leaves it free; a longer one
+   takes a second line. It is never cut: people copy it. The mark that copies it hangs in the space the name keeps free at
+   its end, so it follows the last word and never stands on a line alone. */
+.price-model { --reach: calc(11cqi - var(--ag-size-xl) - var(--ag-space-04)); width: max-content; max-width: calc(100% + var(--reach)); line-height: var(--ag-lead-body); }
+.pricing-with-reference .price-model { --reach: calc(-1 * var(--ag-space-04)); }
+:root body .price-model > .ag-model-id:not(#ag) { --mark: var(--ag-control-sm); position: relative; display: inline; padding-inline-end: calc(var(--mark) / 2 + var(--ag-space-05)); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); white-space: normal; overflow-wrap: anywhere; }
+:root body .price-model .ag-row-action:not(#ag):not(#ag) { position: absolute; right: 0; bottom: calc((1.32em - var(--mark)) / 2); width: var(--mark); height: var(--mark); margin: 0; font-size: var(--ag-type-body); }
+/* Its ring lies inside, off the last letter and the line of conditions under the name. */
+:root body .price-model .ag-row-action:focus-visible:not(#ag):not(#ag) { outline-offset: calc((var(--ag-size-sm) - var(--mark)) / 2 - 2 * var(--ag-focus)); }
+@media (max-width: 767px) { :root body .price-model > .ag-model-id:not(#ag) { --mark: var(--ag-control); } }
+.price-notes { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+/* The dot holds on to what stands before it: no line begins with one. */
+.price-notes > span:not(:last-child)::after { content: '·'; margin-inline: var(--ag-space-03); }
 
 /* A context tier's name hangs to the left of its price: the price itself keeps the column's axis. */
 .price-tier { position: relative; width: fit-content; margin-inline: auto; }
-:root body .price-tier-name:not(#ag) { font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
-.price-tier > .price-tier-name { position: absolute; right: calc(100% + 8px); white-space: nowrap; }
+:root body .price-tier-name:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+.price-tier > .price-tier-name { position: absolute; right: calc(100% + var(--ag-space-03)); white-space: nowrap; }
 .price-tier > .price-tier-name[data-same] { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-:root body .pricing-paid-only .price-request:not(#ag) { padding-inline-end: 24px; text-align: right; }
+:root body .pricing-paid-only .price-request:not(#ag) { padding-inline-end: var(--ag-space-06); text-align: right; }
 .price-request > span { display: inline-block; font-weight: 400; }
-.price-request > span + span { margin-inline-start: 24px; }
+.price-request > span + span { margin-inline-start: var(--ag-space-06); }
 .price-request > span > strong { font-weight: 600; }
 
-:root body .pricing-hidden-models:not(#ag) { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--ag-rule); }
+:root body .pricing-hidden-models:not(#ag) { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--ag-wall) !important; }
 .price-list > .pricing-hidden-models:first-child { border-top: 0; }
-:root body .pricing-hidden-models > li:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--ag-band); padding: 8px 24px; font-size: var(--ag-type-caption); line-height: 20px; }
-.pricing-hidden-models > li > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root body .pricing-hidden-models > li:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-05); min-height: var(--ag-row-list-tall); padding: var(--ag-space-03) var(--ag-space-06); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .pricing-hidden-models > li:hover:not(#ag) { background: var(--ag-hover); }
+:root body .pricing-hidden-models > li > :first-child:not(#ag) { min-width: 0; overflow: hidden; font-size: var(--ag-type-body); text-overflow: ellipsis; white-space: nowrap; }
 .pricing-hidden-models > li > :last-child { flex: none; }
-.pricing-hidden-models > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
+.pricing-hidden-models > li + li { border-top: 1px solid var(--ag-wall); }
 
-/* A phone, or half a page: each model is a room, its name on the first line, its prices under their names in thirds. */
+/* A phone, or half a page: each model is a room, its name on the first line, its prices under their names in thirds: the
+   first at the left wall like the name, the second on the axis, the third at the right wall. */
 @container price-list (max-width: 55.99rem) {
   :root body .price-table:not(#ag), :root body .price-table > tbody:not(#ag) { display: block; }
   :root body .price-table > thead:not(#ag) { display: table-header-group; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  :root body .price-table > tbody > tr:not(#ag) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; align-items: start; padding: 16px 24px; }
+  :root body .price-table > tbody > tr:not(#ag) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-space-04) var(--ag-space-03); align-items: start; padding: var(--ag-space-05) var(--ag-space-06); }
   :root body .price-table > tbody > tr > td:not(#ag):not(#ag):not(#ag) { width: auto; height: auto; min-width: 0; padding: 0; border: 0 !important; text-align: center; }
   :root body .price-table > tbody > tr > td:first-child:not(#ag):not(#ag):not(#ag) { grid-column: 1 / -1; text-align: left; }
+  :root body .price-table > tbody > tr > td:is(:nth-child(2), :nth-child(5)):not(#ag):not(#ag):not(#ag) { --side: start; text-align: left; }
+  :root body .price-table > tbody > tr > td:is(:nth-child(4), :nth-child(7)):not(#ag):not(#ag):not(#ag) { --side: end; text-align: right; }
   :root body .price-table > tbody > tr > td[colspan]:not(#ag):not(#ag):not(#ag) { grid-column: 1 / -1; }
   :root body .price-table > tbody > tr > td[colspan]:not(#ag)::before { content: none; }
   :root body .price-table > tbody > tr > td[data-head]:not(#ag)::before { content: attr(data-head); display: block; margin: 0; font-size: var(--ag-type-caption); font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
   :root body .price-table :deep(.price-figure):not([data-missing]):not(#ag) { padding-inline: 0; }
-  .price-model { display: block; width: auto; max-width: none; line-height: 24px; }
-  :root body .price-model > .ag-model-id:not(#ag) { white-space: normal; overflow-wrap: anywhere; }
-  :root body .price-model > .ag-row-action:not(#ag) { margin: -8px 0; vertical-align: middle; }
-  .price-notes { white-space: normal; }
-  /* The tiers of an image stand on the axis, beside each other or one under the other. */
-  .price-request > span, .price-request > span + span { margin-inline: 12px; }
+  .price-model { width: auto; max-width: none; }
+  .price-notes { display: flex; flex-wrap: wrap; white-space: normal; }
+  /* The tiers of an image stand under the name, beside each other or one under the other. */
+  .price-request > span, .price-request > span + span { margin-inline: 0 var(--ag-space-06); }
   /* A tier's name stands over its price, like every other label; the other columns leave the same line empty, so the prices
      stay level. */
-  .price-tier { display: grid; justify-items: center; width: auto; }
-  .price-tier + .price-tier { margin-top: 4px; }
+  .price-tier { display: grid; justify-items: var(--side, center); width: auto; }
+  .price-tier + .price-tier { margin-top: var(--ag-space-02); }
   .price-tier > .price-tier-name, .price-tier > .price-tier-name[data-same] { position: static; width: auto; height: auto; clip-path: none; }
   .price-tier:not(:has(> .price-tier-name))::before { content: '\00a0'; }
   /* A model without prices: what there is to say goes under its name when both do not fit on one line. */
   :root body .pricing-hidden-models > li:not(#ag) { flex-wrap: wrap; align-content: center; row-gap: 0; }
-  .pricing-hidden-models > li > :first-child { white-space: normal; overflow-wrap: anywhere; }
+  :root body .pricing-hidden-models > li > :first-child:not(#ag) { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (max-width: 767px) {
-  :root body .price-table > tbody > tr:not(#ag), :root body .pricing-hidden-models > li:not(#ag) { padding-inline: 16px; }
+  :root body .price-table > tbody > tr:not(#ag), :root body .pricing-hidden-models > li:not(#ag) { padding-inline: var(--ag-space-05); }
 }
 </style>

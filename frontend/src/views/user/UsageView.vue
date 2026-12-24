@@ -29,23 +29,31 @@
       </UsageScope>
 
       <UsageStatsCards v-if="usageStats || endpointStatsLoading" :stats="usageStats" :show-account-cost="false" />
-      <p v-else class="ag-room account-caption usage-figures-state" role="status">{{ t('usage.statsUnavailable') }}</p>
+      <div v-else class="ag-room-state usage-figures-state"><EmptyState shape="rows" compact retry :title="t('usage.statsUnavailable')" @retry="loadStats" /></div>
 
       <ViewTabs :model-value="activeTab" id-base="usage" :tabs="detailTabs" :label="t('usage.title')" @update:model-value="switchTab" />
 
-      <div :id="`usage-panel-${activeTab}`" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" :aria-labelledby="`usage-tab-${activeTab}`">
-        <UsageTools :busy="busy" @refresh="refreshData">
-          <Select v-if="activeTab === 'charts'" v-model="granularity" :aria-label="t('dashboard.granularity')" :title="t('dashboard.granularity')" :options="granularityOptions" :searchable="false" @change="loadChartData" />
-          <UsageColumnMenu v-else-if="activeTab === 'errors'" :columns="errToggleableColumns" :hidden="errHiddenColumns" @toggle="toggleErrColumn" />
-          <template v-else>
-            <UsageColumnMenu :columns="toggleableColumns" :hidden="hiddenColumns" @toggle="toggleColumn" />
-            <button type="button" class="btn btn-secondary" :disabled="exporting" @click="exportToCSV">
-              {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
-            </button>
-          </template>
-        </UsageTools>
+      <!-- What the tab shows: its tools standing free over it, then its frame. -->
+      <div :id="`usage-panel-${activeTab}`" ref="panel" class="ag-part" role="tabpanel" :aria-labelledby="`usage-tab-${activeTab}`">
+        <div class="ag-controls">
+          <UsageTools :busy="busy" @refresh="refreshData">
+            <Select v-if="activeTab === 'charts'" v-model="granularity" :aria-label="t('dashboard.granularity')" :title="t('dashboard.granularity')" :options="granularityOptions" :searchable="false" @change="loadChartData" />
+            <UsageColumnMenu v-else-if="activeTab === 'errors'" :columns="errToggleableColumns" :hidden="errHiddenColumns" @toggle="toggleErrColumn" />
+            <template v-else>
+              <UsageColumnMenu :columns="toggleableColumns" :hidden="hiddenColumns" @toggle="toggleColumn" />
+              <button type="button" class="btn btn-secondary" :disabled="exporting" @click="exportToCSV">
+                {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
+              </button>
+            </template>
+          </UsageTools>
+        </div>
 
-        <template v-if="activeTab === 'charts'">
+        <!-- A plot that could not be read must not pass for "nothing used". -->
+        <ReadFailed v-if="activeTab === 'charts' && chartsFailed && !noChartRead" :message="t('usage.chartsFailed')" @retry="loadCharts" />
+        <div v-if="activeTab === 'charts' && noChartRead" class="ag-rooms" style="--ag-rooms: 1">
+          <EmptyState role="alert" retry :title="t('usage.chartsFailed')" @retry="loadCharts" />
+        </div>
+        <div v-else-if="activeTab === 'charts'" class="ag-rooms" style="--ag-rooms: 1">
           <div class="ag-rooms" style="--ag-rooms: 1"><TokenUsageTrend total-above :trend-data="trendData" :loading="chartsLoading" /></div>
           <ModelDistributionChart
             v-model:metric="modelDistributionMetric"
@@ -85,18 +93,21 @@
               :end-date="endDate"
             />
           </ChartTwins>
-        </template>
+        </div>
 
-        <div v-else-if="activeTab === 'usage'" class="ag-rooms" style="--ag-rooms: 1">
+        <!-- As cards, each record is a frame of its own, so the list draws none around them. -->
+        <div v-else-if="activeTab === 'usage'" :class="cards ? 'ag-frameless' : 'ag-rooms'" style="--ag-rooms: 1">
           <UsageTable
             :data="usageLogs"
             :loading="loading"
+            :error="logsFailed && !usageLogs.length ? t('usage.failedToLoad') : undefined"
             :columns="visibleColumns"
             :server-side-sort="true"
             :show-account-billing="false"
             :show-upstream-endpoint="false"
             default-sort-key="created_at"
             default-sort-order="desc"
+            @retry="loadLogs"
             @sort="handleSort"
             @ipGeoBatchFailed="handleIpGeoBatchFailed"
           />
@@ -112,13 +123,15 @@
         </div>
 
         <UserErrorRequestsTable
-          v-else-if="activeTab === 'errors'"
+          v-else
           :rows="errorRows"
           :total="errorTotal"
           :loading="errorLoading"
           :page="errorPage"
           :page-size="errorPageSize"
           :visible-column-keys="errVisibleColumnKeys"
+          :failed="errorFailed"
+          @retry="loadErrors"
           @sort="onErrorSort"
           @update:page="onErrorPage"
           @update:pageSize="onErrorPageSize"
@@ -132,11 +145,14 @@
 <script setup lang="ts">
 import { cnyNumber } from '@/utils/currency'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { keysAPI, usageAPI, userGroupsAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ReadFailed from '@/components/admin/dashboard/ReadFailed.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import UsageColumnMenu from '@/components/admin/usage/UsageColumnMenu.vue'
@@ -153,6 +169,7 @@ import ChartTwins from '@/components/charts/ChartTwins.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import ViewTabs from '@/components/common/ViewTabs.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
+import { useCompactCards } from '@/composables/useCompactCards'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { getBillingModeLabel, getDisplayBillingMode as resolveDisplayBillingMode } from '@/utils/billingMode'
@@ -188,12 +205,20 @@ const upstreamEndpointStats = ref<EndpointStat[]>([])
 const endpointPathStats = ref<EndpointStat[]>([])
 
 const loading = ref(false)
+/** The records could not be read: a list without any says so and offers to read again. */
+const logsFailed = ref(false)
 const chartsLoading = ref(false)
 const modelStatsLoading = ref(false)
 const endpointStatsLoading = ref(false)
+const trendFailed = ref(false)
+const modelStatsFailed = ref(false)
+const chartsFailed = computed(() => trendFailed.value || modelStatsFailed.value)
+/** Not one plot has anything to draw: the frame says so instead of four empty rooms. */
+const noChartRead = computed(() => trendFailed.value && modelStatsFailed.value && !endpointStatsLoading.value && !inboundEndpointStats.value.length)
 const exporting = ref(false)
 const errorRows = ref<UserErrorRequest[]>([])
 const errorLoading = ref(false)
+const errorFailed = ref(false)
 const errorPage = ref(1)
 const errorPageSize = ref(20)
 const errorSortBy = ref('created_at')
@@ -384,6 +409,7 @@ const loadLogs = async () => {
   const controller = new AbortController()
   abortController = controller
   loading.value = true
+  logsFailed.value = false
   try {
     const res = await usageAPI.query(buildUsageListParams(pagination.page, pagination.page_size), {
       signal: controller.signal,
@@ -394,7 +420,9 @@ const loadLogs = async () => {
     }
   } catch (error: any) {
     if (error?.name !== 'AbortError' && error?.code !== 'ERR_CANCELED') {
-      appStore.showError(t('usage.failedToLoad'))
+      logsFailed.value = true
+      // An empty list says it in its own place; only a list that stays needs the notice.
+      if (usageLogs.value.length) appStore.showError(t('usage.failedToLoad'))
     }
   } finally {
     if (abortController === controller) loading.value = false
@@ -426,6 +454,7 @@ const loadStats = async () => {
 const loadModelStats = async () => {
   const seq = ++modelStatsReqSeq
   modelStatsLoading.value = true
+  modelStatsFailed.value = false
   try {
     const response = await usageAPI.getDashboardModels({
       ...normalizedFilters.value,
@@ -438,6 +467,7 @@ const loadModelStats = async () => {
     if (seq !== modelStatsReqSeq) return
     console.error('Failed to load model stats:', error)
     requestedModelStats.value = []
+    modelStatsFailed.value = true
   } finally {
     if (seq === modelStatsReqSeq) modelStatsLoading.value = false
   }
@@ -446,6 +476,7 @@ const loadModelStats = async () => {
 const loadChartData = async () => {
   const seq = ++chartReqSeq
   chartsLoading.value = true
+  trendFailed.value = false
   try {
     const snapshot = await usageAPI.getDashboardSnapshotV2({
       ...normalizedFilters.value,
@@ -462,9 +493,17 @@ const loadChartData = async () => {
     console.error('Failed to load chart data:', error)
     trendData.value = []
     groupStats.value = []
+    trendFailed.value = true
   } finally {
     if (seq === chartReqSeq) chartsLoading.value = false
   }
+}
+
+/** Both reads of the charts again, and the figures the third one shares with the page when they are missing too. */
+const loadCharts = () => {
+  void loadModelStats()
+  void loadChartData()
+  if (!usageStats.value) void loadStats()
 }
 
 const refreshModelOptions = (models: ModelStat[]) => {
@@ -477,6 +516,11 @@ const refreshModelOptions = (models: ModelStat[]) => {
   modelOptionValues.value = Array.from(set).sort()
 }
 
+/** The list's own measure (DataTable, useCompactCards): it shows cards below 1024px, or in less than 900px. */
+const panel = ref<HTMLElement | null>(null)
+const compact = useCompactCards(panel)
+const wide = useMediaQuery('(min-width: 1024px)')
+const cards = computed(() => !wide.value || compact.value)
 /** The conditions that narrow the view on screen, counted on the Filters button. */
 const filterCount = computed(() => {
   const [source, keys] = activeTab.value === 'errors'
@@ -692,9 +736,9 @@ const allColumns = computed<Column[]>(() => [
   { key: 'group', label: t('admin.usage.group'), sortable: false, mobileRole: 'more' as const },
   { key: 'stream', label: t('usage.type'), sortable: false, mobileRole: 'more' as const },
   { key: 'billing_mode', label: t('admin.usage.billingMode'), sortable: false, mobileRole: 'more' as const },
-  { key: 'tokens', label: t('usage.tokens'), sortable: false, mobileRole: 'pair' as const },
-  { key: 'cost', label: t('usage.cost'), sortable: false, mobileRole: 'corner' as const },
-  { key: 'latency', label: t('usage.latency'), sortable: false, mobileRole: 'pair' as const },
+  { key: 'tokens', label: t('usage.tokens'), sortable: false, mobileRole: 'pair' as const, numeric: true },
+  { key: 'cost', label: t('usage.cost'), sortable: false, mobileRole: 'corner' as const, numeric: true },
+  { key: 'latency', label: t('usage.latency'), sortable: false, mobileRole: 'pair' as const, numeric: true },
   { key: 'created_at', label: t('usage.time'), sortable: true, mobileRole: 'lead' as const },
   { key: 'user_agent', label: t('usage.userAgent'), sortable: false, mobileRole: 'more' as const },
 ])
@@ -803,6 +847,7 @@ const resetErrorRows = () => {
 const loadErrors = async () => {
   const seq = ++errorReqSeq
   errorLoading.value = true
+  errorFailed.value = false
   try {
     const resp = await usageAPI.listMyErrorRequests({
       page: errorPage.value,
@@ -823,8 +868,8 @@ const loadErrors = async () => {
     if (seq !== errorReqSeq) return
     errorRows.value = []
     errorTotal.value = 0
+    errorFailed.value = true
     console.error('[UsageView] loadErrors failed:', error)
-    appStore.showError(t('usage.errors.failedToLoad'))
   } finally {
     if (seq === errorReqSeq) errorLoading.value = false
   }
@@ -869,6 +914,6 @@ onUnmounted(() => {
 
 <style scoped>
 /* What went wrong stands in the summary's own height: two rows of figures, four on a phone. */
-:root body .usage-figures-state:not(#ag) { min-height: 193px; }
-@media (max-width: 767px) { :root body .usage-figures-state:not(#ag) { min-height: 387px; } }
+:root body .usage-figures-state:not(#ag) { min-height: 211px; }
+@media (max-width: 767px) { :root body .usage-figures-state:not(#ag) { min-height: 325px; } }
 </style>

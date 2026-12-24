@@ -1,46 +1,59 @@
 <template>
-  <!-- Send, choose, read. The list and the reader are twins; on a phone the reader takes the list's place. -->
-  <div class="ag-sections" :class="{ 'has-selection': !!selected }">
+  <!-- Send, choose, read. The upload is a set of its own over the library's frame; the library is the list and the reader
+       as twins, the room they take under them, and what is preferred. On a phone the reader takes the list's place. -->
+  <div class="ag-part" :class="{ 'has-selection': !!selected }">
     <GlaudUpload class="glaud-upload-panel" :notice="notice" :problem="jobs ? error : ''" @queued="queued" @denied="emit('denied')" />
 
-    <div class="ag-rooms" :class="{ 'glaud-bench': jobs?.length }" data-stack :style="{ '--ag-rooms': jobs?.length ? 2 : 1 }">
-      <section class="ag-section glaud-library-pane" aria-labelledby="glaud-recordings">
-        <TitleCard :title="t('glaud.recordings')" title-id="glaud-recordings" :level="2" plain>
-          <template #right><RefreshButton size="md" :loading="loading" :disabled="loading" :label="t('glaud.refresh')" @refresh="refresh" /></template>
-        </TitleCard>
-        <div v-if="jobs?.length" class="ag-tool-room glaud-library-search">
-          <input v-model="query" type="search" class="input" :aria-label="t('glaud.searchRecordings')" :placeholder="t('glaud.searchRecordings')" />
+    <div>
+      <div class="ag-sections">
+        <div class="ag-rooms" :class="{ 'glaud-bench': jobs?.length }" data-stack :style="{ '--ag-rooms': jobs?.length ? 2 : 1 }">
+          <section class="ag-section glaud-library-pane" aria-labelledby="glaud-recordings">
+            <TitleCard :title="t('glaud.recordings')" title-id="glaud-recordings" :level="2" plain>
+              <template #right><RefreshButton size="md" :loading="loading" :disabled="loading" :label="t('glaud.refresh')" @refresh="refresh" /></template>
+            </TitleCard>
+            <div v-if="jobs?.length" class="ag-sections">
+              <div class="ag-tool-room"><input v-model="query" type="search" class="input" :aria-label="t('glaud.searchRecordings')" :placeholder="t('glaud.searchRecordings')" /></div>
+            </div>
+            <div class="glaud-list">
+              <ul v-if="filteredJobs.length" class="glaud-record-list">
+                <li v-for="job in filteredJobs" :key="job.job_id">
+                  <button type="button" class="glaud-record" :aria-pressed="selected === job.job_id" @click="select(job.job_id)">
+                    <strong :title="job.name || undefined">{{ job.name || t('glaud.untitled') }}</strong>
+                    <span class="badge" :class="marks[job.status]">{{ t('glaud.jobStates.' + job.status) }}</span>
+                    <time :datetime="job.created_at">{{ formatDateTimeToMinute(job.created_at, locale) }}</time>
+                  </button>
+                </li>
+              </ul>
+              <EmptyState v-else-if="error && !jobs" role="alert" :title="error">
+                <template #action><button type="button" class="btn btn-secondary" :disabled="loading" @click="refresh">{{ t('glaud.retry') }}</button></template>
+              </EmptyState>
+              <EmptyState v-else-if="jobs" :title="t(jobs.length ? 'glaud.noRecordingMatches' : 'glaud.noRecordings')" />
+              <!-- Records on their way: pale lines where each will stand. -->
+              <div v-else role="status">
+                <span class="sr-only">{{ t('glaud.loading') }}</span>
+                <div v-for="row in 3" :key="row" class="glaud-record-waiting" aria-hidden="true"><span class="ag-waiting" style="--ag-wait: 56%"></span><span class="ag-waiting" style="--ag-wait: 32%"></span></div>
+              </div>
+            </div>
+          </section>
+          <template v-if="jobs?.length">
+            <GlaudTranscript v-if="selected" :key="selected" :id="selected" :preferences="preferences" @denied="emit('denied')" @removed="removed" @close="selected = ''" />
+            <p v-else class="ag-room-state glaud-reader-placeholder">{{ t('glaud.selectRecording') }}</p>
+          </template>
         </div>
-        <div class="glaud-list">
-          <ul v-if="filteredJobs.length" class="glaud-record-list">
-            <li v-for="job in filteredJobs" :key="job.job_id">
-              <button type="button" class="glaud-record" :aria-pressed="selected === job.job_id" @click="select(job.job_id)">
-                <strong :title="job.name || undefined">{{ job.name || t('glaud.untitled') }}</strong>
-                <span class="badge" :class="marks[job.status]">{{ t('glaud.jobStates.' + job.status) }}</span>
-                <time :datetime="job.created_at">{{ formatDateTimeToMinute(job.created_at, locale) }}</time>
-              </button>
-            </li>
-          </ul>
-          <EmptyState v-else-if="error && !jobs" role="alert" :title="error" />
-          <EmptyState v-else-if="jobs" :title="t(jobs.length ? 'glaud.noRecordingMatches' : 'glaud.noRecordings')" />
-          <p v-else class="ag-room-state" role="status">{{ t('glaud.loading') }}</p>
-        </div>
-      </section>
-      <template v-if="jobs?.length">
-        <GlaudTranscript v-if="selected" :key="selected" :id="selected" :preferences="preferences" @denied="emit('denied')" @removed="removed" @close="selected = ''" />
-        <p v-else class="ag-room-state glaud-reader-placeholder">{{ t('glaud.selectRecording') }}</p>
-      </template>
-    </div>
 
-    <dl class="ag-rooms ag-figures glaud-figures" data-pair>
-      <div v-for="item in figures" :key="item.label">
-        <dt>{{ item.label }}</dt>
-        <dd :data-tone="item.tone">
-          <span><i v-if="item.tone === 'warn' || item.tone === 'crit'" class="badge" :class="item.tone === 'crit' ? 'badge-danger' : 'badge-warning'" aria-hidden="true"></i>{{ item.value }}</span>
-          <div v-if="item.percent !== undefined" class="ag-usage-meter" :data-tone="item.tone" role="meter" :aria-label="item.label" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(item.percent)" :aria-valuetext="item.value"><span :style="{ width: item.percent + '%' }"></span></div>
-        </dd>
+        <dl class="ag-rooms ag-figures glaud-figures" data-pair>
+          <div v-for="item in figures" :key="item.label">
+            <dt>{{ item.label }}</dt>
+            <dd :data-tone="item.tone">
+              <span><i v-if="item.tone === 'warn' || item.tone === 'crit'" class="badge" :class="item.tone === 'crit' ? 'badge-danger' : 'badge-warning'" aria-hidden="true"></i>{{ item.value }}</span>
+              <div v-if="item.percent !== undefined" class="ag-usage-meter" :data-tone="item.tone" role="meter" :aria-label="item.label" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(item.percent)" :aria-valuetext="item.value"><span :style="{ width: item.percent + '%' }"></span></div>
+              <div v-else-if="!error" class="ag-waiting" aria-hidden="true"></div>
+            </dd>
+          </div>
+        </dl>
+        <slot />
       </div>
-    </dl>
+    </div>
   </div>
 </template>
 

@@ -54,7 +54,7 @@
           <p v-if="addResult" class="list-line" role="status" data-testid="email-blacklist-add-result">
             {{ t('admin.settings.registration.emailBlacklist.addResult', { added: formatCount(addResult.added), duplicates: formatCount(addResult.duplicates) }) }}
           </p>
-          <p v-if="addResult && addResult.invalid.length > 0" class="list-line break-all" data-tone="warn" data-testid="email-blacklist-invalid">
+          <p v-if="addResult && addResult.invalid.length > 0" class="list-line [overflow-wrap:anywhere]" data-tone="warn" data-testid="email-blacklist-invalid">
             {{ t('admin.settings.registration.emailBlacklist.invalidResult', { count: formatCount(addResult.invalid.length), sample: invalidSample }) }}
           </p>
         </div>
@@ -67,24 +67,13 @@
       </SetSection>
 
       <SetSection bare :title="t('admin.settings.registration.emailBlacklist.listLabel', { count: formatCount(draft.length) })">
-        <template #left>
-          <div class="ag-tool-room list-search">
-            <input
-              v-model="search"
-              type="search"
-              class="input"
-              :aria-label="t('admin.settings.registration.emailBlacklist.searchPlaceholder')"
-              :placeholder="t('admin.settings.registration.emailBlacklist.searchPlaceholder')"
-              data-testid="email-blacklist-search"
-            />
-          </div>
-        </template>
         <template #right>
           <button type="button" class="btn btn-secondary" :disabled="draft.length === 0" data-testid="email-blacklist-clear" @click="clearDraft">
             {{ t('admin.settings.registration.emailBlacklist.clear') }}
           </button>
         </template>
         <div class="ag-sections">
+          <div class="ag-tool-room"><SearchInput v-model="search" :placeholder="t('admin.settings.registration.emailBlacklist.searchPlaceholder')" data-testid="email-blacklist-search" /></div>
           <p v-if="pendingAdded > 0 || pendingRemoved > 0" class="list-line" role="status" data-testid="email-blacklist-pending">
             {{ t('admin.settings.registration.emailBlacklist.pending', { added: formatCount(pendingAdded), removed: formatCount(pendingRemoved) }) }}
           </p>
@@ -92,7 +81,7 @@
           <p v-else-if="filtered.length === 0" class="list-line">{{ t('admin.settings.registration.emailBlacklist.noMatch') }}</p>
           <ul v-else class="list-rows">
             <li v-for="email in visible" :key="email" data-testid="email-blacklist-row">
-              <span :title="email">{{ email }}</span>
+              <span :title="email"><BreakingText :text="email" /></span>
               <span>{{ savedSet.has(email) ? '' : t('admin.settings.registration.emailBlacklist.newTag') }}</span>
               <button
                 type="button"
@@ -146,7 +135,7 @@
       <p class="list-line">{{ t('admin.settings.registration.emailBlacklist.disableMessage', { count: formatCount(matchedUsers.length) }) }}</p>
       <ul class="list-rows" data-testid="email-blacklist-matched-users">
         <li v-for="user in matchedUsers" :key="user.id">
-          <span :title="user.email">{{ user.email }}</span>
+          <span :title="user.email"><BreakingText :text="user.email" /></span>
           <span>{{ user.username }}</span>
           <span>#{{ user.id }}</span>
         </li>
@@ -167,7 +156,9 @@ import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api'
 import type { BlacklistedEmailUser } from '@/api/admin/users'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import BreakingText from '@/components/common/BreakingText.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import SectionState from './SectionState.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -362,26 +353,33 @@ onMounted(load)
 </script>
 
 <style scoped>
-:root body .list-line:not(#ag) { margin: 0; padding: 12px 24px; line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+:root body .list-line:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; }
+/* Balanced lines must not cut a Chinese word. */
+@media (min-width: 768px) { :root:lang(zh) body .list-line:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 :root body .list-line[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .list-line[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
-.list-search { width: 100%; }
-:root body .list-search > .input:not(#ag):not(#ag) { padding: 0 12px; }
 /* Eight rows, then the list scrolls: address left, state on the axis, way out right. */
 .list-rows { max-height: 308px; margin: 0; padding: 0; overflow: auto; list-style: none; }
-.list-rows > li { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(48px, auto); align-items: center; gap: 8px; min-height: var(--ag-control); padding: 4px 16px 4px 24px; }
+.list-rows > li { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(48px, auto); align-items: center; gap: var(--ag-space-03); min-height: var(--ag-control); padding: var(--ag-space-02) var(--ag-space-05) var(--ag-space-02) var(--ag-space-06); }
 :root body .list-rows > li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
 .list-rows > li > :first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* One line shortens; the places where an address may turn wait for the phone. */
+@media (min-width: 768px) { .list-rows :deep(wbr) { display: none; } }
 :root body .list-rows > li > :nth-child(2):not(#ag) { font-size: var(--ag-type-caption); text-align: center; overflow-wrap: anywhere; }
 .list-rows > li > :last-child { justify-self: end; }
 /* A number ends where the mark of a button would: on the same margin as the left edge. */
-.list-rows > li > span:last-child { padding-inline-end: 8px; }
-:root body .list-rows > li > button:not(#ag) { display: grid; place-items: center; width: 32px; height: 32px; }
-/* On a phone the address has the whole line; its state or its user's name stands under it. */
+.list-rows > li > span:last-child { padding-inline-end: var(--ag-space-03); }
+:root body .list-rows > li > button:not(#ag) { display: grid; place-items: center; width: var(--ag-control-sm); height: var(--ag-control-sm); }
+:root body .list-rows > li > button:hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .list-rows > li > button:active:not(#ag) { background: var(--ag-active) !important; }
+:root body .list-rows > li > button:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -1); }
+/* On a phone the address has the whole line and turns rather than cuts; its state or its user's name stands under it. */
 @media (max-width: 767px) {
-  :root body .list-line:not(#ag) { padding-inline: 16px; }
-  .list-rows > li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-inline: 16px 8px; }
-  :root body .list-rows > li > :nth-child(2):not(#ag) { grid-row: 2; line-height: 16px; text-align: left; }
+  .list-rows > li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-inline: var(--ag-space-05) var(--ag-space-02); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
+  .list-rows > li > span:last-child { padding-inline-end: var(--ag-space-04); }
+  :root body .list-rows > li > button:not(#ag) { width: var(--ag-control); height: var(--ag-control); }
+  .list-rows > li > :first-child { white-space: normal; overflow-wrap: anywhere; }
+  :root body .list-rows > li > :nth-child(2):not(#ag) { grid-row: 2; line-height: var(--ag-lead-caption); text-align: left; }
   .list-rows > li > :last-child { grid-area: 1 / 2 / span 2; }
   :root body .list-rows > li > :nth-child(2):empty:not(#ag) { display: none; }
   .list-rows > li:has(> :nth-child(2):empty) > :first-child { grid-row: 1 / span 2; }

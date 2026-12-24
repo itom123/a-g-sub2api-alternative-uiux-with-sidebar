@@ -47,7 +47,8 @@ import RefreshButton from '@/components/common/RefreshButton.vue'
 import Select from '@/components/common/Select.vue'
 import StatusMark from './StatusMark.vue'
 export type MonitorWindow = '7d' | '15d' | '30d'
-export type OverallStatus = 'operational' | 'degraded'
+/** `partial`: nothing is wrong, but not every channel was checked lately. */
+export type OverallStatus = 'operational' | 'degraded' | 'partial'
 
 const props = defineProps<{
   overallStatus: OverallStatus
@@ -80,7 +81,7 @@ const windowOptions = computed<{ value: MonitorWindow; label: string }[]>(() => 
 ])
 
 const overallLabel = computed(() => (props.empty ? t('monitorCommon.notChecked') : t(`channelStatus.overall.${props.overallStatus}`)))
-const overallMark = computed(() => (props.empty ? 'none' : props.overallStatus === 'operational' ? 'ok' : 'warn'))
+const overallMark = computed(() => (props.empty || props.overallStatus === 'partial' ? 'none' : props.overallStatus === 'operational' ? 'ok' : 'warn'))
 
 /** Off, or every so many seconds: one choice instead of a switch and a list. */
 const refreshOptions = computed(() => [

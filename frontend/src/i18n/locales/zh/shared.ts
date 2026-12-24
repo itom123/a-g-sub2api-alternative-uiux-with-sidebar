@@ -23,6 +23,7 @@ import accountInsights from './accountInsights'
 import engagement from './engagement'
 import ipCheck from './ipCheck'
 import chartKey from './chartKey'
+import bulk from './bulk'
 
 export default {
   monitorHealth,
@@ -50,4 +51,5 @@ export default {
   engagement,
   ipCheck,
   chartKey,
+  bulk,
 }

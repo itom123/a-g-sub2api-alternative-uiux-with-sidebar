@@ -12,16 +12,18 @@
       </div>
     </header>
 
-    <div v-if="job?.status === 'done'" class="ag-tool-room">
-      <input v-model="search" type="search" class="input" :aria-label="t('glaud.search')" :placeholder="t('glaud.search')" />
+    <div v-if="job?.status === 'done'" class="ag-sections">
+      <div class="ag-tool-room"><input v-model="search" type="search" class="input" :aria-label="t('glaud.search')" :placeholder="t('glaud.search')" /></div>
     </div>
 
     <div class="glaud-reader-body">
-      <form v-if="job?.status === 'done'" class="ag-tool-room glaud-reader-tools" @submit.prevent="download">
-        <button v-if="speakers.length" type="button" class="btn btn-secondary" :aria-expanded="labelling" aria-controls="glaud-speakers" @click="labelling = !labelling">{{ t('glaud.speakers') }}</button>
-        <Select v-model="format" :options="formatOptions" :searchable="false" :aria-label="t('glaud.format')" />
-        <button class="btn btn-primary" :disabled="busy">{{ t('glaud.download') }}</button>
-      </form>
+      <div v-if="job?.status === 'done'" class="glaud-reader-bar">
+        <form class="ag-tool-room glaud-reader-tools" @submit.prevent="download">
+          <button v-if="speakers.length" type="button" class="btn btn-secondary" :aria-expanded="labelling" aria-controls="glaud-speakers" @click="labelling = !labelling">{{ t('glaud.speakers') }}</button>
+          <Select v-model="format" :options="formatOptions" :searchable="false" :aria-label="t('glaud.format')" />
+          <button class="btn btn-primary" :disabled="busy">{{ t('glaud.download') }}</button>
+        </form>
+      </div>
       <div v-if="confirming" class="ag-sections" @keydown.esc.stop="busy || ask(false)">
         <p class="glaud-note" role="alert">{{ t('glaud.confirmDelete') }}</p>
         <div class="ag-floor">
@@ -32,9 +34,15 @@
       <p v-if="error && job" class="glaud-note" role="alert">{{ error }}</p>
       <p v-if="notice" class="glaud-note" role="status">{{ notice }}</p>
 
-      <div v-if="!job" class="ag-room-state">
-        <p v-if="!error" role="status">{{ t('glaud.loading') }}</p>
-        <div v-else class="ag-ask">
+      <!-- The words on their way: pale lines where the passages will stand. -->
+      <div v-if="!job && !error" role="status">
+        <span class="sr-only">{{ t('glaud.loading') }}</span>
+        <ol class="glaud-passages" aria-hidden="true">
+          <li v-for="row in 4" :key="row"><span class="ag-waiting" style="--ag-wait: 70%"></span><div><span class="ag-waiting" style="--ag-wait: 24%"></span><span class="ag-waiting" style="--ag-wait: 88%"></span></div></li>
+        </ol>
+      </div>
+      <div v-else-if="!job" class="ag-room-state">
+        <div class="ag-ask">
           <p role="alert">{{ error }}</p>
           <button type="button" class="btn btn-secondary" @click="load">{{ t('glaud.retry') }}</button>
         </div>
@@ -67,7 +75,8 @@
       </template>
     </div>
 
-    <p v-if="job?.expires_at" class="glaud-note glaud-expiry">{{ t('glaud.expiry', { date: formatDateTimeToMinute(job.expires_at, locale) }) }}</p>
+    <!-- Only words that are there can be deleted: a recording that failed has none. -->
+    <p v-if="job?.status === 'done' && job.expires_at" class="glaud-note glaud-expiry">{{ t('glaud.expiry', { date: formatDateTimeToMinute(job.expires_at, locale) }) }}</p>
   </section>
 </template>
 

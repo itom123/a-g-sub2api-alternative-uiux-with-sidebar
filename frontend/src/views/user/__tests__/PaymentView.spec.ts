@@ -14,7 +14,7 @@ import { currencyRate } from '@/utils/currency'
 import type { CheckoutInfoResponse, MethodLimit, SubscriptionPlan } from '@/types/payment'
 
 // The page's own rooms (tabs, facts, states, sections) are part of what these checks read; only the big parts stay stubbed.
-const rooms = { ViewTabs: false, PaymentFacts: false, PaymentState: false, EmptyState: false, SetSection: false, TitleCard: false }
+const rooms = { ViewTabs: false, PaymentAlert: false, PaymentFacts: false, PaymentState: false, EmptyState: false, SetSection: false, TitleCard: false, PlanRows: false }
 
 const routeState = vi.hoisted(() => ({
   path: '/purchase',
@@ -399,22 +399,54 @@ describe('PaymentView help text', () => {
   })
 })
 
-describe('PaymentView subscription plan grid', () => {
-  it.each([
-    [3, 3, 3],
-    [4, 4, 2],
-    [6, 3, 3],
-  ])('stands %i plans in full rows: %i abreast on a wide window, %i on a narrow one', async (planCount, columns, narrow) => {
-    const wrapper = await mountSubscriptionPlanList(planCount)
-    const cards = wrapper.findAllComponents(SubscriptionPlanCard)
+it('says that the payment options could not be read, not that top-up is closed, and reads them again', async () => {
+  routeState.path = '/purchase'
+  routeState.query = {}
+  window.localStorage.clear()
+  showError.mockClear()
+  getCheckoutInfo.mockReset().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(checkoutInfoFixture())
+  const wrapper = shallowMount(PaymentView, { global: { stubs: { ...rooms, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toContain('payment.loadFailed')
+  for (const claim of ['payment.notAvailable', 'payment.billingUnavailable', 'payment.rechargeAccount', 'payment.tabTopUp']) expect(wrapper.text()).not.toContain(claim)
+  expect(showError).toHaveBeenCalledTimes(1)
+  expect(getMyPaymentSessions).not.toHaveBeenCalled()
+  // The way out stays, and the way back in is one button.
+  expect(wrapper.find('[data-testid="exit-checkout"]').exists()).toBe(true)
 
-    expect(cards).toHaveLength(planCount)
-    const grid = cards[0].element.parentElement!
-    expect([...grid.classList]).toEqual(expect.arrayContaining(['ag-rooms', 'pay-plans']))
-    expect(grid.style.getPropertyValue('--ag-rooms')).toBe(String(columns))
-    expect(grid.style.getPropertyValue('--pay-narrow')).toBe(String(narrow))
-    // Every card knows its neighbours, so all of them draw the same rows.
-    expect(cards.every(card => (card.props('siblings') as unknown[]).length === planCount)).toBe(true)
+  await wrapper.get('[data-testid="empty-retry"]').trigger('click')
+  await flushPromises()
+  expect(getCheckoutInfo).toHaveBeenCalledTimes(2)
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(wrapper.findComponent(AmountInput).exists()).toBe(true)
+  expect(showError).toHaveBeenCalledTimes(1)
+  wrapper.unmount()
+})
+
+describe('PaymentView subscription plan grid', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it.each([
+    [3, [3], [3]],
+    [4, [4], [2, 2]],
+    [5, [5], [2, 2, 1]],
+    [6, [3, 3], [3, 3]],
+  ])('stands %i plans in full rows: %j on a wide window, %j on a narrow one, one a row on a phone', async (planCount, wide, narrow) => {
+    for (const [width, rows] of [[1440, wide], [1100, narrow], [390, Array(planCount).fill(1)]] as Array<[number, number[]]>) {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: width <= Number(/max-width: (\d+)px/.exec(query)?.[1]), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+      const wrapper = await mountSubscriptionPlanList(planCount)
+      const cards = wrapper.findAllComponents(SubscriptionPlanCard)
+
+      expect(cards).toHaveLength(planCount)
+      const grids = wrapper.findAll('.pay-plans')
+      expect(grids.map(grid => grid.findAllComponents(SubscriptionPlanCard).length)).toEqual(rows)
+      expect(grids.map(grid => (grid.element as HTMLElement).style.getPropertyValue('--ag-rooms'))).toEqual(rows.map(String))
+      // One row joins what stands above it; each of several rows is a frame of its own.
+      expect(grids.every(grid => grid.classes('ag-rooms') && grid.classes('ag-frame') === rows.length > 1)).toBe(true)
+      // Every card knows its neighbours, so all of them draw the same rows.
+      expect(cards.every(card => (card.props('siblings') as unknown[]).length === planCount)).toBe(true)
+      wrapper.unmount()
+    }
   })
 })
 

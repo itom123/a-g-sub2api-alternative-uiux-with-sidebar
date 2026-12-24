@@ -6,6 +6,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
 import RecordToolbar from '@/components/layout/RecordToolbar.vue'
+import ListFrame from '@/components/admin/dashboard/ListFrame.vue'
 import Select from '@/components/common/Select.vue'
 import OpsErrorLogTable from './OpsErrorLogTable.vue'
 import { opsAPI, type OpsErrorLog } from '@/api/admin/ops'
@@ -35,6 +36,7 @@ const ALWAYS_COLUMNS = ['created_at', 'message', 'status', 'actions']
 const OPTIONAL_COLUMNS = ['user', 'api_key', 'account', 'platform', 'model', 'endpoint', 'group', 'type', 'category', 'user_agent', 'client_ip']
 const DEFAULT_COLUMNS = ['user', 'account', 'model', 'category']
 const COLUMNS_KEY = 'ops-error-columns'
+const errorTable = ref<InstanceType<typeof OpsErrorLogTable> | null>(null)
 const columnAnchor = ref<HTMLElement | null>(null)
 const columnsOpen = ref(false)
 function savedColumns(): string[] {
@@ -253,48 +255,57 @@ watch(
 <template>
   <BaseDialog :show="show" :title="modalTitle" width="full" @close="close">
     <div class="ag-sections">
-      <div>
-        <RecordToolbar>
-          <template #search>
+      <RecordToolbar>
+        <template #search>
+          <div class="ops-find">
+            <Icon name="search" size="sm" class="ag-fill-mark" aria-hidden="true" />
             <input v-model="q" type="search" class="input" :aria-label="t('admin.ops.errorDetails.searchPlaceholder')" :placeholder="t('admin.ops.errorDetails.searchPlaceholder')" />
-          </template>
-          <template #tools>
-            <button type="button" class="btn btn-secondary" @click="resetFilters">{{ t('common.reset') }}</button>
-            <div ref="columnAnchor">
-              <button type="button" class="btn btn-secondary" aria-haspopup="menu" :aria-expanded="columnsOpen" data-testid="ops-error-columns" @click="columnsOpen = !columnsOpen">{{ t('keys.columnSettings') }}</button>
-              <FloatingMenu v-model:open="columnsOpen" :anchor="columnAnchor" role="menu" :label="t('keys.columnSettings')">
-                <button v-for="column in OPTIONAL_COLUMNS" :key="column" type="button" role="menuitemcheckbox" :aria-checked="visibleColumns.has(column)" @click="toggleColumn(column)">
-                  <span>{{ columnLabel(column) }}</span>
-                  <Icon v-if="visibleColumns.has(column)" name="check" size="sm" aria-hidden="true" />
-                </button>
-              </FloatingMenu>
-            </div>
-          </template>
-          <template #fields>
-            <PhoneFilterDisclosure :active-count="activeFilters">
-              <Select :aria-label="t('admin.ops.errorLog.status')" :model-value="statusCode" :options="statusCodeSelectOptions" @update:model-value="statusCode = $event as any" />
-              <Select :aria-label="t('admin.ops.errorLog.phase')" :model-value="phase" :options="phaseSelectOptions" @update:model-value="phase = String($event ?? '')" />
-              <Select :aria-label="t('admin.ops.errorDetail.classificationKeys.owner')" :model-value="errorOwner" :options="ownerSelectOptions" @update:model-value="errorOwner = String($event ?? '')" />
-              <Select :aria-label="t('admin.dashboard.viewSwitch')" :model-value="viewMode" :options="viewModeSelectOptions" @update:model-value="viewMode = $event as any" />
-            </PhoneFilterDisclosure>
-          </template>
-        </RecordToolbar>
-      </div>
-      <OpsErrorLogTable
-        flat
-        summary-first
-        :visible-column-keys="visibleColumnKeys"
-        :rows="rows"
-        :total="total"
-        :loading="loading"
-        :failed="failed"
-        :page="page"
-        :page-size="pageSize"
-        @openErrorDetail="emit('openErrorDetail', $event)"
-        @sort="onSort"
-        @update:page="page = $event"
-        @update:pageSize="pageSize = $event"
-      />
+          </div>
+        </template>
+        <template #tools>
+          <button type="button" class="btn btn-secondary" @click="resetFilters">{{ t('common.reset') }}</button>
+          <div ref="columnAnchor">
+            <button type="button" class="btn btn-secondary" aria-haspopup="menu" :aria-expanded="columnsOpen" data-testid="ops-error-columns" @click="columnsOpen = !columnsOpen">{{ t('keys.columnSettings') }}</button>
+            <FloatingMenu v-model:open="columnsOpen" :anchor="columnAnchor" role="menu" :label="t('keys.columnSettings')">
+              <button v-for="column in OPTIONAL_COLUMNS" :key="column" type="button" role="menuitemcheckbox" :aria-checked="visibleColumns.has(column)" @click="toggleColumn(column)">
+                <span>{{ columnLabel(column) }}</span>
+                <Icon v-if="visibleColumns.has(column)" name="check" size="sm" aria-hidden="true" />
+              </button>
+            </FloatingMenu>
+          </div>
+        </template>
+        <template #fields>
+          <PhoneFilterDisclosure :active-count="activeFilters">
+            <Select :aria-label="t('admin.ops.errorLog.status')" :model-value="statusCode" :options="statusCodeSelectOptions" @update:model-value="statusCode = $event as any" />
+            <Select :aria-label="t('admin.ops.errorLog.phase')" :model-value="phase" :options="phaseSelectOptions" @update:model-value="phase = String($event ?? '')" />
+            <Select :aria-label="t('admin.ops.errorDetail.classificationKeys.owner')" :model-value="errorOwner" :options="ownerSelectOptions" @update:model-value="errorOwner = String($event ?? '')" />
+            <Select :aria-label="t('admin.dashboard.viewSwitch')" :model-value="viewMode" :options="viewModeSelectOptions" @update:model-value="viewMode = $event as any" />
+          </PhoneFilterDisclosure>
+        </template>
+      </RecordToolbar>
+      <ListFrame :cards="errorTable?.cards">
+        <OpsErrorLogTable
+          ref="errorTable"
+          flat
+          summary-first
+          :visible-column-keys="visibleColumnKeys"
+          :rows="rows"
+          :total="total"
+          :loading="loading"
+          :failed="failed"
+          @retry="fetchErrorLogs"
+          :page="page"
+          :page-size="pageSize"
+          @openErrorDetail="emit('openErrorDetail', $event)"
+          @sort="onSort"
+          @update:page="page = $event"
+          @update:pageSize="pageSize = $event"
+        />
+      </ListFrame>
     </div>
   </BaseDialog>
 </template>
+
+<style scoped>
+.ops-find { position: relative; }
+</style>

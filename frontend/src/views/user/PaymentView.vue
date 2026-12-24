@@ -1,24 +1,26 @@
 <template>
   <AppLayout>
     <div class="ag-set" :aria-busy="loading">
-      <!-- The head never moves: the way out on the left in every state, what this is in the middle, and on the right whose
-           balance is topped up, or the way back to the plans. -->
+      <!-- The head never moves, and it is quiet: the way out at the frame's left edge in every state, whose balance is
+           topped up or the way back to the plans at its right edge. The ways are links, not buttons: the index beside the
+           page leads there too. What the page is about stands between them, unless the tabs below say it. -->
       <header class="ag-title-card pay-head">
         <div class="ag-title-side">
-          <button type="button" data-testid="exit-checkout" class="btn btn-secondary" @click="goToDashboard">{{ t('payment.exitCheckout') }}</button>
+          <button type="button" data-testid="exit-checkout" class="ag-cell-link pay-way" @click="goToDashboard">{{ t('payment.exitCheckout') }}</button>
         </div>
-        <ViewTabs v-if="!loading && tabs.length > 1 && paymentPhase === 'select' && !selectedPlan && !submitting" v-model="activeTab" id-base="payment" :tabs="tabViews" :label="t('payment.title')" />
-        <h3 v-else-if="headTitle">{{ headTitle }}</h3>
+        <h3 v-if="headTitle && !showsTabs">{{ headTitle }}</h3>
         <span v-else></span>
-        <div class="ag-title-side">
-          <button v-if="!loading && activeTab === 'subscription' && selectedPlan && paymentPhase === 'select'" type="button" class="btn btn-secondary" @click="leaveSubscriptionCheckout">{{ t('purchase.bill.back') }}</button>
-          <p v-else-if="showsAccount" class="pay-account" :title="accountName"><span>{{ t('payment.rechargeAccount') }}</span><strong>{{ accountName }}</strong></p>
+        <div v-if="offersPlans || showsAccount" class="ag-title-side">
+          <button v-if="offersPlans" type="button" class="ag-cell-link pay-way" @click="leaveSubscriptionCheckout">{{ t('purchase.bill.back') }}</button>
+          <p v-else class="pay-account" :title="accountName"><span>{{ t('payment.rechargeAccount') }}</span><strong>{{ accountName }}</strong></p>
         </div>
       </header>
 
       <PageLoading v-if="loading" />
+      <EmptyState v-else-if="checkoutFailed" role="alert" :title="t('payment.loadFailed')" retry @retry="loadCheckout" />
       <template v-else>
-        <p v-if="activeTab === 'subscription' && sessionsError" role="alert" class="pay-alert">{{ sessionsError }} <button type="button" class="pay-retry" @click="retrySavedBills">{{ t('subscriptionProgress.retry') }}</button></p>
+        <PaymentAlert v-if="activeTab === 'subscription' && sessionsError" retry @retry="retrySavedBills">{{ sessionsError }}</PaymentAlert>
+        <ViewTabs v-if="showsTabs" v-model="activeTab" id-base="payment" :tabs="tabViews" :label="t('payment.title')" />
 
         <!-- Paying: one state for both kinds of order -->
         <PaymentStatusPanel
@@ -41,80 +43,85 @@
           @settled="onPaymentSettled"
         />
         <!-- Making the order: the same state, before it has a number -->
-        <template v-else-if="submitting">
+        <div v-else-if="submitting" class="ag-sheet pay-card">
           <PaymentState mark="wait" :title="t('common.processing')" />
           <PaymentFacts :facts="creatingFacts" />
-        </template>
+        </div>
         <!-- Neither top-up nor subscriptions available (balance recharge disabled via API while subscriptions are off) -->
-        <EmptyState v-else-if="tabs.length === 0" :title="t('payment.billingUnavailable')" />
+        <EmptyState v-else-if="tabs.length === 0" :title="t('payment.billingUnavailable')" :description="t('payment.billingUnavailableHint')" />
 
-        <!-- Top-up: the sum, the way to pay, what comes of it, one button -->
         <template v-else-if="activeTab === 'recharge'">
-          <EmptyState v-if="enabledMethods.length === 0" :title="t('payment.notAvailable')" />
+          <EmptyState v-if="enabledMethods.length === 0" v-bind="panel('recharge')" :title="t('payment.notAvailable')" />
+          <!-- Top-up is one flow, so one frame: the sum, the usual sums, the way to pay, what comes of it. One button under it. -->
           <template v-else>
-            <!-- 充值赠送活动文案（后台 Markdown 配置，空则不渲染） -->
-            <div v-if="renderedBonusNotice" class="markdown-body pay-notice" data-testid="recharge-bonus-notice" v-html="renderedBonusNotice"></div>
-            <AmountInput
-              v-model="amount"
-              :amounts="[10, 20, 50, 100, 200, 500, 1000, 2000, 5000]"
-              :min="globalMinAmount"
-              :max="globalMaxAmount"
-              :bonus-tiers="rechargeBonusTiers"
-              :bonus-mode="rechargeBonusMode"
-              :multiplier="balanceRechargeMultiplier"
-              :currency="selectedCurrency"
-              :error="amountError"
-            />
-            <PaymentMethodSelector :methods="methodOptions" :selected="selectedMethod" @select="selectedMethod = $event" />
-            <PaymentFacts v-if="rechargeFacts.length" :facts="rechargeFacts" />
+            <div class="pay-flow" v-bind="panel('recharge')">
+              <div class="ag-sections">
+                <!-- 充值赠送活动文案（后台 Markdown 配置，空则不渲染） -->
+                <div v-if="renderedBonusNotice" class="markdown-body pay-notice" data-testid="recharge-bonus-notice" v-html="renderedBonusNotice"></div>
+                <AmountInput
+                  v-model="amount"
+                  :amounts="[10, 20, 50, 100, 200, 500, 1000, 2000, 5000]"
+                  :min="globalMinAmount"
+                  :max="globalMaxAmount"
+                  :bonus-tiers="rechargeBonusTiers"
+                  :bonus-mode="rechargeBonusMode"
+                  :multiplier="balanceRechargeMultiplier"
+                  :currency="selectedCurrency"
+                  :error="amountError"
+                />
+                <PaymentMethodSelector :methods="methodOptions" :selected="selectedMethod" @select="selectedMethod = $event" />
+                <PaymentFacts v-if="rechargeFacts.length" :facts="rechargeFacts" />
+              </div>
+            </div>
             <div class="ag-floor">
               <button class="btn btn-primary" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">{{ validAmount > 0 ? `${t('payment.createOrder')} ${formatSelectedPaymentAmount(totalAmount)}` : t('payment.createOrder') }}</button>
             </div>
           </template>
         </template>
 
-        <!-- One plan, before it is paid: its price as the page's figure, what is still to be said about it, one button -->
+        <!-- One plan, before it is paid: its price as the page's figure, what is still to be said about it, and one row of
+             buttons, the way forward last -->
         <template v-else-if="selectedPlan">
-          <div class="ag-star" data-testid="subscription-payment-progress">
-            <p class="account-caption">{{ [platformLabel(selectedPlan.group_platform || ''), selectedSession ? t('purchase.installment.total') : ''].filter(Boolean).join(' · ') }}</p>
-            <div class="account-hero-amount">
-              <p class="account-hero-figure" :style="{ '--ag-digits': planPrice.length }">{{ planPrice }}</p>
+          <div class="pay-flow">
+            <div class="ag-sections">
+              <div class="ag-star" data-testid="subscription-payment-progress">
+                <p class="account-caption">{{ [platformLabel(selectedPlan.group_platform || ''), selectedSession ? t('purchase.installment.total') : ''].filter(Boolean).join(' · ') }}</p>
+                <div class="account-hero-amount">
+                  <p class="account-hero-figure" :style="{ '--ag-digits': planPrice.length }">{{ planPrice }}</p>
+                </div>
+                <p class="account-caption"><s v-if="selectedPlan.original_price && !selectedPlan.fixed_price_cny">{{ formatSelectedSubscriptionPaymentAmount(selectedPlan.original_price) }}</s> {{ [`${subscriptionCurrency} / ${planValiditySuffix}`, ...limitsLine(selectedPlan)].join(' · ') }}</p>
+                <p v-if="selectedPlan.description" class="account-caption pay-words">{{ subscriptionWeeklyCopy(selectedPlan.description) }}</p>
+                <p class="pay-sentence" role="status">{{ billSentence }}</p>
+              </div>
+              <PaymentFacts v-if="planFacts.length" :facts="planFacts" />
+              <ol v-if="selectedSession?.orders?.length" class="pay-rows">
+                <li v-for="order in selectedSession.orders" :key="order.id" class="pay-row">
+                  <span>#{{ order.installment_number || order.id }}</span>
+                  <OrderNumber :value="order.out_trade_no || '—'" />
+                  <span>{{ formatDateTime(order.paid_at || order.created_at || order.expires_at) }}</span>
+                  <OrderStatusBadge :status="order.status" />
+                  <span>{{ formatSubscriptionAmount(order.pay_amount) }}</span>
+                </li>
+              </ol>
+              <PaymentMethodSelector v-if="enabledMethods.length > 1 && canPay" :methods="subMethodOptions" :selected="selectedMethod" @select="selectedMethod = $event" />
             </div>
-            <p class="account-caption"><s v-if="selectedPlan.original_price && !selectedPlan.fixed_price_cny">{{ formatSelectedSubscriptionPaymentAmount(selectedPlan.original_price) }}</s> {{ [`${subscriptionCurrency} / ${planValiditySuffix}`, ...limitsLine(selectedPlan)].join(' · ') }}</p>
-            <p v-if="selectedPlan.description" class="account-caption">{{ subscriptionWeeklyCopy(selectedPlan.description) }}</p>
-            <p class="pay-sentence" role="status">{{ billSentence }}</p>
           </div>
-          <PaymentFacts v-if="planFacts.length" :facts="planFacts" />
-          <ol v-if="selectedSession?.orders?.length" class="pay-rows">
-            <li v-for="order in selectedSession.orders" :key="order.id" class="pay-row">
-              <span>#{{ order.installment_number || order.id }}</span>
-              <OrderNumber :value="order.out_trade_no || '—'" />
-              <span>{{ formatDateTime(order.paid_at || order.created_at || order.expires_at) }}</span>
-              <OrderStatusBadge :status="order.status" />
-              <span>{{ formatSubscriptionAmount(order.pay_amount) }}</span>
-            </li>
-          </ol>
-          <p v-if="quoteError" role="alert" class="pay-alert">{{ quoteError }} <button type="button" class="pay-retry" @click="refreshCheckoutQuote">{{ t('subscriptionProgress.retry') }}</button></p>
-          <p v-if="selectedSession?.overpaid_amount" role="alert">{{ t('purchase.bill.excess', {amount: formatSubscriptionAmount(selectedSession.overpaid_amount)}) }}</p>
-          <PaymentMethodSelector v-if="enabledMethods.length > 1 && canPay" :methods="subMethodOptions" :selected="selectedMethod" @select="selectedMethod = $event" />
-          <div v-if="canReopen" class="ag-floor">
-            <button class="btn btn-primary" @click="reopenPendingPayment">{{ t('purchase.bill.reopen') }}</button>
-          </div>
-          <div v-if="canPay" class="ag-floor">
-            <button class="btn btn-primary" :disabled="!canSubmitSubscription || submitting" @click="confirmSubscribe">{{ t('purchase.bill.pay', {amount: formatSubscriptionAmount(subscriptionPaymentDue)}) }}</button>
-          </div>
-          <div v-if="selectedSession && (sessionHasPendingOrder || canCancelBill)" class="ag-floor">
-            <button v-if="canCancelBill" type="button" data-testid="cancel-subscription-bill" class="btn btn-secondary" :disabled="cancellingBill" @click="cancelPendingSubscription">{{ cancellingBill ? t('common.processing') : t('payment.qr.cancelOrder') }}</button>
-            <button v-if="sessionHasPendingOrder" class="btn btn-secondary" :disabled="quoteLoading" @click="checkBillPayment">{{ t('purchase.bill.checkStatus') }}</button>
+          <PaymentAlert v-if="quoteError" retry @retry="refreshCheckoutQuote">{{ quoteError }}</PaymentAlert>
+          <PaymentAlert v-if="selectedSession?.overpaid_amount" tone="warn">{{ t('purchase.bill.excess', {amount: formatSubscriptionAmount(selectedSession.overpaid_amount)}) }}</PaymentAlert>
+          <div v-if="canReopen || canPay || (selectedSession && (sessionHasPendingOrder || canCancelBill))" class="ag-floor">
+            <button v-if="selectedSession && canCancelBill" type="button" data-testid="cancel-subscription-bill" class="btn btn-secondary" :disabled="cancellingBill" @click="cancelPendingSubscription">{{ cancellingBill ? t('common.processing') : t('payment.qr.cancelOrder') }}</button>
+            <button v-if="selectedSession && sessionHasPendingOrder" class="btn btn-secondary" :disabled="quoteLoading" @click="checkBillPayment">{{ t('purchase.bill.checkStatus') }}</button>
+            <button v-if="canReopen" class="btn btn-primary" @click="reopenPendingPayment">{{ t('purchase.bill.reopen') }}</button>
+            <button v-if="canPay" class="btn btn-primary" :disabled="!canSubmitSubscription || submitting" @click="confirmSubscribe">{{ t('purchase.bill.pay', {amount: formatSubscriptionAmount(subscriptionPaymentDue)}) }}</button>
           </div>
         </template>
 
         <!-- The plans, side by side, row by row -->
         <template v-else>
-          <EmptyState v-if="checkout.plans.length === 0" :title="t('payment.noPlans')" />
-          <div v-else class="ag-rooms pay-plans" :style="{ '--ag-rooms': planColumns, '--pay-narrow': Math.min(planColumns, 3) === planColumns ? planColumns : 2 }">
-            <SubscriptionPlanCard v-for="plan in checkout.plans" :key="plan.id" :plan="plan" :siblings="checkout.plans" :active-subscriptions="activeSubscriptions" @select="selectPlan" />
-          </div>
+          <EmptyState v-if="checkout.plans.length === 0" v-bind="panel('subscription')" :title="t('payment.noPlans')" />
+          <PlanRows v-else v-slot="{ item, row }" v-bind="panel('subscription')" :items="checkout.plans" :columns="planColumns" :narrow="planColumns > 3 ? 2 : planColumns">
+            <SubscriptionPlanCard :plan="item" :siblings="checkout.plans" :row="row" :active-subscriptions="activeSubscriptions" @select="selectPlan" />
+          </PlanRows>
           <SetSection v-if="activeSubscriptions.length > 0" :title="t('payment.activeSubscription')" bare>
             <ul class="ag-rooms" data-stack :style="{ '--ag-rooms': roomColumns(activeSubscriptions.length, 3) }">
               <li v-for="(sub, index) in activeSubscriptions" :key="sub.id" class="ag-room pay-active" :style="lastRoom(index, activeSubscriptions.length, roomColumns(activeSubscriptions.length, 3))">
@@ -125,26 +132,31 @@
           </SetSection>
         </template>
 
-        <SetSection v-if="activeTab === 'subscription' && otherBills.length" :title="t('purchase.bill.history')" bare data-testid="subscription-bill-history">
-          <ol class="pay-rows">
-            <li v-for="bill in otherBills" :key="bill.id">
-              <button type="button" class="pay-row" @click="openBill(bill)">
-                <span>{{ bill.plan_name || checkout.plans.find(plan => plan.id === bill.plan_id)?.name }}</span>
-                <span>#{{ bill.id }}</span>
-                <span>{{ formatDateTime(bill.created_at) }}</span>
-                <OrderStatusBadge v-if="BILL_STATES[bill.status]" :status="BILL_STATES[bill.status]!" />
-                <span v-else>{{ t('purchase.bill.open') }}</span>
-                <!-- Paid of the whole; paid in full it is one sum -->
-                <span v-if="bill.paid_amount === bill.target_amount">{{ formatPaymentAmount(bill.target_amount, bill.currency, localeCode) }}</span>
-                <span v-else :title="`${t('purchase.installment.paid')} / ${t('purchase.installment.total')}`">{{ formatPaymentAmount(bill.paid_amount, bill.currency, localeCode) }} / {{ formatPaymentAmount(bill.target_amount, bill.currency, localeCode) }}</span>
-              </button>
-            </li>
-          </ol>
-        </SetSection>
-        <p v-if="activeTab === 'subscription' && paymentSessions.length" class="pay-foot">{{ t('purchase.bill.saved') }}</p>
-        <div v-if="activeTab === 'subscription' && paymentSessions.length && historyPage * 20 < historyTotal" class="ag-floor">
-          <button class="btn btn-secondary" :disabled="historyLoading" @click="loadHistory(true)">{{ t('purchase.bill.older') }}</button>
+        <!-- The other bills, what keeps them, and the older ones: one part. With no other bill the note stands under the
+             buttons of the open one, as one more line of the page. -->
+        <div v-if="activeTab === 'subscription' && otherBills.length" class="ag-part">
+          <SetSection :title="t('purchase.bill.history')" bare data-testid="subscription-bill-history">
+            <ol class="pay-rows">
+              <li v-for="bill in otherBills" :key="bill.id">
+                <button type="button" class="pay-row" @click="openBill(bill)">
+                  <span>{{ bill.plan_name || checkout.plans.find(plan => plan.id === bill.plan_id)?.name }}</span>
+                  <span>#{{ bill.id }}</span>
+                  <span>{{ formatDateTime(bill.created_at) }}</span>
+                  <OrderStatusBadge v-if="BILL_STATES[bill.status]" :status="BILL_STATES[bill.status]!" />
+                  <span v-else>{{ t('purchase.bill.open') }}</span>
+                  <!-- Paid of the whole; paid in full it is one sum -->
+                  <span v-if="bill.paid_amount === bill.target_amount">{{ formatPaymentAmount(bill.target_amount, bill.currency, localeCode) }}</span>
+                  <span v-else :title="`${t('purchase.installment.paid')} / ${t('purchase.installment.total')}`">{{ formatPaymentAmount(bill.paid_amount, bill.currency, localeCode) }} / {{ formatPaymentAmount(bill.target_amount, bill.currency, localeCode) }}</span>
+                </button>
+              </li>
+            </ol>
+          </SetSection>
+          <p class="pay-words pay-foot ag-frameless">{{ t('purchase.bill.saved') }}</p>
+          <div v-if="historyPage * 20 < historyTotal" class="ag-floor">
+            <button class="btn btn-secondary" :disabled="historyLoading" @click="loadHistory(true)">{{ t('purchase.bill.older') }}</button>
+          </div>
         </div>
+        <p v-else-if="activeTab === 'subscription' && paymentSessions.length" class="pay-words pay-foot ag-frameless">{{ t('purchase.bill.saved') }}</p>
 
         <!-- Help from the operator: the picture and its words are twins; one alone stands on the axis -->
         <div v-if="(checkout.help_text || checkout.help_image_url) && paymentPhase === 'select' && !selectedPlan && !submitting" class="ag-rooms" data-stack :style="{ '--ag-rooms': checkout.help_text && checkout.help_image_url ? 2 : 1 }">
@@ -156,7 +168,7 @@
     <!-- Several plans of one group: which one to renew with -->
     <BaseDialog :show="showRenewalModal" :title="t('payment.selectPlan')" :width="renewalPlans.length > 1 ? 'wide' : 'normal'" close-on-click-outside @close="closeRenewalModal">
       <div class="ag-sections">
-        <div class="ag-rooms pay-plans" :style="{ '--ag-rooms': renewalColumns, '--pay-narrow': renewalColumns }">
+        <div class="ag-rooms pay-plans" data-stack :style="{ '--ag-rooms': renewalColumns }">
           <SubscriptionPlanCard v-for="plan in renewalPlans" :key="plan.id" :plan="plan" :siblings="renewalPlans" :active-subscriptions="activeSubscriptions" @select="selectPlanFromModal" />
         </div>
       </div>
@@ -199,6 +211,7 @@ import { formatBalanceRechargeMultiplier, formatRechargeBonusNumber, normalizeRe
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AmountInput from '@/components/payment/AmountInput.vue'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
+import PaymentAlert from '@/components/payment/PaymentAlert.vue'
 import PaymentState from '@/components/payment/PaymentState.vue'
 import PaymentFacts, { type PaymentFact } from '@/components/payment/PaymentFacts.vue'
 import OrderNumber from '@/components/payment/OrderNumber.vue'
@@ -221,6 +234,7 @@ import {
   writePaymentRecoverySnapshot,
 } from '@/components/payment/paymentFlow'
 import { platformLabel } from '@/utils/platformColors'
+import PlanRows from '@/components/payment/PlanRows.vue'
 import SubscriptionPlanCard from '@/components/payment/SubscriptionPlanCard.vue'
 import PaymentStatusPanel from '@/components/payment/PaymentStatusPanel.vue'
 import { DEFAULT_PAYMENT_CURRENCY, formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
@@ -265,6 +279,9 @@ function activeFacts(sub: UserSubscription): string {
 }
 
 const loading = ref(true)
+/** The plans, the limits and the ways to pay could not be read: the page says so and reads them again. */
+const checkoutFailed = ref(false)
+const ready = computed(() => !loading.value && !checkoutFailed.value)
 const submitting = ref(false)
 const errorMessage = ref('')
 const errorHintMessage = ref('')
@@ -607,10 +624,17 @@ const tabs = computed(() => {
 
 const tabViews = computed(() => tabs.value.map(({ key, label }) => ({ value: key, label })))
 const accountName = computed(() => user.value?.username || user.value?.email || '')
-const showsAccount = computed(() => !loading.value && activeTab.value === 'recharge' && tabs.value.length > 0 && paymentPhase.value === 'select' && !submitting.value)
+const showsAccount = computed(() => ready.value && activeTab.value === 'recharge' && tabs.value.length > 0 && paymentPhase.value === 'select' && !submitting.value)
+/** A chosen plan has a way back to the list it came from. */
+const offersPlans = computed(() => ready.value && activeTab.value === 'subscription' && !!selectedPlan.value && paymentPhase.value === 'select')
+const showsTabs = computed(() => ready.value && tabs.value.length > 1 && paymentPhase.value === 'select' && !selectedPlan.value && !submitting.value)
+/** What a tab shows is its panel, when there are tabs. */
+const panel = (key: 'recharge' | 'subscription') => showsTabs.value
+  ? { id: `payment-panel-${key}`, role: 'tabpanel', 'aria-labelledby': `payment-tab-${key}` }
+  : {}
 /** What the page is about when there is nothing to switch between; the header already names the page itself. */
 const headTitle = computed(() => {
-  if (loading.value || tabs.value.length === 0) return ''
+  if (!ready.value || tabs.value.length === 0) return ''
   if (activeTab.value === 'recharge') return t('payment.tabTopUp')
   if (selectedPlan.value) return selectedSession.value?.plan_name || selectedPlan.value.name
   // Nothing to choose from: the page says so itself.
@@ -1368,10 +1392,15 @@ async function resumeWechatPaymentFromQuery() {
   }
 }
 
-onMounted(async () => {
+async function loadCheckout() {
   const revision = checkoutRevision
+  loading.value = true
+  checkoutFailed.value = false
   try {
-    const res = await paymentAPI.getCheckoutInfo()
+    const res = await paymentAPI.getCheckoutInfo().catch((error: unknown) => {
+      checkoutFailed.value = true
+      throw error
+    })
     if (disposed || revision !== checkoutRevision) return
     checkout.value = res.data
     try {
@@ -1448,54 +1477,72 @@ onMounted(async () => {
   if (subscriptionEnabled.value) {
     subscriptionStore.fetchActiveSubscriptions().catch(() => {})
   }
-})
+}
+onMounted(loadCheckout)
 </script>
 
 <style scoped>
-/* The tabs stand in the head's middle half, a quarter each. */
+/* The two ends of the head are as wide as they may be, so a long name is read whole and the title keeps the axis. On a
+   phone they share a line, and the title stands under them, over what it names. */
+.pay-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: var(--ag-gap-group); }
+:root body .pay-way:not(#ag) { min-height: var(--ag-control); font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); text-align: start; }
 @media (max-width: 767px) {
-  .pay-head > .ag-view-tabs { grid-row: 1; grid-column: 1 / -1; }
+  .pay-head { grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
   .pay-head > span { display: none; }
+  .pay-head > h3 { grid-row: 2; min-height: 0; margin-top: var(--ag-space-03); }
 }
-/* Whose balance: two lines on the quarter's centre, like the readouts in the header. */
-.pay-account { display: grid; align-content: center; justify-items: center; width: 100%; min-width: 0; margin: 0; padding: 0 8px; text-align: center; }
-:root body .pay-account > span:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-:root body .pay-account > strong:not(#ag) { max-width: 100%; overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
-:root body .pay-alert:not(#ag) { color: var(--ag-crit-ink) !important; }
-.pay-retry { margin-inline-start: 8px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
-.pay-notice { padding: 12px calc(var(--ag-u) * 1.5); text-align: center; }
+/* Whose balance: its name after its caption, on the line of the way out. */
+.pay-account { display: flex; align-items: baseline; gap: var(--ag-gap-icon); min-width: 0; margin: 0; }
+:root body .pay-account > span:not(#ag) { flex: none; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .pay-account > strong:not(#ag) { min-width: 0; overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-overflow: ellipsis; white-space: nowrap; }
+/* No pointer reads the rest on a phone: a name that does not fit beside its label stands under it, whole. */
+@media (max-width: 767px) {
+  .pay-account { flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--ag-gap-icon); text-align: end; }
+  :root body .pay-account > strong:not(#ag) { white-space: normal; overflow-wrap: anywhere; }
+}
+.pay-notice { padding: var(--ag-space-04) var(--ag-space-06); text-align: center; text-wrap: balance; }
 .pay-notice :deep(:is(ul, ol)) { list-style: none; margin: 0; padding: 0; }
 .pay-notice :deep(p) { margin: 0; }
-/* Chinese breaks after a mark, not inside a word. */
-:root body .pay-sentence:not(#ag) { max-width: min(60ch, calc(100% - 4 * var(--ag-u))); margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+:root body .pay-sentence:not(#ag) { max-width: min(60ch, calc(100% - 4 * var(--ag-space-05))); margin: 0; font-size: var(--ag-type-reading); font-weight: 600; line-height: var(--ag-lead-reading); text-wrap: balance; overflow-wrap: anywhere; }
+/* Chinese breaks after a mark, not inside a word; on a phone the browser's own rules hold. */
+@media (min-width: 768px) { :root body .pay-sentence:not(#ag) { word-break: keep-all; } }
 /* Nothing to say: it stays ready to be read out, and takes no line. */
 .pay-sentence:empty { position: absolute; }
 
-/* Plans: a column each on a wide window, never narrower than a price; one under the other on a phone. */
 .pay-plans { align-items: stretch; }
-@media (max-width: 1279px) { .pay-plans { grid-template-columns: repeat(var(--pay-narrow), minmax(0, 1fr)); } }
-@media (max-width: 767px) { .pay-plans { grid-template-columns: minmax(0, 1fr); } }
-:root body .pay-active:not(#ag) { gap: 4px; }
+:root body .pay-active:not(#ag) { gap: var(--ag-space-02); }
 :root body .pay-active > strong:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
-:root body .pay-active > span:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .pay-active > span:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 
-/* Bills and payments: rows that mirror. The first word flush left, the sum flush right, the rest centred. */
+/* Bills and payments: records of one line. The first word flush left, the sum flush right, the rest centred. */
 .pay-rows { margin: 0; padding: 0; list-style: none; }
-.pay-rows > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .pay-row:not(#ag) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(calc(var(--ag-u) * 10), 1fr); align-items: center; gap: 0 8px; width: 100%; min-height: calc(var(--ag-u) * 4); padding: 8px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.pay-rows > li + li { border-top: 1px solid var(--ag-wall) !important; }
+/* Under a title the list begins with a line, like every list. */
+.ag-form-bare > .pay-rows { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+:root body .pay-row:not(#ag) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(var(--ag-space-13), 1fr); align-items: center; gap: 0 var(--ag-space-03); width: 100%; min-height: var(--ag-row-list); padding: var(--ag-space-03) var(--ag-space-06); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; font-variant-numeric: tabular-nums; }
 .pay-row > * { min-width: 0; overflow-wrap: anywhere; }
-:root body .pay-row > :first-child:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; text-align: left; }
-:root body .pay-row > :last-child:not(#ag) { font-weight: 700; text-align: right; }
-:root body button.pay-row:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body .pay-row > :first-child:not(#ag) { font-weight: 600; text-align: left; }
+:root body .pay-row > :last-child:not(#ag) { font-weight: 600; text-align: right; }
+/* A state speaks the row's size, as in a table. */
+:root body .pay-row > .badge:not(#ag):not(#ag) { font-size: inherit; line-height: inherit; }
+:root body button.pay-row:hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body button.pay-row:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -4px; }
 @media (max-width: 767px) {
-  :root body .pay-row:not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; padding: 12px var(--ag-u); text-align: left; }
-  /* The name and the sum, the number, then the date and the state. */
+  :root body .pay-row:not(#ag) { grid-template-columns: minmax(0, 1fr) auto; gap: var(--ag-space-02) var(--ag-space-03); padding: var(--ag-space-04) var(--ag-space-05); text-align: left; }
+  /* The name and the sum, the number and the state, then the date on a line of its own. */
   .pay-row > :last-child { grid-row: 1; grid-column: 2; }
-  .pay-row > :nth-child(2) { grid-column: 1 / -1; }
-  :root body .pay-row > :nth-child(4):not(#ag) { justify-self: end; text-align: right; }
+  .pay-row > :nth-child(2) { grid-row: 2; grid-column: 1; }
+  :root body .pay-row > :nth-child(4):not(#ag) { grid-row: 2; grid-column: 2; justify-self: end; text-align: right; }
+  .pay-row > :nth-child(3) { grid-row: 3; grid-column: 1 / -1; }
 }
-:root body .pay-foot:not(#ag) { padding: 14px var(--ag-u); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .pay-foot:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+/* A caption is a word beside a figure: on a phone a sentence has the reading size. */
+@media (max-width: 767px) { :root body .pay-words:not(#ag):not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
 .pay-help-image { height: 160px; max-width: 100%; object-fit: contain; cursor: zoom-in; }
 .pay-help-words { width: fit-content; max-width: min(100%, 72ch); overflow-x: auto; text-align: left; }
+/* The operator's words stand beside the payment: their headings are a section's, never louder than the page's own. */
+:root body .pay-help-words:not(#ag) :deep(:is(h1, h2, h3, h4)) { margin: var(--ag-space-05) 0 var(--ag-space-03); font-size: var(--ag-type-subtitle); line-height: var(--ag-lead-subtitle); }
+.pay-help-words :deep(> :first-child) { margin-top: 0 !important; }
+.pay-help-words :deep(> :last-child) { margin-bottom: 0 !important; }
 .pay-help-large { max-width: 90vw; max-height: 85vh; object-fit: contain; cursor: zoom-out; }
 </style>

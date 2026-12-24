@@ -52,7 +52,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'verify', token: string): void
-  (e: 'expire'): void
+  /** The proof is gone. `renewed`: the widget drew itself again (another theme), so nobody has to be told. */
+  (e: 'expire', renewed?: boolean): void
   (e: 'error'): void
 }>()
 
@@ -174,7 +175,7 @@ watch(
   [() => props.siteKey, effectiveTheme],
   ([newKey]) => {
     if (newKey && scriptLoaded.value) {
-      emit('expire')
+      emit('expire', true)
       renderWidget()
     }
   }
@@ -182,8 +183,10 @@ watch(
 </script>
 
 <style scoped>
-/* The vendor's box stands on the axis at its own size (300 x 65), in a band of its own. */
-.turnstile-wrapper { width: 100%; max-width: 332px; margin-inline: auto; padding: 16px; }
+/* The vendor's box is 65px high and as wide as it is given room, from 300px: it stands in a band of its own, on the lines of
+   the fields over it (AuthLayout.vue: 320px on the axis, a phone's whole room). */
+.turnstile-wrapper { width: 100%; max-width: calc(320px + 2 * var(--ag-space-05)); margin-inline: auto; padding: var(--ag-space-05); }
+@media (max-width: 479px) { .turnstile-wrapper { max-width: none; } }
 @media (max-width: 359px) { .turnstile-wrapper { padding-inline: 0; } }
 .turnstile-container { width: 100%; min-height: 65px; }
 .turnstile-container :deep(iframe) { width: 100% !important; }

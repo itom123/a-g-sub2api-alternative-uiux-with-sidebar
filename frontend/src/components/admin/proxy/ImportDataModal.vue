@@ -44,8 +44,8 @@
           <SetSection v-if="errorItems.length" bare :title="t('admin.proxies.dataImportErrors')">
             <ul class="proxy-import-errors">
               <li v-for="(item, idx) in errorItems" :key="idx">
-                <span class="truncate" :title="item.name || item.proxy_key || item.kind">{{ item.name || item.proxy_key || item.kind }}</span>
-                <span class="badge badge-danger" :title="item.message"><span class="truncate">{{ item.message }}</span></span>
+                <span><template v-for="(part, index) in breakAfter(item.name || item.proxy_key || item.kind, '|@./_-:')" :key="index">{{ part }}<wbr /></template></span>
+                <span class="badge badge-danger">{{ item.message }}</span>
               </li>
             </ul>
           </SetSection>
@@ -73,6 +73,7 @@ import Icon from '@/components/icons/Icon.vue'
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import type { AdminDataImportResult } from '@/types'
+import { breakAfter } from '@/utils/breakText'
 
 interface Props {
   show: boolean
@@ -202,14 +203,17 @@ const handleImport = async () => {
 </script>
 
 <style scoped>
-.proxy-import-file { display: grid; align-content: center; justify-items: center; gap: 8px; width: 100%; min-height: 144px; padding: calc(var(--ag-u) * 1.5); text-align: center; overflow-wrap: anywhere; }
+.proxy-import-file { display: grid; align-content: center; justify-items: center; gap: var(--ag-space-03); width: 100%; min-height: 144px; padding: var(--ag-pad-room); text-align: center; overflow-wrap: anywhere; }
 .proxy-import-file > strong { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
-.proxy-import-file:is(:hover, :focus-visible, [data-over]) { outline: 1px solid var(--ag-ink); outline-offset: -8px; }
-.proxy-import-file[data-over] { outline-width: 2px; }
-.proxy-import-note { margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
-/* What failed and, under it, why: rows of a list, all one height. */
-.proxy-import-errors { max-height: 260px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.proxy-import-errors > li { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: start; min-height: 64px; padding: 8px calc(var(--ag-u) * 1.5); }
-.proxy-import-errors > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
+/* A room that opens the files: its surface answers the pointer and the file held over it, its ring lies inside. */
+.proxy-import-file:is(:hover, [data-over]) { background: var(--ag-hover); }
+:root body .proxy-import-file:is(:focus-visible, [data-over]):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: -4px; }
+.proxy-import-note { margin: 0; padding: var(--ag-space-05) var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+/* What failed and, under it, why: rows of a list, read in full. */
+.proxy-import-errors { max-height: 260px; margin: 0; padding: 0; overflow-y: auto; border-top: 1px solid var(--ag-wall) !important; list-style: none; }
+.proxy-import-errors > li { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: start; min-height: var(--ag-row-list-tall); padding: var(--ag-space-03) var(--ag-pad-room); overflow-wrap: anywhere; }
+.proxy-import-errors > li + li { border-top: 1px solid var(--ag-wall) !important; }
 .proxy-import-errors > li > * { max-width: 100%; }
+:root body .proxy-import-errors .badge:not(#ag):not(#ag) { justify-content: flex-start; white-space: normal; }
+@media (max-width: 639px) { .proxy-import-errors { max-height: none; } }
 </style>

@@ -3,12 +3,12 @@
        queue state behind one fold. -->
   <SetSection bare :level="2" :title="t('admin.promptAudit.runtime.title')">
     <template #left>
-      <time v-if="runtime?.last_processed_at" class="ag-title-word" :datetime="runtime.last_processed_at" :title="`${t('admin.promptAudit.runtime.latest')} ${formatDate(runtime.last_processed_at)}`">{{ t('admin.promptAudit.runtime.latestAgo', { time: formatRelativeTime(runtime.last_processed_at) }) }}</time>
+      <time v-if="runtime?.last_processed_at" class="ag-title-word" :datetime="runtime.last_processed_at" :title="`${t('admin.promptAudit.runtime.latest')} ${formatDateTime(runtime.last_processed_at)}`">{{ t('admin.promptAudit.runtime.latestAgo', { time: formatRelativeTime(runtime.last_processed_at) }) }}</time>
       <span v-else-if="runtime" class="ag-title-word">{{ t('admin.promptAudit.runtime.latestNever') }}</span>
     </template>
     <template #right><RefreshButton :loading="loading" :label="t('admin.promptAudit.actions.refresh')" @refresh="$emit('refresh')" /></template>
 
-    <p v-if="error" role="alert" class="ag-room-state">{{ error }}</p>
+    <EmptyState v-if="error" role="alert" :title="error" retry @retry="$emit('refresh')" />
     <PageLoading v-else-if="loading && !runtime" />
     <div v-else-if="runtime" class="ag-sections" :aria-busy="loading">
       <p v-if="runtime.last_error_code || runtime.last_error_message" class="runtime-fault runtime-line" role="alert">
@@ -56,11 +56,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import EmptyState from '@/components/common/EmptyState.vue'
 import PageLoading from '@/components/common/PageLoading.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { formatRelativeTime } from '@/utils/format'
+import { formatDateTime, formatRelativeTime } from '@/utils/format'
 import type { PromptAuditRuntime } from '../types'
 
 const props = defineProps<{ runtime: PromptAuditRuntime | null; loading: boolean; error: string }>()
@@ -139,9 +140,6 @@ const deliveryItems = computed(() => {
   ]
 })
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value))
-}
 
 function statusTone(status: string): Tone {
   if (status === 'running' || status === 'disabled') return undefined
@@ -153,22 +151,23 @@ function statusTone(status: string): Tone {
 :root body .runtime-fault:not(#ag), :root body :is(.runtime-figures, .runtime-nodes) [data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 :root body .runtime-figures [data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 .runtime-figures [data-tone]::before { content: '▲ '; }
-:root body .runtime-line:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; overflow-wrap: anywhere; }
-.runtime-nodes { margin: 0; padding: 8px calc(var(--ag-u) * 1.5); list-style: none; }
-:root body .runtime-nodes > li:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto 80px; align-items: center; column-gap: var(--ag-u); min-height: var(--ag-control); padding-block: 8px; font-variant-numeric: tabular-nums; }
+:root body .runtime-line:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; overflow-wrap: anywhere; }
+.runtime-nodes { margin: 0; padding: var(--ag-space-03) var(--ag-pad-room); list-style: none; }
+:root body .runtime-nodes > li:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto 80px; align-items: center; column-gap: var(--ag-space-05); min-height: var(--ag-control); padding-block: var(--ag-space-03); font-variant-numeric: tabular-nums; }
 :root body .runtime-nodes > li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
 .runtime-nodes > li > :first-child { overflow-wrap: anywhere; }
 .runtime-nodes > li > :last-child { text-align: right; }
 .runtime-nodes strong[data-tone]::before { content: '▲ '; }
-.runtime-more > .ag-sections { border-top: 1px solid var(--ag-rule); }
+.runtime-more > .ag-sections { border-top: 1px solid var(--ag-wall) !important; }
 @media (max-width: 767px) {
   :root body .runtime-figures[data-words] dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); }
-  .runtime-nodes { padding-inline: var(--ag-u); }
   /* Two services take two lines; no dot is left hanging at the end of the first. */
   .runtime-part { display: block; }
   .runtime-joint { display: none; }
 }
-:root body .runtime-more > summary:not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); padding: 0 var(--ag-u); background: var(--ag-paper); font-size: var(--ag-type-body); font-weight: 500; list-style: none; cursor: pointer; }
+:root body .runtime-more > summary:not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); min-height: var(--ag-band); padding: 0 var(--ag-space-05); background: var(--ag-paper); font-size: var(--ag-type-body); font-weight: 400; list-style: none; cursor: pointer; }
 :root body .runtime-more > summary:not(#ag):not(#ag)::before { content: none; }
+:root body .runtime-more > summary:hover:not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body .runtime-more > summary:focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -2); }
 .runtime-more[open] > summary > svg { transform: rotate(180deg); }
 </style>

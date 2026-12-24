@@ -45,10 +45,10 @@ const formatTokens = (value: number): string => {
 
 <style scoped>
 /* The name is one step in from the row it belongs to; the figures keep to their headings. */
-:root body tr.ag-breakdown-row > .ag-breakdown-name:not(#ag):not(#ag):not(#ag) { padding-inline-start: 40px; }
+:root body tr.ag-breakdown-row > .ag-breakdown-name:not(#ag):not(#ag):not(#ag) { padding-inline-start: var(--ag-space-08); }
 .ag-breakdown-name > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container share-list (max-width: 55.99rem) {
-  :root body tr.ag-breakdown-row > :is(.ag-breakdown-name, .ag-breakdown-state):not(#ag):not(#ag):not(#ag) { grid-column: 1 / -1; padding-inline: 16px 0; }
+  :root body tr.ag-breakdown-row > :is(.ag-breakdown-name, .ag-breakdown-state):not(#ag):not(#ag):not(#ag) { grid-column: 1 / -1; padding-inline: var(--ag-space-05) 0; }
   :root body tr.ag-breakdown-row > .ag-breakdown-state:not(#ag):not(#ag):not(#ag) { padding-inline: 0; text-align: center; }
   :root body tr.ag-breakdown-row > td:nth-child(2):not(#ag):not(#ag):not(#ag) { text-align: left; }
   :root body tr.ag-breakdown-row > td:nth-child(3):not(#ag):not(#ag):not(#ag) { text-align: center; }

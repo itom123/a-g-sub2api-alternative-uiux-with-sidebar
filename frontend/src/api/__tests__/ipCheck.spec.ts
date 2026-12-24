@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { checkMyIp, IpCheckError } from '../ipCheck'
+import { checkMyIp, IpCheckError, traceMyRoute } from '../ipCheck'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -13,6 +13,9 @@ describe('checkMyIp', () => {
     expect(String(url)).toMatch(/\/api\/v1\/ip-check$/)
     expect(init).toMatchObject({ method: 'GET', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
     expect(Object.keys(init.headers)).toEqual(['Accept'])
+    await traceMyRoute()
+    expect(String(fetch.mock.calls[1]![0])).toMatch(/\/api\/v1\/ip-check\/route$/)
+    expect(fetch.mock.calls[1]![1]).toEqual(init)
   })
 
   it('reports the status of a refusal', async () => {

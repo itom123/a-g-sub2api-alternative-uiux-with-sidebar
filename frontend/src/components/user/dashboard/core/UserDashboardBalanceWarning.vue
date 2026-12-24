@@ -2,8 +2,9 @@
   <!-- Account notices. The rules are PR 52's, unchanged (utils/serviceNotices.ts): this file only lays them out. One room a
        notice, on the axis: its signal and title, then the facts in the notice's own words. A low balance or a pool near its
        limit is a warning, an empty wallet or pool an alert; the pools-and-fallback policy and a recent wallet charge are
-       information, and data that did not refresh says so in the dashed "unknown" frame. One floor under them holds what can
-       be done, 充值 at its end as the main act; a page that has its own 充值 leaves it out, and then a charge opens no row. -->
+       information, and data that did not refresh says so in a room of its own, not as a notice. One floor under them holds
+       what can be done, 充值 at its end as the main act; a page that has its own 充值 leaves it out, and then a charge opens no
+       row. -->
   <section v-if="showBalance || quotas.length || wallet || unavailable" class="ag-rooms account-notices" style="--ag-rooms: 1" aria-live="polite" data-testid="service-notices">
     <div v-if="showBalance" class="account-notice" :data-tone="balanceState === 'empty' ? 'crit' : 'warn'" data-testid="balance-warning">
       <h3 class="account-notice-title"><Icon :name="balanceState === 'empty' ? 'xCircle' : 'exclamationTriangle'" size="sm" class="account-notice-icon" aria-hidden="true" />{{ t(`serviceNotices.${balanceState === 'empty' ? 'emptyTitle' : 'lowTitle'}`) }}</h3>
@@ -12,8 +13,10 @@
       <p v-if="balanceState === 'empty'" class="account-notice-fact">{{ t('serviceNotices.emptyNote') }}</p>
       <p class="account-notice-note">{{ t('serviceNotices.thresholdNote') }}</p>
       <div class="account-notice-threshold">
-        <label :for="`account-warning-threshold-${profile.id}`">{{ t('accountInsights.warning.thresholdLabel') }}</label>
-        <input :id="`account-warning-threshold-${profile.id}`" v-model.number="thresholdInput" class="input" type="number" min="0" step="1" data-testid="warning-threshold" @change="saveThreshold" />
+        <span class="account-notice-field">
+          <label :for="`account-warning-threshold-${profile.id}`">{{ t('accountInsights.warning.thresholdLabel') }}</label>
+          <input :id="`account-warning-threshold-${profile.id}`" v-model.number="thresholdInput" class="input" type="number" min="0" step="1" data-testid="warning-threshold" @change="saveThreshold" />
+        </span>
         <button type="button" class="account-notice-link" @click="resetThreshold">{{ t('accountInsights.warning.reset') }}</button>
         <button v-if="balanceState === 'low'" type="button" class="account-notice-link" @click="dismiss">{{ t('accountInsights.warning.dismiss') }}</button>
       </div>
@@ -152,35 +155,44 @@ onBeforeUnmount(() => { ++generation; controller?.abort(); if (clockTimer) clear
 </script>
 
 <style scoped>
-/* Everything on the axis; the signal hangs beside the title, so the title stays on it. */
-.account-notice { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 4px; padding: calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
-:root body .account-notice > :is(h3, p):not(#ag) { max-width: 100%; margin: 0; font-size: var(--ag-type-body); line-height: 24px; }
-:root body .account-notice > .account-notice-title:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; }
-.account-notice-icon { flex: none; width: 16px; height: 16px; margin-inline-start: -24px; }
+/* One notice is one band on the axis, line by line in every language: its signal and title; its facts and its way on; the
+   note; the threshold. */
+.account-notice { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: var(--ag-space-02) var(--ag-gap-group); padding: var(--ag-space-05) var(--ag-space-06); text-align: center; text-wrap: balance; }
+:root body .account-notice > :is(h3, p):not(#ag) { max-width: 100%; margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .account-notice > .account-notice-title:not(#ag) { display: flex; flex: 0 0 100%; align-items: center; justify-content: center; gap: var(--ag-gap-icon); font-weight: 600; }
+.account-notice-icon { flex: none; width: 16px; height: 16px; }
 :root body .account-notice[data-tone='warn'] .account-notice-icon:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .account-notice[data-tone='crit'] .account-notice-icon:not(#ag) { color: var(--ag-crit-ink) !important; }
-:root body .account-notice > .account-notice-note:not(#ag) { font-size: var(--ag-type-caption); line-height: 20px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-/* The reader's own threshold: its name, its field, its way back, each a room of the notice's floor. */
-.account-notice-threshold { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; justify-self: stretch; margin: 12px calc(var(--ag-u) * -1.5) calc(var(--ag-u) * -1.5); padding-top: 1px; background: var(--ag-rule); }
-:root body .account-notice-threshold > :is(label, input, button):not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--ag-band); min-height: var(--ag-band); margin: 0; padding: 0 var(--ag-u); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); font-weight: 400; line-height: 16px; text-align: center; }
-:root body .account-notice-threshold > input:not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 700; }
-:root body .account-notice-threshold > :is(input, button):focus-visible:not(#ag):not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -4px; }
-:root body .account-notice-threshold > button:hover:not(#ag) { text-decoration: underline; text-underline-offset: 4px; }
-:root body .account-notice-unknown:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); margin: var(--ag-u); padding: 8px var(--ag-u); border: 1px dashed var(--ag-rule) !important; font-size: var(--ag-type-body); line-height: 24px; text-align: center; }
-/* A word leads on, 40px high under the finger. */
-:root body .account-notice > .account-notice-way:not(#ag) { display: inline-flex; align-items: center; min-height: var(--ag-control); margin-bottom: -8px; font-size: var(--ag-type-body); line-height: 24px; }
+:root body .account-notice > .account-notice-note:not(#ag) { order: 2; flex: 0 0 100%; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+/* The reader's own threshold: its name and field, then the two ways back to quiet, as free words. */
+.account-notice-threshold { display: flex; flex: 0 0 100%; order: 3; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--ag-gap-set) var(--ag-gap-group); margin-top: var(--ag-space-03); }
+.account-notice-field { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--ag-gap-label); }
+:root body .account-notice-field > label:not(#ag) { margin: 0; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
+:root body .account-notice-field > .input:not(#ag):not(#ag) { width: 8rem; }
+:root body .account-notice-link:not(#ag) { min-height: var(--ag-control); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+:root body .account-notice-unknown:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-gap-icon); min-height: var(--ag-band); margin: 0; padding: var(--ag-space-04) var(--ag-space-05); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+.account-notice-unknown > svg { flex: none; }
+/* A word leads on, in the line of the facts. */
+:root body .account-notice > .account-notice-way:not(#ag) { order: 1; display: inline-flex; align-items: center; min-height: var(--ag-size-xs); margin-block: calc(var(--ag-space-01) * -1); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+@media (max-width: 767px) { :root body .account-notice > .account-notice-way:not(#ag) { min-height: var(--ag-control); } }
+:root body .account-notices > .account-notice-actions:not(#ag) { padding-block: var(--ag-space-05); }
 /* Three rooms stand in pairs where a third is too short for their words. */
 .account-notices { container: account-notices / inline-size; }
+/* Balanced lines must not cut a Chinese word. */
+@media (min-width: 360px) { :root:lang(zh) body .account-notices h3:not(#ag), :root:lang(zh) body .account-notices p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 @container account-notices (min-width: 30rem) and (max-width: 59.99rem) {
   :root body .account-notices > .account-notice-actions:has(> :nth-child(3)):not(#ag):not(#ag) { display: grid; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .account-notices > .account-notice-actions:has(> :nth-child(3)) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+/* "Fallback settings" does not fit in half a phone: its two ways stand one over the other there. */
+@container account-notices (max-width: 24rem) { :root:lang(en) body .account-notices > .account-notice-actions:not(:has(> :nth-child(3))):not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) {
-  .account-notice { padding: var(--ag-u); }
+  .account-notice { padding: var(--ag-space-05); }
   /* A title can fill the line here, so its signal stands over it instead of beside it. */
-  :root body .account-notice > .account-notice-title:not(#ag) { flex-direction: column; gap: 4px; }
-  .account-notice-icon { margin-inline-start: 0; }
-  .account-notice-threshold { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 12px calc(var(--ag-u) * -1) calc(var(--ag-u) * -1); }
-  .account-notice-threshold > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  :root body .account-notice > .account-notice-title:not(#ag), :root body .account-notice-unknown:not(#ag) { flex-direction: column; gap: var(--ag-space-02); }
+  :root body .account-notice-unknown:not(#ag) { padding-block: var(--ag-space-05); }
+  .account-notice-field { flex: 1 0 100%; }
+  /* On a phone a sentence is read, not a caption (owner, 10 December 2026); the note stays the second word by its ink. */
+  :root body .account-notice > :is(h3, p, .account-notice-way):not(#ag):not(#ag), :root body .account-notice-unknown:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
 }
 </style>

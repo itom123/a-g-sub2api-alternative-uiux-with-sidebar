@@ -153,7 +153,8 @@ for (const theme of ['light', 'dark'] as const) {
     // Since 23 December 2026 a trend and its key are halves of one frame, so no window makes this chart wider than 640px and
     // its axis prints the short 200M, which fits the gutter's floor. A wide chart, whose figures need more than the old fixed
     // 56px, is the payment overview's (below).
-    expect(report.axes.some((axis) => axis.need > 36), 'the figures were drawn and measured').toBe(true)
+    // Four signs and their distance: 35 to 37px, by how a system rounds a letter; three signs would need less than 30.
+    expect(report.axes.some((axis) => axis.need > 30), 'the figures were drawn and measured').toBe(true)
     const size = page.viewportSize()!
     await page.setViewportSize({ width: Math.max(360, Math.round(size.width * 0.7)), height: size.height })
     await expectReadable(page)

@@ -8,34 +8,34 @@
 
         <div v-show="view === 'plan'" :id="`${fieldId}-panel-plan`" class="ag-form plan-panel" role="tabpanel" :aria-labelledby="`${fieldId}-tab-plan`" data-view="plan">
           <div>
-            <label :for="`${fieldId}-plan-form-name`" class="input-label">{{ t('payment.admin.planName') }} *</label>
+            <label :for="`${fieldId}-plan-form-name`" class="input-label">{{ t('payment.admin.planName') }}</label>
             <input :id="`${fieldId}-plan-form-name`" v-model="planForm.name" type="text" class="input" required />
           </div>
           <div>
-            <label :for="`${fieldId}-plan-form-group-id`" class="input-label">{{ t('payment.admin.group') }} *</label>
+            <label :for="`${fieldId}-plan-form-group-id`" class="input-label">{{ t('payment.admin.group') }}</label>
             <Select :id="`${fieldId}-plan-form-group-id`" v-model="planForm.group_id" :options="groupOptions" :placeholder="t('payment.admin.selectGroup')" />
             <!-- The one limit the group brings with it -->
             <p v-if="selectedGroupInfo" class="input-hint" data-keep>{{ t('payment.admin.weeklyLimit') }} {{ selectedGroupInfo.weekly_limit_usd != null ? groupReading(formatCny(selectedGroupInfo.weekly_limit_usd, 0)) : t('payment.admin.unlimited') }}</p>
           </div>
           <div>
-            <label :for="`${fieldId}-plan-form-description`" class="input-label">{{ t('payment.admin.planDescription') }} *</label>
+            <label :for="`${fieldId}-plan-form-description`" class="input-label">{{ t('payment.admin.planDescription') }}</label>
             <textarea :id="`${fieldId}-plan-form-description`" v-model="planForm.description" rows="4" class="input" required></textarea>
           </div>
           <div>
-            <label :for="`${fieldId}-plan-features-text`" class="input-label">{{ t('payment.admin.features') }}</label>
+            <label :for="`${fieldId}-plan-features-text`" class="input-label">{{ t('payment.admin.features') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
             <textarea :id="`${fieldId}-plan-features-text`" v-model="planFeaturesText" rows="4" class="input" :placeholder="t('payment.admin.featuresPlaceholder')"></textarea>
             <p class="input-hint">{{ t('payment.admin.featuresHint') }}</p>
           </div>
           <div>
-            <label :for="`${fieldId}-plan-form-validity-days`" class="input-label">{{ t('payment.admin.validity') }} *</label>
+            <label :for="`${fieldId}-plan-form-validity-days`" class="input-label">{{ t('payment.admin.validity') }}</label>
             <input :id="`${fieldId}-plan-form-validity-days`" v-model.number="planForm.validity_days" type="number" min="1" class="input" required />
           </div>
           <div>
-            <label :for="`${fieldId}-plan-form-validity-unit`" class="input-label">{{ t('payment.admin.validityUnit') }} *</label>
+            <label :for="`${fieldId}-plan-form-validity-unit`" class="input-label">{{ t('payment.admin.validityUnit') }}</label>
             <Select :id="`${fieldId}-plan-form-validity-unit`" v-model="validityUnit" :options="validityUnitOptions" />
           </div>
           <div>
-            <label :for="`${fieldId}-plan-form-sort-order`" class="input-label">{{ t('payment.admin.sortOrder') }}</label>
+            <label :for="`${fieldId}-plan-form-sort-order`" class="input-label">{{ t('payment.admin.sortOrder') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
             <input :id="`${fieldId}-plan-form-sort-order`" v-model.number="planForm.sort_order" type="number" min="0" class="input" />
           </div>
           <SettingRow class="plan-on-sale" :label="t('payment.admin.forSale')" :control-id="`${fieldId}-switch-plan-form-for-sale`">
@@ -45,7 +45,7 @@
 
         <div v-show="view === 'price'" :id="`${fieldId}-panel-price`" class="ag-form plan-panel" role="tabpanel" :aria-labelledby="`${fieldId}-tab-price`" data-view="price">
           <div>
-            <label :for="`${fieldId}-plan-form-price`" class="input-label">{{ t('payment.admin.price') }} *</label>
+            <label :for="`${fieldId}-plan-form-price`" class="input-label">{{ t('payment.admin.price') }}</label>
             <CurrencyInput :id="`${fieldId}-plan-form-price`" v-model.number="planForm.price" type="number" step="0.01" min="0.01" class="input" required />
             <p v-if="subscriptionCnyPreview" class="input-hint" data-keep>
               {{ t('payment.admin.subscriptionCnyPayPreview', { amount: subscriptionCnyPreview.amount }) }}
@@ -53,11 +53,11 @@
             </p>
           </div>
           <div>
-            <label :for="`${fieldId}-plan-form-original-price`" class="input-label">{{ t('payment.admin.originalPrice') }}</label>
+            <label :for="`${fieldId}-plan-form-original-price`" class="input-label">{{ t('payment.admin.originalPrice') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
             <CurrencyInput :id="`${fieldId}-plan-form-original-price`" v-model.number="planForm.original_price" type="number" step="0.01" min="0" class="input" />
           </div>
           <div>
-            <label :for="`${fieldId}-plan-form-fixed-price-cny`" class="input-label">{{ t('payment.admin.fixedCnyPrice') }}</label>
+            <label :for="`${fieldId}-plan-form-fixed-price-cny`" class="input-label">{{ t('payment.admin.fixedCnyPrice') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
             <input :id="`${fieldId}-plan-form-fixed-price-cny`" v-model.number="planForm.fixed_price_cny" type="number" step="0.01" min="0" class="input" />
             <p class="input-hint" data-keep>{{ t('payment.admin.fixedCnyPriceHint') }}</p>
           </div>
@@ -70,13 +70,20 @@
 
         <div v-show="view === 'buyers'" :id="`${fieldId}-panel-buyers`" class="plan-panel plan-buyers" role="tabpanel" :aria-labelledby="`${fieldId}-tab-buyers`" data-view="buyers">
           <!-- An empty choice sells to everyone: said before the first box -->
-          <p class="plan-note">{{ t('payment.admin.planEligibilityHint') }}</p>
-          <RecordToolbar>
-            <template #search><input v-model="accountSearch" type="search" class="input" :aria-label="t('payment.admin.planAccountSearch')" :placeholder="t('payment.admin.planAccountSearch')" @keydown.enter.prevent="loadAccounts" /></template>
-            <template #tools><button type="button" class="btn btn-secondary" :disabled="accountsLoading" @click="loadAccounts">{{ t('common.search') }}</button></template>
-          </RecordToolbar>
-          <p v-if="accountError" role="alert" class="plan-note" data-tone="crit">{{ accountError }}</p>
-          <AccountPicks :accounts="visibleAccounts" :picked="account => eligibleUserIds.includes(account.id)" @toggle="pickAccount" />
+          <div class="plan-find">
+            <p class="plan-note">{{ t('payment.admin.planEligibilityHint') }}</p>
+            <RecordToolbar>
+              <template #search>
+                <div class="plan-search">
+                  <Icon class="ag-fill-mark" name="search" size="sm" aria-hidden="true" />
+                  <input v-model="accountSearch" type="search" class="input" :aria-label="t('payment.admin.planAccountSearch')" :placeholder="t('payment.admin.planAccountSearch')" @keydown.enter.prevent="loadAccounts" />
+                </div>
+              </template>
+              <template #tools><button type="button" class="btn btn-secondary" :disabled="accountsLoading" @click="loadAccounts">{{ t('common.search') }}</button></template>
+            </RecordToolbar>
+          </div>
+          <PaymentAlert v-if="accountError" retry @retry="reloadAccounts">{{ accountError }}</PaymentAlert>
+          <AccountPicks :accounts="visibleAccounts" :picked="account => eligibleUserIds.includes(account.id)" :loading="accountsLoading" :failed="!!accountError" @toggle="pickAccount" />
         </div>
       </div>
     </form>
@@ -107,6 +114,8 @@ import ViewTabs from '@/components/common/ViewTabs.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import AccountPicks from '@/components/admin/payment/AccountPicks.vue'
+import PaymentAlert from '@/components/payment/PaymentAlert.vue'
+import Icon from '@/components/icons/Icon.vue'
 import { validityUnitOf } from '@/components/payment/validity'
 
 const fieldId = useId()
@@ -167,8 +176,18 @@ async function loadAccounts() {
     const result = await adminAPI.users.list(1, 20, {role:'user', search:accountSearch.value})
     accounts.value = result.items
     for (const account of result.items) accountLabels.value.set(account.id, account)
-  } catch (error: unknown) { accountError.value = extractApiErrorMessage(error, t('common.error')) }
+  } catch (error: unknown) { accountError.value = extractApiErrorMessage(error, t('admin.users.failedToLoad')) }
   finally { accountsLoading.value = false }
+}
+/** The accounts already chosen are named whoever the search finds. */
+function loadChosen(ids: number[]) {
+  for (const id of ids) {
+    void adminAPI.users.getById(id).then(account => accountLabels.value.set(account.id, account)).catch(() => { accountError.value = t('admin.users.failedToLoad') })
+  }
+}
+function reloadAccounts() {
+  void loadAccounts()
+  loadChosen(eligibleUserIds.value.filter(id => !accountLabels.value.has(id)))
 }
 
 function pickAccount(account: AdminUser, picked: boolean) {
@@ -229,9 +248,7 @@ watch(() => props.show, (visible) => {
   eligibleUserIds.value = [...(props.plan?.eligible_user_ids || [])]
   accountSearch.value = ''
   void loadAccounts()
-  for (const id of eligibleUserIds.value) {
-    void adminAPI.users.getById(id).then(account => accountLabels.value.set(account.id, account)).catch(() => { accountError.value = t('common.error') })
-  }
+  loadChosen(eligibleUserIds.value)
   if (props.plan) {
     Object.assign(planForm, { name: props.plan.name, group_id: props.plan.group_id, description: props.plan.description, price: props.plan.price, fixed_price_cny: props.plan.fixed_price_cny || 0, original_price: props.plan.original_price || 0, currency: props.plan.currency || '', validity_days: props.plan.validity_days, validity_unit: props.plan.validity_unit || 'days', sort_order: props.plan.sort_order || 0, for_sale: props.plan.for_sale })
     planFeaturesText.value = (props.plan.features || []).join('\n')
@@ -294,13 +311,16 @@ async function handleSavePlan() {
 <style scoped>
 /* One height for the three views: the floor never moves while someone goes through them. */
 @media (min-width: 768px) {
-  .plan-panel { min-height: calc(var(--ag-u) * 32); }
-  .plan-buyers > .account-picks { border-bottom: 1px solid var(--ag-rule); }
+  .plan-panel { min-height: calc(var(--ag-space-05) * 32); }
+  .plan-buyers > :last-child { border-bottom: 1px solid var(--ag-wall) !important; }
 }
 .plan-buyers { display: grid; align-content: start; }
-:root body .plan-note:not(#ag) { margin: 0; padding: 14px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-:root body .plan-note[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
-.plan-buyers > :not(:first-child) { border-top: 1px solid var(--ag-rule); }
+/* What it means, and the search: one room over the accounts. */
+.plan-find { display: grid; gap: var(--ag-gap-group); padding: var(--ag-pad-room); }
+.plan-search { position: relative; }
+:root body .plan-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+@media (max-width: 767px) { :root body .plan-note:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
+.plan-buyers > :not(:first-child) { border-top: 1px solid var(--ag-wall) !important; }
 /* A switch beside a field stands on the field's own line, not on its label's. */
 .plan-on-sale { align-self: end; }
 </style>

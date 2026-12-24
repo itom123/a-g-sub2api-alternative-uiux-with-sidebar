@@ -75,6 +75,9 @@ for (const locale of ['zh', 'en'] as const) {
           if (el.matches('.capacity-reading:not([data-tone])') && parseFloat(getComputedStyle(el).borderTopWidth)) {
             issues.push('ordinary capacity has a frame')
           }
+          // The reading is as wide as its sums; the cell has to hold it.
+          const room = el.matches('.capacity-reading') && el.closest('td, .data-card-value')!.getBoundingClientRect()
+          if (room && (box.left < room.left - 1 || box.right > room.right + 1)) issues.push('outside its cell: ' + el.innerText)
         }
         return issues
       }), { message: 'account labels at ' + width }).toEqual([])
@@ -197,15 +200,22 @@ test('choosing an account moves no row, and what can be done stands in full rows
       const frame = element.getBoundingClientRect()
       const boxes = [...element.querySelectorAll('p, button')].map(room => room.getBoundingClientRect())
       const lines = [...new Set(boxes.map(room => Math.round(room.top)))].map(top => boxes.filter(room => Math.round(room.top) === top))
-      return lines.map(line => ({
-        count: line.length, uneven: Math.max(...line.map(room => room.width)) - Math.min(...line.map(room => room.width)),
-        air: frame.width - (line.length - 1) - line.reduce((sum, room) => sum + room.width, 0),
-      }))
+      return lines.map(line => {
+        const row = [...line].sort((a, b) => a.left - b.left)
+        return {
+          count: row.length, uneven: Math.max(...row.map(room => room.width)) - Math.min(...row.map(room => room.width)),
+          gaps: row.slice(1).map((room, index) => Math.round(room.left - row[index].right)),
+          ends: [row[0].left - frame.left, frame.right - row.at(-1)!.right],
+        }
+      })
     })
     expect(rooms.map(line => line.count), `rooms at ${width}px`).toEqual(Array.from({ length: 12 / columns }, () => columns))
     for (const line of rooms) {
       expect(line.uneven).toBeLessThanOrEqual(1)
-      expect(Math.abs(line.air)).toBeLessThanOrEqual(1)
+      // Free controls of one set: 8px between them, and the same to the frame's walls; on the edges of the cards where there is no frame.
+      expect(line.gaps).toEqual(line.gaps.map(() => 8))
+      const wall = phone || width < 1200 ? 0 : 8
+      for (const end of line.ends) expect(Math.abs(end - wall)).toBeLessThanOrEqual(1)
     }
     await band.locator('[data-test="clear-selection"]').click()
     await expect(band).toHaveCount(0)

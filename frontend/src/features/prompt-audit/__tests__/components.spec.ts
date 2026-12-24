@@ -139,7 +139,9 @@ describe('Prompt Audit components', () => {
       props: { events: [], total: 0, page: 1, pageSize: 20, filters: { ...emptyEventFilters(), keyword: 'studio' }, selectedIds: [], loading: false, error: 'offline' },
       global: { plugins: [createPinia()], stubs: { Pagination: PaginationStub } },
     })
-    expect(wrapper.get('[role="alert"]').text()).toBe('offline')
+    // The alert says what failed and holds the way to try again.
+    expect(wrapper.get('[role="alert"] .ag-nodata-title').text()).toBe('offline')
+    expect(wrapper.get('[role="alert"]').findAll('button')).toHaveLength(1)
     await wrapper.get('[data-test="retry-events"]').trigger('click')
     expect(wrapper.emitted('search')?.at(-1)?.[0]).toMatchObject({ keyword: 'studio' })
   })

@@ -152,6 +152,19 @@ describe('useAppStore', () => {
       expect(store.toasts[0].type).toBe('error')
     })
 
+    it('a message still in sight is not said twice; it starts its time again', () => {
+      const store = useAppStore()
+      store.showError('offline', 5000)
+      vi.advanceTimersByTime(4000)
+      store.showError('offline', 5000)
+      store.showWarning('offline', 5000)
+      expect(store.toasts.map((toast) => toast.type)).toEqual(['error', 'warning'])
+      vi.advanceTimersByTime(4000)
+      expect(store.toasts).toHaveLength(2)
+      vi.advanceTimersByTime(1000)
+      expect(store.toasts).toHaveLength(0)
+    })
+
     it('clearAllToasts 清除所有 toast', () => {
       const store = useAppStore()
       store.showSuccess('消息1')

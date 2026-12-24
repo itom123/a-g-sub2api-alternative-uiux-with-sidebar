@@ -60,6 +60,8 @@ describe('external sign-in steps', () => {
     await wrapper.get('[data-testid="existing-account-submit"]').trigger('click')
     expect(wrapper.emitted('useExisting')).toHaveLength(1)
     expect(wrapper.find('[data-testid="existing-account-email"]').exists()).toBe(true)
+    // What signing in will do is read before it is done, not on a hover.
+    expect(wrapper.findAll('.ag-auth-line .ag-sentence').map((line) => line.text())).toEqual(['auth.oidc.invitationRequired Campus', 'auth.oauthFlow.signInThenBindDescription Campus'])
     expect(render({ step: 'invitation', existing: 'signed-in' }).find('[data-testid="existing-account-email"]').exists()).toBe(false)
   })
 })

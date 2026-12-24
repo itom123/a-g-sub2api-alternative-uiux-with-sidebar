@@ -5,7 +5,7 @@
       <p v-else-if="!menuItem" class="ag-room-state" role="status">{{ t('customPage.notFoundDesc') }}</p>
       <p v-else-if="markdownError" class="ag-room-state" role="alert">{{ t(markdownError) }}</p>
 
-      <!-- A guide: its contents in the left quarter, the text on the axis, an empty quarter as the twin. -->
+      <!-- A guide: its contents in the left quarter, the text on the axis, open space as wide as the contents at the right. -->
       <div v-else-if="isMarkdownMode" class="custom-guide" @keydown.esc="closeContents">
         <div v-if="tocItems.length" class="toc-room">
           <aside v-show="tocVisible" :id="tocId" class="toc-sidebar" :aria-label="t('customPage.tableOfContents')">
@@ -445,95 +445,107 @@ onUnmounted(() => {
 <style scoped>
 /* The frame ends at the window; the guide and the embedded page scroll inside it. */
 .custom-page-layout { height: calc(100dvh - var(--ag-header-height, 64px) - 2 * var(--ag-margin)); min-height: 320px; }
-.custom-guide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-height: 0; background: var(--ag-rule) !important; }
+.custom-page-layout > :is(.custom-guide, .custom-embed-shell) { height: 100%; }
+.custom-guide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-height: 0; background: var(--ag-wall) !important; }
 .custom-guide > * { min-width: 0; min-height: 0; background: var(--ag-paper); }
 @media (min-width: 1024px) { .custom-guide { --quarter: calc((100% - 3px) / 4); grid-template-columns: var(--quarter) minmax(0, 1fr) var(--quarter); } }
+/* A side with nothing in it is no room: it lies on the wall that would close it. */
+.toc-twin:first-child { margin-inline-end: -1px; }
+.toc-twin:last-child { margin-inline-start: -1px; }
 
 .toc-sidebar { display: flex; flex-direction: column; height: 100%; }
-.toc-header { position: relative; display: flex; flex: none; align-items: center; justify-content: center; min-height: calc(var(--ag-band) + 1px); padding: 0 var(--ag-band); border-bottom: 1px solid var(--ag-rule); font-weight: 700; }
+.toc-header { position: relative; display: flex; flex: none; align-items: center; justify-content: center; min-height: var(--ag-band); padding: 0 var(--ag-band); border-bottom: 1px solid var(--ag-wall) !important; font-weight: 600; }
 .toc-close-btn { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--ag-band); height: var(--ag-band); }
 .toc-nav { flex: 1; min-height: 0; overflow-y: auto; }
-:root body .toc-item:not(#ag) { position: relative; display: flex; align-items: center; min-height: var(--ag-control); padding: 8px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
-/* One step to the right for each level below the highest one listed. */
-.toc-nav { --step: 0; }
-.toc-nav:has(> .toc-level-1) { --step: 1; }
-:root body .toc-level-2:not(#ag) { padding-inline-start: calc(var(--ag-u) * (1.5 + var(--step))); }
-:root body .toc-level-3:not(#ag) { padding-inline-start: calc(var(--ag-u) * (2.5 + var(--step))); }
-:root body .toc-level-4:not(#ag) { padding-inline-start: calc(var(--ag-u) * (3.5 + var(--step))); }
-.toc-item[aria-current] { font-weight: 700; }
+:root body .toc-item:not(#ag) { position: relative; display: flex; align-items: center; min-height: var(--ag-control); padding: var(--ag-space-03) var(--ag-space-06); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+/* 16px to the right for each level below the highest one listed. */
+:root body .toc-level-3:not(#ag), :root body .toc-nav:has(> .toc-level-1) > .toc-level-2:not(#ag) { padding-inline-start: calc(var(--ag-space-06) + var(--ag-space-05)); }
+:root body .toc-level-4:not(#ag), :root body .toc-nav:has(> .toc-level-1) > .toc-level-3:not(#ag) { padding-inline-start: calc(var(--ag-space-06) + 2 * var(--ag-space-05)); }
+:root body .toc-nav:has(> .toc-level-1) > .toc-level-4:not(#ag) { padding-inline-start: calc(var(--ag-space-06) + 3 * var(--ag-space-05)); }
+.toc-item[aria-current] { font-weight: 600; }
 .toc-item[aria-current]::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ag-zone); }
-:root body .toc-item:hover:not(#ag) { background: var(--ag-paper-2) !important; }
-:root body .toc-toggle-btn:not(#ag) { position: relative; width: 100%; min-height: calc(var(--ag-band) + 1px); border-bottom: 1px solid var(--ag-rule) !important; font-weight: 700; text-align: center; }
-.toc-toggle-btn > svg { position: absolute; top: 50%; right: var(--ag-u); transform: translateY(-50%); }
-:root body .toc-toggle-btn:is(:hover, :focus-visible):not(#ag), :root body .toc-close-btn:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body .toc-item:hover:not(#ag), :root body .toc-toggle-btn:hover:not(#ag), :root body .toc-close-btn:hover:not(#ag) { background: var(--ag-hover) !important; }
+/* Closed, the contents are a band of the frame that opens them: no box of its own, one soft line under it. */
+:root body .toc-toggle-btn:not(#ag) { position: relative; width: 100%; min-height: var(--ag-band); border: 0 !important; border-bottom: 1px solid var(--ag-wall) !important; font-weight: 600; text-align: center; }
+.toc-toggle-btn > svg { position: absolute; top: 50%; right: var(--ag-space-05); transform: translateY(-50%); }
+:root body .toc-item:focus-visible:not(#ag), :root body .toc-toggle-btn:focus-visible:not(#ag), :root body .toc-close-btn:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -2); }
 @media (max-width: 1023px) {
   .custom-guide:has(> .toc-room) { grid-template-rows: auto minmax(0, 1fr); }
   .toc-room { max-height: 45dvh; overflow-y: auto; }
-  :root body .toc-toggle-btn:not(#ag) { min-height: var(--ag-band); border-bottom: 0 !important; }
+  :root body .toc-toggle-btn:not(#ag) { border-bottom: 0 !important; }
   .toc-twin { display: none; }
 }
 
 .custom-embed-shell { position: relative; min-height: 0; overflow: hidden; }
-.custom-open-fab { position: absolute; top: 12px; right: 12px; z-index: 10; width: max-content; max-width: 100%; touch-action: none; user-select: none; }
+.custom-open-fab { position: absolute; top: var(--ag-space-05); right: var(--ag-space-05); z-index: 10; width: max-content; max-width: 100%; touch-action: none; user-select: none; }
 .custom-embed-frame { display: block; width: 100%; height: 100%; margin: 0; border: 0; background: transparent; }
 </style>
 
 <style>
 /* The guide's own words, on the type ladder and the 4px module. Whatever the owner writes has to be readable in both themes:
    six levels of headings, lists in lists, tables of any width, code, pictures, raw HTML. */
-.markdown-page-content { overflow: auto; padding: calc(var(--ag-u) * 1.5); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
-@media (max-width: 767px) { .markdown-page-content { padding: var(--ag-u); } }
-:root body .markdown-page-content :is(h1, h2, h3, h4, h5, h6):not([hidden]):not(#ag) { margin: 32px 0 12px; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
+.markdown-page-content { overflow: auto; padding: var(--ag-space-06); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); overflow-wrap: anywhere; }
+@media (max-width: 767px) { .markdown-page-content { padding: var(--ag-space-05); } }
+/* A heading is never smaller than the words under it, on a phone neither. */
+:root body .markdown-page-content :is(h1, h2, h3, h4, h5, h6):not([hidden]):not(#ag) { margin: var(--ag-space-07) 0 var(--ag-space-04); font-size: var(--ag-type-reading); font-weight: 600; line-height: var(--ag-lead-reading); }
 :root body .markdown-page-content h1:not([hidden]):not(#ag) { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); }
 :root body .markdown-page-content h2:not([hidden]):not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
-:root body .markdown-page-content h4:not([hidden]):not(#ag) { font-weight: 500; }
-:root body .markdown-page-content :is(h5, h6):not([hidden]):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-:root body .markdown-page-content h6:not([hidden]):not(#ag) { font-weight: 500; }
-:root body .markdown-page-content :is(h1, h2, h3, h4, h5, h6):not([hidden]) + :is(h1, h2, h3, h4, h5, h6):not(#ag) { margin-top: 12px; }
+:root body .markdown-page-content h3:not([hidden]):not(#ag) { font-size: var(--ag-type-subtitle); line-height: var(--ag-lead-subtitle); }
+:root body .markdown-page-content :is(h5, h6):not([hidden]):not(#ag) { font-weight: 400; }
+:root body .markdown-page-content :is(h1, h2, h3, h4, h5, h6):not([hidden]) + :is(h1, h2, h3, h4, h5, h6):not(#ag) { margin-top: var(--ag-space-04); }
 :root body .markdown-page-content > :first-child:not(#ag), :root body .markdown-page-content > [hidden]:first-child + :not(#ag) { margin-top: 0; }
 :root body .markdown-page-content :is(h1, h2, h3, h4):focus-visible:not(#ag) { outline-offset: 4px; }
-.markdown-page-content :is(p, ul, ol, dl, details) { margin: 0 0 16px; }
-.markdown-page-content ul { padding-left: 24px; list-style: disc; }
-.markdown-page-content ol { padding-left: 24px; list-style: decimal; }
-.markdown-page-content li { margin-bottom: 4px; }
-.markdown-page-content li > :is(p, ul, ol) { margin-bottom: 4px; }
+.markdown-page-content :is(p, ul, ol, dl, details) { margin: 0 0 var(--ag-space-05); }
+.markdown-page-content ul { padding-left: var(--ag-space-06); list-style: disc; }
+/* A number, its stop and its space are three signs: the numbers stand on the edge of the text, from the tenth on with one more. */
+.markdown-page-content ol { padding-left: 3ch; list-style: decimal; }
+.markdown-page-content ol:has(> li:nth-child(10)) { padding-left: 4ch; }
+.markdown-page-content li { margin-bottom: var(--ag-space-02); }
+.markdown-page-content li > :is(p, ul, ol) { margin-bottom: var(--ag-space-02); }
 /* A list of tasks has its boxes where the others have their marks. */
 .markdown-page-content li:has(> input[type='checkbox'], > p > input[type='checkbox']) { list-style: none; }
-:root body .markdown-page-content li input[type='checkbox']:not(#ag) { margin: 0 0 0 -24px; vertical-align: -3px; opacity: 1; }
-.markdown-page-content dt { font-weight: 700; }
-.markdown-page-content dd { margin: 0 0 4px; padding-left: 24px; }
+/* They are read, not pressed: in full ink although nobody can tick them. */
+:root body .markdown-page-content li input[type='checkbox']:not(#ag):not(#ag) { margin: 0 0 0 calc(var(--ag-space-06) * -1); vertical-align: -3px; opacity: 1 !important; cursor: default; }
+.markdown-page-content dt { font-weight: 600; }
+.markdown-page-content dd { margin: 0 0 var(--ag-space-02); padding-left: var(--ag-space-06); }
 .markdown-page-content a { text-decoration: underline; text-underline-offset: 4px; }
-:root body .markdown-page-content mark:not(#ag) { padding: 0 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; background: var(--ag-ink) !important; color: var(--ag-paper) !important; }
-.markdown-page-content kbd { padding: 0 4px; border: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); }
+:root body .markdown-page-content mark:not(#ag) { padding: 0 var(--ag-space-02); -webkit-box-decoration-break: clone; box-decoration-break: clone; background: var(--ag-ink) !important; color: var(--ag-paper) !important; }
+.markdown-page-content kbd { padding: 0 var(--ag-space-02); border: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); }
 .markdown-page-content :is(sub, sup) { font-size: var(--ag-type-caption); line-height: 0; }
-.markdown-page-content blockquote { margin: 0 0 16px; padding-left: 16px; border-left: 1px solid var(--ag-rule); }
+.markdown-page-content blockquote { margin: 0 0 var(--ag-space-05); padding-left: var(--ag-space-05); border-left: 1px solid var(--ag-wall) !important; }
 .markdown-page-content blockquote > :last-child { margin-bottom: 0; }
-.markdown-page-content summary { min-height: 24px; font-weight: 700; cursor: pointer; }
-.markdown-page-content details > :nth-child(2) { margin-top: 8px; }
+.markdown-page-content summary { min-height: 24px; font-weight: 600; cursor: pointer; }
+.markdown-page-content details > :nth-child(2) { margin-top: var(--ag-space-03); }
 .markdown-page-content details > :last-child { margin-bottom: 0; }
 /* A picture is drawn for white paper; a transparent one keeps it, so that black lines do not vanish in the dark. */
-.markdown-page-content img { display: block; max-width: 100%; height: auto; margin: 0 0 16px; }
+.markdown-page-content img { display: block; max-width: 100%; height: auto; margin: 0 0 var(--ag-space-05); }
 .markdown-page-content img[data-inline] { display: inline-block; margin: 0; vertical-align: middle; }
 .dark .markdown-page-content img { background: #fff; }
 .markdown-page-content p > img:only-child:not([data-inline]) { margin-bottom: 0; }
-.markdown-page-content :is(iframe, video) { display: block; max-width: 100%; margin: 0 0 16px; border: 1px solid var(--ag-rule); }
-.markdown-table { margin: 0 0 16px; border: 1px solid var(--ag-rule); overflow-x: auto; }
+/* The page's frame is the one ink box: what stands in it has soft lines. */
+.markdown-page-content :is(iframe, video) { display: block; max-width: 100%; margin: 0 0 var(--ag-space-05); }
+.markdown-table { margin: 0 0 var(--ag-space-05); overflow-x: auto; }
+:root body .markdown-page-content :is(iframe, video, .markdown-table):not(#ag) { border: 1px solid var(--ag-wall) !important; }
 .markdown-table:focus-visible { outline: 2px solid var(--ag-ink); outline-offset: 2px; }
 :root body .markdown-page-content table:not(#ag) { width: 100%; margin: 0; border: 0; border-collapse: separate; border-spacing: 0; }
-:root body .markdown-page-content :is(th, td):not(#ag) { min-width: 72px; padding: 8px 12px; border: 0 !important; overflow-wrap: normal; }
+:root body .markdown-page-content :is(th, td):not(#ag) { min-width: 72px; padding: var(--ag-space-03) var(--ag-space-04); border: 0 !important; overflow-wrap: normal; }
 :root body .markdown-page-content :is(th, td) :is(a, code, p):not(#ag) { overflow-wrap: normal; }
 :root body .markdown-page-content :is(th, td):not([align]):not(#ag) { text-align: left; }
-:root body .markdown-page-content tr + tr > :is(th, td):not(#ag), :root body .markdown-page-content thead + tbody > tr > :is(th, td):not(#ag) { border-top: 1px solid var(--ag-rule) !important; }
-:root body .markdown-page-content tr > * + :is(th, td):not(#ag) { border-left: 1px solid var(--ag-rule) !important; }
-.markdown-page-content th { font-weight: 700; white-space: nowrap; }
+:root body .markdown-page-content tr + tr > :is(th, td):not(#ag), :root body .markdown-page-content thead + tbody > tr > :is(th, td):not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
+:root body .markdown-page-content tr > * + :is(th, td):not(#ag) { border-left: 1px solid var(--ag-wall) !important; }
+.markdown-page-content th { font-weight: 600; white-space: nowrap; }
 .markdown-page-content td { font-variant-numeric: tabular-nums; }
-.markdown-page-content hr { margin: 24px 0; border-top: 1px solid var(--ag-rule); }
+.markdown-page-content hr { margin: var(--ag-space-06) 0; border-top: 1px solid var(--ag-wall) !important; }
 :root body .markdown-page-content :not(pre) > code:not(#ag) { font-size: inherit; font-weight: 600; background: transparent !important; }
-.markdown-page-content pre { min-width: 0; padding: 11px 15px; overflow-x: auto; }
+.markdown-page-content pre { min-width: 0; padding: var(--ag-space-04) var(--ag-space-05); overflow-x: auto; line-height: var(--ag-lead-caption); }
+/* Code wider than its room is a stop of the keyboard, which moves it. */
+.markdown-page-content pre:focus-visible { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(var(--ag-focus) * -1); }
 :root body .markdown-page-content pre > code:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); background: transparent !important; }
 
-/* Code and the button that copies it are two rooms of one frame. */
-.markdown-code-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 0 0 16px; }
-.markdown-code-row > pre { border: 1px solid var(--ag-rule); }
-:root body .markdown-code-row > .copy-btn:not(#ag) { justify-content: center; min-width: 72px; height: 100%; min-height: var(--ag-band); border-width: 1px 1px 1px 0 !important; font-size: var(--ag-type-caption); }
+/* Code and the button that copies it are two rooms of one picture, a soft line between them. */
+.markdown-code-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px; margin: 0 0 var(--ag-space-05); background: var(--ag-wall); }
+:root body .markdown-code-row:not(#ag) { border: 1px solid var(--ag-wall) !important; }
+.markdown-code-row > pre { background: var(--ag-paper); }
+:root body .markdown-code-row > .copy-btn:not(#ag) { justify-content: center; min-width: 72px; height: 100%; min-height: var(--ag-band); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); }
+:root body .markdown-code-row > .copy-btn:hover:not(#ag) { background: var(--ag-hover) !important; }
 </style>

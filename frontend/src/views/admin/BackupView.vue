@@ -6,16 +6,15 @@
         <RefreshButton :loading="loadingBackups" @refresh="loadBackups" />
       </template>
       <div ref="recordsFrame" class="ag-sections">
-        <div class="ag-tool-band">
-          <label class="ag-tool-room backup-expiry">
+        <!-- A backup by hand: how long it is kept and the act, twins on the axis. -->
+        <div class="ag-floor backup-make">
+          <label class="backup-expiry">
             <span>{{ t('admin.backup.operations.expireDays') }}</span>
             <input v-model.number="manualExpireDays" type="number" min="0" class="input" />
           </label>
-          <div class="ag-tool-room">
-            <button type="button" class="btn btn-primary" :disabled="creatingBackup" @click="createBackup">
-              {{ creatingBackup ? t('admin.backup.operations.backing') : t('admin.backup.operations.createBackup') }}
-            </button>
-          </div>
+          <button type="button" class="btn btn-primary" :disabled="creatingBackup" @click="createBackup">
+            {{ creatingBackup ? t('admin.backup.operations.backing') : t('admin.backup.operations.createBackup') }}
+          </button>
         </div>
         <DataTable
           class="backup-records"
@@ -24,9 +23,14 @@
           :data="visibleBackups"
           :loading="loadingBackups && !backups.length"
           row-key="id"
+          selectable
+          :selected-keys="bulk.ids"
+          :selection-label="(record: BackupRecord) => t('common.selectRow', { name: record.file_name || record.id })"
+          @update:selected-keys="bulk.setIds"
         >
-          <template #cell-file_name="{ row }">
-            <span class="block truncate" :title="`${row.file_name} · ID ${row.id}`">{{ row.file_name }}</span>
+          <!-- The name turns after a dash, in a row on two lines, as the times beside it. -->
+          <template #cell-file_name="{ row, mobile }">
+            <span class="[overflow-wrap:anywhere]" :class="mobile ? 'block' : 'line-clamp-2'" :title="`${row.file_name} · ID ${row.id}`"><template v-for="(part, index) in breakAfter(row.file_name, '_-')" :key="index"><wbr v-if="index" />{{ part }}</template></span>
           </template>
           <template #cell-status="{ row }">
             <span class="badge" :class="statusClass(row.status)" :title="row.error_message || undefined">
@@ -65,8 +69,9 @@
               ]"
             />
           </template>
-          <template #empty><EmptyState :role="backupsFailed ? 'alert' : 'status'" :title="t(backupsFailed ? 'admin.backup.loadFailed' : 'admin.backup.empty')" /></template>
+          <template #empty><EmptyState :role="backupsFailed ? 'alert' : 'status'" :title="t(backupsFailed ? 'admin.backup.loadFailed' : 'admin.backup.empty')" :retry="backupsFailed" @retry="loadBackups" /></template>
         </DataTable>
+        <BulkBand :list="bulk" :acts="bulkActs" />
       </div>
       <template v-if="backups.length > 8" #foot>
         <button type="button" class="btn btn-secondary" data-testid="backup-show-all" :aria-expanded="allBackupsShown" @click="allBackupsShown = !allBackupsShown">
@@ -315,24 +320,26 @@ import SectionState from '@/components/admin/settings/SectionState.vue'
 import { useSavedCopy } from '@/components/admin/settings/useSavedCopy'
 import ActionDialog from '@/components/common/ActionDialog.vue'
 import { useActionDialog } from '@/composables/useActionDialog'
+import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
+import { useBulkList } from '@/composables/useBulkList'
 
 const fieldId = useId()
 
 const { t } = useI18n()
 const { pendingAction, confirmAction, requestText } = useActionDialog()
 const recordColumns = computed<Column[]>(() => [
-  { key: 'file_name', label: t('admin.backup.columns.fileName'), width: 316, mobileRole: 'title' },
-  { key: 'status', label: t('admin.backup.columns.status'), width: 96, mobileRole: 'corner' },
-  { key: 'size_bytes', label: t('admin.backup.columns.size'), width: 80, mobileRole: 'pair' },
-  { key: 'started_at', label: t('admin.backup.columns.startedAt'), width: 96, mobileRole: 'pair' },
-  { key: 'expires_at', label: t('admin.backup.columns.expiresAt'), width: 104, mobileRole: 'pair' },
-  { key: 'triggered_by', label: t('admin.backup.columns.triggeredBy'), width: 112, mobileRole: 'pair' },
-  { key: 'actions', label: t('admin.backup.columns.actions'), width: 140 },
+  { key: 'file_name', label: t('admin.backup.columns.fileName'), width: 292, mobileRole: 'title' },
+  { key: 'status', label: t('admin.backup.columns.status'), width: 108, mobileRole: 'corner' },
+  { key: 'size_bytes', label: t('admin.backup.columns.size'), width: 80, mobileRole: 'pair', numeric: true },
+  { key: 'started_at', label: t('admin.backup.columns.startedAt'), width: 100, mobileRole: 'pair' },
+  { key: 'expires_at', label: t('admin.backup.columns.expiresAt'), width: 112, mobileRole: 'pair' },
+  { key: 'triggered_by', label: t('admin.backup.columns.triggeredBy'), width: 124, mobileRole: 'pair' },
+  { key: 'actions', label: t('admin.backup.columns.actions'), width: 124 },
 ])
-// Seven columns need about 900px; a narrower frame (sidebar open on a small laptop) lists the records as cards.
+// Seven columns need 940px; a narrower frame (sidebar open on a small laptop) lists the records as cards.
 const recordsFrame = ref<HTMLElement | null>(null)
 const { width: recordsWidth } = useElementSize(recordsFrame)
-const compactCards = computed(() => recordsWidth.value > 0 && recordsWidth.value < 900)
+const compactCards = computed(() => recordsWidth.value > 0 && recordsWidth.value < 940)
 const appStore = useAppStore()
 const backupStepUp = useStepUp()
 
@@ -818,6 +825,28 @@ async function restoreBackup(id: string) {
   }
 }
 
+const bulk = useBulkList<BackupRecord, string>({
+  rows: visibleBackups,
+  getId: (record) => record.id,
+  getName: (record) => record.file_name || record.id,
+  reload: () => loadBackups(),
+  dropMissing: true
+})
+const bulkActs = computed<BulkActItem[]>(() => {
+  const finished = bulk.rows.filter((record) => record.status !== 'running')
+  const archived = finished.some((record) => record.monthly_archive)
+  return [{
+    key: 'delete',
+    label: t('common.delete'),
+    danger: true,
+    count: finished.length,
+    onSelect: () => void bulk.act(
+      { verb: t('common.delete'), title: t('common.delete'), message: t(archived ? 'bulk.backups.deleteArchived' : 'bulk.backups.delete'), rows: finished, danger: true },
+      (record) => adminAPI.backup.deleteBackup(record.id, Boolean(record.monthly_archive))
+    )
+  }]
+})
+
 async function removeBackup(id: string) {
   const backup = backups.value.find(record => record.id === id)
   if (!backup || backup.status === 'running') return
@@ -846,7 +875,8 @@ function formatSize(bytes: number): string {
   if (!bytes || bytes <= 0) return '—'
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`
 }
 
 onMounted(async () => {
@@ -875,32 +905,42 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* The days field is a room of the band: its name at the left wall, its figure on the room's own axis. */
-:root body .backup-expiry:not(#ag) { position: relative; }
-:root body .backup-expiry > span:not(#ag) { position: absolute; z-index: 1; left: 24px; width: auto; font-size: var(--ag-type-caption); line-height: var(--ag-band); pointer-events: none; }
+.backup-make { padding-block: var(--ag-space-05); }
+/* The days field: its name and its figure inside one frame, like a fixed beginning and what follows it. */
+.backup-expiry { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; height: var(--ag-control); border: var(--ag-line) solid var(--ag-rule); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
+:root body .backup-expiry > span:not(#ag) { padding-inline-start: var(--ag-pad-x); white-space: nowrap; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .backup-expiry > .input:not(#ag):not(#ag) { min-height: 0; height: 100%; border: 0 !important; background: transparent !important; outline: 0 !important; }
+.backup-expiry:hover:not(:focus-within) { background: var(--ag-hover); }
+.backup-expiry:focus-within { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(-1 * var(--ag-focus)); }
+/* Beside the button a phone has no room for the name and the figure. */
+@media (max-width: 767px) { :root body .backup-make.backup-make:not(#ag) { grid-template-columns: minmax(0, 1fr); } }
 :root body .backup-records:not(#ag) :deep(td .backup-keep:not(#ag):not(#ag)) { display: block; overflow-wrap: normal; word-break: keep-all; text-wrap: balance; }
-:root body .backup-effect:not(#ag) { margin: 0; padding: 12px 24px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+:root body .backup-effect:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; }
+/* Balanced lines must not cut a Chinese word. */
+@media (min-width: 768px) { :root:lang(zh) body .backup-effect:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 :root body .backup-effect[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 :root body .backup-rows:not(#ag) { margin: 0; padding: 0; }
 :root body .backup-rows > * + *:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .backup-part:not(#ag) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; min-height: var(--ag-band); padding: 0 24px; }
+:root body .backup-part:not(#ag) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; min-height: var(--ag-band); padding: 0 var(--ag-pad-room); }
 .backup-part > :nth-child(2) { text-align: center; }
 .backup-part > :last-child { justify-self: end; }
 .r2-step { background: var(--ag-paper); }
-:root body .r2-step > .ag-title-card:not(#ag) { grid-template-columns: minmax(0, 1fr); border-bottom: 1px solid var(--ag-rule); }
+:root body .r2-step > .ag-title-card:not(#ag) { grid-template-columns: minmax(0, 1fr); border-bottom: 1px solid var(--ag-wall) !important; }
 .r2-step :deep(.ag-title-side) { display: none; }
-:root body .r2-step > :is(ol, p):not(#ag) { margin: 16px 24px; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+:root body .r2-step > :is(ol, p):not(#ag) { margin: var(--ag-space-05) var(--ag-pad-room); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); overflow-wrap: anywhere; }
 :root body .r2-step > ol:not(#ag) { padding: 0; list-style: none; counter-reset: line; }
 .r2-step li { display: grid; grid-template-columns: 24px minmax(0, 1fr); counter-increment: line; }
 .r2-step li::before { content: counter(line) '.'; }
-.r2-step li + li { margin-top: 8px; }
-:root body .r2-values > div:not(#ag) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; min-height: var(--ag-control); padding: 8px 24px; }
+.r2-step li + li { margin-top: var(--ag-space-03); }
+:root body .r2-values > div:not(#ag) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--ag-space-05); min-height: var(--ag-control); padding: var(--ag-space-03) var(--ag-pad-room); }
 :root body .r2-values dd:not(#ag) { margin: 0; text-align: right; overflow-wrap: anywhere; }
-:root body .backup-join:not(#ag) { margin: 0; }
-:root body .backup-join dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-:root body .backup-join dd:not(#ag) { margin: 4px 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
-@media (max-width: 767px) {
-  :root body .r2-values > div:not(#ag), :root body .backup-part:not(#ag), :root body .backup-effect:not(#ag) { padding-inline: 16px; }
-  :root body .backup-expiry > span:not(#ag) { left: 16px; }
+/* The address takes a row; the six short values stand in pairs, so the guide fits the window. */
+@media (min-width: 768px) {
+  .r2-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .r2-values > div:first-child { grid-column: 1 / -1; }
+  :root body .r2-values > div:nth-child(even):not(#ag) { border-right: var(--ag-line) solid var(--ag-wall) !important; }
 }
+:root body .backup-join:not(#ag) { margin: 0; }
+:root body .backup-join dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .backup-join dd:not(#ag) { margin: var(--ag-space-02) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
 </style>

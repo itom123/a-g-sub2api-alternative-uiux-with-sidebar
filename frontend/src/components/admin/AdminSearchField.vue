@@ -3,7 +3,7 @@
     <label :id="labelId" :for="id" :class="shortPrompt ? 'sr-only' : 'input-label'">{{ label }}</label>
     <slot name="selected" />
     <div ref="anchor" class="relative">
-      <Icon v-if="shortPrompt" name="search" size="md" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+      <span v-if="shortPrompt" class="admin-search-mark" aria-hidden="true"><Icon name="search" size="md" /></span>
       <input
         :id="id"
         ref="input"
@@ -268,22 +268,16 @@ defineExpose({ setSelection, getRevision: () => revision })
 </script>
 
 <style scoped>
-.admin-search-field .input.has-clear { padding-inline-end: 40px; }
-:root body .admin-search-field .input.has-note:not(#ag):not(#ag) { padding-inline-end: 212px; text-overflow: ellipsis; }
+.admin-search-field .input.has-clear { padding-inline-end: var(--ag-space-08); }
+:root body .admin-search-field .input.has-note:not(#ag):not(#ag) { padding-inline-end: calc(160px + var(--ag-space-09) + var(--ag-space-02)); text-overflow: ellipsis; }
 .admin-search-picked { position: absolute; top: 0; right: 48px; max-width: 160px; overflow: hidden; line-height: var(--ag-control); font-size: var(--ag-type-caption); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
-@media (max-width: 639px) { :root body .admin-search-field .input.has-note:not(#ag):not(#ag) { padding-inline-end: 40px; } .admin-search-picked { display: none; } }
-/* The way back stands where a list has its chevron. */
-.admin-search-clear {
-  position: absolute;
-  inset-inline-end: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-}
-.admin-search-clear:hover { outline: 1px solid currentColor; outline-offset: -4px; }
+@media (max-width: 639px) { :root body .admin-search-field .input.has-note:not(#ag):not(#ag) { padding-inline-end: var(--ag-space-08); } .admin-search-picked { display: none; } }
+/* The mark and the way back are those of every search (common/SearchInput.vue): 16px in, and the field's last square. */
+.admin-search-mark { position: absolute; z-index: 1; inset-block: 0; left: var(--ag-space-05); display: flex; align-items: center; pointer-events: none; }
+:root body .admin-search-mark:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .admin-search-clear:not(#ag) { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--ag-control); height: 100%; min-height: 0; padding: 0; border: var(--ag-line) solid transparent !important; background: transparent; background-clip: padding-box !important; cursor: pointer; }
+:root body .admin-search-clear:hover:enabled:not(#ag) { background: var(--ag-hover) !important; }
+:root body .admin-search-clear:focus-visible:not(#ag) { outline-offset: calc(-1 * var(--ag-focus)); }
 .admin-search-options {
   position: fixed;
   display: block;
@@ -295,12 +289,13 @@ defineExpose({ setSelection, getRevision: () => revision })
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--ag-space-04);
   width: 100%;
-  padding: 0 16px;
+  padding: 0 var(--ag-space-05);
   text-align: start;
 }
 :root body .admin-search-options .admin-search-note:not(#ag) { font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
 .admin-search-options .select-option:not(.select-option-selected) .admin-search-note { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
-.admin-search-options .select-option:disabled { opacity: 0.55; cursor: not-allowed; }
+/* Already chosen: the word loses its weight (contract: off), the row stays where it was. */
+:root body .admin-search-options .select-option:disabled:not(#ag):not(#ag), :root body .admin-search-options .select-option:disabled .admin-search-note:not(#ag):not(#ag) { opacity: 1; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent) !important; cursor: not-allowed; }
 </style>

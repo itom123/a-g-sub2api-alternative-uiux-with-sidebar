@@ -620,13 +620,42 @@ CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，�
   servers ask, that nothing is uploaded from the browser, the one-minute limit, and that the score is only for their own
   reference. The score carries its grade letter. Changing language on the landing page translates the current report
   or error in place without another lookup.
+- **Threats, route and browser (owner, 24 December 2026: "strengthen the IP check function … more powerful at cyber
+  security level and give more information to the users … the globe design will also be one of the results").**
+  - *Threat reports*, downloaded and matched locally like the other lists: Spamhaus DROP (criminal networks, a sign of its
+    own worth 60), Emerging Threats compromised hosts, blocklist.de and IPsum from three feeds on (15 each, together at most
+    30). PSBL joined the DNS blocklists; DroneBL's answer code says why it lists an address. The range lists now have their
+    IPv6 halves, and an IPv4-only list says `na`, no longer `clear`, about an IPv6 address. The first check after a restart
+    waits for the lists.
+  - *Route* (`route.go`, `GET /api/v1/ip-check/route`, asked after the report so that the score never waits): RIPEstat gives
+    the shortest AS path from up to six RIPE RIS collectors, the RPKI state (RFC 6811), the number of origins, the share of
+    observers that see the block, when it was first seen, the abuse contact and the place. **RIPE is asked about the
+    announced block only, never about the visitor's address**; the visitor's part of the block is found in the answer, here.
+    At most six questions are open at a time (RIPEstat allows eight). RIPEstat hangs now and
+    then, so a question that hangs is asked again after 3 and 4 seconds; a refused one is not. RIPE asks to be told of regular use above 1,000
+    questions a day; one check is five. Nothing is cached. Reverse DNS is forward-confirmed. None of this has a weight:
+    state `info` is worth knowing and changes no score.
+  - *Place* (owner, 24 December: the dot must be "accurate for all users"): GeoLite2, as RIPEstat publishes it. A named city
+    is a full mark (within 100 km). Where only the country is known, and for mobile networks, the answer is the circle in
+    which 95 percent of the country's town dwellers live (`areas.go`), drawn as a circle with an open mark, never the
+    database's default point. Behind a VPN, a relay or a server the mark says EXIT, not YOU. Tested against RIPE Atlas probes:
+    country right for 98 percent of some 290 home connections, a named city within 50 km for 81 percent, 97.9 percent of
+    12,000 probes inside their country's circle. Operators' geofeeds (RFC 8805) were no better where both exist (85 against
+    83 percent within 50 km) and DB-IP Lite was worse, so neither is used.
+  - *Browser*, on the device only: a WebRTC leak test (one packet to Cloudflare's public STUN server, only after the visitor
+    starts the check; the answer is not uploaded) and whether the page came encrypted, beside time zone and language. The
+    time zone is compared with the place of the network, and with its registration only when the place is unknown.
+  - *Page*: `NetworkGlobe` takes a `plan`. The landing page keeps the six planned cities; the answer shows the visitor's
+    network in front, with its address beside it, and the measured ways to it. The rooms under it say the same in words. Each
+    mark that can be acted on gets one sentence, with links to the lists' own removal pages (they carry no address). "Copy
+    report" copies the answer as text.
 - **Registration notice (`RegisterView.vue`).** Above the form, whether registration is on or off: "{site} 不对外开放注册，也
   不是面向公众提供的服务；本站仅供受邀成员内部调试与学习使用" and a request not to register uninvited, as an amber-rail note.
   In the form, a required confirmation ("我是受邀成员，已知悉 … 不对外开放，仅供内部调试与学习使用"): neither the email
   sign-up nor any third-party sign-up starts until it is ticked. The wording states only what the owner stated; it makes no
   claim about payments or commercial terms.
 
-Guard tests: `backend/internal/ipcheck/check_test.go`, `components/home/__tests__/IpCheckTerminal.spec.ts`,
+Guard tests: `backend/internal/ipcheck/check_test.go`, `route_test.go`, `components/home/__tests__/IpCheckTerminal.spec.ts`,
 `views/auth/__tests__/RegisterView.spec.ts`. The review server serves `/__ipcheck/<clean|caution|risky|unverified>`; the
 glyph probe checks the signed-out home, register and login pages and every IP-check outcome.
 
@@ -1337,3 +1366,81 @@ account, group and channel forms are equal before and after.
 - After the event, remove it: delete `components/seasonal` and
   `e2e/christmas.spec.ts`. Then remove its lines from `App.vue`,
   `AgGlitchMark.vue` and `e2e/fixtures.ts`, and this section.
+
+## 43. One scale: the AG_> system
+
+The owner asked on 24 December 2026 to follow the logic of Carbon and Atlassian
+("do not invent, stick to the rules"). The rules are in `/DESIGN.md`. The reasons
+and the checks are in [AG-SYSTEM.md](AG-SYSTEM.md). The identity is in
+[AG-VISUAL-IDENTITY.md](AG-VISUAL-IDENTITY.md).
+
+**Fork-owned files**
+- `frontend/src/styles/ag-tokens.css`: each space, size, type role, weight, time
+  and line. `main.ts` loads it before the other AG stylesheets.
+- `frontend/src/styles/__tests__/agTokens.spec.ts`: fails on a number that is not
+  a token.
+- `frontend/src/components/home/`: `networkGlobe.ts`, `landDots.ts` (Natural
+  Earth, public domain). The cities and lines are planned by hand. Do not add a
+  host name, an address or a live state.
+- `frontend/e2e/identity.html`, `Identity.vue`: the identity as sheets, drawn
+  with the parts of the product.
+
+**Hook points**
+- `frontend/tailwind.config.js` maps the names of Tailwind (`p-2.5`, `text-sm`,
+  `font-medium`) to the tokens. Keep this when upstream changes the file.
+- `.ag-set` is a stack now. It frames each child and spaces it. Do not give a
+  child a margin or a frame.
+
+**Rules that a merge can break without an error**
+- A soft wall needs `!important` (`border: 1px solid var(--ag-wall) !important`):
+  `goblin.css` makes each border ink.
+- `.ag-floor` stands free on the axis. In a dialog, a sheet or a phone card it
+  needs `data-bleed`.
+
+## 43. Bulk editing and announcement audiences
+
+The owner asked on 24 December 2026 for bulk editing on each list, for
+administrators and for customers, and for announcements that go to particular
+users.
+
+**How it works**
+- A bulk change uses the endpoint of one record, with five requests at a time.
+  Thus each record keeps its own validation, permission and audit entry. Do not
+  add a batch endpoint for a list that has a partial update.
+- A row that fails stays selected. The dialog shows the reason. "Apply" sends
+  only the failed rows again.
+- A selection ends when the filters or the search change. No unseen row changes.
+- A balance change sends one idempotency key for each account. While the answer
+  is missing, only the same change can be sent again.
+- `restrict_public_groups` on many users stores their public groups first. If not,
+  each key in a public group stops.
+- "Select all" stops above 2,000 rows. It never selects a part of a list.
+
+**Fork-owned files**
+- `frontend/src/components/bulk/`: `BulkBand.vue` (the acts), `BulkEditDialog.vue`
+  and `BulkFieldInput.vue` (the fields), and one file for each list.
+- `frontend/src/composables/useBulkList.ts`, `frontend/src/utils/bulkRun.ts`.
+- `frontend/src/components/admin/announcements/targeting.ts`, `UserPicker.vue`.
+- `frontend/src/i18n/locales/{en,zh}/bulk.ts`.
+- `frontend/e2e/bulk-editing.spec.ts`.
+
+**Hook points**
+- `backend/internal/domain/announcement.go`: the conditions `user`, `recharged`,
+  `registered_days`, `unused_days`, `email_domain` and `role`, and the operator
+  `not_in`. The rules are in the JSON column `targeting`. There is no migration.
+  A version without these conditions shows such an announcement to nobody.
+- `POST /admin/announcements/reach` counts the active users that the rules match.
+  It writes no audit entry.
+- `UpdateUserBalance` returns no error after the balance is written. The handler
+  finishes the change when the browser stops waiting.
+- `redeemCodeRepository.Delete` keeps used codes (`REDEEM_CODE_DELETE_USED`).
+- `accountRepository.BindGroups` tells the scheduler when no group is left.
+- `POST /admin/accounts/bulk-update` accepts `group_ids_mode`: `replace` (default),
+  `add` or `remove`.
+
+**Rules that a merge can break without an error**
+- `AnnouncementTargeting.Matches` takes an `AnnouncementAudience`. When upstream
+  adds a condition, add the fact to `newAnnouncementAudience` too.
+- The user API must not return the targeting rules. They contain account IDs.
+- The only condition group of an announcement has no delete button. Without a
+  group the announcement goes to everyone.

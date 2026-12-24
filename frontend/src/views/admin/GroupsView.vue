@@ -4,23 +4,12 @@
       <template #filters>
         <RecordToolbar>
           <template #search>
-            <div class="relative w-full sm:w-64">
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-              />
-              <input
-                v-model="searchQuery"
-                type="text"
-                :placeholder="t('admin.groups.searchGroups')"
-                :aria-label="t('admin.groups.searchGroups')"
-                :title="t('admin.groups.searchGroups')"
-                :data-ag-short-prompt="t('common.search')"
-                class="input pl-10"
-                @input="handleSearch"
-              />
-            </div>
+            <SearchInput
+              v-model="searchQuery"
+              :placeholder="t('admin.groups.searchGroups')"
+              :short-prompt="t('common.search')"
+              @search="handleSearch"
+            />
           </template>
           <template #primary>
             <button
@@ -134,6 +123,14 @@
           :columns="columns"
           :data="groups"
           :loading="loading"
+          :lines="tableLines"
+          :error="loadFailed && !groups.length ? t('admin.groups.failedToLoad') : undefined"
+          @retry="loadGroups"
+          row-key="id"
+          selectable
+          :selected-keys="bulk.ids"
+          :selection-label="(group: AdminGroup) => t('common.selectRow', { name: group.name })"
+          @update:selected-keys="bulk.setIds"
           :server-side-sort="true"
           default-sort-key="sort_order"
           default-sort-order="asc"
@@ -260,7 +257,7 @@
           <template #cell-capacity="{ row, mobile }">
             <GroupCapacityBadge
               v-if="capacityMap.get(row.id)"
-              :class="{ 'group-capacity-line': mobile }"
+              :class="mobile ? 'group-capacity-line' : 'group-capacity'"
               :concurrency-used="capacityMap.get(row.id)!.concurrencyUsed"
               :concurrency-max="capacityMap.get(row.id)!.concurrencyMax"
               :sessions-used="capacityMap.get(row.id)!.sessionsUsed"
@@ -273,14 +270,13 @@
 
           <!-- Today, yesterday and total on one line; the header names them and the hover repeats them, so the row stays one
                line tall (owner, 6 December: the groups table took "way too much space vertically"). -->
-          <template #cell-usage="{ row }">
+          <template #cell-usage="{ row, mobile }">
             <span v-if="usageLoading" class="text-xs text-gray-400">—</span>
             <span v-else class="ag-group-usage" role="group" data-testid="group-usage" :title="usageSummary(row)" :aria-label="usageSummary(row)">
-              <span :data-label="t('admin.groups.usageToday')" aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.today_cost ?? 0) }}</span>
-              <span class="ag-group-usage-sep" aria-hidden="true">/</span>
-              <span :data-label="t('admin.groups.usageYesterday')" aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0) }}</span>
-              <span class="ag-group-usage-sep" aria-hidden="true">/</span>
-              <span :data-label="t('admin.groups.usageTotal')" aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.total_cost ?? 0) }}</span>
+              <template v-for="(amount, index) in usageAmounts(row, mobile)" :key="index">
+                <span v-if="index" class="ag-group-usage-sep" aria-hidden="true">/</span>
+                <span :data-label="usageLabels[index]" aria-hidden="true">{{ amount }}</span>
+              </template>
             </span>
           </template>
 
@@ -307,10 +303,10 @@
           </template>
 
           <template #empty>
-            <EmptyState v-if="loadFailed" :title="t('admin.groups.failedToLoad')" :action-text="t('admin.groups.retry')" :action-icon="false" @action="loadGroups" />
-            <EmptyState v-else :title="t('admin.groups.noGroupsYet')" />
+            <EmptyState :title="t(searchQuery.trim() || activeFilterCount ? 'catalog.noMatches' : 'admin.groups.noGroupsYet')" />
           </template>
         </DataTable>
+        <GroupBulk :list="bulk" />
       </template>
 
       <template #pagination>
@@ -360,7 +356,7 @@
                   field="description"
                   multiline
                   rows="2"
-                  :placeholder="t('admin.groups.optionalDescription')"
+                  optional
                 />
               </div>
               <template v-if="!authStore.isSimpleMode">
@@ -485,19 +481,20 @@
               :title="t('admin.groups.peakRate.title')"
               :switch-label="t('admin.groups.peakRate.enable')"
               :hint="t('admin.groups.peakRate.multiplierHint')"
-              bare
             >
-              <FieldBand :rooms="3">
-                <FieldRoom :label="t('admin.groups.peakRate.peakStart')" :control-id="`${fieldId}-${dialog.mode}-form-peak-start`">
-                  <input :id="`${fieldId}-${dialog.mode}-form-peak-start`" v-model="dialog.form.peak_start" type="time" class="input" />
-                </FieldRoom>
-                <FieldRoom :label="t('admin.groups.peakRate.peakEnd')" :control-id="`${fieldId}-${dialog.mode}-form-peak-end`">
-                  <input :id="`${fieldId}-${dialog.mode}-form-peak-end`" v-model="dialog.form.peak_end" type="time" class="input" />
-                </FieldRoom>
-                <FieldRoom :label="t('admin.groups.peakRate.peakMultiplier')" :hint="t('admin.groups.peakRate.multiplierHint')" :control-id="`${fieldId}-${dialog.mode}-form-peak-multiplier`">
-                  <input :id="`${fieldId}-${dialog.mode}-form-peak-multiplier`" v-model.number="dialog.form.peak_rate_multiplier" type="number" step="0.001" min="0" class="input" placeholder="1" />
-                </FieldRoom>
-              </FieldBand>
+              <div>
+                <label :for="`${fieldId}-${dialog.mode}-form-peak-start`" class="input-label">{{ t("admin.groups.peakRate.peakStart") }}</label>
+                <input :id="`${fieldId}-${dialog.mode}-form-peak-start`" v-model="dialog.form.peak_start" type="time" class="input" />
+              </div>
+              <div>
+                <label :for="`${fieldId}-${dialog.mode}-form-peak-end`" class="input-label">{{ t("admin.groups.peakRate.peakEnd") }}</label>
+                <input :id="`${fieldId}-${dialog.mode}-form-peak-end`" v-model="dialog.form.peak_end" type="time" class="input" />
+              </div>
+              <div class="ag-wide">
+                <label :for="`${fieldId}-${dialog.mode}-form-peak-multiplier`" class="input-label">{{ t("admin.groups.peakRate.peakMultiplier") }}</label>
+                <input :id="`${fieldId}-${dialog.mode}-form-peak-multiplier`" v-model.number="dialog.form.peak_rate_multiplier" type="number" step="0.001" min="0" class="input" placeholder="1" />
+                <p class="input-hint">{{ t("admin.groups.peakRate.multiplierHint") }}</p>
+              </div>
             </SwitchSection>
 
             <!-- 分组利润控制（五个平台 token 请求） -->
@@ -508,31 +505,27 @@
               :title="t('admin.groups.profitControl.title')"
               :switch-label="t('admin.groups.profitControl.enable')"
               :hint="dialog.form.profit_control_enabled ? t('admin.groups.profitControl.enabledHint') : t('admin.groups.profitControl.disabledHint')"
-              bare
             >
-              <FieldBand :rooms="2">
-                <FieldRoom :label="t('admin.groups.profitControl.minMargin')" :control-id="`${fieldId}-${dialog.mode}-form-profit-margin`">
-                  <input :id="`${fieldId}-${dialog.mode}-form-profit-margin`" v-model.number="dialog.form.profit_min_margin_percent" type="number" step="0.1" min="0" max="99.99" class="input" placeholder="0" />
-                </FieldRoom>
-                <FieldRoom :label="t('admin.groups.profitControl.safetyBuffer')" :hint="t('admin.groups.profitControl.safetyBufferHint')" :control-id="`${fieldId}-${dialog.mode}-form-profit-buffer`">
-                  <input :id="`${fieldId}-${dialog.mode}-form-profit-buffer`" v-model.number="dialog.form.profit_safety_buffer_percent" type="number" step="0.1" min="0" max="99.99" class="input" placeholder="0" />
-                </FieldRoom>
-              </FieldBand>
+              <div>
+                <label :for="`${fieldId}-${dialog.mode}-form-profit-margin`" class="input-label">{{ t("admin.groups.profitControl.minMargin") }}</label>
+                <input :id="`${fieldId}-${dialog.mode}-form-profit-margin`" v-model.number="dialog.form.profit_min_margin_percent" type="number" step="0.1" min="0" max="99.99" class="input" placeholder="0" />
+              </div>
+              <div>
+                <label :for="`${fieldId}-${dialog.mode}-form-profit-buffer`" class="input-label">{{ t("admin.groups.profitControl.safetyBuffer") }}</label>
+                <input :id="`${fieldId}-${dialog.mode}-form-profit-buffer`" v-model.number="dialog.form.profit_safety_buffer_percent" type="number" step="0.1" min="0" max="99.99" class="input" placeholder="0" />
+                <p class="input-hint">{{ t("admin.groups.profitControl.safetyBufferHint") }}</p>
+              </div>
             </SwitchSection>
 
             <!-- Codex 网页搜索按次计费（仅 openai 平台） -->
-            <SetSection v-if="dialog.form.platform === 'openai'" :title="t('admin.groups.webSearchPricing.title')" bare>
-              <FieldBand :rooms="1">
-                <FieldRoom
-                  :label="t('admin.groups.webSearchPricing.pricePerCall')"
-                  :hint="t('admin.groups.webSearchPricing.pricePerCallHint')"
-                  :control-id="`${fieldId}-${dialog.mode}-form-web-search-price-per-call`"
-                  :note="appliedRate(dialog.form, 'search') === 1 ? undefined : `= ${dialog.webSearchPreview}`"
-                  :note-title="t('admin.groups.webSearchPricing.finalPricePreview', { price: dialog.webSearchPreview })"
-                >
-                  <CurrencyInput :id="`${fieldId}-${dialog.mode}-form-web-search-price-per-call`" v-model.number="dialog.form.web_search_price_per_call" type="number" step="any" min="0" :placeholder="cnyPlaceholder(String(DEFAULT_WEB_SEARCH_PRICE_PER_CALL))" class="input" />
-                </FieldRoom>
-              </FieldBand>
+            <SetSection v-if="dialog.form.platform === 'openai'" :title="t('admin.groups.webSearchPricing.title')">
+              <div class="ag-wide">
+                <label :for="`${fieldId}-${dialog.mode}-form-web-search-price-per-call`" class="input-label">{{ t("admin.groups.webSearchPricing.pricePerCall") }}</label>
+                <CurrencyInput :id="`${fieldId}-${dialog.mode}-form-web-search-price-per-call`" v-model.number="dialog.form.web_search_price_per_call" type="number" step="any" min="0" :placeholder="cnyPlaceholder(String(DEFAULT_WEB_SEARCH_PRICE_PER_CALL))" class="input" />
+                <!-- What a search costs after the group's rate. -->
+                <p v-if="appliedRate(dialog.form, 'search') !== 1" class="input-hint" data-keep :title="t('admin.groups.webSearchPricing.finalPricePreview', { price: dialog.webSearchPreview })">= {{ dialog.webSearchPreview }}</p>
+                <p class="input-hint">{{ t("admin.groups.webSearchPricing.pricePerCallHint") }}</p>
+              </div>
             </SetSection>
 
             <!-- 图片生成计费配置：独立倍率在关闭生图时仍作用于图片 Token，因此始终在场；每格下方是乘上倍率后的最终单价 -->
@@ -569,14 +562,16 @@
                   </FieldRoom>
                 </template>
               </FieldBand>
-              <FieldBand v-if="dialog.form.platform === 'gemini' && dialog.form.allow_image_generation && dialog.form.allow_batch_image_generation" :rooms="2">
-                <FieldRoom :label="t('admin.groups.imagePricing.batchDiscountMultiplier')" :control-id="`${fieldId}-${dialog.mode}-form-batch-image-discount-multiplier`">
+              <div v-if="dialog.form.platform === 'gemini' && dialog.form.allow_image_generation && dialog.form.allow_batch_image_generation" class="ag-form">
+                <div>
+                  <label :for="`${fieldId}-${dialog.mode}-form-batch-image-discount-multiplier`" class="input-label">{{ t("admin.groups.imagePricing.batchDiscountMultiplier") }}</label>
                   <input :id="`${fieldId}-${dialog.mode}-form-batch-image-discount-multiplier`" v-model.number="dialog.form.batch_image_discount_multiplier" type="number" step="0.0001" min="0" class="input" placeholder="0.5" />
-                </FieldRoom>
-                <FieldRoom :label="t('admin.groups.imagePricing.batchHoldMultiplier')" :control-id="`${fieldId}-${dialog.mode}-form-batch-image-hold-multiplier`">
+                </div>
+                <div>
+                  <label :for="`${fieldId}-${dialog.mode}-form-batch-image-hold-multiplier`" class="input-label">{{ t("admin.groups.imagePricing.batchHoldMultiplier") }}</label>
                   <input :id="`${fieldId}-${dialog.mode}-form-batch-image-hold-multiplier`" v-model.number="dialog.form.batch_image_hold_multiplier" type="number" step="0.0001" min="0" class="input" placeholder="0.6" />
-                </FieldRoom>
-              </FieldBand>
+                </div>
+              </div>
             </SetSection>
 
             <!-- 视频生成计费配置（仅 Grok 平台） -->
@@ -723,19 +718,23 @@
           <!-- ===== Requests -->
           <template #requests>
             <!-- 无效请求兜底仅 anthropic/antigravity 平台，且非订阅分组 -->
-            <FieldBand :rooms="takesInvalidFallback(dialog.form) ? 2 : 1">
-              <FieldRoom :label="t('admin.groups.form.rpmLimit')" :hint="t('admin.groups.form.rpmLimitHint')" :control-id="`${fieldId}-${dialog.mode}-form-rpm-limit`">
+            <div class="ag-form" data-run>
+              <div>
+                <label :for="`${fieldId}-${dialog.mode}-form-rpm-limit`" class="input-label">{{ t("admin.groups.form.rpmLimit") }}</label>
                 <input :id="`${fieldId}-${dialog.mode}-form-rpm-limit`" v-model.number="dialog.form.rpm_limit" type="number" min="0" step="1" class="input" :placeholder="t('admin.groups.form.rpmLimitPlaceholder')" />
-              </FieldRoom>
-              <FieldRoom v-if="takesInvalidFallback(dialog.form)" :label="t('admin.groups.invalidRequestFallback.title')" :hint="t('admin.groups.invalidRequestFallback.hint')" :control-id="`${fieldId}-${dialog.mode}-form-fallback-group-id-on-invalid-request`">
+                <p class="input-hint">{{ t("admin.groups.form.rpmLimitHint") }}</p>
+              </div>
+              <div v-if="takesInvalidFallback(dialog.form)">
+                <label :for="`${fieldId}-${dialog.mode}-form-fallback-group-id-on-invalid-request`" class="input-label">{{ t("admin.groups.invalidRequestFallback.title") }}</label>
                 <Select
                   :id="`${fieldId}-${dialog.mode}-form-fallback-group-id-on-invalid-request`"
                   v-model="dialog.form.fallback_group_id_on_invalid_request"
                   :options="dialog.invalidFallbackOptions"
                   :placeholder="t('admin.groups.invalidRequestFallback.noFallback')"
                 />
-              </FieldRoom>
-            </FieldBand>
+                <p class="input-hint">{{ t("admin.groups.invalidRequestFallback.hint") }}</p>
+              </div>
+            </div>
 
             <!-- 账号过滤控制 (OpenAI/Antigravity/Anthropic/Gemini) -->
             <SetSection v-if="['openai', 'antigravity', 'anthropic', 'gemini'].includes(dialog.form.platform)" :title="t('admin.groups.accountFilters.title')" bare>
@@ -756,13 +755,12 @@
               v-model="dialog.form.claude_code_only"
               :title="t('admin.groups.claudeCode.title')"
               :hint="t('admin.groups.claudeCode.tooltip')"
-              bare
             >
-              <FieldBand :rooms="1">
-                <FieldRoom :label="t('admin.groups.claudeCode.fallbackGroup')" :hint="t('admin.groups.claudeCode.fallbackHint')" :control-id="`${fieldId}-${dialog.mode}-form-fallback-group-id`">
-                  <Select :id="`${fieldId}-${dialog.mode}-form-fallback-group-id`" v-model="dialog.form.fallback_group_id" :options="dialog.fallbackOptions" :placeholder="t('admin.groups.claudeCode.noFallback')" />
-                </FieldRoom>
-              </FieldBand>
+              <div class="ag-wide">
+                <label :for="`${fieldId}-${dialog.mode}-form-fallback-group-id`" class="input-label">{{ t("admin.groups.claudeCode.fallbackGroup") }}</label>
+                <Select :id="`${fieldId}-${dialog.mode}-form-fallback-group-id`" v-model="dialog.form.fallback_group_id" :options="dialog.fallbackOptions" :placeholder="t('admin.groups.claudeCode.noFallback')" />
+                <p class="input-hint">{{ t("admin.groups.claudeCode.fallbackHint") }}</p>
+              </div>
             </SwitchSection>
 
             <!-- MCP XML 协议注入（仅 antigravity 平台） -->
@@ -804,11 +802,12 @@
             >
               <template v-if="dialog.form.platform === 'openai'" #default>
                 <div class="group-sources">
-                  <FieldBand :rooms="3" stack :label="t('admin.groups.openaiMessages.familyMappingTitle')">
-                    <FieldRoom v-for="family in dispatchFamilies" :key="family.key" :label="t('admin.groups.openaiMessages.familyModel', { family: family.name })" :control-id="`${fieldId}-${dialog.mode}-form-${family.key.replace(/_/g, '-')}`">
+                  <div class="ag-form group-families" role="group" :aria-label="t('admin.groups.openaiMessages.familyMappingTitle')">
+                    <div v-for="family in dispatchFamilies" :key="family.key">
+                      <label :for="`${fieldId}-${dialog.mode}-form-${family.key.replace(/_/g, '-')}`" class="input-label">{{ t("admin.groups.openaiMessages.familyModel", { family: family.name }) }}</label>
                       <input :id="`${fieldId}-${dialog.mode}-form-${family.key.replace(/_/g, '-')}`" v-model="dialog.form[family.key]" type="text" class="input" :placeholder="t(family.placeholder)" />
-                    </FieldRoom>
-                  </FieldBand>
+                    </div>
+                  </div>
                   <p class="input-hint">{{ t("admin.groups.openaiMessages.familyMappingHint") }}</p>
                 </div>
                 <SetSection v-if="dialog.form.exact_model_mappings.length" :title="t('admin.groups.openaiMessages.exactMappingTitle')" :level="4" bare>
@@ -984,7 +983,7 @@
                 <input :id="`${fieldId}-composite-route-form-priority`" v-model.number="compositeRouteForm.priority" type="number" min="1" step="1" class="input" />
               </div>
               <div class="ag-wide">
-                <label :for="`${fieldId}-composite-route-form-notes`" class="input-label">{{ t("admin.groups.compositeRoutes.notes") }}</label>
+                <label :for="`${fieldId}-composite-route-form-notes`" class="input-label">{{ t("admin.groups.compositeRoutes.notes") }} <span class="ag-label-mark">{{ t("common.optional") }}</span></label>
                 <textarea :id="`${fieldId}-composite-route-form-notes`" v-model.trim="compositeRouteForm.notes" rows="2" class="input"></textarea>
               </div>
             </div>
@@ -997,18 +996,18 @@
         </template>
 
         <template #preview>
-          <div class="ag-tool-room">
+          <div class="ag-tool-room group-preview-tools">
             <input v-model.trim="compositePreviewModel" type="text" class="input" :aria-label="t('usage.model')" placeholder="openrouter/gpt-5" @keyup.enter="previewCompositeRoute" />
             <Select v-model="compositePreviewEndpoint" :aria-label="t('admin.groups.compositeRoutes.endpoint')" :options="compositeRouteEndpointOptions" />
-            <button type="button" class="btn btn-secondary" :disabled="compositePreviewLoading || !compositePreviewModel" :aria-label="t('admin.groups.compositeRoutes.preview')" :title="t('admin.groups.compositeRoutes.preview')" @click="previewCompositeRoute"><Icon name="play" size="sm" aria-hidden="true" /></button>
+            <button type="button" class="btn btn-secondary" :disabled="compositePreviewLoading || !compositePreviewModel" @click="previewCompositeRoute"><Icon name="play" size="sm" aria-hidden="true" />{{ t("admin.groups.compositeRoutes.preview") }}</button>
           </div>
           <template v-if="compositePreviewDecision">
-            <div v-if="compositePreviewDecision.matched" role="status">
+            <section v-if="compositePreviewDecision.matched" role="status">
               <span class="sr-only">{{ t("admin.groups.compositeRoutes.matched") }}</span>
               <dl class="ag-rooms ag-figures group-decision" data-stack style="--ag-rooms: 3">
                 <div v-for="fact in compositeDecisionFacts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
               </dl>
-            </div>
+            </section>
             <p v-else class="group-line" data-tone="warn" role="status">▲ {{ t("admin.groups.compositeRoutes.notMatched") }} · {{ compositePreviewDecision.reason }}</p>
           </template>
         </template>
@@ -1049,6 +1048,8 @@ import { isManagedOpenClawGroup } from '@/utils/openclaw'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
 import { cnyNumber, roundCnyQuota, toCny } from '@/utils/currency'
+import { compactNumber } from '@/utils/compactNumber'
+import { oneWord } from '@/utils/oneWord'
 
 import { useId, ref, reactive, computed, onMounted, watch } from "vue";
 import { useElementSize, useMediaQuery } from "@vueuse/core";
@@ -1083,6 +1084,7 @@ import HelpTooltip from "@/components/common/HelpTooltip.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import RowActions from '@/components/common/RowActions.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
 import EmptyState from "@/components/common/EmptyState.vue";
 import Select from "@/components/common/Select.vue";
 import PhoneFilterDisclosure from "@/components/common/PhoneFilterDisclosure.vue";
@@ -1141,6 +1143,8 @@ import {
   createModelAllowlistState as createInitialModelAllowlistState,
   setModelAllowlistCandidates,
 } from "./groupModelAllowlist";
+import GroupBulk from "@/components/bulk/GroupBulk.vue";
+import { useBulkList } from "@/composables/useBulkList";
 import { createModelAllowlistCandidatesTracker } from "./modelAllowlistCandidates";
 import { normalizeSupportedModelScopesForPlatform } from "./groupsSupportedModelScopes";
 import {
@@ -1274,9 +1278,9 @@ const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
 const allColumns = computed<Column[]>(() => {
   const basic: Column[] = [
     { key: "name", label: t("admin.groups.columns.name"), sortable: true, mobileRole: "title" },
-    { key: "id", label: t("admin.groups.columns.id"), sortable: true, mobileRole: "pair" },
+    { key: "id", label: t("admin.groups.columns.id"), sortable: true, mobileRole: "pair", numeric: true },
     { key: "platform", label: t("admin.groups.columns.platform"), sortable: true, mobileRole: "pair" },
-    { key: "account_count", label: t("admin.groups.columns.accounts"), sortable: true, mobileRole: "pair" },
+    { key: "account_count", label: t("admin.groups.columns.accounts"), sortable: true, mobileRole: "pair", numeric: true },
     { key: "status", label: t("admin.groups.columns.status"), sortable: true, mobileRole: "corner" },
     { key: "actions", label: t("admin.groups.columns.actions"), sortable: false },
   ];
@@ -1284,7 +1288,7 @@ const allColumns = computed<Column[]>(() => {
   return [
     ...basic.slice(0, 3),
     { key: "billing_type", label: t("admin.groups.columns.billingShort"), fullLabel: t("admin.groups.columns.billingType"), sortable: true, mobileRole: "pair" },
-    { key: "rate_multiplier", label: t("admin.groups.columns.rateShort"), fullLabel: t("admin.groups.columns.rateMultiplier"), sortable: true, mobileRole: "pair" },
+    { key: "rate_multiplier", label: t("admin.groups.columns.rateShort"), fullLabel: t("admin.groups.columns.rateMultiplier"), sortable: true, mobileRole: "pair", numeric: true },
     { key: "is_exclusive", label: t("admin.groups.columns.type"), sortable: true, mobileRole: "pair" },
     basic[3],
     { key: "capacity", label: t("admin.groups.columns.capacity"), sortable: false, mobileRole: "block" },
@@ -1648,6 +1652,12 @@ const capacityMap = ref<
     }
   >
 >(new Map());
+// One line a record, unless some capacity takes a second and third line (sessions, requests a minute): then every row
+// has two, so that the rows never differ.
+const tableLines = computed<1 | 2>(() => isColumnVisible("capacity") && groups.value.some((group) => {
+  const capacity = capacityMap.value.get(group.id);
+  return !!capacity && (capacity.sessionsMax > 0 || capacity.rpmMax > 0);
+}) ? 2 : 1);
 const searchQuery = ref("");
 const filters = reactive({
   platform: "",
@@ -2291,12 +2301,11 @@ const deleteConfirmMessage = computed(() => {
   if (!deletingGroup.value) {
     return "";
   }
+  const name = oneWord(deletingGroup.value.name);
   if (deletingGroup.value.subscription_type === "subscription") {
-    return t("admin.groups.deleteConfirmSubscription", {
-      name: deletingGroup.value.name,
-    });
+    return t("admin.groups.deleteConfirmSubscription", { name });
   }
-  return t("admin.groups.deleteConfirm", { name: deletingGroup.value.name });
+  return t("admin.groups.deleteConfirm", { name });
 });
 
 const loadLiveCapability = async () => {
@@ -2345,6 +2354,26 @@ const compactCards = computed(() => desktop.value && listWidth.value > 0 && list
 
 // An empty frame says why it is empty: no groups, or no answer.
 const loadFailed = ref(false);
+const listFilters = () => ({
+  platform: (filters.platform as GroupPlatform) || undefined,
+  status: filters.status as any,
+  is_exclusive: !authStore.isSimpleMode && filters.is_exclusive
+    ? filters.is_exclusive === "true"
+    : undefined,
+  search: searchQuery.value.trim() || undefined,
+});
+
+const bulk = useBulkList<AdminGroup>({
+  rows: groups,
+  getId: (group) => group.id,
+  getName: (group) => group.name,
+  reload: () => loadGroups(),
+  scope: listFilters,
+  fetchPage: (page, size) => adminAPI.groups.list(page, size, { ...listFilters(), sort_by: "id", sort_order: "asc" }),
+  total: () => pagination.total,
+  pagination,
+});
+
 const loadGroups = async () => {
   if (abortController) {
     abortController.abort();
@@ -2358,12 +2387,7 @@ const loadGroups = async () => {
       pagination.page,
       pagination.page_size,
       {
-        platform: (filters.platform as GroupPlatform) || undefined,
-        status: filters.status as any,
-        is_exclusive: !authStore.isSimpleMode && filters.is_exclusive
-          ? filters.is_exclusive === "true"
-          : undefined,
-        search: searchQuery.value.trim() || undefined,
+        ...listFilters(),
         sort_by: sortState.sort_by,
         sort_order: sortState.sort_order,
       },
@@ -2390,7 +2414,8 @@ const loadGroups = async () => {
       return;
     }
     loadFailed.value = true;
-    appStore.showError(t("admin.groups.failedToLoad"));
+    // Without rows the list itself says it, with its Retry; a notice would say it twice.
+    if (groups.value.length) appStore.showError(t("admin.groups.failedToLoad"));
     console.error("Error loading groups:", error);
   } finally {
     if (abortController === currentController && !signal.aborted) {
@@ -2419,13 +2444,22 @@ function accountTone(row: AdminGroup): "ok" | "warn" | "crit" | "none" {
   return "ok";
 }
 
-function usageSummary(row: AdminGroup): string {
+const usageLabels = computed(() => [t("admin.groups.usageToday"), t("admin.groups.usageYesterday"), t("admin.groups.usageTotal")]);
+const usageCosts = (row: AdminGroup) => {
   const usage = usageMap.value.get(row.id);
-  return [
-    `${t("admin.groups.usageToday")} ¥${formatCost(usage?.today_cost ?? 0)}`,
-    `${t("admin.groups.usageYesterday")} ¥${formatCost(usage?.yesterday_cost ?? 0)}`,
-    `${t("admin.groups.usageTotal")} ¥${formatCost(usage?.total_cost ?? 0)}`,
-  ].join(" · ");
+  return [usage?.today_cost ?? 0, usage?.yesterday_cost ?? 0, usage?.total_cost ?? 0];
+};
+function usageSummary(row: AdminGroup): string {
+  return usageCosts(row).map((cost, index) => `${usageLabels.value[index]} ¥${formatCost(cost)}`).join(" · ");
+}
+
+/** Three amounts share one line of a row. Where their digits would leave the column, the large ones are written short (the
+ *  hover has every digit); on a card each has a room of its own. */
+function usageAmounts(row: AdminGroup, card?: boolean): string[] {
+  const costs = usageCosts(row);
+  const whole = costs.map((cost) => `¥${formatCost(cost)}`);
+  if (card || whole.join("").length <= 18) return whole;
+  return costs.map((cost, index) => (toCny(cost) >= 10000 ? `¥${compactNumber(toCny(cost))}` : whole[index]));
 }
 
 function accountSummary(row: AdminGroup): string {
@@ -2516,13 +2550,10 @@ const loadCapacitySummary = async () => {
   }
 };
 
-let searchTimeout: ReturnType<typeof setTimeout>;
+// SearchInput waits until the typing pauses.
 const handleSearch = () => {
-  clearTimeout(searchTimeout);
-  searchTimeout = setTimeout(() => {
-    pagination.page = 1;
-    loadGroups();
-  }, 300);
+  pagination.page = 1;
+  loadGroups();
 };
 
 const handlePageChange = (page: number) => {
@@ -3330,12 +3361,13 @@ const compositeViews = computed(() => [
   { value: "preview", label: t("admin.groups.compositeRoutes.preview") },
 ]);
 const compositeRouteColumns = computed<Column[]>(() => [
-  { key: "public_model", label: t("admin.groups.compositeRoutes.publicModel"), width: 270, mobileRole: "title" },
-  { key: "upstream_model", label: t("admin.groups.compositeRoutes.upstreamModel"), width: 240, mobileRole: "lead" },
-  { key: "endpoint", label: t("admin.groups.compositeRoutes.endpoint"), width: 104, mobileRole: "pair" },
-  { key: "priority", label: t("admin.groups.compositeRoutes.priority"), width: 80, mobileRole: "pair" },
+  // The widths fit the dialog, so no column waits off to the side.
+  { key: "public_model", label: t("admin.groups.compositeRoutes.publicModel"), width: 240, mobileRole: "title" },
+  { key: "upstream_model", label: t("admin.groups.compositeRoutes.upstreamModel"), width: 188, mobileRole: "lead" },
+  { key: "endpoint", label: t("admin.groups.compositeRoutes.endpoint"), width: 92, mobileRole: "pair" },
+  { key: "priority", label: t("admin.groups.compositeRoutes.priority"), width: 80, mobileRole: "pair", numeric: true },
   { key: "enabled", label: t("admin.groups.columns.status"), width: 96, mobileRole: "corner" },
-  { key: "actions", label: t("admin.groups.columns.actions"), width: 104 },
+  { key: "actions", label: t("admin.groups.columns.actions"), width: 96 },
 ]);
 const compositeDecisionFacts = computed(() => {
   const decision = compositePreviewDecision.value;
@@ -3474,9 +3506,9 @@ const deleteCompositeRoute = async (route: CompositeModelRoute) => {
   const target = compositeRoutesGroup.value;
   if (!target) return;
   if (!await confirmAction({
-    title: t("common.delete"),
+    title: t("admin.groups.compositeRoutes.deleteRoute"),
     message: t("admin.groups.compositeRoutes.deleteConfirm"),
-    subject: [target.name, route.public_model, route.upstream_model].filter(Boolean).join(" · "),
+    subject: [target.name, route.public_model, route.upstream_model].filter(Boolean).map(oneWord).join(" · "),
     confirmText: t("common.delete"),
     danger: true
   }) || compositeRoutesGroup.value?.id !== target.id) return;
@@ -3535,6 +3567,7 @@ const confirmDelete = async () => {
 
   try {
     await adminAPI.groups.delete(deletingGroup.value.id);
+    bulk.remove([deletingGroup.value.id]);
     appStore.showSuccess(t("admin.groups.groupDeleted"));
     showDeleteDialog.value = false;
     deletingGroup.value = null;
@@ -3941,44 +3974,72 @@ onMounted(() => {
 .group-sources > .input-hint { text-align: center; }
 /* Phones open a hint as a line of its own (ag-overlays.css §7); under several rooms it is a room too: paper below it, a wall above. */
 @media (max-width: 767px) {
-  .group-sources > .input-hint { border-top: 1px solid var(--ag-rule); }
-  :root body :is(.group-sources, .ag-form):is(:hover, :has(:focus-visible)) > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag) { padding: 8px var(--ag-u); background: var(--ag-paper) !important; text-align: center; }
+  .group-sources > .input-hint { border-top: 1px solid var(--ag-wall) !important; }
+  :root body :is(.group-sources, .ag-form):is(:hover, :has(:focus-visible)) > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag) { padding: var(--ag-space-03) var(--ag-space-05); background: var(--ag-paper) !important; text-align: center; }
 }
 .group-wide { grid-column: 1 / -1; }
-:root body .group-rule:not(#ag) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
-.group-rule > .ag-form { background: var(--ag-paper); }
-:root body .group-rule > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+/* Three models of one kind are thirds. */
+@media (min-width: 768px) { .ag-form.group-families { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 0; } }
+:root body .group-rule:not(#ag) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-wall); }
+.group-rule > .ag-form { padding-block: var(--ag-space-05); background: var(--ag-paper); }
+.ag-form-bare > .group-rule:first-child { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+:root body .group-rule > .ag-floor:not(#ag) { align-content: start; margin: 0; padding: var(--ag-space-05) var(--ag-pad-room); }
+/* Where a view takes the rest of its dialog, the last room of the rule has it, not every row a share. */
+:root body [data-near] > .group-rule:not(#ag) { display: flex; flex-direction: column; }
+[data-near] > .group-rule > :last-child { flex: 1 0 auto; }
+/* On a phone the model has the whole line, its endpoint and the button share the next. */
+@media (max-width: 767px) { :root body .group-preview-tools.ag-tool-room:not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } :root body .group-preview-tools > :first-child:not(#ag) { grid-column: 1 / -1 !important; } }
+@media (max-width: 767px) { :root body .group-rule > .ag-floor > .btn:not(#ag):not(#ag) { width: 100%; } }
 /* Never lower than the margins it reaches over: a single row then stands on the foot as well. */
-:root body .group-order:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-height: calc(var(--ag-margin) * 2); background: var(--ag-rule); }
+:root body .group-order:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-height: calc(var(--ag-margin) * 2); background: var(--ag-wall); }
 .group-order-row { display: grid; grid-template-columns: var(--ag-band) minmax(0, 1fr) var(--ag-band) var(--ag-band); gap: 1px; cursor: grab; }
 .group-order-row:active { cursor: grabbing; }
 .group-order-row > * { min-height: var(--ag-band); background: var(--ag-paper); }
 .group-order-row > :is(.group-order-place, button) { display: grid; place-items: center; }
+.group-order-name > .line-clamp-2 { text-wrap: balance; }
 .group-order-place { font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
-.group-order-name { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; padding: 4px var(--ag-u); font-size: var(--ag-type-body); font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
-/* Marks and short figures need little; the name, the three amounts and the state need the rest. */
-:root body .groups-list :deep(.table-wrapper tr > [data-column='billing_type']):not(#ag):not(#ag), :root body .groups-list :deep(.table-wrapper tr > [data-column='rate_multiplier']):not(#ag):not(#ag) { width: 7%; }
-:root body .groups-list :deep(.table-wrapper tr > [data-column='is_exclusive']):not(#ag):not(#ag) { width: 6%; }
-:root body .groups-list :deep(.table-wrapper tr > [data-column='status']):not(#ag):not(#ag) { width: 9%; }
-.group-name { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 12px; }
-.group-name:has(> svg) { grid-template-columns: 20px minmax(0, 1fr); }
-.group-route { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; min-width: 0; }
+.group-order-name { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: var(--ag-gap-icon); min-width: 0; padding: var(--ag-space-02) var(--ag-space-05); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+/* Marks and short figures need little; the name, the readings, the three amounts and the state need the rest. */
+:root body .groups-list :deep(.table-wrapper tr > [data-column='billing_type']):not(#ag):not(#ag) { width: 7%; }
+:root body .groups-list :deep(.table-wrapper tr > [data-column='rate_multiplier']):not(#ag):not(#ag), :root body .groups-list :deep(.table-wrapper tr > [data-column='is_exclusive']):not(#ag):not(#ag) { width: 6%; }
+:root body .groups-list :deep(.table-wrapper tr > [data-column='capacity']):not(#ag):not(#ag) { width: 11%; padding: var(--ag-space-02) !important; }
+:root body .groups-list :deep(.table-wrapper tr > [data-column='status']):not(#ag):not(#ag) { width: 8%; }
+/* A laptop's row has no room for three amounts of 14px beside the readings: there they are captions. */
+@media (min-width: 1024px) and (max-width: 1359px) {
+  :root body .groups-list :deep(.table-wrapper tr > [data-column='usage']):not(#ag):not(#ag) { width: 19%; }
+  :root body .groups-list :deep(td .ag-group-usage:not(#ag):not(#ag):not(#ag)), :root body .groups-list :deep(td .ag-group-usage > span:not(#ag):not(#ag):not(#ag)) { font-size: var(--ag-type-caption); }
+}
+/* With the number or the platform switched on the list is as wide as its words: a long name leaves the amounts their room. */
+:root body .groups-list :deep(table:has(th:nth-child(10)) td .group-name) { max-width: 240px; }
+.group-name { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--ag-gap-icon); }
+.group-name:has(> svg) { grid-template-columns: 16px minmax(0, 1fr); }
+.group-route { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); max-width: 100%; min-width: 0; }
 .group-route[data-card] { justify-content: flex-start; }
 .group-route > svg { flex: none; }
-.group-word { display: inline-flex; align-items: center; gap: 8px; }
+.group-word { display: inline-flex; align-items: center; gap: var(--ag-space-03); }
 :root body .group-word[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .group-word[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 /* A mark has no baseline of its own: in a row it stands on the row's middle, like the words beside it. */
 .groups-list :deep(td :is(.ag-group-icon, .ag-group-accounts)) { min-height: 24px; vertical-align: top; }
-/* On a card the drawn padlock, not its square, starts on the label's edge. */
-.ag-group-icon[data-card] { margin-left: -4px; }
-/* On a card the three amounts stand in thirds, the same on every card. */
-.groups-list :deep(.data-card .ag-group-usage > [data-label]) { flex: 1 1 0; min-width: 0; }
-:root body .group-capacity-line:not(#ag) { flex-flow: row wrap; gap: 4px 24px; }
-:root body .group-order-row > button:not(:disabled):is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+/* On a card the drawn padlock, not its square, starts on the label's edge, and stands on the line of the figure beside it. */
+:root body .ag-group-icon[data-card]:not(#ag) { height: var(--ag-lead-body); margin-left: calc(var(--ag-space-02) * -1); }
+/* The drawn signal, not its square, ends on the card's edge: its drawing leaves a sixth of the square free. */
+.groups-list :deep(.data-card .ag-group-signal:not(#ag)) { width: auto; }
+.groups-list :deep(.data-card .ag-group-signal > svg) { margin-inline-end: calc(var(--ag-icon-header) / -6); }
+/* On a card the three amounts stand in thirds, the same on every card, each with a name and a figure like every other field. */
+.groups-list :deep(.data-card .ag-group-usage > [data-label]) { flex: 1 1 0; min-width: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.groups-list :deep(.data-card .ag-group-usage > [data-label]::before) { margin-bottom: var(--ag-space-02); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+/* What runs is the first line of its cell; the limits are captions under it, as in the list of accounts. Three of them fit a row. */
+:root body .group-capacity:not(#ag) { gap: 0; }
+:root body td .group-capacity > :deep(.capacity-reading:nth-child(n + 2):not(#ag):not(#ag):not(#ag)), :root body td .group-capacity > :deep(.capacity-reading:nth-child(n + 2) *:not(#ag):not(#ag):not(#ag)) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body td .group-capacity > :deep(.capacity-reading:nth-child(n + 2):not([data-tone]):not(#ag)) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .group-capacity-line:not(#ag) { flex-flow: row wrap; gap: var(--ag-space-02) var(--ag-space-06); }
+:root body .group-capacity-line > :deep(.capacity-reading:not(#ag)) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .group-order-row > button:not(:disabled):hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .group-order-row > button:focus-visible:not(#ag) { outline-offset: -4px; }
 :root body .group-order-row > button:disabled:not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
 :root body .group-decision > div > dd:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-:root body .group-family:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 4px 8px; background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: 16px; text-align: center; overflow-wrap: anywhere; }
-:root body .group-line:not(#ag) { margin: 0; padding: 12px var(--ag-u); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+:root body .group-family:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: var(--ag-space-02) var(--ag-space-03); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; overflow-wrap: anywhere; }
+:root body .group-line:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-05); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
 :root body .group-line[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 </style>

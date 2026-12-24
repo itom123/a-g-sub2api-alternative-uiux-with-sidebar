@@ -32,3 +32,8 @@ const options = computed(() => props.routes.map((route) => {
   return { value: route.endpoint, name: route.name, label: `${route.name} · ${address ? address.replace(/^https?:\/\//i, '') : t('keys.setupRoute.thisSite')}` }
 }))
 </script>
+
+<style scoped>
+/* It stands at the left wall: the room behind its chevron belongs to its words. */
+:root body .ag-fill :deep(.select-trigger):not(#ag):not(#ag):not(#ag) { padding-inline-end: var(--ag-space-02); }
+</style>

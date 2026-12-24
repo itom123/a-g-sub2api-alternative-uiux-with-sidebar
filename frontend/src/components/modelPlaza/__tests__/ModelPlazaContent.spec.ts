@@ -36,6 +36,16 @@ describe('model plaza comparison workspace', () => {
     expect(wrapper.get('[data-testid="note"]').text()).toBe('人民币 / 百万 Token已计入适用倍率')
     wrapper.unmount()
   })
+  it('keeps the two views in place while the prices are on their way', async () => {
+    const wrapper = render()
+    await wrapper.setProps({ response: null, loading: true })
+    expect(wrapper.findAll('[role="tab"]')).toHaveLength(2)
+    const panel = wrapper.get('[role="tabpanel"]')
+    expect(panel.attributes('id')).toBe(wrapper.get('[role="tab"][aria-selected="true"]').attributes('aria-controls'))
+    expect(panel.get('[role="status"]').text()).not.toBe('')
+    expect(wrapper.find('[data-testid="comparison-stub"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
   it('switches between comparison and complete details without refreshing or saving', async () => {
     const wrapper = render()
     expect(wrapper.get('[data-testid="comparison-stub"]').text()).toContain('deepseek-flash')

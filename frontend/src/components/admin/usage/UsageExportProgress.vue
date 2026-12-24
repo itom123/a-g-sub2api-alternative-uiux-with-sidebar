@@ -34,9 +34,9 @@ const percent = computed(() => Math.min(100, Math.max(0, Math.round(Number.isFin
 </script>
 
 <style scoped>
-.usage-export { display: grid; gap: 8px; text-align: center; }
-:root body .usage-export > p:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: 20px; font-variant-numeric: tabular-nums; }
-:root body .usage-export > .usage-export-figure:not(#ag) { font-size: var(--ag-type-figure); font-weight: 700; line-height: 40px; }
-.usage-export > .ag-meter { margin-block: 8px; }
+.usage-export { display: grid; gap: var(--ag-space-03); text-align: center; }
+:root body .usage-export > p:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); font-variant-numeric: tabular-nums; }
+:root body .usage-export > .usage-export-figure:not(#ag) { font-size: var(--ag-type-figure); font-weight: 600; line-height: var(--ag-lead-figure); }
+.usage-export > .ag-meter { margin-block: var(--ag-space-03); }
 .usage-export .ag-meter-track { display: block; }
 </style>

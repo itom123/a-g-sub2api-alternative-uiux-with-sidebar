@@ -2,23 +2,22 @@
   <!-- One context range or tier of a price, a record of its band. -->
   <FieldBand :rooms="mode === 'token' ? 7 : 4" :lines="mode === 'token' && enableMultipliers ? 2 : 1" :index="index" :headed="index > 1" :alert="isEmpty ? t('admin.channels.form.noPriceYet') : undefined" :remove-label="t('common.remove')" @remove="emit('remove')">
     <template v-if="mode === 'token'">
-      <FieldRoom :label="t('admin.channels.form.minTokens')" :control-id="`${fieldId}-min`">
+      <!-- What has no multiplier (the two limits, one cache price) stands over both lines: no empty room under it. -->
+      <FieldRoom :label="t('admin.channels.form.minTokens')" :control-id="`${fieldId}-min`" :class="{ 'interval-tall': enableMultipliers }">
         <input :id="`${fieldId}-min`" :value="interval.min_tokens" type="number" min="0" class="input" @input="emitField('min_tokens', toInt(($event.target as HTMLInputElement).value))" />
       </FieldRoom>
-      <FieldRoom :label="t('admin.channels.form.maxInclusive')" :control-id="`${fieldId}-max`">
+      <FieldRoom :label="t('admin.channels.form.maxInclusive')" :control-id="`${fieldId}-max`" :class="{ 'interval-tall': enableMultipliers }">
         <input :id="`${fieldId}-max`" :value="interval.max_tokens ?? ''" type="number" min="0" class="input" placeholder="∞" @input="emitField('max_tokens', toIntOrNull(($event.target as HTMLInputElement).value))" />
       </FieldRoom>
-      <FieldRoom v-for="(field, place) in priceFields" :key="field.key" :style="{ '--turn': place * 2 + 1 }" :label="t(field.label)" :control-id="`${fieldId}-${field.key}`">
+      <FieldRoom v-for="(field, place) in priceFields" :key="field.key" :style="{ '--turn': place * 2 + 1 }" :class="{ 'interval-tall interval-alone': enableMultipliers && !field.multiplier }" :label="t(field.label)" :control-id="`${fieldId}-${field.key}`">
         <CurrencyInput :id="`${fieldId}-${field.key}`" :model-value="interval[field.key]" type="number" step="any" min="0" class="input" placeholder="—" @update:model-value="emitField(field.key, String($event))" />
       </FieldRoom>
       <!-- A multiplier stands under the price it multiplies, in a narrow band beside it. -->
       <template v-if="enableMultipliers">
-        <span v-for="blank in 2" :key="`blank-${blank}`" class="field-band-blank" aria-hidden="true" />
         <template v-for="(field, place) in priceFields" :key="`${field.key}-multiplier`">
           <FieldRoom v-if="field.multiplier" :style="{ '--turn': place * 2 + 2 }" :label="t(field.multiplier.label)" :control-id="`${fieldId}-${field.multiplier.key}`">
             <input :id="`${fieldId}-${field.multiplier.key}`" :value="interval[field.multiplier.key]" type="number" step="any" min="0.000001" class="input" placeholder="×" @input="emitField(field.multiplier.key, ($event.target as HTMLInputElement).value)" />
           </FieldRoom>
-          <span v-else class="field-band-blank" data-pair :style="{ '--turn': place * 2 + 2 }" aria-hidden="true" />
         </template>
       </template>
     </template>
@@ -110,3 +109,9 @@ function toIntOrNull(val: string): number | null {
   return isNaN(n) ? null : n
 }
 </script>
+
+<style scoped>
+.interval-tall { grid-row: span 2; justify-content: flex-start; }
+/* In a narrow band of pairs a price without a multiplier takes its row. */
+@container (max-width: 39.99rem) { :root body .interval-alone:not(#ag) { flex-basis: 100%; } }
+</style>

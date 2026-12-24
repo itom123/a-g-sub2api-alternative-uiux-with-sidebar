@@ -4,7 +4,7 @@ import { placeFloatingPanel, readViewportBounds, type FloatingPlacement } from '
 /** Distance kept from every edge of the visible screen (the golden ladder's 12). */
 export const FLOATING_INSET = 12
 /** Space between a trigger and its panel. */
-export const FLOATING_GAP = 4
+export const FLOATING_GAP = 0
 
 export type FloatingWidth = number | 'anchor' | 'content'
 
@@ -37,11 +37,12 @@ const POSITION_PROPERTIES = ['position', 'left', 'top', 'right', 'bottom', 'widt
  */
 function readAnchor(anchor: HTMLElement): { rect: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width'>, gap: number, room: boolean } {
   const box = anchor.getBoundingClientRect()
-  if (anchor.closest('.ag-tool-room, .ag-title-side, .ag-fill')) {
+  const trigger = anchor.matches('button') ? anchor : anchor.querySelector<HTMLElement>('button') ?? anchor
+  if (parseFloat(getComputedStyle(trigger).borderTopWidth) > 0) return { rect: box, gap: -1, room: false }
+  if (anchor.closest('.ag-tool-room, .ag-title-side, .ag-fill, .data-card-actions')) {
     return { rect: { left: box.left - 1, right: box.right + 1, top: box.top, bottom: box.bottom, width: box.width + 2 }, gap: 0, room: true }
   }
-  const trigger = anchor.matches('button') ? anchor : anchor.querySelector<HTMLElement>('button') ?? anchor
-  return { rect: box, gap: parseFloat(getComputedStyle(trigger).borderTopWidth) > 0 ? -1 : FLOATING_GAP, room: false }
+  return { rect: box, gap: FLOATING_GAP, room: false }
 }
 
 /**
@@ -88,7 +89,8 @@ export function useFloatingPanel(options: UseFloatingPanelOptions) {
     style.position = 'fixed'
     style.right = 'auto'
     style.bottom = 'auto'
-    style.maxWidth = `${usableWidth}px`
+    // A field nearly as wide as the screen sets the limit: long names wrap, the panel keeps the field's walls.
+    style.maxWidth = `${width === 'anchor' && rect.width > usableWidth * 0.75 ? rect.width : usableWidth}px`
     if (typeof width === 'number') {
       style.width = `${Math.min(Math.max(width, minWidth), usableWidth)}px`
       style.minWidth = '0px'

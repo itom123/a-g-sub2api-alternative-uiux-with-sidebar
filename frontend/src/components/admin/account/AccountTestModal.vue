@@ -43,7 +43,7 @@
 
         <!-- Optional media for a real generation or transcription: the field is the button, and then the file's name -->
         <div v-if="supportsImageUpload" class="ag-wide">
-          <label :for="`${fieldId}-image-file-input`" class="input-label">{{ imageUploadLabel }}</label>
+          <label :for="`${fieldId}-image-file-input`" class="input-label">{{ imageUploadLabel }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
           <button type="button" class="btn btn-secondary ag-test-file" :title="uploadName || undefined" :disabled="status === 'connecting'" @click="imageFileInput?.click()">
             <span>{{ uploadName || t('admin.accounts.grok.chooseImageFile') }}</span>
           </button>
@@ -61,7 +61,7 @@
         </div>
 
         <div v-if="supportsAudioUpload" class="ag-wide">
-          <label :for="`${fieldId}-audio-file-input`" class="input-label">{{ t('admin.accounts.grok.audioUploadLabel') }}</label>
+          <label :for="`${fieldId}-audio-file-input`" class="input-label">{{ t('admin.accounts.grok.audioUploadLabel') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
           <button type="button" class="btn btn-secondary ag-test-file" :title="uploadName || undefined" :disabled="status === 'connecting'" @click="audioFileInput?.click()">
             <span>{{ uploadName || t('admin.accounts.grok.chooseAudioFile') }}</span>
           </button>
@@ -789,17 +789,17 @@ watch(
 </script>
 
 <style scoped>
-.ag-test-output { max-height: 240px; min-height: 128px; overflow-y: auto; padding: var(--ag-u) calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; overflow-wrap: anywhere; }
+.ag-test-output { max-height: 240px; min-height: 128px; overflow-y: auto; padding: var(--ag-space-05) var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
 .ag-test-output > p { min-height: 20px; margin: 0; white-space: pre-wrap; }
 .ag-test-output[data-empty] { display: grid; place-items: center; text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
-.ag-test-verdict { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); margin: 0; padding: 8px calc(var(--ag-u) * 1.5); border-top: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: 20px; }
+.ag-test-verdict { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-pad-room); border-top: 1px solid var(--ag-wall) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .ag-test-verdict > .badge { min-width: 0; max-width: 100%; }
 .ag-test-verdict > .badge > span { min-width: 0; overflow-wrap: anywhere; }
 :root body .ag-test-file:not(#ag) { justify-content: center; width: 100%; height: var(--ag-control); }
 .ag-test-file > span { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
-.ag-test-upload { display: block; width: 100%; max-height: 160px; margin-top: 8px; border: 1px solid var(--ag-rule); object-fit: contain; }
-.ag-test-media { margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); }
-.ag-test-media + .ag-test-media { border-top: 1px solid var(--ag-rule); }
+.ag-test-upload { display: block; width: 100%; max-height: 160px; margin-top: var(--ag-space-03); border: 1px solid var(--ag-rule); object-fit: contain; }
+.ag-test-media { margin: 0; padding: var(--ag-space-05) var(--ag-pad-room); }
+.ag-test-media + .ag-test-media { border-top: 1px solid var(--ag-wall) !important; }
 .ag-test-media > :is(audio, video) { display: block; width: 100%; max-height: 360px; }
-.ag-test-media > figcaption { margin-top: 8px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; }
+.ag-test-media > figcaption { margin-top: var(--ag-space-03); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
 </style>

@@ -50,11 +50,11 @@ function isNumber(value: string | number) {
 dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--ag-g-15);
+  gap: var(--ag-space-05);
 }
 .reading-cell {
   min-width: 0;
-  padding-block-start: var(--ag-g-9);
+  padding-block-start: var(--ag-space-03);
   border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent);
 }
 dt, dd span { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
@@ -69,7 +69,7 @@ strong {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.with-details strong { --size: var(--ag-type-title); margin-block: var(--ag-g-4); }
+.with-details strong { --size: var(--ag-type-title); margin-block: var(--ag-space-02); }
 strong.ag-reading-number {
   font-size: clamp(var(--ag-type-caption), 160cqi / var(--ag-digits), var(--size));
   white-space: nowrap;

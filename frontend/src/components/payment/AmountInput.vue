@@ -2,22 +2,26 @@
   <!-- How much: the page's one figure, written on a line, and under it the usual sums. A row of sums is a power of ten,
        a column is a 1, a 2 or a 5; a sum fills in the line, so the figure is always the one that counts. -->
   <div class="ag-star pay-amount">
-    <label :for="fieldId" :class="error ? 'sr-only' : 'account-caption'">{{ t('payment.amountLabel') }}</label>
-    <p v-if="error" role="alert" class="pay-amount-error">{{ error }}</p>
-    <div class="pay-amount-line" data-span="half">
-      <span aria-hidden="true">{{ symbol }}</span>
-      <CurrencyInput v-if="currency === 'USD'" :id="fieldId" :model-value="modelValue" min="0" step="0.01" @update:model-value="emit('update:modelValue', $event === '' ? null : $event)" />
-      <input
-        v-else
-        :id="fieldId"
-        type="text"
-        inputmode="decimal"
-        autocomplete="off"
-        :value="customText"
-        :placeholder="placeholderText"
-        @input="handleInput"
-      />
-      <span>{{ code }}</span>
+    <label :for="fieldId" class="account-caption">{{ t('payment.amountLabel') }}</label>
+    <div class="pay-amount-field" data-span="half">
+      <div class="pay-amount-line" :data-invalid="error ? '' : undefined" :style="{ '--ag-digits': digits, '--hint': placeholderText.length }">
+        <span aria-hidden="true">{{ symbol }}</span>
+        <CurrencyInput v-if="currency === 'USD'" :id="fieldId" :model-value="modelValue" min="0" step="0.01" :aria-invalid="error ? true : undefined" :aria-describedby="error ? `${fieldId}-error` : undefined" @update:model-value="emit('update:modelValue', $event === '' ? null : $event)" />
+        <input
+          v-else
+          :id="fieldId"
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          :value="customText"
+          :placeholder="placeholderText"
+          :aria-invalid="error ? true : undefined"
+          :aria-describedby="error ? `${fieldId}-error` : undefined"
+          @input="handleInput"
+        />
+        <span>{{ code }}</span>
+      </div>
+      <p v-if="error" :id="`${fieldId}-error`" role="alert" class="input-error-text pay-amount-error">{{ error }}</p>
     </div>
   </div>
   <div class="ag-rooms pay-amounts" role="group" :aria-label="t('payment.quickAmounts')" :style="{ '--ag-rooms': columns, '--pay-narrow': narrowColumns }">
@@ -41,7 +45,7 @@
 
 <script setup lang="ts">
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
-import { formatCny, groupReading } from '@/utils/currency'
+import { formatCny, groupReading, toCny } from '@/utils/currency'
 import { ref, computed, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RechargeBonusTier } from '@/types/payment'
@@ -63,7 +67,7 @@ const props = withDefaults(defineProps<{
   multiplier?: number
   /** 支付币种（折扣模式第二行实付金额的币种与精度） */
   currency?: string
-  /** Why this sum cannot be paid; it takes the place of the field's name, so nothing moves. */
+  /** Why this sum cannot be paid, in one sentence under the field. */
   error?: string
 }>(), {
   amounts: () => [10, 20, 50, 100, 200, 500, 1000, 2000, 5000],
@@ -142,6 +146,9 @@ const placeholderText = computed(() => {
   return t('payment.enterAmount')
 })
 
+/** How long the sum in the line is: a long one is written smaller, so no digit is ever cut. */
+const digits = computed(() => Math.max(1, props.currency === 'USD' ? String(Number(toCny(props.modelValue).toPrecision(12))).length : customText.value.length))
+
 const AMOUNT_PATTERN = /^\d*(\.\d{0,2})?$/
 
 function selectAmount(amt: number) {
@@ -178,18 +185,27 @@ watch(() => props.modelValue, (v) => {
 
 <style scoped>
 :root body .pay-amount:not(#ag) { align-content: center; }
-:root body .pay-amount-error:not(#ag) { margin: 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: 16px; color: var(--ag-crit-ink) !important; }
+/* The message stands 4px under the field, in the star's own air: its first line takes no height, so nothing moves. */
+.pay-amount-field { --message: var(--ag-lead-caption); }
+:root body .pay-amount-error:not(#ag) { margin: var(--ag-gap-help) 0 calc((var(--ag-gap-help) + var(--message)) * -1); text-wrap: balance; }
 /* A cheque's line: the sign at its start, the currency at its end, the sum on the axis between them. */
-.pay-amount-line { display: grid; grid-template-columns: calc(var(--ag-u) * 3) minmax(0, 1fr) calc(var(--ag-u) * 3); align-items: baseline; border-bottom: 1px solid var(--ag-rule); }
-:root body .pay-amount-line:focus-within:not(#ag) { box-shadow: inset 0 -3px 0 var(--ag-ink) !important; }
+.pay-amount-line { --room: calc((100cqi - 2 * var(--ag-space-09)) * 1.6); --size: var(--ag-type-display); display: grid; grid-template-columns: var(--ag-space-09) minmax(0, 1fr) var(--ag-space-09); align-items: baseline; border-bottom: 1px solid var(--ag-rule); container-type: inline-size; }
+/* Written on, the line is twice as strong, as a field's frame is; a refused sum makes it red either way. */
+:root body .pay-amount-line:focus-within:not(#ag) { box-shadow: inset 0 calc(var(--ag-line) * -1) 0 var(--ag-ink) !important; }
+:root body .pay-amount-line[data-invalid]:not(#ag) { border-color: var(--ag-crit) !important; }
+:root body .pay-amount-line[data-invalid]:focus-within:not(#ag) { box-shadow: inset 0 calc(var(--ag-line) * -1) 0 var(--ag-crit) !important; }
 .pay-amount-line > :first-child { text-align: left; }
 .pay-amount-line > :last-child { text-align: right; }
 :root body .pay-amount-line > span:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-:root body .pay-amount-line > input:not(#ag) { width: 100%; height: calc(var(--ag-u) * 4.5); padding: 0; border: 0 !important; outline: 0 !important; background: transparent !important; font-size: var(--ag-type-display); font-weight: 700; line-height: calc(var(--ag-u) * 4); text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; }
-:root body .pay-amount-line > input:not(#ag)::placeholder { font-size: var(--ag-type-heading); font-weight: 400; opacity: 1; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .pay-amount-line > input:not(#ag) { width: 100%; height: calc(var(--ag-space-05) * 4.5); padding: 0; border: 0 !important; outline: 0 !important; background: transparent !important; font-size: clamp(var(--ag-type-body), var(--room) / var(--ag-digits), var(--size)); font-weight: 600; line-height: var(--ag-lead-display); text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; }
+:root body .pay-amount-line > input:not(#ag)::placeholder { font-size: clamp(var(--ag-type-body), var(--room) / var(--hint), var(--ag-type-heading)); font-weight: 400; opacity: 1; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
 .pay-amount-line > input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+/* Equal rooms, also where a phone gives the offer of the larger sums a line of its own. */
+.pay-amounts { grid-auto-rows: 1fr; }
+:root body .pay-amount-line > input[aria-invalid='true']:not(#ag):not(#ag) { outline: 0 !important; }
 @media (max-width: 767px) {
   .pay-amounts { grid-template-columns: repeat(var(--pay-narrow), minmax(0, 1fr)); }
-  :root body .pay-amount-line > input:not(#ag) { font-size: var(--ag-type-hero); }
+  .pay-amount-field { --message: var(--ag-lead-body); }
+  .pay-amount-line { --size: var(--ag-type-hero); }
 }
 </style>

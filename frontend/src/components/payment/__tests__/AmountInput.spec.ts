@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { currencyRate } from '@/utils/currency'
 import AmountInput from '../AmountInput.vue'
 
 vi.mock('vue-i18n', () => ({
@@ -38,6 +39,28 @@ describe('recharge amount input', () => {
     for (const value of ['0', '0.', '0.5', '0.50', '']) await input.setValue(value)
     expect(wrapper.emitted('update:modelValue')).toEqual([[null], [null], [0.5], [0.5], [null]])
     expect((input.element as HTMLInputElement).value).toBe('')
+  })
+})
+
+describe('the size of the sum in the line', () => {
+  const digits = (wrapper: ReturnType<typeof mountInput>) => (wrapper.get('.pay-amount-line').element as HTMLElement).style.getPropertyValue('--ag-digits')
+
+  it('follows what is written, so a long sum is never cut', async () => {
+    const wrapper = mountInput()
+    expect(digits(wrapper)).toBe('1')
+    await wrapper.get('input').setValue('1234567.89')
+    expect(digits(wrapper)).toBe('10')
+    await wrapper.get('[data-testid="quick-amount-500"]').trigger('click')
+    expect(digits(wrapper)).toBe('3')
+  })
+
+  it('counts the yuan that are shown when the channel is paid in dollars', async () => {
+    currencyRate.value = { ...currencyRate.value!, cnyPerUsd: 7 }
+    const wrapper = mount(AmountInput, { props: { modelValue: null, currency: 'USD' } })
+    expect(digits(wrapper)).toBe('1')
+    await wrapper.setProps({ modelValue: 1000 })
+    expect((wrapper.get('input').element as HTMLInputElement).value).toBe('7000')
+    expect(digits(wrapper)).toBe('4')
   })
 })
 

@@ -408,6 +408,8 @@ func (h *UserHandler) Delete(c *gin.Context) {
 	response.Success(c, gin.H{"message": "User deleted successfully"})
 }
 
+const balanceUpdateTimeout = 30 * time.Second
+
 // UpdateBalance handles updating user balance
 // POST /api/v1/admin/users/:id/balance
 func (h *UserHandler) UpdateBalance(c *gin.Context) {
@@ -430,7 +432,8 @@ func (h *UserHandler) UpdateBalance(c *gin.Context) {
 		UserID: userID,
 		Body:   req,
 	}
-	executeAdminIdempotentJSONWithResponse(c, "admin.users.balance.update", idempotencyPayload, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
+	// Booking money goes on when the browser stops waiting, so a repeated request finds an answer, not a change that is stuck.
+	executeAdminIdempotentJSONWithProjection(c, "admin.users.balance.update", idempotencyPayload, service.DefaultWriteIdempotencyTTL(), balanceUpdateTimeout, idempotencyStoreUnavailableFailClose, func(ctx context.Context) (any, error) {
 		user, execErr := h.adminService.UpdateUserBalance(ctx, userID, req.Balance, req.Operation, req.Notes)
 		if execErr != nil {
 			return nil, execErr

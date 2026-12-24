@@ -52,8 +52,10 @@
         v-if="isOpen"
         ref="dropdownRef"
         class="select-dropdown-portal"
+        :data-pointer="byKeys ? undefined : true"
         @click.stop
         @mousedown.stop
+        @mousemove="byKeys = false"
         @keydown="onDropdownKeyDown"
       >
         <!-- Search input -->
@@ -202,6 +204,8 @@ const triggerLabelIds = computed(() => {
 const emit = defineEmits<Emits>()
 
 const isOpen = ref(false)
+// The row under a pointer wears only the hover surface; the keyboard's row wears the focus ring too.
+const byKeys = ref(false)
 const searchQuery = ref('')
 const focusedIndex = ref(-1)
 const focusedOptionId = computed(() => focusedIndex.value >= 0 ? `${listId}-${focusedIndex.value}` : undefined)
@@ -344,8 +348,10 @@ const handleOptionMouseEnter = (option: any, index: number) => {
   focusedIndex.value = index
 }
 
-const toggle = () => {
+const toggle = (event?: MouseEvent) => {
   if (props.disabled) return
+  // Enter or Space on the button clicks with no click count.
+  byKeys.value = event?.detail === 0
   isOpen.value = !isOpen.value
 }
 
@@ -413,6 +419,7 @@ const clearSelection = () => {
 
 // Keyboards
 const onTriggerKeyDown = () => {
+  byKeys.value = true
   if (!isOpen.value) {
     isOpen.value = true
   }
@@ -420,6 +427,7 @@ const onTriggerKeyDown = () => {
 
 const onDropdownKeyDown = (e: KeyboardEvent) => {
   if (e.isComposing) return
+  byKeys.value = true
   switch (e.key) {
     case 'Home':
     case 'End':
@@ -522,7 +530,7 @@ onUnmounted(() => {
   @apply flex-shrink-0 text-gray-400 dark:text-dark-400;
 }
 
-.select-has-clear .select-value { padding-inline-end: var(--ag-g-31); }
+.select-has-clear .select-value { padding-inline-end: var(--ag-space-07); }
 .select-clear {
   display: flex;
   position: absolute;
@@ -531,78 +539,53 @@ onUnmounted(() => {
   transform: translateY(-50%);
   align-items: center;
   justify-content: center;
-  width: var(--ag-g-31);
-  height: var(--ag-g-31);
+  width: var(--ag-space-07);
+  height: var(--ag-space-07);
 }
-.select-clear:is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+.select-clear:hover { background: var(--ag-hover); }
+.select-clear:focus-visible { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: -2px; }
+/* A finger gets 40px (contract: targets). */
+@media (max-width: 767px) {
+  .select-has-clear .select-value { padding-inline-end: var(--ag-space-08); }
+  .select-clear { inset-inline-end: 32px; width: var(--ag-space-08); height: var(--ag-space-08); }
+}
 </style>
 
 <style>
+/* The list hangs from the field, above every dialog. Its look is ag-overlays.css §2. */
 .select-dropdown-portal {
   @apply w-max;
   /* A column: the search row keeps its place and only the options scroll when a short screen caps the height. */
   display: flex;
   flex-direction: column;
   z-index: 100000020;
-  @apply bg-white dark:bg-dark-800;
-  @apply rounded-xl;
-  @apply border border-gray-200 dark:border-dark-700;
-  @apply shadow-lg shadow-black/10 dark:shadow-black/30;
-  @apply overflow-hidden;
+  overflow: hidden;
   pointer-events: auto !important;
 }
 
-.select-dropdown-portal .select-search {
-  @apply flex items-center gap-2 px-3 py-2;
-  flex: none;
-  @apply border-b border-gray-100 dark:border-dark-700;
-}
+.select-dropdown-portal .select-search { flex: none; }
 
 .select-dropdown-portal .select-search-input {
-  @apply flex-1 bg-transparent text-sm;
-  @apply text-gray-900 dark:text-gray-100;
-  @apply placeholder:text-gray-400 dark:placeholder:text-dark-400;
-  @apply focus:outline-none;
+  @apply flex-1 bg-transparent text-sm focus:outline-none;
 }
 
+/* Seven rows and a half: the half says there are more (Atlassian, Select: 300px). */
 .select-dropdown-portal .select-options {
-  @apply max-h-80 overflow-y-auto py-1 outline-none;
+  @apply overflow-y-auto outline-none;
+  max-height: 300px;
   flex: 0 1 auto;
   min-height: 0;
   overscroll-behavior: contain;
 }
 
 .select-dropdown-portal .select-option {
-  @apply flex items-center justify-between gap-2;
-  @apply px-4 py-2.5 text-sm;
-  @apply text-gray-700 dark:text-gray-300;
-  @apply cursor-pointer transition-colors duration-150;
-  @apply hover:bg-gray-50 dark:hover:bg-dark-700;
+  @apply flex cursor-pointer items-center justify-between text-sm;
+  transition: background-color var(--ag-fast-01) var(--ag-ease);
   pointer-events: auto !important;
-}
-
-.select-dropdown-portal .select-option-selected {
-  @apply bg-primary-50 dark:bg-primary-900/20;
-  @apply text-primary-700 dark:text-primary-300;
-}
-
-.select-dropdown-portal .select-option-focused {
-  @apply bg-gray-100 dark:bg-dark-700;
-}
-
-.select-dropdown-portal .select-option-disabled {
-  @apply cursor-not-allowed opacity-40;
 }
 
 .select-dropdown-portal .select-option-group {
   @apply cursor-default select-none;
-  @apply bg-gray-50 dark:bg-dark-900;
-  @apply text-[11px] font-bold uppercase tracking-wider;
-  @apply text-gray-500 dark:text-gray-400;
-}
-
-.select-dropdown-portal .select-option-group:hover {
-  @apply bg-gray-50 dark:bg-dark-900;
 }
 
 .select-dropdown-portal .select-option-label {
@@ -610,14 +593,9 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
 }
 
-.select-dropdown-portal .select-empty {
-  @apply px-4 py-8 text-center text-sm;
-  @apply text-gray-500 dark:text-dark-400;
-}
-
-/* Remove a closed list immediately. It must not receive another option click. */
+/* A fade, and a closed list leaves at once: it must not receive another option click. */
 @media (prefers-reduced-motion: no-preference) {
-  .select-dropdown-portal { animation: ag-select-open 120ms ease-out; }
+  .select-dropdown-portal { animation: ag-select-open var(--ag-fast-02) var(--ag-ease-in); }
 }
 @keyframes ag-select-open {
   from { opacity: 0; }

@@ -1,7 +1,6 @@
 <template>
   <AppLayout>
     <div class="ag-set" data-testid="channel-status">
-      <p v-if="failed && items.length" class="monitor-alert" role="alert"><StatusMark state="warn" />{{ t('channelStatus.staleNote') }}</p>
       <MonitorHero
         :overall-status="overallStatus"
         :empty="unknown"
@@ -12,12 +11,14 @@
         @update:window="handleWindowChange"
         @refresh="refresh()"
       />
+      <p v-if="failed && items.length" class="monitor-alert" role="alert"><StatusMark state="warn" />{{ t('channelStatus.staleNote') }}</p>
       <MonitorCardGrid
         :items="items"
         :window="currentWindow"
         :countdown-seconds="countdown"
         :loading="loading"
         :failed="failed"
+        :now="now"
         :detail-cache="detailCache"
         @card-click="openDetail"
         @reload="refresh()"
@@ -28,6 +29,8 @@
       :show="showDetail"
       :monitor-id="detailTarget?.id ?? null"
       :title="detailTitle"
+      :models="1 + (detailTarget?.extra_models?.length ?? 0)"
+      :stale="detailStale"
       @close="closeDetail"
     />
   </AppLayout>
@@ -64,6 +67,10 @@ const items = ref<UserMonitorView[]>([])
 const loading = ref(false)
 /** The last reading failed: what stands on the page is older than it looks. */
 const failed = ref(false)
+/** An answer grows old while the page stands open, also with the automatic refresh switched off. */
+const now = ref(Date.now())
+let clock: ReturnType<typeof setInterval> | undefined
+const tick = () => { now.value = Date.now() }
 const currentWindow = ref<MonitorWindow>('7d')
 const detailCache = reactive<Record<number, UserMonitorDetail>>({})
 const showDetail = ref(false)
@@ -83,10 +90,16 @@ const countdown = autoRefresh.countdown
 
 // ── Computed ──
 /** How each channel stands now; an answer from long ago says nothing about it. */
-const states = computed(() => items.value.map(item => checkedLately(item.timeline, Date.now()) ? monitorState(item.primary_status) : 'none'))
-const overallStatus = computed<OverallStatus>(() => states.value.every(state => state === 'ok') ? 'operational' : 'degraded')
+const states = computed(() => items.value.map(item => checkedLately(item.timeline, now.value) ? monitorState(item.primary_status) : 'none'))
+const overallStatus = computed<OverallStatus>(() => states.value.some(state => state === 'warn' || state === 'bad') ? 'degraded' : states.value.every(state => state === 'ok') ? 'operational' : 'partial')
 /** Nothing can be said of the whole when nothing was read, or nothing was checked of late. */
 const unknown = computed(() => failed.value || states.value.every(state => state === 'none'))
+
+/** The dialog follows the list: a channel read again while it stands open is no longer old. */
+const detailStale = computed(() => {
+  const channel = items.value.find(item => item.id === detailTarget.value?.id) ?? detailTarget.value
+  return Boolean(channel) && (failed.value || !checkedLately(channel!.timeline, now.value))
+})
 
 const detailTitle = computed(() => {
   return detailTarget.value?.name || t('channelStatus.detailTitle')
@@ -110,6 +123,7 @@ async function reload(silent = false) {
     appStore.showError(extractApiErrorMessage(err, t('channelStatus.loadError')))
   } finally {
     if (abortController === ctrl) {
+      tick()
       if (!silent) loading.value = false
       autoRefresh.resetCountdown()
       abortController = null
@@ -169,6 +183,8 @@ watch(
 )
 
 onMounted(() => {
+  clock = setInterval(tick, 30_000)
+  document.addEventListener('visibilitychange', tick)
   void reload(false)
   if (appStore.cachedPublicSettings?.channel_monitor_enabled !== false) {
     autoRefresh.setEnabled(autoRefresh.enabled.value)
@@ -176,10 +192,17 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearInterval(clock)
+  document.removeEventListener('visibilitychange', tick)
   if (abortController) abortController.abort()
 })
 </script>
 
 <style scoped>
-:root body .monitor-alert:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: var(--ag-band); margin: 0; padding: 8px 24px; font-size: var(--ag-type-body); line-height: 24px; text-align: center; text-wrap: balance; }
+:root body .monitor-alert:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-04); min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-space-06); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; }
+/* On a phone a sentence of two lines keeps its mark at its first word. */
+@media (max-width: 767px) {
+  :root body .monitor-alert:not(#ag) { display: block; }
+  .monitor-alert > .status-mark { margin-inline-end: var(--ag-gap-icon); }
+}
 </style>

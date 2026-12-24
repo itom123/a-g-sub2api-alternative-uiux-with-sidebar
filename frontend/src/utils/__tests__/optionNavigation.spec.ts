@@ -53,6 +53,31 @@ it('allows both arrow directions for radio choices and leaves Tab alone', () => 
   expect(press('Tab')).toBe(true)
 })
 
+it('moves through a segmented control without changing its value', () => {
+  const group = document.createElement('div')
+  group.className = 'ag-segmented'
+  document.body.append(group)
+  group.addEventListener('keydown', focusChoice)
+  const select = vi.fn()
+  const buttons = ['true', 'false', 'false'].map((pressed, i) => {
+    const button = document.createElement('button')
+    button.setAttribute('aria-pressed', pressed)
+    button.addEventListener('click', select)
+    button.getBoundingClientRect = () => new DOMRect(i * 110, 0, 100, 38)
+    group.append(button)
+    return button
+  })
+  const press = (key: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key }))
+  buttons[0].focus()
+  press('ArrowRight')
+  expect(document.activeElement).toBe(buttons[1])
+  press('End')
+  expect(document.activeElement).toBe(buttons[2])
+  press('Home')
+  expect(document.activeElement).toBe(buttons[0])
+  expect(select).not.toHaveBeenCalled()
+})
+
 it('moves across provider rows after a resize without changing a selection', () => {
   const grid = document.createElement('div')
   grid.className = 'ag-platform-grid'

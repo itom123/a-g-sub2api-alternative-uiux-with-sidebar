@@ -1,8 +1,21 @@
 /** @type {import('tailwindcss').Config} */
+// The published scale (src/styles/ag-tokens.css). A step that upstream markup uses and the scale does not have goes to
+// its neighbour, so `p-2.5` and `gap-5` cannot leave the scale. Widths and heights keep Tailwind's own steps.
+const step = { 0: '0px', px: '1px', 0.5: '01', 1: '02', 1.5: '03', 2: '03', 2.5: '03', 3: '04', 3.5: '04', 4: '05', 5: '05', 6: '06', 7: '06', 8: '07', 9: '08', 10: '08', 11: '09', 12: '09', 14: '10', 16: '10', 20: '11', 24: '12', 40: '13' }
+const space = Object.fromEntries(Object.entries(step).map(([name, value]) => [name, value.endsWith('px') ? value : `var(--ag-space-${value})`]))
+const type = role => [`var(--ag-type-${role})`, { lineHeight: `var(--ag-lead-${role})` }]
 export default {
   content: ['./index.html', './src/**/*.{vue,js,ts,jsx,tsx}'],
   darkMode: 'class',
   theme: {
+    padding: space,
+    // 64 is the index: the page stands beside it (components/layout/AppLayout.vue).
+    margin: { auto: 'auto', ...space, 64: '16rem' },
+    gap: space,
+    space,
+    fontSize: { xs: type('caption'), sm: type('body'), base: type('body'), lg: type('title'), xl: type('title'), '2xl': type('heading'), '3xl': type('figure'), '4xl': type('hero'), '5xl': type('display'), '6xl': type('display') },
+    // Two weights: 400 reads, 600 names (Carbon productive type).
+    fontWeight: { thin: '400', extralight: '400', light: '400', normal: '400', medium: '400', semibold: '600', bold: '600', extrabold: '600', black: '600' },
     extend: {
       colors: {
         // A.G. primary controls: monochrome in either theme.

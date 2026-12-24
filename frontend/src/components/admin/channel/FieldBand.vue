@@ -42,15 +42,21 @@ const record = computed(() => props.index != null)
 
 <style scoped>
 /* A grid, so that a band stretched to the foot of its dialog stretches its rooms too. */
-:root body .field-band:not(#ag) { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; background: var(--ag-rule); }
-.field-band-rooms { display: grid; grid-template-columns: repeat(var(--rooms), minmax(0, 1fr)); gap: 1px; }
-.field-band[data-record] > .field-band-rooms { --end: calc(var(--ag-band) - 1px); grid-template-columns: var(--end) repeat(var(--rooms), minmax(0, 1fr)) var(--end); }
-/* Each end is a square of one band, its wall included, so the walls stand under the dialog's own corners. */
-.field-band-end { display: grid; box-sizing: border-box; width: var(--ag-band); border-inline-end: 1px solid var(--ag-rule); grid-column: 1; grid-row: 1 / span var(--lines); place-items: center; min-height: var(--ag-band); background: var(--ag-paper); font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
-.field-band-rooms > :slotted(.field-band-blank) { background: var(--ag-paper); }
-:root body .field-band-remove:not(#ag) { grid-column: -2; margin-inline-start: -1px; border: 0 !important; border-inline-start: 1px solid var(--ag-rule) !important; }
+:root body .field-band:not(#ag) { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; background: var(--ag-wall); }
+.field-band-rooms { display: grid; grid-template-columns: repeat(var(--rooms), minmax(0, 1fr)); gap: var(--ag-gap-wall); }
+.field-band[data-record] > .field-band-rooms { --end: calc(var(--field-end, var(--ag-band)) - 1px); grid-template-columns: var(--end) repeat(var(--rooms), minmax(0, 1fr)) var(--end); }
+/* Each end is a square of one band, its wall included, so the walls stand under the dialog's own corners. On a page the
+   form says how wide it is (--field-end), so that number and bin stand on the page's own lines. */
+.field-band-end { display: grid; box-sizing: border-box; width: var(--field-end, var(--ag-band)); border-inline-end: 1px solid var(--ag-wall) !important; grid-column: 1; grid-row: 1 / span var(--lines); place-items: center; min-height: var(--ag-band); background: var(--ag-paper); font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
+@container (min-width: 40rem) {
+  /* The room at the wall starts its words on the line of everything else that stands there. */
+  .field-band-rooms > :slotted(:first-child) { --field-start: var(--ag-pad-room); }
+  .field-band:not([data-record]) > .field-band-rooms > :slotted(:last-child) { --field-stop: var(--ag-pad-room); }
+}
+:root body .field-band-remove:not(#ag) { grid-column: -2; margin-inline-start: -1px; border: 0 !important; border-inline-start: 1px solid var(--ag-wall) !important; }
 .field-band-end[data-alert] { color: var(--ag-warn-ink); }
-:root body .field-band-remove:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body .field-band-remove:hover:not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body .field-band-remove:focus-visible:not(#ag) { outline-offset: calc(-2 * var(--ag-focus)); }
 @container (min-width: 40rem) {
   :root body .field-band[data-headed] :deep(.field-room-name):not(#ag) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
   :root body .field-band[data-headed] :deep(.field-room :is(.input, .select-trigger)):not(#ag) { height: var(--ag-band); }
@@ -60,8 +66,9 @@ const record = computed(() => props.index != null)
   .field-band-rooms > * { flex: 1 1 calc(50% - 1px); }
   .field-band-rooms > :slotted(*) { order: var(--turn, 0); }
   .field-band[data-stack] > .field-band-rooms > :slotted(*) { flex-basis: 100%; }
-  .field-band-end { order: -1; width: auto; border: 0; }
+  /* The number and the bin stand side by side on the first line: the gap between them is their one wall. */
+  :root body .field-band-end:not(#ag) { order: -1; width: auto; border: 0 !important; }
   :root body .field-band-remove:not(#ag) { margin: 0; border: 0 !important; }
-  .field-band-rooms > :slotted(.field-band-blank:not([data-pair])) { display: none; }
+
 }
 </style>

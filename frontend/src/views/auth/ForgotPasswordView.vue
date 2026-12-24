@@ -1,65 +1,77 @@
 <template>
-  <AuthLayout :title="isSubmitted ? t('auth.resetEmailSent') : t('auth.forgotPasswordTitle')">
+  <AuthLayout
+    :title="isSubmitted ? t('auth.resetEmailSent') : t('auth.forgotPasswordTitle')"
+    :class="{ 'ag-auth-checked': turnstileEnabled && turnstileSiteKey }"
+  >
     <div v-if="isSubmitted" class="ag-auth-step">
       <div class="ag-auth-body ag-auth-say" role="status">
-        <p class="ag-auth-address">{{ formData.email }}</p>
+        <p class="ag-auth-address"><BreakingText :text="formData.email" /></p>
         <p><Sentences :text="t('auth.resetEmailSentHint')" /></p>
       </div>
-      <div class="ag-floor">
+      <div class="ag-floor" data-bleed>
         <router-link to="/login" class="btn btn-primary">{{ t('auth.backToLogin') }}</router-link>
       </div>
     </div>
 
     <form v-else class="ag-auth-step" @submit.prevent="handleSubmit">
-      <div class="ag-form ag-auth-body">
-        <div class="ag-auth-solo">
-          <label for="email" class="input-label">{{ t('auth.emailLabel') }}</label>
-          <input
-            id="email"
-            v-model="formData.email"
-            type="email"
-            required
-            autofocus
-            autocomplete="email"
-            :disabled="isLoading"
-            class="input"
-            :class="{ 'input-error': errors.email }"
+      <div class="ag-auth-step ag-auth-stage">
+        <div class="ag-form ag-auth-body">
+          <div class="ag-auth-solo">
+            <label for="email" class="input-label">{{ t('auth.emailLabel') }}</label>
+            <input
+              id="email"
+              v-model="formData.email"
+              type="email"
+              required
+              autofocus
+              autocomplete="email"
+              :disabled="isLoading"
+              class="input"
+              :class="{ 'input-error': errors.email }"
+              :aria-invalid="errors.email ? true : undefined"
+              :aria-describedby="errors.email ? 'email-error' : undefined"
+            />
+            <p v-if="errors.email" id="email-error" class="input-error-text">{{ errors.email }}</p>
+          </div>
+        </div>
+        <div v-if="captchaEnabled" class="ag-auth-captcha">
+          <TurnstileWidget
+            ref="turnstileRef"
+            :turnstile-enabled="turnstileEnabled"
+            :turnstile-site-key="turnstileSiteKey"
+            :tencent-enabled="tencentCaptchaEnabled"
+            :tencent-app-id="tencentCaptchaAppId"
+            :tencent-region="tencentCaptchaRegion"
+            :aliyun-enabled="aliyunCaptchaEnabled"
+            :aliyun-scene-id="aliyunCaptchaSceneId"
+            :aliyun-prefix="aliyunCaptchaPrefix"
+            :aliyun-region="aliyunCaptchaRegion"
+            @verify="onTurnstileVerify"
+            @expire="onTurnstileExpire"
+            @error="onTurnstileError"
           />
         </div>
+        <div class="ag-floor" data-bleed>
+          <router-link to="/login" class="btn btn-secondary">{{ t('auth.backToLogin') }}</router-link>
+          <button type="submit" :disabled="isLoading || (turnstileEnabled && !turnstileToken)" class="btn btn-primary">
+            <Icon v-if="isLoading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+            {{ isLoading ? t('auth.sendingResetLink') : t('auth.sendResetLink') }}
+          </button>
+        </div>
       </div>
-      <div v-if="captchaEnabled" class="ag-auth-captcha">
-        <TurnstileWidget
-          ref="turnstileRef"
-          :turnstile-enabled="turnstileEnabled"
-          :turnstile-site-key="turnstileSiteKey"
-          :tencent-enabled="tencentCaptchaEnabled"
-          :tencent-app-id="tencentCaptchaAppId"
-          :tencent-region="tencentCaptchaRegion"
-          :aliyun-enabled="aliyunCaptchaEnabled"
-          :aliyun-scene-id="aliyunCaptchaSceneId"
-          :aliyun-prefix="aliyunCaptchaPrefix"
-          :aliyun-region="aliyunCaptchaRegion"
-          @verify="onTurnstileVerify"
-          @expire="onTurnstileExpire"
-          @error="onTurnstileError"
-        />
-      </div>
-      <div class="ag-floor">
-        <router-link to="/login" class="btn btn-secondary">{{ t('auth.backToLogin') }}</router-link>
-        <button type="submit" :disabled="isLoading || (turnstileEnabled && !turnstileToken)" class="btn btn-primary">
-          <Icon v-if="isLoading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-          {{ isLoading ? t('auth.sendingResetLink') : t('auth.sendResetLink') }}
-        </button>
-      </div>
+      <!-- Why the last try stopped: under the floor, so the button that was pressed does not move. -->
+      <p v-if="errors.turnstile || errorMessage" role="alert" class="ag-auth-error">{{ errors.turnstile || errorMessage }}</p>
     </form>
   </AuthLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, onMounted, watch } from 'vue'
+import { computed, ref, reactive, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
 import Sentences from '@/components/auth/Sentences.vue'
+import { focusFirstFault } from '@/components/auth/fieldFaults'
+import BreakingText from '@/components/common/BreakingText.vue'
 import Icon from '@/components/icons/Icon.vue'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAppStore } from '@/stores'
@@ -77,16 +89,17 @@ const isLoading = ref<boolean>(false)
 const isSubmitted = ref<boolean>(false)
 const errorMessage = ref<string>('')
 
-// Public settings
-const turnstileEnabled = ref<boolean>(false)
-const turnstileSiteKey = ref<string>('')
-const tencentCaptchaEnabled = ref<boolean>(false)
-const tencentCaptchaAppId = ref<string>('')
-const tencentCaptchaRegion = ref<string>('cn')
-const aliyunCaptchaEnabled = ref<boolean>(false)
-const aliyunCaptchaSceneId = ref<string>('')
-const aliyunCaptchaPrefix = ref<string>('')
-const aliyunCaptchaRegion = ref<string>('cn')
+// Public settings. The server injects them into the page, so the first frame already has its final rooms.
+const injected = appStore.cachedPublicSettings
+const turnstileEnabled = ref<boolean>(injected?.turnstile_enabled === true)
+const turnstileSiteKey = ref<string>(injected?.turnstile_site_key || '')
+const tencentCaptchaEnabled = ref<boolean>(injected?.tencent_captcha_enabled === true)
+const tencentCaptchaAppId = ref<string>(injected?.tencent_captcha_app_id || '')
+const tencentCaptchaRegion = ref<string>(injected?.tencent_captcha_region || 'cn')
+const aliyunCaptchaEnabled = ref<boolean>(injected?.aliyun_captcha_enabled === true)
+const aliyunCaptchaSceneId = ref<string>(injected?.aliyun_captcha_scene_id || '')
+const aliyunCaptchaPrefix = ref<string>(injected?.aliyun_captcha_prefix || '')
+const aliyunCaptchaRegion = ref<string>(injected?.aliyun_captcha_region || 'cn')
 
 // Turnstile
 const turnstileRef = ref<InstanceType<typeof TurnstileWidget> | null>(null)
@@ -118,14 +131,6 @@ const errors = reactive({
   turnstile: ''
 })
 
-const validationToastMessage = computed(() => errors.email || errors.turnstile || '')
-
-watch(validationToastMessage, (value, previousValue) => {
-  if (value && value !== previousValue) {
-    appStore.showError(value)
-  }
-})
-
 // ==================== Lifecycle ====================
 
 onMounted(async () => {
@@ -153,10 +158,10 @@ function onTurnstileVerify(token: string, randstr = ''): void {
   errors.turnstile = ''
 }
 
-function onTurnstileExpire(): void {
+function onTurnstileExpire(renewed = false): void {
   turnstileToken.value = ''
   tencentCaptchaRandstr.value = ''
-  errors.turnstile = t('auth.turnstileExpired')
+  errors.turnstile = renewed ? '' : t('auth.turnstileExpired')
 }
 
 function onTurnstileError(): void {
@@ -211,10 +216,11 @@ function validateForm(): boolean {
 
 // ==================== Form Handlers ====================
 
-async function handleSubmit(): Promise<void> {
+async function handleSubmit(event: Event): Promise<void> {
   errorMessage.value = ''
 
   if (!validateForm()) {
+    focusFirstFault(event)
     return
   }
 

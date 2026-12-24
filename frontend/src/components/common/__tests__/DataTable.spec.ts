@@ -60,7 +60,7 @@ describe('DataTable', () => {
 
     const plain = mount(DataTable, { props: { columns: [{ key: 'name', label: 'Name' }], data: [{ name: 'C1' }] } })
     expect(plain.find('.data-card-roles').exists()).toBe(false)
-    expect(plain.find('.data-card .space-y-3').exists()).toBe(true)
+    expect(plain.find('.data-card .space-y-4').exists()).toBe(true)
   })
 
   beforeEach(() => {
@@ -458,5 +458,40 @@ describe('DataTable', () => {
     await wrapper.get('[data-test="select-all-mobile"]').setValue(true)
 
     expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([99, 1, 2])
+  })
+
+  it('stands one-line records on their own row height and says so on the table', () => {
+    const columns = [{ key: 'name', label: 'Name' }]
+    const data = [{ id: 1, name: 'Case' }]
+    const two = mount(DataTable, { props: { columns, data } })
+    expect(two.get('.table-wrapper').attributes('data-lines')).toBe('2')
+    const one = mount(DataTable, { props: { columns, data, lines: 1 } })
+    expect(one.get('.table-wrapper').attributes('data-lines')).toBe('1')
+  })
+
+  it.each([false, true])('says a list could not be read and offers one retry, on cards %s', async (cards) => {
+    const wrapper = mount(DataTable, {
+      props: { cards, columns: [{ key: 'name', label: 'Name' }], data: [], error: 'Could not load the list' },
+      slots: { empty: '<p data-test="empty">Nothing yet</p>' }
+    })
+    expect(wrapper.text()).toContain('Could not load the list')
+    expect(wrapper.find('[data-test="empty"]').exists()).toBe(false)
+    const retry = wrapper.findAll('[data-testid="empty-retry"]')
+    expect(retry).toHaveLength(1)
+    await retry[0].trigger('click')
+    expect(wrapper.emitted('retry')).toHaveLength(1)
+    await wrapper.setProps({ error: '' })
+    expect(wrapper.find('[data-test="empty"]').exists()).toBe(true)
+  })
+
+  it('wraps the values of a figure column only, on the wide table only', async () => {
+    const columns = [{ key: 'name', label: 'Name' }, { key: 'cost', label: 'Cost', numeric: true }, { key: 'note', label: 'Note' }]
+    const data = [{ id: 1, name: 'Case', cost: 12.5, note: 'n' }]
+    const wide = mount(DataTable, { props: { columns, data } })
+    expect(wide.findAll('.ag-figure')).toHaveLength(1)
+    expect(wide.get('td[data-column="cost"] .ag-figure-content').text()).toBe('12.5')
+    expect(wide.get('td[data-column="cost"]').attributes('data-numeric')).toBe('true')
+    const cards = mount(DataTable, { props: { columns, data, cards: true } })
+    expect(cards.find('.ag-figure').exists()).toBe(false)
   })
 })

@@ -2,12 +2,14 @@ package ipcheck
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,19 +21,40 @@ const (
 	TorExitURL    = "https://check.torproject.org/torbulkexitlist"
 	DatacenterURL = "https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output/datacenter/ipv4.txt"
 	VPNURL        = "https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output/vpn/ipv4.txt"
-	listsRefresh  = 12 * time.Hour
-	listsRetry    = 15 * time.Minute
-	listMaxBytes  = 16 << 20
+	Datacenter6   = "https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output/datacenter/ipv6.txt"
+	VPN6          = "https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output/vpn/ipv6.txt"
+	// Networks run by criminals or hijacked by them (Spamhaus DROP: free for any use, with attribution).
+	DropURL  = "https://www.spamhaus.org/drop/drop.txt"
+	Drop6URL = "https://www.spamhaus.org/drop/dropv6.txt"
+	// Hosts seen compromised (Emerging Threats Open), hosts reported for attacks on servers in the last 48 hours
+	// (blocklist.de), and how many of some thirty threat feeds name a host (IPsum).
+	CompromisedURL = "https://rules.emergingthreats.net/blockrules/compromised-ips.txt"
+	AttacksURL     = "https://lists.blocklist.de/lists/all.txt"
+	FeedsURL       = "https://raw.githubusercontent.com/stamparm/ipsum/master/ipsum.txt"
+	// IPsum's own advice: a host on one or two feeds may be there by mistake.
+	feedsMin     = 3
+	listsRefresh = 12 * time.Hour
+	listsRetry   = 15 * time.Minute
+	listMaxBytes = 16 << 20
 )
 
-// Snapshot is one consistent set of the downloaded lists.
+// Snapshot is one consistent set of the downloaded lists. A list that comes in two files, one for each kind of address, is
+// ready when both have arrived.
 type Snapshot struct {
-	Tor             map[netip.Addr]bool
-	TorReady        bool
-	Datacenter      []netip.Prefix
-	DatacenterReady bool
-	VPN             []netip.Prefix
-	VPNReady        bool
+	Tor              map[netip.Addr]bool
+	TorReady         bool
+	Datacenter       []netip.Prefix
+	DatacenterReady  bool
+	VPN              []netip.Prefix
+	VPNReady         bool
+	Drop             []netip.Prefix
+	DropReady        bool
+	Compromised      map[netip.Addr]bool
+	CompromisedReady bool
+	Attacks          map[netip.Addr]bool
+	AttacksReady     bool
+	Feeds            map[netip.Addr]int
+	FeedsReady       bool
 }
 
 func (s Snapshot) matchDatacenter(addr netip.Addr) (bool, string) {
@@ -63,37 +86,40 @@ type Lists struct {
 	snapshot   Snapshot
 	nextAt     time.Time
 	refreshing atomic.Bool
+	// tried is closed when the first download has ended, well or not.
+	tried chan struct{}
+	once  sync.Once
 }
 
 // NewLists returns lists fetched with fetch (an HTTP GET with a 20-second timeout when nil).
 func NewLists(fetch Fetch) *Lists {
 	if fetch == nil {
-		client := &http.Client{Timeout: 20 * time.Second}
-		fetch = func(ctx context.Context, url string) (io.ReadCloser, error) {
-			req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-			if err != nil {
-				return nil, err
-			}
-			req.Header.Set("User-Agent", "ag-ipcheck/1")
-			resp, err := client.Do(req)
-			if err != nil {
-				return nil, err
-			}
-			if resp.StatusCode != http.StatusOK {
-				_ = resp.Body.Close()
-				return nil, fmt.Errorf("%s: %s", url, resp.Status)
-			}
-			return resp.Body, nil
-		}
+		fetch = httpFetch
 	}
-	return &Lists{fetch: fetch, now: time.Now}
+	return &Lists{fetch: fetch, now: time.Now, tried: make(chan struct{})}
+}
+
+var client = &http.Client{Timeout: 20 * time.Second}
+
+func httpFetch(ctx context.Context, url string) (io.ReadCloser, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "ag-ipcheck/1")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		_ = resp.Body.Close()
+		return nil, fmt.Errorf("%s: %s", url, resp.Status)
+	}
+	return resp.Body, nil
 }
 
 // Snapshot returns the current lists and starts a refresh when they are due.
 func (l *Lists) Snapshot() Snapshot {
-	if l == nil {
-		return Snapshot{}
-	}
 	l.mu.RLock()
 	snapshot, due := l.snapshot, !l.now().Before(l.nextAt)
 	l.mu.RUnlock()
@@ -106,42 +132,112 @@ func (l *Lists) Snapshot() Snapshot {
 	return snapshot
 }
 
+// Await is Snapshot for a visitor who comes right after a restart: it waits for the first download as long as ctx allows,
+// so that they do not read "could not be asked" for lists that are a second away.
+func (l *Lists) Await(ctx context.Context) Snapshot {
+	snapshot := l.Snapshot()
+	select {
+	case <-l.tried:
+	default:
+		select {
+		case <-l.tried:
+		case <-ctx.Done():
+		}
+		snapshot = l.Snapshot()
+	}
+	return snapshot
+}
+
 // Refresh downloads every list; a list that fails keeps its previous copy.
 func (l *Lists) Refresh(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	tor, torErr := l.download(ctx, TorExitURL, parseAddrs)
-	dc, dcErr := l.download(ctx, DatacenterURL, parsePrefixes)
-	vpn, vpnErr := l.download(ctx, VPNURL, parsePrefixes)
+	defer l.once.Do(func() { close(l.tried) })
+	next := Snapshot{}
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	failed := []any{}
+	load := func(name string, ready *bool, read func() error) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := read(); err != nil {
+				mu.Lock()
+				failed = append(failed, name, err)
+				mu.Unlock()
+				return
+			}
+			*ready = true
+		}()
+	}
+	load("tor", &next.TorReady, func() (err error) { next.Tor, err = download(ctx, l, parseAddrs, TorExitURL); return })
+	load("datacenter", &next.DatacenterReady, func() (err error) {
+		next.Datacenter, err = download(ctx, l, parsePrefixes, DatacenterURL, Datacenter6)
+		return
+	})
+	load("vpn", &next.VPNReady, func() (err error) { next.VPN, err = download(ctx, l, parsePrefixes, VPNURL, VPN6); return })
+	load("drop", &next.DropReady, func() (err error) { next.Drop, err = download(ctx, l, parsePrefixes, DropURL, Drop6URL); return })
+	load("compromised", &next.CompromisedReady, func() (err error) {
+		next.Compromised, err = download(ctx, l, parseAddrs, CompromisedURL)
+		return
+	})
+	load("attacks", &next.AttacksReady, func() (err error) { next.Attacks, err = download(ctx, l, parseAddrs, AttacksURL); return })
+	load("feeds", &next.FeedsReady, func() (err error) { next.Feeds, err = download(ctx, l, parseCounts, FeedsURL); return })
+	wg.Wait()
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	next := l.snapshot
-	if addrs, ok := tor.(map[netip.Addr]bool); torErr == nil && ok {
-		next.Tor, next.TorReady = addrs, true
+	last := l.snapshot
+	if !next.TorReady {
+		next.Tor, next.TorReady = last.Tor, last.TorReady
 	}
-	if prefixes, ok := dc.([]netip.Prefix); dcErr == nil && ok {
-		next.Datacenter, next.DatacenterReady = prefixes, true
+	if !next.DatacenterReady {
+		next.Datacenter, next.DatacenterReady = last.Datacenter, last.DatacenterReady
 	}
-	if prefixes, ok := vpn.([]netip.Prefix); vpnErr == nil && ok {
-		next.VPN, next.VPNReady = prefixes, true
+	if !next.VPNReady {
+		next.VPN, next.VPNReady = last.VPN, last.VPNReady
+	}
+	if !next.DropReady {
+		next.Drop, next.DropReady = last.Drop, last.DropReady
+	}
+	if !next.CompromisedReady {
+		next.Compromised, next.CompromisedReady = last.Compromised, last.CompromisedReady
+	}
+	if !next.AttacksReady {
+		next.Attacks, next.AttacksReady = last.Attacks, last.AttacksReady
+	}
+	if !next.FeedsReady {
+		next.Feeds, next.FeedsReady = last.Feeds, last.FeedsReady
 	}
 	l.snapshot = next
-	if torErr != nil || dcErr != nil || vpnErr != nil {
-		slog.Warn("ipcheck: list refresh incomplete", "tor", torErr, "datacenter", dcErr, "vpn", vpnErr)
+	if len(failed) > 0 {
+		slog.Warn("ipcheck: list refresh incomplete", failed...)
 		l.nextAt = l.now().Add(listsRetry)
 		return
 	}
 	l.nextAt = l.now().Add(listsRefresh)
 }
 
-func (l *Lists) download(ctx context.Context, url string, parse func(io.Reader) (any, error)) (any, error) {
-	body, err := l.fetch(ctx, url)
-	if err != nil {
-		return nil, err
+// download reads the files of one list as one; none of them may be missing or empty.
+func download[T any](ctx context.Context, l *Lists, parse func(io.Reader) (T, error), urls ...string) (T, error) {
+	var none T
+	files := make([]io.Reader, 0, len(urls))
+	for _, url := range urls {
+		body, err := l.fetch(ctx, url)
+		if err != nil {
+			return none, err
+		}
+		text, err := io.ReadAll(io.LimitReader(body, listMaxBytes))
+		_ = body.Close()
+		if err != nil {
+			return none, err
+		}
+		if len(bytes.TrimSpace(text)) == 0 {
+			return none, fmt.Errorf("%s: empty", url)
+		}
+		files = append(files, bytes.NewReader(text), strings.NewReader("\n"))
 	}
-	defer func() { _ = body.Close() }()
-	return parse(io.LimitReader(body, listMaxBytes))
+	return parse(io.MultiReader(files...))
 }
 
 func lines(r io.Reader, each func(string)) error {
@@ -149,7 +245,7 @@ func lines(r io.Reader, each func(string)) error {
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
+		if line == "" || line[0] == '#' || line[0] == ';' {
 			continue
 		}
 		each(line)
@@ -157,7 +253,7 @@ func lines(r io.Reader, each func(string)) error {
 	return scanner.Err()
 }
 
-func parseAddrs(r io.Reader) (any, error) {
+func parseAddrs(r io.Reader) (map[netip.Addr]bool, error) {
 	out := map[netip.Addr]bool{}
 	err := lines(r, func(line string) {
 		if addr, err := netip.ParseAddr(line); err == nil {
@@ -170,9 +266,31 @@ func parseAddrs(r io.Reader) (any, error) {
 	return out, err
 }
 
-func parsePrefixes(r io.Reader) (any, error) {
+// parseCounts reads "address<TAB>number of feeds" and keeps the addresses that enough feeds name.
+func parseCounts(r io.Reader) (map[netip.Addr]int, error) {
+	out := map[netip.Addr]int{}
+	err := lines(r, func(line string) {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			return
+		}
+		addr, addrErr := netip.ParseAddr(fields[0])
+		count, countErr := strconv.Atoi(fields[1])
+		if addrErr == nil && countErr == nil && count >= feedsMin {
+			out[addr.Unmap()] = count
+		}
+	})
+	if err == nil && len(out) == 0 {
+		err = fmt.Errorf("empty feed list")
+	}
+	return out, err
+}
+
+// parsePrefixes reads one range a line; what follows the range on its line (Spamhaus's case number) is left out.
+func parsePrefixes(r io.Reader) ([]netip.Prefix, error) {
 	var out []netip.Prefix
 	err := lines(r, func(line string) {
+		line = strings.Fields(line)[0]
 		if prefix, err := netip.ParsePrefix(line); err == nil {
 			out = append(out, prefix.Masked())
 		} else if addr, err := netip.ParseAddr(line); err == nil {

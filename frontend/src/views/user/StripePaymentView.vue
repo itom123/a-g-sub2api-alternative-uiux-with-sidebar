@@ -1,6 +1,6 @@
 <template>
   <component :is="isPopup ? PaymentSheet : AppLayout">
-    <div class="ag-set">
+    <div class="ag-sheet pay-card">
       <PaymentState v-if="initError" mark="fail" :title="t('payment.stripeLoadFailed')">
         <p v-if="initError !== t('payment.stripeLoadFailed')">{{ initError }}</p>
       </PaymentState>
@@ -21,14 +21,13 @@
       <!-- No method was chosen before: Stripe's own form, with cards and wallets. -->
       <template v-if="showsForm">
         <div class="pay-stripe-form"><div id="stripe-payment-element"></div></div>
-        <p v-if="stripeError" role="alert" class="pay-alert">{{ stripeError }}</p>
-        <div class="ag-floor">
-          <button class="btn btn-primary" :disabled="stripeSubmitting || !stripeReady" @click="handleGenericPay">{{ stripeSubmitting ? t('common.processing') : t('payment.stripePay') }}</button>
-        </div>
+        <PaymentAlert v-if="stripeError">{{ stripeError }}</PaymentAlert>
       </template>
-      <div class="ag-floor">
+      <!-- The ways out, then the payment: last. -->
+      <div class="ag-floor" data-bleed>
         <button type="button" data-testid="exit-stripe-payment" class="btn btn-secondary" @click="leavePayment">{{ t('payment.dismissWaiting') }}</button>
         <button v-if="!loading && (initError || showsForm || (stripeError && !showPaymentElement))" class="btn" :class="showsForm ? 'btn-secondary' : 'btn-primary'" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
+        <button v-if="showsForm" class="btn btn-primary" :disabled="stripeSubmitting || !stripeReady" @click="handleGenericPay">{{ stripeSubmitting ? t('common.processing') : t('payment.stripePay') }}</button>
       </div>
     </div>
   </component>
@@ -47,6 +46,7 @@ import { PAYMENT_RECOVERY_STORAGE_KEY, readPaymentRecoverySnapshot } from '@/com
 import type { PaymentOrder } from '@/types/payment'
 import type { Stripe, StripeElements } from '@stripe/stripe-js'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import PaymentAlert from '@/components/payment/PaymentAlert.vue'
 import PaymentSheet from '@/components/payment/PaymentSheet.vue'
 import PaymentState from '@/components/payment/PaymentState.vue'
 import PaymentFacts from '@/components/payment/PaymentFacts.vue'
@@ -273,10 +273,9 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-:root body .pay-alert:not(#ag) { color: var(--ag-crit-ink) !important; }
-.pay-stripe-form { display: grid; justify-items: center; padding: calc(var(--ag-u) * 1.5); }
-#stripe-payment-element { width: 100%; max-width: 560px; min-height: 200px; }
+.pay-stripe-form { padding: var(--ag-pad-room); }
+#stripe-payment-element { min-height: 200px; }
 .pay-stripe-code { width: 240px; height: 240px; }
 .pay-stripe-mark { position: absolute; inset: 0; display: grid; place-items: center; width: 40px; height: 40px; margin: auto; pointer-events: none; }
-.pay-stripe-mark > img { box-sizing: border-box; width: 40px; height: 40px; padding: 4px; background: #fff; }
+.pay-stripe-mark > img { box-sizing: border-box; width: 40px; height: 40px; padding: var(--ag-space-02); background: #fff; }
 </style>

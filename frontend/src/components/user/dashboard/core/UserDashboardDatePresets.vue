@@ -12,9 +12,9 @@
     :data-value="range.preset"
     @update:model-value="selectPreset($event as DashboardRange['preset'])"
   />
-  <!-- The two dates of a custom range are a pair of equal rooms under the title card. -->
-  <div v-else-if="range.preset === 'custom' || invalid" class="account-range-detail" data-testid="date-range-detail">
-    <div v-if="range.preset === 'custom'" class="account-custom-range">
+  <!-- The two dates of a custom range are two free fields under the title card. -->
+  <div v-else-if="range.preset === 'custom' || invalid" class="ag-controls" data-testid="date-range-detail">
+    <div v-if="range.preset === 'custom'" class="ag-tool-room">
       <input
         v-for="field in dateFields"
         :key="field.key"
@@ -62,8 +62,3 @@ function selectPreset(preset: DashboardRange['preset']) { if (preset !== props.r
 function updateDate(field: 'startDate' | 'endDate', value: string) { emit('update:range', { ...props.range, preset: 'custom', [field]: value }) }
 </script>
 
-<style scoped>
-/* The browser's own calendar mark keeps the right wall, so the date stands on the room's axis. */
-:root body .account-custom-range > .input:not(#ag):not(#ag) { position: relative; height: var(--ag-band); }
-.account-custom-range > .input::-webkit-calendar-picker-indicator { position: absolute; top: 50%; right: 12px; margin: 0; transform: translateY(-50%); }
-</style>

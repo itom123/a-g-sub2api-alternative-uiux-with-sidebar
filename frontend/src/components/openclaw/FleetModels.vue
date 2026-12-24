@@ -1,7 +1,7 @@
 <template>
   <!-- What every workspace offers and starts with (owner, 24 December 2026: "real-system linked change of models and default
        models for all clawhub users"). One default, one switch per model, one Save. New models join by themselves. -->
-  <p v-if="error" class="fleet-models-error" role="alert">{{ error }}</p>
+  <p v-if="error" role="alert">{{ error }}</p>
   <div v-if="!saved && !error" class="ag-room-state">{{ t('common.loading') }}</div>
   <template v-if="saved">
     <SetSection :title="t('fleet.defaultModel')" :level="2">
@@ -90,5 +90,5 @@ onMounted(load)
 
 <style scoped>
 .ag-span-all { grid-column: 1 / -1; }
-:root body .fleet-models-error:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; color: var(--ag-crit-ink) !important; }
+:root body [role='alert']:not(#ag) { margin: 0; color: var(--ag-crit-ink) !important; }
 </style>

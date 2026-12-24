@@ -42,14 +42,16 @@ const { t } = useI18n()
 </script>
 
 <style scoped>
-.ag-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; }
+.ag-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--ag-space-03); min-width: 0; }
 .ag-identity-lines { display: grid; justify-items: start; min-width: 0; }
 .ag-identity-lines > * { max-width: 100%; }
-:root body .ag-identity-name:not(#ag) { overflow: hidden; line-height: 24px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+:root body .ag-identity-name:not(#ag) { overflow: hidden; line-height: var(--ag-lead-body); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .ag-identity-name > span { display: block; overflow: hidden; text-overflow: ellipsis; }
-:root body .ag-identity-detail:not(#ag):not(#ag):not(#ag) { overflow: hidden; font-size: var(--ag-type-caption); font-weight: 400; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-identity-detail:not(#ag):not(#ag):not(#ag) { overflow: hidden; font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 /* On a card the square, the check mark before it and a one-line address share one centre line. */
 .data-card .ag-identity { align-items: start; }
 .data-card .ag-identity-lines { align-content: center; min-height: 32px; }
 :root body .data-card .ag-identity-name:not(#ag):not(#ag) { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+/* A row shortens the second line; a card writes it out. */
+:root body .data-card .ag-identity-detail:not(#ag):not(#ag):not(#ag):not(#ag) { white-space: normal; overflow-wrap: anywhere; }
 </style>

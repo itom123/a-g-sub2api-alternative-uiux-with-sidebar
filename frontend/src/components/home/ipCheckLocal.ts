@@ -16,6 +16,15 @@ const ZONE_COUNTRY: Record<string, string> = {
   'America/Santiago': 'CL',
   'Australia/Sydney': 'AU', 'Australia/Melbourne': 'AU', 'Australia/Brisbane': 'AU', 'Australia/Perth': 'AU',
   'Australia/Adelaide': 'AU', 'Pacific/Auckland': 'NZ', 'Africa/Johannesburg': 'ZA', 'Africa/Cairo': 'EG',
+  'Asia/Riyadh': 'SA', 'Asia/Qatar': 'QA', 'Asia/Kuwait': 'KW', 'Asia/Tehran': 'IR', 'Asia/Baghdad': 'IQ', 'Asia/Karachi': 'PK',
+  'Asia/Dhaka': 'BD', 'Asia/Colombo': 'LK', 'Asia/Kathmandu': 'NP', 'Asia/Katmandu': 'NP', 'Asia/Yangon': 'MM', 'Asia/Phnom_Penh': 'KH',
+  'Asia/Vientiane': 'LA', 'Asia/Ulaanbaatar': 'MN', 'Asia/Almaty': 'KZ', 'Asia/Tashkent': 'UZ', 'Asia/Tbilisi': 'GE',
+  'Europe/Athens': 'GR', 'Europe/Budapest': 'HU', 'Europe/Bucharest': 'RO', 'Europe/Sofia': 'BG', 'Europe/Belgrade': 'RS',
+  'Europe/Zagreb': 'HR', 'Europe/Ljubljana': 'SI', 'Europe/Bratislava': 'SK', 'Europe/Vilnius': 'LT', 'Europe/Riga': 'LV',
+  'Europe/Tallinn': 'EE', 'Europe/Luxembourg': 'LU', 'Atlantic/Reykjavik': 'IS', 'Europe/Malta': 'MT', 'Europe/Minsk': 'BY',
+  'America/Edmonton': 'CA', 'America/Winnipeg': 'CA', 'America/Halifax': 'CA', 'America/Monterrey': 'MX', 'America/Tijuana': 'MX',
+  'America/Buenos_Aires': 'AR', 'America/Caracas': 'VE', 'America/Montevideo': 'UY', 'America/Panama': 'PA',
+  'Africa/Lagos': 'NG', 'Africa/Nairobi': 'KE', 'Africa/Casablanca': 'MA', 'Africa/Algiers': 'DZ', 'Africa/Tunis': 'TN', 'Africa/Accra': 'GH',
 }
 
 export type LocalState = 'match' | 'mismatch' | 'unverified'
@@ -49,4 +58,67 @@ function currentZone(): string {
 
 function currentLanguage(): string {
   return typeof navigator !== 'undefined' ? navigator.language || '' : ''
+}
+
+/**
+ * The public addresses WebRTC gives away, null where the browser has no WebRTC. A VPN or proxy that carries only the
+ * browser's web traffic leaves this way open, and any site can ask. The question goes to a public STUN server and carries
+ * nothing but the packet itself.
+ */
+export function exposedAddresses(wait = 3000): Promise<string[] | null> {
+  if (typeof RTCPeerConnection === 'undefined') return Promise.resolve(null)
+  return new Promise((resolve) => {
+    const found = new Set<string>()
+    let connection: RTCPeerConnection | undefined
+    const end = () => {
+      clearTimeout(timer)
+      if (connection) { connection.onicecandidate = null; connection.close() }
+      resolve([...found])
+    }
+    const timer = setTimeout(end, wait)
+    try {
+      connection = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] })
+      connection.onicecandidate = ({ candidate }) => {
+        if (!candidate) return end()
+        // "candidate:… 1 udp 1677729535 203.0.113.24 61000 typ srflx …": only the address the server saw counts.
+        const parts = candidate.candidate.split(' ')
+        if (parts[7] === 'srflx' && parts[4]) found.add(parts[4])
+      }
+      connection.createDataChannel('')
+      connection.createOffer().then((offer) => connection!.setLocalDescription(offer)).catch(end)
+    } catch {
+      end()
+    }
+  })
+}
+
+/** The part of an address that one home or office shares: three numbers of IPv4, four groups of IPv6. */
+function shared(address: string): string {
+  if (!address.includes(':')) return address.split('.').slice(0, 3).join('.')
+  const [head = '', tail] = address.toLowerCase().split('::')
+  const groups = head ? head.split(':') : []
+  const rest = tail ? tail.split(':') : []
+  const all = tail === undefined ? groups : [...groups, ...Array<string>(Math.max(0, 8 - groups.length - rest.length)).fill('0'), ...rest]
+  return all.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, '')).join(':')
+}
+
+export interface Exposure { state: LocalState | 'info'; address?: string }
+
+/** A second address of the same kind is a leak; one of the other kind (IPv6 beside IPv4) is worth knowing. */
+export function exposure(ip: string, addresses: string[] | null): Exposure {
+  if (addresses === null) return { state: 'match' }
+  if (!addresses.length) return { state: 'unverified' }
+  const six = ip.includes(':')
+  const leaked = addresses.find((address) => address.includes(':') === six && shared(address) !== shared(ip))
+  if (leaked) return { state: 'mismatch', address: leaked }
+  const other = addresses.find((address) => address.includes(':') !== six)
+  return other ? { state: 'info', address: other } : { state: 'match' }
+}
+
+/** How this page arrived: encrypted or not, and over which HTTP. */
+export function transport(): { encrypted: boolean; protocol: string } {
+  const [entry] = typeof performance === 'undefined' ? [] : (performance.getEntriesByType?.('navigation') ?? []) as PerformanceNavigationTiming[]
+  const name = { h3: 'HTTP/3', h2: 'HTTP/2', 'http/1.1': 'HTTP/1.1' }[entry?.nextHopProtocol ?? '']
+  const encrypted = location.protocol === 'https:'
+  return { encrypted, protocol: [encrypted ? 'HTTPS' : 'HTTP', name].filter(Boolean).join(' · ') }
 }

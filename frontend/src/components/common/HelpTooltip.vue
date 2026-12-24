@@ -19,12 +19,15 @@ const props = withDefaults(defineProps<{
 }>(), {
   trigger: 'hover',
   icon: 'infoCircle',
-  widthClass: 'w-64',
+  // Hugs its words, at most 288px (Carbon, Tooltip).
+  widthClass: 'w-max max-w-72',
   spaced: true,
 })
 
 const translate = getCurrentInstance()?.appContext.config.globalProperties.$t
 const show = ref(false)
+// A pointer waits a moment before the hint is seen (ag-overlays.css §5); a key or a press shows it at once.
+const rest = ref(false)
 const tooltipId = useId()
 const triggerRef = useTemplateRef<HTMLElement>('trigger')
 const tooltipRef = useTemplateRef<HTMLElement>('tooltip')
@@ -69,6 +72,13 @@ function dismiss() {
 
 function onEnter() {
   if (props.trigger !== 'hover') return
+  if (!show.value) rest.value = true
+  openTooltip()
+}
+
+function onFocusIn() {
+  if (props.trigger !== 'hover') return
+  rest.value = false
   openTooltip()
 }
 
@@ -92,10 +102,12 @@ function onTooltipLeave(event: MouseEvent) {
 function onClick(event: MouseEvent | KeyboardEvent) {
   if (props.trigger !== 'click') {
     // Some touch browsers deliver a click without a hover or focus event.
+    rest.value = false
     if (!(event.target instanceof Element && event.target.closest('a, button, input, select, textarea'))) openTooltip()
     return
   }
   event.stopPropagation()
+  rest.value = false
   if (show.value) {
     closeTooltip()
     return
@@ -187,7 +199,7 @@ onBeforeUnmount(cancelLeave)
     :aria-controls="props.dialogLabel && show ? tooltipId : undefined"
     :aria-expanded="props.trigger === 'click' ? show : undefined"
     :aria-describedby="show && !props.dialogLabel ? tooltipId : undefined"
-    @focusin="props.trigger === 'hover' && openTooltip()"
+    @focusin="onFocusIn"
     @focusout="onFocusOut"
     @keydown="onTriggerKeydown"
     @mouseenter="onEnter"
@@ -206,10 +218,8 @@ onBeforeUnmount(cancelLeave)
         :id="tooltipId"
         :role="props.dialogLabel ? 'dialog' : 'tooltip'"
         :aria-label="props.dialogLabel"
-        :class="[
-          'ag-help-tooltip fixed z-[99999] p-3 text-xs leading-relaxed',
-          props.widthClass,
-        ]"
+        :class="['ag-help-tooltip fixed z-[99999]', props.widthClass]"
+        :data-rest="rest || undefined"
         :style="tooltipStyle"
         @mouseenter="cancelLeave"
         @focusout="onFocusOut"
@@ -218,13 +228,13 @@ onBeforeUnmount(cancelLeave)
         <button
           v-if="props.trigger === 'click'"
           type="button"
-          class="absolute right-1.5 top-1.5 rounded p-1 text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+          class="absolute right-1 top-2"
           :aria-label="translate?.('common.close') ?? 'Close'"
           @click.stop="dismiss"
         >
           <Icon name="x" size="compact" />
         </button>
-        <div v-if="props.trigger === 'click'" class="pr-4"><slot>{{ content }}</slot></div>
+        <div v-if="props.trigger === 'click'" class="px-4"><slot>{{ content }}</slot></div>
         <slot v-else>{{ content }}</slot>
       </div>
     </Teleport>

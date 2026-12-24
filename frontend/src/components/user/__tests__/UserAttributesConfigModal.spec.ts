@@ -44,6 +44,17 @@ describe('UserAttributesConfigModal optional text fields', () => {
     expect(JSON.parse(JSON.stringify(data))).toEqual({ key: 'note', name: 'Note', type: 'text', description, placeholder, required: false, enabled: true })
   })
 
+  it('does not claim that there are no attributes when they could not be read, and reads them again', async () => {
+    mocks.listDefinitions.mockRejectedValueOnce({})
+    const wrapper = await openConfig()
+    expect(wrapper.get('[role="alert"]').text()).toContain('admin.users.attributes.failedToLoad')
+    expect(wrapper.text()).not.toContain('admin.users.attributes.noAttributes')
+    await wrapper.get('[data-testid="empty-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Note')
+  })
+
   it('still creates an attribute without optional text', async () => {
     const wrapper = await openConfig()
     await wrapper.findAll('button').find(b => b.text() === 'admin.users.attributes.addAttribute')!.trigger('click')

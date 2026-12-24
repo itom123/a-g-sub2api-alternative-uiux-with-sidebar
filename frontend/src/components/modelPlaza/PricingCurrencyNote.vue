@@ -14,9 +14,9 @@ import { currencyRate } from '@/utils/currency'
 const { t } = useI18n()
 </script>
 <style scoped>
-:root body .pricing-currency:not(#ag) { container: pricing-note / inline-size; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin: 0; font-size: var(--ag-type-caption); line-height: 20px; font-variant-numeric: tabular-nums; text-align: center; text-wrap: balance; }
+:root body .pricing-currency:not(#ag) { container: pricing-note / inline-size; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); font-variant-numeric: tabular-nums; text-align: center; text-wrap: balance; }
 .pricing-currency-part { white-space: nowrap; }
-.pricing-currency-part > :deep(* + *)::before, .pricing-currency-part + .pricing-currency-part::before { content: '·'; margin-inline: 8px; }
+.pricing-currency-part > :deep(* + *)::before, .pricing-currency-part + .pricing-currency-part::before { content: '·'; margin-inline: var(--ag-space-03); }
 /* Too narrow for one line: the rate goes under what it is the rate of, and no line begins with a dot. */
 @container pricing-note (max-width: 43rem) {
   .pricing-currency-part { flex: 1 1 100%; white-space: normal; text-wrap: balance; }

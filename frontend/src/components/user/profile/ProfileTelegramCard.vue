@@ -1,5 +1,6 @@
 <template>
-  <section v-if="status?.available" class="ag-section telegram-card" data-testid="profile-telegram-card" :aria-label="t('telegramBot.title')">
+  <!-- One room of the profile; as a page, the star in its own frame and what can be done with it standing free under it. -->
+  <section v-if="status?.available" class="telegram-card" :class="props.page ? 'ag-sections' : 'ag-section'" data-testid="profile-telegram-card" :aria-label="t('telegramBot.title')">
     <TitleCard v-if="!props.page" :title="t('telegramBot.title')" />
 
     <template v-if="status.linked">
@@ -153,16 +154,20 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.profile-state { gap: 4px; min-height: calc(var(--ag-u) * 6); }
-.telegram-message { display: block; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); overflow-wrap: anywhere; user-select: all; }
+.profile-state { gap: var(--ag-space-02); min-height: var(--ag-space-12); }
+.telegram-message { display: block; font-size: var(--ag-type-title); font-weight: 600; line-height: var(--ag-lead-title); overflow-wrap: anywhere; user-select: all; }
 .ag-star > :is(.telegram-message, .telegram-name) { font-size: var(--ag-type-figure); line-height: var(--ag-lead-figure); }
 :root body .ag-star > .btn:not(#ag) { justify-content: center; height: var(--ag-band); }
-:root body .telegram-tools > .btn:not(#ag):not(#ag) { padding-inline: 4px !important; text-align: center; white-space: nowrap; }
+:root body .telegram-tools > .btn:not(#ag):not(#ag) { padding-inline: var(--ag-space-02) !important; text-align: center; white-space: nowrap; }
 /* Four words in half a page: two by two as soon as one of them would break. */
 .telegram-card { container-type: inline-size; }
-@container (max-width: 34rem) { :root body .telegram-tools:has(> :nth-child(4)):not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 54rem) { :root body .telegram-tools:has(> :nth-child(4)):not(#ag):not(#ag) { display: grid; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 12rem)); } }
+@media (max-width: 767px) { :root body .telegram-tools:has(> :nth-child(4)):not(#ag):not(#ag):not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767px) { .ag-star > :is(.telegram-message, .telegram-name) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); } }
-.telegram-terms { display: grid; gap: 4px; text-wrap: balance; }
-/* Sentences of this length are read at body size on a phone. */
-@media (max-width: 639px) { :root body .telegram-terms > p:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
+.telegram-terms { display: grid; gap: var(--ag-space-02); }
+.telegram-card p { text-wrap: balance; }
+/* Balanced lines must not cut a Chinese word. */
+@media (min-width: 360px) { :root:lang(zh) body .telegram-card p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
+/* On a phone a sentence is read, not a caption. */
+@media (max-width: 767px) { :root body .telegram-terms > p:not(#ag):not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
 </style>

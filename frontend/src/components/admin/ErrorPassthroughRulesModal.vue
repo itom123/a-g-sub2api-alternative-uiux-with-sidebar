@@ -1,25 +1,26 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.errorPassthrough.title')" width="extra-wide" @close="$emit('close')">
     <div class="ag-sections">
-      <DataTable class="ag-rules" :columns="columns" :data="rules" :loading="loading" row-key="id">
-        <template #cell-name="{ row }">
-          <span class="ag-cell-lines"><span class="truncate" :title="row.name">{{ row.name }}</span><span v-if="row.description" class="ag-cell-note truncate" :title="row.description">{{ row.description }}</span></span>
+      <DataTable class="ag-rules" :columns="columns" :data="rules" :loading="loading" row-key="id" selectable :selected-keys="bulk.ids" :selection-label="(rule: ErrorPassthroughRule) => t('common.selectRow', { name: rule.name })" @update:selected-keys="bulk.setIds">
+        <!-- A row shortens a long value; a card turns it whole. -->
+        <template #cell-name="{ row, mobile }">
+          <span class="ag-cell-lines"><span :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.name">{{ row.name }}</span><span v-if="row.description" class="ag-cell-note" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.description">{{ row.description }}</span></span>
         </template>
         <!-- Codes, and the words under them, joined by how the rule reads them -->
-        <template #cell-conditions="{ row }">
+        <template #cell-conditions="{ row, mobile }">
           <span class="ag-cell-lines" :title="conditionText(row)">
-            <span v-if="row.error_codes.length">{{ some(row.error_codes.map(String), 3) }}</span>
-            <span v-if="row.keywords.length" class="truncate">{{ [row.error_codes.length && t(`admin.errorPassthrough.join.${row.match_mode}`), some(row.keywords.map((word: string) => `“${word}”`), 1)].filter(Boolean).join(' ') }}</span>
+            <span v-if="row.error_codes.length">{{ some(row.error_codes.map(String), 2) }}</span>
+            <span v-if="row.keywords.length" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'"><template v-for="(part, index) in keywordLine(row, mobile)" :key="index"><wbr v-if="index" />{{ part }}</template></span>
           </span>
         </template>
         <template #cell-platforms="{ row }">
           <span :title="row.platforms.map(platformName).join(', ') || undefined">{{ row.platforms.length ? some(row.platforms.map(platformName), 2) : t('admin.errorPassthrough.allPlatforms') }}</span>
         </template>
+        <!-- Two lines: the status code, then the body and whether monitoring leaves it out. -->
         <template #cell-behavior="{ row }">
-          <span class="ag-rule-behaviour">
+          <span class="ag-cell-lines">
             <span>{{ t('admin.errorPassthrough.code') }} {{ row.passthrough_code ? t('admin.errorPassthrough.passthrough') : (row.response_code || '—') }}</span>
-            <span :title="row.passthrough_body ? undefined : row.custom_message || undefined">{{ t('admin.errorPassthrough.body') }} {{ t(row.passthrough_body ? 'admin.errorPassthrough.passthrough' : 'admin.errorPassthrough.custom') }}</span>
-            <span v-if="row.skip_monitoring">{{ t('admin.errorPassthrough.skipMonitoring') }}</span>
+            <span :title="row.passthrough_body ? undefined : row.custom_message || undefined">{{ t('admin.errorPassthrough.body') }} {{ t(row.passthrough_body ? 'admin.errorPassthrough.passthrough' : 'admin.errorPassthrough.custom') }}<template v-if="row.skip_monitoring"> · {{ t('admin.errorPassthrough.skipMonitoring') }}</template></span>
           </span>
         </template>
         <template #cell-enabled="{ row }">
@@ -35,8 +36,10 @@
             ]"
           />
         </template>
-        <template #empty><EmptyState :title="t('admin.errorPassthrough.noRules')" /></template>
+        <!-- After a failed load nobody knows whether there are rules. -->
+        <template #empty><EmptyState :role="unread ? 'alert' : 'status'" :title="t(unread ? 'admin.errorPassthrough.failedToLoad' : 'admin.errorPassthrough.noRules')" :retry="unread" @retry="loadRules" /></template>
       </DataTable>
+      <BulkBand :list="bulk" :acts="bulkActs" />
     </div>
 
     <template #footer>
@@ -56,7 +59,8 @@
           <div class="ag-form">
             <div>
               <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.errorPassthrough.form.name') }}</label>
-              <input :id="`${fieldId}-name`" v-model="form.name" type="text" required class="input" :placeholder="t('admin.errorPassthrough.form.namePlaceholder')" />
+              <input :id="`${fieldId}-name`" v-model="form.name" type="text" required class="input" :placeholder="t('admin.errorPassthrough.form.namePlaceholder')" :aria-invalid="wrong.name || undefined" :aria-describedby="wrong.name ? `${fieldId}-name-error` : undefined" @input="wrong.name = false" />
+              <p v-if="wrong.name" :id="`${fieldId}-name-error`" class="input-error-text" role="alert">{{ t('admin.errorPassthrough.nameRequired') }}</p>
             </div>
             <div>
               <label :for="`${fieldId}-priority`" class="input-label">{{ t('admin.errorPassthrough.form.priority') }}</label>
@@ -78,12 +82,14 @@
           <SetSection :title="t('admin.errorPassthrough.form.matchConditions')">
             <div>
               <label :for="`${fieldId}-error-codes-input`" class="input-label">{{ t('admin.errorPassthrough.form.errorCodes') }}</label>
-              <textarea :id="`${fieldId}-error-codes-input`" v-model="errorCodesInput" rows="3" class="input" :placeholder="t('admin.errorPassthrough.form.errorCodesPlaceholder')"></textarea>
+              <textarea :id="`${fieldId}-error-codes-input`" v-model="errorCodesInput" rows="3" class="input" :placeholder="t('admin.errorPassthrough.form.errorCodesPlaceholder')" :aria-invalid="wrong.conditions || undefined" :aria-describedby="wrong.conditions ? `${fieldId}-conditions-error` : undefined" @input="wrong.conditions = false"></textarea>
+              <!-- One of the two fields is enough: both are marked, the sentence stands under the first. -->
+              <p v-if="wrong.conditions" :id="`${fieldId}-conditions-error`" class="input-error-text" role="alert">{{ t('admin.errorPassthrough.conditionsRequired') }}</p>
               <p class="input-hint">{{ t('admin.errorPassthrough.form.errorCodesHint') }}</p>
             </div>
             <div>
               <label :for="`${fieldId}-keywords-input`" class="input-label">{{ t('admin.errorPassthrough.form.keywords') }}</label>
-              <textarea :id="`${fieldId}-keywords-input`" v-model="keywordsInput" rows="3" class="input" :placeholder="t('admin.errorPassthrough.form.keywordsPlaceholder')"></textarea>
+              <textarea :id="`${fieldId}-keywords-input`" v-model="keywordsInput" rows="3" class="input" :placeholder="t('admin.errorPassthrough.form.keywordsPlaceholder')" :aria-invalid="wrong.conditions || undefined" :aria-describedby="wrong.conditions ? `${fieldId}-conditions-error` : undefined" @input="wrong.conditions = false"></textarea>
               <p class="input-hint">{{ t('admin.errorPassthrough.form.keywordsHint') }}</p>
             </div>
             <fieldset class="ag-wide">
@@ -170,7 +176,10 @@ import RowActions from '@/components/common/RowActions.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import type { Column } from '@/components/common/types'
+import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
+import { useBulkList } from '@/composables/useBulkList'
 import Icon from '@/components/icons/Icon.vue'
+import { breakAfter } from '@/utils/breakText'
 
 const fieldId = useId()
 
@@ -190,6 +199,7 @@ const appStore = useAppStore()
 
 const rules = ref<ErrorPassthroughRule[]>([])
 const loading = ref(false)
+const unread = ref(false)
 const submitting = ref(false)
 const showCreateModal = ref(false)
 const showEditModal = ref(false)
@@ -200,6 +210,8 @@ const deletingRule = ref<ErrorPassthroughRule | null>(null)
 // Form inputs for arrays
 const errorCodesInput = ref('')
 const keywordsInput = ref('')
+/** What the last try to save found missing. It goes with the first letter typed there. */
+const wrong = reactive({ name: false, conditions: false })
 
 const form = reactive({
   name: '',
@@ -225,7 +237,7 @@ const platformName = (platform: string) => platformOptions.find((option) => opti
 
 const columns = computed<Column[]>(() => [
   { key: 'name', label: t('admin.errorPassthrough.columns.name'), mobileRole: 'title' },
-  { key: 'priority', label: t('admin.errorPassthrough.columns.priority'), mobileRole: 'pair' },
+  { key: 'priority', label: t('admin.errorPassthrough.columns.priority'), mobileRole: 'pair', numeric: true },
   { key: 'conditions', label: t('admin.errorPassthrough.columns.conditions'), mobileRole: 'pair' },
   { key: 'platforms', label: t('admin.errorPassthrough.columns.platforms'), mobileRole: 'pair' },
   { key: 'behavior', label: t('admin.errorPassthrough.columns.behavior'), mobileRole: 'pair' },
@@ -234,6 +246,11 @@ const columns = computed<Column[]>(() => [
 ])
 /** The first few, and how many more there are; the whole list is the cell's title. */
 const some = (list: string[], count: number) => list.slice(0, count).join(', ') + (list.length > count ? ` +${list.length - count}` : '')
+/** The words of a rule's second line. A card turns it after an underscore or a mark, a row keeps it whole. */
+const keywordLine = (rule: ErrorPassthroughRule, card: boolean) => {
+  const line = [rule.error_codes.length && t(`admin.errorPassthrough.join.${rule.match_mode}`), some(rule.keywords.map((word) => `“${word}”`), 1)].filter(Boolean).join(' ')
+  return card ? breakAfter(line) : [line]
+}
 const conditionText = (rule: ErrorPassthroughRule) => [
   rule.error_codes.join(', '),
   rule.keywords.map((word) => `“${word}”`).join(', ')
@@ -250,13 +267,35 @@ const loadRules = async () => {
   loading.value = true
   try {
     rules.value = await adminAPI.errorPassthrough.list()
+    unread.value = false
   } catch (error) {
+    unread.value = true
     appStore.showError(t('admin.errorPassthrough.failedToLoad'))
     console.error('Error loading rules:', error)
   } finally {
     loading.value = false
   }
 }
+
+const bulk = useBulkList<ErrorPassthroughRule>({
+  rows: rules,
+  getId: (rule) => rule.id,
+  getName: (rule) => rule.name,
+  reload: () => loadRules(),
+  scope: () => props.show,
+  dropMissing: true
+})
+// One after the other: the server reloads its list of rules after each, and the last reload has to be the newest.
+const turn = (rows: ErrorPassthroughRule[], enabled: boolean) => bulk.run(rows, (rule) => adminAPI.errorPassthrough.update(rule.id, { enabled }), 1).then(bulk.report)
+const bulkActs = computed<BulkActItem[]>(() => {
+  const on = bulk.rows.filter((rule) => rule.enabled)
+  const off = bulk.rows.filter((rule) => !rule.enabled)
+  return [
+    { key: 'enable', label: t('bulk.enable'), count: off.length, onSelect: () => void turn(off, true) },
+    { key: 'disable', label: t('bulk.disable'), count: on.length, onSelect: () => void turn(on, false) },
+    { key: 'delete', label: t('common.delete'), danger: true, onSelect: () => void bulk.act({ verb: t('common.delete'), title: t('admin.errorPassthrough.deleteRule'), message: t('bulk.cannotUndo'), rows: bulk.rows, danger: true }, (rule) => adminAPI.errorPassthrough.delete(rule.id), 1) }
+  ]
+})
 
 const resetForm = () => {
   form.name = ''
@@ -272,6 +311,8 @@ const resetForm = () => {
   form.description = null
   errorCodesInput.value = ''
   keywordsInput.value = ''
+  wrong.name = false
+  wrong.conditions = false
 }
 
 const closeFormModal = () => {
@@ -321,16 +362,12 @@ const parseKeywords = (): string[] => {
 }
 
 const handleSubmit = async () => {
-  if (!form.name.trim()) {
-    appStore.showError(t('admin.errorPassthrough.nameRequired'))
-    return
-  }
-
   const errorCodes = parseErrorCodes()
   const keywords = parseKeywords()
-
-  if (errorCodes.length === 0 && keywords.length === 0) {
-    appStore.showError(t('admin.errorPassthrough.conditionsRequired'))
+  wrong.name = !form.name.trim()
+  wrong.conditions = errorCodes.length === 0 && keywords.length === 0
+  if (wrong.name || wrong.conditions) {
+    document.getElementById(`${fieldId}-${wrong.name ? 'name' : 'error-codes-input'}`)?.focus()
     return
   }
 
@@ -398,15 +435,14 @@ const confirmDelete = async () => {
 </script>
 
 <style scoped>
-:root body .ag-rules.ag-rules.ag-rules :deep(thead tr > th:first-child:not(#ag)) { width: 24%; }
-:root body .ag-rules.ag-rules :deep(thead tr > th[data-column='priority']:not(#ag)) { width: 9%; }
-:root body .ag-rules.ag-rules :deep(thead tr > th[data-column='enabled']:not(#ag)) { width: 9%; }
-.ag-rule-behaviour { display: grid; justify-items: center; }
-/* Up to three answers in a row of 64px. */
-:root body td .ag-rule-behaviour > span:not(#ag):not(#ag):not(#ag) { line-height: 16px; }
-:root body .data-card .ag-rule-behaviour:not(#ag) { justify-items: start; }
+:root body .ag-rules.ag-rules.ag-rules :deep(thead tr > th[data-column='name']:not(#ag)) { width: 22%; }
+:root body .ag-rules.ag-rules :deep(thead tr > th[data-column='priority']:not(#ag)) { width: 8%; }
+:root body .ag-rules.ag-rules :deep(thead tr > th[data-column='enabled']:not(#ag)) { width: 8%; }
+:root body .ag-rules.ag-rules :deep(thead tr > th:is([data-column='conditions'], [data-column='platforms']):not(#ag)) { width: 14%; }
 .ag-rule-answer { display: grid; align-content: start; min-width: 0; }
+/* What a switch opens stands one step under it. */
+.ag-rule-answer > .input-label { margin-top: var(--ag-gap-group); }
 /* Four rows of ticks: the squares stand under each other, their names beside them. */
-:root body .ag-rule-platforms.ag-rule-platforms > label:not(#ag):not(#ag) { justify-content: flex-start; padding-inline: var(--ag-u); text-align: left; }
-@media (max-width: 767px) { :root body .ag-rule-platforms.ag-rule-platforms > label:not(#ag):not(#ag) { padding-inline: 12px 4px; } }
+:root body .ag-rule-platforms.ag-rule-platforms > label:not(#ag):not(#ag) { justify-content: flex-start; padding-inline: var(--ag-space-05); text-align: left; }
+@media (max-width: 767px) { :root body .ag-rule-platforms.ag-rule-platforms > label:not(#ag):not(#ag) { padding-inline: var(--ag-space-04) var(--ag-space-02); } }
 </style>

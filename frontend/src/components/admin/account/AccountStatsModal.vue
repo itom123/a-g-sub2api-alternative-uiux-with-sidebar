@@ -155,11 +155,11 @@ const days = computed<DayRow[]>(() => {
 })
 const dayColumns = computed<Column[]>(() => [
   { key: 'day', label: t('admin.accounts.stats.date'), mobileRole: 'title' },
-  { key: 'cost', label: t('usage.accountBilled'), mobileRole: 'pair' },
-  { key: 'user', label: t('usage.userBilled'), mobileRole: 'pair' },
-  { key: 'requests', label: t('admin.accounts.stats.requests'), mobileRole: 'pair' },
-  { key: 'tokens', label: t('admin.accounts.stats.tokens'), mobileRole: 'pair' },
-  ...(stats.value?.summary.today_upstream_errors != null ? [{ key: 'errors', label: t('admin.accounts.stats.upstreamErrors'), mobileRole: 'corner' } as Column] : []),
+  { key: 'cost', label: t('usage.accountBilled'), mobileRole: 'pair', numeric: true },
+  { key: 'user', label: t('usage.userBilled'), mobileRole: 'pair', numeric: true },
+  { key: 'requests', label: t('admin.accounts.stats.requests'), mobileRole: 'pair', numeric: true },
+  { key: 'tokens', label: t('admin.accounts.stats.tokens'), mobileRole: 'pair', numeric: true },
+  ...(stats.value?.summary.today_upstream_errors != null ? [{ key: 'errors', label: t('admin.accounts.stats.upstreamErrors'), mobileRole: 'corner', numeric: true } as Column] : []),
 ])
 
 // Line chart data
@@ -300,6 +300,6 @@ const formatDuration = (ms: number): string => {
 </script>
 
 <style scoped>
-:root body .ag-stats-date:not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; }
+:root body .ag-stats-date:not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); }
 @media (max-width: 767px) { .ag-stats-wide { grid-column: 1 / -1; } }
 </style>

@@ -3,7 +3,7 @@
     <!-- Compact mode: parent already shows 7d/30d/prepaid or 24h — only surface errors. -->
     <p v-if="!compact && summary" class="ag-usage-band">{{ summary }}</p>
     <p v-if="error" class="ag-usage-band" role="alert" data-tone="crit" :title="error">{{ truncatedError }}</p>
-    <div class="ag-floor">
+    <div class="ag-floor" data-bleed>
       <button type="button" class="btn btn-secondary" :disabled="loading" :title="t('admin.accounts.usageWindow.grokProbeTooltip')" data-testid="grok-quota-probe" @click="handleProbe">
         <Icon v-if="loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
         {{ t('admin.accounts.usageWindow.grokProbe') }}

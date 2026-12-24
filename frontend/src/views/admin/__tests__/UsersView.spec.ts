@@ -58,8 +58,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string, params?: { count?: number }) =>
-        params?.count === undefined ? key : `${key}:${params.count}`
+      t: (key: string, params?: { count?: number; success?: number; failed?: number }) =>
+        params?.failed !== undefined ? `${key}:${params.success}/${params.failed}` : params?.count === undefined ? key : `${key}:${params.count}`
     })
   }
 })
@@ -86,7 +86,7 @@ const createAdminUser = (overrides: Partial<AdminUser> = {}): AdminUser => ({
 })
 
 const DataTableStub = {
-  props: ['columns', 'data', 'selectedKeys'],
+  props: ['columns', 'data', 'selectedKeys', 'error'],
   emits: ['sort', 'update:selectedKeys'],
   template: `
     <div>
@@ -110,7 +110,8 @@ const DataTableStub = {
         <slot name="cell-last_used_at" :value="row.last_used_at" :row="row" />
         <div :data-test="'actions-' + row.id"><slot name="cell-actions" :row="row" /></div>
       </div>
-      <slot v-if="!data.length" name="empty" />
+      <p v-if="error" data-test="failed">{{ error }}</p>
+      <slot v-else-if="!data.length" name="empty" />
     </div>
   `
 }
@@ -120,13 +121,14 @@ const PaginationStub = {
   template: '<button data-test="next-page" @click="$emit(\'update:page\', 2)">next</button>'
 }
 
-const BulkEditUserModalStub = {
-  props: ['show', 'selectedIds'],
-  emits: ['close', 'success'],
+// The dialog runs the change through the list, as the real one does.
+const BulkEditDialogStub = {
+  props: ['show', 'list', 'update'],
+  setup: (props: any) => ({ succeed: () => props.list.run(props.list.rows, async () => {}) }),
   template: `
     <div v-if="show" data-test="bulk-modal">
-      <span data-test="bulk-modal-ids">{{ selectedIds.join(',') }}</span>
-      <button data-test="bulk-success" @click="$emit('success', selectedIds.length)">success</button>
+      <span data-test="bulk-modal-ids">{{ list.ids.join(',') }}</span>
+      <button data-test="bulk-success" @click="succeed">success</button>
     </div>
   `
 }
@@ -156,7 +158,6 @@ const mountBulkDeleteView = () => mount(UsersView, {
       UserConcurrencyCell: true,
       UserCreateModal: true,
       UserEditModal: true,
-      BulkEditUserModal: true,
       UserPlatformQuotaModal: true,
       UserApiKeysModal: true,
       UserAllowedGroupsModal: true,
@@ -215,10 +216,10 @@ describe('admin UsersView', () => {
     const wrapper = mountBulkDeleteView()
     await flushPromises()
 
-    expect(wrapper.find('[data-test="bulk-delete-users"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="bulk-delete"]').exists()).toBe(false)
     await wrapper.get('[data-test="select-42"]').trigger('click')
-    await wrapper.get('[data-test="bulk-delete-users"]').trigger('click')
-    expect(wrapper.get('[data-test="delete-dialog"]').text()).toContain('admin.users.bulkDelete.confirm:1')
+    await wrapper.get('[data-test="bulk-delete"]').trigger('click')
+    expect(wrapper.get('[data-test="delete-dialog"]').text()).toContain('admin.users.bulkDelete.confirm')
     expect(deleteUser).not.toHaveBeenCalled()
 
     await wrapper.get('[data-test="cancel-delete"]').trigger('click')
@@ -246,7 +247,7 @@ describe('admin UsersView', () => {
     await wrapper.get('[data-test="next-page"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-test="select-43"]').trigger('click')
-    await wrapper.get('[data-test="bulk-delete-users"]').trigger('click')
+    await wrapper.get('[data-test="bulk-delete"]').trigger('click')
     expect(deleteUser).not.toHaveBeenCalled()
 
     await wrapper.get('[data-test="confirm-delete"]').trigger('click')
@@ -255,14 +256,14 @@ describe('admin UsersView', () => {
     expect(deleteUser.mock.calls).toEqual([[42], [43]])
     expect(wrapper.get('[data-test="selected-keys"]').text()).toBe(remaining)
     expect(wrapper.find('[data-test="delete-dialog"]').exists()).toBe(false)
-    if (deleted) {
-      expect(showSuccess).toHaveBeenCalledWith(`admin.users.bulkDelete.success:${deleted}`)
-      expect(listUsers.mock.lastCall?.[0]).toBe(1)
-    } else {
+    // One message says how it ended; a part that failed is never reported as done.
+    if (failedIds.length) {
+      expect(showError).toHaveBeenCalledWith(`bulk.partial:${deleted}/${failedIds.length}`)
       expect(showSuccess).not.toHaveBeenCalled()
+    } else {
+      expect(showSuccess).toHaveBeenCalledWith(`bulk.done:${deleted}`)
+      expect(showError).not.toHaveBeenCalled()
     }
-    if (failedIds.length) expect(showError).toHaveBeenCalledWith(`admin.users.bulkDelete.failed:${failedIds.length}`)
-    else expect(showError).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -276,9 +277,10 @@ describe('admin UsersView', () => {
     const wrapper = mountBulkDeleteView()
     await flushPromises()
     await wrapper.get('[data-test="select-42"]').trigger('click')
-    await wrapper.get('[data-test="bulk-delete-users"]').trigger('click')
+    await wrapper.get('[data-test="bulk-delete"]').trigger('click')
     await wrapper.get('[data-test="confirm-delete"]').trigger('click')
-    expect(wrapper.get('[data-test="bulk-delete-users"]').attributes('disabled')).toBeDefined()
+    await flushPromises()
+    expect(wrapper.get('[data-test="bulk-delete"]').attributes('disabled')).toBeDefined()
     await wrapper.get('[data-test="select-43"]').trigger('click')
     finishDelete()
     await flushPromises()
@@ -359,7 +361,8 @@ describe('admin UsersView', () => {
     const wrapper = mountBulkDeleteView()
     await flushPromises()
     const empty = () => wrapper.getComponent({ name: 'EmptyState' })
-    expect(empty().attributes('title')).toBe('admin.users.failedToLoad')
+    // A list that could not be read is the table's own state (`error`), with its retry.
+    expect(wrapper.get('[data-test="failed"]').text()).toBe('admin.users.failedToLoad')
     expect(showError).toHaveBeenCalledWith('offline')
 
     listUsers.mockResolvedValue(none)
@@ -451,7 +454,7 @@ describe('admin UsersView', () => {
           UserConcurrencyCell: true,
           UserCreateModal: true,
           UserEditModal: true,
-          BulkEditUserModal: BulkEditUserModalStub,
+          BulkEditDialog: BulkEditDialogStub,
           UserPlatformQuotaModal: true,
           UserApiKeysModal: true,
           UserAllowedGroupsModal: true,
@@ -540,7 +543,7 @@ describe('admin UsersView', () => {
           UserConcurrencyCell: true,
           UserCreateModal: true,
           UserEditModal: true,
-          BulkEditUserModal: BulkEditUserModalStub,
+          BulkEditDialog: BulkEditDialogStub,
           UserPlatformQuotaModal: true,
           UserApiKeysModal: true,
           UserAllowedGroupsModal: true,
@@ -649,7 +652,7 @@ describe('admin UsersView', () => {
           UserConcurrencyCell: true,
           UserCreateModal: true,
           UserEditModal: true,
-          BulkEditUserModal: BulkEditUserModalStub,
+          BulkEditDialog: BulkEditDialogStub,
           UserPlatformQuotaModal: true,
           UserApiKeysModal: true,
           UserAllowedGroupsModal: true,
@@ -664,10 +667,10 @@ describe('admin UsersView', () => {
 
     await flushPromises()
 
-    expect(wrapper.find('[data-test="bulk-edit-limits"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="bulk-edit"]').exists()).toBe(false)
     await wrapper.get('[data-test="select-42"]').trigger('click')
     expect(wrapper.get('[data-test="selected-keys"]').text()).toBe('42')
-    expect(wrapper.find('[data-test="bulk-edit-limits"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="bulk-edit"]').exists()).toBe(true)
 
     await wrapper.get('[data-test="next-page"]').trigger('click')
     await flushPromises()
@@ -676,7 +679,8 @@ describe('admin UsersView', () => {
     await wrapper.get('[data-test="select-43"]').trigger('click')
     expect(wrapper.get('[data-test="selected-keys"]').text()).toBe('42,43')
 
-    await wrapper.get('[data-test="bulk-edit-limits"]').trigger('click')
+    await wrapper.get('[data-test="bulk-edit"]').trigger('click')
+    await flushPromises()
     expect(wrapper.get('[data-test="bulk-modal-ids"]').text()).toBe('42,43')
 
     const callsBeforeSuccess = listUsers.mock.calls.length
@@ -686,7 +690,7 @@ describe('admin UsersView', () => {
 
     expect(listUsers.mock.calls.length).toBeGreaterThan(callsBeforeSuccess)
     expect(wrapper.get('[data-test="row-order"]').text()).toBe('refreshed-page-two@example.com')
-    expect(wrapper.find('[data-test="bulk-edit-limits"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="bulk-edit"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="selected-keys"]').text()).toBe('')
   })
 })

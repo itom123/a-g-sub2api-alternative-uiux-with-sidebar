@@ -43,7 +43,7 @@
 
       <!-- Table -->
       <template #table>
-        <DataTable :cards="compactCards" :columns="columns" :data="logs" :loading="loading" row-key="id">
+        <DataTable :cards="compactCards" :columns="columns" :data="logs" :loading="loading" row-key="id" :error="loadFailed && !logs.length ? t('admin.audit.loadFailed') : undefined" @retry="fetchLogs">
           <template #cell-created_at="{ value }">{{ formatDateTime(value) }}</template>
 
           <template #cell-actor="{ row, mobile }">
@@ -78,7 +78,7 @@
           </template>
 
           <template #empty>
-            <EmptyState :title="t(loadFailed ? 'admin.audit.loadFailed' : filters.q || activeFilterCount ? 'admin.audit.noMatches' : 'admin.audit.empty')" />
+            <EmptyState :title="t(filters.q || activeFilterCount ? 'admin.audit.noMatches' : 'admin.audit.empty')" />
           </template>
         </DataTable>
       </template>
@@ -196,7 +196,7 @@
           :disabled="!customStartTimeInput || !customEndTimeInput"
           @click="handleCustomTimeRangeConfirm"
         >
-          {{ t('common.confirm') }}
+          {{ t('dates.apply') }}
         </button>
       </template>
     </BaseDialog>
@@ -382,7 +382,7 @@ const columns = computed<Column[]>(() => [
   { key: 'actor', label: t('admin.audit.columns.actor'), mobileRole: 'lead' },
   { key: 'action', label: t('admin.audit.columns.action'), mobileRole: 'lead' },
   { key: 'client_ip', label: t('admin.audit.columns.clientIp'), mobileRole: 'pair' },
-  { key: 'latency_ms', label: t('admin.audit.detail.latency'), mobileRole: 'pair' },
+  { key: 'latency_ms', label: t('admin.audit.detail.latency'), numeric: true, mobileRole: 'pair' },
   { key: 'status_code', label: t('admin.audit.columns.result'), mobileRole: 'corner' },
   { key: 'actions', label: t('common.actions') }
 ])
@@ -598,26 +598,35 @@ onMounted(fetchLogs)
 </script>
 
 <style scoped>
-/* Whatever the window, the time and every short reading stand on one line: they take the width of their digits. Who and what
+/* Whatever the window, the time and every short reading stand on one line: they take the width of their digits (an IPv4
+   address is 126px); a longer time widens its column (--ag-figure-n: the longest value DataTable has measured). Who and what
    divide the rest. */
-:root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > [data-column='created_at']:first-child:not([data-column='select'])) { width: 216px; white-space: nowrap; }
+:root body .ag-audit-list:not(#ag) :deep(.table-wrapper :is(.ag-figure, .ag-figure-content)):not(#ag) { max-width: none; }
+:root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > [data-column='created_at']:first-child:not([data-column='select'])) { width: 192px; white-space: nowrap; }
 :root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > [data-column='actor']) { width: 20%; }
-:root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > [data-column='client_ip']) { width: 120px; font-variant-ligatures: none; }
-:root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > :is([data-column='latency_ms'], [data-column='status_code'])) { width: 76px; white-space: nowrap; }
-:root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > [data-column='actions']) { width: 88px; }
+:root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > [data-column='client_ip']) { width: 144px; font-variant-ligatures: none; }
+:root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > [data-column='latency_ms']) { width: max(88px, calc(var(--ag-figure-4, 0px) + var(--ag-space-05))); white-space: nowrap; }
+:root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > [data-column='status_code']) { width: 76px; white-space: nowrap; }
+:root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > [data-column='actions']) { width: 92px; }
+@media (max-width: 1439px) {
+  :root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > [data-column='client_ip']) { width: 134px; }
+  :root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > [data-column='latency_ms']) { width: max(76px, calc(var(--ag-figure-4, 0px) + var(--ag-space-03))); }
+  :root body .ag-audit-list:not(#ag) :deep(.table-wrapper tr > [data-column='status_code']) { width: 64px; }
+  :root body .ag-audit-list:not(#ag) :deep(.table-wrapper.table-wrapper tr > :is([data-column='client_ip'], [data-column='latency_ms'], [data-column='status_code'])) { padding-inline: var(--ag-space-02) !important; }
+}
 @media (max-width: 1023px) {
   /* The word first, then the button that looks for it. */
   .ag-audit-list :deep(.ag-record-primary) { order: 0; }
 }
-@media (min-width: 640px) and (max-width: 1023px) {
-  /* Three words to look for, four lists to choose from: two bands, each one full. */
+@media (min-width: 640px) {
+  /* Three words to look for, four lists to choose from: two bands, each one full, never one long row of seven. */
   :root body .ag-audit-list:not(#ag) :deep(.ag-record-filters) { grid-auto-flow: row; grid-template-columns: repeat(12, minmax(0, 1fr)); }
   :root body .ag-audit-list:not(#ag) :deep(.ag-record-filters > input) { grid-column: span 4 !important; }
   :root body .ag-audit-list:not(#ag) :deep(.ag-record-filters > :not(input)) { grid-column: span 3 !important; }
 }
-/* The facts of one entry are words: one size. A header string is a caption. */
-:root body .audit-facts dd:not(.ag-figure-note):not(#ag) { font-size: var(--ag-type-body); line-height: 24px; }
-:root body .audit-facts .badge:not(#ag) { font-size: var(--ag-type-body); line-height: 24px; }
-:root body .audit-facts dd.audit-text:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; }
-:root body .audit-json:not(#ag) { max-height: 288px; margin: 0; padding: calc(var(--ag-u) * 1.5); overflow: auto; background: transparent !important; font-size: var(--ag-type-caption); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The facts of one entry are words: one size. A header string is a caption; what was sent stands 16px under its name. */
+:root body .audit-facts dd:not(.ag-figure-note):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .audit-facts .badge:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .audit-facts dd.audit-text:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); }
+:root body .audit-json:not(#ag) { max-height: 288px; margin: 0; padding: var(--ag-space-02) var(--ag-pad-room) var(--ag-pad-room); overflow: auto; background: transparent !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

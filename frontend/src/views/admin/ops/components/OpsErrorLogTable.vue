@@ -1,5 +1,5 @@
 <template>
-  <div ref="frame" class="flex h-full min-h-0 flex-col" :data-summary="summaryFirst || undefined">
+  <div ref="frame" class="ops-errors flex h-full min-h-0 flex-col" :data-summary="summaryFirst || undefined">
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden" :class="flat ? '' : 'card'">
       <div v-if="columns.some((column) => column.key === 'client_ip')" class="ag-section ops-geo"><IpGeoBatchToolbar :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" /></div>
 
@@ -9,6 +9,8 @@
         :columns="columns"
         :data="rows"
         :loading="loading"
+        :error="failed && !rows.length ? t('admin.ops.errorDetails.loadFailed') : undefined"
+        @retry="emit('retry')"
         clickable-rows
         server-side-sort
         default-sort-key="created_at"
@@ -25,7 +27,7 @@
         <template #cell-endpoint="{ row }">
           <span class="ag-cell-lines">
             <span class="ops-one-line" :title="`${t('usage.inbound')}: ${row.inbound_endpoint?.trim() || '—'}`">{{ row.inbound_endpoint?.trim() || '—' }}</span>
-            <span v-if="row.upstream_endpoint" class="ops-one-line" :title="`${t('usage.upstream')}: ${row.upstream_endpoint.trim()}`">{{ row.upstream_endpoint.trim() }}</span>
+            <span v-if="row.upstream_endpoint" class="ops-one-line ag-cell-note" :title="`${t('usage.upstream')}: ${row.upstream_endpoint.trim()}`">{{ row.upstream_endpoint.trim() }}</span>
           </span>
         </template>
 
@@ -34,7 +36,7 @@
         <template #cell-model="{ row }">
           <span v-if="hasModelMapping(row)" class="ag-cell-lines">
             <span class="ops-one-line" :title="row.requested_model">{{ row.requested_model }}</span>
-            <span class="ops-one-line" :title="row.upstream_model">→ {{ row.upstream_model }}</span>
+            <span class="ops-one-line ag-cell-note" :title="row.upstream_model">→ {{ row.upstream_model }}</span>
           </span>
           <span v-else class="ops-one-line" :title="displayModel(row) || undefined">{{ displayModel(row) || '—' }}</span>
         </template>
@@ -59,7 +61,7 @@
         <template #cell-api_key="{ row }">
           <span v-if="row.api_key_id || row.api_key_name" class="ag-cell-lines">
             <span>{{ row.api_key_name || '#' + row.api_key_id }}</span>
-            <span v-if="row.api_key_deleted">{{ t('admin.ops.errorLog.keyDeletedBadge') }}</span>
+            <span v-if="row.api_key_deleted" class="ag-cell-note">{{ t('admin.ops.errorLog.keyDeletedBadge') }}</span>
           </span>
           <template v-else>—</template>
         </template>
@@ -74,7 +76,7 @@
         <template #cell-status="{ row }">
           <span class="ag-cell-lines">
             <strong>{{ row.status_code }}</strong>
-            <span v-if="row.severity || (row.request_type ?? 0) > 0">{{ [row.severity, formatRequestType(row.request_type)].filter(Boolean).join(' · ') }}</span>
+            <span v-if="row.severity || (row.request_type ?? 0) > 0" class="ag-cell-note">{{ [row.severity, formatRequestType(row.request_type)].filter(Boolean).join(' · ') }}</span>
           </span>
         </template>
 
@@ -100,7 +102,7 @@
           />
         </template>
 
-        <template #empty><EmptyState :title="t(failed ? 'admin.ops.errorDetails.loadFailed' : 'admin.ops.errorLog.noErrors')" /></template>
+        <template #empty><EmptyState :title="t('admin.ops.errorLog.noErrors')" /></template>
       </DataTable>
     </div>
 
@@ -136,6 +138,8 @@ import { useCompactCards } from '@/composables/useCompactCards'
 const { t } = useI18n()
 const frame = ref<HTMLElement | null>(null)
 const compactCards = useCompactCards(frame)
+// The frame around the list draws none while it shows cards.
+defineExpose({ cards: compactCards })
 
 // 列序对齐管理端用量明细:身份(用户→Key→账号)→ 请求形态(平台→模型→端点→分组→类型)
 // → 结果(状态→消息)→ 时间→UA→IP→操作
@@ -238,6 +242,8 @@ interface Emits {
   (e: 'ipGeoBatchFailed'): void
   (e: 'sort', sortBy: string, sortOrder: 'asc' | 'desc'): void
   (e: 'userClick', userId: number, email?: string): void
+  /** Read again after a failed read. */
+  (e: 'retry'): void
 }
 
 const props = defineProps<Props>()
@@ -272,14 +278,45 @@ function formatSmartMessage(msg: string): string {
 
 <style scoped>
 .ops-geo { flex: none; }
-.ops-geo:not(:empty) { border-bottom: 1px solid var(--ag-rule); }
-.ops-list-foot { flex: none; border-top: 1px solid var(--ag-rule); }
+.ops-geo:not(:empty) { border-bottom: 1px solid var(--ag-wall) !important; }
+.ops-list-foot { flex: none; border-top: 1px solid var(--ag-wall) !important; }
 :root body .ops-one-line:not(#ag) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root body .ops-cell-door:not(#ag) { display: block; max-width: 100%; }
+/* A name alone in its cell may take the row's two lines, so a long one is still read whole. */
+/* A card shows its names whole. */
+:root body .data-card .ops-one-line:not(#ag):not(#ag) { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+:root body td > .ops-one-line:only-child:not(#ag):not(#ag) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; white-space: normal; }
+:root body .ops-cell-door:not(#ag) { display: block; max-width: 100%; text-align: inherit; }
+:root body .table-wrapper td:not(:first-child) .ops-cell-door:not(#ag) { margin-inline: auto; }
 :root body .ops-message:not(#ag) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .ag-cell-lines { min-width: 0; grid-template-columns: minmax(0, 1fr); }
-/* The time leads the ops list and needs little; what went wrong needs the room. */
-:root body [data-summary] :deep(.table-wrapper tr > [data-column='created_at']):not(#ag):not(#ag) { width: 176px; }
-:root body [data-summary] :deep(.table-wrapper tr > [data-column='message']):not(#ag):not(#ag) { width: 24%; }
-:root body [data-summary] :deep(.table-wrapper tr > [data-column='actions']):not(#ag):not(#ag) { width: 80px; }
+/* The time leads the ops list and needs little; what went wrong needs the room; the one mark at the end needs none. */
+:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='created_at']):not(#ag):not(#ag) { width: 156px; }
+:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='message']):not(#ag):not(#ag) { width: auto; }
+:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='user']):not(#ag):not(#ag) { width: 15%; }
+:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='account']):not(#ag):not(#ag) { width: 11%; }
+:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='model']):not(#ag):not(#ag) { width: 18%; }
+:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='category']):not(#ag):not(#ag) { width: 116px; }
+:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='status']):not(#ag):not(#ag) { width: 96px; }
+:root body .ops-errors :deep(.table-wrapper tr > [data-column='actions']):not(#ag):not(#ag) { width: calc(var(--ag-space-11) + var(--ag-space-03)); }
+/* The eight columns the page's list opens with: a time and a category keep to one line, a model says more of its name. */
+:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='user']):not(#ag):not(#ag) { width: 18%; }
+:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='model']):not(#ag):not(#ag) { width: 16%; }
+:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='status']):not(#ag):not(#ag) { width: 9%; }
+:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='message']):not(#ag):not(#ag) { width: 15%; }
+:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='created_at']):not(#ag):not(#ag) { width: 13%; }
+/* In a window under 1400px a state, a category and a time keep the width of their longest word, and what went wrong has the rest. */
+@media (max-width: 1399px) {
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='user']):not(#ag):not(#ag) { width: 17%; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='account']):not(#ag):not(#ag) { width: 110px; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='model']):not(#ag):not(#ag) { width: 168px; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='category']):not(#ag):not(#ag) { width: 116px; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='status']):not(#ag):not(#ag) { width: 96px; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='message']):not(#ag):not(#ag) { width: auto; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='created_at']):not(#ag):not(#ag) { width: 92px; }
+}
+/* From nine columns on the list scrolls sideways, each column as wide as what it holds, a name at most 240px. */
+:root body .ops-errors :deep(.table-wrapper table:has(th:nth-child(9))):not(#ag):not(#ag) { width: max-content; min-width: 100%; table-layout: auto; }
+:root body .ops-errors :deep(.table-wrapper table:has(th:nth-child(9)) tr > [data-column]:not([data-column='actions'])):not(#ag):not(#ag):not(#ag) { width: auto; }
+:root body .ops-errors :deep(.table-wrapper table:has(th:nth-child(9)) tr > [data-column]:not(:first-child, [data-column='actions'])):not(#ag):not(#ag):not(#ag) { padding-inline: var(--ag-space-04) !important; }
+:root body .ops-errors :deep(.table-wrapper table:has(th:nth-child(9)) :is(.ops-one-line, .usage-user > span, .ops-message)):not(#ag):not(#ag) { max-width: 240px; }
 </style>

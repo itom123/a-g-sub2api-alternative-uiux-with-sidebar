@@ -23,12 +23,13 @@ const model = defineModel<Value[]>({ required: true })
 
 const grid = ref<HTMLElement | null>(null)
 const { width } = useElementSize(grid)
-// A monospaced face: a Chinese character is one em (15px), a Latin one 0.6em.
-const wordWidth = (word: string) => [...word].reduce((sum, char) => sum + (char.charCodeAt(0) > 0x2e7f ? 15 : 9), 0)
+const phone = computed(() => width.value > 0 && width.value < 480)
+// A monospaced face: a Chinese character is one em (14px, 16px on a phone), a Latin one 0.6em.
+const wordWidth = (word: string) => [...word].reduce((sum, char) => sum + (char.charCodeAt(0) > 0x2e7f ? 1 : 0.6), 0) * (phone.value ? 16 : 14)
 const layout = computed(() => {
   const count = props.options.length
   // Around the word stand the cell's margins, the box and the gap; on a phone they are tighter, so short words go in pairs.
-  const widest = Math.max(0, ...props.options.map(option => wordWidth(option.label))) + (width.value && width.value < 480 ? 44 : 68)
+  const widest = Math.max(0, ...props.options.map(option => wordWidth(option.label))) + (phone.value ? 44 : 64)
   // Four abreast at most: a fifth column turns a list into a crossword.
   return segmentLayout(count, Math.max(widest, (width.value || 896) / 4 - 1), width.value || 896)
     ?? { columns: count, spans: Array<number>(count).fill(1) }
@@ -36,9 +37,10 @@ const layout = computed(() => {
 </script>
 
 <style scoped>
-.ag-check-grid { display: grid; gap: 1px; min-width: 0; background: var(--ag-rule); }
-:root body .ag-check-grid > label:not(#ag) { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 12px; min-height: var(--ag-control); margin: 0; padding: 8px 16px 8px 24px; background: var(--ag-paper); font-size: var(--ag-type-body); line-height: 24px; cursor: pointer; }
-:root body .ag-check-grid > label:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+/* A row is as high as its words, also where the plate is limited and scrolls. */
+.ag-check-grid { display: grid; grid-auto-rows: max-content; gap: 1px; min-width: 0; background: var(--ag-wall); }
+:root body .ag-check-grid > label:not(#ag) { display: grid; grid-template-columns: var(--ag-icon-control) minmax(0, 1fr); align-items: center; gap: var(--ag-gap-icon); min-height: var(--ag-control); margin: 0; padding: var(--ag-space-03) var(--ag-pad-x) var(--ag-space-03) var(--ag-pad-room); background: var(--ag-paper); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); cursor: pointer; }
+:root body .ag-check-grid > label:hover:not(#ag) { background: var(--ag-hover); }
 .ag-check-grid > label > span { overflow-wrap: anywhere; }
-@media (max-width: 767px) { :root body .ag-check-grid > label:not(#ag) { gap: 8px; padding-inline: 16px 4px; } }
+@media (max-width: 767px) { :root body .ag-check-grid > label:not(#ag) { padding-inline-end: var(--ag-space-02); } }
 </style>

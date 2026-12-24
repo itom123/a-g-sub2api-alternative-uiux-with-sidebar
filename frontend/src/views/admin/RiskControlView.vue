@@ -5,8 +5,7 @@
 
       <!-- Nothing of the saved configuration is known: no figures, and no settings that a save would put in its place. -->
       <SetSection v-else-if="loadFailed" bare :level="2" :title="t('admin.riskControl.overview.status')" data-test="risk-load-failed">
-        <template #left><RefreshButton :loading="loading" @refresh="loadAll" /></template>
-        <EmptyState role="alert" :title="t('admin.riskControl.loadFailed')" />
+        <EmptyState role="alert" :title="t('admin.riskControl.loadFailed')" retry @retry="loadAll" />
       </SetSection>
 
       <template v-else>
@@ -80,7 +79,7 @@
             <!-- What is left out of the check is never folded away. -->
             <div v-if="modelFilterPreviewModels.length || excludedAccountsCount" class="ag-rooms" data-stack>
               <div v-if="modelFilterPreviewModels.length" class="ag-room risk-names">
-                <p>{{ t(configForm.model_filter_type === 'exclude' ? 'admin.riskControl.modelFilterExclude' : 'admin.riskControl.modelFilterInclude') }}</p>
+                <p>{{ t(inForce.filterType === 'exclude' ? 'admin.riskControl.modelFilterExclude' : 'admin.riskControl.modelFilterInclude') }}</p>
                 <p><span v-for="(name, index) in modelFilterNames" :key="name">{{ name }}{{ index < modelFilterNames.length - 1 ? ' ·' : '' }}</span></p>
               </div>
               <div v-if="excludedAccountsCount" class="ag-room risk-names" data-test="excluded-accounts-overview">
@@ -141,13 +140,13 @@
           <div ref="recordsFrame" class="ag-sections">
             <div class="ag-tool-room risk-filters" :data-halves="compactCards || undefined">
               <PhoneFilterDisclosure :active-count="activeFilterCount">
-                <input
-                  v-model.trim="filters.search"
-                  type="search"
-                  class="input risk-wide"
-                  :aria-label="t('admin.riskControl.filters.search')"
+                <!-- Enter looks for the words; without words the whole list comes back at once. -->
+                <SearchInput
+                  v-model="filters.search"
+                  class="risk-wide"
                   :placeholder="t('admin.riskControl.filters.search')"
                   @keyup.enter="!$event.isComposing && reloadLogsFromFirstPage()"
+                  @search="!$event.trim() && reloadLogsFromFirstPage()"
                 />
                 <Select v-model="filters.result" :aria-label="t('admin.riskControl.table.result')" :options="resultOptions" @change="reloadLogsFromFirstPage" />
                 <Select v-model="filters.group_id" :aria-label="t('admin.riskControl.table.group')" :options="groupFilterOptions" @change="reloadLogsFromFirstPage" />
@@ -162,20 +161,21 @@
                 </label>
               </PhoneFilterDisclosure>
             </div>
-            <DataTable class="risk-records" :cards="compactCards" :columns="columns" :data="logs" :loading="logsLoading && !logs.length" row-key="id" clickable-rows @row-click="openInputDetail">
+            <DataTable class="risk-records" :cards="compactCards" :columns="columns" :data="logs" :loading="logsLoading && !logs.length" row-key="id" selectable :selected-keys="bulk.ids" :selection-label="(row: ContentModerationLog) => t('common.selectRow', { name: row.user_email || `#${row.id}` })" clickable-rows @update:selected-keys="bulk.setIds" @row-click="openInputDetail">
               <template #cell-created_at="{ row }">
                 <span class="ag-cell-lines" :title="formatDateTime(row.created_at)"><span v-for="part in timeParts(row.created_at)" :key="part">{{ part }}</span></span>
               </template>
-              <template #cell-user_email="{ row }">
+              <!-- A row shortens a long value; a card has no pointer to show the rest, so it turns the value whole. -->
+              <template #cell-user_email="{ row, mobile }">
                 <span class="ag-cell-lines">
-                  <span class="max-w-full truncate" :title="row.user_email">{{ row.user_email || '—' }}</span>
+                  <span class="max-w-full" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.user_email"><BreakingText :text="row.user_email || '—'" /></span>
                   <span v-if="row.user_id">UID {{ row.user_id }}</span>
                 </span>
               </template>
-              <template #cell-endpoint="{ row }">
+              <template #cell-endpoint="{ row, mobile }">
                 <span class="ag-cell-lines">
-                  <span class="max-w-full truncate" :title="[row.provider, row.model].filter(Boolean).join(' / ')">{{ row.model || row.provider || '—' }}</span>
-                  <span class="max-w-full truncate" :title="row.endpoint">{{ row.endpoint }}</span>
+                  <span class="max-w-full" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="[row.provider, row.model].filter(Boolean).join(' / ')">{{ row.model || row.provider || '—' }}</span>
+                  <span class="max-w-full" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.endpoint"><BreakingText :text="row.endpoint" /></span>
                 </span>
               </template>
               <template #cell-result="{ row }">
@@ -184,20 +184,20 @@
                   <span v-if="row.flagged">{{ handlingText(row) }}</span>
                 </span>
               </template>
-              <template #cell-highest_score="{ row }">
+              <template #cell-highest_score="{ row, mobile }">
                 <span v-if="row.matched_keyword" class="ag-cell-lines">
-                  <span class="max-w-full truncate" :title="row.matched_keyword">{{ row.matched_keyword }}</span>
+                  <span class="max-w-full" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.matched_keyword">{{ row.matched_keyword }}</span>
                   <span class="max-w-full truncate">{{ t('admin.riskControl.matchedKeyword') }}</span>
                 </span>
                 <span v-else-if="row.highest_category" class="ag-cell-lines">
-                  <span class="max-w-full truncate" :title="row.highest_category">{{ row.highest_category }}</span>
+                  <span class="max-w-full" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.highest_category"><BreakingText :text="row.highest_category" /></span>
                   <span>{{ percent(row.highest_score) }}</span>
                 </span>
                 <template v-else>—</template>
               </template>
               <template #cell-input_excerpt="{ row }"><span class="risk-excerpt" :title="inputSummaryText(row)">{{ inputSummaryText(row) }}</span></template>
-              <template #cell-group_name="{ row }"><span class="block truncate" :title="row.group_name">{{ row.group_name || '—' }}</span></template>
-              <template #cell-api_key_name="{ row }"><span class="block truncate" :title="row.api_key_name">{{ row.api_key_name || '—' }}</span></template>
+              <template #cell-group_name="{ row, mobile }"><span class="block" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.group_name">{{ row.group_name || '—' }}</span></template>
+              <template #cell-api_key_name="{ row, mobile }"><span class="block" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.api_key_name">{{ row.api_key_name || '—' }}</span></template>
               <template #cell-upstream_latency_ms="{ row }">
                 <span class="ag-cell-lines">
                   <span>{{ latencyText(row.upstream_latency_ms) }}</span>
@@ -211,8 +211,9 @@
                   :actions="recordActions(row, mobile)"
                 />
               </template>
-              <template #empty><EmptyState :role="logsFailed ? 'alert' : 'status'" :title="t(logsFailed ? 'admin.riskControl.logsFailed' : 'admin.riskControl.emptyLogs')" /></template>
+              <template #empty><EmptyState :role="logsFailed ? 'alert' : 'status'" :title="t(logsFailed ? 'admin.riskControl.logsFailed' : 'admin.riskControl.emptyLogs')" :retry="logsFailed" @retry="loadLogs()" /></template>
             </DataTable>
+            <BulkBand :list="bulk" :acts="bulkActs" />
             <Pagination
               v-if="pagination.total > 0"
               :page="pagination.page"
@@ -278,21 +279,22 @@
 
           <template #keys>
             <SetSection bare :title="t('admin.riskControl.keyInputTitle')">
-              <!-- Add to the stored keys, or put new ones in their place. -->
-              <template #left>
-                <div class="ag-tool-room risk-side" role="group" :aria-label="t('admin.riskControl.apiKeysWriteMode')">
-                  <button type="button" class="btn" :class="configForm.api_keys_mode === 'append' ? 'btn-primary' : 'btn-secondary'" :aria-pressed="configForm.api_keys_mode === 'append'" :disabled="configForm.clear_api_key" @click="setAPIKeysMode('append')">{{ t('admin.riskControl.apiKeysModeAppend') }}</button>
-                  <button type="button" class="btn" :class="configForm.api_keys_mode === 'replace' ? 'btn-primary' : 'btn-secondary'" :aria-pressed="configForm.api_keys_mode === 'replace'" :disabled="configForm.clear_api_key" @click="setAPIKeysMode('replace')">{{ t('admin.riskControl.apiKeysModeReplace') }}</button>
-                </div>
-              </template>
               <template v-if="configForm.api_key_configured" #right>
                 <button type="button" class="btn btn-secondary" :data-tone="configForm.clear_api_key ? undefined : 'crit'" @click="toggleClearApiKey">
                   {{ configForm.clear_api_key ? t('admin.riskControl.keepApiKey') : t('admin.riskControl.clearApiKey') }}
                 </button>
               </template>
               <div class="ag-sections">
-                <div v-if="!configForm.clear_api_key" class="ag-form">
+                <div class="ag-form">
+                  <!-- Add to the stored keys, or put new ones in their place. -->
                   <div class="ag-wide">
+                    <span :id="`${fieldId}-keys-mode`" class="input-label">{{ t('admin.riskControl.apiKeysWriteMode') }}</span>
+                    <div class="ag-segmented risk-choice" role="group" :aria-labelledby="`${fieldId}-keys-mode`">
+                      <button type="button" :aria-pressed="configForm.api_keys_mode === 'append'" :disabled="configForm.clear_api_key" @click="setAPIKeysMode('append')">{{ t('admin.riskControl.apiKeysModeAppend') }}</button>
+                      <button type="button" :aria-pressed="configForm.api_keys_mode === 'replace'" :disabled="configForm.clear_api_key" @click="setAPIKeysMode('replace')">{{ t('admin.riskControl.apiKeysModeReplace') }}</button>
+                    </div>
+                  </div>
+                  <div v-if="!configForm.clear_api_key" class="ag-wide">
                     <textarea
                       v-model="configForm.api_keys_text"
                       rows="4"
@@ -376,14 +378,15 @@
                 <span class="ag-title-word">{{ t('admin.riskControl.apiKeyRows', { count: apiKeyRows.length }, apiKeyRows.length) }}</span>
               </template>
               <template #right>
-                <HelpTooltip class="risk-help" trigger="click" :spaced="false" :content="t('admin.riskControl.apiKeyFreezeRule')" />
+                <HelpTooltip trigger="click" :spaced="false" :content="t('admin.riskControl.apiKeyFreezeRule')" />
               </template>
               <DataTable :columns="keyColumns" :data="visibleApiKeyRows" row-key="key_hash">
                 <template #cell-masked="{ row }"><span class="block truncate" :title="row.masked">{{ row.masked || '—' }}</span></template>
+                <!-- Two lines at most: how it stands, and why (with the hour it comes back) under it. -->
                 <template #cell-status="{ row, mobile }">
                   <span class="ag-cell-lines">
                     <span class="badge" :class="apiKeyTone(row.status)">{{ apiKeyStatusLabel(row.status) }}</span>
-                    <span v-if="row.last_error" :class="mobile ? 'risk-reason' : 'max-w-full truncate'" :title="row.last_error">{{ row.last_error }}</span>
+                    <span v-if="row.last_error || row.frozen_until" :class="mobile ? 'risk-reason' : 'max-w-full truncate'" :title="keyReason(row, true)">{{ keyReason(row) }}</span>
                   </span>
                 </template>
                 <template #cell-configured="{ row }">{{ isStoredApiKeyPendingDelete(row) ? t('admin.riskControl.apiKeyPendingDelete') : row.configured ? t('admin.riskControl.apiKeyConfigured') : t('admin.riskControl.apiKeyTemporary') }}</template>
@@ -395,11 +398,8 @@
                   </span>
                 </template>
                 <template #cell-last_checked_at="{ row }">
-                  <span class="ag-cell-lines">
-                    <span>{{ row.last_checked_at ? formatDateTime(row.last_checked_at) : t('admin.riskControl.apiKeyNotTested') }}</span>
-                    <!-- A key is out for ten minutes at most: the hour says it. -->
-                    <span v-if="row.frozen_until" :title="formatDateTime(row.frozen_until)">{{ t('admin.riskControl.apiKeyFrozenUntil', { time: timeParts(row.frozen_until).at(-1) ?? '' }) }}</span>
-                  </span>
+                  <span v-if="row.last_checked_at" class="ag-cell-lines" :title="formatDateTime(row.last_checked_at)"><span v-for="part in timeParts(row.last_checked_at)" :key="part">{{ part }}</span></span>
+                  <template v-else>{{ t('admin.riskControl.apiKeyNotTested') }}</template>
                 </template>
                 <template #cell-actions="{ row, mobile }">
                   <RowActions
@@ -425,14 +425,12 @@
           <template #scope>
             <SetSection bare :title="t('admin.riskControl.groupScope')">
               <div class="ag-sections">
-                <div class="ag-tool-room" role="group" :aria-label="t('admin.riskControl.groupScope')">
-                  <button type="button" class="btn" :class="configForm.all_groups ? 'btn-primary' : 'btn-secondary'" :aria-pressed="configForm.all_groups" @click="configForm.all_groups = true">{{ t('admin.riskControl.allGroups') }}</button>
-                  <button type="button" class="btn" :class="!configForm.all_groups ? 'btn-primary' : 'btn-secondary'" :aria-pressed="!configForm.all_groups" @click="configForm.all_groups = false">{{ t('admin.riskControl.selectedGroups') }}</button>
+                <div class="ag-rooms ag-choice-grid" role="group" :aria-label="t('admin.riskControl.groupScope')" style="--ag-rooms: 2">
+                  <ChoiceButton :selected="configForm.all_groups" :label="t('admin.riskControl.allGroups')" @click="configForm.all_groups = true" />
+                  <ChoiceButton :selected="!configForm.all_groups" :label="t('admin.riskControl.selectedGroups')" @click="configForm.all_groups = false" />
                 </div>
                 <template v-if="!configForm.all_groups">
-                  <div v-if="groups.length > 8" class="ag-tool-room">
-                    <input v-model.trim="groupSearch" type="search" class="input" :aria-label="t('admin.riskControl.searchGroups')" :placeholder="t('admin.riskControl.searchGroups')" />
-                  </div>
+                  <div v-if="groups.length > 8" class="ag-tool-room"><SearchInput v-model="groupSearch" :placeholder="t('admin.riskControl.searchGroups')" /></div>
                   <CheckGrid v-if="filteredGroups.length" v-model="configForm.group_ids" class="risk-groups" :label="t('admin.riskControl.selectedGroups')" :options="filteredGroups.map((group) => ({ value: group.id, label: group.name, title: String(group.platform) }))" />
                   <p v-else class="risk-line">{{ t('admin.riskControl.noGroups') }}</p>
                 </template>
@@ -441,8 +439,8 @@
 
             <SetSection bare :title="t('admin.riskControl.modelFilter')">
               <div class="ag-sections">
-                <div class="ag-tool-room" role="group" :aria-label="t('admin.riskControl.modelFilter')">
-                  <button v-for="option in modelFilterOptions" :key="option.value" type="button" class="btn" :class="configForm.model_filter_type === option.value ? 'btn-primary' : 'btn-secondary'" :aria-pressed="configForm.model_filter_type === option.value" :title="option.description" @click="setModelFilterType(option.value)">{{ option.label }}</button>
+                <div class="ag-rooms ag-choice-grid" role="group" :aria-label="t('admin.riskControl.modelFilter')" style="--ag-rooms: 3">
+                  <ChoiceButton v-for="option in modelFilterOptions" :key="option.value" :selected="configForm.model_filter_type === option.value" :label="option.label" :title="option.description" @click="setModelFilterType(option.value)" />
                 </div>
                 <div v-if="configForm.model_filter_type !== 'all'" class="ag-form">
                   <div class="ag-wide">
@@ -459,28 +457,29 @@
           <template #rules>
             <SetSection bare :title="t('admin.riskControl.riskThresholds')">
               <template #left><span class="ag-title-word">{{ engineLabel(configForm.engine) }}</span></template>
+              <template #right>
+                <button type="button" class="btn btn-secondary" @click="resetRiskThresholds">{{ t('admin.riskControl.riskThresholdReset') }}</button>
+              </template>
               <div class="ag-sections">
                 <p v-if="configForm.engine === 'typesafe'" class="risk-line" data-tone="warn">{{ t('admin.riskControl.typeSafeThresholds') }}</p>
-                <!-- Thirteen categories and the way back to their defaults: two columns of seven, no room left over. -->
-                <div class="ag-rooms" data-stack :title="t('admin.riskControl.riskThresholdsHint')">
+                <!-- Two columns; an odd last category takes its row. -->
+                <div class="ag-rooms risk-thresholds" data-stack :title="t('admin.riskControl.riskThresholdsHint')">
                   <div v-for="row in riskThresholdRows" :key="row.category" class="risk-threshold">
                     <label :for="`risk-threshold-${row.category}`"><template v-for="(part, index) in breakAfter(row.category, '/')" :key="index"><wbr v-if="index" />{{ part }}</template></label>
                     <span v-if="row.value !== row.defaultValue">{{ t('admin.riskControl.riskThresholdDefault', { value: formatThresholdPercent(row.defaultValue) }) }}</span>
-                    <input
-                      :id="`risk-threshold-${row.category}`"
-                      v-model.number="configForm.thresholds[row.category]"
-                      :data-test="`risk-threshold-${row.category}`"
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.1"
-                      class="input"
-                      :aria-label="`${row.category} · ${t('admin.riskControl.riskThresholdPercent')}`"
-                    />
-                    <span aria-hidden="true">%</span>
-                  </div>
-                  <div class="ag-tool-room">
-                    <button type="button" class="btn btn-secondary" @click="resetRiskThresholds">{{ t('admin.riskControl.riskThresholdReset') }}</button>
+                    <div class="risk-percent">
+                      <input
+                        :id="`risk-threshold-${row.category}`"
+                        v-model.number="configForm.thresholds[row.category]"
+                        :data-test="`risk-threshold-${row.category}`"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.1"
+                        class="input"
+                        :aria-label="`${row.category} · ${t('admin.riskControl.riskThresholdPercent')}`"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -488,8 +487,8 @@
 
             <SetSection bare :title="t('admin.riskControl.tabs.keywords')">
               <div class="ag-sections">
-                <div class="ag-tool-room" role="group" :aria-label="t('admin.riskControl.keywordBlockingMode')">
-                  <button v-for="option in keywordBlockingModeOptions" :key="option.value" type="button" class="btn" :class="configForm.keyword_blocking_mode === option.value ? 'btn-primary' : 'btn-secondary'" :aria-pressed="configForm.keyword_blocking_mode === option.value" @click="configForm.keyword_blocking_mode = option.value">{{ option.label }}</button>
+                <div class="ag-rooms ag-choice-grid" role="group" :aria-label="t('admin.riskControl.keywordBlockingMode')" style="--ag-rooms: 3">
+                  <ChoiceButton v-for="option in keywordBlockingModeOptions" :key="option.value" :selected="configForm.keyword_blocking_mode === option.value" :label="option.label" @click="configForm.keyword_blocking_mode = option.value" />
                 </div>
                 <p v-if="keywordWarning" class="risk-line" data-tone="warn" role="status">{{ keywordWarning }}</p>
                 <p class="risk-line">{{ keywordBlockingModeOptions.find((option) => option.value === configForm.keyword_blocking_mode)?.description }}</p>
@@ -629,13 +628,18 @@ import { useElementSize, useLocalStorage } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import BreakingText from '@/components/common/BreakingText.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
 import RowActions from '@/components/common/RowActions.vue'
+import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
+import { useBulkList } from '@/composables/useBulkList'
+import SearchInput from '@/components/common/SearchInput.vue'
 import SetSection from '@/components/common/SetSection.vue'
+import ChoiceButton from '@/components/common/ChoiceButton.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import DialogViews from '@/components/admin/group/DialogViews.vue'
 import type { Column } from '@/components/common/types'
@@ -889,7 +893,8 @@ const filters = reactive({
   to: '',
 })
 
-const unwellKeyCount = computed(() => activeSavedApiKeyRows.value.filter((row) => row.status === 'error' || row.status === 'frozen').length)
+const keyUnwell = (row: ContentModerationAPIKeyStatus) => row.status === 'error' || row.status === 'frozen'
+const unwellKeyCount = computed(() => activeSavedApiKeyRows.value.filter(keyUnwell).length)
 
 const settingsTabs = computed<Array<{ value: SettingsTab; label: string; alert?: { tone: 'warn'; text: string } }>>(() => {
   const unwell = unwellKeyCount.value
@@ -977,30 +982,38 @@ const groupFilterOptions = computed<SelectOption[]>(() => [
   })),
 ])
 
-const modelFilterModelCount = computed(() => configForm.model_filter_models.length)
+/** What the server works with, as last read or saved. The page tells this; the settings dialog works on `configForm`, a
+ *  draft until it is saved, so a switch turned there and left with Cancel never reads as if it were in force. */
+const inForce = ref({
+  enabled: false, mode: 'off' as ModerationMode, model: '', allGroups: true, groups: 0,
+  keysConfigured: false, keys: 0, keyStatuses: [] as ContentModerationAPIKeyStatus[],
+  filterType: 'all' as ContentModerationModelFilterType, filterModels: [] as string[], excluded: [] as Array<{ id: number; name: string }>,
+})
+
+const modelFilterModelCount = computed(() => inForce.value.filterModels.length)
 
 const modelFilterSummary = computed(() => {
-  if (configForm.model_filter_type === 'include') {
+  if (inForce.value.filterType === 'include') {
     return t('admin.riskControl.modelFilterIncludeSummary', { count: modelFilterModelCount.value }, modelFilterModelCount.value)
   }
-  if (configForm.model_filter_type === 'exclude') {
+  if (inForce.value.filterType === 'exclude') {
     return t('admin.riskControl.modelFilterExcludeSummary', { count: modelFilterModelCount.value }, modelFilterModelCount.value)
   }
   return t('admin.riskControl.modelFilterAllSummary')
 })
 
-const modelFilterPreviewModels = computed(() => configForm.model_filter_models.slice(0, 6))
+const modelFilterPreviewModels = computed(() => inForce.value.filterModels.slice(0, 6))
 
-const hiddenModelFilterModelCount = computed(() => Math.max(0, configForm.model_filter_models.length - modelFilterPreviewModels.value.length))
+const hiddenModelFilterModelCount = computed(() => Math.max(0, inForce.value.filterModels.length - modelFilterPreviewModels.value.length))
 
 const modelFilterNames = computed(() => [...modelFilterPreviewModels.value, ...(hiddenModelFilterModelCount.value ? [`+${hiddenModelFilterModelCount.value}`] : [])])
 
-const excludedAccountsCount = computed(() => configForm.excluded_accounts.length)
+const excludedAccountsCount = computed(() => inForce.value.excluded.length)
 
-const excludedAccountPreviewItems = computed(() => configForm.excluded_accounts.slice(0, 6))
+const excludedAccountPreviewItems = computed(() => inForce.value.excluded.slice(0, 6))
 
 const hiddenExcludedAccountCount = computed(() =>
-  Math.max(0, configForm.excluded_accounts.length - excludedAccountPreviewItems.value.length)
+  Math.max(0, inForce.value.excluded.length - excludedAccountPreviewItems.value.length)
 )
 
 const excludedAccountNames = computed(() => [
@@ -1069,6 +1082,9 @@ const activeSavedApiKeyRows = computed<ContentModerationAPIKeyStatus[]>(() => (
   savedApiKeyRows.value.filter((row) => !isStoredApiKeyPendingDelete(row))
 ))
 
+/** The keys of the engine that is in force, whichever engine the settings dialog looks at. */
+const keyRowsInForce = computed(() => (status.value?.api_key_statuses?.length ? status.value.api_key_statuses : inForce.value.keyStatuses))
+
 const apiKeyHealthBadges = computed<Array<{ status: ContentModerationAPIKeyStatus['status']; count: number }>>(() => {
   const counts: Record<ContentModerationAPIKeyStatus['status'], number> = {
     ok: 0,
@@ -1076,11 +1092,11 @@ const apiKeyHealthBadges = computed<Array<{ status: ContentModerationAPIKeyStatu
     frozen: 0,
     unknown: 0,
   }
-  for (const row of activeSavedApiKeyRows.value) {
+  for (const row of keyRowsInForce.value) {
     counts[row.status] = (counts[row.status] ?? 0) + 1
   }
-  if (activeSavedApiKeyRows.value.length === 0 && effectiveStoredApiKeyCount.value > 0) {
-    counts.unknown = effectiveStoredApiKeyCount.value
+  if (keyRowsInForce.value.length === 0 && inForce.value.keys > 0) {
+    counts.unknown = inForce.value.keys
   }
   return (['ok', 'frozen', 'error', 'unknown'] as Array<ContentModerationAPIKeyStatus['status']>)
     .map((item) => ({ status: item, count: counts[item] }))
@@ -1088,7 +1104,7 @@ const apiKeyHealthBadges = computed<Array<{ status: ContentModerationAPIKeyStatu
 })
 
 const apiKeyHealthSummary = computed(() => {
-  if (!configForm.api_key_configured) return ''
+  if (!inForce.value.keysConfigured) return ''
   if (apiKeyHealthBadges.value.length === 0) return t('admin.riskControl.apiKeyStatusUnknown')
   return apiKeyHealthBadges.value
     .map((badge) => `${apiKeyStatusLabel(badge.status)} ${badge.count}`)
@@ -1103,26 +1119,26 @@ const overviewItems = computed<Figure[]>(() => [
   {
     key: 'status',
     label: t('admin.riskControl.mode'),
-    value: configForm.enabled ? modeLabel(configForm.mode) : t('admin.riskControl.overview.disabled'),
-    meta: status.value?.risk_control_enabled ? configForm.enabled ? t('admin.riskControl.overview.enabled') : undefined : t('admin.riskControl.riskSwitchOff'),
+    value: inForce.value.enabled ? modeLabel(inForce.value.mode) : t('admin.riskControl.overview.disabled'),
+    meta: status.value?.risk_control_enabled ? inForce.value.enabled ? t('admin.riskControl.overview.enabled') : undefined : t('admin.riskControl.riskSwitchOff'),
   },
   {
     key: 'engine',
     label: t('admin.riskControl.engine'),
     value: engineLabel(activeEngine.value),
-    meta: configForm.engine === activeEngine.value ? configForm.model : undefined,
+    meta: savedEngine.value === activeEngine.value ? inForce.value.model : undefined,
   },
   {
     key: 'api-key',
     label: t('admin.riskControl.overview.apiKey'),
-    value: configForm.api_key_configured ? t('admin.riskControl.apiKeyCount', { count: configForm.api_key_count }, configForm.api_key_count) : t('admin.riskControl.notConfigured'),
+    value: inForce.value.keysConfigured ? t('admin.riskControl.apiKeyCount', { count: inForce.value.keys }, inForce.value.keys) : t('admin.riskControl.notConfigured'),
     meta: apiKeyHealthSummary.value || undefined,
-    tone: unwellKeyCount.value > 0 ? 'warn' : undefined,
+    tone: keyRowsInForce.value.some(keyUnwell) ? 'warn' : undefined,
   },
   {
     key: 'scope',
     label: t('admin.riskControl.overview.groupScope'),
-    value: configForm.all_groups ? t('admin.riskControl.allGroups') : t('admin.riskControl.groupCount', { count: configForm.group_ids.length }, configForm.group_ids.length),
+    value: inForce.value.allGroups ? t('admin.riskControl.allGroups') : t('admin.riskControl.groupCount', { count: inForce.value.groups }, inForce.value.groups),
     meta: modelFilterSummary.value,
   },
 ])
@@ -1189,18 +1205,18 @@ const preBlockAPIKeyLoads = computed<ContentModerationAPIKeyLoad[]>(() => (
 const keyLoadColumns = computed<Column[]>(() => [
   { key: 'masked', label: t('admin.riskControl.apiKey'), mobileRole: 'title' },
   { key: 'status', label: t('common.status'), mobileRole: 'corner' },
-  { key: 'active', label: t('admin.riskControl.preBlockKeyActiveShort'), mobileRole: 'pair' },
-  { key: 'total', label: t('admin.riskControl.preBlockKeyTotalShort'), mobileRole: 'pair' },
-  { key: 'errors', label: t('admin.riskControl.result.error'), mobileRole: 'pair' },
-  { key: 'avg_latency_ms', label: t('admin.riskControl.preBlockAvgLatency'), mobileRole: 'pair' },
+  { key: 'active', label: t('admin.riskControl.preBlockKeyActiveShort'), mobileRole: 'pair', numeric: true },
+  { key: 'total', label: t('admin.riskControl.preBlockKeyTotalShort'), mobileRole: 'pair', numeric: true },
+  { key: 'errors', label: t('admin.riskControl.result.error'), mobileRole: 'pair', numeric: true },
+  { key: 'avg_latency_ms', label: t('admin.riskControl.preBlockAvgLatency'), mobileRole: 'pair', numeric: true },
 ])
 
 const keyColumns = computed<Column[]>(() => [
   { key: 'masked', label: t('admin.riskControl.apiKey'), mobileRole: 'title' },
   { key: 'status', label: t('common.status'), mobileRole: 'corner' },
   { key: 'configured', label: t('admin.riskControl.keyOrigin'), mobileRole: 'pair' },
-  { key: 'failure_count', label: t('admin.riskControl.keyFailures'), mobileRole: 'pair' },
-  { key: 'last_latency_ms', label: logLabels.value.latency, mobileRole: 'pair' },
+  { key: 'failure_count', label: t('admin.riskControl.keyFailures'), mobileRole: 'pair', numeric: true },
+  { key: 'last_latency_ms', label: logLabels.value.latency, mobileRole: 'pair', numeric: true },
   { key: 'last_checked_at', label: t('admin.riskControl.keyChecked'), mobileRole: 'pair' },
   { key: 'actions', label: t('common.actions') },
 ])
@@ -1208,16 +1224,16 @@ const keyColumns = computed<Column[]>(() => [
 // Widths are the least a column needs; a wider frame shares the rest out.
 // The list shows six facts of a record; the rest are one click away in the column menu, and all of them in its detail.
 const allColumns = computed<Column[]>(() => [
-  { key: 'created_at', label: logLabels.value.time, width: 132, mobileRole: 'title' },
-  { key: 'user_email', label: logLabels.value.user, width: 156, mobileRole: 'lead' },
+  { key: 'created_at', label: logLabels.value.time, width: 120, mobileRole: 'title' },
+  { key: 'user_email', label: logLabels.value.user, width: 172, mobileRole: 'lead' },
   { key: 'endpoint', label: logLabels.value.endpoint, width: 148, mobileRole: 'pair' },
-  { key: 'result', label: logLabels.value.result, width: 148, mobileRole: 'corner' },
-  { key: 'highest_score', label: logLabels.value.highest, width: 120, mobileRole: 'pair' },
+  { key: 'result', label: logLabels.value.result, width: 144, mobileRole: 'corner' },
+  { key: 'highest_score', label: logLabels.value.highest, width: 136, mobileRole: 'pair' },
   { key: 'group_name', label: logLabels.value.group, width: 132, mobileRole: 'pair' },
   { key: 'api_key_name', label: logLabels.value.apiKey, width: 120, mobileRole: 'pair' },
   { key: 'upstream_latency_ms', label: logLabels.value.latency, width: 104, mobileRole: 'pair' },
-  { key: 'input_excerpt', label: logLabels.value.input, width: 138, mobileRole: 'block' },
-  { key: 'actions', label: t('common.actions'), width: 104 },
+  { key: 'input_excerpt', label: logLabels.value.input, width: 124, mobileRole: 'block' },
+  { key: 'actions', label: t('common.actions'), width: 96 },
 ])
 const hiddenColumns = useLocalStorage<string[]>('risk-control-hidden-columns', ['group_name', 'api_key_name', 'upstream_latency_ms'])
 const optionalColumns = computed(() => allColumns.value.filter((column) => !['created_at', 'result', 'actions'].includes(column.key)))
@@ -1233,8 +1249,8 @@ function toggleColumn(key: string) {
 }
 const recordsFrame = ref<HTMLElement | null>(null)
 const { width: recordsWidth } = useElementSize(recordsFrame)
-const compactCards = computed(() => recordsWidth.value > 0 && recordsWidth.value < 900)
-const activeFilterCount = computed(() => [filters.search, filters.result, filters.group_id, filters.endpoint, filters.from, filters.to].filter(Boolean).length)
+const compactCards = computed(() => recordsWidth.value > 0 && recordsWidth.value < 940)
+const activeFilterCount = computed(() => [filters.search.trim(), filters.result, filters.group_id, filters.endpoint, filters.from, filters.to].filter(Boolean).length)
 
 const workerSlots = computed(() => {
   const total = Math.max(0, status.value?.worker_count ?? configForm.worker_count)
@@ -1302,6 +1318,11 @@ function applyConfig(config: ContentModerationConfig) {
   const { pendingDeletes, ...fields } = structuredClone(toRaw(engineDrafts.value[configForm.engine]!))
   Object.assign(configForm, fields)
   pendingDeleteApiKeyHashes.value = [...pendingDeletes]
+  inForce.value = {
+    enabled: configForm.enabled, mode: configForm.mode, model: configForm.model, allGroups: configForm.all_groups, groups: configForm.group_ids.length,
+    keysConfigured: configForm.api_key_configured, keys: configForm.api_key_count, keyStatuses: [...configForm.api_key_statuses],
+    filterType: configForm.model_filter_type, filterModels: [...configForm.model_filter_models], excluded: configForm.excluded_accounts.map((item) => ({ ...item })),
+  }
 }
 
 async function loadAll() {
@@ -1428,7 +1449,7 @@ async function loadLogs() {
       result: filters.result || undefined,
       group_id: filters.group_id || undefined,
       endpoint: filters.endpoint || undefined,
-      search: filters.search || undefined,
+      search: filters.search.trim() || undefined,
       from: normalizeDateTimeLocal(filters.from),
       to: normalizeDateTimeLocal(filters.to),
     }
@@ -1462,6 +1483,25 @@ function openInputDetail(row: ContentModerationLog) {
 function closeInputDetail() {
   inputDetailRow.value = null
 }
+
+const bulk = useBulkList<ContentModerationLog>({
+  rows: logs,
+  getId: (row) => row.id,
+  getName: (row) => row.user_email || `#${row.user_id ?? row.id}`,
+  reload: () => loadLogs(),
+  scope: () => [filters.result, filters.group_id, filters.endpoint, filters.search, filters.from, filters.to],
+  pagination
+})
+const bulkActs = computed<BulkActItem[]>(() => {
+  // One person can stand in many records and is let in once.
+  const banned = [...new Map(bulk.rows.filter(canUnbanRow).map((row) => [row.user_id, row])).values()]
+  return [{
+    key: 'unban',
+    label: t('admin.riskControl.unbanUser'),
+    count: banned.length,
+    onSelect: () => void bulk.act({ verb: t('admin.riskControl.unbanUser'), title: t('admin.riskControl.unbanUser'), message: t('bulk.risk.unban'), rows: banned }, (row) => adminAPI.riskControl.unbanUser(row.user_id!))
+  }]
+})
 
 async function unbanUser(row: ContentModerationLog) {
   if (!row.user_id || unbanningUserID.value !== null) return
@@ -1744,6 +1784,13 @@ function apiKeyStatusLabel(statusValue: ContentModerationAPIKeyStatus['status'])
   return labels[statusValue] ?? labels.unknown
 }
 
+/** Under a key's state: when a frozen key comes back, then the upstream's own words. A key is out for ten minutes at
+ *  most, so the hour says it; the whole moment is in the hint. */
+function keyReason(row: ContentModerationAPIKeyStatus, whole = false): string {
+  const until = row.frozen_until && t('admin.riskControl.apiKeyFrozenUntil', { time: whole ? formatDateTime(row.frozen_until) : timeParts(row.frozen_until).at(-1) ?? '' })
+  return [until, row.last_error].filter(Boolean).join(' · ')
+}
+
 function apiKeyTone(statusValue: ContentModerationAPIKeyStatus['status']): string {
   const tones: Record<ContentModerationAPIKeyStatus['status'], string> = { ok: 'badge-success', error: 'badge-warning', frozen: 'badge-danger', unknown: 'badge-gray' }
   return tones[statusValue] ?? tones.unknown
@@ -1899,81 +1946,86 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-:root body .risk-line:not(#ag) { margin: 0; padding: 12px 24px; line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+:root body .risk-line:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; }
 :root body .risk-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+@media (max-width: 767px) { :root body .risk-note:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
+/* Balanced lines must not cut a Chinese word. */
+@media (min-width: 768px) { :root:lang(zh) body .risk-line:not(#ag), :root:lang(zh) body .risk-note:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 :root body :is(.risk-line, .risk-note)[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .risk-line[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 /* One square a worker, sixteen to a line. */
-:root body .risk-workers:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, 8px); justify-content: center; gap: 4px; width: 100%; max-width: 188px; min-height: 16px; align-content: center; }
-:root body .risk-workers[data-many]:not(#ag) { grid-template-columns: repeat(16, 6px); gap: 2px; }
+:root body .risk-workers:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, 8px); justify-content: center; gap: var(--ag-space-02); width: 100%; max-width: 188px; min-height: 16px; align-content: center; }
+:root body .risk-workers[data-many]:not(#ag) { grid-template-columns: repeat(16, 6px); gap: var(--ag-space-01); }
 .risk-workers[data-many] > i { width: 6px; height: 6px; }
 .risk-workers > i { width: 8px; height: 8px; border: 1px solid var(--ag-ink); }
 .risk-workers > i[data-state='active'] { background: var(--ag-ink); }
 .risk-workers > i[data-state='disabled'] { opacity: .3; }
 :root body .risk-names > p:not(#ag) { margin: 0; max-width: 100%; overflow-wrap: anywhere; }
-:root body .risk-names > p:first-child:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
+:root body .risk-names > p:first-child:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 /* A name is one word: the line breaks between names, never at a hyphen inside one. */
-:root body .risk-names > p + p:not(#ag), :root body .risk-chain:not(#ag) { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 1ch; line-height: 24px; }
-:root body .risk-names > p + p:not(#ag) { margin-top: 4px; }
+:root body .risk-names > p + p:not(#ag), :root body .risk-chain:not(#ag) { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 1ch; line-height: var(--ag-lead-body); }
+:root body .risk-names > p + p:not(#ag) { margin-top: var(--ag-space-02); }
 :is(.risk-names > p, .risk-chain) > span { max-width: 100%; }
 /* Filters: four quarters, then the two ends of the time range as halves. */
 /* On a frame that shows the records as cards every filter is a half; folded on a phone, what needs room takes the whole line. */
 :root body .risk-filters :is(.risk-date, .risk-wide):not(#ag):not(#ag) { grid-column: span 2 !important; }
-:root body .risk-filters .risk-wide.input:not(#ag):not(#ag) { padding-inline: 16px; }
 @media (min-width: 640px) {
   :root body .risk-filters:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   :root body .risk-filters[data-halves]:not(#ag):not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root body .risk-filters .risk-wide:not(#ag):not(#ag), :root body .risk-filters[data-halves] .risk-date:not(#ag):not(#ag) { grid-column: auto !important; }
 }
-.risk-date { position: relative; display: block; background: var(--ag-paper); }
-:root body .risk-date > span:not(#ag) { position: absolute; z-index: 1; left: 16px; width: auto; font-size: var(--ag-type-caption); line-height: var(--ag-band); pointer-events: none; }
-/* The mark of the native picker keeps the wall, so the date stands on the room's own axis. */
-:root body .ag-tool-room .risk-date > .input:not(#ag) { position: relative; padding-inline: 72px; }
-.risk-date > .input::-webkit-calendar-picker-indicator { position: absolute; right: 12px; margin: 0; }
-.risk-date > .input::-webkit-datetime-edit { text-align: center; }
+/* One end of the time range: its name and its value inside one frame, like a fixed beginning and what follows it. */
+.risk-date { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; height: var(--ag-control); border: var(--ag-line) solid var(--ag-rule); background: var(--ag-paper); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .risk-date > span:not(#ag) { padding-inline-start: var(--ag-pad-x); white-space: nowrap; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-tool-room .risk-date > .input:not(#ag):not(#ag) { height: 100% !important; min-height: 0 !important; padding-inline: var(--ag-pad-x) var(--ag-space-04); border: 0 !important; background: transparent !important; outline: 0 !important; }
+.risk-date:hover:not(:focus-within) { background: var(--ag-hover); }
+.risk-date:focus-within { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(-1 * var(--ag-focus)); }
 .risk-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 /* Four keys (on a phone three cards) and half of the next, then the list scrolls: the records below stay within reach however many keys there are. */
 :root body .risk-loads:not(#ag):not(#ag) { max-height: 336px; overflow-y: auto; }
 @media (max-width: 767px) { :root body .risk-loads:not(#ag):not(#ag) { max-height: 686px; } }
 :root body .risk-loads:not(#ag) :deep(:is(th, td)[data-column='masked']:not(#ag):not(#ag)) { width: 25%; }
 :root body .risk-choice:not(#ag) { display: grid; width: 100%; }
-.risk-thirds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; }
-.risk-side { flex: 1; }
-.risk-help { margin: auto; }
+.risk-thirds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-gap-field) var(--ag-gap-column); }
+.risk-thresholds > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 /* On a card the reason of a failure is read in full; it wraps beside the key's name instead of pushing it away. */
 .risk-reason { max-width: min(200px, 48vw); text-align: right; }
 .risk-count { display: flex; justify-content: space-between; }
 :root body .risk-count > span:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; }
-/* The picture's room is as tall as the prompt beside it. */
-.risk-drop { display: grid; height: 114px; border: 1px solid var(--ag-rule); }
-.risk-upload { display: grid; align-content: center; justify-items: center; gap: 4px; cursor: pointer; }
-:root body .risk-upload:is(:hover, :focus-within):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
-.risk-image { position: relative; display: grid; place-items: center; min-height: 0; padding: 8px; }
-.risk-image > img { max-width: 100%; max-height: 96px; object-fit: contain; }
+/* The picture's room is as tall as the prompt beside it: four lines and a field's padding. */
+.risk-drop { display: grid; height: calc(4 * var(--ag-lead-reading) + 2 * var(--ag-space-03) + 2 * var(--ag-line)); border: 1px solid var(--ag-rule); }
+.risk-upload { display: grid; align-content: center; justify-items: center; gap: var(--ag-space-02); cursor: pointer; }
+:root body .risk-upload:hover:not(#ag) { background: var(--ag-hover); }
+:root body .risk-upload:has(:focus-visible):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(var(--ag-focus) * -2); }
+.risk-image { position: relative; display: grid; place-items: center; min-height: 0; padding: var(--ag-space-03); }
+.risk-image > img { max-width: 100%; max-height: 80px; object-fit: contain; }
 :root body .risk-image > .btn:not(#ag) { position: absolute; top: -1px; right: -1px; width: var(--ag-control-sm); height: var(--ag-control-sm); min-height: 0; padding: 0; }
 .risk-groups { max-height: 308px; overflow: auto; }
-.risk-threshold { display: grid; grid-template-columns: minmax(0, 1fr) auto 88px 16px; align-items: center; gap: 8px; min-height: var(--ag-band); padding: 0 24px; background: var(--ag-paper); }
+.risk-threshold { display: grid; grid-template-columns: minmax(0, 1fr) auto 104px; align-items: center; gap: var(--ag-space-03); min-height: var(--ag-band); padding: 0 var(--ag-pad-room); background: var(--ag-paper); }
 .risk-threshold > label { overflow-wrap: anywhere; }
 :root body .risk-threshold > span:not(#ag) { font-size: var(--ag-type-caption); }
-:root body .risk-threshold > .input:not(#ag):not(#ag) { grid-column: 3; height: var(--ag-control-sm); min-height: 0; padding: 0 8px; text-align: right; font-variant-numeric: tabular-nums; }
-:root body .risk-scores > div:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--ag-control); padding: 0 24px; }
+/* The unit stands inside the field, at its right end, as in every field of the settings. */
+.risk-percent { position: relative; grid-column: 3; }
+.risk-percent::after { content: '%'; position: absolute; top: 50%; right: var(--ag-space-04); transform: translateY(-50%); pointer-events: none; }
+:root body .risk-percent:not(#ag)::after { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .risk-percent > .input:not(#ag):not(#ag) { width: 100%; height: var(--ag-control-sm); min-height: 0; padding: 0 var(--ag-space-07) 0 var(--ag-space-03); text-align: right; font-variant-numeric: tabular-nums; }
+:root body .risk-scores > div:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-05); min-height: var(--ag-control); padding: 0 var(--ag-pad-room); }
 :root body .risk-scores dd:not(#ag) { margin: 0; font-variant-numeric: tabular-nums; }
-:root body .risk-scores > div[data-hit] > *:not(#ag) { font-weight: 700; color: var(--ag-crit-ink) !important; }
+:root body .risk-scores > div[data-hit] > *:not(#ag) { font-weight: 600; color: var(--ag-crit-ink) !important; }
 .risk-scores > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .risk-scores, .risk-facts { margin: 0; }
 /* Names and values stand on the same two lines right across a row; a note hangs below. */
-:root body .risk-facts > div:not(#ag) { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 96px; padding: 16px 8px 12px; text-align: center; }
-:root body .risk-facts dt:not(#ag), :root body .risk-facts dd + dd:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
+:root body .risk-facts > div:not(#ag) { display: flex; flex-direction: column; align-items: center; gap: var(--ag-space-02); min-height: 96px; padding: var(--ag-space-05) var(--ag-space-03) var(--ag-space-04); text-align: center; }
+:root body .risk-facts dt:not(#ag), :root body .risk-facts dd + dd:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 :root body .risk-facts dd:not(#ag) { margin: 0; max-width: 100%; overflow-wrap: anywhere; }
-:root body .risk-facts dt + dd:not(#ag) { font-weight: 600; line-height: 20px; }
-:root body .risk-text:not(#ag) { max-height: 420px; margin: 0; padding: 24px; overflow: auto; background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
+:root body .risk-facts dt + dd:not(#ag) { font-weight: 600; line-height: var(--ag-lead-body); }
+/* The words themselves are what the record is opened for: body size, 16px under their name. */
+:root body .risk-text:not(#ag) { max-height: 420px; margin: 0; padding: 0 var(--ag-pad-room) var(--ag-pad-room); overflow: auto; background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* The notes under the figures keep to one line, so names and figures of a row stand on the same lines. */
-@media (max-width: 1279px) { :root body .risk-figures > div:not(#ag) { padding-inline: 2px; } }
+@media (max-width: 1279px) { :root body .risk-figures > div:not(#ag) { padding-inline: var(--ag-space-01); } }
 @media (max-width: 767px) {
   .risk-thirds { grid-template-columns: minmax(0, 1fr); }
-  .risk-threshold { padding-inline: 16px; }
-  :root body .risk-line:not(#ag), :root body .risk-scores > div:not(#ag), :root body .risk-text:not(#ag) { padding-inline: 16px; }
-  :root body .risk-facts > div:not(#ag) { padding-inline: 4px; }
+  :root body .risk-facts > div:not(#ag) { padding-inline: var(--ag-space-02); }
   /* Time and address take a whole row: neither has room in half a phone. */
   .risk-facts > :nth-child(-n + 2) { grid-column: 1 / -1; }
 }

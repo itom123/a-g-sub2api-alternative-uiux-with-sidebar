@@ -6,7 +6,7 @@
       <strong data-test="cn-provider-balance-value" :title="t('admin.accounts.cnProviders.balanceProbeTooltip')">{{ balanceLabel }}</strong>
     </p>
     <p v-if="error" class="ag-usage-band" role="alert" data-tone="crit" :title="error">{{ truncatedError }}</p>
-    <div class="ag-floor">
+    <div class="ag-floor" data-bleed>
       <button
         type="button"
         class="btn btn-secondary"

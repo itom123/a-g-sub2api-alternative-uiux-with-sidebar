@@ -1,4 +1,20 @@
 <template>
+  <!-- The AG mark opens and closes the index. It is one button in the window's left corner, over the header and over the
+       sidebar, so it never moves: not between the two states, not while the drawer slides, not from page to page
+       (owner, 24 December 2026). The header and the sidebar's head keep its place free. -->
+  <button
+    ref="markRef"
+    type="button"
+    class="ag-sidebar-toggle"
+    :aria-label="t('common.toggleMenu')"
+    :aria-expanded="isDesktop ? !appStore.sidebarCollapsed : mobileOpen"
+    aria-controls="app-sidebar"
+    @click="toggleSidebar"
+  >
+    <!-- The glitching AG mark replaces the logo image everywhere (owner, 6 December 2026). -->
+    <AgGlitchMark :size="36" decorative />
+  </button>
+
   <aside
     id="app-sidebar"
     ref="sidebarRef"
@@ -10,20 +26,8 @@
       { 'ag-glitch-in': glitchingIn }
     ]"
   >
-    <!-- Logo/Brand -->
+    <!-- The name beside the mark -->
     <div class="sidebar-header">
-      <!-- Custom Logo or Default Logo -->
-      <button
-        type="button"
-        class="sidebar-logo flex h-9 w-9 items-center justify-center"
-        :aria-label="t('nav.collapse')"
-        aria-controls="app-sidebar"
-        aria-expanded="true"
-        @click="toggleSidebar"
-      >
-        <!-- The glitching AG mark replaces the logo image everywhere (owner, 6 December 2026). -->
-        <AgGlitchMark :size="36" decorative />
-      </button>
       <div class="sidebar-brand">
         <router-link
           :to="homePath"
@@ -153,11 +157,11 @@
     </div>
   </aside>
 
-  <!-- Mobile Overlay -->
+  <!-- Mobile Overlay: over the header (z-30), under the drawer (z-40), so the page behind is one quiet ground. -->
   <transition name="fade">
     <div
       v-if="mobileOpen"
-      class="ag-modal-scrim fixed inset-0 z-30 bg-black/50 lg:hidden"
+      class="ag-modal-scrim fixed inset-0 z-[35] bg-black/50 lg:hidden"
       @click="closeMobile"
     ></div>
   </transition>
@@ -274,6 +278,7 @@ const isDesktop = useMediaQuery('(min-width: 1024px)')
 const mobileOpen = computed(() => appStore.mobileOpen)
 const isAdmin = computed(() => authStore.isAdmin)
 const sidebarRef = ref<HTMLElement | null>(null)
+const markRef = ref<HTMLButtonElement | null>(null)
 const sidebarNavRef = ref<HTMLElement | null>(null)
 const isDark = useDark({ storageKey: 'theme', valueDark: 'dark', valueLight: 'light' })
 
@@ -591,8 +596,9 @@ watchEffect(() => {
 })
 
 function toggleSidebar() {
+  glitchNow()
   if (isDesktop.value) appStore.toggleSidebar()
-  else appStore.setMobileOpen(false)
+  else appStore.toggleMobileSidebar()
 }
 
 function toggleTheme() {
@@ -706,13 +712,16 @@ onBeforeUnmount(() => {
 useModalScrollLock(mobileOpen)
 // Opening the sidebar from the AG mark: the layout changes in one step (no per-frame margin animation, which made every
 // chart relayout and dropped frames) and the sidebar tears in with the mark's glitch (owner, 6 December 2026). Only a
-// toggle animates; a page change remounts the sidebar without it.
+// toggle animates; a page change remounts the sidebar without it. The mark itself glitches where it stands.
 const glitchingIn = ref(false)
 let glitchTimer: ReturnType<typeof setTimeout> | undefined
 watch(() => appStore.sidebarCollapsed, (collapsed) => {
-  if (collapsed) return
+  if (collapsed) {
+    // Closed from its own foot: the focus goes to the mark instead of getting lost with the button.
+    if (sidebarRef.value?.contains(document.activeElement)) markRef.value?.focus({ preventScroll: true })
+    return
+  }
   glitchingIn.value = true
-  glitchNow()
   if (glitchTimer) clearTimeout(glitchTimer)
   glitchTimer = setTimeout(() => { glitchingIn.value = false }, 360)
 })
@@ -721,21 +730,15 @@ onBeforeUnmount(() => { if (glitchTimer) clearTimeout(glitchTimer) })
 watch(isDesktop, (desktop) => {
   if (desktop) closeMobile()
 })
-let previousFocus: HTMLElement | null = null
-watch(mobileOpen, async (open) => {
-  if (open) {
-    previousFocus = document.activeElement as HTMLElement
-    await nextTick()
-    sidebarRef.value?.querySelector<HTMLButtonElement>('button')?.focus()
-  } else previousFocus?.focus()
-})
+// The mark is the drawer's first control: it holds the focus when the drawer opens and has it back when it closes.
+watch(mobileOpen, () => markRef.value?.focus({ preventScroll: true }))
 function handleDrawerKey(event: KeyboardEvent) {
   if (!mobileOpen.value || event.defaultPrevented || event.isComposing || event.keyCode === 229) return
   if (document.querySelector('[aria-modal="true"]')) return
   if (event.key === 'Escape') closeMobile()
   if (event.key !== 'Tab') return
-  const elements = [...(sidebarRef.value?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)') || [])]
-    .filter(el => el.getClientRects().length > 0)
+  const elements = [markRef.value, ...(sidebarRef.value?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)') || [])]
+    .filter((el): el is HTMLElement => !!el && el.getClientRects().length > 0)
   const first = elements[0], last = elements[elements.length - 1]
   if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
@@ -746,20 +749,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleDrawerKey))
 </script>
 
 <style scoped>
-.sidebar-logo {
-  flex: 0 0 2.25rem;
-  min-width: 2.25rem;
-}
-
-
 .sidebar-brand {
   min-width: 0;
   flex: 1 1 auto;
   white-space: nowrap;
   transition:
-    max-width 0.22s ease,
-    opacity 0.14s ease,
-    transform 0.14s ease;
+    max-width var(--ag-moderate-02) var(--ag-ease),
+    opacity var(--ag-fast-02) var(--ag-ease),
+    transform var(--ag-fast-02) var(--ag-ease);
   max-width: 12rem;
 }
 
@@ -801,7 +798,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleDrawerKey))
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--ag-space-03);
 }
 
 
@@ -812,7 +809,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleDrawerKey))
 
 .sidebar-svg-icon :deep(svg) {
   display: block;
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 100%;
+  height: 100%;
 }
 </style>

@@ -75,6 +75,8 @@
           :columns="columns"
           :data="records"
           :loading="loading"
+          :error="loadFailed && !records.length ? t('admin.affiliates.errors.loadFailed') : undefined"
+          @retry="loadRecords"
           :server-side-sort="true"
           default-sort-key="created_at"
           default-sort-order="desc"
@@ -154,7 +156,7 @@
           <template #cell-history_quota_after="{ row }">{{ nullableCny(row.history_quota_after) }}</template>
           <template #cell-created_at="{ row, mobile }"><RecordTime :value="row.created_at" :line="mobile" /></template>
           <template #empty>
-            <EmptyState :title="t(loadFailed ? 'admin.affiliates.errors.loadFailed' : filters.search.trim() || filters.start_at || filters.end_at ? 'admin.affiliates.records.noMatches' : `admin.affiliates.records.empty.${props.type}`)" />
+            <EmptyState :title="t(filters.search.trim() || filters.start_at || filters.end_at ? 'admin.affiliates.records.noMatches' : `admin.affiliates.records.empty.${props.type}`)" />
           </template>
         </DataTable>
       </template>
@@ -184,17 +186,17 @@
       width="wide"
       @close="overviewDialog = false"
     >
-      <div class="ag-sections">
-        <div v-if="overviewLoading" class="ag-room-state" role="status">{{ t('common.loading') }}</div>
-        <template v-else-if="selectedOverview">
-          <SetSection :title="selectedOverview.email || '—'" :level="4">
-            <template #left><span class="ag-title-word">#{{ selectedOverview.user_id }}</span></template>
-            <template #right><span v-if="selectedOverview.username" class="ag-title-word">{{ selectedOverview.username }}</span></template>
+      <div class="ag-sections" :aria-busy="overviewLoading || undefined">
+        <template v-if="overviewLoading || selectedOverview">
+          <SetSection :title="selectedOverview ? selectedOverview.email || '—' : t('common.loading')" :level="4">
+            <template #left><span class="ag-title-word">#{{ selectedOverview?.user_id ?? overviewUserId }}</span><span v-if="overviewLoading" role="status" class="sr-only">{{ t('common.loading') }}</span></template>
+            <template #right><span v-if="selectedOverview?.username" class="ag-title-word">{{ selectedOverview.username }}</span></template>
           </SetSection>
           <dl class="ag-figures ag-rooms" data-pair style="--ag-rooms: 3">
             <div v-for="reading in overviewReadings" :key="reading.label">
               <dt>{{ reading.label }}</dt>
-              <dd>{{ reading.value }}</dd>
+              <dd v-if="overviewLoading"><span class="ag-waiting overview-waiting" aria-hidden="true"></span></dd>
+              <dd v-else :data-words="reading.words ? '' : undefined">{{ reading.value }}</dd>
             </div>
           </dl>
         </template>
@@ -248,6 +250,7 @@ const filters = reactive({ search: '', start_at: '', end_at: '' })
 const pagination = reactive({ page: 1, page_size: 20, total: 0 })
 const overviewDialog = ref(false)
 const overviewLoading = ref(false)
+const overviewUserId = ref(0)
 const selectedOverview = ref<AffiliateUserOverview | null>(null)
 const withdrawDialog = ref(false)
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
@@ -259,7 +262,7 @@ const allColumns = computed<Column[]>(() => {
       { key: 'inviter', label: t('admin.affiliates.records.inviter'), sortable: true, mobileRole: 'title' },
       { key: 'invitee', label: t('admin.affiliates.records.invitee'), sortable: true, mobileRole: 'pair' },
       { key: 'aff_code', label: t('admin.affiliates.records.affCode'), sortable: true, mobileRole: 'pair' },
-      { key: 'total_rebate', label: t('admin.affiliates.records.totalRebate'), sortable: true, mobileRole: 'pair' },
+      { key: 'total_rebate', label: t('admin.affiliates.records.totalRebate'), sortable: true, mobileRole: 'pair', numeric: true },
       { key: 'created_at', label: t('admin.affiliates.records.invitedAt'), sortable: true, mobileRole: 'pair' },
     ]
   }
@@ -268,9 +271,9 @@ const allColumns = computed<Column[]>(() => {
       { key: 'order', label: t('admin.affiliates.records.order'), sortable: true, mobileRole: 'lead' },
       { key: 'inviter', label: t('admin.affiliates.records.inviter'), sortable: true, mobileRole: 'pair' },
       { key: 'invitee', label: t('admin.affiliates.records.invitee'), sortable: true, mobileRole: 'pair' },
-      { key: 'order_amount', label: t('admin.affiliates.records.orderAmount'), sortable: true, mobileRole: 'pair' },
-      { key: 'pay_amount', label: t('admin.affiliates.records.payAmount'), sortable: true, mobileRole: 'pair' },
-      { key: 'rebate_amount', label: t('admin.affiliates.records.rebateAmount'), mobileRole: 'pair' },
+      { key: 'order_amount', label: t('admin.affiliates.records.orderAmount'), sortable: true, mobileRole: 'pair', numeric: true },
+      { key: 'pay_amount', label: t('admin.affiliates.records.payAmount'), sortable: true, mobileRole: 'pair', numeric: true },
+      { key: 'rebate_amount', label: t('admin.affiliates.records.rebateAmount'), mobileRole: 'pair', numeric: true },
       { key: 'payment_type', label: t('admin.affiliates.records.paymentType'), sortable: true, mobileRole: 'pair' },
       { key: 'order_status', label: t('admin.affiliates.records.orderStatus'), sortable: true, mobileRole: 'corner' },
       { key: 'created_at', label: t('admin.affiliates.records.rebatedAt'), sortable: true, mobileRole: 'title' },
@@ -279,11 +282,11 @@ const allColumns = computed<Column[]>(() => {
   return [
     { key: 'user', label: t('admin.affiliates.records.user'), sortable: true, mobileRole: 'title' },
     { key: 'action', label: t('admin.affiliates.records.outflowType'), sortable: true, mobileRole: 'pair' },
-    { key: 'amount', label: t('admin.affiliates.records.transferAmount'), sortable: true, mobileRole: 'pair' },
-    { key: 'balance_after', label: t('admin.affiliates.records.balanceAfter'), sortable: true, mobileRole: 'pair' },
-    { key: 'available_quota_after', label: t('admin.affiliates.records.availableQuotaAfter'), sortable: true, mobileRole: 'pair' },
-    { key: 'frozen_quota_after', label: t('admin.affiliates.records.frozenQuotaAfter'), sortable: true, mobileRole: 'pair' },
-    { key: 'history_quota_after', label: t('admin.affiliates.records.historyQuotaAfter'), sortable: true, mobileRole: 'pair' },
+    { key: 'amount', label: t('admin.affiliates.records.transferAmount'), sortable: true, mobileRole: 'pair', numeric: true },
+    { key: 'balance_after', label: t('admin.affiliates.records.balanceAfter'), sortable: true, mobileRole: 'pair', numeric: true },
+    { key: 'available_quota_after', label: t('admin.affiliates.records.availableQuotaAfter'), sortable: true, mobileRole: 'pair', numeric: true },
+    { key: 'frozen_quota_after', label: t('admin.affiliates.records.frozenQuotaAfter'), sortable: true, mobileRole: 'pair', numeric: true },
+    { key: 'history_quota_after', label: t('admin.affiliates.records.historyQuotaAfter'), sortable: true, mobileRole: 'pair', numeric: true },
     { key: 'created_at', label: t('admin.affiliates.records.transferredAt'), sortable: true, mobileRole: 'pair' },
   ]
 })
@@ -453,21 +456,22 @@ function userNote(id: number, username: string | null | undefined): string {
   return [`#${id}`, username].filter(Boolean).join(' · ')
 }
 
+/** The names are known before the answer; the readings wait for it. */
 const overviewReadings = computed(() => {
   const user = selectedOverview.value
-  if (!user) return []
   return [
-    { label: t('admin.affiliates.overview.affCode'), value: user.aff_code || '—' },
-    { label: t('admin.affiliates.overview.invitedCount'), value: user.invited_count },
-    { label: t('admin.affiliates.overview.availableQuota'), value: formatCny(user.available_quota) },
-    { label: t('admin.affiliates.overview.rebateRate'), value: formatPercent(user.rebate_rate_percent) },
-    { label: t('admin.affiliates.overview.rebatedInviteeCount'), value: user.rebated_invitee_count },
-    { label: t('admin.affiliates.overview.historyQuota'), value: formatCny(user.history_quota) },
+    { label: t('admin.affiliates.overview.affCode'), value: user?.aff_code || '—', words: true },
+    { label: t('admin.affiliates.overview.invitedCount'), value: user?.invited_count },
+    { label: t('admin.affiliates.overview.availableQuota'), value: user && formatCny(user.available_quota) },
+    { label: t('admin.affiliates.overview.rebateRate'), value: user && formatPercent(user.rebate_rate_percent) },
+    { label: t('admin.affiliates.overview.rebatedInviteeCount'), value: user?.rebated_invitee_count },
+    { label: t('admin.affiliates.overview.historyQuota'), value: user && formatCny(user.history_quota) },
   ]
 })
 
 async function openUserOverview(userId: number) {
   if (!userId) return
+  overviewUserId.value = userId
   overviewDialog.value = true
   overviewLoading.value = true
   selectedOverview.value = null
@@ -515,24 +519,37 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* The people and the order are the long words of a row; the figures divide the rest evenly. */
-:root body .ag-affiliate-list[data-type='invites']:not(#ag) :deep(.table-wrapper tr > :is([data-column='inviter'], [data-column='invitee']):not([data-column='select'])) { width: 29%; }
-:root body .ag-affiliate-list[data-type='rebates']:not(#ag) :deep(.table-wrapper tr > [data-column='order']:first-child) { width: 17%; }
-:root body .ag-affiliate-list[data-type='rebates']:not(#ag) :deep(.table-wrapper tr > :is([data-column='inviter'], [data-column='invitee'])) { width: 19%; }
-:root body .ag-affiliate-list[data-type='rebates']:not(#ag) :deep(.table-wrapper tr > [data-column='order_status']) { width: 124px; }
-:root body .ag-affiliate-list[data-type='transfers']:not(#ag) :deep(.table-wrapper tr > [data-column='user']:first-child) { width: 28%; }
+/* The people and the order are the long words of a row: they get what the figures leave, and an order's number stands
+   whole. The day at the right wall stands on one line, with the sort arrow beside its name. */
+:root body .ag-affiliate-list:not(#ag) :deep(.table-wrapper tr > [data-column='created_at']) { width: calc(var(--ag-space-12) + var(--ag-space-09)); }
+:root body .ag-affiliate-list[data-type='invites']:not(#ag) :deep(.table-wrapper tr > [data-column='inviter']:first-child) { width: 35%; }
+:root body .ag-affiliate-list[data-type='invites']:not(#ag) :deep(.table-wrapper tr > [data-column='invitee']) { width: auto; }
+:root body .ag-affiliate-list[data-type='invites']:not(#ag) :deep(.table-wrapper tr > [data-column='aff_code']) { width: calc(var(--ag-space-12) + var(--ag-space-06)); }
+:root body .ag-affiliate-list[data-type='invites']:not(#ag) :deep(.table-wrapper tr > [data-column='total_rebate']) { width: calc(var(--ag-space-12) + var(--ag-space-07)); }
+:root body .ag-affiliate-list[data-type='rebates']:not(#ag) :deep(.table-wrapper tr > [data-column='order']:first-child) { width: calc(var(--ag-space-13) + var(--ag-space-06)); }
+:root body .ag-affiliate-list[data-type='rebates']:not(#ag) :deep(.table-wrapper tr > :is([data-column='order_amount'], [data-column='pay_amount'], [data-column='rebate_amount'], [data-column='payment_type'])) { width: calc(var(--ag-space-12) + var(--ag-space-03)); }
+:root body .ag-affiliate-list[data-type='rebates']:not(#ag) :deep(.table-wrapper tr > [data-column='order_status']) { width: calc(var(--ag-space-12) + var(--ag-space-07)); }
+:root body .ag-affiliate-list[data-type='rebates']:not(#ag) :deep(.table-wrapper tr > [data-column='created_at']) { width: calc(var(--ag-space-12) + var(--ag-space-06)); }
+:root body .ag-affiliate-list[data-type='transfers']:not(#ag) :deep(.table-wrapper tr > [data-column='user']:first-child) { width: 26%; }
 /* On a card an address is too long for half a phone. From a tablet up an order's people and figures stand in halves; the
    figures of an invite and of a transfer in thirds, whoever was invited on a line of their own. */
 @media (max-width: 767px) { :root body .ag-affiliate-list :deep(.data-card-roles > :is([data-field='inviter'], [data-field='invitee'])[data-mobile-role='pair']):not(#ag):not(#ag):not(#ag) { flex-basis: 100%; } }
 @media (min-width: 768px) {
-  :root body .ag-affiliate-list :deep(.data-card-roles > [data-mobile-role='pair']):not(#ag):not(#ag):not(#ag) { flex-basis: calc((100% - 2 * var(--ag-u)) / 3); }
-  :root body .ag-affiliate-list[data-type='rebates'] :deep(.data-card-roles > [data-mobile-role='pair']):not(#ag):not(#ag):not(#ag) { flex-basis: calc((100% - var(--ag-u)) / 2); }
+  :root body .ag-affiliate-list :deep(.data-card-roles > [data-mobile-role='pair']):not(#ag):not(#ag):not(#ag) { flex-basis: calc((100% - 2 * var(--ag-space-05)) / 3); }
+  :root body .ag-affiliate-list[data-type='rebates'] :deep(.data-card-roles > [data-mobile-role='pair']):not(#ag):not(#ag):not(#ag) { flex-basis: calc((100% - var(--ag-space-05)) / 2); }
   :root body .ag-affiliate-list[data-type='invites'] :deep(.data-card-roles > [data-field='invitee'][data-mobile-role='pair']):not(#ag):not(#ag):not(#ag) { flex-basis: 100%; }
 }
-.affiliate-date { position: relative; display: block; }
-/* The date stands on the axis of its room, the calendar where a list has its chevron. */
-:root body .ag-affiliate-list .affiliate-date > .input:not(#ag):not(#ag) { padding-inline: 32px 12px; }
-.affiliate-date > span { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); font-size: var(--ag-type-caption); pointer-events: none; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+/* One field: its name 16px in, the day after it. The frame lies over both (as over a field and its quick values). */
+.affiliate-date { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; background: var(--ag-paper); }
+.affiliate-date::after { content: ''; position: absolute; inset: 0; border: var(--ag-line) solid var(--ag-rule); pointer-events: none; }
+.affiliate-date:focus-within { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: var(--ag-focus); }
+.affiliate-date > span { padding-inline-start: var(--ag-space-05); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+:root body .ag-affiliate-list .affiliate-date > .input:not(#ag):not(#ag) { padding-inline: var(--ag-space-03) var(--ag-space-04); border: 0 !important; outline: 0 !important; background: transparent !important; }
+/* A code is not a figure: body size, level with the middle of the figures beside it. */
+:root body .ag-figures dd[data-words]:not(#ag):not(#ag) { align-self: center; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+/* A reading on its way keeps the height of its line. */
+.overview-waiting { display: block; width: var(--ag-space-12); margin-block: calc((var(--ag-lead-heading) - var(--ag-space-03)) / 2); }
+@media (max-width: 767px) { .overview-waiting { margin-block: calc((var(--ag-lead-title) - var(--ag-space-03)) / 2); } }
 @media (max-width: 639px) {
   /* A name and a date do not share half a phone. */
   :root body .ag-affiliate-list .ag-phone-filters-body > .affiliate-date.affiliate-date:not(#ag):not(#ag) { grid-column: 1 / -1; }

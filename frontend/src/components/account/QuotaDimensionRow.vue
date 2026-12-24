@@ -116,7 +116,8 @@ function getTimezoneOffsetLabel(tz: string): string {
     <div v-if="timezoneOptions?.length">
       <label :for="`${fieldId}-reset-timezone`" class="input-label">{{ t('admin.accounts.quotaResetTimezone') }}</label>
       <select :id="`${fieldId}-reset-timezone`" :value="resetTimezone || 'UTC'" class="input" @change="emit('update:resetTimezone', ($event.target as HTMLSelectElement).value)">
-        <option v-for="tz in timezoneOptions" :key="tz" :value="tz">{{ tz }} ({{ getTimezoneOffsetLabel(tz) }})</option>
+        <!-- The city says it all in a third of the dialog; the zone's whole name is its title. -->
+        <option v-for="tz in timezoneOptions" :key="tz" :value="tz" :title="tz">{{ tz.split('/').pop()?.replace(/_/g, ' ') }} ({{ getTimezoneOffsetLabel(tz) }})</option>
       </select>
     </div>
 
@@ -133,7 +134,6 @@ function getTimezoneOffsetLabel(tz: string): string {
 </template>
 
 <style scoped>
-.quota-dimension { display: grid; align-content: start; gap: var(--ag-u); padding: calc(var(--ag-u) * 1.5); }
-.quota-when { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-@media (max-width: 767px) { .quota-dimension { padding: var(--ag-u); } }
+.quota-dimension { display: grid; align-content: start; gap: var(--ag-gap-field); padding: var(--ag-pad-room); }
+.quota-when { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-space-03); }
 </style>

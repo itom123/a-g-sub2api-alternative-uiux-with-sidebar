@@ -11,95 +11,98 @@
           <div v-for="item in figures" :key="item.key" :data-figure="item.key">
             <dt>{{ item.label }}</dt>
             <dd><ExactFigure :lines="item.exact?.today"><GlitchValue :value="item.value" /></ExactFigure></dd>
-            <dd class="ag-figure-note"><ExactFigure :lines="item.exact?.total"><GlitchValue :value="item.note" /></ExactFigure><strong v-if="item.alert" class="dashboard-alert"> ✕ {{ item.alert }}</strong></dd>
+            <dd class="ag-figure-note"><ExactFigure :lines="item.exact?.total"><GlitchValue :value="item.note" /></ExactFigure> <strong v-if="item.alert" class="badge badge-danger">{{ item.alert }}</strong></dd>
           </div>
         </dl>
 
         <!-- One title card drives every chart below: the period at its left, the refresh at its right, as on the account page.
-             A refresh never blanks a chart or a figure (owner, 6 December: "seamless hidden auto refresh … nothing too obvious"). -->
-        <header class="ag-title-card" data-testid="dashboard-chart-controls">
-          <div class="ag-title-side">
-            <DateRangePicker class="ag-fill" v-model:start-date="startDate" v-model:end-date="endDate" @change="onDateRangeChange" />
-          </div>
-          <h2>{{ t('accountInsights.view.usage') }}</h2>
-          <div class="ag-title-side">
-            <UserDashboardRefreshControl
-              :seconds="autoRefresh ? AUTO_REFRESH_SECONDS : 0"
-              :offers="[0, AUTO_REFRESH_SECONDS]"
-              data-testid="dashboard-auto-refresh"
-              :data-value="autoRefresh ? AUTO_REFRESH_SECONDS : 0"
-              @update:seconds="setAutoRefresh($event > 0)"
-            >
-              <template #action><RefreshButton size="md" :loading="chartsBusy" :disabled="chartsBusy" @refresh="loadDashboardStats" /></template>
-            </UserDashboardRefreshControl>
-          </div>
-        </header>
+             A refresh never blanks a chart or a figure (owner, 6 December: "seamless hidden auto refresh … nothing too obvious").
+             The title and what it names are one part: the two trends of one time share a frame, the table has its own. -->
+        <section class="ag-part" data-testid="dashboard-usage" :aria-label="t('accountInsights.view.usage')">
+          <header class="ag-title-card" data-testid="dashboard-chart-controls">
+            <div class="ag-title-side">
+              <DateRangePicker class="ag-fill" v-model:start-date="startDate" v-model:end-date="endDate" @change="onDateRangeChange" />
+            </div>
+            <h2>{{ t('accountInsights.view.usage') }}</h2>
+            <div class="ag-title-side">
+              <UserDashboardRefreshControl
+                :seconds="autoRefresh ? AUTO_REFRESH_SECONDS : 0"
+                :offers="[0, AUTO_REFRESH_SECONDS]"
+                data-testid="dashboard-auto-refresh"
+                :data-value="autoRefresh ? AUTO_REFRESH_SECONDS : 0"
+                @update:seconds="setAutoRefresh($event > 0)"
+              >
+                <template #action><RefreshButton size="md" :loading="chartsBusy" :disabled="chartsBusy" @refresh="loadDashboardStats" /></template>
+              </UserDashboardRefreshControl>
+            </div>
+          </header>
 
-        <!-- One time group: Token 使用趋势 and 最近使用 share axis gutters and a linked hover line, so a time reads
-             straight down both charts (owner, 5 December; utils/chartTheme.ts). The bucket is theirs, so its choice stands
-             on the first of them. -->
-        <div class="ag-dashboard-charts ag-rooms" style="--ag-rooms: 1" data-ag-time-group="admin-trends" data-ag-time-gutter="56">
-          <TokenUsageTrend
-            data-testid="dashboard-token-trend"
-            hide-y-axis-title
-            :trend-data="trendData"
-            :labels="dashboardChartLabels"
-            :loading="chartsLoading"
-          >
-            <template #right>
-              <Select
-                class="ag-fill"
-                :model-value="granularity"
-                :options="(['hour', 'day'] as const).map((value) => ({ value, label: t(value === 'hour' ? 'admin.dashboard.hour' : 'admin.dashboard.day') }))"
-                :searchable="false"
-                :aria-label="t('admin.dashboard.granularity')"
-                @update:model-value="setGranularity($event as 'hour' | 'day')"
+          <div class="ag-sections">
+            <!-- One time group: Token 使用趋势 and 最近使用 share axis gutters and a linked hover line, so a time reads
+                 straight down both charts (owner, 5 December; utils/chartTheme.ts). The bucket is theirs, so its choice stands
+                 on the first of them. -->
+            <div class="ag-dashboard-charts ag-rooms" style="--ag-rooms: 1" data-ag-time-group="admin-trends" data-ag-time-gutter="56">
+              <TokenUsageTrend
+                data-testid="dashboard-token-trend"
+                hide-y-axis-title
+                :trend-data="trendData"
+                :labels="dashboardChartLabels"
+                :loading="chartsLoading"
+              >
+                <template #right>
+                  <Select
+                    class="ag-fill"
+                    :model-value="granularity"
+                    :options="(['hour', 'day'] as const).map((value) => ({ value, label: t(value === 'hour' ? 'admin.dashboard.hour' : 'admin.dashboard.day') }))"
+                    :searchable="false"
+                    :aria-label="t('admin.dashboard.granularity')"
+                    @update:model-value="setGranularity($event as 'hour' | 'day')"
+                  />
+                </template>
+              </TokenUsageTrend>
+
+              <!-- Up to 24 users: the chart and its ranked list are halves (components/admin/dashboard). -->
+              <AdminUserTrendPanel
+                :points="userTrend"
+                :labels="dashboardChartLabels"
+                :metric="userTrendMetric"
+                :data-metric="userTrendDataMetric"
+                :loading="userTrendLoading"
+                :refreshing="userTrendRefreshing"
+                :active-users="activeUsers"
+                @update:metric="setUserTrendMetric"
               />
-            </template>
-          </TokenUsageTrend>
+            </div>
 
-          <!-- Up to 24 users: the chart and its ranked list are halves (components/admin/dashboard). -->
-          <AdminUserTrendPanel
-            :points="userTrend"
-            :labels="dashboardChartLabels"
-            :metric="userTrendMetric"
-            :data-metric="userTrendDataMetric"
-            :loading="userTrendLoading"
-            :refreshing="userTrendRefreshing"
-            :active-users="activeUsers"
-            @update:metric="setUserTrendMetric"
-          />
-
-          <!-- The trends are read most, so they come first; the model table closes the page (owner, 6 December). -->
-          <ModelDistributionChart
-            data-testid="dashboard-model-distribution"
-            :model-stats="modelStats"
-            :enable-ranking-view="true"
-            :ranking-items="rankingItems"
-            :ranking-total-actual-cost="rankingTotalActualCost"
-            :ranking-total-requests="rankingTotalRequests"
-            :ranking-total-tokens="rankingTotalTokens"
-            :loading="chartsLoading"
-            :ranking-loading="rankingLoading"
-            :ranking-error="rankingError"
-            :start-date="startDate"
-            :end-date="endDate"
-            @ranking-click="goToUserUsage"
-          />
-        </div>
+            <!-- The trends are read most, so they come first; the model table closes the page (owner, 6 December). -->
+            <ModelDistributionChart
+              data-testid="dashboard-model-distribution"
+              :model-stats="modelStats"
+              :enable-ranking-view="true"
+              :ranking-items="rankingItems"
+              :ranking-total-actual-cost="rankingTotalActualCost"
+              :ranking-total-requests="rankingTotalRequests"
+              :ranking-total-tokens="rankingTotalTokens"
+              :loading="chartsLoading"
+              :ranking-loading="rankingLoading"
+              :ranking-error="rankingError"
+              :start-date="startDate"
+              :end-date="endDate"
+              @ranking-click="goToUserUsage"
+            />
+          </div>
+        </section>
       </template>
 
-      <!-- Nothing came back: the frame says so, and its floor asks again. -->
-      <div v-else class="ag-rooms" style="--ag-rooms: 1">
-        <p class="ag-room-state dashboard-failed" role="alert">{{ t('admin.dashboard.failedToLoad') }}</p>
-        <div class="ag-floor"><button type="button" class="btn btn-secondary" @click="loadDashboardStats">{{ t('accountInsights.common.retry') }}</button></div>
-      </div>
+      <!-- Nothing came back: the page says so and asks again. -->
+      <EmptyState v-else role="alert" retry :title="t('admin.dashboard.failedToLoad')" @retry="loadDashboardStats" />
     </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
 import Select from '@/components/common/Select.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import PageLoading from '@/components/common/PageLoading.vue'
 import { cnyCost, formatCny } from '@/utils/currency'
 
@@ -324,7 +327,8 @@ const loadDashboardSnapshot = async (includeStats: boolean, background = false) 
     modelStats.value = response.models || []
   } catch (error) {
     if (currentSeq !== chartLoadSeq) return
-    if (!background) {
+    // With nothing on screen the page itself says so.
+    if (!background && stats.value) {
       appStore.showError(t('admin.dashboard.failedToLoad'))
     }
     console.error('Error loading dashboard snapshot:', error)
@@ -478,10 +482,3 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>
-
-<style scoped>
-/* As high as the page loader it takes the place of. */
-.dashboard-failed { min-height: min(60vh, 480px); }
-/* What needs someone's hand is said in the critical ink, in a line that is otherwise quiet. */
-:root body .ag-figure-note > .dashboard-alert:not(#ag) { color: var(--ag-crit-ink) !important; }
-</style>

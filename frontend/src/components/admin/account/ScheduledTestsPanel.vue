@@ -38,8 +38,8 @@
             <template #cell-model_id="{ row }">
               <span class="ag-cell-lines"><span class="truncate" :title="row.model_id">{{ row.model_id }}</span><span class="ag-plan-when">{{ row.cron_expression }}</span></span>
             </template>
-            <template #cell-last_run_at="{ value }">{{ value ? formatDateTime(value) : '—' }}</template>
-            <template #cell-next_run_at="{ value }">{{ value ? formatDateTime(value) : '—' }}</template>
+            <template #cell-last_run_at="{ value, mobile }"><RecordTime :value="value" :line="mobile" /></template>
+            <template #cell-next_run_at="{ value, mobile }"><RecordTime :value="value" :line="mobile" /></template>
             <template #cell-auto_recover="{ value }">
               <Icon v-if="value" name="check" size="sm" :title="t('admin.scheduledTests.autoRecoverHelp')" :aria-label="t('common.yes')" /><span v-else>—</span>
             </template>
@@ -123,6 +123,7 @@ import Select, { type SelectOption } from '@/components/common/Select.vue'
 import Input from '@/components/common/Input.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import { Icon } from '@/components/icons'
+import RecordTime from '@/components/admin/RecordTime.vue'
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime } from '@/utils/format'
@@ -375,20 +376,21 @@ const toggleResultDetail = (resultId: number) => {
 
 <style scoped>
 :root body .ag-plans.ag-plans.ag-plans :deep(thead tr > th:first-child:not(#ag)) { width: 30%; }
-:root body .ag-plan-when:not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; }
+:root body .ag-plan-when:not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); }
 .ag-plan-state { display: grid; place-items: center; min-height: 96px; margin: 0; }
 .ag-plan-results { margin: 0; padding: 0; list-style: none; }
-.ag-plan-results > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
-.ag-plan-result { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; width: 100%; min-height: var(--ag-band); padding: 4px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.ag-plan-results > li + li { border-top: 1px solid var(--ag-wall) !important; }
+.ag-plan-result { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; width: 100%; min-height: var(--ag-band); padding: var(--ag-space-02) var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; font-variant-numeric: tabular-nums; }
 :root body .ag-plan-result:disabled:not(#ag) { opacity: 1; cursor: default; }
-.ag-plan-result:not(:disabled):is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.ag-plan-result:not(:disabled):hover { background: var(--ag-hover); }
+.ag-plan-result:focus-visible { outline-offset: -4px; }
 .ag-plan-result > :first-child { text-align: left; }
 .ag-plan-result > :last-child { text-align: right; }
 .ag-plan-open { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
-.ag-plan-results pre { max-height: 160px; margin: 0; padding: 0 calc(var(--ag-u) * 1.5) var(--ag-u); overflow: auto; font: inherit; font-size: var(--ag-type-caption); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ag-plan-results pre { max-height: 160px; margin: 0; padding: 0 var(--ag-pad-room) var(--ag-space-05); overflow: auto; font: inherit; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
 .input-hint > p { margin: 0; }
 @media (max-width: 767px) {
-  .ag-plan-result { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px var(--ag-u); }
+  .ag-plan-result { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--ag-space-03) var(--ag-space-05); }
   .ag-plan-result > :nth-child(odd) { text-align: left; }
   .ag-plan-result > :nth-child(even) { text-align: right; }
 }

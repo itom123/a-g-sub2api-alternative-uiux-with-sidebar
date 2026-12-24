@@ -85,3 +85,39 @@ for (const lang of ['en', 'zh'] as const) {
     }
   })
 }
+
+// Owner, 24 December 2026: the AG mark opens and closes the sidebar, and stands "always at the same left edge corner".
+test('the AG mark never moves while it opens and closes the sidebar', async ({ page }, info) => {
+  await prepare(page, 'light', true, 'admin', 'zh', subscriptionFixtures)
+  await page.goto('/keys', { waitUntil: 'domcontentloaded' })
+  const mark = page.locator('.ag-sidebar-toggle')
+  for (const width of info.project.name === 'phone' ? [320, 390, 768] : [1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    const open = width >= 1024
+    await expect(mark).toHaveCount(1)
+    await expect(mark).toHaveAttribute('aria-expanded', String(open))
+    const start = await mark.boundingBox()
+    // The glyphs start on the index's own edge: 24px, or 16px where the sidebar is a drawer. Their middle is the head's.
+    expect(start).toEqual({ x: width >= 1024 ? 20 : 12, y: 12, width: 40, height: 40 })
+    for (const expanded of [!open, open]) {
+      // Every frame of the change, not only its two ends.
+      const places = page.evaluate(() => new Promise<string[]>(done => {
+        const seen = new Set<string>(), from = performance.now()
+        const look = () => {
+          const box = document.querySelector('.ag-sidebar-toggle')!.getBoundingClientRect()
+          seen.add(`${box.x},${box.y}`)
+          if (performance.now() - from < 600) requestAnimationFrame(look)
+          else done([...seen])
+        }
+        look()
+      }))
+      await mark.click()
+      await expect(mark).toHaveAttribute('aria-expanded', String(expanded))
+      expect(await places, `${width}px`).toEqual([`${start!.x},${start!.y}`])
+      await expect(mark).toBeFocused()
+      // Nothing stands under it: neither the name in the sidebar's head nor the first tool of the header.
+      const beside = page.locator(expanded ? '.sidebar-brand' : '.ag-header-lead [data-testid="palette-trigger"]')
+      if (await beside.isVisible()) expect((await beside.boundingBox())!.x).toBeGreaterThanOrEqual(start!.x + start!.width)
+    }
+  }
+})

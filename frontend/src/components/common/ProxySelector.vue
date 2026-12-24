@@ -89,26 +89,15 @@
           >
             <span class="flex flex-wrap items-center gap-2">
               <span class="truncate font-medium">{{ proxy.name }}</span>
-              <!-- Test result badges -->
-              <template v-if="testResults[proxy.id]">
-                <span
-                  v-if="testResults[proxy.id].success"
-                  class="inline-flex flex-shrink-0 items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
-                >
-                  <span v-if="testResults[proxy.id].country">{{
-                    testResults[proxy.id].country
-                  }}</span>
-                  <span v-if="testResults[proxy.id].latency_ms"
-                    >{{ testResults[proxy.id].latency_ms }}ms</span
-                  >
-                </span>
-                <span
-                  v-else
-                  class="inline-flex flex-shrink-0 items-center rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                >
-                  {{ t('admin.proxies.testFailed') }}
-                </span>
-              </template>
+              <!-- A test's result: its mark and its words (a signal is never colour alone). -->
+              <span v-if="testResults[proxy.id]" class="proxy-result" :data-state="testResults[proxy.id].success ? 'ok' : 'bad'">
+                <Icon :name="testResults[proxy.id].success ? 'check' : 'x'" size="xs" aria-hidden="true" />
+                <template v-if="testResults[proxy.id].success">
+                  <span v-if="testResults[proxy.id].country">{{ testResults[proxy.id].country }}</span>
+                  <span v-if="testResults[proxy.id].latency_ms">{{ testResults[proxy.id].latency_ms }}ms</span>
+                </template>
+                <span v-else>{{ t('admin.proxies.testFailed') }}</span>
+              </span>
             </span>
             <span class="block break-all text-xs text-gray-500 dark:text-gray-400">
               {{ proxy.protocol }}://{{ proxy.host }}:{{ proxy.port }}
@@ -305,79 +294,20 @@ const handleBatchTest = async () => {
   @apply flex-shrink-0 text-gray-400 dark:text-dark-400;
 }
 
-.select-dropdown {
-  min-width: 0;
-  @apply bg-white dark:bg-dark-800;
-  @apply rounded-xl;
-  @apply border border-gray-200 dark:border-dark-700;
-  @apply shadow-lg shadow-black/10 dark:shadow-black/30;
-  @apply overflow-hidden;
-}
-
-.select-header {
-  @apply flex items-center gap-2 px-3 py-2;
-  @apply border-b border-gray-100 dark:border-dark-700;
-}
-
-.select-search {
-  @apply flex min-w-0 flex-1 items-center gap-2;
-}
-
-.select-search-input {
-  @apply min-w-0 flex-1 bg-transparent text-sm;
-  @apply text-gray-900 dark:text-gray-100;
-  @apply placeholder:text-gray-400 dark:placeholder:text-dark-400;
-  @apply focus:outline-none;
-}
-
-.batch-test-btn {
-  @apply flex-shrink-0 rounded-lg p-1.5;
-  @apply text-gray-500 hover:text-emerald-600 dark:hover:text-emerald-400;
-  @apply hover:bg-emerald-50 dark:hover:bg-emerald-900/20;
-  @apply transition-colors disabled:cursor-not-allowed disabled:opacity-50;
-}
-
-.select-options {
-  @apply py-1;
-}
-
-.select-option {
-  @apply relative flex w-full min-w-0 items-center justify-between gap-2;
-  @apply px-3 py-2.5 text-sm;
-  @apply text-gray-700 dark:text-gray-300;
-  @apply cursor-pointer transition-colors duration-150;
-  @apply hover:bg-gray-50 dark:hover:bg-dark-700;
-}
-
-.select-option-selected {
-  @apply bg-primary-50 dark:bg-primary-900/20;
-  @apply text-primary-700 dark:text-primary-300;
-}
-
-.select-option-label {
-  @apply truncate;
-}
-
-.select-empty {
-  @apply px-4 py-8 text-center text-sm;
-  @apply text-gray-500 dark:text-dark-400;
-}
-
-.account-count-badge {
-  @apply inline-flex flex-shrink-0 items-center whitespace-nowrap text-xs tabular-nums;
-}
-
-.test-btn {
-  @apply relative flex-shrink-0 rounded p-1;
-  @apply text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400;
-  @apply hover:bg-emerald-50 dark:hover:bg-emerald-900/20;
-  @apply transition-colors disabled:cursor-not-allowed disabled:opacity-50;
-}
-
+/* The list is ag-overlays.css §2 and §10; here only what this selector adds: its search row and its two test marks. */
+.select-dropdown { min-width: 0; }
+.select-header { @apply flex items-center; }
+.select-search { @apply flex min-w-0 flex-1 items-center; }
+.select-search-input { @apply min-w-0 flex-1 bg-transparent text-sm focus:outline-none; }
+.select-option { @apply relative flex w-full min-w-0 cursor-pointer items-center justify-between text-sm; }
+.select-option-label { @apply truncate; }
+.proxy-result { display: inline-flex; flex: none; align-items: center; gap: var(--ag-space-02); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+.account-count-badge { @apply inline-flex flex-shrink-0 items-center whitespace-nowrap text-xs tabular-nums; }
+.test-btn, .batch-test-btn { display: grid; flex: none; place-items: center; width: var(--ag-space-08); height: var(--ag-space-08); }
+.test-btn:disabled, .batch-test-btn:disabled { cursor: progress; }
 /* The selection target spans the row. The independent test button sits above it. */
 .proxy-choice::after { content: ''; position: absolute; inset: 0; }
-.select-option:is(:hover, :focus-within) { outline: 1px solid currentColor; outline-offset: -4px; }
-.test-btn, .batch-test-btn { display: grid; place-items: center; width: var(--ag-g-31); height: var(--ag-g-31); }
-.test-btn { z-index: 1; }
-.test-btn:is(:hover, :focus-visible), .batch-test-btn:is(:hover, :focus-visible) { outline: 1px solid currentColor; outline-offset: -2px; }
+.test-btn { position: relative; z-index: 1; }
+.test-btn:hover:not(:disabled), .batch-test-btn:hover:not(:disabled) { background: var(--ag-hover); }
+.test-btn:focus-visible, .batch-test-btn:focus-visible { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: -2px; }
 </style>

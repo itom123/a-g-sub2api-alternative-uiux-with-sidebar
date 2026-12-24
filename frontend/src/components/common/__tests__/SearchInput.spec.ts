@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import SearchInput from '../SearchInput.vue'
 
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+
 enableAutoUnmount(afterEach)
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
@@ -45,5 +47,18 @@ describe('SearchInput composition', () => {
     expect(wrapper.get('input').element.value).toBe('restored')
     await vi.advanceTimersByTimeAsync(500)
     expect(wrapper.emitted('search')).toBeUndefined()
+  })
+
+  it('clears with its mark, or with Escape while there are words, and searches the empty field', async () => {
+    const wrapper = mountInput()
+    expect(wrapper.find('button').exists()).toBe(false)
+    await wrapper.setProps({ modelValue: 'ab' })
+    await wrapper.get('button[aria-label="common.clear"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(wrapper.emitted('update:modelValue')).toEqual([['']])
+    expect(wrapper.emitted('search')).toEqual([['']])
+    await wrapper.setProps({ modelValue: 'cd' })
+    await wrapper.get('input').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.emitted('update:modelValue')).toEqual([[''], ['']])
   })
 })

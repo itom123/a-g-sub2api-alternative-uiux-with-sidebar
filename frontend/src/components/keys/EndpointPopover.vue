@@ -131,25 +131,25 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* Under the count of the list it draws its own wall; under an empty list the frame has one there already. */
-.ep:not(:first-child) { border-top: 1px solid var(--ag-rule); }
-.ep-rooms { display: grid; grid-template-columns: repeat(var(--ag-rooms), minmax(0, 1fr)); gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--ag-rule); }
+.ep:not(:first-child) { border-top: 1px solid var(--ag-wall) !important; }
+.ep-rooms { display: grid; grid-template-columns: repeat(var(--ag-rooms), minmax(0, 1fr)); gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--ag-wall); }
 .ep-rooms[data-lead] > .ep-room:first-child { grid-column: 1 / -1; }
 .ep-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-.ep-room { container-type: inline-size; display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; grid-template-rows: auto auto; align-content: center; min-height: 64px; padding-block: 8px; background: var(--ag-paper); text-align: center; }
-.ep-mark { display: inline-flex; grid-row: 1 / span 2; align-items: center; justify-content: center; width: 40px; height: 40px; place-self: center; }
-.ep-mark:hover { outline: 1px solid var(--ag-ink); outline-offset: -1px; }
-.ep-name { grid-column: 2; grid-row: 1; font-size: var(--ag-type-caption); line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .ep-address:not(#ag) { grid-column: 2; grid-row: 2; padding: 0; background: transparent !important; font-size: var(--ag-type-body); font-variant-ligatures: none; line-height: 24px; cursor: pointer; }
+.ep-room { container-type: inline-size; display: grid; grid-template-columns: var(--ag-size-lg) minmax(0, 1fr) var(--ag-size-lg); grid-template-rows: auto auto; align-content: center; min-height: var(--ag-row-list-tall); padding-block: var(--ag-space-03); background: var(--ag-paper); text-align: center; }
+.ep-mark { display: inline-flex; grid-row: 1 / span 2; align-items: center; justify-content: center; width: var(--ag-control); height: var(--ag-control); place-self: center; }
+.ep-mark:hover { background: var(--ag-hover); }
+.ep-name { grid-column: 2; grid-row: 1; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ep-address:not(#ag) { grid-column: 2; grid-row: 2; padding: 0; background: transparent !important; font-size: var(--ag-type-body); font-variant-ligatures: none; line-height: var(--ag-lead-body); cursor: pointer; }
 /* A narrow room keeps an address of usual length on one line; a longer one breaks after its own signs. */
 @container (max-width: 270px) { :root body .ep-address:not(#ag):not(#ag) { font-size: var(--ag-type-caption); } }
 .ep-address:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
 .ep-test { grid-column: 1; }
-:root body .ep-test > svg:not(#ag) { width: 24px; height: 24px; }
 .ep-copy { grid-column: 3; }
 .ep-toggle { display: none; }
 /* The plate stands at the foot of the frame: what a route says about itself hangs above it. */
 @media (min-width: 1024px) { :root body .ep-room:is(:hover, :has(:focus-visible)) > .input-hint:not(#ag):not(#ag):not(#ag) { top: auto; bottom: calc(100% + 4px); } }
-:root body .ep-room > .input-hint:not(#ag) { text-align: center; }
+/* What a route says about itself takes the whole room, also where a touched hint opens a line of its own (phones). */
+:root body .ep-room > .input-hint:not(#ag) { grid-column: 1 / -1; text-align: center; }
 @media (max-width: 1023px) {
   /* Pairs; an odd first route, the default one, takes the whole line. */
   .ep-rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -158,6 +158,6 @@ onBeforeUnmount(() => {
 @media (max-width: 639px) {
   .ep-rooms { grid-template-columns: minmax(0, 1fr); }
   .ep:not([data-expanded]) .ep-room[data-extra] { display: none; }
-  .ep-toggle { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: var(--ag-band); border-top: 1px solid var(--ag-rule); }
+  .ep-toggle { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); width: 100%; min-height: var(--ag-band); border-top: 1px solid var(--ag-wall) !important; }
 }
 </style>

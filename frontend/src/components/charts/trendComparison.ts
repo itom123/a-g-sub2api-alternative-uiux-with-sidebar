@@ -56,7 +56,7 @@ export function comparisonScales(layout: TrendComparisonLayout, formatValue: (va
       afterBuildTicks(axis: Scale) { axis.ticks = layout.tickIndices.map(value => ({ value })) },
       afterFit(axis: Scale) { axis.height = 32 },
       ticks: {
-        autoSkip: false, minRotation: 0, maxRotation: 0, padding: 6,
+        autoSkip: false, minRotation: 0, maxRotation: 0,
         callback(value) { return comparisonDateLabel(layout.labels[Number(value)] || '') },
       },
     },
@@ -66,7 +66,7 @@ export function comparisonScales(layout: TrendComparisonLayout, formatValue: (va
         if (layout.gutters) fitGutter(layout.gutters, axis, layout.gutter)
         else axis.width = Math.max(layout.gutter, Math.ceil(axis.width))
       },
-      ticks: { count: 6, autoSkip: false, padding: 6, callback: value => formatValue(Number(value)) },
+      ticks: { count: 6, autoSkip: false, callback: value => formatValue(Number(value)) },
     },
   }
 }

@@ -4,7 +4,7 @@
   <section class="ag-section" aria-labelledby="gateway-enrollment-title">
     <TitleCard :level="2" plain title-id="gateway-enrollment-title" :title="t('connections.gatewayEnrollment.title')">
       <template #left><span v-if="enrollment" role="status" class="badge" :class="stateTone">{{ t(`connections.gatewayEnrollment.state.${enrollment.state}`) }}</span></template>
-      <template #right><span v-if="enrollment && remainingSeconds > 0" class="ag-title-word" :title="t('connections.gatewayEnrollment.expires', { time: formatDateTime(enrollment.expires_at, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) })">{{ t('connections.gatewayEnrollment.countdown', { seconds: remainingSeconds }) }}</span></template>
+      <template #right><span v-if="enrollment && open && remainingSeconds > 0" class="ag-title-word" :title="t('connections.gatewayEnrollment.expires', { time: formatDateTime(enrollment.expires_at, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) })">{{ t('connections.gatewayEnrollment.countdown', { seconds: remainingSeconds }) }}</span></template>
     </TitleCard>
     <p v-if="error" class="enrollment-line" data-tone="crit" role="alert">{{ error }}</p>
     <template v-if="enrollment">
@@ -31,16 +31,16 @@
       />
       <p v-if="nextStep" class="enrollment-line">{{ nextStep }}</p>
     </template>
-    <div v-if="enrollment && ['created', 'awaiting_approval'].includes(enrollment.state)" class="ag-floor">
-      <button type="button" class="btn btn-secondary" :disabled="busy" @click="cancel">{{ t('connections.gatewayEnrollment.cancel') }}</button>
-      <template v-if="enrollment.device && enrollment.state === 'awaiting_approval' && remainingSeconds > 0">
+    <div v-if="cancellable || !active" class="ag-floor">
+      <button v-if="cancellable" type="button" class="btn btn-secondary" :disabled="busy" @click="cancel">{{ t('connections.gatewayEnrollment.cancel') }}</button>
+      <template v-if="enrollment?.device && enrollment.state === 'awaiting_approval' && remainingSeconds > 0">
         <button type="button" class="btn btn-secondary" :disabled="busy" @click="decide('reject')">{{ t('connections.gatewayDevices.reject') }}</button>
         <button type="button" class="btn btn-primary" :disabled="busy" @click="decide('approve')">{{ t('connections.gatewayDevices.approve') }}</button>
       </template>
-    </div>
-    <div v-if="!active" class="ag-floor">
-      <button class="btn btn-secondary" type="button" :disabled="busy" @click="create('ios')">{{ t('connections.gatewayEnrollment.iphone') }}</button>
-      <button class="btn btn-secondary" type="button" :disabled="busy" @click="create('macos')">{{ t('connections.gatewayEnrollment.macos') }}</button>
+      <template v-if="!active">
+        <button class="btn btn-secondary" type="button" :disabled="busy" @click="create('ios')">{{ t('connections.gatewayEnrollment.iphone') }}</button>
+        <button class="btn btn-secondary" type="button" :disabled="busy" @click="create('macos')">{{ t('connections.gatewayEnrollment.macos') }}</button>
+      </template>
     </div>
     <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </section>
@@ -69,7 +69,10 @@ let polling = false
 let generation = 0
 const now = ref(Date.now())
 const remainingSeconds = computed(() => enrollment.value ? Math.max(0, Math.ceil((Date.parse(enrollment.value.expires_at) - now.value) / 1000)) : 0)
-const active = computed(() => Boolean(enrollment.value && !enrollment.value.delivery_uncertain && ['created', 'awaiting_approval', 'approved'].includes(enrollment.value.state) && remainingSeconds.value > 0))
+/** A pairing that is over (cancelled, rejected, connected) has no time left to count. */
+const open = computed(() => ['created', 'awaiting_approval', 'approved'].includes(enrollment.value?.state ?? ''))
+const active = computed(() => Boolean(enrollment.value && !enrollment.value.delivery_uncertain && open.value && remainingSeconds.value > 0))
+const cancellable = computed(() => ['created', 'awaiting_approval'].includes(enrollment.value?.state ?? ''))
 const stateTone = computed(() => {
   const state = enrollment.value?.state ?? ''
   if (state === 'connected') return 'badge-success'
@@ -179,16 +182,17 @@ onBeforeUnmount(() => { disposed = true; stopPolling() })
 </script>
 
 <style scoped>
-:root body .enrollment-line:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
-:root:lang(zh) body .enrollment-line:not(#ag), :root:lang(zh) body .enrollment-code p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+:root body .enrollment-line:not(#ag) { margin: 0; padding: var(--ag-space-04) max(var(--ag-pad-room), (100% - var(--ag-measure)) / 2); text-align: center; text-wrap: balance; }
+:root:lang(zh) body .enrollment-code p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+@media (min-width: 768px) { :root:lang(zh) body .enrollment-line:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 :root body .enrollment-line[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 :root body .enrollment-line[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 /* The code stands on the axis, on white paper in both themes, or no camera reads it. */
-.enrollment-code { display: grid; justify-items: center; gap: var(--ag-u); padding: calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
+.enrollment-code { display: grid; justify-items: center; gap: var(--ag-space-05); padding: var(--ag-pad-room); text-align: center; text-wrap: balance; }
 .enrollment-code canvas { max-width: 100%; background: #fff; }
-.enrollment-code p { max-width: 64ch; margin: 0; }
+.enrollment-code p { max-width: var(--ag-measure); margin: 0; }
 .enrollment-code summary { list-style: none; width: fit-content; margin-inline: auto; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 :root body .enrollment-code summary:not(#ag):not(#ag)::before { content: none; }
 .enrollment-code code { display: block; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; user-select: all; }
-.enrollment-code details > code { margin-top: 8px; font-size: var(--ag-type-caption); line-height: 16px; }
+.enrollment-code details > code { margin-top: var(--ag-space-03); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 </style>

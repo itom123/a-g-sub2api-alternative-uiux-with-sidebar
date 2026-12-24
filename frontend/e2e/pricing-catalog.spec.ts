@@ -123,3 +123,33 @@ for (const theme of ['light', 'dark'] as const) {
     await page.screenshot({ path: testInfo.outputPath(`models-groups-${theme}.png`), fullPage: true })
   })
 }
+
+// What the field of model names says must neither lie over the tabs under it nor, when it closes, take them from under a finger.
+test('typing a model name keeps the parts of its price in sight and in reach', async ({ page }, info) => {
+  const phone = info.project.name === 'phone'
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 })
+  await prepare(page, 'light', true, 'admin', 'zh')
+  await pricingFixtures(page)
+  await page.goto('/admin/channels/pricing?view=custom')
+  await page.locator('main .ag-record-toolbar .btn-primary').click()
+  const dialog = page.getByRole('dialog').last()
+  await dialog.getByRole('checkbox', { name: /OpenAI/i }).check()
+  await dialog.getByRole('tab', { name: /OpenAI/i }).click()
+  await dialog.getByRole('button', { name: '添加定价' }).click()
+  const price = dialog.locator('.price-entry').first()
+  const names = price.locator('.model-tags input')
+  await names.scrollIntoViewIfNeeded()
+  if (phone) await names.tap()
+  else await names.click()
+  await names.fill('gpt-6.2-sol')
+  await names.press('Enter')
+  await expect(price.locator('.model-tag')).toHaveCount(1)
+  await expect(names).toBeFocused()
+  const hint = (await price.locator('.model-tags .input-hint').boundingBox())!
+  const tabs = (await price.getByRole('tablist').boundingBox())!
+  if (await price.locator('.model-tags .input-hint').evaluate(el => Number(getComputedStyle(el).opacity)) > 0) expect(hint.y + hint.height).toBeLessThanOrEqual(tabs.y + 1)
+  const ranges = price.getByRole('tab', { name: /上下文区间/ })
+  if (phone) await ranges.tap()
+  else await ranges.click()
+  await expect(ranges).toHaveAttribute('aria-selected', 'true')
+})

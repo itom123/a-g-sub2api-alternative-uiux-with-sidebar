@@ -19,5 +19,5 @@ const on = defineModel<boolean>({ required: true })
 </script>
 
 <style scoped>
-:root body .bulk-check:not(#ag) { display: flex; align-items: center; gap: 8px; }
+:root body .bulk-check:not(#ag) { display: flex; align-items: center; gap: var(--ag-space-03); }
 </style>

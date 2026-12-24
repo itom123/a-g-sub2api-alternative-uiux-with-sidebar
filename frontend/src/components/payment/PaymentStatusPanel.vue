@@ -1,39 +1,38 @@
 <template>
-  <!-- One payment, from waiting to its end: its state (always the same size), its facts, and the ways on. -->
-  <PaymentState v-if="outcome === 'success'" mark="done" :title="t('payment.result.success')">
-    <p v-if="props.orderType === 'subscription'">{{ t('purchase.bill.received') }}</p>
-  </PaymentState>
-  <PaymentState v-else-if="outcome === 'cancelled'" mark="closed" :title="t('payment.qr.cancelled')" />
-  <PaymentState v-else-if="outcome === 'expired'" mark="late" :title="t('payment.qr.expired')">
-    <p>{{ t('payment.qr.expiredDesc') }}</p>
-  </PaymentState>
-  <!-- Waiting: a code to scan, the wallet app on this phone, or a window of the provider's. -->
-  <PaymentState v-else :mark="isMobileAlipayDeepLink && deepLinkState === 'backgrounded' ? 'app' : 'wait'" :title="waitingTitle" :data-test="showsFallback ? 'alipay-qr-fallback' : undefined">
-    <template v-if="showQRCode" #code><PaymentQrCode ref="qrView" :value="qrUrl" :method="paymentType" /></template>
-    <p v-if="showsFallback">{{ t('payment.qr.alipayFallbackHint') }}</p>
-    <!-- Leaving is safe and never cancels: said in every waiting state, before anyone leaves. -->
-    <p>{{ t('payment.leavePaymentHint') }}</p>
-    <span class="sr-only">{{ t('payment.qr.waitingPayment') }}</span>
-  </PaymentState>
+  <!-- One payment, from waiting to its end: its state (always the same size), its facts, and the ways on, in one sheet. -->
+  <div class="ag-sheet pay-card">
+    <PaymentState v-if="outcome === 'success'" mark="done" :title="t('payment.result.success')">
+      <p v-if="props.orderType === 'subscription'">{{ t('purchase.bill.received') }}</p>
+    </PaymentState>
+    <PaymentState v-else-if="outcome === 'cancelled'" mark="closed" :title="t('payment.qr.cancelled')" />
+    <PaymentState v-else-if="outcome === 'expired'" mark="late" :title="t('payment.qr.expired')">
+      <p>{{ t('payment.qr.expiredDesc') }}</p>
+    </PaymentState>
+    <!-- Waiting: a code to scan, the wallet app on this phone, or a window of the provider's. -->
+    <PaymentState v-else :mark="isMobileAlipayDeepLink && deepLinkState === 'backgrounded' ? 'app' : 'wait'" :title="waitingTitle" :data-test="showsFallback ? 'alipay-qr-fallback' : undefined">
+      <template v-if="showQRCode" #code><PaymentQrCode ref="qrView" :value="qrUrl" :method="paymentType" /></template>
+      <p v-if="showsFallback">{{ t('payment.qr.alipayFallbackHint') }}</p>
+      <!-- Leaving is safe and never cancels: said in every waiting state, before anyone leaves. -->
+      <p>{{ t('payment.leavePaymentHint') }}</p>
+      <span class="sr-only">{{ t('payment.qr.waitingPayment') }}</span>
+    </PaymentState>
 
-  <PaymentFacts :facts="facts" />
+    <PaymentFacts :facts="facts" />
 
-  <div v-if="outcome" class="ag-floor">
-    <button class="btn btn-primary" @click="handleDone">{{ t('common.confirm') }}</button>
+    <div class="ag-floor" data-bleed>
+      <button v-if="outcome" class="btn btn-primary" @click="handleDone">{{ t('payment.qr.done') }}</button>
+      <!-- The ways out, then the way forward: last. -->
+      <template v-else>
+        <button type="button" data-test="leave-payment" class="btn btn-secondary" @click="handleExit">{{ t('payment.dismissWaiting') }}</button>
+        <button class="btn btn-secondary" :disabled="cancelling" @click="handleCancel">{{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}</button>
+        <template v-if="isMobileAlipayDeepLink && (showsFallback || deepLinkState === 'backgrounded')">
+          <button v-if="showsFallback" data-test="save-alipay-qr" class="btn btn-secondary" @click="saveQRCode">{{ t('payment.qr.saveQRCode') }}</button>
+          <button data-test="reopen-alipay" class="btn btn-primary" @click="reopenAlipay">{{ t('payment.qr.reopenAlipay') }}</button>
+        </template>
+        <button v-else-if="payUrl && !isMobileAlipayDeepLink" data-test="reopen-payment" class="btn" :class="showQRCode ? 'btn-secondary' : 'btn-primary'" @click="reopenPopup">{{ t('payment.qr.openPayWindow') }}</button>
+      </template>
+    </div>
   </div>
-  <template v-else>
-    <div v-if="isMobileAlipayDeepLink && (showsFallback || deepLinkState === 'backgrounded')" class="ag-floor">
-      <button data-test="reopen-alipay" class="btn btn-primary" @click="reopenAlipay">{{ t('payment.qr.reopenAlipay') }}</button>
-      <button v-if="showsFallback" data-test="save-alipay-qr" class="btn btn-secondary" @click="saveQRCode">{{ t('payment.qr.saveQRCode') }}</button>
-    </div>
-    <div v-else-if="payUrl && !isMobileAlipayDeepLink" class="ag-floor">
-      <button data-test="reopen-payment" class="btn" :class="showQRCode ? 'btn-secondary' : 'btn-primary'" @click="reopenPopup">{{ t('payment.qr.openPayWindow') }}</button>
-    </div>
-    <div class="ag-floor">
-      <button type="button" data-test="leave-payment" class="btn btn-secondary" @click="handleExit">{{ t('payment.dismissWaiting') }}</button>
-      <button class="btn btn-secondary" :disabled="cancelling" @click="handleCancel">{{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}</button>
-    </div>
-  </template>
 </template>
 
 <script setup lang="ts">

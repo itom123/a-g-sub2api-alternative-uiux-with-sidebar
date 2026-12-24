@@ -360,7 +360,7 @@ export default {
     sessionExpired: '会话已过期',
     sessionExpiredDesc: '注册信息没有保留，请重新填写。',
     verificationCode: '验证码',
-    verificationCodeHint: '邮件里的 6 位验证码',
+    verificationCodeHint: '6 位数字',
     sendingCode: '发送中…',
     sendCode: '发送验证码',
     clickToResend: '点击重新发送验证码',
@@ -392,7 +392,7 @@ export default {
     invitationCodeInvalid: '邀请码无效或已被使用',
     invitationCodeValidating: '正在验证邀请码…',
     invitationCodeInvalidCannotRegister: '邀请码无效，请检查后重试',
-    invitationCodeReferralHint: '管理员发放或好友分享的邀请码都可以',
+    invitationCodeReferralHint: '好友分享的也可以',
     invitationCodeCheckUnavailable: '暂时无法校验邀请码，可以继续注册，创建账户时会再次校验。',
     promoCodeCheckUnavailable: '暂时无法校验优惠码，可以继续注册，创建账户时如有效会自动使用。',
     oauthOrContinue: '其他登录方式',
@@ -485,7 +485,7 @@ export default {
     oauth: {
       denied: '已取消授权。你可以返回应用重试。',
       callbackTitle: 'OAuth 回调',
-      callbackHint: '按需将授权码和状态值复制回后台授权流程。',
+      callbackHint: '按需复制授权码和状态值，带回后台的授权流程。',
       invalidCallbackTitle: '登录未完成',
       invalidCallbackHint: '这个页面没有收到授权结果。请返回登录页重新登录。',
       code: '授权码',
@@ -520,7 +520,7 @@ export default {
   // Step-up（敏感操作二次验证）
   stepUp: {
     title: '需要二次验证',
-    hint: '输入身份验证器中的 6 位验证码，继续这项敏感操作。',
+    hint: '输入身份验证器中的\u00a06\u00a0位验证码，继续这项敏感操作。',
     verifyFailed: '验证失败，请重试',
     notEnabled: '此操作需要开启二次验证，请先在个人资料中启用 TOTP。',
     adminApiKeyForbidden: '管理 API Key 无法执行此操作，请使用已通过二次验证的管理员会话。'

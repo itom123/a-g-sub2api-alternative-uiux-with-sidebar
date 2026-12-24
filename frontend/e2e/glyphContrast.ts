@@ -85,7 +85,9 @@ export function scanGlyphs(options: GlyphScanOptions = {}): GlyphIssue[] {
   }
   const HIGHLIGHT = '[aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current="page"], [aria-current="true"], .tab-active, .select-option-selected, .chip-tinted-active, .btn-primary, .btn-danger, .sidebar-link-active, .date-picker-preset-active, :hover, :focus-visible'
   const stateOf = (el: Element) => { const host = el.closest(HIGHLIGHT); return host ? name(host) + (host.matches(':hover') ? ':hover' : '') : '' }
-  const disabled = (el: Element) => !!el.closest(':disabled, [aria-disabled="true"], fieldset:disabled')
+  // The name of a field that is off belongs to the field (WCAG 1.4.3 leaves inactive components out).
+  const nameOfOff = (el: Element) => !!el.closest('label')?.control?.matches(':disabled') || !!(el.id && document.querySelector(`[aria-labelledby~="${CSS.escape(el.id)}"]`)?.matches(':disabled'))
+  const disabled = (el: Element) => !!el.closest(':disabled, [aria-disabled="true"], fieldset:disabled') || nameOfOff(el)
   const visible = (el: Element) => {
     const check = (el as Element & { checkVisibility?: (o: object) => boolean }).checkVisibility
     return check ? check.call(el, { opacityProperty: true, visibilityProperty: true, checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true }) : true

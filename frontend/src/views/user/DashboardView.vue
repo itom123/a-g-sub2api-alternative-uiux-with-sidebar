@@ -17,17 +17,18 @@
           :range="snapshot?.range ?? null"
           :loading="loading"
         >
-          <!-- What did not arrive is said on top of the frame. Old figures stay, with their dates; without any, the band asks
-               again. -->
-          <template v-if="error" #alert>
-            <p v-if="snapshot" role="status" aria-live="polite" class="account-alert">
-              {{ t('accountInsights.refreshFailed') }} — {{ t('accountInsights.staleNotice', { start: snapshot.range.startDate, end: snapshot.range.endDate }) }}<template v-if="lastGoodAt"> {{ t('accountInsights.lastGoodAt', { time: formatDateTime(lastGoodAt) }) }}</template>
-            </p>
-            <div v-else role="alert" class="ag-rooms account-alert-band">
-              <span aria-hidden="true" />
+          <!-- Nothing arrived: the page opens with that, and asks again. -->
+          <template v-if="error && !snapshot" #alert>
+            <div role="alert" class="account-alert-band">
               <p class="account-alert" data-tone="crit">{{ t('accountInsights.loadFailed') }}</p>
               <button type="button" class="btn btn-secondary" @click="refreshAll(true)">{{ t('accountInsights.common.retry') }}</button>
             </div>
+          </template>
+          <!-- A refresh did not arrive: the old figures stay where they are, and their dates are said over the range they are of. -->
+          <template v-if="error && snapshot" #stale>
+            <p role="status" aria-live="polite" class="account-alert">
+              {{ t('accountInsights.refreshFailed') }} — {{ t('accountInsights.staleNotice', { start: snapshot.range.startDate, end: snapshot.range.endDate }) }}<template v-if="lastGoodAt"> {{ t('accountInsights.lastGoodAt', { time: formatDateTime(lastGoodAt) }) }}</template>
+            </p>
           </template>
           <template #date-control><UserDashboardDatePresets :range="range" :applied-range="snapshot?.range" @update:range="setRange" /></template>
           <template #range-detail><UserDashboardDatePresets part="detail" :range="range" :applied-range="snapshot?.range" @update:range="setRange" /></template>
@@ -86,6 +87,7 @@
               :daily-error="keyDrilldown.dailyError"
               :models-error="keyDrilldown.modelsError"
               @close="closeKeyDrilldown"
+              @retry="openKeyDrilldown(selectedKeyId)"
             />
           </template>
           <template v-if="snapshot" #tokens>
@@ -121,7 +123,7 @@
                 <template #right><button type="button" class="btn btn-secondary" @click="closeErrorDetail">{{ t('accountInsights.common.close') }}</button></template>
               </TitleCard>
               <div v-if="errorDetailLoading" class="ag-room-state"><LoadingSpinner /></div>
-              <p v-else-if="errorDetailError" role="alert" class="ag-room-state">{{ t('accountInsights.errors.loadFailed') }}</p>
+              <div v-else-if="errorDetailError" class="ag-room-state"><EmptyState role="alert" compact retry :title="t('accountInsights.errors.loadFailed')" @retry="openErrorDetail(errorDetailId)" /></div>
               <UserErrorFacts v-else-if="errorDetail" v-model:open="errorDetailBodyVisible" :detail="errorDetail" fold />
             </section>
           </template>
@@ -144,6 +146,7 @@ import { spendPulse, type DaySpend, type TopUp } from '@/components/user/dashboa
 import { accountBalanceNotice, balanceWarningThreshold } from '@/utils/serviceNotices'
 import { formatDateTime } from '@/utils/format'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
 import TitleCard from '@/components/common/TitleCard.vue'
@@ -192,6 +195,7 @@ const errorDetail = ref<import('@/types').UserErrorRequestDetail | null>(null)
 const errorDetailLoading = ref(false)
 const errorDetailError = ref(false)
 const errorDetailBodyVisible = ref(false)
+const errorDetailId = ref(0)
 let errorDetailRequestVersion = 0
 let drilldownVersion = 0
 let refreshQueued = false
@@ -499,6 +503,7 @@ function closeKeyDrilldown() {
 }
 async function openErrorDetail(id: number) {
   const version = ++errorDetailRequestVersion
+  errorDetailId.value = id
   errorDetailBodyVisible.value = false
   errorDetail.value = null
   errorDetailError.value = false
@@ -568,14 +573,10 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* What did not arrive, as a band of the frame: the words over the middle half, the way back in the quarter beside them. */
-:root body .account-alert:not(#ag) { display: flex; align-items: center; justify-content: center; margin: 0; padding: 8px var(--ag-u); min-height: var(--ag-band); font-size: var(--ag-type-body); line-height: 24px; text-align: center; text-wrap: balance; }
-:root body .account-alert[data-tone='crit']:not(#ag) { font-weight: 700; color: var(--ag-crit-ink) !important; }
-.account-alert[data-tone='crit']::before { content: '✕'; margin-inline-end: 8px; }
-.account-alert-band { grid-template-columns: calc((100% - 3px) / 4) minmax(0, 1fr) calc((100% - 3px) / 4); }
-:root body .account-alert-band > .btn:not(#ag) { justify-content: center; width: 100%; height: 100%; min-height: var(--ag-band); border: 0 !important; background: var(--ag-paper) !important; }
-@media (max-width: 767px) {
-  .account-alert-band { grid-template-columns: minmax(0, 1fr); }
-  .account-alert-band > span { display: none; }
-}
+/* What did not arrive, as one band of the frame: the words and the way back are one set, on the axis. */
+:root body .account-alert:not(#ag) { display: flex; align-items: center; justify-content: center; margin: 0; padding: var(--ag-space-03) var(--ag-space-05); min-height: var(--ag-band); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+:root body .account-alert[data-tone='crit']:not(#ag) { font-weight: 600; color: var(--ag-crit-ink) !important; }
+.account-alert[data-tone='crit']::before { content: '✕'; margin-inline-end: var(--ag-space-03); }
+.account-alert-band { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--ag-gap-set) var(--ag-gap-group); }
+:root body .account-alert-band > .account-alert:not(#ag) { min-height: var(--ag-control); padding: 0; }
 </style>

@@ -5,27 +5,24 @@
       <SectionState v-if="loadingList || listLost" :lost="listLost" />
       <EmptyState v-else-if="!eventOptions.length || !localeOptions.length" :title="t('admin.settings.emailTemplates.empty')" />
       <template v-else>
-        <div class="ag-rooms template-choice" data-stack>
-          <div class="ag-tool-room">
-            <Select
-              id="email-template-event"
-              v-model="selectedEvent"
-              :options="eventSelectOptions"
-              :aria-label="t('admin.settings.emailTemplates.event')"
-              :disabled="loadingTemplate"
-              :searchable="false"
-            />
-          </div>
-          <div class="ag-tool-room">
-            <Select
-              id="email-template-locale"
-              v-model="selectedLocale"
-              :options="localeSelectOptions"
-              :aria-label="t('admin.settings.emailTemplates.locale')"
-              :disabled="loadingTemplate"
-              :searchable="false"
-            />
-          </div>
+        <!-- Which mail, in which language: two free fields. -->
+        <div class="ag-tool-room template-choose">
+          <Select
+            id="email-template-event"
+            v-model="selectedEvent"
+            :options="eventSelectOptions"
+            :aria-label="t('admin.settings.emailTemplates.event')"
+            :disabled="loadingTemplate"
+            :searchable="false"
+          />
+          <Select
+            id="email-template-locale"
+            v-model="selectedLocale"
+            :options="localeSelectOptions"
+            :aria-label="t('admin.settings.emailTemplates.locale')"
+            :disabled="loadingTemplate"
+            :searchable="false"
+          />
         </div>
         <!-- A mail that could not be read is not shown: the fields would hold the one before it, and a save would put that in
              its place. -->
@@ -303,62 +300,62 @@ const eventDisplayMeta: Record<string, EventDisplayMeta> = {
 
 const eventDisplayMetaEn: Record<string, EventDisplayMeta> = {
   "auth.verify_code": {
-    label: "Email Verification Code",
+    label: "Email verification code",
     timing: "Sent for registration, email binding, OAuth pending email completion, or TOTP email verification.",
     categoryLabel: "Auth",
   },
   "auth.password_reset": {
-    label: "Password Reset",
+    label: "Password reset",
     timing: "Sent when a user requests a password reset link.",
     categoryLabel: "Auth",
   },
   "notification_email.verify_code": {
-    label: "Notification Email Verification",
+    label: "Notification email verification",
     timing: "Sent when a user adds and verifies an extra notification email address.",
     categoryLabel: "Auth",
   },
   "subscription.purchase_success": {
-    label: "Subscription Activated",
+    label: "Subscription activated",
     timing: "Sent after a subscription order is paid and the subscription is activated or extended.",
     categoryLabel: "Subscription",
   },
   "subscription.expiry_reminder": {
-    label: "Subscription Expiry Reminder",
+    label: "Subscription expiry reminder",
     timing: "Sent by the background job when an active subscription has 7, 3, or 1 day remaining. It can be disabled in Email settings.",
     categoryLabel: "Subscription",
   },
   "balance.low": {
-    label: "Low Balance Alert",
+    label: "Low balance alert",
     timing: "Sent when a user's balance drops below the global or personal reminder threshold.",
     categoryLabel: "Billing",
   },
   "balance.recharge_success": {
-    label: "Balance Recharge Success",
+    label: "Balance recharge success",
     timing: "Sent after a balance recharge order is paid and credited.",
     categoryLabel: "Billing",
   },
   "account.quota_alert": {
-    label: "Account Quota Alert",
+    label: "Account quota alert",
     timing: "Sent to admin notification emails when an upstream account reaches the configured quota alert threshold.",
     categoryLabel: "Admin",
   },
   "content_moderation.violation_notice": {
-    label: "Risk Control Violation Notice",
+    label: "Risk control violation notice",
     timing: "Sent when a user request triggers content moderation or risk-control rules but the account is not disabled yet.",
-    categoryLabel: "Risk Control",
+    categoryLabel: "Risk control",
   },
   "content_moderation.account_disabled": {
-    label: "Risk Control Account Disabled",
+    label: "Risk control account disabled",
     timing: "Sent when content moderation reaches the ban threshold and automatically disables the user account.",
-    categoryLabel: "Risk Control",
+    categoryLabel: "Risk control",
   },
   "ops.alert": {
-    label: "Ops Alert",
+    label: "Ops alert",
     timing: "Sent to ops recipients when an ops monitoring rule fires and email notification settings allow it.",
     categoryLabel: "Ops",
   },
   "ops.scheduled_report": {
-    label: "Ops Scheduled Report",
+    label: "Ops scheduled report",
     timing: "Sent when a configured daily, weekly, error digest, or account health report reaches its scheduled send time. Every daily and weekly summary metric is editable in this template.",
     categoryLabel: "Ops",
   },
@@ -404,7 +401,7 @@ function formatCategory(category: string): string {
     subscription: { zh: "订阅", en: "Subscription" },
     billing: { zh: "计费", en: "Billing" },
     admin: { zh: "管理告警", en: "Admin" },
-    risk_control: { zh: "风控", en: "Risk Control" },
+    risk_control: { zh: "风控", en: "Risk control" },
     ops: { zh: "运维", en: "Ops" },
   };
   const item = labels[normalized];
@@ -603,6 +600,8 @@ async function refreshPreview() {
   }
 }
 
+const nameOf = (options: { value: string; label: string }[], value: string) => options.find((option) => option.value === value)?.label ?? value;
+
 async function restoreOfficial() {
   if (!selectedEvent.value || !selectedLocale.value) return;
   const event = selectedEvent.value;
@@ -610,7 +609,7 @@ async function restoreOfficial() {
   if (!await confirmAction({
     title: t("admin.settings.emailTemplates.restoreOfficial"),
     message: t("admin.settings.emailTemplates.restoreConfirm"),
-    subject: [event, language].join(" · "),
+    subject: [nameOf(eventSelectOptions.value, event), nameOf(localeSelectOptions.value, language)].join(" · "),
     confirmText: t("admin.settings.emailTemplates.restoreOfficial"),
     danger: true
   }) || selectedEvent.value !== event || selectedLocale.value !== language) return;
@@ -653,21 +652,28 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.template-choice > .ag-tool-room { background: var(--ag-paper); }
-:root body .template-line:not(#ag) { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; margin: 0; padding: 12px 24px; line-height: var(--ag-lead-body); text-align: center; }
+:root body .template-line:not(#ag) { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--ag-space-05); margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; }
+@media (min-width: 768px) { :root:lang(zh) body .template-line:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 /* Source and preview: the same two fields side by side, the second as tall as the room. */
-.template-side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--ag-u); padding: calc(var(--ag-u) * 1.5); background: var(--ag-paper); }
+.template-side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--ag-gap-field); padding: var(--ag-space-05) var(--ag-pad-room) var(--ag-pad-room); background: var(--ag-paper); }
 .template-fill { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 :root body .template-fill > textarea:not(#ag) { display: block; width: 100%; height: 480px; margin: 0; resize: none; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .template-mail { gap: 0; }
 .template-preview-name { display: flex; justify-content: space-between; }
 .template-window { display: grid; grid-template-rows: var(--ag-control) minmax(0, 1fr); min-width: 0; border: 1px solid var(--ag-rule); }
-:root body .template-window > p:not(#ag) { margin: 0; padding: 0 16px; overflow: hidden; border-bottom: 1px solid var(--ag-rule); line-height: calc(var(--ag-control) - 2px); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+:root body .template-window > p:not(#ag) { margin: 0; padding: 0 var(--ag-space-05); overflow: hidden; border-bottom: 1px solid var(--ag-wall) !important; line-height: calc(var(--ag-control) - 2px); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .template-window > iframe { display: block; width: 100%; height: 100%; min-height: 0; border: 0; background: #fff; }
 /* Every value the mail can carry, in one grid; a click copies it. */
 /* Seven rows and half of the next, then it scrolls: a daily report has sixty values. */
-.template-tokens { display: grid; gap: 1px; max-height: 307px; overflow-y: auto; background: var(--ag-rule); }
-:root body .template-tokens > button:not(#ag) { min-height: var(--ag-control); padding: 4px 8px; background: var(--ag-paper); font-family: var(--ag-font-mono); font-size: var(--ag-type-caption); line-height: 16px; text-align: center; overflow-wrap: anywhere; }
-:root body .template-tokens > button:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
-@media (max-width: 767px) { .template-side { padding: var(--ag-u); } :root body .template-fill > textarea:not(#ag) { height: 360px; } .template-window { height: 440px; } }
+.template-tokens { display: grid; grid-auto-rows: max-content; gap: 1px; max-height: 307px; overflow-y: auto; background: var(--ag-wall); }
+:root body .template-tokens > button:not(#ag) { min-height: var(--ag-control); padding: var(--ag-space-02) var(--ag-space-03); background: var(--ag-paper); font-family: var(--ag-font-mono); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; overflow-wrap: anywhere; }
+:root body .template-tokens > button:hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .template-tokens > button:active:not(#ag) { background: var(--ag-active) !important; }
+:root body .template-tokens > button:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -2); }
+@media (max-width: 767px) {
+  /* The name of a mail needs the whole width. */
+  :root body .template-choose:not(#ag):not(#ag) { grid-auto-flow: row; }
+  :root body .template-fill > textarea:not(#ag) { height: 360px; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
+  .template-window { height: 440px; }
+}
 </style>

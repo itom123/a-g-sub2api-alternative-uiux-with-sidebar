@@ -21,7 +21,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({ ...await importOriginal<typeof 
 
 const options = { global: { stubs: {
   AppLayout: { template: '<main><slot /></main>' }, PageLoading: { template: '<div data-testid="page-loading" />' },
-  UserDashboardStats: { props: ['rolling30', 'profile'], template: '<div><slot name="alert"/><slot name="date-control"/><slot name="refresh-control"/><slot name="range-detail"/><div v-if="profile" data-testid="stats-stub">{{ JSON.stringify(rolling30) }}</div><slot name="usage"/><slot name="keys"/><slot name="activity"/><slot name="errors"/></div>' }, UserDashboardSubscriptions: true, UserDashboardCharts: { props: ['trend'], template: '<div data-testid="charts-stub" :data-days="trend.map((point) => point.date).join()" />' }, UserDashboardSpendExplorer: { template: '<div data-testid="explorer-stub" />' },
+  UserDashboardStats: { props: ['rolling30', 'profile'], template: '<div><slot name="alert"/><slot name="date-control"/><slot name="refresh-control"/><slot name="range-detail"/><div v-if="profile" data-testid="stats-stub">{{ JSON.stringify(rolling30) }}</div><slot name="stale"/><slot name="usage"/><slot name="keys"/><slot name="activity"/><slot name="errors"/></div>' }, UserDashboardSubscriptions: true, UserDashboardCharts: { props: ['trend'], template: '<div data-testid="charts-stub" :data-days="trend.map((point) => point.date).join()" />' }, UserDashboardSpendExplorer: { template: '<div data-testid="explorer-stub" />' },
   UserDashboardKeyRanking: { props: ['rows', 'unavailable'], template: '<div data-testid="keys-stub" :data-unavailable="unavailable">{{ JSON.stringify(rows) }}</div>' }, UserDashboardKeyDrilldown: { template: '<div />' }, UserDashboardActiveNow: { template: '<div data-testid="active-stub" />' }, UserDashboardConsistency: { props: ['summary'], template: '<div data-testid="consistency-stub">{{ summary ? JSON.stringify(summary) : "" }}</div>' }, UserDashboardErrors: { emits: ['select-error'], template: '<button data-testid="open-error" @click="$emit(\'select-error\', 42)">error</button>' },
 } } }
 const wrappers: ReturnType<typeof mount>[] = []
@@ -226,6 +226,15 @@ describe('DashboardView orchestration', () => {
     const wrapper = render(); await flushPromises(); await wrapper.get('[data-testid="open-error"]').trigger('click'); await flushPromises()
     expect(api.errorDetail).toHaveBeenCalledWith(42); expect(wrapper.get('[data-testid="account-error-detail"]').text()).toContain('safe message'); expect(wrapper.get('[data-testid="account-error-detail"]').text()).toContain('503'); expect(wrapper.find('[data-testid="account-error-body"]').exists()).toBe(false)
     await wrapper.get('[data-testid="account-error-body-toggle"]').trigger('click'); expect(wrapper.get('[data-testid="account-error-body"]').text()).toContain('hidden')
+  })
+  it('reads an error again when its details could not be read', async () => {
+    api.errorDetail.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ id: 42, created_at: '2026-11-01T11:00:00Z', model: 'model-a', status_code: 502, message: 'safe message' })
+    const wrapper = render(); await flushPromises(); await wrapper.get('[data-testid="open-error"]').trigger('click'); await flushPromises()
+    const room = wrapper.get('[data-testid="account-error-detail"]')
+    expect(room.get('[role="alert"] h3').text()).toBe('accountInsights.errors.loadFailed')
+    await room.get('[role="alert"] button').trigger('click'); await flushPromises()
+    expect(api.errorDetail.mock.calls).toEqual([[42], [42]])
+    expect(room.find('[role="alert"]').exists()).toBe(false); expect(room.text()).toContain('safe message')
   })
   it('queues exactly one manual refresh while a refresh is in flight', async () => {
     const wrapper = render(); await flushPromises(); let resolveStats!: (value: any) => void; api.stats.mockReturnValueOnce(new Promise(resolve => { resolveStats = resolve }))

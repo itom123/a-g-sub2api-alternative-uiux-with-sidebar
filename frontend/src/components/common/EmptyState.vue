@@ -13,13 +13,15 @@
       </span>
       <h3 class="empty-state-title ag-nodata-title">{{ displayTitle }}</h3>
       <p v-if="description" class="empty-state-description ag-nodata-note">{{ description }}</p>
-      <div v-if="actionText || $slots.action" class="ag-nodata-action">
+      <div v-if="retry || actionText || $slots.action" class="ag-nodata-action">
         <slot name="action">
+          <!-- What could not be read offers to read it again: one button, on the axis. -->
+          <button v-if="retry" type="button" class="btn btn-secondary" data-testid="empty-retry" @click="$emit('retry')">{{ t('accountInsights.common.retry') }}</button>
           <component
             :is="actionTo ? 'RouterLink' : 'button'"
-            v-if="actionText"
+            v-else-if="actionText"
             :to="actionTo"
-            class="btn btn-primary btn-sm"
+            class="btn btn-primary"
             @click="!actionTo && $emit('action')"
           >
             <Icon v-if="actionIcon" name="plus" size="sm" />
@@ -53,6 +55,8 @@ interface Props {
   shape?: 'plot' | 'rows'
   /** Small boxes (under about 10rem): the message without a supplied mark. */
   compact?: boolean
+  /** The list could not be read: the title says so and one button reads again. */
+  retry?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -60,10 +64,11 @@ const props = withDefaults(defineProps<Props>(), {
   actionIcon: true,
   shape: 'rows',
   compact: false,
+  retry: false,
 })
 
 // `message` was accepted but never shown; a caller that passes it now sees its own words.
 const displayTitle = computed(() => props.title || props.message || t('common.noData'))
 
-defineEmits(['action'])
+defineEmits(['action', 'retry'])
 </script>

@@ -3,8 +3,9 @@
   <section class="ag-section reasoning-policy">
     <TitleCard v-if="!mappingsOnly" :title="t('admin.groups.form.reasoningPolicy')" />
     <!-- What happens above the ceiling is a question only once there is one. -->
-    <FieldBand v-if="!mappingsOnly" :rooms="maxEffort ? 2 : 1">
-      <FieldRoom :label="t('admin.groups.form.maxReasoningEffort')" :hint="t('admin.groups.form.maxReasoningEffortHint')" :control-id="`${idPrefix}-max-effort`">
+    <div v-if="!mappingsOnly" class="ag-form" data-run>
+      <div>
+        <label :for="`${idPrefix}-max-effort`" class="input-label">{{ t('admin.groups.form.maxReasoningEffort') }}</label>
         <Select
           :id="`${idPrefix}-max-effort`"
           :model-value="maxEffort"
@@ -15,8 +16,10 @@
           clearable
           @update:model-value="updateMaxEffort"
         />
-      </FieldRoom>
-      <FieldRoom v-if="maxEffort" :label="t('admin.groups.form.maxReasoningEffortOverLimit')" :hint="t('admin.groups.form.maxReasoningEffortOverLimitHint')" :control-id="`${idPrefix}-over-limit`">
+        <p class="input-hint">{{ t('admin.groups.form.maxReasoningEffortHint') }}</p>
+      </div>
+      <div v-if="maxEffort">
+        <label :for="`${idPrefix}-over-limit`" class="input-label">{{ t('admin.groups.form.maxReasoningEffortOverLimit') }}</label>
         <Select
           :id="`${idPrefix}-over-limit`"
           :model-value="overLimit"
@@ -25,8 +28,9 @@
           :searchable="false"
           @update:model-value="updateOverLimit"
         />
-      </FieldRoom>
-    </FieldBand>
+        <p class="input-hint">{{ t('admin.groups.form.maxReasoningEffortOverLimitHint') }}</p>
+      </div>
+    </div>
 
     <!-- The section that holds only the mappings has their title already. -->
     <TitleCard v-if="!mappingsOnly && mappings.length" :title="title || t('admin.groups.form.reasoningEffortMappings')" :level="4" />
@@ -369,8 +373,20 @@ defineExpose({ validate, resetValidation });
 <style scoped>
 /* On a page of its own it needs its own frame; in a dialog the dialog is the frame. */
 .reasoning-policy { grid-template-rows: none; }
-:root body .reasoning-mapping:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
+/* The mappings are a part of the section: a soft wall and a lighter name, like every part. */
+.reasoning-policy > .ag-title-card ~ .ag-title-card { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+:root body .reasoning-policy > .ag-title-card ~ .ag-title-card :deep(h4:not(#ag):not(#ag)) { font-weight: 400; }
+:root body .reasoning-mapping:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-wall); }
 .reasoning-add { position: relative; }
-:root body .reasoning-policy .ag-floor:not(#ag) { margin: 0; padding: 0; }
-:root body .reasoning-error:not(#ag) { margin: 0; padding: 12px var(--ag-u); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: var(--ag-crit-ink) !important; }
+/* Records begin with a line, the first one under its title too. */
+.reasoning-mapping + .reasoning-mapping, .reasoning-policy > .ag-title-card + .reasoning-mapping { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+:root body .reasoning-policy .ag-floor:not(#ag) { margin: 0; }
+:root body .reasoning-policy .ag-floor[data-marks]:not(#ag) { padding-block: var(--ag-space-05); }
+/* The two ways to add stand 16px apart. */
+:root body .reasoning-mapping > .ag-floor:last-child:not(#ag) { padding-bottom: var(--ag-space-05); }
+:root body .reasoning-mapping + .reasoning-add > .ag-floor:not(#ag):not(#ag):not(#ag) { padding-top: 0; }
+/* In a dialog 16px part everything, and the fields over the button keep theirs already. */
+:root body .modal-body .reasoning-add > .ag-floor:not(#ag):not(#ag) { padding-block: var(--ag-space-05); }
+:root body .modal-body .ag-form + .reasoning-add > .ag-floor:not(#ag):not(#ag):not(#ag) { padding-top: 0; }
+:root body .reasoning-error:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-05); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: var(--ag-crit-ink) !important; }
 </style>

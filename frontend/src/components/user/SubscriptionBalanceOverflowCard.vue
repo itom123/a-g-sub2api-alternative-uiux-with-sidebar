@@ -50,7 +50,8 @@ const handleToggle = async (value: boolean) => {
 </script>
 
 <style scoped>
-.overflow-setting { padding: calc(var(--ag-u) * 1.5); }
-@media (max-width: 767px) { .overflow-setting { padding: var(--ag-u); } }
-:root body .overflow-setting-locked:not(#ag) { margin: 4px 0 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); }
+.overflow-setting { padding: var(--ag-space-06); }
+@media (max-width: 767px) { .overflow-setting { padding: var(--ag-space-05); } }
+:root body .overflow-setting-locked:not(#ag) { margin: var(--ag-space-02) 0 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); }
+@media (max-width: 767px) { :root body .overflow-setting-locked:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
 </style>

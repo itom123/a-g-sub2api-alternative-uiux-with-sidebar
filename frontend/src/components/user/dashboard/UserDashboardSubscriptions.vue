@@ -30,7 +30,7 @@
           <span v-else class="dashboard-subscription-unlimited" aria-hidden="true" />
         </dd>
       </dl>
-      <p>{{ plan.windows.map((window) => t(`subscriptionProgress.${window.oneTime ? 'oneTime' : window.period}`)).join(' · ') }} · {{ expiryLabel(plan.expiresAt) }}</p>
+      <p class="account-caption">{{ plan.windows.map((window) => t(`subscriptionProgress.${window.oneTime ? 'oneTime' : window.period}`)).join(' · ') }} · {{ expiryLabel(plan.expiresAt) }}</p>
     </article>
   </section>
 </template>
@@ -65,7 +65,8 @@ const visible = computed(() => !subscriptionStore.loaded || Boolean(subscription
 function dateTime(value: number | string) {
   const date = new Date(value)
   if (!Number.isFinite(date.getTime())) return t('subscriptionProgress.unknown')
-  return date.toLocaleString(locale.value, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  // As the notices under the plans write it: one page, one way to say a moment.
+  return date.toLocaleString(locale.value, { dateStyle: 'medium', timeStyle: 'short' })
 }
 function expiryLabel(expiresAt: string | null) {
   if (!expiresAt) return t('subscriptionProgress.noExpiry')
@@ -90,17 +91,19 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.dashboard-subscriptions-status { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; justify-content: center; gap: 0 12px; box-sizing: border-box; min-height: 48px; margin: 0; padding: 8px 16px; font-size: 12px; line-height: 16px; text-align: center; text-wrap: balance; }
-.dashboard-subscriptions-refresh { text-decoration: underline; text-underline-offset: 3px; }
+.dashboard-subscriptions-status { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; justify-content: center; gap: 0 var(--ag-space-04); box-sizing: border-box; min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-space-05); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+.dashboard-subscriptions-refresh { min-height: 24px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .dashboard-subscriptions-refresh:disabled { opacity: 0.5; cursor: wait; }
 .dashboard-subscriptions-refresh:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 /* An odd plan at the end of a two-column set takes the whole row, on the axis. */
 .dashboard-subscriptions[style*='--ag-rooms: 2'] > .dashboard-subscription-plan:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; }
-.dashboard-subscription-plan { gap: 8px; font-variant-numeric: tabular-nums; }
-.dashboard-subscription-plan h3 { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; font-size: 15px; font-weight: 700; line-height: 24px; overflow-wrap: anywhere; }
-.dashboard-subscription-window { display: grid; justify-items: center; gap: 8px; width: 50%; margin: 0; }
+.dashboard-subscription-plan { gap: var(--ag-space-03); font-variant-numeric: tabular-nums; }
+.dashboard-subscription-plan h3 { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-04); margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+/* Every plan's bar is as long as its twin's: half a room, also in a room of the whole row under the twins. */
+.dashboard-subscription-window { display: grid; justify-items: center; gap: var(--ag-space-03); width: min(50%, 18rem); margin: 0; }
+@media (min-width: 768px) { .dashboard-subscriptions[style*='--ag-rooms: 2'] > .dashboard-subscription-plan:last-of-type:nth-of-type(odd) > .dashboard-subscription-window { width: min((100% + 2 * var(--ag-space-05) - var(--ag-gap-wall)) / 4 - var(--ag-space-05), 18rem); } }
 .dashboard-subscription-window > * { margin: 0; }
-.dashboard-subscription-plan p { margin: 0; font-size: 12px; line-height: 16px; color: color-mix(in srgb, var(--ag-ink) 72%, transparent); white-space: nowrap; }
+.dashboard-subscription-plan > .account-caption { white-space: nowrap; }
 .dashboard-subscription-bar { width: 100%; }
 .dashboard-subscription-unlimited { display: block; height: 12px; border: 1px solid var(--ag-rule); background: repeating-linear-gradient(135deg, var(--ag-ink) 0 1px, transparent 1px 6px); }
 </style>

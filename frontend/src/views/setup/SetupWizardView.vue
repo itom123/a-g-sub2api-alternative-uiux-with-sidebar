@@ -25,7 +25,7 @@
           <h2 class="sr-only">{{ steps[currentStep]?.title }}</h2>
 
           <!-- Step 1: Database -->
-          <div v-if="currentStep === 0" class="ag-form ag-auth-body">
+          <div v-if="currentStep === 0" class="ag-form ag-auth-body ag-auth-two">
             <div>
               <label :for="`${fieldId}-form-data-database-host`" class="input-label">{{ t('setup.database.host') }}</label>
               <input
@@ -91,7 +91,7 @@
           </div>
 
           <!-- Step 2: Redis -->
-          <div v-else-if="currentStep === 1" class="ag-form ag-auth-body">
+          <div v-else-if="currentStep === 1" class="ag-form ag-auth-body ag-auth-two">
             <div>
               <label :for="`${fieldId}-form-data-redis-host`" class="input-label">{{ t('setup.redis.host') }}</label>
               <input
@@ -148,7 +148,7 @@
 
           <!-- Step 3: Admin -->
           <div v-else-if="currentStep === 2" class="ag-form ag-auth-body">
-            <div class="ag-wide">
+            <div>
               <label :for="`${fieldId}-form-data-admin-email`" class="input-label">{{ t('setup.admin.email') }}</label>
               <input
                 :id="`${fieldId}-form-data-admin-email`"
@@ -165,20 +165,23 @@
                 v-model="formData.admin.password"
                 type="password"
                 class="input"
-                :placeholder="t('setup.admin.passwordPlaceholder')"
+                :aria-describedby="`${fieldId}-password-rule`"
               />
+              <p :id="`${fieldId}-password-rule`" class="ag-auth-aside">{{ t('setup.admin.passwordPlaceholder') }}</p>
             </div>
             <div>
-              <label :for="`${fieldId}-confirm-password`" class="input-label ag-auth-label">
-                {{ t('setup.admin.confirmPassword') }}
-                <span v-if="confirmPassword && formData.admin.password !== confirmPassword" class="input-error-text" role="alert">{{ t('setup.admin.passwordMismatch') }}</span>
-              </label>
+              <label :for="`${fieldId}-confirm-password`" class="input-label">{{ t('setup.admin.confirmPassword') }}</label>
               <input
                 :id="`${fieldId}-confirm-password`"
                 v-model="confirmPassword"
                 type="password"
                 class="input"
+                :class="{ 'input-error': passwordsDiffer }"
+                :aria-invalid="passwordsDiffer || undefined"
+                :aria-describedby="passwordsDiffer ? `${fieldId}-confirm-error` : undefined"
               />
+              <!-- It comes and goes while the reader types: it hangs in the air under the last field and moves nothing. -->
+              <div v-if="passwordsDiffer" role="alert" class="ag-setup-differs"><p :id="`${fieldId}-confirm-error`" class="input-error-text">{{ t('setup.admin.passwordMismatch') }}</p></div>
             </div>
           </div>
 
@@ -197,40 +200,43 @@
               <dd>{{ formData.admin.email }}</dd>
             </div>
           </dl>
-
-          <!-- The ink stands on the button that comes next: the test until it has passed, then the way on. -->
-          <div class="ag-floor">
-            <button v-if="currentStep > 0" type="button" class="btn btn-secondary" @click="currentStep--">{{ t('common.back') }}</button>
-            <button
-              v-if="currentStep === 0"
-              type="button"
-              :disabled="testingDb"
-              :class="['btn', dbConnected ? 'btn-secondary' : 'btn-primary']"
-              @click="testDatabaseConnection"
-            >
-              <Icon v-if="testingDb" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-              {{ testingDb ? t('setup.status.testing') : dbConnected ? t('setup.status.success') : t('setup.status.testConnection') }}
-            </button>
-            <button
-              v-if="currentStep === 1"
-              type="button"
-              :disabled="testingRedis"
-              :class="['btn', redisConnected ? 'btn-secondary' : 'btn-primary']"
-              @click="testRedisConnection"
-            >
-              <Icon v-if="testingRedis" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-              {{ testingRedis ? t('setup.status.testing') : redisConnected ? t('setup.status.success') : t('setup.status.testConnection') }}
-            </button>
-            <button v-if="currentStep < 3" type="button" :disabled="!canProceed" class="btn btn-primary" @click="nextStep">{{ t('common.next') }}</button>
-            <button v-else type="button" :disabled="installing" class="btn btn-primary" @click="performInstall">
-              <Icon v-if="installing" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-              {{ installing ? t('setup.status.installing') : t('setup.status.completeInstallation') }}
-            </button>
-          </div>
         </template>
       </div>
 
-      <p v-if="errorMessage" class="ag-auth-error" role="alert">{{ errorMessage }}</p>
+      <div v-if="!installSuccess || errorMessage" class="ag-auth-keep">
+        <!-- The ink stands on the button that comes next: the test until it has passed, then the way on. Each step has its own
+             floor, so the keyboard goes to the first field of the next step and not to a button that is off there. -->
+        <div v-if="!installSuccess" :key="currentStep" class="ag-floor" data-bleed>
+          <button v-if="currentStep > 0" type="button" class="btn btn-secondary" @click="previousStep">{{ t('common.back') }}</button>
+          <button
+            v-if="currentStep === 0"
+            type="button"
+            :disabled="testingDb"
+            :class="['btn', dbConnected ? 'btn-secondary' : 'btn-primary']"
+            @click="testDatabaseConnection"
+          >
+            <Icon v-if="testingDb" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+            {{ testingDb ? t('setup.status.testing') : dbConnected ? t('setup.status.success') : t('setup.status.testConnection') }}
+          </button>
+          <button
+            v-if="currentStep === 1"
+            type="button"
+            :disabled="testingRedis"
+            :class="['btn', redisConnected ? 'btn-secondary' : 'btn-primary']"
+            @click="testRedisConnection"
+          >
+            <Icon v-if="testingRedis" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+            {{ testingRedis ? t('setup.status.testing') : redisConnected ? t('setup.status.success') : t('setup.status.testConnection') }}
+          </button>
+          <button v-if="currentStep < 3" type="button" :disabled="!canProceed" class="btn btn-primary" @click="nextStep">{{ t('common.next') }}</button>
+          <button v-else type="button" :disabled="installing" class="btn btn-primary" @click="performInstall">
+            <Icon v-if="installing" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+            {{ installing ? t('setup.status.installing') : t('setup.status.completeInstallation') }}
+          </button>
+        </div>
+        <!-- Under the floor, so the button that was pressed does not move. -->
+        <p v-if="errorMessage" class="ag-auth-error" role="alert">{{ errorMessage }}</p>
+      </div>
     </div>
   </AuthLayout>
 </template>
@@ -269,6 +275,7 @@ const redisConnected = ref(false)
 const installing = ref(false)
 const confirmPassword = ref('')
 const serviceReady = ref(false)
+const passwordsDiffer = computed(() => Boolean(confirmPassword.value) && formData.admin.password !== confirmPassword.value)
 
 // Default server port
 const getCurrentPort = (): number => {
@@ -366,6 +373,12 @@ function nextStep() {
   }
 }
 
+/** What a step could not do is no news on the step before it. */
+function previousStep() {
+  errorMessage.value = ''
+  currentStep.value--
+}
+
 async function performInstall() {
   installing.value = true
   errorMessage.value = ''
@@ -427,18 +440,23 @@ async function waitForServiceRestart() {
 </script>
 
 <style scoped>
-/* The longest step sets the size of all. */
-.ag-setup { --ag-auth-height: 445px; }
+/* Three fields high in every step, in pairs or one under the other: the frame and its floor do not move. */
+.ag-setup { --ag-auth-height: 465px; }
 .ag-setup-steps { margin: 0; padding: 0; list-style: none; }
-.ag-setup-steps > li { position: relative; display: grid; place-items: center; min-height: var(--ag-band); padding: 4px 8px; font-size: var(--ag-type-body); line-height: 20px; text-align: center; text-wrap: balance; }
-.ag-setup-steps > li[data-reached]::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--ag-ink); }
-.ag-setup-steps > li[aria-current] { font-weight: 700; }
+.ag-setup-steps > li { position: relative; display: grid; place-items: center; min-height: var(--ag-band); padding: var(--ag-space-02) var(--ag-space-03); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+.ag-setup-steps > li[data-reached]::before { content: ''; position: absolute; inset: 0 0 auto; height: var(--ag-line-selected); background: var(--ag-ink); }
+.ag-setup-steps > li[aria-current] { font-weight: 600; }
 .ag-setup-steps > li[aria-current]::after { content: ''; position: absolute; inset: auto 0 -1px; height: 1px; background: var(--ag-paper); }
 /* The switch stands on the line of the field beside it. */
 .ag-setup-switch { align-self: end; }
-:root body .ag-setup-summary dd:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.ag-setup-differs { position: absolute; inset-inline: 0; }
+:has(> .ag-setup-differs) { position: relative; }
+:root body .ag-setup-summary dd:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
 @media (max-width: 767px) {
-  .ag-setup { --ag-auth-height: 693px; }
-  .ag-setup-steps > li { font-size: var(--ag-type-caption); line-height: 16px; }
+  /* The second step has three buttons, two rows of them. */
+  .ag-setup { --ag-auth-height: 766px; }
+  :root body .ag-setup { --ag-auth-span: 949px; }
+  /* A quarter of a phone holds the longest name of a step on one line at the caption's size. */
+  :root body .ag-setup-steps > li:not(#ag) { padding-inline: var(--ag-space-02); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 }
 </style>

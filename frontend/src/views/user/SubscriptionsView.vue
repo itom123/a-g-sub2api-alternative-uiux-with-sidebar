@@ -4,15 +4,15 @@
       <UserDashboardBalanceWarning v-if="authStore.user" :profile="authStore.user" />
       <PageLoading v-if="loading" />
       <!-- A list that did not load is not an empty one -->
-      <EmptyState v-else-if="failed" :title="t('userSubscriptions.failedToLoad')" :action-text="t('subscriptionProgress.retry')" :action-icon="false" @action="loadSubscriptions" />
+      <EmptyState v-else-if="failed" role="alert" :title="t('userSubscriptions.failedToLoad')" retry @retry="loadSubscriptions" />
       <EmptyState v-else-if="subscriptions.length === 0" :title="t('userSubscriptions.noActiveSubscriptions')" :description="t('userSubscriptions.noActiveSubscriptionsDesc')" />
       <template v-else>
         <!-- One room each, row by row: what is used, until when, at what rate -->
-        <div class="ag-rooms" data-stack :style="{ '--ag-rooms': columns }">
-          <PlanRoom v-for="(subscription, index) in subscriptions" :key="subscription.id" :name="subscription.group?.name || t('payment.groupFallback', { id: subscription.group_id })" :facts="factsOf(subscription)" :style="lastRoom(index, subscriptions.length, columns)">
+        <PlanRows v-slot="{ item: subscription, row }" :items="subscriptions" :columns="columns">
+          <PlanRoom :name="subscription.group?.name || t('payment.groupFallback', { id: subscription.group_id })" :facts="factsOf(subscription)">
             <p>{{ platformLabel(subscription.group?.platform || '') }}</p>
             <strong :style="{ '--ag-digits': digits }">{{ figureOf(subscription) }}</strong>
-            <div class="subscription-meter" :data-lined="limited || undefined">
+            <div class="subscription-meter" :data-lined="row.some(isLimited) || undefined">
               <SubscriptionQuotaProgress v-if="subscription.group?.weekly_limit_usd" :window="getWeeklyWindow(subscription)" />
               <span v-else class="subscription-meter-open" aria-hidden="true" />
             </div>
@@ -24,7 +24,7 @@
               <span v-else class="badge" :class="subscription.status === 'expired' ? 'badge-gray' : 'badge-danger'">{{ t(`userSubscriptions.status.${subscription.status}`) }}</span>
             </template>
           </PlanRoom>
-        </div>
+        </PlanRows>
         <!-- 额度用完后是否使用余额（用户开关，受管理员许可约束） -->
         <SubscriptionBalanceOverflowCard />
       </template>
@@ -49,7 +49,8 @@ import UserDashboardBalanceWarning from '@/components/user/dashboard/core/UserDa
 import { useAuthStore } from '@/stores/auth'
 import EmptyState from '@/components/common/EmptyState.vue'
 import PlanRoom, { type PlanFact } from '@/components/payment/PlanRoom.vue'
-import { lastRoom, roomColumns } from '@/components/payment/rooms'
+import PlanRows from '@/components/payment/PlanRows.vue'
+import { roomColumns } from '@/components/payment/rooms'
 import { groupReading } from '@/utils/currency'
 import { formatDateTimeToMinute } from '@/utils/format'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
@@ -95,7 +96,7 @@ function figureOf(subscription: UserSubscription): string {
 }
 /** One size for the figures of all rooms: the longest decides. */
 const digits = computed(() => Math.max(1, ...subscriptions.value.map(subscription => figureOf(subscription).length)))
-const limited = computed(() => subscriptions.value.some(subscription => subscription.group?.weekly_limit_usd))
+const isLimited = (subscription: UserSubscription) => Boolean(subscription.group?.weekly_limit_usd)
 
 /** The window the figure counts, and when it starts again. */
 function weeklyLine(subscription: UserSubscription): string {
@@ -174,11 +175,11 @@ onMounted(() => {
 
 <style scoped>
 /* The bar with its share under it, both on the room's axis. */
-.subscription-meter { width: 50%; max-width: 272px; margin-block: 4px; }
+.subscription-meter { width: 50%; max-width: 272px; margin-block: var(--ag-space-02); }
 /* Beside a room with a share under its bar, an open bar keeps that line, so the words below stay level. */
 @media (min-width: 768px) { .subscription-meter[data-lined] { min-height: 32px; } }
-.subscription-meter :deep(.subscription-quota-progress) { flex-direction: column; gap: 4px; }
+.subscription-meter :deep(.subscription-quota-progress) { flex-direction: column; gap: var(--ag-space-02); }
 .subscription-meter :deep(.subscription-quota-progress__track) { flex: none; width: 100%; }
-.subscription-meter :deep(.subscription-quota-progress__label) { min-width: 0; line-height: 16px; text-align: center; }
+.subscription-meter :deep(.subscription-quota-progress__label) { min-width: 0; line-height: var(--ag-lead-caption); text-align: center; }
 .subscription-meter-open { display: block; height: 12px; border: 1px solid var(--ag-rule); background: repeating-linear-gradient(135deg, var(--ag-ink) 0 1px, transparent 1px 6px); }
 </style>

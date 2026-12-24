@@ -139,6 +139,8 @@
           :sticky-actions-column="false"
           :data="accounts"
           :loading="loading && accounts.length === 0"
+          :error="listFailed && !accounts.length ? t('admin.accounts.listFailed') : undefined"
+          @retry="handleManualRefresh"
           row-key="id"
           :server-side-sort="true"
           @sort="handleSort"
@@ -248,7 +250,7 @@
               <span v-if="row.proxy" class="ag-account-one" :title="[row.proxy.name, row.proxy.expires_at && formatDateTime(row.proxy.expires_at)].filter(Boolean).join(' · ')">{{ row.proxy.name }}<template v-if="row.proxy.country_code"> ({{ row.proxy.country_code }})</template></span>
               <span v-if="row.proxy_fallback_origin_id" class="ag-account-fallback" :title="t('admin.accounts.fallbackActiveTip', { origin: row.proxy_fallback_origin_name })">
                 <span class="badge badge-warning">{{ t('admin.accounts.fallbackActive') }}</span>
-                <button type="button" class="ag-cell-link" @click="onRevertFallback(row)">{{ t('admin.accounts.revertProxy') }}</button>
+                <button type="button" class="ag-cell-link" :aria-label="t('admin.accounts.revertProxy')" @click="onRevertFallback(row)">{{ t(mobile ? 'admin.accounts.revertProxy' : 'admin.accounts.revertShort') }}</button>
               </span>
               <span v-if="row.proxy?.expires_at && (mobile || !row.proxy_fallback_origin_id)" :class="proxyExpiryBadge(row.proxy)" :title="formatDateTime(row.proxy.expires_at)">{{ proxyExpiryText(row.proxy) }}</span>
               <span v-if="mobile && row.proxy?.expires_at">{{ formatDateTime(row.proxy.expires_at) }}</span>
@@ -305,14 +307,16 @@
           <template #cell-last_used_at="{ value }">
             <span>{{ formatRelativeTime(value) || '—' }}</span>
           </template>
-          <template #cell-created_at="{ value }">
-            <span class="tabular-nums">{{ formatDateTime(value) }}</span>
+          <template #cell-created_at="{ value, mobile }">
+            <RecordTime :value="value" :line="mobile" />
           </template>
+          <!-- A row holds two lines: the day, and under it that it is over, what happens then, or the hour. The title has all of it, a card writes it out. -->
           <template #cell-expires_at="{ row, value, mobile }">
-            <div v-if="value" class="ag-cell-lines">
-              <span class="tabular-nums">{{ formatExpiresAt(value) }}</span>
-              <span v-if="isExpired(value)" class="badge badge-warning" :title="row.auto_pause_on_expired ? t('admin.accounts.autoPauseOnExpired') : undefined">{{ t('admin.accounts.expired') }}</span>
-              <span v-if="row.auto_pause_on_expired && (mobile || !isExpired(value))">{{ t('admin.accounts.autoPauseOnExpired') }}</span>
+            <div v-if="value" class="ag-cell-lines" :title="mobile ? undefined : [formatExpiresAt(value), row.auto_pause_on_expired && t('admin.accounts.autoPauseOnExpired')].filter(Boolean).join(' · ')">
+              <span class="tabular-nums">{{ mobile ? formatExpiresAt(value) : formatDateOnly(new Date(value * 1000)) }}</span>
+              <span v-if="isExpired(value)" class="badge badge-warning">{{ t('admin.accounts.expired') }}</span>
+              <span v-if="row.auto_pause_on_expired && (mobile || !isExpired(value))">{{ t(mobile ? 'admin.accounts.autoPauseOnExpired' : 'admin.accounts.pausesThen') }}</span>
+              <span v-else-if="!mobile && !isExpired(value)" class="tabular-nums">{{ formatDateTime(new Date(value * 1000), { hour: '2-digit', minute: '2-digit', hour12: false }) }}</span>
             </div>
             <span v-else>—</span>
           </template>
@@ -329,9 +333,9 @@
             />
           </template>
           <template #empty>
-            <EmptyState :title="t(listFailed ? 'admin.accounts.listFailed' : listNarrowed ? 'admin.accounts.noMatches' : 'admin.accounts.noAccountsYet')" :data-tone="listFailed ? 'crit' : undefined">
-              <template v-if="listFailed || listNarrowed" #action>
-                <button type="button" class="ag-cell-link" @click="listFailed ? handleManualRefresh() : clearFilters()">{{ t(listFailed ? 'admin.accounts.retry' : 'admin.accounts.clearFilters') }}</button>
+            <EmptyState :title="t(listNarrowed ? 'admin.accounts.noMatches' : 'admin.accounts.noAccountsYet')">
+              <template v-if="listNarrowed" #action>
+                <button type="button" class="ag-cell-link" @click="clearFilters()">{{ t('admin.accounts.clearFilters') }}</button>
               </template>
             </EmptyState>
           </template>
@@ -380,8 +384,8 @@
       @updated="handleBulkUpdated"
     />
     <TempUnschedStatusModal :show="showTempUnsched" :account="tempUnschedAcc" @close="showTempUnsched = false" @reset="handleTempUnschedReset" />
-    <ConfirmDialog :show="showDeleteDialog" :title="t('admin.accounts.deleteAccount')" :message="t('admin.accounts.deleteConfirm', { name: deletingAcc?.name })" :confirm-text="t('common.delete')" :cancel-text="t('common.cancel')" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
-    <ConfirmDialog :show="showCreateShadowDialog" :title="t('admin.accounts.createSparkShadow')" :message="t('admin.accounts.createSparkShadowConfirm', { name: creatingShadowAcc?.name })" @confirm="confirmCreateSparkShadow" @cancel="showCreateShadowDialog = false" />
+    <ConfirmDialog :show="showDeleteDialog" :title="t('admin.accounts.deleteAccount')" :message="t('admin.accounts.deleteConfirm', { name: oneWord(deletingAcc?.name) })" :confirm-text="t('common.delete')" :cancel-text="t('common.cancel')" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
+    <ConfirmDialog :show="showCreateShadowDialog" :title="t('admin.accounts.createSparkShadow')" :message="t('admin.accounts.createSparkShadowConfirm', { name: oneWord(creatingShadowAcc?.name) })" :confirm-text="t('admin.accounts.createSparkShadow')" @confirm="confirmCreateSparkShadow" @cancel="showCreateShadowDialog = false" />
     <ConfirmDialog :show="showExportDataDialog" :title="t('admin.accounts.dataExportTitle')" :message="t('admin.accounts.dataExportConfirmMessage')" :confirm-text="t('admin.accounts.dataExportConfirm')" :cancel-text="t('common.cancel')" @confirm="handleExportData" @cancel="showExportDataDialog = false">
       <label class="ag-account-export">
         <input type="checkbox" v-model="includeProxyOnExport" />
@@ -415,6 +419,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
+import RecordTime from '@/components/admin/RecordTime.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import type { Column } from '@/components/common/types'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
@@ -446,12 +451,13 @@ import ErrorPassthroughRulesModal from '@/components/admin/ErrorPassthroughRules
 import TLSFingerprintProfilesModal from '@/components/admin/TLSFingerprintProfilesModal.vue'
 import { fetchAllAccountIds } from '@/utils/accountSelection'
 import { buildGrokUsageRefreshKey, buildAccountUsageRefreshKey } from '@/utils/accountUsageRefresh'
-import { formatDateTime, formatDateTimeToMinute, formatRelativeTime } from '@/utils/format'
+import { formatDateOnly, formatDateTime, formatDateTimeToMinute, formatRelativeTime } from '@/utils/format'
 import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { sanitizeUrl } from '@/utils/url'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { formatMultiplier } from '@/utils/formatters'
+import { oneWord } from '@/utils/oneWord'
 import type { Account, AccountListItem, AccountPlatform, AccountSchedulerGroupScore, AccountType, AccountUsageInfo, Proxy as AccountProxy, AdminGroup, WindowStats, ClaudeModel, UpstreamBillingProbeSnapshot } from '@/types'
 
 const { t } = useI18n()
@@ -1079,12 +1085,16 @@ const {
   handlePageChange: baseHandlePageChange,
   handlePageSizeChange: baseHandlePageSizeChange
 } = useTableLoader<AccountListItem, any>({
-  // The list says so in its own frame when it could not be read, instead of claiming that there are no accounts.
+  // The list says so in its own frame when it could not be read, instead of claiming that there are no accounts; over rows
+  // that are still on screen a notice says it, as in the list of groups.
   fetchFn: (...args) => adminAPI.accounts.list(...args).then((page) => {
     listFailed.value = false
     return page
   }, (error) => {
-    if (!['AbortError', 'CanceledError'].includes(error?.name) && error?.code !== 'ERR_CANCELED') listFailed.value = true
+    if (!['AbortError', 'CanceledError'].includes(error?.name) && error?.code !== 'ERR_CANCELED') {
+      listFailed.value = true
+      if (accounts.value.length) appStore.showError(t('admin.accounts.listFailed'))
+    }
     throw error
   }),
   initialParams: {
@@ -1769,8 +1779,8 @@ function getOpenAICompactTitle(row: any): string {
 // screen all of them grow alike. The name has no width of its own: it takes what the others and the scroll bar leave. More
 // columns than fit keep their widths and scroll sideways inside the frame.
 const COLUMN_WIDTHS: Record<string, [desktop: number, laptop: number]> = {
-  select: [64, 48], name: [224, 164], id: [72, 64], platform_type: [176, 132], capacity: [112, 112], status: [132, 120],
-  schedulable: [80, 80], today_stats: [160, 144], groups: [168, 144], usage: [184, 156], proxy: [168, 144],
+  select: [48, 48], name: [204, 140], id: [72, 64], platform_type: [184, 136], capacity: [112, 112], status: [136, 124],
+  schedulable: [104, 92], today_stats: [176, 160], groups: [168, 144], usage: [184, 156], proxy: [168, 160],
   priority: [144, 128], scheduler_score: [192, 176], rate_multiplier: [88, 80],
   upstream_billing_rate: [176, 160], last_used_at: [104, 96], created_at: [112, 104],
   expires_at: [144, 128], notes: [208, 160], actions: [136, 136]
@@ -1802,7 +1812,7 @@ const allColumns = computed(() => {
     // and plan, then capacity beside scheduling and the usage windows across. What an admin adds waits behind More.
     { key: 'select', label: '', sortable: false, mobileRole: 'select' },
     { key: 'name', label: t('admin.accounts.columns.name'), sortable: true, mobileRole: 'title' },
-    { key: 'id', label: t('admin.accounts.columns.id'), sortable: true, mobileRole: 'more' },
+    { key: 'id', label: t('admin.accounts.columns.id'), sortable: true, mobileRole: 'more', numeric: true },
     { key: 'platform_type', label: t('admin.accounts.columns.platformType'), sortable: false, mobileRole: 'lead' },
     { key: 'capacity', label: t('admin.accounts.columns.capacity'), sortable: false, mobileRole: 'pair' },
     { key: 'status', label: t('admin.accounts.columns.status'), sortable: true, mobileRole: 'corner' },
@@ -1817,7 +1827,7 @@ const allColumns = computed(() => {
     { key: 'proxy', label: t('admin.accounts.columns.proxy'), sortable: false, mobileRole: 'more' },
     { key: 'priority', label: t('admin.accounts.columns.priority'), sortable: true, mobileRole: 'more' },
     { key: 'scheduler_score', label: t('admin.accounts.columns.schedulerScore'), sortable: false, mobileRole: 'more' },
-    { key: 'rate_multiplier', label: t('admin.accounts.columns.billingRateMultiplier'), sortable: true, mobileRole: 'more' },
+    { key: 'rate_multiplier', label: t('admin.accounts.columns.billingRateMultiplier'), sortable: true, mobileRole: 'more', numeric: true },
     // Only API-key accounts can report an upstream rate; without one the column has nothing to show.
     ...(accounts.value.some(account => account.type === 'apikey')
       ? [{ key: 'upstream_billing_rate', label: t('admin.accounts.columns.upstreamBillingRate'), sortable: true, mobileRole: 'more' } as Column]
@@ -2625,20 +2635,22 @@ onUnmounted(() => {
 .ag-account-table :deep(.data-card [data-field='usage']) { position: relative; }
 /* Several groups take the card's width under their name and run side by side; one stands at the end of its line. */
 :root body .ag-account-table :deep(.data-card-roles > [data-field='groups']:not(#ag):not(#ag)) { flex-wrap: wrap; row-gap: 0; }
-:root body .ag-account-table :deep(.data-card-roles > [data-field='groups'] > .data-card-value:not(#ag):not(#ag)) { flex: 0 1 auto; padding-block: 4px; }
+:root body .ag-account-table :deep(.data-card-roles > [data-field='groups'] > .data-card-value:not(#ag):not(#ag)) { flex: 0 1 auto; padding-block: var(--ag-space-02); }
 /* A card with a tablet's width is two halves: capacity and scheduling share the left one, the usage takes the right one. */
 @media (min-width: 640px) {
   :root body .ag-account-table :deep(.data-card-roles > [data-mobile-role='pair']:not(#ag):not(#ag)) { flex: 0 1 calc(25% - 12px); }
-  :root body .ag-account-table :deep(.data-card-roles > [data-field='usage']:not(#ag):not(#ag)) { flex: 1 1 calc(50% - 12px); padding-top: 0; border-top: 0 !important; }
+  :root body .ag-account-table :deep(.data-card-roles > [data-field='usage']:not(#ag):not(#ag)) { flex: 1 1 calc(50% - 12px); gap: var(--ag-space-02); padding-top: 0; border-top: 0 !important; }
 }
 
+/* The sums of a limit need the width of their column; the columns beside them keep the space between. */
+:root body .ag-account-table :deep(tr > [data-column='capacity']:not(#ag):not(#ag):not(#ag)) { padding-inline: var(--ag-space-02) !important; }
 .ag-account-head-hint { cursor: help; text-decoration: underline dotted; text-underline-offset: 4px; }
 .ag-account-one { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
 .ag-account-note { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.ag-account-fallback { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.ag-account-fallback { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); }
 
-:root body .ag-account-clock:not(#ag) { margin-inline-start: 8px; font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; font-variant-numeric: tabular-nums; }
+:root body .ag-account-clock:not(#ag) { margin-inline-start: var(--ag-space-03); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
 .ag-account-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ag-account-pending { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; min-height: var(--ag-band); padding: 8px var(--ag-u); border-top: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; }
-.ag-account-export { display: inline-flex; align-items: center; gap: 12px; min-height: var(--ag-control); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: left; }
+.ag-account-pending { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--ag-space-02) var(--ag-space-05); min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-05); border-top: 1px solid var(--ag-wall) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+.ag-account-export { display: inline-flex; align-items: center; gap: var(--ag-space-04); min-height: var(--ag-control); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: left; }
 </style>

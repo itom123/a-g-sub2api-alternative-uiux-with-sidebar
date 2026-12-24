@@ -12,9 +12,13 @@
         <router-link to="/admin/settings">{{ t('admin.settings.tabs.features') }}</router-link>
       </p>
 
-      <div v-if="loading" class="ag-room-state" role="status"><LoadingSpinner /><span class="sr-only">{{ t('channelMonitorV2.settings.loading') }}</span></div>
+      <!-- On their way: rows of settings in pale lines, as tall as the dialog will be. -->
+      <div v-if="loading" class="monitor-settings-waiting" role="status">
+        <span class="sr-only">{{ t('channelMonitorV2.settings.loading') }}</span>
+        <div v-for="row in 12" :key="row" aria-hidden="true"><span class="ag-waiting" /><span class="ag-waiting" /></div>
+      </div>
 
-      <EmptyState v-else-if="!draft" role="alert" :title="t('channelMonitorV2.settings.loadFailed')"><template #action><button type="button" class="btn btn-secondary" @click="load">{{ t('catalog.reload') }}</button></template></EmptyState>
+      <EmptyState v-else-if="!draft" role="alert" :title="t('channelMonitorV2.settings.loadFailed')" retry @retry="load" />
 
       <template v-else>
         <div class="ag-form">
@@ -38,7 +42,8 @@
           </SettingRow>
         </div>
 
-        <!-- Each platform is a row on the title card's own lines: its name, the models that get a line of their own, its switch. -->
+        <!-- Each platform is a row on the title card's own lines: its name at the left wall, the models that get a line of
+             their own, its switch at the right wall. -->
         <SetSection :title="t('channelMonitorV2.settings.platformsTitle')" bare>
           <template v-if="availablePlatforms.length" #left>
             <Select
@@ -53,7 +58,7 @@
           <template v-if="availablePlatforms.length" #right>
             <button type="button" class="btn btn-secondary" :disabled="saving || !selectedPlatform" @click="addPlatform">{{ t('channelMonitorV2.settings.addPlatform') }}</button>
           </template>
-          <div class="ag-sections">
+          <div class="ag-sections monitor-settings-platforms">
             <div v-for="platform in draft.platforms" :key="platform.platform" class="monitor-settings-platform">
               <strong>{{ platformLabel(platform.platform) }}</strong>
               <div class="monitor-settings-models">
@@ -79,14 +84,7 @@
             <button v-if="draft.group_ids.length" type="button" class="btn btn-secondary" @click="draft.group_ids = []">{{ t('channelMonitorV2.settings.groupsAll') }}</button>
             <span v-else class="ag-title-word">{{ t('channelMonitorV2.settings.groupsAll') }}</span>
           </template>
-          <div v-if="groups.length" class="monitor-settings-choices">
-            <label v-for="group in groups" :key="group.id">
-              <input type="checkbox" :checked="draft.group_ids.includes(group.id)" @change="toggleGroup(group.id)" />
-              <span>{{ group.name }}</span>
-              <small>{{ platformLabel(group.platform) }} · #{{ group.id }}</small>
-            </label>
-            <span v-if="groups.length % 2" aria-hidden="true" />
-          </div>
+          <ChoiceRooms v-if="groups.length" :fit="[2]" :label="t('channelMonitorV2.settings.groupsTitle')" :options="groupChoices" :selected="draft.group_ids" @toggle="toggleGroup" />
           <p v-else class="ag-room-state">{{ t('channelMonitorV2.settings.groupsEmpty') }}</p>
         </SetSection>
 
@@ -94,14 +92,7 @@
         <SetSection :title="t('channelMonitorV2.settings.errorsTitle')" bare>
           <template #left />
           <template #right><span class="ag-title-word">{{ t('channelMonitorV2.settings.ignoredShort', { ignored: draft.ignored_error_categories?.length || 0, total: errorCategories.length }) }}</span></template>
-          <div class="monitor-settings-choices">
-            <label v-for="category in errorCategories" :key="category">
-              <input type="checkbox" :checked="isCategoryIgnored(category)" @change="toggleIgnoredCategory(category)" />
-              <span>{{ categoryLabel(category) }}</span>
-              <small>{{ category }}</small>
-            </label>
-            <span v-if="errorCategories.length % 2" aria-hidden="true" />
-          </div>
+          <ChoiceRooms class="monitor-settings-codes" :fit="[2]" :label="t('channelMonitorV2.settings.errorsTitle')" :options="errorChoices" :selected="draft.ignored_error_categories || []" @toggle="toggleIgnoredCategory" />
         </SetSection>
 
         <!-- Pairs: when to look on the left, when it is a fault on the right. -->
@@ -128,7 +119,7 @@
           <p>{{ t('channelMonitorV2.settings.userContract.models') }}</p>
         </div>
 
-        <div class="ag-floor monitor-settings-floor">
+        <div class="ag-floor monitor-settings-floor" data-bleed>
           <button type="button" class="btn btn-primary" :disabled="saving || !dirty" @click="save">{{ t('channelMonitorV2.settings.save') }}</button>
         </div>
       </template>
@@ -140,8 +131,8 @@
 import { computed, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { navigateOptions } from '@/utils/optionNavigation'
+import ChoiceRooms from '@/components/admin/group/ChoiceRooms.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Select from '@/components/common/Select.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
@@ -256,10 +247,6 @@ function toggleGroup(id: number) {
     : [...draft.value.group_ids, id].sort((a, b) => a - b)
 }
 
-function isCategoryIgnored(category: string): boolean {
-  return Boolean(draft.value?.ignored_error_categories?.includes(category))
-}
-
 function toggleIgnoredCategory(category: string) {
   if (!draft.value) return
   const current = new Set(draft.value.ignored_error_categories || [])
@@ -272,6 +259,9 @@ function categoryLabel(category: string) {
   const key = `channelMonitorV2.errorCategories.${category}`
   return te(key) ? t(key) : category
 }
+
+const groupChoices = computed(() => groups.value.map(group => ({ value: group.id, label: group.name, note: `${platformLabel(group.platform)} · #${group.id}` })))
+const errorChoices = computed(() => errorCategories.map(category => ({ value: category as string, label: categoryLabel(category), note: category as string })))
 
 function normalizeConfig(value: MonitorConfig): MonitorConfig {
   const ignored = value.ignored_error_categories
@@ -324,39 +314,43 @@ onMounted(load)
 <style scoped>
 /* The panel is a dialog's whole body: its rooms reach the dialog's walls. */
 .monitor-settings { margin: calc(var(--ag-margin) * -1); }
-:root body .monitor-settings-notice:not(#ag) { margin: 0; padding: 16px 24px; font-size: var(--ag-type-body); line-height: 24px; text-align: center; text-wrap: balance; }
+:root body .monitor-settings-notice:not(#ag) { margin: 0; padding: var(--ag-space-05) var(--ag-space-06); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; }
 .monitor-settings-notice > a { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .monitor-settings .ag-setting-control > .tabs { min-width: 192px; }
 
-.monitor-settings-platform { display: grid; grid-template-columns: calc((100% - 3px) / 4) minmax(0, 1fr) calc((100% - 3px) / 4); gap: 1px; background: var(--ag-rule); }
+.monitor-settings-platform { display: grid; grid-template-columns: calc((100% - 3px) / 4) minmax(0, 1fr) calc((100% - 3px) / 4); gap: var(--ag-gap-wall); background: var(--ag-wall); }
 .monitor-settings-platform > * { min-width: 0; background: var(--ag-paper); }
-.monitor-settings-switch { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); }
-:root body .monitor-settings-platform > strong:not(#ag) { display: flex; align-items: center; justify-content: center; padding-inline: 8px; font-size: var(--ag-type-body); font-weight: 600; text-align: center; }
+.monitor-settings-switch { display: flex; align-items: center; justify-content: flex-end; min-height: var(--ag-band); padding-inline: var(--ag-pad-room); }
+:root body .monitor-settings-platform > strong:not(#ag) { display: flex; align-items: center; padding-inline: var(--ag-pad-room) var(--ag-space-03); font-size: var(--ag-type-body); font-weight: 600; }
 .monitor-settings-models { position: relative; display: grid; }
-:root body .monitor-settings-models > .input:not(#ag) { width: 100%; height: var(--ag-band) !important; margin: 0; padding: 0 24px; border: 0 !important; line-height: 24px; text-align: center; }
-:root body .monitor-settings-models > .input:focus:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+:root body .monitor-settings-models > .input:not(#ag) { width: 100%; height: var(--ag-band) !important; margin: 0; padding: 0 var(--ag-pad-x); border: 0 !important; line-height: var(--ag-lead-body); }
+:root body .monitor-settings-models > .input:focus:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(-2 * var(--ag-focus)); }
 
-.monitor-settings-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--ag-rule); }
-.monitor-settings-choices > * { background: var(--ag-paper); }
-.monitor-settings-choices > label { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: var(--ag-band); padding: 8px 24px; cursor: pointer; font-size: var(--ag-type-body); line-height: 24px; overflow-wrap: anywhere; }
-:root body .monitor-settings-choices > label > input:not(#ag) { width: 16px; height: 16px; margin: 0; }
-.monitor-settings-choices > label > small { font-size: var(--ag-type-caption); line-height: 20px; text-align: right; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+/* Under its title a list begins with a line, like every section's rooms: its walls never hang in the air. */
+.monitor-settings-platforms { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+.monitor-settings-waiting > div { display: flex; align-items: center; justify-content: space-between; min-height: var(--ag-row-list-tall); padding-inline: var(--ag-pad-room); }
+.monitor-settings-waiting .ag-waiting { --ag-wait: 32%; margin: 0; }
+.monitor-settings-waiting .ag-waiting:last-child { --ag-wait: var(--ag-size-md); }
+
+
+/* A category's code is one long word: where the room is too narrow for it, it breaks and never leaves the dialog. */
+.monitor-settings-codes { overflow-wrap: anywhere; }
 
 .monitor-settings-field { display: flex; flex-direction: column; min-width: 0; }
-:root body .monitor-settings-fold:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); border: 0 !important; font-size: var(--ag-type-body); }
-:root body .monitor-settings-fold:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
-.monitor-settings-about { display: grid; justify-items: center; gap: 8px; padding: 24px; text-align: center; }
-:root body .monitor-settings-about > p:not(#ag) { max-width: 72ch; margin: 0; font-size: var(--ag-type-caption); line-height: 20px; text-wrap: balance; }
-:root:lang(zh) body .monitor-settings-about > p:not(#ag), :root:lang(zh) body .monitor-settings-notice:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+:root body .monitor-settings-fold:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); min-height: var(--ag-band); border: 0 !important; font-size: var(--ag-type-body); }
+:root body .monitor-settings-fold:hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .monitor-settings-fold:focus-visible:not(#ag) { outline-offset: calc(-2 * var(--ag-focus)); }
+.monitor-settings-about { display: grid; justify-items: center; gap: var(--ag-space-03); padding: var(--ag-space-06); text-align: center; }
+:root body .monitor-settings-about > p:not(#ag) { max-width: var(--ag-measure); margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; }
+/* Chinese breaks between clauses where the line holds one; on a phone it breaks by its own rules, never before a stop. */
+@media (min-width: 768px) { :root:lang(zh) body .monitor-settings-about > p:not(#ag), :root:lang(zh) body .monitor-settings-notice:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
+/* On a phone a sentence is reading type (owner, 10 December 2026). */
+@media (max-width: 639px) { :root body .monitor-settings-about > p:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
 /* The way to keep the changes stays in sight, on the dialog's lower wall. */
-:root body .monitor-settings-floor:not(#ag):not(#ag) { position: sticky; z-index: 2; bottom: calc(var(--ag-margin) * -1); margin: 0; padding: 0; }
-.monitor-settings-floor::before { content: ''; position: absolute; inset: -1px 0 auto; height: 1px; background: var(--ag-rule); }
+:root body .monitor-settings-floor:not(#ag):not(#ag) { position: sticky; z-index: 2; bottom: calc(var(--ag-margin) * -1); margin: calc(-1 * var(--ag-gap-wall)) 0 0; padding: 0; }
 @media (max-width: 767px) {
-  .monitor-settings-choices { grid-template-columns: minmax(0, 1fr); }
-  .monitor-settings-choices > span { display: none; }
-  .monitor-settings-choices > label { padding-inline: 16px; }
   /* A platform: its name and its switch on one line, its models on the next. */
-  .monitor-settings-platform { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .monitor-settings-platform { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0; }
   .monitor-settings-platform > .monitor-settings-models { grid-row: 2; grid-column: 1 / -1; }
 }
 </style>

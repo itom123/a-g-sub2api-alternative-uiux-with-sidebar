@@ -7,8 +7,8 @@
   >
     <!-- The templates of one platform. -->
     <div v-if="!editing" class="ag-sections">
-      <div class="ag-tool-room">
-        <Select v-model="activeProvider" :options="providerChoices" :searchable="false" :aria-label="t('admin.channelMonitor.form.provider')" data-testid="monitor-template-provider" />
+      <div class="ag-form">
+        <Select v-model="activeProvider" class="ag-wide" :options="providerChoices" :searchable="false" :aria-label="t('admin.channelMonitor.form.provider')" data-testid="monitor-template-provider" />
       </div>
       <p v-if="loading" class="sr-only" role="status">{{ t('common.loading') }}</p>
       <DataTable class="monitor-templates" :columns="columns" :data="templatesForActiveProvider" :loading="loading" row-key="id">

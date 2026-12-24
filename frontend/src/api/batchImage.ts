@@ -190,13 +190,14 @@ export async function listBatchImageModels(apiKey: string, signal?: AbortSignal)
   return response.json()
 }
 
+/** The items of one job, all of them: without a limit the service sends the first 100, and a job may have 200. */
 export async function listBatchImageItems(
   apiKey: string,
   batchId: string,
   status = '',
   signal?: AbortSignal,
 ): Promise<BatchImageItemsResponse> {
-  const query = status ? `?status=${encodeURIComponent(status)}` : ''
+  const query = `?limit=500${status ? `&status=${encodeURIComponent(status)}` : ''}`
   const response = await fetch(buildGatewayUrl(`/v1/images/batches/${encodeURIComponent(batchId)}/items${query}`), {
     signal,
     headers: authHeaders(apiKey),

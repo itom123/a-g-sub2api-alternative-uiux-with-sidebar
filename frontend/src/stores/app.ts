@@ -108,6 +108,9 @@ export const useAppStore = defineStore('app', () => {
    * @returns Toast ID for manual dismissal
    */
   function showToast(type: ToastType, message: string, duration?: number): string {
+    // The same message still in sight starts its time again; it is not said twice.
+    const same = duration === undefined ? undefined : toasts.value.find((toast) => toast.type === type && toast.message === message)
+    if (same) hideToast(same.id)
     const id = `toast-${++toastIdCounter}`
     const toast: Toast = {
       id,

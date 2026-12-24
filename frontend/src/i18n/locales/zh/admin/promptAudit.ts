@@ -47,7 +47,7 @@ export default {
       add: '新增节点', edit: '编辑节点', empty: '尚未配置审计节点。', node: '节点', model: '模型', limits: '超时 / 单片上限', duplicateId: '此节点 ID 已被使用。请输入其他 ID。', characters: '{count} 个字符', credential: '凭据与探测',
       configured: 'API Key 已配置', missing: '未配置 API Key', invalid: 'API Key 无法解密', probe: '连接测试', probing: '探测中…',
       probeProgress: '请求已发送，等待响应…', probeResult: '{status} · HTTP {http} · {latency} ms',
-      name: '节点名称', id: '节点 ID', baseUrl: 'Base URL', apiKey: 'API Key', keepSecret: '已保存，留空则保持不变。', reenterSecret: '已保存的 API Key 无法解密（加密密钥已变更），请重新输入',
+      name: '节点名称', id: '节点 ID', baseUrl: 'Base URL', apiKey: 'API Key', keepSecret: '已配置，留空保持不变', reenterSecret: '已保存的 API Key 无法解密（加密密钥已变更），请重新输入',
       secretHint: '明文只在本次编辑中保留，保存成功后立即清除。', clearSecret: '清除已保存的 API Key', timeout: '总超时（毫秒）', inputLimit: '单片 Unicode 字符上限',
       toggleNode: '切换节点 {name}', deleteTitle: '删除节点', deleteConfirm: '从草稿中删除节点“{name}”？保存配置后生效。',
     },
@@ -62,7 +62,7 @@ export default {
       confirm: '理解风险并开启',
     },
     events: {
-      title: '审计事件', description: '按身份、入口、风险、Hash 和时间复核事件，详情中可查看完整提示词。', decision: '判定', risk: '风险等级', endpoint: '入口', groupId: '分组 ID', userId: '用户 ID', apiKeyId: 'API Key ID', keyword: '关键词', allDecisions: '全部判定', allRisks: '全部风险等级', moreFilters: '更多条件', clearSelection: '清除选择',
+      title: '审计事件', description: '按身份、入口、风险、Hash 和时间复核事件，详情中可查看完整提示词。', decision: '判定', risk: '风险等级', endpoint: '入口', groupId: '分组 ID', userId: '用户 ID', apiKeyId: 'API Key ID', keyword: '关键词', allDecisions: '全部判定', allRisks: '全部风险等级', moreFilters: '更多条件', clearSelection: '取消选择',
       startAt: '开始时间', endAt: '结束时间', deleteSelected: '删除选中项（{count}）', deleteByFilter: '按筛选删除',
       filterDeleteDialogTitle: '按筛选删除审计事件', filterDeleteDialogDesc: '选择删除的时间范围与风险条件后即可执行删除；删除不可恢复。如需提前查看匹配数量，可先获取删除预览。',
       conditions: '条件', finding: '说明', filterTimeRange: '删除多久以前的事件', filterTimeRangeHint: '将删除所选截止时间之前产生的事件；预览后新产生的事件不受影响。',

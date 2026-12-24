@@ -13,10 +13,10 @@
       </div>
       <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 text-xs text-gray-500 dark:text-gray-400 sm:w-auto">
         <span class="badge badge-gray shrink-0">{{ bucketLabel }}</span>
-        <span class="hidden text-[11px] text-gray-400 dark:text-dark-400 sm:inline">{{ t('channelMonitorV2.matrix.wheelZoomX') }}</span>
+        <span class="hidden text-xs text-gray-400 dark:text-dark-400 sm:inline">{{ t('channelMonitorV2.matrix.wheelZoomX') }}</span>
         <button
           type="button"
-          class="inline-flex shrink-0 items-center rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:hover:bg-dark-800"
+          class="inline-flex shrink-0 items-center rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:hover:bg-dark-800"
           :disabled="!zoomed"
           @click="resetMatrixZoom"
         >
@@ -34,7 +34,7 @@
       >
         <div class="matrix-table w-full" :style="tableStyle">
           <div
-            class="matrix-header matrix-row sticky top-0 z-[3] bg-gray-50 text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:bg-dark-900 dark:text-gray-400"
+            class="matrix-header matrix-row sticky top-0 z-[3] bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:bg-dark-900 dark:text-gray-400"
             :class="showThroughput ? 'matrix-row--with-tps' : ''"
           >
             <span>{{ t('channelMonitorV2.matrix.dimension') }}</span>
@@ -127,12 +127,12 @@
       </div>
 
       <div class="mt-4 flex flex-col gap-2" :aria-label="t('channelMonitorV2.matrix.legendAria')">
-        <div class="flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+        <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
           <span class="shrink-0">{{ t('channelMonitorV2.matrix.bad') }}</span>
           <div class="score-legend h-2.5 flex-1 overflow-hidden rounded-full"></div>
           <span class="shrink-0">{{ t('channelMonitorV2.matrix.good') }}</span>
         </div>
-        <div class="flex flex-wrap gap-4 text-[11px] text-gray-500 dark:text-gray-400">
+        <div class="flex flex-wrap gap-4 text-xs text-gray-500 dark:text-gray-400">
           <span class="inline-flex items-center gap-1.5"><i class="status-dot health-healthy"></i>{{ t('channelMonitorV2.matrix.healthyLegend') }}</span>
           <span class="inline-flex items-center gap-1.5"><i class="status-dot health-warning"></i>{{ t('channelMonitorV2.matrix.warningLegend') }}</span>
           <span class="inline-flex items-center gap-1.5"><i class="status-dot health-critical"></i>{{ t('channelMonitorV2.matrix.criticalLegend') }}</span>
@@ -476,7 +476,7 @@ function formatBucketRange(value: string) {
     minmax(52px, 0.34fr)
     minmax(120px, 2.8fr);
   align-items: center;
-  gap: 0.5rem clamp(0.25rem, 0.8vw, 0.625rem);
+  gap: var(--ag-space-03) clamp(var(--ag-space-02), 0.8vw, var(--ag-space-03));
   min-height: 2.25rem;
 }
 /* + tokens/s column when throughput visible */
@@ -539,11 +539,11 @@ function formatBucketRange(value: string) {
   border-radius: 0.75rem;
   border: 1px solid var(--ag-ink);
   background: var(--ag-paper);
-  padding: 0.5rem 0.625rem;
+  padding: var(--ag-space-03) var(--ag-space-03);
   box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.15);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+  transition: opacity var(--ag-fast-02) var(--ag-ease), transform var(--ag-fast-02) var(--ag-ease), visibility var(--ag-fast-02);
   white-space: nowrap;
 }
 :global(.dark) .pulse-tooltip {
@@ -553,15 +553,15 @@ function formatBucketRange(value: string) {
 }
 .pulse-tooltip-line {
   display: block;
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: var(--ag-type-caption);
+  line-height: var(--ag-lead-caption);
   color: var(--ag-ink);
 }
 :global(.dark) .pulse-tooltip-line {
   color: var(--ag-ink);
 }
 .pulse-tooltip-title {
-  margin-bottom: 0.2rem;
+  margin-bottom: var(--ag-space-02);
   font-weight: 600;
   color: var(--ag-ink);
 }
@@ -589,7 +589,7 @@ function formatBucketRange(value: string) {
   border-radius: 0.75rem;
   border: 1px solid var(--ag-ink);
   background: var(--ag-paper);
-  padding: 0.5rem 0.625rem;
+  padding: var(--ag-space-03) var(--ag-space-03);
   box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.28);
   white-space: nowrap;
 }
@@ -600,15 +600,15 @@ function formatBucketRange(value: string) {
 }
 .matrix-floating-tooltip-line {
   display: block;
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: var(--ag-type-caption);
+  line-height: var(--ag-lead-caption);
   color: var(--ag-ink);
 }
 :global(.dark) .matrix-floating-tooltip-line {
   color: var(--ag-ink);
 }
 .matrix-floating-tooltip-title {
-  margin-bottom: 0.2rem;
+  margin-bottom: var(--ag-space-02);
   font-weight: 600;
   color: var(--ag-ink);
 }
@@ -619,7 +619,7 @@ function formatBucketRange(value: string) {
 @media (max-width: 640px) {
   .matrix-row {
     grid-template-columns: minmax(88px, 1fr) minmax(48px, 0.45fr) minmax(54px, 0.5fr) minmax(96px, 2.6fr);
-    gap: 0.35rem;
+    gap: var(--ag-space-02);
   }
   .matrix-row > :nth-child(2) {
     left: 0;

@@ -349,14 +349,17 @@ export interface UpdateSubscriptionRequest {
 export type AnnouncementStatus = 'draft' | 'active' | 'archived'
 export type AnnouncementNotifyMode = 'silent' | 'popup'
 
-export type AnnouncementConditionType = 'subscription' | 'balance'
+export type AnnouncementConditionType = 'user' | 'subscription' | 'balance' | 'recharged' | 'registered_days' | 'unused_days' | 'email_domain' | 'role'
 
-export type AnnouncementOperator = 'in' | 'gt' | 'gte' | 'lt' | 'lte' | 'eq'
+export type AnnouncementOperator = 'in' | 'not_in' | 'gt' | 'gte' | 'lt' | 'lte' | 'eq'
 
 export interface AnnouncementCondition {
   type: AnnouncementConditionType
   operator: AnnouncementOperator
   group_ids?: number[]
+  user_ids?: number[]
+  /** Domains or roles. */
+  values?: string[]
   value?: number
 }
 

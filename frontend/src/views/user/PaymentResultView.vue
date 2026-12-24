@@ -1,6 +1,6 @@
 <template>
   <PaymentSheet>
-    <div class="ag-set">
+    <div class="ag-sheet pay-card">
       <PaymentState v-if="loading" mark="wait" :title="t('common.loading')" />
       <template v-else>
         <PaymentState :mark="state.mark" :title="state.title">
@@ -8,7 +8,7 @@
         </PaymentState>
         <!-- The receipt: the order, then the sum, then what it added. -->
         <PaymentLedger v-if="receipt.length" :lines="receipt" />
-        <div class="ag-floor">
+        <div class="ag-floor" data-bleed>
           <button class="btn btn-secondary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
           <button class="btn btn-primary" @click="router.push('/orders')">{{ t('payment.result.viewOrders') }}</button>
         </div>

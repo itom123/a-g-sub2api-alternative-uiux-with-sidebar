@@ -94,8 +94,22 @@ func (r *redeemCodeRepository) GetByCode(ctx context.Context, code string) (*ser
 }
 
 func (r *redeemCodeRepository) Delete(ctx context.Context, id int64) error {
-	_, err := r.client.RedeemCode.Delete().Where(redeemcode.IDEQ(id)).Exec(ctx)
-	return err
+	// A used code is the record of what somebody received. The status is part of the statement, so a code that is
+	// redeemed while an administrator deletes the unused ones is kept.
+	deleted, err := r.client.RedeemCode.Delete().
+		Where(redeemcode.IDEQ(id), redeemcode.StatusNEQ(service.StatusUsed)).
+		Exec(ctx)
+	if err != nil || deleted > 0 {
+		return err
+	}
+	exists, err := r.client.RedeemCode.Query().Where(redeemcode.IDEQ(id)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return service.ErrRedeemCodeDeleteUsed
+	}
+	return nil
 }
 
 func (r *redeemCodeRepository) List(ctx context.Context, params pagination.PaginationParams) ([]service.RedeemCode, *pagination.PaginationResult, error) {

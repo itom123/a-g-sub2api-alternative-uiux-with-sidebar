@@ -213,7 +213,7 @@ const formatDate = (value?: string) => value
 .ag-upstream-rate { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; align-items: center; width: 100%; }
 .ag-upstream-rate > .ag-cell-lines { grid-column: 2; }
 .ag-upstream-rate > button { grid-column: 3; }
-.data-card .ag-upstream-rate { grid-template-columns: auto 32px; column-gap: 8px; justify-content: end; }
+.data-card .ag-upstream-rate { grid-template-columns: auto 32px; column-gap: var(--ag-space-03); justify-content: end; }
 .data-card .ag-upstream-rate > .ag-cell-lines { grid-column: 1; }
 .data-card .ag-upstream-rate > button { grid-column: 2; }
 .ag-upstream-rate-value { cursor: help; font-variant-numeric: tabular-nums; white-space: nowrap; }

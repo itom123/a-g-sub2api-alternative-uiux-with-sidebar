@@ -1,9 +1,25 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.tlsFingerprintProfiles.title')" width="wide" @close="$emit('close')">
     <div class="ag-sections">
-      <DataTable class="ag-tls" :columns="columns" :data="profiles" :loading="loading" row-key="id">
-        <template #cell-name="{ row }"><span class="block truncate" :title="row.name">{{ row.name }}</span></template>
-        <template #cell-description="{ value }"><span :title="value || undefined" :class="{ 'ag-tls-note': value }">{{ value || '—' }}</span></template>
+      <DataTable
+        class="ag-tls"
+        :columns="columns"
+        :data="profiles"
+        :loading="loading"
+        :error="loadFailed && !profiles.length ? t('admin.tlsFingerprintProfiles.loadFailed') : undefined"
+        row-key="id"
+        selectable
+        :selected-keys="bulk.ids"
+        :selection-label="(profile: TLSFingerprintProfile) => t('common.selectRow', { name: profile.name })"
+        @retry="loadProfiles"
+        @update:selected-keys="bulk.setIds"
+      >
+        <template #cell-name="{ row, mobile }">
+          <span class="ag-cell-lines">
+            <span :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.name">{{ row.name }}</span>
+            <span v-if="row.description" class="ag-cell-note" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.description">{{ row.description }}</span>
+          </span>
+        </template>
         <template #cell-enable_grease="{ value }"><Icon v-if="value" name="check" size="sm" :aria-label="t('common.yes')" /><span v-else>—</span></template>
         <template #cell-alpn_protocols="{ row }">
           <span :title="row.alpn_protocols?.join(', ') || undefined">{{ row.alpn_protocols?.length ? row.alpn_protocols.slice(0, 3).join(', ') + (row.alpn_protocols.length > 3 ? ` +${row.alpn_protocols.length - 3}` : '') : '—' }}</span>
@@ -20,6 +36,7 @@
         </template>
         <template #empty><EmptyState :title="t('admin.tlsFingerprintProfiles.noProfiles')" /></template>
       </DataTable>
+      <BulkBand :list="bulk" :acts="bulkActs" />
     </div>
 
     <template #footer>
@@ -59,8 +76,8 @@
               <input :id="`${fieldId}-name`" v-model="form.name" type="text" required class="input" :placeholder="t('admin.tlsFingerprintProfiles.form.namePlaceholder')" />
             </div>
             <div>
-              <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.tlsFingerprintProfiles.form.description') }}</label>
-              <input :id="`${fieldId}-description`" v-model="form.description" type="text" class="input" :placeholder="t('admin.tlsFingerprintProfiles.form.descriptionPlaceholder')" />
+              <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.tlsFingerprintProfiles.form.description') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
+              <input :id="`${fieldId}-description`" v-model="form.description" type="text" class="input" />
             </div>
             <div v-for="field in arrayFields" :key="field.key">
               <label :for="`${fieldId}-${field.key}`" class="input-label">{{ field.label }}</label>
@@ -78,7 +95,7 @@
         <button type="button" class="btn btn-secondary" @click="closeFormModal">{{ t('common.cancel') }}</button>
         <button type="button" class="btn btn-primary" :disabled="submitting" @click="handleSubmit">
           <Icon v-if="submitting" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-          {{ showEditModal ? t('common.update') : t('common.create') }}
+          {{ showEditModal ? t('common.save') : t('common.create') }}
         </button>
       </template>
     </BaseDialog>
@@ -87,7 +104,8 @@
     <ConfirmDialog
       :show="showDeleteDialog"
       :title="t('admin.tlsFingerprintProfiles.deleteProfile')"
-      :message="t('admin.tlsFingerprintProfiles.deleteConfirmMessage', { name: deletingProfile?.name })"
+      :subject="deletingProfile?.name"
+      :message="t('admin.tlsFingerprintProfiles.deleteConfirmMessage')"
       :confirm-text="t('common.delete')"
       :cancel-text="t('common.cancel')"
       :danger="true"
@@ -112,6 +130,8 @@ import RowActions from '@/components/common/RowActions.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import type { Column } from '@/components/common/types'
+import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
+import { useBulkList } from '@/composables/useBulkList'
 import Icon from '@/components/icons/Icon.vue'
 
 const fieldId = useId()
@@ -132,6 +152,7 @@ const appStore = useAppStore()
 
 const profiles = ref<TLSFingerprintProfile[]>([])
 const loading = ref(false)
+const loadFailed = ref(false)
 const submitting = ref(false)
 const showCreateModal = ref(false)
 const showEditModal = ref(false)
@@ -174,7 +195,6 @@ const form = reactive({
 
 const columns = computed<Column[]>(() => [
   { key: 'name', label: t('admin.tlsFingerprintProfiles.columns.name'), mobileRole: 'title' },
-  { key: 'description', label: t('admin.tlsFingerprintProfiles.columns.description'), mobileRole: 'lead' },
   { key: 'enable_grease', label: t('admin.tlsFingerprintProfiles.columns.grease'), mobileRole: 'pair' },
   { key: 'alpn_protocols', label: t('admin.tlsFingerprintProfiles.columns.alpn'), mobileRole: 'pair' },
   { key: 'actions', label: t('admin.tlsFingerprintProfiles.columns.actions') }
@@ -189,15 +209,32 @@ watch(() => props.show, (newVal) => {
 
 const loadProfiles = async () => {
   loading.value = true
+  loadFailed.value = false
   try {
     profiles.value = await adminAPI.tlsFingerprintProfiles.list()
   } catch (error) {
+    loadFailed.value = true
     appStore.showError(t('admin.tlsFingerprintProfiles.loadFailed'))
     console.error('Error loading TLS fingerprint profiles:', error)
   } finally {
     loading.value = false
   }
 }
+
+const bulk = useBulkList<TLSFingerprintProfile>({
+  rows: profiles,
+  getId: (profile) => profile.id,
+  getName: (profile) => profile.name,
+  reload: () => loadProfiles(),
+  scope: () => props.show,
+  dropMissing: true
+})
+const bulkActs = computed<BulkActItem[]>(() => [{
+  key: 'delete',
+  label: t('common.delete'),
+  danger: true,
+  onSelect: () => void bulk.act({ verb: t('common.delete'), title: t('admin.tlsFingerprintProfiles.deleteProfile'), message: t('bulk.tls.delete'), rows: bulk.rows, danger: true }, (profile) => adminAPI.tlsFingerprintProfiles.delete(profile.id), 1)
+}])
 
 const resetForm = () => {
   form.name = ''
@@ -427,7 +464,5 @@ const confirmDelete = async () => {
 </script>
 
 <style scoped>
-:root body .ag-tls.ag-tls.ag-tls :deep(thead tr > th:first-child:not(#ag)) { width: 26%; }
-:root body .ag-tls.ag-tls :deep(thead tr > th[data-column='enable_grease']:not(#ag)) { width: 12%; }
-.ag-tls-note { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+:root body .ag-tls.ag-tls.ag-tls :deep(thead tr > th[data-column='name']:not(#ag)) { width: 44%; }
 </style>

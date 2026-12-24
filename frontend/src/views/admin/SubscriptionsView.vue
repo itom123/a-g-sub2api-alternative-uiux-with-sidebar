@@ -119,6 +119,8 @@
           :columns="columns"
           :data="subscriptions"
           :loading="loading"
+          :error="loadFailed && !subscriptions.length ? t('admin.subscriptions.failedToLoad') : undefined"
+          @retry="loadSubscriptions"
           row-key="id"
           selectable
           :selected-keys="selectedIds"
@@ -189,8 +191,8 @@
           </template>
 
           <template #empty>
-            <!-- Failed, nothing matches, nothing yet: three different facts. Refresh and assign stand in the toolbar already. -->
-            <EmptyState :title="t(loadFailed ? 'admin.subscriptions.failedToLoad' : activeFilterCount || filters.user_id ? 'admin.subscriptions.noMatches' : 'admin.subscriptions.noSubscriptionsYet')" />
+            <!-- Nothing matches, or nothing yet (a list that could not be read is the table's own state). Refresh and assign stand in the toolbar already. -->
+            <EmptyState :title="t(activeFilterCount || filters.user_id ? 'admin.subscriptions.noMatches' : 'admin.subscriptions.noSubscriptionsYet')" />
           </template>
         </DataTable>
         <SelectionBand
@@ -283,7 +285,7 @@
                 data-test="assign-users"
               >
                 <li v-for="user in assignUsers" :key="user.id">
-                  <span class="min-w-0 [overflow-wrap:anywhere]" :title="`#${user.id}`">{{ user.label }}</span>
+                  <span class="min-w-0 [overflow-wrap:anywhere]" :title="`#${user.id}`"><BreakingText :text="user.label" /></span>
                   <button
                     type="button"
                     :disabled="submitting"
@@ -329,14 +331,21 @@
               <label :for="`${fieldId}-assign-form-validity-days`" class="input-label">{{ t('admin.subscriptions.form.validityDays') }}</label>
               <input :id="`${fieldId}-assign-form-validity-days`" v-model.number="assignForm.validity_days" type="number" min="1" max="36500" step="1" :disabled="submitting" class="input" />
             </div>
-            <div v-if="batchAssignResult" class="ag-ask ag-wide" role="status" data-test="batch-assign-result">
-              <p class="font-semibold">{{ t('admin.subscriptions.batchAssign.result', { success: batchAssignResult.success_count, failed: batchAssignResult.failed_count }) }}</p>
-              <ul v-if="batchAssignResult.errors.length" class="max-h-40 overflow-y-auto [overflow-wrap:anywhere]">
-                <li v-for="(error, index) in batchAssignResult.errors" :key="index" class="text-red-600 dark:text-red-400">{{ error }}</li>
-              </ul>
-              <p v-if="batchAssignResult.failed_count > 0">{{ t('admin.subscriptions.batchAssign.retryHint') }}</p>
-            </div>
           </div>
+          <!-- What came of it, written like the result of a bulk action: how many, why each one failed, what to do next. -->
+          <SetSection
+            v-if="batchAssignResult"
+            :title="t('admin.subscriptions.batchAssign.result', { success: batchAssignResult.success_count, failed: batchAssignResult.failed_count })"
+            :level="4"
+            bare
+            role="status"
+            data-test="batch-assign-result"
+          >
+            <ul v-if="batchAssignResult.errors.length" class="ag-assign-errors">
+              <li v-for="(error, index) in batchAssignResult.errors" :key="index"><span class="badge badge-danger">{{ error }}</span></li>
+            </ul>
+            <p v-if="batchAssignResult.failed_count > 0" class="ag-assign-note">{{ t('admin.subscriptions.batchAssign.retryHint') }}</p>
+          </SetSection>
         </div>
       </form>
       <template #footer>
@@ -490,6 +499,7 @@ import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
+import BreakingText from '@/components/common/BreakingText.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -1149,18 +1159,20 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* Shares of the frame: who and how much take the most; on a small laptop they give a little to the state. The expiry keeps its
-   whole date and time on one line (owner, 7 December 2026: the dates were cut under the action column). */
-.ag-subscriptions { --who: 27%; --plan: 13%; --week: 21.5%; --until: 13.5%; }
-@media (max-width: 1439px) { .ag-subscriptions { --who: 24%; --plan: 12%; --week: 19.5%; --until: 14.5%; } }
+/* Every short fact takes the width of its words, the address the rest. The expiry keeps its whole date and time on one line
+   (owner, 7 December 2026: the dates were cut under the action column); the name of a plan has the two lines of the row. */
+:root body .ag-subscriptions :deep(.table-wrapper tr > [data-column='user']):not(#ag):not(#ag) { width: auto; }
+:root body .ag-subscriptions :deep(.table-wrapper tr > [data-column='group']):not(#ag):not(#ag) { width: 160px; }
+:root body .ag-subscriptions :deep(.table-wrapper tr > [data-column='weekly_usage']):not(#ag) { width: 236px; padding-inline: var(--ag-space-03) !important; }
+:root body .ag-subscriptions :deep(.table-wrapper tr > [data-column='expires_at']):not(#ag) { width: 152px; }
+:root body .ag-subscriptions :deep(.table-wrapper tr > [data-column='status']):not(#ag) { width: 100px; white-space: nowrap; }
 :root body .ag-subscriptions:not(#ag) :deep(.table-wrapper tr > [data-column='actions']) { width: 128px; }
-:root body .ag-subscriptions :deep(.table-wrapper tr > [data-column='user']):not(#ag):not(#ag) { width: var(--who); }
-:root body .ag-subscriptions :deep(.table-wrapper tr > [data-column='weekly_usage']):not(#ag) { width: var(--week); padding-inline: 8px !important; }
-/* Its three lines are 48px; a pixel less air above and below keeps the row at 64px, like every row. */
-:root body .ag-subscriptions :deep(.table-wrapper td[data-column='weekly_usage']):not(#ag):not(#ag) { padding-block: 7px !important; }
-:root body .ag-subscriptions :deep(.table-wrapper tr > [data-column='group']):not(#ag):not(#ag) { width: var(--plan); }
-:root body .ag-subscriptions :deep(.table-wrapper tr > [data-column='expires_at']):not(#ag) { width: var(--until); }
-.ag-subscriptions :deep([data-column='group'] .ag-group-name) { -webkit-line-clamp: 1; word-break: break-all; }
+@media (max-width: 1439px) {
+  :root body .ag-subscriptions :deep(.table-wrapper tr > [data-column='group']):not(#ag):not(#ag) { width: 116px; }
+  :root body .ag-subscriptions :deep(.table-wrapper tr > [data-column='weekly_usage']):not(#ag) { width: 204px; }
+  :root body .ag-subscriptions :deep(.table-wrapper tr > [data-column='status']):not(#ag) { width: 92px; }
+}
+.ag-subscriptions :deep(td[data-column='group'] .ag-group-name) { -webkit-line-clamp: 2; }
 /* A line of its own, so that it stands on the row's centre and not on a baseline 2px above it. */
 .ag-subscriptions :deep(:is([data-column='group'], [data-field='group']) .ag-group-badge) { display: flex; align-items: center; min-height: 24px; }
 .ag-subscriptions :deep([data-column='group'] .ag-group-badge) { justify-content: center; }
@@ -1168,28 +1180,38 @@ onMounted(() => {
 .ag-subscriptions :deep(.data-card-roles > :is([data-mobile-role='select'], [data-mobile-role='corner'])) { min-height: 32px !important; }
 
 /* Two halves over the list of columns; the chosen one is ink. */
-.ag-user-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; border-bottom: 1px solid var(--ag-rule); background: var(--ag-rule); }
+.ag-user-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; border-bottom: 1px solid var(--ag-wall) !important; background: var(--ag-wall); }
 :root body .ag-floating-menu-body .ag-user-mode > button:not(#ag):not(#ag) { justify-content: center; background: var(--ag-paper) !important; text-align: center; }
-:root body .ag-floating-menu-body .ag-user-mode > button[aria-checked='true']:not(#ag):not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 700; }
+:root body .ag-floating-menu-body .ag-user-mode > button:is(:hover, :focus-visible):not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body .ag-floating-menu-body .ag-user-mode > button[aria-checked='true']:not(#ag):not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 600; }
 
-/* A chosen group is written like the figures beside it. */
 /* A date with its hour is long for half a narrow dialog. */
-#extend-subscription-form dd { font-size: var(--ag-type-title) !important; line-height: var(--ag-lead-title) !important; }
+#extend-subscription-form dd { font-size: var(--ag-type-subtitle) !important; line-height: var(--ag-lead-subtitle) !important; }
 
 .ag-picked-users { max-height: 200px; margin: 0; padding: 0; overflow-y: auto; border: 1px solid var(--ag-rule); border-top: 0; list-style: none; }
-.ag-picked-users > li { display: grid; grid-template-columns: minmax(0, 1fr) var(--ag-control); align-items: center; min-height: var(--ag-control); padding: 4px 0 4px 16px; }
-.ag-picked-users > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-.ag-picked-users > li > button { display: grid; place-items: center; width: var(--ag-control); height: 32px; }
+.ag-picked-users > li { display: grid; grid-template-columns: minmax(0, 1fr) var(--ag-control); align-items: center; min-height: var(--ag-control); padding: var(--ag-space-02) 0 var(--ag-space-02) var(--ag-space-05); }
+.ag-picked-users > li + li { border-top: 1px solid var(--ag-wall) !important; }
+.ag-picked-users > li > button { display: grid; place-items: center; width: var(--ag-control); height: var(--ag-control-sm); }
+.ag-picked-users > li > button:hover:enabled { background: var(--ag-hover); }
+:root body .ag-picked-users > li > button:focus-visible:not(#ag) { outline-offset: calc(var(--ag-focus) * -1); }
 
-.ag-guide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: var(--ag-band) repeat(3, 1fr); gap: 1px; margin: calc(var(--ag-margin) * -1); background: var(--ag-rule); }
+.ag-assign-errors { max-height: calc(5 * var(--ag-row-list) + 1px); margin: 0; padding: 0; overflow-y: auto; border-top: 1px solid var(--ag-wall) !important; list-style: none; }
+.ag-assign-errors > li { display: flex; align-items: center; min-height: var(--ag-row-list); padding: var(--ag-space-03) var(--ag-pad-room); overflow-wrap: anywhere; }
+.ag-assign-errors > li + li { border-top: 1px solid var(--ag-wall) !important; }
+:root body .ag-assign-errors .badge:not(#ag):not(#ag) { justify-content: flex-start; white-space: normal; }
+.ag-assign-note { margin: 0; padding: var(--ag-space-05) var(--ag-pad-room); border-top: 1px solid var(--ag-wall) !important; text-align: center; text-wrap: balance; }
+
+.ag-guide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: var(--ag-band) repeat(3, 1fr); gap: 1px; margin: calc(var(--ag-pad-room) * -1); background: var(--ag-wall); }
 .ag-guide > section { display: grid; grid-row: span 4; grid-template-rows: subgrid; }
-.ag-guide > section > * { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; margin: 0; padding: var(--ag-u); background: var(--ag-paper); text-align: center; text-wrap: balance; }
-:root body .ag-guide > section > h4:not(#ag) { padding-block: 0; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
-.ag-guide > section > p { min-height: calc(var(--ag-u) * 6); }
+.ag-guide > section > * { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; margin: 0; padding: var(--ag-space-05); background: var(--ag-paper); text-align: center; text-wrap: balance; }
+:root body .ag-guide > section > h4:not(#ag) { padding-block: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+.ag-guide > section > p { min-height: var(--ag-space-12); }
+/* Chinese breaks after a mark, not inside a word. */
+:root:lang(zh) .ag-guide > section > p { word-break: keep-all; overflow-wrap: anywhere; }
 @media (max-width: 767px) {
   .ag-guide { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .ag-guide > section { grid-row: auto; grid-template-rows: none; gap: 1px; }
   .ag-guide > section > h4 { min-height: var(--ag-band); }
-  .ag-guide > section > p { min-height: calc(var(--ag-u) * 4); }
+  .ag-guide > section > p { min-height: var(--ag-space-10); }
 }
 </style>

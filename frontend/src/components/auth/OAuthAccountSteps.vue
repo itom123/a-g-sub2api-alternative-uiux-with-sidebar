@@ -2,7 +2,7 @@
   <!-- The one page every external sign-in returns to. The views own the calls and the state; this owns what is seen, so
        the providers cannot drift apart. Each step is a room, the fields it needs, one line on the axis, and a floor of
        two answers: the way back at the left, the way on at the right. -->
-  <AuthLayout :title="named(TITLES[step] ?? 'auth.oauthFlow.title')">
+  <AuthLayout :title="named(TITLES[step] ?? 'auth.oauthFlow.title')" class="ag-auth-account">
     <div class="ag-auth-step" :data-step="step">
       <!-- The provider's name and picture, each taken or left. Alone they are the room; beside a form they are a band. -->
       <div
@@ -29,25 +29,27 @@
         <p :role="reason ? 'alert' : 'status'"><Sentences :text="reason || t('auth.oidc.callbackHint')" /></p>
       </div>
 
-      <div v-else-if="step === 'invitation'" class="ag-form ag-auth-body">
+      <div v-else-if="step === 'invitation'" class="ag-form ag-auth-body" :class="{ 'ag-auth-two': existing === 'sign-in' }">
         <!-- An account that exists already stands in the left half with its own button under it. -->
         <OAuthField
           v-if="existing === 'sign-in'"
           v-model="existingEmail"
           kind="email"
           :label="t('auth.alreadyHaveAccount')"
-          :hint="named('auth.oauthFlow.signInThenBindDescription')"
           data-testid="existing-account-email"
           :disabled="submitting"
         />
         <OAuthField
           v-model="invitationCode"
           kind="invitation"
+          :autofocus="existing !== 'sign-in'"
           :class="{ 'ag-auth-solo': existing !== 'sign-in' }"
           :disabled="submitting"
           @keyup.enter="emit('submitInvitation')"
         />
-        <p class="ag-auth-line"><Sentences :text="named('auth.oidc.invitationRequired')" /></p>
+        <p class="ag-auth-line">
+          <Sentences :text="[named('auth.oidc.invitationRequired'), ...(existing === 'sign-in' ? [named('auth.oauthFlow.signInThenBindDescription')] : [])].join('\n')" />
+        </p>
       </div>
 
       <div
@@ -84,6 +86,7 @@
         <OAuthField
           v-model="bindEmail"
           kind="email"
+          autofocus
           :data-testid="`${provider}-bind-login-email`"
           :disabled="submitting"
           @keyup.enter="emit('bind')"
@@ -102,6 +105,7 @@
         <!-- The same six cells as in the site's own sign-in. -->
         <OtpDigits
           class="ag-auth-solo"
+          autofocus
           :data-testid="`${provider}-bind-login-totp`"
           :disabled="submitting"
           @change="totpCode = $event"
@@ -113,11 +117,11 @@
       </div>
 
       <p v-if="step === 'choose' && pendingEmail" class="ag-auth-note">
-        {{ t('auth.oauthFlow.suggestedEmail', { email: pendingEmail }) }}
+        <BreakingText :text="t('auth.oauthFlow.suggestedEmail', { email: pendingEmail })" />
       </p>
 
       <!-- The account form brings its own floor. -->
-      <div v-if="step !== 'create'" class="ag-floor">
+      <div v-if="step !== 'create'" class="ag-floor" data-bleed>
         <button
           v-if="step === 'invitation' && existing"
           data-testid="existing-account-submit"
@@ -192,6 +196,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
+import BreakingText from '@/components/common/BreakingText.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Icon from '@/components/icons/Icon.vue'
 import OAuthField from './OAuthField.vue'
@@ -248,3 +253,11 @@ const reason = computed(() => props.error || props.accountError)
 /** Text that names the provider. */
 const named = (key: string, more: Record<string, string> = {}) => joinHan(t(key, { providerName: props.providerName, ...more }))
 </script>
+
+<style scoped>
+/* The longest step, the new account's three fields and their code, sets the size of all: the frame and its floor do not move.
+   What the provider knows of the visitor adds its band to every step. */
+.ag-auth-account { --ag-auth-height: 464px; }
+.ag-auth-account:has(.ag-auth-profile) { --ag-auth-height: 512px; }
+@media (max-width: 767px) { .ag-auth-account { --ag-auth-height: 460px; } .ag-auth-account:has(.ag-auth-profile) { --ag-auth-height: 508px; } }
+</style>

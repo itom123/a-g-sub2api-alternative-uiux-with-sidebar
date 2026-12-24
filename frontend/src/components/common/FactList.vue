@@ -39,24 +39,25 @@ function parts(value: Fact['value']): string[] {
 </script>
 
 <style scoped>
-.ag-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; column-gap: calc(var(--ag-u) * 1.5); min-width: 0; margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); }
+.ag-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; column-gap: var(--ag-gap-column); min-width: 0; margin: 0; padding: var(--ag-space-05) var(--ag-space-06); }
 .ag-facts[data-columns='1'] { grid-template-columns: minmax(0, 1fr); }
 .ag-facts[data-columns='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.ag-facts > div { display: grid; grid-template-columns: fit-content(66%) minmax(min-content, 1fr); align-items: center; column-gap: var(--ag-u); min-width: 0; min-height: var(--ag-control); padding-block: 8px; }
+.ag-facts > div { display: grid; grid-template-columns: fit-content(66%) minmax(min-content, 1fr); align-items: center; column-gap: var(--ag-space-05); min-width: 0; min-height: var(--ag-control); padding-block: var(--ag-space-03); }
 .ag-facts > div[data-wide] { grid-column: 1 / -1; }
 /* A soft line parts the rows; the first row has none above it. */
 :root body .ag-facts > div:not(:first-child):not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
 @media (min-width: 768px) {
   :root body .ag-facts:not([data-columns='1']) > div:first-child:not([data-wide]) + div:not([data-wide]):not(#ag), :root body .ag-facts[data-columns='3'] > div:nth-child(3):not(#ag) { border-top: 0 !important; }
 }
-:root body .ag-facts dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 24px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .ag-facts dd:not(#ag) { min-width: 0; margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+:root body .ag-facts dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+/* An address is read sign by sign: no ligatures. */
+:root body .ag-facts dd:not(#ag) { font-variant-ligatures: none; min-width: 0; margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
 :root body .ag-facts dd[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .ag-facts dd[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 /* An identifier is one word of any length: it alone may break anywhere. */
 :root body .ag-facts > div[data-wide] > dd:not(#ag) { overflow-wrap: anywhere; }
 @media (max-width: 767px) {
-  .ag-facts, .ag-facts[data-columns] { grid-template-columns: minmax(0, 1fr); padding: 8px var(--ag-u); }
+  .ag-facts, .ag-facts[data-columns] { grid-template-columns: minmax(0, 1fr); padding: var(--ag-space-03) var(--ag-space-05); }
   /* A long value has its own line. */
   .ag-facts > div[data-wide] { grid-template-columns: minmax(0, 1fr); }
   :root body .ag-facts > div[data-wide] > dd:not(#ag) { text-align: left; }

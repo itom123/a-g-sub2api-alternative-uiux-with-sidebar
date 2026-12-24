@@ -2,10 +2,8 @@
   <BaseDialog :show="show" :title="t('payment.admin.refundOrder')" width="normal" @close="emit('cancel')">
     <form id="refund-form" @submit.prevent="handleSubmit">
       <div class="ag-sections">
-        <PaymentLedger :lines="orderLines" />
-        <SetSection v-if="requestLines.length" :title="t('payment.admin.refundRequestInfo')" bare>
-          <PaymentLedger :lines="requestLines" />
-        </SetSection>
+        <PaymentLedger :columns="2" :lines="orderLines" />
+        <PaymentLedger v-if="requestLines.length" :lines="requestLines" />
 
         <div class="ag-form">
           <div class="ag-wide">
@@ -28,7 +26,7 @@
           </div>
           <div class="ag-wide">
             <label :for="`${fieldId}-reason`" class="input-label">{{ t('payment.admin.refundReason') }}</label>
-            <textarea :id="`${fieldId}-reason`" v-model="form.reason" rows="3" class="input" :placeholder="t('payment.admin.refundReasonPlaceholder')" required></textarea>
+            <textarea :id="`${fieldId}-reason`" v-model="form.reason" rows="2" class="input" :placeholder="t('payment.admin.refundReasonPlaceholder')" required></textarea>
           </div>
         </div>
 
@@ -45,9 +43,9 @@
             { key: 'amount', label: t('payment.admin.orderAmount'), value: credit(order?.amount) },
           ]"
         />
-        <p v-if="form.deduct_balance && balanceInsufficient" class="refund-warning" role="status">{{ t('payment.admin.insufficientBalance') }}</p>
-        <p v-if="warning" class="refund-warning" role="alert">{{ warning }}</p>
-        <div v-if="requireForce" class="refund-source">
+        <PaymentAlert v-if="form.deduct_balance && balanceInsufficient" tone="warn" role="status">{{ t('payment.admin.insufficientBalance') }}</PaymentAlert>
+        <PaymentAlert v-if="warning" tone="warn">{{ warning }}</PaymentAlert>
+        <div v-if="requireForce" ref="forceRoom" class="refund-source">
           <SettingRow :label="t('payment.admin.forceRefund')" control-id="force-refund">
             <Toggle id="force-refund" v-model="form.force" compact :aria-label="t('payment.admin.forceRefund')" />
           </SettingRow>
@@ -66,12 +64,12 @@
 
 <script setup lang="ts">
 import { currencyRate, formatCny, fromCny, groupReading, toCny } from '@/utils/currency'
-import { useId, reactive, computed, watch } from 'vue'
+import { useId, reactive, computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import SetSection from '@/components/common/SetSection.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import Toggle from '@/components/common/Toggle.vue'
+import PaymentAlert from '@/components/payment/PaymentAlert.vue'
 import PaymentFacts from '@/components/payment/PaymentFacts.vue'
 import PaymentLedger, { type LedgerLine } from '@/components/payment/PaymentLedger.vue'
 import type { PaymentOrder } from '@/types/payment'
@@ -158,6 +156,14 @@ watch(() => props.show, (val) => {
   }
 })
 
+// The server asks once more and the button waits for the answer: the question stands below the form, so it comes into view.
+const forceRoom = ref<HTMLElement | null>(null)
+watch(() => props.requireForce, async (required) => {
+  if (!required) return
+  await nextTick()
+  forceRoom.value?.scrollIntoView?.({ block: 'nearest' })
+})
+
 const orderLines = computed<LedgerLine[]>(() => {
   const order = props.order
   if (!order) return []
@@ -181,12 +187,9 @@ function handleSubmit() {
 </script>
 
 <style scoped>
+/* The sign starts where every value starts, the sum 8px after it, as in every field for money (MoneyField.vue). */
 .refund-sum { position: relative; }
-.refund-sum > span { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); }
-:root body .refund-sum > .input:not(#ag) { padding-inline-start: 32px; }
-.refund-source { padding: calc(var(--ag-u) * 1.5); }
-@media (max-width: 767px) { .refund-source { padding: var(--ag-u); } }
-/* The money is about to move: the word and its mark, on the axis. */
-:root body .refund-warning:not(#ag) { margin: 0; padding: 14px calc(var(--ag-u) * 1.5); font-weight: 600; line-height: 20px; text-align: center; color: var(--ag-warn-ink) !important; }
-.refund-warning::before { content: '▲ '; }
+.refund-sum > span { position: absolute; top: 0; left: calc(var(--ag-line) + var(--ag-pad-x)); display: flex; align-items: center; height: var(--ag-control); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); pointer-events: none; }
+:root body .refund-sum > .input:not(#ag):not(#ag) { padding-inline-start: var(--ag-space-07); }
+.refund-source { padding: var(--ag-pad-room); }
 </style>

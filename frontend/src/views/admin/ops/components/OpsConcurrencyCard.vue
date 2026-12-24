@@ -374,6 +374,6 @@ watch(
 .ops-list { display: flex; flex: 1; flex-direction: column; max-height: 368px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 /* Under a finger the page goes on where the list ends. */
 @media (max-width: 767px) { .ops-list { max-height: 560px; overscroll-behavior: auto; } }
-:root body .ag-title-card .ops-choice:not(#ag):not(#ag) { flex: 1; min-width: 0; padding: 4px; }
-:root body .ops-error:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); border-bottom: 1px solid var(--ag-rule) !important; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; color: var(--ag-crit-ink) !important; }
+:root body .ag-title-card .ops-choice:not(#ag):not(#ag) { flex: 1; min-width: 0; padding: var(--ag-space-02); }
+:root body .ops-error:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-05); border-bottom: 1px solid var(--ag-wall) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: var(--ag-crit-ink) !important; }
 </style>

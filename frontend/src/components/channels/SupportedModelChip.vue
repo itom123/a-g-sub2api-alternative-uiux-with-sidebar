@@ -215,14 +215,16 @@ onBeforeUnmount(() => {
 <style scoped>
 .model-chip { display: inline-block; max-width: 100%; }
 /* A name is one word. The soft underline says that something hangs from it. */
-:root body .model-chip-name:not(#ag) { display: inline-block; max-width: 100%; padding: 6px 0; cursor: help; font-size: var(--ag-type-caption); font-weight: 600; line-height: 20px; text-align: center; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); text-underline-offset: 4px; }
+:root body .model-chip-name:not(#ag) { display: inline-block; max-width: 100%; padding: var(--ag-space-03) 0; cursor: help; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-align: center; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); text-underline-offset: 4px; }
 :root body .model-chip-name:is(:hover, :focus-visible):not(#ag) { text-decoration-color: currentColor; }
+/* A finger needs 40px. */
+@media (max-width: 767px) { :root body .model-chip-name:not(#ag) { padding-block: var(--ag-space-04); } }
 .model-chip-name > small { font-weight: 400; }
-:root body .model-chip-panel:not(#ag) { position: fixed; z-index: 99999; display: grid; gap: 8px; width: min(320px, calc(100vw - 32px)); padding: 12px 16px; pointer-events: none; }
+:root body .model-chip-panel:not(#ag) { position: fixed; z-index: 99999; display: grid; gap: var(--ag-space-03); width: min(calc(var(--ag-size-2xl) * 4), calc(100vw - var(--ag-space-07))); padding: var(--ag-space-04) var(--ag-space-05); pointer-events: none; }
 :root body .model-chip-panel > :is(p, dl):not(#ag) { margin: 0; }
 .model-chip-panel > p { text-align: center; }
-.model-chip-head, .model-chip-tier { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-:root body .model-chip-head:not(#ag) { padding-bottom: 7px; border-bottom: 1px solid color-mix(in srgb, currentColor 32%, transparent) !important; }
-.model-chip-panel > dl + .model-chip-head { margin-top: 4px; }
+.model-chip-head, .model-chip-tier { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-space-05); }
+:root body .model-chip-head:not(#ag) { padding-bottom: var(--ag-space-03); border-bottom: 1px solid color-mix(in srgb, currentColor 32%, transparent) !important; }
+.model-chip-panel > dl + .model-chip-head { margin-top: var(--ag-space-02); }
 .model-chip-tier > dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 </style>

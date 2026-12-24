@@ -45,13 +45,21 @@
           :columns="columns"
           :data="announcements"
           :loading="loading"
+          :error="loadFailed && !announcements.length ? t('admin.announcements.failedToLoad') : undefined"
+          @retry="loadAnnouncements"
+          row-key="id"
+          selectable
+          :selected-keys="bulk.ids"
+          :selection-label="(item: Announcement) => t('common.selectRow', { name: item.title })"
+          @update:selected-keys="bulk.setIds"
           :server-side-sort="true"
           default-sort-key="created_at"
           default-sort-order="desc"
           @sort="handleSort"
         >
+          <!-- A record is two lines tall (its two moments), so a title has two. -->
           <template #cell-title="{ value, row, mobile }">
-            <span class="block" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="`#${row.id} · ${value}`">{{ value }}</span>
+            <span :class="mobile ? 'block [overflow-wrap:anywhere]' : 'line-clamp-2'" :title="`#${row.id} · ${value}`">{{ value }}</span>
           </template>
 
           <template #cell-status="{ value }">
@@ -86,9 +94,10 @@
           </template>
 
           <template #empty>
-            <EmptyState :title="t(loadFailed ? 'admin.announcements.failedToLoad' : searchQuery.trim() || filters.status ? 'admin.announcements.noMatches' : 'admin.announcements.none')" />
+            <EmptyState :title="t(searchQuery.trim() || filters.status ? 'admin.announcements.noMatches' : 'admin.announcements.none')" />
           </template>
         </DataTable>
+        <AnnouncementBulk :list="bulk" :groups="subscriptionGroups" />
       </template>
 
       <template #pagination>
@@ -144,7 +153,7 @@
             </div>
           </div>
 
-          <AnnouncementTargetingEditor v-model="form.targeting" :groups="subscriptionGroups" />
+          <AnnouncementTargetingEditor v-model="form.targeting" :groups="subscriptionGroups" :tried="saveTried" />
         </div>
       </form>
 
@@ -189,7 +198,7 @@
 </template>
 
 <script setup lang="ts">
-import { useId, computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { useId, computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -212,6 +221,9 @@ import SearchInput from '@/components/common/SearchInput.vue'
 import RecordTime from '@/components/admin/RecordTime.vue'
 import Icon from '@/components/icons/Icon.vue'
 
+import AnnouncementBulk from '@/components/bulk/AnnouncementBulk.vue'
+import { targetingForUsers, targetingProblem } from '@/components/admin/announcements/targeting'
+import { useBulkList } from '@/composables/useBulkList'
 import AnnouncementTargetingEditor from '@/components/admin/announcements/AnnouncementTargetingEditor.vue'
 import AnnouncementReadStatusDialog from '@/components/admin/announcements/AnnouncementReadStatusDialog.vue'
 import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
@@ -286,10 +298,24 @@ const statusLabel = (status: string) => {
 const targetingSummary = (targeting: AnnouncementTargeting) => {
   const anyOf = targeting?.any_of ?? []
   if (!anyOf || anyOf.length === 0) return t('admin.announcements.targetingSummaryAll')
+  const only = anyOf.length === 1 && anyOf[0].all_of?.length === 1 ? anyOf[0].all_of[0] : undefined
+  if (only?.type === 'user' && only.operator === 'in') return t('bulk.audience.chosenUsers', { count: only.user_ids?.length ?? 0 }, only.user_ids?.length ?? 0)
   return t('admin.announcements.targetingSummaryCustom', { groups: anyOf.length })
 }
 
 // ===== CRUD / list =====
+const listFilters = () => ({ status: filters.status || undefined, search: searchQuery.value || undefined })
+const bulk = useBulkList<Announcement>({
+  rows: announcements,
+  getId: (item) => item.id,
+  getName: (item) => item.title,
+  reload: () => loadAnnouncements(),
+  scope: listFilters,
+  fetchPage: (page, size) => adminAPI.announcements.list(page, size, { ...listFilters(), sort_by: 'created_at', sort_order: 'desc' }),
+  total: () => pagination.total,
+  pagination
+})
+
 let currentController: AbortController | null = null
 
 async function loadAnnouncements() {
@@ -301,8 +327,7 @@ async function loadAnnouncements() {
   try {
     loading.value = true
     const res = await adminAPI.announcements.list(pagination.page, pagination.page_size, {
-      status: filters.status || undefined,
-      search: searchQuery.value || undefined,
+      ...listFilters(),
       sort_by: sortState.sort_by,
       sort_order: sortState.sort_order
     }, { signal })
@@ -372,6 +397,9 @@ const showEditDialog = ref(false)
 const saving = ref(false)
 const editingAnnouncement = ref<Announcement | null>(null)
 
+/** Only then are missing conditions a mistake. */
+const saveTried = ref(false)
+watch(showEditDialog, () => { saveTried.value = false })
 const isEditing = computed(() => !!editingAnnouncement.value)
 
 const form = reactive({
@@ -423,6 +451,16 @@ function openCreateDialog() {
   editingAnnouncement.value = null
   resetForm()
   showEditDialog.value = true
+}
+
+/** Coming from the chosen rows of the user list: a new announcement for just those accounts. */
+function announceToChosenUsers() {
+  const ids = (window.history.state as { announceTo?: unknown } | null)?.announceTo
+  if (!Array.isArray(ids) || !ids.length) return
+  // Once: a reload or the way back must not open the form again.
+  window.history.replaceState({ ...window.history.state, announceTo: undefined }, '')
+  openCreateDialog()
+  form.targeting = targetingForUsers(ids.map(Number).filter((id) => Number.isInteger(id) && id > 0))
 }
 
 function openEditDialog(row: Announcement) {
@@ -482,18 +520,12 @@ function buildUpdatePayload(original: Announcement) {
 }
 
 async function handleSave() {
-  // Frontend validation for targeting (to avoid ANNOUNCEMENT_INVALID_TARGET)
-  const anyOf = form.targeting?.any_of ?? []
-  if (anyOf.length > 50) {
-    appStore.showError(t('admin.announcements.failedToCreate'))
+  // Say what is missing here: the server only answers that the rules are invalid.
+  saveTried.value = true
+  const problem = targetingProblem(form.targeting)
+  if (problem) {
+    appStore.showError(t(`bulk.audience.problems.${problem}`))
     return
-  }
-  for (const g of anyOf) {
-    const allOf = g?.all_of ?? []
-    if (allOf.length > 50) {
-      appStore.showError(t('admin.announcements.failedToCreate'))
-      return
-    }
   }
 
   saving.value = true
@@ -501,7 +533,7 @@ async function handleSave() {
     if (!editingAnnouncement.value) {
       const payload = buildCreatePayload()
       await adminAPI.announcements.create(payload)
-      appStore.showSuccess(t('common.success'))
+      appStore.showSuccess(t('admin.announcements.created'))
       showEditDialog.value = false
       await loadAnnouncements()
       return
@@ -510,7 +542,7 @@ async function handleSave() {
     const original = editingAnnouncement.value
     const payload = buildUpdatePayload(original)
     await adminAPI.announcements.update(original.id, payload)
-    appStore.showSuccess(t('common.success'))
+    appStore.showSuccess(t('admin.announcements.updated'))
     showEditDialog.value = false
     editingAnnouncement.value = null
     await loadAnnouncements()
@@ -536,7 +568,8 @@ async function confirmDelete() {
 
   try {
     await adminAPI.announcements.delete(deletingAnnouncement.value.id)
-    appStore.showSuccess(t('common.success'))
+    bulk.remove([deletingAnnouncement.value.id])
+    appStore.showSuccess(t('admin.announcements.deleted'))
     showDeleteDialog.value = false
     deletingAnnouncement.value = null
     await loadAnnouncements()
@@ -561,6 +594,7 @@ function openReadStatus(row: Announcement) {
 }
 
 onMounted(async () => {
+  announceToChosenUsers()
   await loadSubscriptionGroups()
   await loadAnnouncements()
 })
@@ -572,11 +606,18 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* A title is a sentence. A period is two moments with their hours and takes the width of their digits, a condition that of its
-   words; the short facts divide the rest evenly. */
-:root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > [data-column='title']:first-child:not([data-column='select'])) { width: 30%; }
-@media (max-width: 1439px) { :root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > [data-column='title']:first-child:not([data-column='select'])) { width: 26%; } }
-:root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > [data-column='timeRange']) { width: 144px; white-space: nowrap; }
-:root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > [data-column='targeting']) { width: 13%; }
-:root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > [data-column='actions']) { width: 128px; }
+/* A title is a sentence and takes the rest; every short fact takes the width of its words, a period that of a moment with its
+   hour. */
+:root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > [data-column='title']) { width: auto; }
+:root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > :is([data-column='notify_mode'], [data-column='created_at'], [data-column='status'])) { width: 104px; }
+:root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > [data-column='targeting']) { width: 128px; }
+:root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > [data-column='timeRange']) { width: 152px; }
+:root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > :is([data-column='timeRange'], [data-column='created_at'], [data-column='status'])) { white-space: nowrap; }
+@media (max-width: 1439px) {
+  :root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > :is([data-column='created_at'], [data-column='status'])) { width: 92px; }
+  :root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > [data-column='targeting']) { width: 112px; }
+  :root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > [data-column='timeRange']) { width: 144px; }
+  :root body .ag-announcement-list:not(#ag) :deep(.table-wrapper tr > [data-column='actions']) { width: 128px; }
+  :root body .ag-announcement-list:not(#ag) :deep(.table-wrapper.table-wrapper tr > :is([data-column='notify_mode'], [data-column='targeting'], [data-column='timeRange'], [data-column='created_at'], [data-column='status'])) { padding-inline: var(--ag-space-02) !important; }
+}
 </style>

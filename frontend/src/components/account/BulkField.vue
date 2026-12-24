@@ -31,12 +31,12 @@ const on = defineModel<boolean>({ required: true })
 
 <style scoped>
 .bulk-field { min-width: 0; }
-.bulk-name { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
+.bulk-name { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-05); min-width: 0; }
 /* The whole line answers for the tick, as a label over a field does everywhere. */
 :root body .bulk-name:not(#ag), :root body .bulk-name > .input-label:not(#ag) { flex: 1 1 auto; }
-.bulk-count { margin-bottom: 8px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-body); }
-.bulk-field[data-row] { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-u); min-height: var(--ag-control); }
-:root body .bulk-field[data-row] .input-label:not(#ag) { margin: 0; }
+.bulk-count { margin-bottom: var(--ag-space-03); font-size: var(--ag-type-caption); line-height: var(--ag-lead-body); }
+.bulk-field[data-row] { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-05); min-height: var(--ag-control); }
+:root body .bulk-field[data-row] .input-label:not(#ag):not(#ag) { margin: 0; }
 /* At rest every control is equally pale; an input that is also disabled does not fade twice. */
 .bulk-value[inert] { opacity: 0.4; }
 :root body .bulk-value[inert] :deep(:is(.input, .select-trigger, .ag-switch, input):disabled:not(#ag):not(#ag)) { opacity: 1 !important; border-color: var(--ag-rule) !important; color: var(--ag-ink) !important; }

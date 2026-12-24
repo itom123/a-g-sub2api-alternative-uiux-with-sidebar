@@ -24,6 +24,7 @@
       autocomplete="off"
       :aria-label="t('profile.totp.loginDigit', { position: index + 1 })"
       class="otp-cell"
+      :autofocus="autofocus && !index"
       :disabled="disabled"
       @input="onDigit($event, index)"
       @focus="($event.target as HTMLInputElement).select()"
@@ -37,7 +38,7 @@
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const props = defineProps<{ disabled: boolean }>()
+const props = defineProps<{ disabled: boolean; autofocus?: boolean }>()
 // Setup retains all six positions if the user returns to the QR code.
 const values = defineModel<string[]>({ default: () => ['', '', '', '', '', ''] })
 const emit = defineEmits<{ change: [code: string] }>()
@@ -83,8 +84,8 @@ defineExpose({ focus, reset: () => fill('') })
 </script>
 
 <style scoped>
-/* Six equal cells that share their walls: each lies one line over the cell before it. */
-.otp-digits { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: 100%; max-width: 319px; margin-inline: auto; padding-inline-start: 1px; }
-:root body .otp-cell:not(#ag) { min-width: 0; width: calc(100% + 1px); height: 56px; margin-inline-start: -1px; padding: 0 !important; border: 1px solid var(--ag-rule); background: var(--ag-paper); font-size: var(--ag-type-heading); font-weight: 700; line-height: 32px; text-align: center; }
-:root body .otp-cell:focus:not(#ag) { outline: 2px solid var(--ag-ink) !important; outline-offset: -6px; }
+/* Six equal cells that share their walls: each lies one line over the cell before it. Together they are as wide as a field. */
+.otp-digits { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: 100%; max-width: 320px; margin-inline: auto; padding-inline-start: 1px; }
+:root body .otp-cell:not(#ag) { min-width: 0; width: calc(100% + 1px); height: var(--ag-size-xl); margin-inline-start: -1px; padding: 0 !important; border: 1px solid var(--ag-rule); background: var(--ag-paper); font-size: var(--ag-type-heading); font-weight: 600; line-height: var(--ag-lead-heading); text-align: center; }
+:root body .otp-cell:focus:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -2); }
 </style>

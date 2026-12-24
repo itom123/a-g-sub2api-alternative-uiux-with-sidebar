@@ -4,8 +4,8 @@
       <PageLoading v-if="loading" />
 
       <template v-else-if="settings">
-        <!-- How the bot is comes first: its state answers the switch across the title, what stopped it stands under both, then
-             its four readings. The form is one, so its two halves stand together over one floor. -->
+        <!-- The bot's settings are one form with one save, so one frame: its state answers the switch across the title, what
+             stopped it stands under both, then the four readings, the connection and the notifications, over one floor. -->
         <SetSection bare :level="2" :title="t('admin.telegramBot.setup.title')">
           <template #left><span v-if="botState" class="badge" :class="botState.tone" data-testid="telegram-bot-state">{{ botState.label }}</span></template>
           <template #right><Toggle v-model="form.enabled" compact :aria-label="t('admin.telegramBot.setup.enabled')" /></template>
@@ -15,7 +15,8 @@
               <div>
                 <dt>{{ t('admin.telegramBot.setup.bot') }}</dt>
                 <dd>
-                  <a v-if="settings.bot_username" class="ag-cell-link" :href="`https://t.me/${settings.bot_username}`" target="_blank" rel="noopener noreferrer">@{{ settings.bot_username }}</a>
+                  <!-- A long name turns after an underscore, never inside a word. -->
+                  <a v-if="settings.bot_username" class="ag-cell-link" :href="`https://t.me/${settings.bot_username}`" target="_blank" rel="noopener noreferrer"><template v-for="(part, index) in breakAfter(`@${settings.bot_username}`)" :key="index">{{ part }}<wbr /></template></a>
                   <template v-else>—</template>
                 </dd>
               </div>
@@ -37,37 +38,36 @@
                 <p :id="`${fieldId}-bot-token-hint`" class="input-hint">{{ t('admin.telegramBot.setup.description') }}</p>
               </div>
               <div>
-                <label :for="`${fieldId}-proxy-url`" class="input-label">{{ t('admin.telegramBot.setup.proxy') }}</label>
+                <label :for="`${fieldId}-proxy-url`" class="input-label">{{ t('admin.telegramBot.setup.proxy') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
                 <input :id="`${fieldId}-proxy-url`" v-model="form.proxy_url" class="input" :aria-describedby="`${fieldId}-proxy-url-hint`" placeholder="socks5://127.0.0.1:1080" />
                 <p :id="`${fieldId}-proxy-url-hint`" class="input-hint">{{ t('admin.telegramBot.setup.proxyHint') }}</p>
               </div>
               <div>
-                <label :for="`${fieldId}-news-channel-url`" class="input-label">{{ t('admin.telegramBot.setup.newsChannel') }}</label>
+                <label :for="`${fieldId}-news-channel-url`" class="input-label">{{ t('admin.telegramBot.setup.newsChannel') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
                 <input :id="`${fieldId}-news-channel-url`" v-model="form.news_channel_url" class="input" :aria-describedby="`${fieldId}-news-channel-url-hint`" placeholder="https://t.me/yournews" />
                 <p :id="`${fieldId}-news-channel-url-hint`" class="input-hint">{{ t('admin.telegramBot.setup.newsChannelHint') }}</p>
               </div>
               <div>
-                <label :for="`${fieldId}-group-invite-url`" class="input-label">{{ t('admin.telegramBot.setup.group') }}</label>
+                <label :for="`${fieldId}-group-invite-url`" class="input-label">{{ t('admin.telegramBot.setup.group') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
                 <input :id="`${fieldId}-group-invite-url`" v-model="form.group_invite_url" class="input" :aria-describedby="`${fieldId}-group-invite-url-hint`" placeholder="https://t.me/+AbCdEf123" />
                 <p :id="`${fieldId}-group-invite-url-hint`" class="input-hint">{{ t('admin.telegramBot.setup.groupHint') }}</p>
               </div>
             </div>
+            <SetSection :title="t('admin.telegramBot.notifications.title')">
+              <SettingRow :label="t('admin.telegramBot.notifications.balanceLow')" :hint="t('admin.telegramBot.notifications.balanceLowHint')">
+                <Toggle v-model="form.notify_balance_low" compact :aria-label="t('admin.telegramBot.notifications.balanceLow')" />
+              </SettingRow>
+              <SettingRow :label="t('admin.telegramBot.notifications.adminAlerts')" :hint="t('admin.telegramBot.notifications.adminAlertsHint')">
+                <Toggle v-model="form.notify_admin_alerts" compact :aria-label="t('admin.telegramBot.notifications.adminAlerts')" />
+              </SettingRow>
+              <SettingRow :label="t('admin.telegramBot.notifications.dailyReport')">
+                <Toggle v-model="form.daily_report_enabled" compact :aria-label="t('admin.telegramBot.notifications.dailyReport')" />
+              </SettingRow>
+              <SettingRow :label="t('admin.telegramBot.notifications.reportTime')" :hint="t('admin.telegramBot.notifications.reportTimeHint', { timezone: settings.timezone })" :control-id="`${fieldId}-report-time`">
+                <input :id="`${fieldId}-report-time`" v-model="form.daily_report_time" type="time" class="input telegram-time" :disabled="!form.daily_report_enabled" />
+              </SettingRow>
+            </SetSection>
           </div>
-        </SetSection>
-
-        <SetSection :level="2" :title="t('admin.telegramBot.notifications.title')">
-          <SettingRow :label="t('admin.telegramBot.notifications.balanceLow')" :hint="t('admin.telegramBot.notifications.balanceLowHint')">
-            <Toggle v-model="form.notify_balance_low" compact :aria-label="t('admin.telegramBot.notifications.balanceLow')" />
-          </SettingRow>
-          <SettingRow :label="t('admin.telegramBot.notifications.adminAlerts')" :hint="`${t('admin.telegramBot.notifications.adminAlertsHint')} ${t('admin.telegramBot.setup.adminHint')}`">
-            <Toggle v-model="form.notify_admin_alerts" compact :aria-label="t('admin.telegramBot.notifications.adminAlerts')" />
-          </SettingRow>
-          <SettingRow :label="t('admin.telegramBot.notifications.dailyReport')">
-            <Toggle v-model="form.daily_report_enabled" compact :aria-label="t('admin.telegramBot.notifications.dailyReport')" />
-          </SettingRow>
-          <SettingRow :label="t('admin.telegramBot.notifications.reportTime')" :hint="t('admin.telegramBot.notifications.reportTimeHint', { timezone: settings.timezone })" :control-id="`${fieldId}-report-time`">
-            <input :id="`${fieldId}-report-time`" v-model="form.daily_report_time" type="time" class="input telegram-time" :disabled="!form.daily_report_enabled" />
-          </SettingRow>
           <template #foot>
             <button type="button" class="btn btn-secondary" :disabled="testing || !botActive" @click="sendTest">
               {{ testing ? t('common.loading') : t('admin.telegramBot.test') }}
@@ -79,9 +79,9 @@
         </SetSection>
 
         <!-- The text's length stands in the title's outer room, where the eye returns after writing. -->
-        <SetSection :level="2" :title="t('admin.telegramBot.notice.title')">
+        <SetSection class="telegram-notice" :level="2" :title="t('admin.telegramBot.notice.title')">
           <template #right>
-            <span v-if="botActive" class="ag-title-word" :class="{ 'telegram-over': noticeTooLong }" :role="noticeTooLong ? 'alert' : undefined" data-testid="telegram-notice-length">{{ noticeTooLong ? '▲ ' : '' }}{{ noticeLength }} / {{ settings.broadcast_max_length }}</span>
+            <span v-if="botActive" class="ag-title-word ag-title-mark" :class="{ 'telegram-over': noticeTooLong }" :role="noticeTooLong ? 'alert' : undefined" data-testid="telegram-notice-length">{{ noticeTooLong ? '▲ ' : '' }}{{ noticeLength }} / {{ settings.broadcast_max_length }}</span>
           </template>
           <textarea
             :aria-label="t('admin.telegramBot.notice.title')"
@@ -97,10 +97,7 @@
         </SetSection>
       </template>
 
-      <template v-else>
-        <p class="ag-room-state" role="alert">{{ loadError }}</p>
-        <div class="ag-floor"><button type="button" class="btn btn-secondary" @click="load">{{ t('admin.telegramBot.retry') }}</button></div>
-      </template>
+      <EmptyState v-else role="alert" :title="t('admin.telegramBot.loadFailed')" :description="loadError" retry @retry="load" />
     </div>
 
     <ConfirmDialog
@@ -115,6 +112,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import PageLoading from '@/components/common/PageLoading.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
@@ -126,6 +124,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { telegramAdminAPI, type TelegramBotSettings, type TelegramBotSettingsInput } from '@/api/admin/telegram'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime, formatRelativeTime } from '@/utils/format'
+import { breakAfter } from '@/utils/breakText'
 
 const fieldId = useId()
 
@@ -251,7 +250,13 @@ onMounted(load)
 <style scoped>
 /* The error of the bot's last check is the page's one alarm: red words under the bot it stopped. */
 :root body .telegram-error:not(#ag), :root body .telegram-over:not(#ag) { color: var(--ag-crit-ink) !important; }
-:root body .telegram-error:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
-@media (max-width: 1023px) { :root body .telegram-readings[data-words] dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); } }
-:root body .telegram-time:not(#ag) { width: 128px; text-align: center; }
+:root body .telegram-error:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-06); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+@media (max-width: 1023px) { :root body .telegram-readings[data-words] dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
+:root body .telegram-time:not(#ag) { width: 128px; }
+/* On a phone the length keeps the title's line and ends over the field's edge, with room for "▲ 1000 / 800". */
+@media (max-width: 767px) {
+  :root body .telegram-notice > :deep(.ag-title-card):not(#ag):not(#ag) { grid-template-columns: calc(var(--ag-space-12) + var(--ag-pad-room)) minmax(0, 1fr) calc(var(--ag-space-12) + var(--ag-pad-room)); }
+  :root body .telegram-notice > :deep(.ag-title-card > h2):not(#ag):not(#ag) { padding-inline: 0; }
+  :root body .telegram-notice .ag-title-mark:not(#ag) { margin-inline: auto var(--ag-pad-room); white-space: nowrap; }
+}
 </style>

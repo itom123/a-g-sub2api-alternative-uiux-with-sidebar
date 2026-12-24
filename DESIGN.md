@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: AG-ink-and-zones
-status: "Composition of 23 December 2026 on branch design/ag-less-is-more-20261223. Colours, type and voice of 4 to 6 December stay. Reasons and checks: docs/fork/AG-COMPOSITION.md; earlier decisions: docs/fork/AG-IDENTITY-NAVIGATION.md"
+status: "System of 24 December 2026: the logic of IBM Carbon and Atlassian Design System (space, sizes, type, states, motion) in the face of AG_>. The axis and the equal rooms of 23 December and the colours, family and voice of 4 to 6 December stay. Why and how: docs/fork/AG-SYSTEM.md; the identity in pictures: docs/fork/AG-VISUAL-IDENTITY.md; earlier decisions: docs/fork/AG-COMPOSITION.md, docs/fork/AG-IDENTITY-NAVIGATION.md"
 description: "AG_> is an ink-and-paper interface: black ink on white paper (white on black in dark mode), one monospace family (JetBrains Mono, with Noto Sans SC for Chinese), square corners, 1px rules and inverted panels, with its accents from the 1960s Showa palette (paletadecolores.org, 60年代：サイケデリック). Colour follows one rule — ink acts, zone inks guide, signals alert. The palette's four accents (purple, orange, teal, coral) say where you are; signals in the same orange, coral and teal say what needs attention; everything else stays ink."
 
 colors:
@@ -65,53 +65,50 @@ colors-dark:
 typography:
   family: "'JetBrains Mono', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
   family-note: "One family, monospace (owner, 6 December 2026: 'hacker vibe … hacker industry standard font'). Latin and numbers: JetBrains Mono, self-hosted (public/fonts, OFL-1.1, variable 100–800, Latin and Latin Extended). Chinese: Noto Sans SC, self-hosted in unicode-range slices (@fontsource-variable/noto-sans-sc, OFL-1.1); its full-width characters sit on the mono grid."
-  # Seven sizes. Every line height is a multiple of 4px, so lines, controls and rooms share one module.
-  hero:         { fontSize: 39px, fontWeight: 700, lineHeight: 48px }
-  figure:       { fontSize: 31px, fontWeight: 700, lineHeight: 40px, numeric: tabular }
-  heading:      { fontSize: 24px, fontWeight: 700, lineHeight: 32px }
-  title:        { fontSize: 19px, fontWeight: 650, lineHeight: 24px }
-  body:         { fontSize: 15px, fontWeight: 400, lineHeight: 24px }
-  caption:      { fontSize: 12px, fontWeight: 400, lineHeight: 20px }
-  zone-label:   { fontSize: 12px, fontWeight: 600, lineHeight: 16px }   # sidebar, unchanged
+  # Carbon's productive set, two weights. Tokens: frontend/src/styles/ag-tokens.css (--ag-type-*, --ag-lead-*).
+  display:      { fontSize: 54px, fontWeight: 600, lineHeight: 64px, numeric: tabular }   # the one main figure
+  hero:         { fontSize: 42px, fontWeight: 600, lineHeight: 50px }   # a public headline, the main figure on a phone
+  figure:       { fontSize: 32px, fontWeight: 600, lineHeight: 40px, numeric: tabular }
+  heading:      { fontSize: 28px, fontWeight: 600, lineHeight: 36px, numeric: tabular }   # figures in quarters
+  title:        { fontSize: 20px, fontWeight: 600, lineHeight: 28px }   # pages, parts, dialogs
+  subtitle:     { fontSize: 16px, fontWeight: 600, lineHeight: 24px }   # rooms, sections; at 400 reading text on phones
+  body:         { fontSize: 14px, fontWeight: 400, lineHeight: 20px }
+  caption:      { fontSize: 12px, fontWeight: 400, lineHeight: 16px }
 
 rounded:
   none: 0px
 
 spacing:
-  module: 16px                   # with a 4px sub-module; every height, gap and padding is a multiple of 4px
-  ladder: [4px, 8px, 12px, 16px, 20px, 24px, 32px, 40px, 48px, 64px]
+  scale: [2px, 4px, 8px, 12px, 16px, 24px, 32px, 40px, 48px, 64px, 80px, 96px, 160px]   # Carbon $spacing-01 to -13
+  wall: 1px                      # rooms of one picture (Carbon's condensed gutter)
+  help: 4px                      # a field and its message
+  icon: 8px                      # a mark and its word; a label and its field; controls of one set
+  group: 16px                    # a title and what it names; a toolbar and its list; two sets in a row
+  field: 24px                    # one field and the next
+  column: 32px                   # two columns of fields
+  room: 24px                     # inside a room; 16px on phones
+  section: 32px                  # one section and the next; 24px on phones
+  part: 48px                     # a new part with its own title; 40px on phones
 
 layout:
   sidebar-width: 256px
   header-height: 64px
-  control-height: 40px
-  control-height-sm: 32px
-  control-height-lg: 48px
-  control-height-header: 40px
-  band: 48px                     # title cards, tabs, tool rooms, floors, table heads
-  row: 64px                      # table rows of one or two lines
-  page-margin: 32px              # on all four sides; 16px below 1024px
-  frame-limit: 1344px            # the frame is centred beyond it
-  room-padding: 24px             # 16px on phones
-  pad-x: 16px
-  pad-x-sm: 12px
-  pad-x-lg: 20px
-  gap-icon: 8px
-  gap-nav: 12px                  # sidebar and palette rows (unchanged)
-  gap-group: 12px
-  gap-tight: 8px
-  icon-control: 20px             # 16 small, 24 large
-  icon-nav: 20px
-  icon-header: 20px
-  rooms: "halves, thirds or quarters of one frame; never two unequal columns"
+  control: 40px                  # 32 in dense rows, 48 for tabs, table heads and floors
+  row: 48px                      # a record of one line; 64px for two lines
+  page-margin: 32px              # 16px below 1024px
+  page-limit: 1232px             # 1296 with its margins (Atlassian, fixed-wide)
+  dialog: [400px, 600px, 800px, 968px]
+  icon: 16px                     # 20px beside 16px words and in the header
+  measure: 70ch
+  rooms: "halves, thirds or quarters; never two unequal columns"
 
 components:
   button-primary:        { background: "{colors.ink}", text: "{colors.paper}", border: "1px {colors.ink}", rounded: "{rounded.none}", height: "{layout.control-height}" }
   button-secondary:      { background: "{colors.paper}", text: "{colors.ink}", border: "1px {colors.rule}", rounded: "{rounded.none}" }
   button-danger:         { background: "{colors.signal-crit}", text: "{colors.signal-crit-on}", rounded: "{rounded.none}", use: "destructive confirmation only" }
   segmented-selected:    { background: "{colors.ink}", text: "{colors.paper}" }
-  page-tab:              { background: "{colors.paper}", text: "{colors.ink-2}" }
-  page-tab-selected:     { text: "{colors.ink}", fontWeight: 700, bar: "4px {zone} on top" }
+  page-tab:              { background: "{colors.paper-2}", text: "{colors.ink-2}" }
+  page-tab-selected:     { text: "{colors.ink}", fontWeight: 700, bar: "2px {zone} on top" }
   zone-label:            { text: "{colors.ink}", typography: "{typography.zone-label}", marker: "8px square {zone}" }
   sidebar-link:          { text: "{colors.ink}", typography: "{typography.body}", icon: "{colors.ink}" }
   sidebar-link-active:   { background: "{tint}", text: "{colors.ink}", fontWeight: 700, icon: "{zone}", edge: "4px left bar {zone}" }
@@ -190,41 +187,45 @@ About 95% of any screen stays ink on paper.
 
 - One family for everything: `{typography.family}`, `font-variant-numeric: tabular-nums` globally. Sentence case; no all-caps tracking.
 - One spelling for one thing: an ellipsis is one sign (…); a number and its unit have a space between them (近 7 天, 30 days); an amount has its thousands apart (¥8,753.85, `formatCny`).
-- **Seven sizes:** caption 12/20, body 15/24, title 19/24, heading 24/32, figure 31/40, hero 39/48, display 50/64 (size/line height). No other size is used. Chinese text never goes below 12px.
-- Upstream Tailwind sizes map to the nearest role inside the main interface and dialogs (`text-xs` → caption, `text-sm`/`text-base` → body, `text-lg` → title, `text-xl`/`text-2xl` → heading, `text-3xl` → figure, `text-4xl` → hero), with responsive variants at their breakpoints; component stylesheets written before the scale snap to it in `ag-system.css` §13. Section and card titles marked `text-sm` read as titles.
-- The sidebar uses the body size for its rows and the caption size for its zone labels.
+- **Eight roles** (Carbon's productive set): caption 12/16, body 14/20, subtitle 16/24, title 20/28, heading 28/36, figure 32/40, hero 42/50, display 54/64 (size/line height). No other size is used. Two weights: 400 reads, 600 names. Chinese text never goes below 12px. On phones, what is read or typed is 16/24 (`--ag-type-reading`).
+- `tailwind.config.js` binds Tailwind's own names to the tokens (`text-xs` is caption, `text-sm` and `text-base` body, `text-lg` and `text-xl` title, `text-2xl` heading, `text-3xl` figure …; padding, margin and gap likewise), so upstream markup lands on the scale by itself.
 - **One family, everywhere, monospace** (owner, 4 December: one family; 6 December: "universally throughout the whole website … hacker vibe chinese or english fonts … hacker industry standard font"): JetBrains Mono for Latin and numbers, self-hosted, and Noto Sans SC for Chinese, self-hosted in unicode-range slices, so every visitor gets the same glyphs whatever fonts their computer has. The terminal voice (`--ag-font-mono`) is the same family. `tailwind.config.js` maps both `font-sans` and `font-mono` to it; charts read `--ag-font`.
 
 ## Composition
 
-The owner asked on 23 December 2026 for a full redesign: "less is more", and order "as if you are Wes Anderson shooting his movies". An open, asymmetric draft (a 62% column beside a 38% column) was refused the same day. These rules replace the golden section and the golden ladder of 4 December. The styles are in `frontend/src/styles/ag-composition.css` and `frontend/src/styles/ag-overlays.css`.
+The owner's three orders, newest first. **24 December 2026:** follow the logic of Carbon and Atlassian, "stick to this logic … do not invent, stick to the rules". **23 December:** order "as if you are Wes Anderson shooting his movies"; an open 62/38 page was refused. And:
 
 > **AVOID UNNECESSARY SECONDARY LABELS AND DESCRIPTIONS. LET THE LAYOUT DO THE EXPLAINING.** (owner, 23 December 2026)
 
-1. **One axis.** Everything is centred on the axis of the page, or stands left of it with a twin of the same width on the right. The page title in the header stands on the same axis as the page below it.
-2. **Equal rooms.** A page is one frame (`.ag-set`), cut into halves, thirds or quarters. There are no unequal columns. Rooms share their walls: the frame is ink, the rooms are paper laid on it 1px apart. Thus a quarter line and a half line are one line, and no line is drawn twice. A row that is not full is a fault: change the number of columns.
-3. **One module.** The module is 16px, with a 4px sub-module. Bands are 48px, the header 64px, table rows 64px, margins 32px on all four sides (16px below 1024px). The frame stops at 1344px and stays centred.
-4. **A section opens with a title card.** Its name is on the axis. A control of the whole section fills an outer quarter. The empty quarter opposite stays, as its twin. A section without a control has one plain band.
-5. **One star.** The main figure of a page can have a frame inside the frame (`.ag-star`). A page has one star or none.
-6. **Each fact once.** The header says the name of the page, so the page does not. One figure has one place.
-7. **Few words.** A consequence (money, deletion, access, security), a required format, an error and a state stay on the page. All other sentences go, or become a hint (`.input-hint`):
-   - The hint of a field shows while the field has focus or the pointer. It stands at the right end of the line of the field's name when it fits there (`utils/fieldHints.ts`). A longer one hangs under the field; on a phone it takes a line of its own.
-   - The hint of a switch stands in the row of the switch, between its name and its control, and covers nothing. It has three lines of 12px at most: about 64 Chinese or 108 Latin characters. Where the name leaves no room, the hint takes the place of the name while it shows (`SettingRow.vue`). On a phone the row opens for it.
-   - The hint of a section's switch takes the place of the title in its card while the switch is in use: three lines at most.
+The styles are in `frontend/src/styles/ag-tokens.css`, `ag-composition.css` and `ag-overlays.css`.
+
+1. **One axis.** Titles, figures and pictures stand on the axis of the page, or left of it with a twin of the same width on the right.
+2. **Space says what belongs together.** One relationship has one space (table under "Spacing system"). Things that belong together touch or stand close; things that are separate stand apart. A line is used only where space alone would not say it.
+3. **One frame, one section.** An ink frame holds what is read together. Inside it, walls are soft (`--ag-wall`). Nothing in a frame draws a second ink box, except a control and the star. A title stands 16px over the frame it names, and inside a frame no line parts it from what it names, except where the walls of rooms begin there; sections stand 32px apart; a part with its own title begins after 48px.
+4. **Equal rooms.** A frame is cut into halves, thirds or quarters. A row that is not full is a fault: change the number of columns. An empty place beside a title is open space, never a drawn box.
+5. **The parent owns the space.** `.ag-set` is the page: a stack that frames and spaces its children. No child has an outer margin.
+6. **One star.** The main figure of a page can have a frame inside the frame (`.ag-star`). A page has one star or none, and one main action.
+7. **Each fact once.** The header says the name of the page, so the page does not. One figure has one place.
+8. **Few words.** A consequence (money, deletion, access, security), a required format, an error and a state stay on the page. All other sentences go, or become a hint (`.input-hint`):
+   - The hint of a field shows while the field has focus or the pointer, at the right end of the line of its name where it fits (`utils/fieldHints.ts`), else under the field; on a phone on a line of its own.
+   - The hint of a switch stands in its row, between name and control, and covers nothing (`SettingRow.vue`): three lines of 12px at most.
    - A hint that must be read first has `keep` (`data-keep`) and always shows.
-8. **A control that would change nothing is not drawn.** One page of results has no page buttons. Advanced detail waits behind a named tab or a disclosure. A tab that hides a problem says so on the tab.
-9. **Rows mirror.** The first column is flush left, the last flush right, all others are centred. All rows have one height. A list shows at most seven data columns by default. A row shows two actions, then More.
-10. **Buttons are rooms.** The actions of a section, a dialog or a phone card are its floor: equal rooms from wall to wall, the main action in ink. Three actions on a phone are two twins, and the main action on a row of its own.
-11. **Neighbours share their lines.** The names of a row of figures stand on one line, their figures on one line, their notes on one line (`subgrid`). A room with one more line than its twin is a fault. A `container-type` on a room switches its `subgrid` off.
+9. **A control that would change nothing is not drawn.** One page of results has no page buttons. Advanced detail waits behind a named tab or a fold. A tab that hides a problem says so on the tab, with the mark that lists use; on a phone three tabs keep one line, and the mark's words are left to the view. A list without a search has its one tool and its act as twins on the axis (owner, 6 December: no empty corner).
+10. **Records.** The first column is flush left, the last flush right, all others stand on their own axis; figures share their right edge there. One line is 48px, two lines 64px, never mixed. A list shows at most seven data columns by default. A row shows two actions, then More. Only the sorted column shows its arrow at rest.
+11. **Buttons.** On a page they stand on the axis, a quarter of the frame wide, 16px apart, the main one last. An act that is off says why, and an act that takes money, access or data asks first, with its own words on both answers. In a dialog, a sheet and a phone's record they are the floor from wall to wall (`data-bleed`).
+12. **Words in fields, selects and menus start at the left,** 16px in. Sign-in is the exception: there the whole sheet is a picture, so names and typed words stand on the axis (owner, 24 December).
 
 The parts, all in `components/common/`:
 
 | Part | Use |
 |---|---|
-| `.ag-set`, `.ag-rooms` (`--ag-rooms: 2, 3 or 4`), `.ag-room` | the frame and its rooms; `data-stack` gives one column on a phone, `data-pair` two |
+| `.ag-set`, `.ag-part`, `.ag-sections` | the page as a stack of framed sections; a title with everything it names; a stack inside either |
+| `.ag-rooms` (`--ag-rooms: 2, 3 or 4`), `.ag-room` | rooms of one picture; `data-stack` gives one column on a phone, `data-pair` two |
+| `.ag-controls`, `.ag-tool-room` | free controls over a section, in equal shares |
+| `.ag-sheet` | one framed thing alone in the window: sign-in, consent, a payment's state, 404 |
 | `TitleCard.vue`, `SetSection.vue`, `.ag-sections` | a title card; a section with title card, fields and floor; a stack of sections (in a dialog it reaches the walls) |
 | `.ag-form`, `.ag-wide`, `SettingRow.vue` | twin columns of fields; a field across both; one setting (name left, control right) |
-| `.ag-floor` | buttons as equal rooms |
+| `.ag-floor`, `data-bleed` | free buttons on the axis; buttons from wall to wall |
 | `.ag-figures`, `ReadingGrid.vue` | readings in equal rooms; `data-words` for readings that are words |
 | `ViewTabs.vue` | views of one page, with a count or a warning on the tab |
 | `RecordToolbar.vue`, `TablePageLayout.vue`, `DataTable.vue`, `RowActions.vue`, `Pagination.vue` | every list: search, main action and tools in one band, filters in the next, then the rows and their foot |
@@ -282,7 +283,7 @@ A box with no data keeps its populated height and shows, faintly, the shape of w
 
 - **Plot** (`shape="plot"`, charts): four faint rules (10% ink) and an ink baseline, like the chart at rest.
 - **Rows** (`shape="rows"`, the default for tables and lists): faint rules every 48px, like rows waiting for data.
-- **Message:** on paper in the middle: the title (19px) and one action when there is something to do. Owner, 10 December: the structural silhouette and words replace the automatic miniature chart/inbox logo. A caller can explicitly supply a meaningful mark; `compact` omits that mark in small boxes (under about 10rem). The populated container height stays stable.
+- **Message:** on paper in the middle: the title (20px) and one action when there is something to do. Owner, 10 December: the structural silhouette and words replace the automatic miniature chart/inbox logo. A caller can explicitly supply a meaningful mark; `compact` omits that mark in small boxes (under about 10rem). The populated container height stays stable.
 - Older `.ag-empty` panels with their own content take the same look without new markup: ruled rows at the sides and the content on a paper band in the middle. Empty states never use a dashed frame: dashed means "unknown".
 - A one-line empty row inside a populated table (an expanded breakdown) stays a caption.
 
@@ -301,46 +302,45 @@ Every ops reading is a horizontal bar read across, not a ring, a square or a lin
 
 ## Layout
 
-- Sidebar 256px, header 64px, page margins 32px (16px below 1024px), frame at most 1344px and centred.
-- One control height for each size class: 40px default, 32px small, 48px large and in every band.
-- **Touching frames share one line** (owner, 5 December: "whenever the edges of boxes converge, the thickness doubles"). The frame draws the lines: its rooms have no borders of their own. Two parallel lines never stand 0 to 3px apart. The browser audit (`e2e/singleRules.ts`, run by `audit()` on every route in both themes at 390 and 1440px) fails on any doubled edge. Class-substring selectors (`[class*="badge-"]`) must exclude parts that are not frames.
+- Sidebar 256px, header 64px, page margins 32px (16px below 1024px), page at most 1232px and centred.
+- **Touching frames share one line** (owner, 5 December: "whenever the edges of boxes converge, the thickness doubles"). Rooms have no borders of their own: the 1px gap between them is the line. Two parallel lines never stand 0 to 3px apart. The browser audit (`e2e/singleRules.ts`, run by `audit()` on every route in both themes at 390 and 1440px) fails on any doubled edge.
 
 ## Spacing system
 
-One value for each relationship, all multiples of 4px. The tokens are in `frontend/src/styles/ag-system.css`.
+The steps are Carbon's (`$spacing-01` to `-13`): 2 4 8 12 16 24 32 40 48 64 80 96 160. Atlassian names the same steps up to 80. One relationship, one space; use the name, not the number:
 
-| Relationship | Value | Applies to |
+| Relationship | Space | Token |
 |---|---|---|
-| Icon and label in a control | 8px | buttons, menu items, header actions |
-| Icon and label in a navigation row | 12px | sidebar, command palette |
-| Badge mark and word | 8px | badges and states |
-| Rooms | 1px, on ink | every frame, tool room, tab row, floor, dialog foot |
-| Control height | 40px, 32px small, 48px in a band | buttons, fields, selects, tabs |
-| Icon-only button | a square: 40px, 32px small | `.btn-icon`, or `.btn[data-ag-icon-only]`, which `utils/iconOnlyButtons.ts` sets on any `.btn` that shows only an icon |
-| Control side padding | 16px, 12px small, 20px large, 0 icon buttons | `.btn` and its sizes |
-| Icon size | 20px (16 small, 24 large) | controls, header, sidebar |
-| Sidebar row | 32px (28px on windows up to 1120px high) | names of zones and pages share one line pitch |
-| Room padding | 24px, 16px on phones | sections, dialogs, panels |
-| Fields | twin columns, 24px between them, 16px between rows; label to field 8px | `.ag-form` |
-| Table | head 48px, rows 64px, first and last column 24px from the wall | `.ag-set .table-wrapper` |
-| Phone card | 16px; mark, name and state on the first line; actions as the floor | `DataTable` with `mobileRole` |
+| Rooms of one picture | 1px, soft | `--ag-gap-wall` |
+| A field and its message | 4px | `--ag-gap-help` |
+| A mark and its word; a label and its field; controls of one set | 8px | `--ag-gap-icon`, `--ag-gap-label`, `--ag-gap-set` |
+| A mark and its name in the index | 12px | `--ag-gap-nav` |
+| A title and what it names; a toolbar and its list; two sets in a row; free buttons | 16px | `--ag-gap-group` |
+| One field and the next | 24px | `--ag-gap-field` |
+| Two columns of fields | 32px | `--ag-gap-column` |
+| Inside a room | 24px, 16px on phones | `--ag-pad-room` |
+| One section and the next | 32px, 24px on phones | `--ag-gap-section` |
+| A new part with its own title; the last field and its buttons | 48px, 40px on phones | `--ag-gap-part` |
+| The page's margin | 32px, 16px below 1024px | `--ag-margin` |
 
-Icon margins inside buttons are removed; the gap is the only spacing between an icon and its label.
+Sizes: controls 40px, 32px in dense rows, 48px for tabs, table heads and floors, 64px for the header and rows of two lines (Carbon's component sizes). Icons 16px beside 14px words, 20px beside 16px words and in the header. An icon-only button is a square and has a name. A target is at least 24px, on phones 40px.
+
+`frontend/src/styles/__tests__/agTokens.spec.ts` reads every stylesheet and fails on a space, a type size, a weight or a time that is not a token.
 
 ## Interaction states
 
 | State | Treatment |
 |---|---|
-| Hover | Links and nav rows underline the label. Secondary, ghost and choice controls show a 1px ink line inset 4px; primary and danger buttons show the same line in paper. Menu items take `paper-2`. |
-| Press | 1px downward nudge. No colour change. |
-| Keyboard focus | 2px ink outline, 3px offset, never removed. Sidebar rows inset it by 2px so the scroller cannot clip it. |
+| Hover | The surface changes: `--ag-hover` on paper, `--ag-ink-hover` on an ink button (Carbon `background-hover`, `background-inverse-hover`), in 70ms. Links underline. |
+| Press | One step darker, `--ag-active`. Nothing moves. |
+| Keyboard focus | A ring of 2px in ink, 2px outside a free control, inside a room or a floor. Never removed. |
 | Selected (a choice) | Ink fill, paper text: segmented controls, chips, options, switches, the console switch. |
-| Current (a place) | Zone tint and a 4px zone bar on nav rows and palette rows; a 4px zone bar on top of hub and page tabs, which open into the room below; `aria-current="page"`. |
-| Disabled | In a band, a floor or a dialog foot: paper with a pale word, never a grey block. A field on its own: 55% opacity and a dashed border. |
+| Current (a place) | Zone tint and a 4px zone bar on nav rows and palette rows; a 2px zone bar on the head of the chosen tab, which opens into the frame below while the others lie behind it on `paper-2`; `aria-current="page"`. |
+| Disabled | A soft frame and a pale word (`--ag-ink-off-share`), never a grey block; a check mark keeps 55% and a dashed edge. |
 | Loading | `aria-busy`; skeletons on `paper-2`; ink spinner. |
 | Warning / error | Mark and word in the signal's ink, on the axis of a band of the frame. A notice drops on the axis of the page, white on black in both themes, with its mark, its words and its close button. |
 | Keyboard | Ctrl/⌘ K opens the command palette (↑ ↓ to move, Enter to open, Esc to close; focus returns to where it was). The phone drawer traps focus and closes on Esc. |
-| Motion | No transitions on controls; `prefers-reduced-motion` removes the rest. |
+| Motion | Carbon's productive times: 70ms a surface, 110ms a fade, 150 and 240ms something that opens, 400ms a large part (`--ag-fast-01` …). `prefers-reduced-motion` sets all of them to 0. Only the AG mark and the earth of the landing page move by themselves. |
 
 **Glyphs survive every state** (owner, 5 December: no toggle or highlight may white out or black out an arrow, an icon or a piece of information). Everything drawn inside a control (text, icons, arrows, checks, ticks, dots) either follows the control's text colour in every state or is chosen against the fill it sits on:
 - An icon never takes a zone ink on that zone's tint: current rows keep an ink icon, and the zone shows in the bar and the tint.
@@ -357,7 +357,7 @@ Flat. No shadows, no blur, no gradients. Depth comes from inversion (ink panels)
 
 ## Shapes
 
-Zero radius everywhere: buttons, inputs, cards, badges, markers. Only spinners stay round. All lines are 1px; the only thicker strokes are the 2px focus outline and the 4px zone bars.
+Zero radius everywhere: buttons, inputs, cards, badges, markers. Only spinners stay round. All lines are 1px; the only thicker strokes are the 2px focus ring, the 2px bar of a chosen tab and the 4px bar of the current page in the index.
 
 ## Components
 
@@ -366,12 +366,13 @@ Zero radius everywhere: buttons, inputs, cards, badges, markers. Only spinners s
 - **Sidebar link:** icon + label in ink, one icon per destination (no shared icons).
 - **Active link:** zone tint background, 4px zone-ink bar on the left edge, label bold; the icon stays ink (a zone-ink icon on its own tint fell to 1.6–2.6:1). Hover underlines the label, as now.
 - **Console switch (admins):** segmented **管理控制台 | 我的账户** at the top of the sidebar; each side has its own zone list.
-- **Header:** a title card. Its tools are at the left: search with its shortcut, then notices. The name of the page (its only h1) is on the axis of the page, between two 8px squares in the zone ink. At the right are two readouts (what is left of the plan nearest its limit, and the cash) and the avatar tile. The outer edges of the first tool and of the tile stand on the edges of the frame. The header's bottom edge is a 1px ink rule, continuous with the sidebar head.
+- **Header:** a title card. Its tools are at the left: search with its shortcut, then notices. Beside them, the corner belongs to the AG mark (below). The name of the page (its only h1) is on the axis of the page, between two 8px squares in the zone ink. At the right are two readouts (what is left of the plan nearest its limit, and the cash) and the avatar tile. The outer edges of the first tool and of the tile stand on the edges of the frame. The header's bottom edge is a 1px ink rule, continuous with the sidebar head.
 - **Panels under the header** (plan, cash, account): no title of their own. Label at the left wall, value at the right, their link as the floor. Language, currency and, on phones, notices are three equal rooms in the account panel.
 - **Sidebar foot:** two halves, theme and collapse.
 - **Wordmark cursor:** the `_` in `AG_>` takes the current zone ink; it stays ink on public pages.
-- **Sidebar head:** the wordmark alone; no version badge (owner, 4 December: updates are automated). The owner asked again on 6 December for the Sub2API version "i" under `AG_>` to go altogether: no element, no focus stop and no leftover space. The fork guard fails if `<VersionBadge` returns to the sidebar.
-- **Page tabs** (`ViewTabs`, `HubTabs`): equal cells. The selected tab is bold, has a 4px zone bar on top and no lower wall, so it opens into the room below. An ink fill is never a tab.
+- **The AG mark opens and closes the sidebar, and it never moves** (owner, 24 December 2026: "always at the same left edge corner, phone view as well; i know this breaks the symmetrical rule, but it is fine for AG_> interaction icon"). It is one fixed button for both states and every page, 40px, in the window's left corner: its glyphs start on the sidebar's own edge (24px; 16px below 1024px) and its middle is the middle of the 64px head, which the phone's first header row shares. The header and the sidebar head keep its place free: the wordmark and, where the window is narrow, the first tool start 48px on from that edge. It is the only thing in the shell that keeps to a corner instead of an axis.
+- **Sidebar head:** the wordmark alone, beside the mark; no version badge (owner, 4 December: updates are automated). The owner asked again on 6 December for the Sub2API version "i" under `AG_>` to go altogether: no element, no focus stop and no leftover space. The fork guard fails if `<VersionBadge` returns to the sidebar.
+- **Page tabs** (`ViewTabs`, `HubTabs`): equal cells. The selected tab is semibold on paper, has a 2px zone bar on top and no lower wall, so it opens into the frame below; the others lie on `paper-2`. Under the tabs of a hub, and in a dialog, the tabs are lines: words on one soft line with the zone's 2px bar on the chosen one (Carbon: line tabs inside a component). An ink fill is never a tab.
 - **Segmented controls** (time range, granularity, view toggles): selected segment ink fill. They are choices, not places.
 
 ### Actions
@@ -394,7 +395,7 @@ Owner, 6 December: on phones, toggle menus were "blocked and cut on the edges". 
 - **API key group choices** use the same measured placement, including on portrait
   desktop displays. The title, close action and search stay above a scrolling
   option list. A 1px ink frame and a 4px paper gap separate the picker from the
-  table behind it. Names and descriptions use 15px body type; group identities
+  table behind it. Names and descriptions use the 14px body type; group identities
   wrap in full, with rates beside them or below when narrow. An estimated width
   must never position a content-sized panel.
 
@@ -402,7 +403,7 @@ Owner, 6 December: on phones, toggle menus were "blocked and cut on the edges". 
 
 Owner, 10 December: inspect whole subpages and expanded controls, rather than
 judging a desktop screenshot alone. At phone widths, paragraphs and form labels
-use the 15px body step and its 24px line height. Inline metadata, rate badges,
+use the 16px reading size and its 24px line height. Inline metadata, rate badges,
 chart ticks and table headers retain their compact roles. Match peer action
 heights, align labelled fields at their input baseline, and let toolbar groups
 wrap through the existing `useToolbarFit` mechanism. A deliberately scrollable
@@ -435,7 +436,7 @@ The page answers four questions in order: how much is left, what each plan has l
 ### Import into CC Switch (API 密钥)
 PR 52's import, laid out in this system; its checks and logic (`utils/ccswitchImport.ts`) are unchanged.
 - **Entry:** the 导入到 CCS row action names its key in its label and tooltip. Closing the dialog returns focus to it.
-- **Dialog:** the key it imports is named and masked on a paper-2 line at the top. Then come four numbered steps, in the order they decide each other: 目标应用, 地区／线路, the key's 默认模型 (with the optional Claude roles), and 导入预览. Each step is a 15px label over a native select, with its notes in captions.
+- **Dialog:** the key it imports is named and masked on a paper-2 line at the top. Then come four numbered steps, in the order they decide each other: 目标应用, 地区／线路, the key's 默认模型 (with the optional Claude roles), and 导入预览. Each step is a 14px label over a native select, with its notes in captions.
 - **Scope notes:** what an app cannot do (Claude Desktop's scope and restart, a composite group's Codex-only import) is body text behind a 3px ink rule, the toast's callout without a signal colour.
 - **Preview:** a ruled list of exactly what will be handed over: application and protocol, endpoint, default model and any Claude roles. Until it is complete it is a dashed frame. The full key and the deep link never appear.
 - **Failures:** a failed check, a changed permission, an unusable key or a missing route is an alert in the footer, above the 打开 CC Switch button it disables, so the reason never scrolls away. 刷新模型 (the refresh button) checks again. On phones the actions take two rows: 取消 and 刷新模型, then the import at full width.
@@ -488,6 +489,8 @@ administrators' page, `/admin/engagement`:
 ### Don't
 - Don't colour text, buttons, cards or panels with a zone ink.
 - Don't put two unequal columns beside each other, a card inside a card, or a box around a value.
+- Don't write a number for a space, a size or a time. If no token fits, the relationship is not understood yet.
+- Don't stack rows of equal boxes. Group first: what touches, what stands near, what stands apart.
 - Don't repeat the name of the page, and don't explain what the layout shows.
 - Don't put signals in the sidebar, header or page chrome, or use them decoratively.
 - Don't add a fifth zone ink or a green "ok". Fold new areas into an existing family or core.
@@ -504,9 +507,23 @@ administrators' page, `/admin/engagement`:
 - Touch targets stay ≥ 40px; tabs stand in pairs or in threes.
 - Menus, selects and the date picker stay inside the visible screen at every width and height (see Menus and pickers). A wide table scrolls sideways, and its frozen columns leave room for the columns between them.
 
+## Sources, and where AG_> differs
+
+The rules come from carbondesignsystem.com (Foundations: Spacing, 2x Grid, Typography, Motion, Color; Components; Patterns: Forms, Empty states) and atlassian.design (Foundations: Spacing, Grid, Typography, Elevation, Border). Where both speak, Carbon decides, because its buttons, fields and dialogs are square like AG_>'s. AG_> differs on purpose in these points only:
+
+| Point | Carbon, Atlassian | AG_> | Why |
+|---|---|---|---|
+| Titles and figures | flush left | on the axis | owner, 23 December: one axis |
+| Button words | Carbon left, Atlassian centred | centred | the axis |
+| Fields | grey fill with a lower line; or a round box | paper with a 1px ink frame | paper stays white or black (owner, 5 December) |
+| Family | IBM Plex Sans; Atlassian Sans | JetBrains Mono, Noto Sans SC | owner, 6 December |
+| Letter spacing | 0.16 and 0.32px on small sizes | 0 | a monospaced grid |
+| Elevation | shadows (Atlassian) | none: a frame and a dimmed ground | flat since 4 December |
+| Accent | blue | four zone inks, three signals | owner, 5 December |
+
 ## Iteration guide
 
-1. Start with tokens and the zone registry (`navigation/zones.ts`: path prefix → zone). Sidebar, header, cursor and command palette all read it.
+1. Start with `ag-tokens.css` and the zone registry (`navigation/zones.ts`: path prefix → zone). Sidebar, header, cursor and command palette all read it.
 2. Ship wayfinding before signals, and signals before hierarchy (`ink-2`, `rule-soft`, `paper-2`), so each step can be judged on its own.
 3. Re-run the palette validator for any new colour (`validate_palette.js <hexes> --mode light|dark --surface #ffffff|#000000 --pairs all`) and keep every pair ≥ 15 normal-vision ΔE.
 4. Record any departure from this file in `docs/fork/AG-IDENTITY-NAVIGATION.md`, and register implemented parts in `docs/fork/CUSTOMIZATIONS.md`.

@@ -61,6 +61,6 @@ onBeforeUnmount(() => window.removeEventListener('scroll', hide, true))
 :root body .status-cell[data-state='seen'] > i:not(#ag) { background: transparent; border: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
 :root body .status-cell[data-state='none'] > i:not(#ag) { height: 1px; background: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
 :root body .status-cell[data-active]:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: 1px; }
-:root body .status-cell-panel:not(#ag) { position: fixed; z-index: 99999; display: grid; padding: 8px 12px; pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.status-cell-panel > span:first-child { font-weight: 700; }
+:root body .status-cell-panel:not(#ag) { position: fixed; z-index: 99999; display: grid; padding: var(--ag-space-03) var(--ag-space-04); pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status-cell-panel > span:first-child { font-weight: 600; }
 </style>

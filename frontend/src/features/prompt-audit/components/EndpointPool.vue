@@ -2,9 +2,16 @@
   <!-- The nodes in the order they are tried. One node, one part: its switch, its name and its key's state across the top,
        what it is as facts, what can be done as its floor. -->
   <section class="ag-sections" :aria-label="t('admin.promptAudit.pool.title')">
-    <TitleCard :level="2" plain :title="t('admin.promptAudit.pool.order')">
-      <template #right><button type="button" class="btn btn-secondary" data-test="add-endpoint" @click="openCreate">{{ t('admin.promptAudit.pool.add') }}</button></template>
-    </TitleCard>
+    <div class="ag-section">
+      <TitleCard :level="2" plain :title="t('admin.promptAudit.pool.order')">
+        <template #right>
+          <button type="button" class="btn btn-secondary" data-test="add-endpoint" @click="openCreate">
+            <Icon name="plus" size="sm" aria-hidden="true" />
+            {{ t('admin.promptAudit.pool.add') }}
+          </button>
+        </template>
+      </TitleCard>
+    </div>
     <EmptyState v-if="endpoints.length === 0" compact :title="t('admin.promptAudit.pool.empty')" />
 
     <article v-for="endpoint in endpoints" :key="endpoint.id" class="ag-section" :data-test="`endpoint-${endpoint.id}`">
@@ -96,6 +103,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import TitleCard from '@/components/common/TitleCard.vue'
 import FactList from '@/components/common/FactList.vue'
+import Icon from '@/components/icons/Icon.vue'
 import type { PromptAuditEndpointDraft, PromptProbeResult } from '../types'
 import { cloneData, createDefaultEndpoint } from '../viewModel'
 
@@ -169,11 +177,11 @@ function credentialInvalid(endpoint: PromptAuditEndpointDraft): boolean {
 </script>
 
 <style scoped>
-:root body .pool-line:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 24px; text-align: center; overflow-wrap: anywhere; }
+:root body .pool-line:not(#ag) { margin: 0; padding: 0 var(--ag-pad-room); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+@media (min-width: 768px) { :root:lang(zh) body .pool-line:not(#ag) { word-break: keep-all; } }
 :root body .pool-line[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 :root body .pool-delete:not(#ag) { color: var(--ag-crit-ink) !important; }
 /* The box to clear the saved key stands on the line of the key's own field. */
 .pool-clear { align-self: start; cursor: pointer; }
-@media (min-width: 768px) { .pool-clear { margin-top: 33px; } }
-@media (max-width: 767px) { :root body article > .ag-floor:not(#ag) { grid-auto-flow: column; grid-template-columns: none; } }
+@media (min-width: 768px) { .pool-clear { margin-top: var(--ag-space-07); } }
 </style>

@@ -13,7 +13,7 @@
     <div class="ag-rooms" style="--ag-rooms: 1" data-testid="key-drilldown-panels">
       <SetSection v-for="part in parts" :key="part.id" bare :level="4" :title="part.title" :data-testid="part.id">
         <div v-if="part.loading" class="ag-room-state"><LoadingSpinner /></div>
-        <p v-else-if="part.failed" role="alert" class="ag-room-state">{{ t('accountInsights.drilldown.unavailable') }}</p>
+        <div v-else-if="part.failed" class="ag-room-state"><EmptyState role="alert" compact retry :title="t('accountInsights.drilldown.unavailable')" @retry="emit('retry')" /></div>
         <NumberTable v-else-if="part.rows.length" :columns="part.columns" :rows="part.rows" />
         <div v-else class="ag-room-state"><EmptyState compact :title="part.empty" /></div>
       </SetSection>
@@ -53,7 +53,7 @@ const props = withDefaults(defineProps<{
   dailyError: false,
   modelsError: false,
 })
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; retry: [] }>()
 const { t } = useI18n()
 const dailyLoadingState = computed(() => props.loading || props.dailyLoading)
 const modelsLoadingState = computed(() => props.loading || props.modelsLoading)
@@ -72,18 +72,18 @@ const facts = computed(() => !props.row ? [] : [
 /** Both tables name the same thing with the same word, and the kinds of token stand in the order of the chart's key. */
 const dailyColumns = computed<Column[]>(() => [
   { key: 'date', label: t('accountInsights.charts.date'), mobileRole: 'title' },
-  { key: 'requests', label: t('accountInsights.charts.requests'), formatter: count, mobileRole: 'pair' },
-  { key: 'total_tokens', label: t('accountInsights.charts.tokens'), formatter: count, mobileRole: 'pair' },
-  { key: 'input_tokens', label: t('accountInsights.drilldown.input'), formatter: count, mobileRole: 'pair' },
-  { key: 'output_tokens', label: t('accountInsights.drilldown.output'), formatter: count, mobileRole: 'pair' },
-  { key: 'cache_write_tokens', label: t('accountInsights.drilldown.cacheCreation'), formatter: count, mobileRole: 'pair' },
-  { key: 'cache_read_tokens', label: t('accountInsights.drilldown.cacheRead'), formatter: count, mobileRole: 'pair' },
+  { key: 'requests', label: t('accountInsights.charts.requests'), formatter: count, mobileRole: 'pair', numeric: true },
+  { key: 'total_tokens', label: t('accountInsights.charts.tokens'), formatter: count, mobileRole: 'pair', numeric: true },
+  { key: 'input_tokens', label: t('accountInsights.drilldown.input'), formatter: count, mobileRole: 'pair', numeric: true },
+  { key: 'output_tokens', label: t('accountInsights.drilldown.output'), formatter: count, mobileRole: 'pair', numeric: true },
+  { key: 'cache_write_tokens', label: t('accountInsights.drilldown.cacheCreation'), formatter: count, mobileRole: 'pair', numeric: true },
+  { key: 'cache_read_tokens', label: t('accountInsights.drilldown.cacheRead'), formatter: count, mobileRole: 'pair', numeric: true },
   { key: 'actual_cost', label: t('accountInsights.charts.actual'), formatter: money, mobileRole: 'corner' },
 ])
 const modelColumns = computed<Column[]>(() => [
   { key: 'model', label: t('accountInsights.charts.model'), mobileRole: 'title' },
-  { key: 'requests', label: t('accountInsights.charts.requests'), formatter: count, mobileRole: 'pair' },
-  { key: 'total_tokens', label: t('accountInsights.charts.tokens'), formatter: count, mobileRole: 'pair' },
+  { key: 'requests', label: t('accountInsights.charts.requests'), formatter: count, mobileRole: 'pair', numeric: true },
+  { key: 'total_tokens', label: t('accountInsights.charts.tokens'), formatter: count, mobileRole: 'pair', numeric: true },
   { key: 'actual_cost', label: t('accountInsights.charts.actual'), formatter: money, mobileRole: 'corner' },
 ])
 const parts = computed(() => [
@@ -93,6 +93,8 @@ const parts = computed(() => [
 </script>
 
 <style scoped>
+/* Rooms between two titles: a wall over them and one under them. */
+:root body .account-key-facts:not(#ag):not(#ag) { border-block: 1px solid var(--ag-wall) !important; }
 @media (min-width: 1280px) { :root body .account-key-facts:not(#ag) { display: none; } }
 /* A long key name keeps to the band's one line. */
 :root body .account-key-title:not(#ag):not(#ag) { display: block; align-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

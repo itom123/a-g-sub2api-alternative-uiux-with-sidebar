@@ -1,11 +1,10 @@
 <template>
   <AppLayout>
     <div class="ag-set">
-      <template v-if="error">
-        <p role="alert" :class="overview ? 'engagement-alert' : 'ag-room-state'">{{ error }}</p>
-        <div class="ag-floor"><button type="button" class="btn btn-secondary" :disabled="loading || refitting" @click="reload">{{ t('engagement.retry') }}</button></div>
-      </template>
+      <!-- A failed read says so with its way back: a band over the figures on screen, or the page's one frame when there are none. -->
+      <ReadFailed v-if="error && overview" :message="[error, reason].filter(Boolean).join(' · ')" :busy="loading || refitting" @retry="reload">{{ t('engagement.retry') }}</ReadFailed>
       <PageLoading v-if="loading && !overview" />
+      <EmptyState v-else-if="error && !overview" role="alert" retry :title="error" :description="reason" @retry="reload" />
       <template v-if="overview">
         <dl class="ag-rooms ag-figures" data-pair style="--ag-rooms: 4">
           <div v-for="card in cards" :key="card.key" :data-testid="`engagement-stat-${card.key}`">
@@ -16,58 +15,60 @@
         </dl>
         <EngagementOverviewCharts :overview="overview" />
 
-        <section class="ag-section" aria-labelledby="engagement-customers-title">
-          <TitleCard :level="2" plain title-id="engagement-customers-title" :title="t('engagement.overview.customers')">
+        <!-- The customers, a part of their own: find on the left, read again on the right, the views over their list. -->
+        <section ref="customerList" class="ag-part" aria-labelledby="engagement-customers-title">
+          <TitleCard :level="2" title-id="engagement-customers-title" :title="t('engagement.overview.customers')">
             <template #left>
-              <label v-if="customers.length" class="ag-tool-room ag-fill">
+              <label v-if="customers.length" class="ag-fill ag-record-search">
                 <Icon class="ag-fill-mark" name="search" size="sm" aria-hidden="true" />
-                <input v-model="search" type="search" class="input" maxlength="200" :aria-label="t('engagement.searchPlaceholder')" :placeholder="t('engagement.searchFields')" />
+                <input v-model="search" type="search" class="input ag-fill" maxlength="200" :aria-label="t('engagement.searchPlaceholder')" :placeholder="t('engagement.searchFields')" />
               </label>
             </template>
             <template #right>
-              <div class="account-refresh" :title="`${t('engagement.computedAt', { time: clock(overview.computed_at) })} · ${t('engagement.overview.autoUpdate')}`">
-                <RefreshButton :loading="loading || refitting" @refresh="reload" />
-                <span class="ag-title-word">{{ clock(overview.computed_at) }}</span>
-              </div>
+              <RefreshStamp :loading="loading || refitting" :title="`${t('engagement.computedAt', { time: clock(overview.computed_at) })} · ${t('engagement.overview.autoUpdate')}`" @refresh="reload">
+                <time :datetime="overview.computed_at" :title="`${t('engagement.computedAt', { time: clock(overview.computed_at) })} · ${t('engagement.overview.autoUpdate')}`">{{ clock(overview.computed_at) }}</time>
+              </RefreshStamp>
             </template>
           </TitleCard>
           <span v-if="customers.length" class="sr-only" role="status">{{ t('engagement.overview.showing', { shown: rows.length, total: customers.length }) }}</span>
           <ViewTabs v-if="customers.length" v-model="filter" :tabs="filterTabs" :label="t('engagement.filters.label')" id-base="engagement-filter" show-zero />
-          <EmptyState v-if="!customers.length" :title="t('engagement.empty')" />
-          <div v-else :id="`engagement-filter-panel-${filter}`" role="tabpanel" :aria-labelledby="`engagement-filter-tab-${filter}`">
-            <DataTable :columns="columns" :data="rows" row-key="user_id" default-sort-key="p7"
-              default-sort-order="desc" sort-storage-key="ag-engagement-sort" clickable-rows @row-click="open">
-              <template #cell-email="{ row, mobile }">
-                <div class="ag-cell-lines">
-                  <button type="button" class="engagement-customer" :title="row.username ? `${row.email} · ${row.username}` : row.email" :aria-label="t('engagement.overview.openCustomer', { email: row.email })" @click.stop="open(row)"><span class="ag-cell-link"><template v-if="mobile"><template v-for="(part, index) in breakAfter(row.email)" :key="index">{{ part }}<wbr /></template></template><template v-else>{{ row.email }}</template></span></button>
-                  <span v-if="row.drivers?.length" class="engagement-driver" :data-effect="row.drivers[0].effect > 0 ? 'up' : 'down'" data-testid="engagement-driver">{{ driverText(t, row.drivers[0]) }}</span>
-                </div>
-              </template>
-              <template #cell-level="{ row }">
-                <div class="ag-cell-lines">
-                  <span class="badge engagement-state" :class="conditionBadge(row.condition)">{{ t(`engagement.conditions.${row.condition}`) }}</span>
-                  <span>{{ t('engagement.level', { level: row.level }) }}</span>
-                </div>
-              </template>
-              <template #cell-daily="{ row }"><span>{{ formatCny(row.expected_daily_spend) }}</span></template>
-              <template #cell-runway="{ row }">
-                <div class="ag-cell-lines"><span>{{ formatCny(row.balance) }}</span><span>{{ runwayText(t, row.runway_days) }}</span></div>
-              </template>
-              <template #cell-p7="{ row }">
-                <div class="engagement-chance">
-                  <strong :data-testid="`engagement-p7-${row.user_id}`">{{ percent(row.forecast.p_topup_7d) }}</strong>
-                  <span class="ag-meter" data-size="sm" aria-hidden="true"><span class="ag-meter-track"><span class="ag-meter-fill" :style="{ width: `${Math.round(row.forecast.p_topup_7d * 100)}%` }" /></span></span>
-                </div>
-              </template>
-              <template #cell-next="{ row }">
-                <div class="ag-cell-lines" :title="nextDetail(row)">
-                  <span>{{ nextTopupText(t, row.forecast.next_topup_days) }}</span>
-                  <span>{{ row.last_topup_at ? t('engagement.lastTopup', { last: formatRelativeTime(row.last_topup_at) }) : t('engagement.neverToppedUp') }}</span>
-                </div>
-              </template>
-              <template #empty><EmptyState compact :title="t('engagement.noMatch')" /></template>
-            </DataTable>
-          </div>
+          <EmptyState v-if="!customers.length" :title="t('engagement.empty')" :description="t('engagement.emptyNote')" />
+          <ListFrame v-else :cards="compactCards">
+            <div :id="`engagement-filter-panel-${filter}`" role="tabpanel" :aria-labelledby="`engagement-filter-tab-${filter}`">
+              <DataTable :cards="compactCards" :columns="columns" :data="rows" row-key="user_id" default-sort-key="p7"
+                default-sort-order="desc" sort-storage-key="ag-engagement-sort" clickable-rows @row-click="open">
+                <template #cell-email="{ row, mobile }">
+                  <div class="ag-cell-lines">
+                    <button type="button" class="engagement-customer" :title="row.username ? `${row.email} · ${row.username}` : row.email" :aria-label="t('engagement.overview.openCustomer', { email: row.email })" @click.stop="open(row)"><span class="ag-cell-link"><template v-if="mobile"><template v-for="(part, index) in breakAfter(row.email)" :key="index">{{ part }}<wbr /></template></template><template v-else>{{ row.email }}</template></span></button>
+                    <span v-if="row.drivers?.length" class="engagement-driver ag-cell-note" :data-effect="row.drivers[0].effect > 0 ? 'up' : 'down'" data-testid="engagement-driver">{{ driverText(t, row.drivers[0]) }}</span>
+                  </div>
+                </template>
+                <template #cell-level="{ row }">
+                  <div class="ag-cell-lines">
+                    <span class="badge engagement-state" :class="conditionBadge(row.condition)">{{ t(`engagement.conditions.${row.condition}`) }}</span>
+                    <span class="ag-cell-note">{{ t('engagement.level', { level: row.level }) }}</span>
+                  </div>
+                </template>
+                <template #cell-daily="{ row }"><span>{{ formatCny(row.expected_daily_spend) }}</span></template>
+                <template #cell-runway="{ row }">
+                  <div class="ag-cell-lines"><span>{{ formatCny(row.balance) }}</span><span class="ag-cell-note">{{ runwayText(t, row.runway_days) }}</span></div>
+                </template>
+                <template #cell-p7="{ row }">
+                  <div class="engagement-chance">
+                    <strong :data-testid="`engagement-p7-${row.user_id}`">{{ percent(row.forecast.p_topup_7d) }}</strong>
+                    <span class="ag-meter" data-size="sm" aria-hidden="true"><span class="ag-meter-track"><span class="ag-meter-fill" :style="{ width: `${Math.round(row.forecast.p_topup_7d * 100)}%` }" /></span></span>
+                  </div>
+                </template>
+                <template #cell-next="{ row }">
+                  <div class="ag-cell-lines" :title="nextDetail(row)">
+                    <span>{{ nextTopupText(t, row.forecast.next_topup_days) }}</span>
+                    <span class="ag-cell-note">{{ row.last_topup_at ? t('engagement.lastTopup', { last: formatRelativeTime(row.last_topup_at) }) : t('engagement.neverToppedUp') }}</span>
+                  </div>
+                </template>
+                <template #empty><EmptyState compact :title="t('engagement.noMatch')" /></template>
+              </DataTable>
+            </div>
+          </ListFrame>
         </section>
         <EngagementModelCard data-testid="engagement-model" :overview="overview" :busy="loading || refitting" :refitting="refitting" @refit="refit" />
       </template>
@@ -84,7 +85,9 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import PageLoading from '@/components/common/PageLoading.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import RefreshButton from '@/components/common/RefreshButton.vue'
+import RefreshStamp from '@/components/admin/dashboard/RefreshStamp.vue'
+import ListFrame from '@/components/admin/dashboard/ListFrame.vue'
+import ReadFailed from '@/components/admin/dashboard/ReadFailed.vue'
 import TitleCard from '@/components/common/TitleCard.vue'
 import ViewTabs from '@/components/common/ViewTabs.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -94,6 +97,7 @@ import EngagementOverviewCharts from '@/components/admin/engagement/EngagementOv
 import EngagementModelCard from '@/components/admin/engagement/EngagementModelCard.vue'
 import { conditionBadge, driverText, matchesFilter, matchesSearch, nextTopupText, percent, runwayText, type EngagementFilter } from '@/components/admin/engagement/engagement'
 import { engagementAPI, type EngagementCustomer, type EngagementOverview } from '@/api/admin/engagement'
+import { useCompactCards } from '@/composables/useCompactCards'
 import { formatCny } from '@/utils/currency'
 import { formatRelativeTime } from '@/utils/format'
 
@@ -102,9 +106,13 @@ const overview = ref<EngagementOverview | null>(null)
 const loading = ref(false)
 const refitting = ref(false)
 const error = ref('')
+/** The server's own setting behind the error, when that is what stopped it. */
+const reason = ref('')
 const filter = ref<EngagementFilter>('all')
 const search = ref('')
 const selected = ref<number | null>(null)
+const customerList = ref<HTMLElement | null>(null)
+const compactCards = useCompactCards(customerList)
 const filterOptions: EngagementFilter[] = ['all', 'likely', 'deplete', 'risk']
 let controller: AbortController | undefined
 let timer: ReturnType<typeof setInterval> | undefined
@@ -113,6 +121,7 @@ let disposed = false
 function failed(e: unknown) {
   const status = (e as { status?: number; response?: { status?: number } })?.status ?? (e as { response?: { status?: number } })?.response?.status
   error.value = status === 503 ? t('engagement.disabled') : t('engagement.loadFailed')
+  reason.value = status === 503 ? 'ENGAGEMENT_DISABLED' : ''
 }
 
 async function reload() {
@@ -159,12 +168,12 @@ const filterTabs = computed(() => filterOptions.map((option) => ({ value: option
 const rows = computed(() => customers.value.filter((c) => matchesFilter(c, filter.value) && matchesSearch(c, search.value))
   .map((c) => ({ ...c, p7: c.forecast.p_topup_7d, next: c.forecast.next_topup_days ?? Infinity, daily: c.expected_daily_spend, runway: c.runway_days ?? Infinity })))
 const columns = computed<Column[]>(() => [
-  { key: 'email', label: t('engagement.columns.customer'), sortable: true, mobileRole: 'title', width: 160 },
-  { key: 'level', label: t('engagement.columns.state'), sortable: true, mobileRole: 'pair', width: 80 },
-  { key: 'daily', label: t('engagement.columns.daily'), sortable: true, mobileRole: 'pair', width: 80 },
-  { key: 'runway', label: t('engagement.columns.balance'), sortable: true, mobileRole: 'pair', width: 80 },
-  { key: 'p7', label: t('engagement.columns.p7'), sortable: true, mobileRole: 'corner', width: 80 },
-  { key: 'next', label: t('engagement.columns.next'), sortable: true, mobileRole: 'pair', width: 80 },
+  { key: 'email', label: t('engagement.columns.customer'), sortable: true, mobileRole: 'title', width: 156 },
+  { key: 'level', label: t('engagement.columns.state'), sortable: true, mobileRole: 'pair', width: 88 },
+  { key: 'daily', label: t('engagement.columns.daily'), sortable: true, mobileRole: 'pair', width: 72, numeric: true },
+  { key: 'runway', label: t('engagement.columns.balance'), sortable: true, mobileRole: 'pair', width: 88 },
+  { key: 'p7', label: t('engagement.columns.p7'), sortable: true, mobileRole: 'corner', width: 84 },
+  { key: 'next', label: t('engagement.columns.next'), sortable: true, mobileRole: 'pair', width: 96 },
 ])
 const cards = computed<Array<{ key: string; label: string; figure: string; caption: string }>>(() => {
   const s = overview.value?.summary
@@ -191,17 +200,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-:root body .engagement-alert:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; color: var(--ag-crit-ink) !important; }
 /* One line for who, one for why: every row is as high as the next. The whole address opens with the row. */
 :root body .engagement-customer:not(#ag) { display: block; max-width: 100%; padding: 0; border: 0; background: transparent !important; text-align: left; }
 :root body .engagement-customer > span:not(#ag) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 1023px) {
-  :root body .engagement-customer > span:not(#ag) { white-space: normal; }
-  /* On a card a state stands on the line of the figures beside it. */
-  :root body .engagement-state:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 400; line-height: 24px; }
-}
+/* A card shows the whole address, and its state stands on the line of the figures beside it. */
+:root body .data-card-list .engagement-customer > span:not(#ag) { white-space: normal; }
+:root body .data-card-list .engagement-state:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); }
 .engagement-driver[data-effect='up']::before { content: '↑ '; }
 .engagement-driver[data-effect='down']::before { content: '↓ '; }
-.engagement-chance { display: grid; justify-items: center; gap: 4px; }
-.engagement-chance > .ag-meter { width: 96px; }
+.engagement-chance { display: grid; justify-items: center; gap: var(--ag-space-02); }
+.engagement-chance > .ag-meter { width: var(--ag-space-12); }
 </style>

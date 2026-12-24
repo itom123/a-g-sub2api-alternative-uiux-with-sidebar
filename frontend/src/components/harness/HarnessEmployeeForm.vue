@@ -45,7 +45,7 @@
         <section v-else class="ag-sections assignment" aria-labelledby="employee-key-title">
           <TitleCard :title="t('harness.keyAndGroup')" title-id="employee-key-title">
             <template #left>
-              <RouterLink class="btn btn-secondary employee-keys" to="/keys" target="_blank" rel="noopener noreferrer" data-testid="harness-manage-keys">{{ t('harness.manageKeys') }}<span class="sr-only"> {{ t('harness.newTab') }}</span></RouterLink>
+              <RouterLink class="btn btn-secondary" to="/keys" target="_blank" rel="noopener noreferrer" data-testid="harness-manage-keys">{{ t('harness.manageKeys') }}<span class="sr-only"> {{ t('harness.newTab') }}</span></RouterLink>
             </template>
             <template #right><RefreshButton data-testid="harness-refresh-keys" size="md" :label="t('harness.refreshKeys')" :loading="loading" :disabled="busy || loading" @refresh="emit('refresh')" /></template>
           </TitleCard>
@@ -182,23 +182,27 @@ watch(() => [props.error, props.stale], () => {
 <style scoped>
 .employee-form { min-width: 0; }
 #key-context:empty { display: none; }
-:root body .employee-keys:not(#ag):not(#ag) { padding: 4px 12px !important; line-height: 20px; }
-.employee-note { display: grid; gap: 4px; padding: 12px calc(var(--ag-u) * 1.5); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.employee-note { display: grid; gap: var(--ag-space-02); padding: var(--ag-space-04) var(--ag-space-06); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 :root body .employee-error:not(#ag), :root body .employee-problem:not(#ag) { color: var(--ag-crit-ink) !important; font-weight: 600; text-align: center; }
 :root body .employee-warning:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .key-usage dd:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-:root body .key-usage > div:not(#ag) { min-height: calc(var(--ag-u) * 4); padding: 8px; }
-.employee-switches { padding: 4px calc(var(--ag-u) * 1.5); }
+:root body .key-usage > div:not(#ag) { min-height: var(--ag-space-10); padding: var(--ag-space-03); }
+.employee-switches { padding: var(--ag-space-02) var(--ag-space-06); }
 .employee-rule { text-align: center; }
 /* Balanced lines must not cut a Chinese word. */
-:root:lang(zh) body .employee-note:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+@media (min-width: 360px) { :root:lang(zh) body .employee-note:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 /* A part that waits behind its name: the band is a title card, the mark stands at the right wall. */
 .employee-fold { background: var(--ag-paper); }
-:root body .employee-fold > summary:not(#ag):not(#ag) { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: var(--ag-band); padding: 4px calc(var(--ag-u) * 3); font-size: var(--ag-type-body); font-weight: 500; line-height: 20px; text-align: center; text-wrap: balance; cursor: pointer; }
-:root body .employee-fold > summary:not(#ag):not(#ag)::before { position: absolute; right: calc(var(--ag-u) * 1.5); margin: 0; }
-:root body .employee-fold > summary:is(:hover, :focus-visible):not(#ag):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
-.employee-fold[open] > summary { border-bottom: 1px solid var(--ag-rule); }
+:root body .employee-fold > summary:not(#ag):not(#ag) { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--ag-space-04); width: 100%; min-height: var(--ag-band); padding: var(--ag-space-02) var(--ag-space-09); font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; cursor: pointer; }
+/* Its middle stands under the middle of the marks and boxes of the other rows. */
+:root body .employee-fold > summary:not(#ag):not(#ag)::before { position: absolute; right: calc(var(--ag-pad-room) + var(--ag-space-02)); margin: 0; }
+:root body .employee-fold > summary:hover:not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body .employee-fold > summary:focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -2); }
+.employee-fold[open] > summary { border-bottom: 1px solid var(--ag-wall) !important; }
 .employee-fold small { font-size: var(--ag-type-caption); }
-@media (max-width: 767px) { .employee-note, .employee-switches { padding-inline: var(--ag-u); } }
-@media (max-width: 639px) { .employee-note { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
+@media (max-width: 767px) {
+  .employee-note, .employee-switches { padding-inline: var(--ag-space-05); }
+  :root body .employee-fold > summary:not(#ag):not(#ag) { padding-inline: var(--ag-space-08); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
+}
+@media (max-width: 767px) { .employee-note { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
 </style>

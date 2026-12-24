@@ -43,9 +43,9 @@ for (const theme of ['light', 'dark'] as const) {
       await page.screenshot({ path: info.outputPath(`fleet-models-${width}.png`), fullPage: true })
       await page.getByTestId('fleet-view-workspaces').click()
       if (width >= 1024) {
-        await page.locator('.sidebar-logo').click()
-        // The page takes the index's room up to the frame's own limit (1344px), and stays centred beyond it.
-        await expect.poll(async () => (await page.locator('.fleet-page').boundingBox())!.width).toBeGreaterThanOrEqual(Math.min(rootWidth + 200, 1343))
+        await page.locator('.ag-sidebar-toggle').click()
+        // The page takes the index's room up to the frame's own limit (--ag-set-limit, 1232px since 24 December 2026), and stays centred beyond it.
+        await expect.poll(async () => (await page.locator('.fleet-page').boundingBox())!.width).toBeGreaterThanOrEqual(Math.min(rootWidth + 200, 1231))
         await noOverflow(page)
       }
       expect(errors).toEqual([])

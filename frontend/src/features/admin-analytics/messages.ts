@@ -5,7 +5,7 @@ export const monitorMessages = {
     stale: '已过期', outdated: '数据已过期，请勿据此判断当前状况。',
     overview: '运行概览', settings: '监控设置',
     range: '观测窗口', platform: '平台', group: '分组', all: '全部', refresh: '刷新', auto: '自动刷新',
-    loadFailed: '观测数据加载失败', retained: '观测数据更新失败，显示的是上次的结果。', retry: '重新加载',
+    loadFailed: '观测数据加载失败', retained: '观测数据更新失败，显示的是上次的结果。', retry: '重试',
     freshness: '数据截至 {time}', partial: '所选窗口的数据尚不完整。', lag: '聚合延迟 {seconds} 秒',
     disabled: '监控未开启。开启后会根据真实请求生成观测数据。', modeOff: '系统未使用 V2 监控；请先在功能设置中启用。',
     health: '渠道健康', healthy: '正常', warning: '需关注', critical: '异常', unknown: '待观测',
@@ -24,7 +24,7 @@ export const monitorMessages = {
     stale: 'Out of date', outdated: 'The data are out of date and do not show the present state.',
     overview: 'Operations overview', settings: 'Monitor settings',
     range: 'Observation window', platform: 'Platform', group: 'Group', all: 'All', refresh: 'Refresh', auto: 'Auto refresh',
-    loadFailed: 'Could not load the observations', retained: 'The refresh failed. These are the last results.', retry: 'Reload',
+    loadFailed: 'Could not load the observations', retained: 'The refresh failed. These are the last results.', retry: 'Retry',
     freshness: 'Data through {time}', partial: 'The selected window is not fully covered yet.', lag: 'Aggregation lag {seconds}s',
     disabled: 'Monitoring is disabled. Enable it to collect observations from real requests.', modeOff: 'V2 monitoring is not active in system feature settings.',
     health: 'Channel health', healthy: 'Healthy', warning: 'Watch', critical: 'Critical', unknown: 'Unrated',
@@ -34,7 +34,7 @@ export const monitorMessages = {
     cache: 'Cache hit rate', cacheHint: 'of cacheable tokens', rpm: 'Requests / minute',
     channels: 'Group performance', channelsHint: 'Locate issues by platform and group; low samples remain unrated.',
     channel: 'Platform / group', state: 'Health', count: 'Requests', errorRate: 'Error rate',
-    errors: 'Error breakdown', ignored: 'not counted',
+    errors: 'Error breakdown', ignored: 'Not counted',
     noErrors: 'No errors recorded in this window', empty: 'No observations in this window', clear: 'Clear filters',
   },
 }
@@ -42,7 +42,7 @@ export const monitorMessages = {
 export const paymentMessages = {
   zh: {
     title: '支付概览', description: '收入、支付转化与客户贡献，一眼看清经营变化。', range: '统计窗口', days: '{count} 天',
-    currency: '结算币种', refresh: '刷新', loadFailed: '支付数据加载失败。', retained: '已保留上次结果，请留意统计时间。', retry: '重试',
+    currency: '结算币种', refresh: '刷新', loadFailed: '支付数据加载失败', retained: '支付数据更新失败，显示的是上次的结果。', retry: '重试',
     gross: '实收金额', paidOrders: '{count} 笔已付订单', vs: '较前 {days} 天 {change}', noBaseline: '前期无收款，暂无可比基数',
     conversion: '订单支付转化', conversionHint: '{paid} / {total} 笔本期创建订单已支付',
     payers: '付费客户', repeatHint: '{count} 位期内复购 · {rate}',
@@ -61,7 +61,7 @@ export const paymentMessages = {
   },
   en: {
     title: 'Payment overview', description: 'Revenue, conversion and customer contribution at a glance.', range: 'Reporting window', days: '{count} days',
-    currency: 'Settlement currency', refresh: 'Refresh', loadFailed: 'Could not load payment data.', retained: 'Previous results are retained; check their timestamp.', retry: 'Retry',
+    currency: 'Settlement currency', refresh: 'Refresh', loadFailed: 'Could not load payment data', retained: 'The refresh failed. These are the last results.', retry: 'Retry',
     gross: 'Gross receipts', paidOrders: '{count} paid orders', vs: '{change} vs previous {days} days', noBaseline: 'No previous receipts to compare',
     conversion: 'Order payment conversion', conversionHint: '{paid} / {total} orders created in this period paid',
     payers: 'Paying customers', repeatHint: '{count} repeat payers in period · {rate}',

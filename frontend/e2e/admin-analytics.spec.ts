@@ -62,16 +62,16 @@ async function assertMonitorControlGeometry(monitor: Locator) {
     expect(icon.width).toBeGreaterThanOrEqual(geometry.iconSize - .5)
     expect(icon.height).toBeGreaterThanOrEqual(geometry.iconSize - .5)
   }
-  // The two controls of the head are twins, as high as the band under it.
+  // The two controls of the head are twins, as high as the controls under it (40px, contract: controls).
   expect(geometry.head).toHaveLength(2)
   for (const side of geometry.head) {
-    expect(Math.abs(side.height - 48)).toBeLessThanOrEqual(1)
+    expect(Math.abs(side.height - 40)).toBeLessThanOrEqual(1)
     expect(Math.abs(side.width - geometry.head[0]!.width)).toBeLessThanOrEqual(1)
   }
-  // The controls are rooms of one band: 48px high, one width, from wall to wall, none over another. On a phone they stand in pairs and a last odd one takes its row.
+  // The controls are free fields of one set: 40px high, one width, from edge to edge, none over another. On a phone they stand in pairs and a last odd one takes its row.
   const rows = new Map<number, typeof geometry.rooms>()
   for (const room of geometry.rooms) {
-    expect(Math.abs(room.height - 48)).toBeLessThanOrEqual(1)
+    expect(Math.abs(room.height - 40)).toBeLessThanOrEqual(1)
     rows.set(Math.round(room.y), [...(rows.get(Math.round(room.y)) ?? []), room])
   }
   if (geometry.viewport >= 768) expect(rows.size).toBe(1)
@@ -115,6 +115,9 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(monitor.getByTestId('monitor-health')).toContainText('65')
         await expect(monitor.getByTestId('monitor-success')).toContainText('90.0%')
         await expect(monitor.locator('table').first()).toContainText('Production group')
+        // The fixture ends weeks ago: old figures are called old, over them and in every row, never healthy.
+        await expect(monitor.getByTestId('monitor-limits')).toBeVisible()
+        await expect(monitor.locator('table').first().locator('tbody tr')).toContainText(locale === 'zh' ? '已过期' : 'Out of date')
         await assertMonitorControlGeometry(monitor)
         const choose = async (filter: string, option: string) => {
           await monitor.getByTestId(filter).locator('.select-trigger').click()
@@ -194,4 +197,39 @@ for (const theme of ['light', 'dark'] as const) {
       })
     }
   }
+}
+
+// One frame holds the score and its four readings, and the page waits in its own shape: nothing moves when the figures arrive.
+for (const width of [390, 768, 1440]) {
+  test(`the channel overview waits in the shape it will have at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 })
+    await prepare(page, 'light', true, 'admin', 'zh')
+    let answer = () => {}
+    const held = new Promise<void>(resolve => { answer = resolve })
+    const fresh = { ...coverage, data_through: new Date().toISOString(), computed_at: new Date().toISOString() }
+    await page.route('**/api/v1/admin/channel-monitor-v2/**', async route => {
+      const endpoint = new URL(route.request().url()).pathname.split('/').at(-1)
+      await held
+      await route.fulfill({ json: { code: 0, data: endpoint === 'dimensions' ? { platforms: [{ value: 'openai', label: 'OpenAI', request_count: 100 }, { value: 'anthropic', label: 'Anthropic', request_count: 0 }], groups: [{ id: 1, name: 'Production group', platform: 'openai', request_count: 100 }, { id: 2, name: 'Research group', platform: 'openai', request_count: 0 }], models: [] }
+        : endpoint === 'matrix' ? { coverage: fresh, group_by: 'platform_group', items: [{ platform: 'openai', group_id: 1, group_name: 'Production group', metrics, health, buckets: [] }] }
+          : endpoint === 'errors' ? { coverage: fresh, items: [{ category: 'upstream_5xx', count: 10, rate: .1 }] } : { ...snapshot, coverage: fresh } } })
+    })
+    await page.goto('/admin/channels/monitor')
+    const monitor = page.getByTestId('channel-overview')
+    const box = async (target: Locator) => { const at = (await target.boundingBox())!; return [at.x, at.y, at.width, at.height].map(Math.round) }
+    const shape = async () => ({
+      settings: await box(monitor.getByRole('button', { name: '监控设置' })),
+      score: await box(monitor.locator('.ag-star')), readings: await box(monitor.locator('.ag-figures')), trend: await box(monitor.locator('.monitor-trend')),
+    })
+    await expect(monitor.locator('.ag-star .ag-waiting').first()).toBeVisible()
+    for (const filter of ['monitor-platform', 'monitor-group']) await expect(monitor.getByTestId(filter).locator('.select-trigger')).toBeDisabled()
+    const waiting = await shape()
+    answer()
+    await expect(monitor.getByTestId('monitor-health')).toContainText('65')
+    await expect(monitor.getByTestId('monitor-limits')).toHaveCount(0)
+    await expect(monitor.locator('table').first().locator('tbody tr')).toContainText('需关注')
+    expect(await shape()).toEqual(waiting)
+    const frames = await monitor.locator('.ag-star, .ag-figures').evaluateAll(parts => new Set(parts.map(part => part.parentElement)).size)
+    expect(frames, 'the score and its readings share one frame').toBe(1)
+  })
 }

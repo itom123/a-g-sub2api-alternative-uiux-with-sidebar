@@ -484,9 +484,11 @@ type BulkUpdateAccountsInput struct {
 	Status         string
 	Schedulable    *bool
 	GroupIDs       *[]int64
-	Credentials    map[string]any
-	Extra          map[string]any
-	ProbeEnabled   *bool
+	// GroupIDsMode says what happens with GroupIDs: "" or "replace", "add" or "remove".
+	GroupIDsMode string
+	Credentials  map[string]any
+	Extra        map[string]any
+	ProbeEnabled *bool
 	// SkipMixedChannelCheck skips the mixed channel risk check when binding groups.
 	// This should only be set when the caller has explicitly confirmed the risk.
 	SkipMixedChannelCheck bool

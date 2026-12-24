@@ -75,5 +75,5 @@ const rhythm = computed(() => {
 
 <style scoped>
 /* "Calls per active day" keeps to one line in a quarter of a narrow frame, so the figures of a row stand on one line. */
-:root body .account-consistency-metrics > div:not(#ag):not(#ag) { padding-inline: 8px; }
+:root body .account-consistency-metrics > div:not(#ag):not(#ag) { padding-inline: var(--ag-space-03); }
 </style>

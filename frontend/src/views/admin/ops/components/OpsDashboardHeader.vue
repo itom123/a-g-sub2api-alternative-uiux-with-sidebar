@@ -8,7 +8,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import TitleCard from '@/components/common/TitleCard.vue'
 import Icon from '@/components/icons/Icon.vue'
-import RefreshButton from '@/components/common/RefreshButton.vue'
+import RefreshStamp from '@/components/admin/dashboard/RefreshStamp.vue'
 import OpsBars, { type OpsBar } from './OpsBars.vue'
 import OpsMeter, { type MeterTone } from './OpsMeter.vue'
 import OpsReading from './OpsReading.vue'
@@ -351,20 +351,26 @@ function partTone(score: number): MeterTone {
   if (score >= HEALTH_CRIT_BELOW) return 'warn'
   return 'crit'
 }
+/** Before the first answer every row stands where it will, with a dash, so nothing below moves when the answer comes. */
+const waiting = computed(() => !overview.value && props.loading)
 const healthParts = computed<HealthPart[]>(() => {
   const ov = overview.value
+  if (waiting.value) return partsOf(null).map((part) => ({ ...part, score: 0, detail: '', tone: 'unknown' as const }))
   if (!ov || !healthHasScore.value) return []
-  const errorPct = clampPercent((ov.error_rate ?? 0) * 100)
-  const p90 = ov.ttft?.p90_ms
-  const sm = ov.system_metrics
+  return partsOf(ov).map((part) => ({ ...part, score: clampPercent(part.score), tone: partTone(part.score) }))
+})
+function partsOf(ov: OpsDashboardOverview | null): Array<Omit<HealthPart, 'tone'>> {
+  const errorPct = clampPercent((ov?.error_rate ?? 0) * 100)
+  const p90 = ov?.ttft?.p90_ms
+  const sm = ov?.system_metrics
   const cpu = sm?.cpu_usage_percent
   const mem = sm?.memory_usage_percent
   const cpuScore = isFiniteNumber(cpu) ? partScore(cpu, 80, 100) : 100
   const memScore = isFiniteNumber(mem) ? partScore(mem, 85, 100) : 100
-  const jobs = ov.job_heartbeats ?? []
+  const jobs = ov?.job_heartbeats ?? []
   const failing = jobs.filter(jobFailing).length
   const storage = sm?.db_ok === false ? 0 : sm?.redis_ok === false ? 50 : 100
-  const parts: Array<Omit<HealthPart, 'tone'>> = [
+  return [
     { key: 'errors', label: t('admin.ops.healthParts.errors'), weight: 35, score: partScore(errorPct, 1, 10), detail: t('admin.ops.healthParts.errorRate', { value: `${trimNumber(errorPct)}%` }) },
     {
       key: 'ttft',
@@ -395,8 +401,7 @@ const healthParts = computed<HealthPart[]>(() => {
       detail: jobs.length ? t('admin.ops.healthParts.jobsDetail', { failed: failing, total: jobs.length }) : '—'
     }
   ]
-  return parts.map((part) => ({ ...part, score: clampPercent(part.score), tone: partTone(part.score) }))
-})
+}
 
 // --- Findings: what is wrong, in priority order, with what to do about it ---
 
@@ -479,6 +484,7 @@ const findingsMore = computed(() => Math.max(0, findings.value.length - FINDINGS
 // its error budget used). Only readings with a limit are ranked.
 interface WatchItem { key: string; label: string; text: string; used: number; tone: MeterTone }
 const watchNext = computed<WatchItem[]>(() => {
+  if (waiting.value) return [t('admin.ops.sla'), t('admin.ops.requestErrors'), t('admin.ops.upstreamErrors'), 'TTFT P99', 'CPU'].map((label) => ({ key: label, label, text: '', used: 0, tone: 'unknown' }))
   const thresholds = props.thresholds
   const items: WatchItem[] = []
   const add = (key: string, label: string, text: string, used: number) => {
@@ -503,7 +509,7 @@ const watchNext = computed<WatchItem[]>(() => {
   if (isFiniteNumber(mem)) add('memory', t('admin.ops.memory'), `${mem.toFixed(1)}% / 85%`, mem / 85)
   return items.sort((a, b) => b.used - a.used)
 })
-const usedText = (item: WatchItem) => `${Math.round(item.used * 100)}%`
+const usedText = (item: WatchItem) => (item.tone === 'unknown' ? '—' : `${Math.round(item.used * 100)}%`)
 
 /** Beside the state, one thing: how many problems there are, or why nothing is scored. */
 const healthReason = computed(() => {
@@ -522,8 +528,8 @@ const breakdown = computed<Array<{ key: string; title: string; rows: OpsBar[] }>
     key: 'parts',
     title: t('admin.ops.healthParts.title'),
     rows: healthParts.value.map((part) => ({
-      key: part.key, label: part.label, side: t('admin.ops.healthParts.weight', { weight: part.weight }), text: part.detail,
-      value: String(Math.round(part.score)), share: part.score, tone: part.tone, valueText: `${Math.round(part.score)} / 100 · ${part.detail}`
+      key: part.key, label: part.label, side: t('admin.ops.healthParts.weight', { weight: part.weight }), text: part.detail, share: part.score, tone: part.tone,
+      ...(waiting.value ? { value: '—' } : { value: String(Math.round(part.score)), valueText: `${Math.round(part.score)} / 100 · ${part.detail}` })
     }))
   },
   {
@@ -539,8 +545,9 @@ const breakdown = computed<Array<{ key: string; title: string; rows: OpsBar[] }>
 
 <template>
   <!-- What the page answers before anything is opened: is it well (the star), what is wrong and what to do (the findings,
-       only when there are any), and how far each configured limit is. Everything else waits behind the tabs below. -->
-  <div class="ag-sections" data-testid="ops-head">
+       only when there are any), and how far each configured limit is. Everything else waits behind the tabs below. One
+       part: the title, the scope it is read over, and all it names. -->
+  <div class="ag-part" data-testid="ops-head">
     <header class="ag-title-card" data-testid="ops-controls">
       <div class="ag-title-side">
         <template v-if="!props.fullscreen">
@@ -557,32 +564,39 @@ const breakdown = computed<Array<{ key: string; title: string; rows: OpsBar[] }>
         <span v-else class="ag-title-word">{{ scopeText }}</span>
       </div>
       <h2 :id="`${fieldId}-health`">{{ props.fullscreen ? t('admin.ops.title') : t('admin.ops.healthCondition') }}</h2>
-      <div class="ag-title-side ag-title-tools">
-        <RefreshButton
-          :loading="loading"
-          :disabled="loading"
-          :countdown="props.autoRefreshEnabled ? (props.autoRefreshCountdown ?? null) : null"
-          :interval="props.autoRefreshIntervalSeconds ?? null"
-          @refresh="emit('refresh')"
-        />
-        <time class="ag-title-word" data-testid="ops-updated" :datetime="props.lastUpdated?.toISOString()" :title="props.lastUpdated?.toLocaleString()">{{ updatedText }}</time>
-        <button
-          type="button"
-          class="my-auto"
-          :title="t(props.fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')"
-          :aria-label="t(props.fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')"
-          @click="props.fullscreen ? emit('exitFullscreen') : emit('enterFullscreen')"
-        >
-          <Icon :name="props.fullscreen ? 'x' : 'expand'" size="sm" aria-hidden="true" />
-        </button>
+      <!-- Refresh with its time is one control, full screen its neighbour. -->
+      <div class="ag-title-side">
+        <div class="ops-tools">
+          <RefreshStamp
+            :loading="loading"
+            :disabled="loading"
+            :countdown="props.autoRefreshEnabled ? (props.autoRefreshCountdown ?? null) : null"
+            :interval="props.autoRefreshIntervalSeconds ?? null"
+            @refresh="emit('refresh')"
+          >
+            <time data-testid="ops-updated" :datetime="props.lastUpdated?.toISOString()" :title="props.lastUpdated?.toLocaleString()">{{ updatedText }}</time>
+          </RefreshStamp>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            data-ag-icon-only
+            :title="t(props.fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')"
+            :aria-label="t(props.fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')"
+            @click="props.fullscreen ? emit('exitFullscreen') : emit('enterFullscreen')"
+          >
+            <Icon :name="props.fullscreen ? 'x' : 'expand'" size="sm" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </header>
 
-    <div v-if="!props.fullscreen" class="ag-rooms ops-scope" data-testid="ops-scope">
-      <div class="ag-tool-room"><Select :aria-label="t('admin.ops.errorLog.platform')" :model-value="platform" :options="platformOptions" @update:model-value="handlePlatformChange" /></div>
-      <div class="ag-tool-room"><Select :aria-label="t('admin.ops.errorLog.group')" :model-value="groupId" :options="groupOptions" @update:model-value="handleGroupChange" /></div>
-      <div class="ag-tool-room"><button type="button" class="btn btn-secondary" aria-haspopup="dialog" @click="emit('openAlertRules')">{{ t('admin.ops.alertRules.manage') }}</button></div>
-      <div class="ag-tool-room"><button type="button" class="btn btn-secondary" aria-haspopup="dialog" @click="emit('openSettings')">{{ t('common.settings') }}</button></div>
+    <div v-if="!props.fullscreen" class="ag-controls">
+      <div class="ag-tool-room ops-scope" data-testid="ops-scope">
+        <Select :aria-label="t('admin.ops.errorLog.platform')" :model-value="platform" :options="platformOptions" @update:model-value="handlePlatformChange" />
+        <Select :aria-label="t('admin.ops.errorLog.group')" :model-value="groupId" :options="groupOptions" @update:model-value="handleGroupChange" />
+        <button type="button" class="btn btn-secondary" aria-haspopup="dialog" @click="emit('openAlertRules')">{{ t('admin.ops.alertRules.manage') }}</button>
+        <button type="button" class="btn btn-secondary" aria-haspopup="dialog" @click="emit('openSettings')">{{ t('common.settings') }}</button>
+      </div>
     </div>
     <Select
       v-if="false"
@@ -592,82 +606,88 @@ const breakdown = computed<Array<{ key: string; title: string; rows: OpsBar[] }>
       @update:model-value="handleQueryModeChange"
     />
 
-    <section class="ag-star ops-star" data-testid="ops-health" :data-level="healthLevel" :aria-labelledby="`${fieldId}-health`">
-      <div class="account-hero-amount"><p class="account-hero-figure" style="--ag-digits: 3" data-testid="ops-health-score"><GlitchValue :value="healthFigure" /></p></div>
-      <div data-span="half">
-        <OpsMeter
-          :value="healthMeterValue"
-          :tone="healthTone"
-          :ticks="healthTicks"
-          :scale="breakdownOpen ? healthScale : []"
-          :label="t('admin.ops.healthCondition')"
-          :value-text="healthValueText"
-          data-testid="ops-health-meter"
-        />
-      </div>
-      <LoadingSpinner v-if="!overview && props.loading" size="lg" />
-      <p v-else class="account-runway-figure ops-state">
-        <strong class="badge" :class="HEALTH_BADGES[healthLevel]" data-testid="ops-health-state" :data-tone="healthTone">{{ healthStateLabel }}</strong>
-        <span v-if="healthReason" data-testid="ops-health-reason">{{ healthReason }}</span>
-      </p>
-    </section>
-
-    <section v-if="findings.length" class="ag-section" :aria-label="t('admin.ops.diagnosis.title')" data-testid="ops-diagnosis">
-      <ul class="ops-findings" data-testid="ops-findings">
-        <li v-for="item in findingsShown" :key="item.message" :data-type="item.type">
-          <div>
-            <p class="ops-finding-message"><span class="badge" :class="item.type === 'critical' ? 'badge-danger' : 'badge-warning'">{{ item.message }}</span></p>
-            <p>{{ item.impact }}</p>
+    <!-- Two sections: the score, what is wrong and what the score is made of, in one frame that explains itself; then how far
+         each configured limit is. -->
+    <div class="ag-sections">
+      <div class="ag-rooms" style="--ag-rooms: 1">
+        <section class="ag-star ops-star" data-testid="ops-health" :data-level="healthLevel" :aria-labelledby="`${fieldId}-health`">
+          <div class="account-hero-amount"><p class="account-hero-figure" style="--ag-digits: 3" data-testid="ops-health-score"><GlitchValue :value="healthFigure" /></p></div>
+          <div data-span="half">
+            <OpsMeter
+              :value="healthMeterValue"
+              :tone="healthTone"
+              :ticks="healthTicks"
+              :scale="breakdownOpen ? healthScale : []"
+              :label="t('admin.ops.healthCondition')"
+              :value-text="healthValueText"
+              data-testid="ops-health-meter"
+            />
           </div>
-          <p>{{ item.action }}</p>
-        </li>
-      </ul>
-      <div v-if="findingsMore" class="ag-floor">
-        <button type="button" class="btn btn-secondary" :aria-expanded="allFindings" data-testid="ops-findings-more" @click="allFindings = !allFindings">
-          {{ allFindings ? t('common.collapse') : t('admin.ops.healthMeter.more', { count: findingsMore }) }}
-        </button>
-      </div>
-    </section>
-
-    <!-- What the score is made of and what stands nearest to its limit. Under the bar it stands first, unless something is
-         wrong: then that does. Its name's own quarter folds it. -->
-    <div v-if="breakdown.length" class="ag-section" data-testid="ops-health-breakdown">
-      <div class="ag-rooms" data-stack :style="{ '--ag-rooms': breakdown.length }">
-        <section v-for="(list, index) in breakdown" :key="list.key" class="ag-section" :data-testid="`ops-health-${list.key}`">
-          <TitleCard :title="list.title">
-            <template #right>
-              <button v-if="index === 0 && !props.fullscreen" type="button" class="btn" data-fold :aria-expanded="breakdownOpen" :aria-label="t('admin.ops.healthParts.title')" data-testid="ops-health-how" @click="breakdownOpen = !breakdownOpen">
-                <Icon name="chevronDown" size="md" :class="breakdownOpen && 'rotate-180'" aria-hidden="true" />
-              </button>
-            </template>
-          </TitleCard>
-          <OpsBars v-if="breakdownOpen" fill :rows="list.rows" />
+          <LoadingSpinner v-if="!overview && props.loading" size="sm" class="ops-state-waiting" />
+          <p v-else class="account-runway-figure ops-state">
+            <strong class="badge" :class="HEALTH_BADGES[healthLevel]" data-testid="ops-health-state" :data-tone="healthTone">{{ healthStateLabel }}</strong>
+            <span v-if="healthReason" data-testid="ops-health-reason">{{ healthReason }}</span>
+          </p>
         </section>
-      </div>
-      <div v-if="breakdownOpen" class="ag-rooms ops-ranges" style="--ag-rooms: 3" data-testid="ops-health-legend">
-        <span v-for="range in healthRanges" :key="range.level" :data-level="range.level" :data-current="range.level === healthLevel ? 'true' : undefined">{{ range.label }} {{ range.span }}</span>
-      </div>
-    </div>
 
-    <dl class="ag-rooms ops-limits" data-testid="ops-metrics">
-      <OpsReading
-        v-for="room in limitRooms"
-        :key="room.key"
-        :data-limit="room.key"
-        :label="room.label"
-        :hint="room.hint"
-        :value="room.gauge.text"
-        :value-testid="room.testid"
-        :share="room.gauge.value"
-        :tone="room.gauge.tone"
-        :ticks="room.gauge.ticks"
-        :span="room.gauge.span"
-        :state="stateOf(room)"
-        :note="noteOf(room)"
-        :door="!props.fullscreen"
-        @open="room.open"
-      />
-    </dl>
+        <section v-if="findings.length" class="ag-section" :aria-label="t('admin.ops.diagnosis.title')" data-testid="ops-diagnosis">
+          <ul class="ops-findings" data-testid="ops-findings">
+            <li v-for="item in findingsShown" :key="item.message" :data-type="item.type">
+              <div>
+                <p class="ops-finding-message"><span class="badge" :class="item.type === 'critical' ? 'badge-danger' : 'badge-warning'">{{ item.message }}</span></p>
+                <p>{{ item.impact }}</p>
+              </div>
+              <p>{{ item.action }}</p>
+            </li>
+          </ul>
+          <div v-if="findingsMore" class="ag-floor">
+            <button type="button" class="btn btn-secondary" :aria-expanded="allFindings" data-testid="ops-findings-more" @click="allFindings = !allFindings">
+              {{ allFindings ? t('common.collapse') : t('admin.ops.healthMeter.more', { count: findingsMore }) }}
+            </button>
+          </div>
+        </section>
+
+        <!-- What the score is made of and what stands nearest to its limit. Under the bar it stands first, unless something is
+             wrong: then that does. Its name's own quarter folds it. -->
+        <div v-if="breakdown.length" class="ag-rooms" style="--ag-rooms: 1" data-testid="ops-health-breakdown">
+          <div class="ag-rooms" data-stack :style="{ '--ag-rooms': breakdown.length }">
+            <section v-for="(list, index) in breakdown" :key="list.key" class="ag-section" :data-testid="`ops-health-${list.key}`">
+              <TitleCard :title="list.title">
+                <template #right>
+                  <button v-if="index === 0 && !props.fullscreen" type="button" class="btn" data-fold :aria-expanded="breakdownOpen" :aria-label="t('admin.ops.healthParts.title')" data-testid="ops-health-how" @click="breakdownOpen = !breakdownOpen">
+                    <Icon name="chevronDown" size="md" :class="breakdownOpen && 'rotate-180'" aria-hidden="true" />
+                  </button>
+                </template>
+              </TitleCard>
+              <OpsBars v-if="breakdownOpen" fill :rows="list.rows" />
+            </section>
+          </div>
+          <div v-if="breakdownOpen" class="ag-rooms ops-ranges" style="--ag-rooms: 3" data-testid="ops-health-legend">
+            <span v-for="range in healthRanges" :key="range.level" :data-level="range.level" :data-current="range.level === healthLevel ? 'true' : undefined">{{ range.label }} {{ range.span }}</span>
+          </div>
+        </div>
+      </div>
+
+      <dl class="ag-rooms ops-limits" data-testid="ops-metrics">
+        <OpsReading
+          v-for="room in limitRooms"
+          :key="room.key"
+          :data-limit="room.key"
+          :label="room.label"
+          :hint="room.hint"
+          :value="room.gauge.text"
+          :value-testid="room.testid"
+          :share="room.gauge.value"
+          :tone="room.gauge.tone"
+          :ticks="room.gauge.ticks"
+          :span="room.gauge.span"
+          :state="stateOf(room)"
+          :note="noteOf(room)"
+          :door="!props.fullscreen"
+          @open="room.open"
+        />
+      </dl>
+    </div>
 
     <!-- Custom Time Range Dialog -->
     <BaseDialog :show="showCustomTimeRangeDialog" :title="t('admin.ops.customTimeRange.title')" @close="handleCustomTimeRangeCancel">
@@ -693,23 +713,30 @@ const breakdown = computed<Array<{ key: string; title: string; rows: OpsBar[] }>
 
 <style scoped>
 /* Quarters where a word, a figure and a line fit on one line each; pairs below that. */
-:is(.ops-scope, .ops-limits) { --ag-rooms: 4; margin: 0; }
-@media (max-width: 1151px) { :is(.ops-scope, .ops-limits) { --ag-rooms: 2; } }
-:root body .ops-state > .badge:not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
+.ops-limits { --ag-rooms: 4; margin: 0; }
+@media (max-width: 1151px) { .ops-limits { --ag-rooms: 2; } }
+/* The right side is the left field's twin: the time beside the refresh, full screen at the wall. */
+.ops-tools { display: grid; grid-template-columns: minmax(0, 1fr) var(--ag-control); gap: var(--ag-gap-set); width: 100%; }
+/* The outer two of the four stand on the edges of the title card's fields; a phone takes them in pairs. */
+:root body .ops-scope:not(#ag) { grid-auto-flow: row; grid-template-columns: 25% minmax(0, 1fr) minmax(0, 1fr) 25%; }
+@media (max-width: 767px) { :root body .ops-scope:not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+:root body .ops-state > .badge:not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
 /* The mark at the word's left is answered at its right, so a state that stands alone keeps to the axis. */
-.ops-state:not(:has(> span))::after { content: ''; width: 4px; }
-:root body .ops-ranges > span:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); padding: 0 8px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .ops-ranges > span[data-current]:not(#ag) { font-weight: 700; color: var(--ag-ink) !important; }
+.ops-state:not(:has(> span))::after { content: ''; width: var(--ag-space-02); }
+/* While the first answer is on its way the mark stands on the state's own line, so the star keeps its height. */
+.ops-state-waiting { margin-block: var(--ag-space-01); }
+:root body .ops-ranges > span:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); padding: 0 var(--ag-space-03); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ops-ranges > span[data-current]:not(#ag) { font-weight: 600; color: var(--ag-ink) !important; }
 /* What is wrong at the left wall, what to do at the right, one height for every row. */
 .ops-findings { display: grid; grid-auto-rows: 1fr; margin: 0; padding: 0; list-style: none; }
-.ops-findings > li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: calc(var(--ag-u) * 1.5); min-height: 64px; padding: 8px calc(var(--ag-u) * 1.5); }
+.ops-findings > li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: var(--ag-space-06); min-height: var(--ag-row-list-tall); padding: var(--ag-space-03) var(--ag-space-06); }
 :root body .ops-findings > li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .ops-findings p:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: 20px; }
+:root body .ops-findings p:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 :root body .ops-findings > li > p:not(#ag) { text-align: right; text-wrap: balance; }
-:root body .ops-findings .badge:not(#ag):not(#ag) { align-items: baseline; justify-content: flex-start; font-size: var(--ag-type-body); font-weight: 700; line-height: 24px; text-align: left; }
+:root body .ops-findings .badge:not(#ag):not(#ag) { align-items: baseline; justify-content: flex-start; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-align: left; }
 @media (max-width: 767px) {
   .ops-findings { grid-auto-rows: auto; }
-  .ops-findings > li { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 12px var(--ag-u); }
+  .ops-findings > li { grid-template-columns: minmax(0, 1fr); gap: var(--ag-space-02); padding: var(--ag-space-04) var(--ag-space-05); }
   :root body .ops-findings > li > p:not(#ag) { text-align: left; text-wrap: pretty; }
 }
 </style>

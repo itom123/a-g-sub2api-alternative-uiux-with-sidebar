@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/stretchr/testify/require"
 )
 
@@ -139,6 +140,8 @@ func TestAdminService_UpdateUserBalance_RejectsNegativeResult(t *testing.T) {
 	_, err := svc.UpdateUserBalance(context.Background(), 7, 4, "subtract", "")
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "balance cannot be negative")
+	require.ErrorIs(t, err, ErrBalanceNegative)
+	require.Equal(t, 400, infraerrors.Code(err), "a refusal the administrator can read, not an internal error")
 	require.Empty(t, repo.changes, "refused adjustment must not be applied")
 	require.Equal(t, 3.0, repo.userRepoStub.user.Balance)
 }
@@ -260,4 +263,24 @@ func TestAdminService_UpdateUserBalance_AffiliateFailureDoesNotRollbackRecharge(
 	require.Equal(t, 15.0, user.Balance)
 	require.Equal(t, []adminRechargeAffiliateAccrual{{userID: 7, amount: 5}}, affiliate.calls)
 	require.Len(t, redeemRepo.created, 1)
+}
+
+type unreadableAfterBookingRepo struct{ *balanceUserRepoStub }
+
+func (unreadableAfterBookingRepo) GetByID(context.Context, int64) (*User, error) {
+	return nil, errors.New("connection lost")
+}
+
+// The balance is written before the account is read again. Failing then would let a retry with the same key book twice.
+func TestAdminService_UpdateUserBalance_BookedChangeIsNeverAnError(t *testing.T) {
+	repo := &balanceUserRepoStub{userRepoStub: &userRepoStub{user: &User{ID: 7, Balance: 3}}}
+	records := &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}}
+	svc := &adminServiceImpl{userRepo: unreadableAfterBookingRepo{repo}, redeemCodeRepo: records}
+
+	user, err := svc.UpdateUserBalance(context.Background(), 7, 4, "add", "")
+	require.NoError(t, err)
+	require.Equal(t, 7.0, user.Balance)
+	require.Len(t, repo.changes, 1)
+	require.Len(t, records.created, 1, "the change still leaves its record")
+	require.Equal(t, int64(7), *records.created[0].UsedBy)
 }

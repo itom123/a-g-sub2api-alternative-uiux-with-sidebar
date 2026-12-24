@@ -68,16 +68,21 @@ describe('ChannelMonitorView V2-only route', () => {
   })
   it('says over the figures that they are old or incomplete, and calls nothing healthy then', async () => {
     const good = { ...snapshot, coverage: { ...snapshot.coverage, data_through: new Date().toISOString(), bucket_seconds: 900 }, metrics: { ...snapshot.metrics, request_count: 90 }, health: { overall: 'healthy', minimum_sample: 50, score: 96 } }
+    const row = (id: number, overall: string) => ({ platform: 'openai', group_id: id, group_name: `Group ${id}`, metrics: { request_count: 90, error_rate: 0, ttft: latency }, health: { overall } })
     mocks.getSnapshot.mockResolvedValue(good)
+    mocks.getMatrix.mockResolvedValue({ items: [row(1, 'healthy'), row(2, 'unknown')] })
+    const states = (wrapper: Awaited<ReturnType<typeof view>>) => wrapper.findAll('.channel-overview-table tbody .channel-overview-state').map(state => state.text())
     const fresh = await view()
     expect(fresh.find('[data-testid="monitor-limits"]').exists()).toBe(false)
     expect(fresh.get('.channel-overview-star').text()).toContain('Healthy')
+    expect(states(fresh)).toEqual(['Healthy', 'Unrated'])
     fresh.unmount()
     mocks.getSnapshot.mockResolvedValue({ ...good, coverage: { ...good.coverage, data_through: new Date(Date.now() - 3 * 3600_000).toISOString(), coverage_complete: false } })
     const old = await view()
     expect(old.get('[data-testid="monitor-limits"]').text()).toContain('out of date')
     expect(old.get('[data-testid="monitor-limits"]').text()).toContain('not fully covered')
     expect(old.get('.channel-overview-star').text()).not.toContain('Healthy')
+    expect(states(old)).toEqual(['Out of date', 'Unrated'])
     old.unmount()
   })
   it('folds a long list of quiet groups behind its count, never one that needs a look', async () => {
@@ -92,6 +97,18 @@ describe('ChannelMonitorView V2-only route', () => {
     await more.trigger('click')
     expect(more.attributes('aria-expanded')).toBe('true')
     expect(listed()).toHaveLength(24)
+    wrapper.unmount()
+  })
+  it('keeps its place while the first answer is on its way: both filters stand and wait', async () => {
+    let answer: (value: unknown) => void = () => {}
+    mocks.getSnapshot.mockReturnValueOnce(new Promise(resolve => { answer = resolve }))
+    const wrapper = await view()
+    const filters = () => wrapper.findAll('[data-testid="monitor-platform"] button, [data-testid="monitor-group"] button')
+    expect(filters().map(filter => filter.attributes('disabled'))).toEqual(['', ''])
+    answer(snapshot)
+    await flushPromises()
+    // Nothing to choose between: they leave again.
+    expect(filters()).toHaveLength(0)
     wrapper.unmount()
   })
   it('offers another try when nothing could be read, and keeps the last result when a refresh fails', async () => {

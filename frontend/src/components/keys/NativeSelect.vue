@@ -14,8 +14,8 @@ const model = defineModel<string>({ required: true })
 
 <style scoped>
 .native-select { display: block; min-width: 0; background: var(--ag-paper); }
-:root body .native-select > select:not(#ag) { width: 100%; padding-inline-start: var(--ag-u); text-overflow: ellipsis; }
-:root body .native-select[data-fill] > select:not(#ag):not(#ag) { height: 100%; min-height: var(--ag-band); padding-inline: 40px; border: 0 !important; text-align: center; text-align-last: center; }
-.native-select[data-fill] > select:hover { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
-:root body .native-select[data-fill] > select:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body .native-select > select:not(#ag) { width: 100%; padding-inline-start: var(--ag-space-05); text-overflow: ellipsis; }
+:root body .native-select[data-fill] > select:not(#ag):not(#ag) { height: 100%; min-height: var(--ag-band); padding-inline: var(--ag-space-08); border: 0 !important; text-align: center; text-align-last: center; }
+:root body .native-select[data-fill] > select:hover:not(#ag) { background-color: var(--ag-hover) !important; }
+:root body .native-select[data-fill] > select:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -5px; }
 </style>

@@ -6,23 +6,28 @@
     @close="handleClose"
   >
     <div class="ag-sections">
-      <SetSection v-if="subject" :title="subject" :level="4" />
-      <RecordToolbar>
-        <template #search>
-          <SearchInput v-model="search" :placeholder="t('admin.announcements.searchUsers')" @update:model-value="handleSearch" />
-        </template>
-        <template #tools>
-          <button type="button" class="btn btn-secondary" :disabled="loading" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="load">
-            <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-          </button>
-        </template>
-      </RecordToolbar>
+      <!-- Whom the list is about, and the search in it: fields of one room, on the edges of the rows below. -->
+      <SetSection :title="subject || t('admin.announcements.readStatus')" :level="4">
+        <RecordToolbar class="ag-wide">
+          <template #search>
+            <SearchInput v-model="search" :placeholder="t('admin.announcements.searchUsers')" @update:model-value="handleSearch" />
+          </template>
+          <template #tools>
+            <button type="button" class="btn btn-secondary" :disabled="loading" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="load">
+              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
+            </button>
+          </template>
+        </RecordToolbar>
+      </SetSection>
 
       <DataTable
         class="read-status"
+        :lines="1"
         :columns="columns"
         :data="items"
         :loading="loading"
+        :error="loadFailed && !items.length ? t('admin.announcements.failedToLoadReadStatus') : undefined"
+        @retry="load"
         :server-side-sort="true"
         row-key="user_id"
         default-sort-key="email"
@@ -45,7 +50,7 @@
         <template #cell-read_at="{ value }"><RecordTime :value="value" line :none="t('admin.announcements.unread')" /></template>
 
         <template #empty>
-          <EmptyState :title="t(loadFailed ? 'admin.announcements.failedToLoadReadStatus' : 'admin.users.noMatches')" />
+          <EmptyState :title="t('admin.users.noMatches')" />
         </template>
       </DataTable>
 
@@ -119,7 +124,7 @@ const items = ref<AnnouncementUserReadStatus[]>([])
 const columns = computed<Column[]>(() => [
   { key: 'email', label: t('common.email'), sortable: true, mobileRole: 'title' },
   { key: 'username', label: t('admin.users.columns.username'), sortable: true, mobileRole: 'pair' },
-  { key: 'balance', label: t('common.balance'), sortable: true, mobileRole: 'pair' },
+  { key: 'balance', label: t('common.balance'), sortable: true, numeric: true, mobileRole: 'pair' },
   { key: 'eligible', label: t('admin.announcements.eligible'), mobileRole: 'pair' },
   { key: 'read_at', label: t('admin.announcements.readAt'), mobileRole: 'pair' }
 ])
@@ -260,4 +265,6 @@ onUnmounted(() => {
 
 <style scoped>
 :root body .read-status.table-wrapper:not(#ag) :deep(tr > [data-column='email']:first-child) { width: 32%; }
+/* The moment and its hour are one line. */
+:root body .read-status.table-wrapper:not(#ag) :deep(tr > [data-column='read_at']) { width: 184px; white-space: nowrap; }
 </style>

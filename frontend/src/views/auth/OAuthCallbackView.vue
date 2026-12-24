@@ -1,5 +1,5 @@
 <template>
-  <AuthLayout :title="stepTitle">
+  <AuthLayout :title="stepTitle" class="ag-auth-answers">
     <div class="ag-auth-step">
       <div class="ag-auth-step ag-auth-stage">
         <div v-if="isProcessing" class="ag-auth-body ag-auth-say"><LoadingSpinner /></div>
@@ -7,16 +7,15 @@
         <div v-else-if="needsRegistrationCompletion" class="ag-form ag-auth-body">
           <!-- The address comes from the provider and cannot change, so it is a line and not a field. -->
           <p class="ag-auth-line ag-auth-address" data-testid="registration-email">
-            <span class="sr-only">{{ t('auth.emailLabel') }}: </span>{{ registrationEmail }}
+            <span class="sr-only">{{ t('auth.emailLabel') }}: </span><BreakingText :text="registrationEmail" />
           </p>
           <!-- For the browser's password manager: the new password belongs to this address. -->
           <input class="sr-only" type="email" autocomplete="username" :value="registrationEmail" readonly tabindex="-1" aria-hidden="true" />
           <OAuthField
             v-if="invitationRequired"
             v-model="invitationCode"
-            class="ag-wide"
             kind="invitation"
-            :hint="t('auth.oidc.invitationRequired', { providerName })"
+            autofocus
             :disabled="isSubmitting"
             @keyup.enter="handleSubmitRegistration"
           />
@@ -24,6 +23,7 @@
             v-model="password"
             kind="new-password"
             :hint="t('auth.passwordHint')"
+            :autofocus="!invitationRequired"
             :disabled="isSubmitting"
             @keyup.enter="handleSubmitRegistration"
           />
@@ -33,6 +33,7 @@
             :disabled="isSubmitting"
             @keyup.enter="handleSubmitRegistration"
           />
+          <p v-if="invitationRequired" class="ag-auth-line"><Sentences :text="t('auth.oidc.invitationRequired', { providerName })" /></p>
         </div>
 
         <div v-else-if="invalidCallback" class="ag-auth-body ag-auth-say">
@@ -41,10 +42,10 @@
 
         <!-- An administrator copies these three values back to the authorization that opened this page. -->
         <div v-else class="ag-form ag-auth-body">
-          <div v-for="field in handoff" :key="field.id" :class="{ 'ag-wide': field.id === 'full-url' }">
+          <div v-for="field in handoff" :key="field.id">
             <label :for="`${fieldId}-${field.id}`" class="input-label">{{ field.label }}</label>
             <div class="relative">
-              <input :id="`${fieldId}-${field.id}`" class="input pr-11" :value="field.value" readonly />
+              <input :id="`${fieldId}-${field.id}`" class="input pr-11" :value="field.value" :placeholder="field.value ? undefined : '—'" readonly />
               <button
                 type="button"
                 class="ag-auth-copy"
@@ -61,7 +62,7 @@
           <p class="ag-auth-line">{{ t('auth.oauth.callbackHint') }}</p>
         </div>
 
-        <div class="ag-floor">
+        <div class="ag-floor" data-bleed>
           <button class="btn" :class="invalidCallback ? 'btn-primary' : 'btn-secondary'" type="button" @click="router.replace('/login')">
             {{ t('auth.backToLogin') }}
           </button>
@@ -86,6 +87,7 @@ import { useId, computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { AuthLayout } from '@/components/layout'
+import BreakingText from '@/components/common/BreakingText.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Icon from '@/components/icons/Icon.vue'
 import OAuthField from '@/components/auth/OAuthField.vue'
@@ -366,3 +368,10 @@ const copy = (value: string) => {
   copyToClipboard(value)
 }
 </script>
+
+<style scoped>
+/* The longest answer, an address, three fields and why a code is asked for, sets the size of all: waiting, asking and failing
+   stand in one frame. */
+.ag-auth-answers { --ag-auth-height: 516px; }
+@media (max-width: 767px) { .ag-auth-answers { --ag-auth-height: 532px; } }
+</style>

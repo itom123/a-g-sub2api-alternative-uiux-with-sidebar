@@ -59,23 +59,24 @@
           :columns="columns"
           :data="codes"
           :loading="loading"
+          :error="loadFailed && !codes.length ? t('admin.redeem.failedToLoad') : undefined"
+          @retry="loadCodes"
           row-key="id"
           selectable
-          :selected-keys="selectedIds"
+          :selected-keys="bulk.ids"
           :selection-label="(code: RedeemCode) => t('common.selectRow', { name: code.code })"
           :server-side-sort="true"
           default-sort-key="id"
           default-sort-order="desc"
           @sort="handleSort"
-          @update:selected-keys="setSelectedIds($event.map(Number))"
+          @update:selected-keys="bulk.setIds"
         >
           <template #cell-code="{ value, mobile }">
-            <div class="flex w-full min-w-0 items-center gap-2">
-              <code class="min-w-0 flex-1" :class="mobile ? 'break-all' : 'truncate'" :title="value">{{ value }}</code>
+            <div class="flex w-full min-w-0 gap-2" :class="mobile ? 'items-start' : 'items-center'">
+              <code class="min-w-0" :class="mobile ? '[overflow-wrap:anywhere]' : 'flex-1 truncate'" :title="value">{{ value }}</code>
               <button
                 type="button"
-                class="ag-row-action"
-                :class="{ '-my-1': mobile }"
+                class="ag-row-action code-copy"
                 :title="copiedCode === value ? t('admin.redeem.copied') : t('keys.copyToClipboard')"
                 :aria-label="copiedCode === value ? t('admin.redeem.copied') : t('keys.copyToClipboard')"
                 @click="copyToClipboard(value)"
@@ -91,10 +92,10 @@
 
           <template #cell-value="{ value, row, mobile }">
             <div v-if="row.type === 'subscription'" class="ag-cell-lines">
-              <span>{{ row.validity_days || 30 }} {{ t('admin.redeem.days') }}</span>
+              <span>{{ t('admin.redeem.expiryPresetDays', { days: row.validity_days || 30 }, row.validity_days || 30) }}</span>
               <span v-if="row.group" class="ag-cell-note" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.group.name">{{ row.group.name }}</span>
             </div>
-            <template v-else-if="row.type === 'balance' || row.type === 'admin_balance'">{{ formatCny(value) }}</template>
+            <template v-else-if="MONEY_TYPES.includes(row.type)">{{ formatCny(value).replace('¥-', '-¥') }}</template>
             <template v-else-if="row.type === 'invitation'">—</template>
             <template v-else>{{ value }}</template>
           </template>
@@ -129,16 +130,12 @@
           </template>
 
           <template #empty>
-            <EmptyState :title="t(loadFailed ? 'admin.redeem.failedToLoad' : searchQuery.trim() || activeFilterCount ? 'admin.redeem.noMatches' : 'admin.redeem.noCodes')" />
+            <EmptyState :title="t(searchQuery.trim() || activeFilterCount ? 'admin.redeem.noMatches' : 'admin.redeem.noCodes')" />
           </template>
         </DataTable>
-        <SelectionBand v-if="selectedCount > 0" :label="t('admin.redeem.selectedCount', { count: selectedCount })" @clear="clearSelectedCodes">
-          <button type="button" data-test="batch-update-open" class="btn btn-secondary" :disabled="batchUpdating" @click="openBatchUpdateDialog">
-            {{ t('admin.redeem.batchUpdateAct') }}
-          </button>
-        </SelectionBand>
-        <div v-else-if="filters.status === 'unused' && pagination.total > 0" class="ag-tool-room redeem-unused">
-          <button type="button" data-test="delete-unused-open" class="btn btn-danger" @click="showDeleteUnusedDialog = true">
+        <BulkBand :list="bulk" :acts="bulkActs" />
+        <div v-if="!bulk.count && !bulk.running && filters.status === 'unused' && pagination.total > 0" class="ag-floor redeem-unused">
+          <button type="button" data-test="delete-unused-open" class="btn btn-secondary" data-tone="crit" @click="showDeleteUnusedDialog = true">
             {{ t('admin.redeem.deleteAllUnused') }}
           </button>
         </div>
@@ -325,7 +322,7 @@
     >
       <form :id="`${fieldId}-batch-form`" data-test="batch-update-form" @submit.prevent="handleBatchUpdate">
         <div class="ag-sections">
-          <SetSection :title="t('admin.redeem.selectedCount', { count: selectedCount })" :level="4" bare>
+          <SetSection :title="t('admin.redeem.selectedCount', { count: bulk.count })" :level="4" bare>
             <div class="ag-rooms" data-stack>
               <BulkField v-model="batchUpdateForm.update_status" :label="t('admin.redeem.batchFields.status')" :control-id="`${fieldId}-batch-status`" test="batch-field-status">
                 <Select
@@ -402,13 +399,17 @@
       close-on-click-outside
       @close="closeResultDialog"
     >
-      <textarea
-        :aria-label="t('admin.redeem.generateCodesTitle')"
-        readonly
-        :value="generatedCodesText"
-        :style="{ height: textareaHeight }"
-        class="input redeem-codes"
-      ></textarea>
+      <!-- The codes are the dialog's one room. More than twelve run under its floor: the half line says there are more. -->
+      <div class="ag-sections">
+        <textarea
+          :aria-label="t('admin.redeem.generateCodesTitle')"
+          readonly
+          :value="generatedCodesText"
+          :style="{ '--codes': generatedCodes.length }"
+          :data-long="generatedCodes.length > 12 || undefined"
+          class="input redeem-codes"
+        ></textarea>
+      </div>
       <template #footer>
         <button type="button" class="btn btn-secondary" @click="copyGeneratedCodes">
           {{ copiedAll ? t('admin.redeem.copied') : t('admin.redeem.copyAll') }}
@@ -428,7 +429,7 @@ import { useId, ref, reactive, computed, nextTick, onMounted, onUnmounted, watch
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useClipboard } from '@/composables/useClipboard'
-import { useTableSelection } from '@/composables/useTableSelection'
+import { useBulkList } from '@/composables/useBulkList'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { adminAPI } from '@/api/admin'
 import {
@@ -465,7 +466,7 @@ import BulkField from '@/components/admin/BulkField.vue'
 import MoneyField from '@/components/admin/MoneyField.vue'
 import BreakingText from '@/components/common/BreakingText.vue'
 import RecordTime from '@/components/admin/RecordTime.vue'
-import SelectionBand from '@/components/admin/SelectionBand.vue'
+import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useCompactCards } from '@/composables/useCompactCards'
 
@@ -484,6 +485,9 @@ interface GroupOption {
   subscriptionType: SubscriptionType
   rate: number
 }
+
+/** A code of these kinds is worth money; an adjustment or a transfer writes one too, and can be negative. */
+const MONEY_TYPES: string[] = ['balance', 'admin_balance', 'affiliate_balance']
 
 const showGenerateDialog = ref(false)
 const showResultDialog = ref(false)
@@ -512,9 +516,6 @@ const batchGroupOptions = computed(() => [
 const generatedCodesText = computed(() => {
   return generatedCodes.value.map((code) => code.code).join('\n')
 })
-
-/** Whole lines only: twelve codes at most, the rest scrolls. */
-const textareaHeight = computed(() => `${Math.min(generatedCodes.value.length, 12) * 24}px`)
 
 const copiedAll = ref(false)
 
@@ -550,7 +551,7 @@ const downloadGeneratedCodes = () => {
 const columns = computed<Column[]>(() => [
   { key: 'code', label: t('admin.redeem.columns.code'), mobileRole: 'title' },
   { key: 'type', label: t('admin.redeem.columns.type'), sortable: true, mobileRole: 'lead' },
-  { key: 'value', label: t('admin.redeem.columns.value'), sortable: true, mobileRole: 'pair' },
+  { key: 'value', label: t('admin.redeem.columns.value'), sortable: true, numeric: true, mobileRole: 'pair' },
   { key: 'used_by', label: t('admin.redeem.columns.usedBy'), mobileRole: 'block' },
   { key: 'used_at', label: t('admin.redeem.columns.usedAt'), sortable: true, mobileRole: 'pair' },
   { key: 'expires_at', label: t('admin.redeem.columns.expiresAt'), sortable: true, mobileRole: 'pair' },
@@ -628,15 +629,29 @@ const showBatchUpdateDialog = ref(false)
 const deletingCode = ref<RedeemCode | null>(null)
 const copiedCode = ref<string | null>(null)
 
-const {
-  selectedIds,
-  selectedCount,
-  setSelectedIds,
-  clear: clearSelectedCodes
-} = useTableSelection<RedeemCode>({
+const bulk = useBulkList<RedeemCode>({
   rows: codes,
-  getId: (code) => code.id
+  getId: (code) => code.id,
+  getName: (code) => code.code,
+  reload: () => loadCodes(),
+  scope: () => [filters.type, filters.status, searchQuery.value],
+  fetchPage: (page, size) => adminAPI.redeem.list(page, size, { ...buildRedeemQueryFilters(), sort_by: 'id', sort_order: 'asc' }),
+  total: () => pagination.total,
+  pagination
 })
+// A used code is the record of what somebody received; the server keeps it.
+const deletableCodes = computed(() => bulk.rows.filter((code) => code.status !== 'used'))
+const bulkActs = computed<BulkActItem[]>(() => [
+  { key: 'edit', label: t('bulk.edit'), disabled: batchUpdating.value, onSelect: openBatchUpdateDialog },
+  { key: 'copy', label: t('bulk.copyCodes'), onSelect: () => void clipboardCopy(bulk.rows.map((code) => code.code).join('\n')) },
+  {
+    key: 'delete',
+    label: t('common.delete'),
+    danger: true,
+    count: deletableCodes.value.length,
+    onSelect: () => void bulk.act({ verb: t('common.delete'), title: t('admin.redeem.deleteCode'), message: t('bulk.cannotUndo'), rows: deletableCodes.value, danger: true }, (code) => adminAPI.redeem.delete(code.id))
+  }
+])
 
 const batchUpdateForm = reactive({
   update_status: false,
@@ -806,7 +821,7 @@ const resetBatchUpdateForm = () => {
 }
 
 const openBatchUpdateDialog = () => {
-  if (selectedCount.value === 0) {
+  if (bulk.count === 0) {
     appStore.showInfo(t('admin.redeem.selectCodesFirst'))
     return
   }
@@ -928,6 +943,7 @@ const confirmDelete = async () => {
 
   try {
     await adminAPI.redeem.delete(deletingCode.value.id)
+    bulk.remove([deletingCode.value.id])
     appStore.showSuccess(t('admin.redeem.codeDeleted'))
     showDeleteDialog.value = false
     deletingCode.value = null
@@ -968,7 +984,7 @@ const batchFieldChosen = computed(() =>
 )
 
 const handleBatchUpdate = async () => {
-  const ids = [...selectedIds.value]
+  const ids = [...bulk.ids]
   if (ids.length === 0) {
     appStore.showInfo(t('admin.redeem.selectCodesFirst'))
     return
@@ -989,7 +1005,7 @@ const handleBatchUpdate = async () => {
     const result = await adminAPI.redeem.batchUpdate(ids, fields)
     appStore.showSuccess(t('admin.redeem.batchUpdateSuccess', { count: result.updated }))
     showBatchUpdateDialog.value = false
-    clearSelectedCodes()
+    bulk.clear()
     loadCodes()
   } catch (error: any) {
     appStore.showError(error.response?.data?.detail || t('admin.redeem.failedToBatchUpdate'))
@@ -1021,26 +1037,53 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* The code and its user are the long words of a row. One action needs one place. */
+/* Every short fact takes the width of its words and stays on one line; a longer sum widens its column (--ag-figure-n: the
+   longest value DataTable has measured), the name of a plan under its days does not; the code and its user share the rest. One
+   action needs the width of its column's name. */
+:root body .ag-redeem-list:not(#ag) :deep(.table-wrapper :is(.ag-figure, .ag-figure-content)):not(#ag) { max-width: none; }
+.ag-redeem-list :deep(td[data-column='value'] .ag-cell-note) { max-width: 112px; }
+:root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > .w-11 + [data-column='code']) { width: auto; }
+:root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > [data-column='type']) { width: 128px; }
+:root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > [data-column='value']) { width: max(128px, calc(var(--ag-figure-2, 0px) + var(--ag-space-05))); }
 :root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > [data-column='used_by']) { width: 17%; }
-:root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > [data-column='type']) { width: 120px; }
-:root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > [data-column='actions']) { width: 80px; }
-/* What can be done with every unused code stands on the floor of their list, where the chosen ones have theirs. */
-.redeem-unused { flex: none; border-top: 1px solid var(--ag-rule); }
-/* A chosen group is written like the figures beside it. */
+:root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > :is([data-column='used_at'], [data-column='expires_at'], [data-column='status'])) { width: 104px; }
+:root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > [data-column='actions']) { width: 92px; }
+:root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > :is([data-column='value'], [data-column='used_at'], [data-column='expires_at'], [data-column='status'])) { white-space: nowrap; }
+@media (max-width: 1439px) {
+  :root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > [data-column='type']) { width: 120px; }
+  .ag-redeem-list :deep(td[data-column='value'] .ag-cell-note) { max-width: 96px; }
+  :root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > [data-column='value']) { width: max(104px, calc(var(--ag-figure-2, 0px) + var(--ag-space-03))); }
+  :root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > [data-column='used_by']) { width: 14%; }
+  :root body .ag-redeem-list:not(#ag) :deep(.table-wrapper tr > :is([data-column='used_at'], [data-column='expires_at'], [data-column='status'])) { width: 92px; }
+  :root body .ag-redeem-list:not(#ag) :deep(.table-wrapper.table-wrapper tr > :is([data-column='type'], [data-column='value'], [data-column='used_at'], [data-column='expires_at'], [data-column='status'])) { padding-inline: var(--ag-space-02) !important; }
+}
+/* What can be done with every unused code stands on the floor of their list, where the chosen ones have theirs: a band as
+   high as theirs, the button on the axis. */
+:root body .redeem-unused:not(#ag) { flex: none; padding: var(--ag-space-03); border-top: 1px solid var(--ag-wall) !important; }
+:root body .redeem-unused > .btn:not(#ag):not(#ag) { min-height: var(--ag-control-sm); padding-block: var(--ag-space-02); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* Under cards it is a free button of its own, as far from the last card as the cards are from each other; a finger takes 40px. */
+:root body .mobile-mode .redeem-unused:not(#ag) { padding: var(--ag-gap-group) 0 0; border: 0 !important; background: transparent; }
+:root body .mobile-mode .redeem-unused > .btn:not(#ag):not(#ag) { flex-basis: 100%; min-height: var(--ag-control); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+/* On a card the mark stands 8px after the code, on the first line of a long one: its square adds no height and no space. */
+.data-card .code-copy { margin-block: calc((var(--ag-lead-body) - var(--ag-control-sm)) / 2); margin-inline-start: calc((var(--ag-icon-control) - var(--ag-control-sm)) / 2); }
+@media (max-width: 767px) { .data-card .code-copy { margin-block: calc((var(--ag-lead-body) - var(--ag-control)) / 2); margin-inline-start: calc((var(--ag-icon-control) - var(--ag-control)) / 2); } }
 /* One, two or three questions share the first row evenly; every kind of code has two rows. */
 .redeem-generate { grid-template-columns: minmax(0, 1fr); }
-.redeem-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: calc(var(--ag-u) * 1.5); }
-@media (max-width: 767px) { .redeem-row { grid-auto-flow: row; gap: var(--ag-u); } }
-/* The number is as wide as its digits, so number and word stay on the axis of their room. */
-:root body .redeem-days:not(#ag):not(#ag) { display: block; min-width: 0; margin: 0; background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 600; line-height: 38px; text-align: center; white-space: nowrap; }
+.redeem-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--ag-gap-column); }
+@media (max-width: 767px) { .redeem-row { grid-auto-flow: row; gap: var(--ag-gap-field); } }
+/* The number is as wide as its digits, so number and word stay on the axis of their room, and on its middle line: the line is
+   as high as the control inside its frame. */
+:root body .redeem-days:not(#ag):not(#ag) { display: block; min-width: 0; margin: 0; background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 600; line-height: calc(var(--ag-control) - 2px); text-align: center; white-space: nowrap; }
 :root body .redeem-days > span:not(#ag):not(#ag) { margin-left: 1ch; color: inherit !important; }
-:root body .redeem-days > input:not(#ag):not(#ag):not(#ag) { display: inline; min-width: 0; height: 24px !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; color: inherit !important; font: inherit; line-height: 24px; vertical-align: baseline; text-align: center; appearance: textfield; }
-:root body .redeem-days:focus-within:not(#ag) { outline: 1px solid var(--ag-paper); outline-offset: -5px; }
+:root body .redeem-days > input:not(#ag):not(#ag):not(#ag) { display: inline; min-width: 0; height: var(--ag-lead-reading) !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; color: inherit !important; font: inherit; line-height: var(--ag-lead-reading); vertical-align: baseline; text-align: center; appearance: textfield; }
+:root body .redeem-days:focus-within:not(#ag) { outline: var(--ag-focus) solid var(--ag-paper); outline-offset: -4px; }
 .redeem-days > input::-webkit-outer-spin-button, .redeem-days > input::-webkit-inner-spin-button { margin: 0; appearance: none; }
 @media (max-width: 639px) { .redeem-days[data-long] > span { display: none; } }
 /* As tall as its neighbour's two fields. */
 :root body .redeem-notes:not(#ag) { height: 88px; min-height: 88px; resize: none; }
-/* The codes stand on the axis of the dialog; its frame is their frame. */
-:root body .redeem-codes:not(#ag) { display: block; width: 100%; min-height: 0; padding: 0; border: 0 !important; resize: none; text-align: center; line-height: 24px; scrollbar-gutter: stable both-edges; }
+/* The codes stand on the axis of the dialog; its frame is their frame, 16px under the title and 48px over the floor. */
+:root body .redeem-codes.input:not(#ag):not(#ag):not(#ag) { display: block; width: 100%; height: calc(var(--codes) * var(--ag-lead-reading) + var(--ag-space-05) + var(--ag-space-09)); min-height: 0; padding: var(--ag-space-05) var(--ag-pad-room) var(--ag-space-09); border: 0 !important; background: var(--ag-paper) !important; resize: none; text-align: center; line-height: var(--ag-lead-reading); scrollbar-gutter: stable both-edges; }
+:root body .redeem-codes.input[data-long]:not(#ag):not(#ag):not(#ag) { height: calc(12.5 * var(--ag-lead-reading) + var(--ag-space-05)); }
+/* A phone's dialog is the whole window: as many as it holds, between the title and the floor. */
+@media (max-width: 479px) { :root body .redeem-codes.redeem-codes.input:not(#ag):not(#ag):not(#ag) { height: min(calc(var(--codes) * var(--ag-lead-reading) + var(--ag-space-05) + var(--ag-space-09)), calc(100dvh - 2 * var(--ag-band) - 2px)); } }
 </style>

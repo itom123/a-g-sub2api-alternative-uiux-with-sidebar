@@ -14,7 +14,8 @@
           <div><dt>{{ t('engagement.overview.curveTotal', { days: horizon }) }}</dt><dd data-testid="engagement-curve-total">{{ t('engagement.people', { count: expected.toFixed(1) }) }}</dd></div>
         </dl>
       </template>
-      <EmptyState v-else compact shape="plot" :title="t('engagement.overview.noForecast')" />
+      <!-- Its place is the plot's, so the resting axis stands clear of the frame's line. -->
+      <div v-else class="engagement-plot engagement-plot-empty"><EmptyState compact shape="plot" :title="t('engagement.overview.noForecast')" :description="t('engagement.overview.noForecastNote')" /></div>
     </section>
 
     <section class="ag-section" aria-labelledby="engagement-states-title" data-testid="engagement-distribution">
@@ -71,21 +72,26 @@ const options = computed(() => ({
 </script>
 
 <style scoped>
-.engagement-plot { position: relative; min-width: 0; min-height: 288px; padding: calc(var(--ag-u) * 1.5); }
+/* The air of every plot: 8px under the title, a room's at the sides and the foot. What it comes to stands on its own floor. */
+.engagement-plot { position: relative; min-width: 0; min-height: 288px; padding: var(--ag-space-03) var(--ag-pad-room) var(--ag-pad-room); }
+:root body :is(.engagement-plot, .engagement-states) + .ag-figures:not(#ag) { border-top: var(--ag-line) solid var(--ag-wall) !important; }
 .engagement-plot > :deep(canvas) { position: absolute; }
+.engagement-plot-empty { display: flex; flex-direction: column; }
+.engagement-plot-empty > * { flex: 1; }
 /* The chosen horizon wears the mark of every chosen view: the zone's bar on its head, its word in bold. */
-:root body .engagement-horizon:not(#ag) { position: relative; width: 100%; min-height: var(--ag-band); padding: 0 8px; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .engagement-horizon[aria-pressed='true']:not(#ag) { font-weight: 700; color: var(--ag-ink) !important; }
-.engagement-horizon[aria-pressed='true']::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--ag-zone); }
+:root body .engagement-horizon:not(#ag) { position: relative; width: 100%; min-height: var(--ag-band); padding: 0 var(--ag-space-03); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .engagement-horizon[aria-pressed='true']:not(#ag) { font-weight: 600; color: var(--ag-ink) !important; }
+.engagement-horizon[aria-pressed='true']::before { content: ''; position: absolute; inset: 0 0 auto; height: var(--ag-line-selected); background: var(--ag-zone); }
 :root body .engagement-horizon:hover:not(#ag) { text-decoration: underline; text-underline-offset: 5px; }
 :root body .engagement-horizon:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -5px; }
-/* One line per state: its name at the left wall, its share at the right, the bars on one scale between them. */
-.engagement-states { display: grid; align-content: space-between; margin: 0; padding: calc(var(--ag-u) * 1.5); list-style: none; }
-.engagement-states > li { display: grid; grid-template-columns: 120px minmax(0, 1fr) 32px 48px; align-items: center; column-gap: 12px; min-height: var(--ag-control); font-size: var(--ag-type-body); line-height: 24px; font-variant-numeric: tabular-nums; }
+/* One line per state: its name at the left wall, its share at the right, the bars on one scale between them. The names are as
+   wide as the longest in this language and the bars have the rest. */
+.engagement-states { display: grid; grid-template-columns: max-content minmax(0, 1fr) repeat(2, max-content); align-content: space-between; column-gap: var(--ag-space-05); margin: 0; padding: var(--ag-space-03) var(--ag-pad-room) var(--ag-pad-room); list-style: none; }
+.engagement-states > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: var(--ag-control); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
 /* Marks of three widths stand on one axis, so the six names keep one left edge. */
-:root body .engagement-states .badge:not(#ag):not(#ag) { display: grid; grid-template-columns: 10px minmax(0, 1fr); justify-content: start; font-size: var(--ag-type-body); font-weight: 400; line-height: 24px; }
+:root body .engagement-states .badge:not(#ag):not(#ag) { display: grid; grid-template-columns: 10px minmax(0, 1fr); justify-content: start; font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); }
 .engagement-states .badge::before { justify-self: center; }
 .engagement-states > li > :nth-child(n + 3) { text-align: right; }
 :root body .engagement-states > li > :last-child:not(#ag) { font-size: var(--ag-type-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-@media (max-width: 767px) { .engagement-plot { min-height: 240px; padding: var(--ag-u); } .engagement-states { padding: 8px var(--ag-u); } .engagement-states > li { grid-template-columns: 120px minmax(0, 1fr) 24px 40px; column-gap: 8px; } }
+@media (max-width: 767px) { .engagement-plot { min-height: 240px; } }
 </style>

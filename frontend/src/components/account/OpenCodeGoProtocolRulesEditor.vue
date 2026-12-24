@@ -1,8 +1,9 @@
 <template>
-  <!-- Which protocol a model speaks, read from the top: number, pattern, first protocol, what it speaks as well, cross. The last line is what is
-       left when no rule fits. -->
+  <!-- Which protocol a model speaks, read from the top: number, pattern, first protocol, what it speaks as well, cross, as free fields 8px
+       apart. The last line is what is left when no rule fits. -->
   <SetSection bare :title="t('admin.accounts.opencodeGo.protocolRules.title')" :style="{ '--rule-extras': Math.max(0, protocolOptions.length - 1) }">
     <div class="ag-sections">
+      <div class="protocol-list">
       <div v-for="(row, index) in rows" :key="getRowKey(row)" class="protocol-row">
         <div class="ag-tool-room protocol-rooms">
           <span class="protocol-mark" aria-hidden="true">{{ index + 1 }}</span>
@@ -52,6 +53,7 @@
       <p class="protocol-fallback" data-testid="opencode-go-protocol-fallback">
         {{ t(`admin.accounts.opencodeGo.protocolRules.${hasModelCatalog ? 'catalogFallback' : 'fallback'}`) }}
       </p>
+      </div>
       <div class="ag-floor">
         <button type="button" class="btn btn-secondary" data-testid="opencode-go-protocol-add-rule" @click="addRow">
           <Icon name="plus" size="sm" aria-hidden="true" />
@@ -161,20 +163,27 @@ const restoreDefaults = () => {
 </script>
 
 <style scoped>
+.protocol-list { container: protocol-list / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-set); padding: 0 var(--ag-pad-room) var(--ag-space-05); }
 .protocol-row { container: protocol-row / inline-size; }
-:root body .protocol-rooms.ag-tool-room:not(#ag) { grid-template-columns: var(--ag-band) repeat(calc(2 + var(--rule-extras)), minmax(0, 1fr)) var(--ag-band); background: var(--ag-rule); }
+:root body .protocol-rooms.ag-tool-room:not(#ag) { grid-template-columns: var(--ag-control) repeat(calc(2 + var(--rule-extras)), minmax(0, 1fr)) var(--ag-control); }
 .protocol-mark { display: flex; align-items: center; justify-content: center; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
-:root body .protocol-rooms > .input:not(#ag):not(#ag) { padding: 0 12px; font-size: var(--ag-type-caption) !important; text-align: center; text-align-last: center; text-overflow: ellipsis; }
-:root body .protocol-rooms > select.input:not(#ag):not(#ag) { padding-inline: 32px; }
-:root body .protocol-extra.btn[aria-pressed]:not(#ag):not(#ag) { background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-size: var(--ag-type-caption) !important; font-weight: 400; }
+:root body .protocol-rooms > .input:not(#ag):not(#ag) { text-overflow: ellipsis; }
+:root body .protocol-extra.btn[aria-pressed]:not(#ag):not(#ag) { background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-weight: 400; white-space: nowrap; }
+/* Four fields in one line are a dense row: captions, so that no protocol's name breaks or loses its end. */
+@container protocol-row (min-width: 40.01rem) {
+  :root body .protocol-rooms > .input:not(#ag):not(#ag) { padding-inline: var(--ag-space-04); font-size: var(--ag-type-caption) !important; }
+  :root body .protocol-rooms > select.input:not(#ag):not(#ag):not(#ag) { padding-inline: var(--ag-space-03) var(--ag-space-06); background-position: right var(--ag-space-02) center !important; }
+  :root body .protocol-extra.btn[aria-pressed]:not(#ag):not(#ag) { font-size: var(--ag-type-caption) !important; }
+}
 :root body .protocol-extra[aria-pressed='true'] > .ag-check:not(#ag) { background-image: var(--ag-check-on) !important; }
-.protocol-fallback { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
-@container protocol-row (max-width: 48rem) { :root body .protocol-rooms > select.input:not(#ag):not(#ag) { padding-inline: 8px 28px; background-position: right 4px center !important; } }
+.protocol-fallback { margin: 0; padding-top: var(--ag-space-03); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+/* On a narrow list a rule is a column of fields: the rules then stand 16px apart. */
+@container protocol-list (max-width: 40rem) { .protocol-row + .protocol-row { padding-top: var(--ag-space-03); } }
 @container protocol-row (max-width: 40rem) {
-  :root body .protocol-rooms.ag-tool-room:not(#ag) { grid-auto-flow: row; grid-template-columns: var(--ag-band) repeat(2, minmax(0, 1fr)) var(--ag-band); }
-  :root body .protocol-rooms > .protocol-mark:not(#ag):not(#ag) { grid-area: 1 / 1 / 4 / 2 !important; }
-  :root body .protocol-rooms > .protocol-remove:not(#ag):not(#ag) { grid-area: 1 / 4 / 4 / 5 !important; height: 100% !important; }
-  :root body .protocol-rooms > .input:not(#ag):not(#ag) { grid-column: 2 / 4 !important; }
-  :root body .protocol-rooms > .protocol-extra:last-of-type:not(#ag):not(#ag) { grid-column: auto !important; }
+  :root body .protocol-rooms.ag-tool-room:not(#ag) { grid-auto-flow: row; grid-template-columns: var(--ag-control) repeat(2, minmax(0, 1fr)) var(--ag-control); }
+  :root body .protocol-rooms > .protocol-mark:not(#ag):not(#ag) { grid-area: 1 / 1 / span calc(2 + var(--rule-extras)) / 2 !important; }
+  :root body .protocol-rooms > .protocol-remove:not(#ag):not(#ag) { grid-area: 1 / 4 / span calc(2 + var(--rule-extras)) / 5 !important; height: 100% !important; }
+  :root body .protocol-rooms > :is(.input, .protocol-extra):not(#ag):not(#ag):not(#ag) { grid-column: 2 / 4 !important; }
+  :root body .protocol-rooms > .protocol-extra:not(#ag):not(#ag) { justify-content: flex-start; padding-inline: var(--ag-pad-x) !important; font-size: var(--ag-type-reading) !important; }
 }
 </style>

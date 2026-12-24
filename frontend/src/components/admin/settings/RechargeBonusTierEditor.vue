@@ -1,22 +1,22 @@
 <template>
   <SetSection bare :level="2" :title="t('admin.settings.payment.rechargeBonus.label')" data-testid="recharge-bonus-tier-editor">
-    <!-- One way for the whole ladder: a bonus on top, or money off. -->
-    <template #right>
-      <div class="ag-tool-room tier-modes" role="group" :aria-label="t('admin.settings.payment.rechargeBonus.modeLabel')">
-        <button
-          v-for="option in modeOptions"
-          :key="option.value"
-          type="button"
-          class="btn"
-          :class="currentMode === option.value ? 'btn-primary' : 'btn-secondary'"
-          :aria-pressed="currentMode === option.value"
-          :data-testid="`recharge-bonus-mode-${option.value}`"
-          @click="setMode(option.value)"
-        >{{ option.label }}</button>
-      </div>
-    </template>
     <div class="ag-sections">
-      <p class="tier-line">{{ t(currentMode === 'discount' ? 'admin.settings.payment.rechargeBonus.modeDiscountHint' : 'admin.settings.payment.rechargeBonus.modeBonusHint') }}</p>
+      <!-- One way for the whole ladder: a bonus on top, or money off; then what that means. -->
+      <div class="ag-form">
+        <div class="ag-wide">
+          <div class="ag-segmented tier-modes" role="group" :aria-label="t('admin.settings.payment.rechargeBonus.modeLabel')">
+            <button
+              v-for="option in modeOptions"
+              :key="option.value"
+              type="button"
+              :aria-pressed="currentMode === option.value"
+              :data-testid="`recharge-bonus-mode-${option.value}`"
+              @click="setMode(option.value)"
+            >{{ option.label }}</button>
+          </div>
+          <p class="input-hint" data-keep>{{ t(currentMode === 'discount' ? 'admin.settings.payment.rechargeBonus.modeDiscountHint' : 'admin.settings.payment.rechargeBonus.modeBonusHint') }}</p>
+        </div>
+      </div>
       <div v-if="tiers.length" class="tier-head" aria-hidden="true"><span></span><span>{{ t('admin.settings.payment.rechargeBonus.minAmountLabel') }} ¥</span><span>{{ percentLabel }} %</span><span></span></div>
       <p v-else class="tier-line" role="status">{{ t('admin.settings.payment.rechargeBonus.empty') }}</p>
       <div v-for="(tier, index) in tiers" :key="index" class="ag-tier" data-testid="recharge-bonus-tier-row">
@@ -229,15 +229,19 @@ function intervalLabel(interval: RechargeBonusInterval): string {
 </script>
 
 <style scoped>
-.tier-modes { flex: 1; }
-:root body .tier-line:not(#ag) { margin: 0; padding: 12px 24px; line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
-.tier-ranges { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 24px; }
+:root body .tier-modes:not(#ag) { display: grid; width: 100%; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+:root body .tier-line:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; }
+@media (min-width: 768px) { :root:lang(zh) body .tier-line:not(#ag), :root:lang(zh) body .tier-note:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
+.tier-ranges { display: flex; flex-wrap: wrap; justify-content: center; column-gap: var(--ag-space-06); }
 /* The names once over the rows, as in every list of this page; where the rooms stand in pairs each keeps its own name. */
-:root body .tier-head:not(#ag) { background: var(--ag-rule); }
-.tier-head { display: grid; grid-template-columns: calc(var(--ag-band) - 1px) repeat(2, minmax(0, 1fr)) calc(var(--ag-band) - 1px); gap: 1px; }
-:root body .tier-head > span:not(#ag) { display: grid; place-items: center; min-height: var(--ag-band); padding: 4px 8px; background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: 16px; text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .tier-head:not(#ag) { background: var(--ag-wall); }
+/* Its ends are those of the bands under it (FieldBand.vue). */
+.tier-head { --end: calc(var(--field-end, var(--ag-band)) - 1px); display: grid; grid-template-columns: var(--end) repeat(2, minmax(0, 1fr)) var(--end); gap: 1px; }
+/* A table's head; each name stands where its figures start. */
+:root body .tier-head > span:not(#ag) { display: grid; align-content: center; min-height: var(--ag-band); padding: var(--ag-space-02) var(--ag-pad-x); background: var(--ag-paper-2); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
 @container settings (max-width: 39.99rem) { .tier-head { display: none; } }
-.ag-tier { display: grid; gap: 1px; background: var(--ag-rule) !important; }
-:root body .tier-note:not(#ag) { margin: 0; padding: 10px 24px; background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+.ag-tier { display: grid; gap: 1px; background: var(--ag-wall) !important; }
+:root body .tier-note:not(#ag) { margin: 0; padding: var(--ag-space-03) var(--ag-pad-room); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+@media (max-width: 767px) { :root body .tier-note:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
 :root body .tier-note[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 </style>

@@ -5,15 +5,15 @@
       <PageLoading v-if="loading" />
 
       <!-- Settings Form -->
-      <form v-else @submit.prevent="saveSettings" class="settings-form" novalidate>
-        <!-- Tab Navigation -->
+      <form v-else @submit.prevent="saveSettings" class="settings-form ag-frameless" novalidate>
+        <!-- Tab Navigation: the folder tabs of every page, nine in a row or three rows of three. -->
         <div class="settings-tabs-shell">
           <nav
             class="settings-tabs-scroll"
             role="tablist"
             :aria-label="t('admin.settings.title')"
           >
-            <div class="settings-tabs">
+            <div class="settings-tabs ag-view-tabs">
               <button
                 v-for="tab in settingsTabs"
                 :key="tab.key"
@@ -25,7 +25,7 @@
                 :title="t(`admin.settings.tabs.${tab.key}`)"
                 :tabindex="activeTab === tab.key ? 0 : -1"
                 :class="[
-                  'settings-tab',
+                  'settings-tab ag-view-tab',
                   activeTab === tab.key && 'settings-tab-active',
                 ]"
                 @click="selectSettingsTab(tab.key)"
@@ -39,7 +39,8 @@
           </nav>
         </div>
 
-        <div id="settings-panel" tabindex="0" role="tabpanel" :aria-labelledby="`settings-tab-${activeTab}`" :data-unread="loadFailed || undefined">
+        <!-- Each section of a tab is one frame; what is read together shares one, its parts one soft line apart. -->
+        <div id="settings-panel" class="ag-set" tabindex="0" role="tabpanel" :aria-labelledby="`settings-tab-${activeTab}`" :data-unread="loadFailed || undefined">
         <!-- What this page saves as one could not be read, so its fields would show defaults and a save would store them: one
              line stands in their place. The sections that load on their own (`data-own`) stay. -->
         <div v-if="loadFailed && activeTab !== 'backup'" class="settings-unread">
@@ -47,8 +48,10 @@
           <div class="ag-floor"><button type="button" class="btn btn-secondary" data-testid="settings-retry" @click="loadSettings">{{ t("admin.settings.retry") }}</button></div>
         </div>
         <!-- Tab: Security -->
-        <div v-if="openedTabs.has('security')" v-show="activeTab === 'security'">
-          <div class="ag-sections" data-own><AdminAccessKeysSettings /></div>
+        <div v-if="openedTabs.has('security')" v-show="activeTab === 'security'" class="ag-sections">
+          <!-- Keys of the console: the scoped ones, then the old full one. -->
+          <div class="ag-rooms settings-group" style="--ag-rooms: 1">
+          <div data-own><AdminAccessKeysSettings /></div>
           <!-- 已有全权密钥只提供轮换和删除入口。 -->
           <SetSection v-if="adminApiKeyExists" data-own :level="2" :title="t('adminAccessKeys.legacy')" bare>
             <template #left>
@@ -71,7 +74,10 @@
               <button v-if="newAdminApiKey" type="button" class="btn btn-primary" @click="copyNewKey">{{ t("admin.settings.adminApiKey.copyKey") }}</button>
             </template>
           </SetSection>
+          </div>
 
+          <!-- Who may register: the switches, the suffixes let in, the addresses shut out. -->
+          <div class="ag-rooms settings-group" style="--ag-rooms: 1">
           <!-- Registration -->
           <SetSection :level="2" :title="t('admin.settings.registration.title')">
             <SettingRow :label="t('admin.settings.registration.enableRegistration')" :hint="t('admin.settings.registration.enableRegistrationHint')" :control-id="`${fieldId}-switch-registration-enabled`">
@@ -145,7 +151,8 @@
             </SettingRow>
           </SetSection>
           <!-- Exact Email Blacklist -->
-          <div class="ag-sections" data-own><RegistrationEmailBlacklistEditor /></div>
+          <div data-own><RegistrationEmailBlacklistEditor /></div>
+          </div>
 
           <!-- Signing in: second factor, passkey, step-up, session binding, and how long the log of it is kept -->
           <SetSection :level="2" :title="t('admin.settings.security.title')">
@@ -290,16 +297,10 @@
             </template>
             <template v-if="captchaMasterEnabled" #default>
               <div class="ag-sections">
-                <div class="ag-rooms settings-choice" style="--ag-rooms: 3" data-stack role="group" :aria-label="t('admin.settings.captcha.provider')">
-                  <button type="button" :aria-pressed="captchaProviderSelection === 'turnstile'" data-testid="captcha-provider-turnstile" @click="selectCaptchaProvider('turnstile')">
-                    {{ t("admin.settings.captcha.providerTurnstile") }}
-                  </button>
-                  <button type="button" :aria-pressed="captchaProviderSelection === 'tencent'" data-testid="captcha-provider-tencent" @click="selectCaptchaProvider('tencent')">
-                    {{ t("admin.settings.captcha.providerTencent") }}
-                  </button>
-                  <button type="button" :aria-pressed="captchaProviderSelection === 'aliyun'" data-testid="captcha-provider-aliyun" @click="selectCaptchaProvider('aliyun')">
-                    {{ t("admin.settings.captcha.providerAliyun") }}
-                  </button>
+                <div class="ag-rooms ag-choice-grid" style="--ag-rooms: 3" data-stack role="group" :aria-label="t('admin.settings.captcha.provider')">
+                  <ChoiceButton :selected="captchaProviderSelection === 'turnstile'" :label="t('admin.settings.captcha.providerTurnstile')" data-testid="captcha-provider-turnstile" @click="selectCaptchaProvider('turnstile')" />
+                  <ChoiceButton :selected="captchaProviderSelection === 'tencent'" :label="t('admin.settings.captcha.providerTencent')" data-testid="captcha-provider-tencent" @click="selectCaptchaProvider('tencent')" />
+                  <ChoiceButton :selected="captchaProviderSelection === 'aliyun'" :label="t('admin.settings.captcha.providerAliyun')" data-testid="captcha-provider-aliyun" @click="selectCaptchaProvider('aliyun')" />
                 </div>
 
                 <!-- Cloudflare Turnstile -->
@@ -431,6 +432,8 @@
             </template>
           </SetSection>
 
+          <!-- Signing in through another service: closed, each is one line of one list. -->
+          <div class="ag-rooms settings-group" style="--ag-rooms: 1">
           <!-- LinuxDo Connect OAuth 登录. The callback field shows, while empty, the address its button would write. -->
           <SetSection :level="2" :title="t('admin.settings.linuxdo.title')">
             <template #right>
@@ -480,11 +483,11 @@
             </template>
             <template v-if="form.github_oauth_enabled" #default>
               <div>
-                <label :for="`${fieldId}-github-oauth-client-id`" class="input-label">Client ID</label>
-                <input :id="`${fieldId}-github-oauth-client-id`" v-model="form.github_oauth_client_id" type="text" placeholder="GitHub OAuth Client ID" class="input" />
+                <label :for="`${fieldId}-github-oauth-client-id`" class="input-label">{{ t("admin.settings.linuxdo.clientId") }}</label>
+                <input :id="`${fieldId}-github-oauth-client-id`" v-model="form.github_oauth_client_id" type="text" placeholder="GitHub OAuth client ID" class="input" />
               </div>
               <div>
-                <label :for="`${fieldId}-github-oauth-client-secret`" class="input-label">Client Secret</label>
+                <label :for="`${fieldId}-github-oauth-client-secret`" class="input-label">{{ t("admin.settings.linuxdo.clientSecret") }}</label>
                 <input
                   :id="`${fieldId}-github-oauth-client-secret`"
                   v-model="form.github_oauth_client_secret"
@@ -492,23 +495,23 @@
                   class="input"
                   :placeholder="
                     form.github_oauth_client_secret_configured
-                      ? localText('密钥已配置，留空以保留当前值。', 'Secret configured. Leave empty to keep the current value.')
-                      : 'GitHub OAuth Client Secret'
+                      ? localText('已配置，留空保持不变', 'Set. Leave empty to keep it.')
+                      : 'GitHub OAuth client secret'
                   "
                 />
               </div>
               <div class="ag-wide">
-                <label :for="`${fieldId}-github-oauth-redirect-url`" class="input-label">{{ localText("后端回调地址", "Backend Callback URL") }}</label>
+                <label :for="`${fieldId}-github-oauth-redirect-url`" class="input-label">{{ localText("后端回调地址", "Backend callback URL") }}</label>
                 <input :id="`${fieldId}-github-oauth-redirect-url`" v-model="form.github_oauth_redirect_url" type="url" :placeholder="githubOAuthRedirectUrlSuggestion || 'https://your-domain.com/api/v1/auth/oauth/github/callback'" class="input" />
               </div>
               <div class="ag-wide">
-                <label :for="`${fieldId}-github-oauth-frontend-redirect-url`" class="input-label">{{ localText("前端回跳地址", "Frontend Callback URL") }}</label>
+                <label :for="`${fieldId}-github-oauth-frontend-redirect-url`" class="input-label">{{ localText("前端回跳地址", "Frontend callback URL") }}</label>
                 <input :id="`${fieldId}-github-oauth-frontend-redirect-url`" v-model="form.github_oauth_frontend_redirect_url" type="text" placeholder="/auth/oauth/callback" class="input" />
               </div>
             </template>
             <template v-if="form.github_oauth_enabled" #foot>
               <a data-testid="github-oauth-apps-guide-link" href="https://github.com/settings/developers" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">{{ "GitHub OAuth Apps" }}</a>
-              <button type="button" class="btn btn-secondary" :title="githubOAuthRedirectUrlSuggestion" @click="setAndCopyEmailOAuthRedirectUrl('github')">{{ localText("生成并复制回调地址", "Generate and copy callback URL") }}</button>
+              <button type="button" class="btn btn-secondary" :title="githubOAuthRedirectUrlSuggestion" @click="setAndCopyEmailOAuthRedirectUrl('github')">{{ localText("生成并复制回调地址", "Generate and copy URL") }}</button>
             </template>
           </SetSection>
 
@@ -526,11 +529,11 @@
             </template>
             <template v-if="form.google_oauth_enabled" #default>
               <div>
-                <label :for="`${fieldId}-google-oauth-client-id`" class="input-label">Client ID</label>
-                <input :id="`${fieldId}-google-oauth-client-id`" v-model="form.google_oauth_client_id" type="text" placeholder="Google OAuth Client ID" class="input" />
+                <label :for="`${fieldId}-google-oauth-client-id`" class="input-label">{{ t("admin.settings.linuxdo.clientId") }}</label>
+                <input :id="`${fieldId}-google-oauth-client-id`" v-model="form.google_oauth_client_id" type="text" placeholder="Google OAuth client ID" class="input" />
               </div>
               <div>
-                <label :for="`${fieldId}-google-oauth-client-secret`" class="input-label">Client Secret</label>
+                <label :for="`${fieldId}-google-oauth-client-secret`" class="input-label">{{ t("admin.settings.linuxdo.clientSecret") }}</label>
                 <input
                   :id="`${fieldId}-google-oauth-client-secret`"
                   v-model="form.google_oauth_client_secret"
@@ -538,22 +541,22 @@
                   class="input"
                   :placeholder="
                     form.google_oauth_client_secret_configured
-                      ? localText('密钥已配置，留空以保留当前值。', 'Secret configured. Leave empty to keep the current value.')
-                      : 'Google OAuth Client Secret'
+                      ? localText('已配置，留空保持不变', 'Set. Leave empty to keep it.')
+                      : 'Google OAuth client secret'
                   "
                 />
               </div>
               <div class="ag-wide">
-                <label :for="`${fieldId}-google-oauth-redirect-url`" class="input-label">{{ localText("后端回调地址", "Backend Callback URL") }}</label>
+                <label :for="`${fieldId}-google-oauth-redirect-url`" class="input-label">{{ localText("后端回调地址", "Backend callback URL") }}</label>
                 <input :id="`${fieldId}-google-oauth-redirect-url`" v-model="form.google_oauth_redirect_url" type="url" :placeholder="googleOAuthRedirectUrlSuggestion || 'https://your-domain.com/api/v1/auth/oauth/google/callback'" class="input" />
               </div>
               <div class="ag-wide">
-                <label :for="`${fieldId}-google-oauth-frontend-redirect-url`" class="input-label">{{ localText("前端回跳地址", "Frontend Callback URL") }}</label>
+                <label :for="`${fieldId}-google-oauth-frontend-redirect-url`" class="input-label">{{ localText("前端回跳地址", "Frontend callback URL") }}</label>
                 <input :id="`${fieldId}-google-oauth-frontend-redirect-url`" v-model="form.google_oauth_frontend_redirect_url" type="text" placeholder="/auth/oauth/callback" class="input" />
               </div>
             </template>
             <template v-if="form.google_oauth_enabled" #foot>
-              <button type="button" class="btn btn-secondary" :title="googleOAuthRedirectUrlSuggestion" @click="setAndCopyEmailOAuthRedirectUrl('google')">{{ localText("生成并复制回调地址", "Generate and copy callback URL") }}</button>
+              <button type="button" class="btn btn-secondary" :title="googleOAuthRedirectUrlSuggestion" @click="setAndCopyEmailOAuthRedirectUrl('google')">{{ localText("生成并复制回调地址", "Generate and copy URL") }}</button>
             </template>
           </SetSection>
 
@@ -566,14 +569,14 @@
             <template v-if="form.wechat_connect_enabled" #default>
               <div class="ag-sections">
                 <div class="ag-rooms settings-twins" style="--ag-rooms: 3" data-stack>
-                  <SetSection :level="3" :title="localText('PC 应用', 'PC App')">
+                  <SetSection :level="3" :title="localText('PC 应用', 'PC app')">
                     <template #right>
-                      <Toggle compact :aria-label="localText('PC 应用', 'PC App')" :model-value="form.wechat_connect_open_enabled" data-testid="wechat-connect-open-enabled" @update:model-value="handleWeChatOpenEnabledChange" />
+                      <Toggle compact :aria-label="localText('PC 应用', 'PC app')" :model-value="form.wechat_connect_open_enabled" data-testid="wechat-connect-open-enabled" @update:model-value="handleWeChatOpenEnabledChange" />
                       <p class="input-hint">
                         {{
                           localText(
                             "桌面浏览器通过微信开放平台扫码登录。可与公众号或移动应用同时存在。",
-                            "Desktop browsers sign in through WeChat Open Platform QR login. This can coexist with Official Account or Mobile App.",
+                            "Desktop browsers sign in through WeChat Open Platform QR login. This can coexist with the Official Account or the mobile app.",
                           )
                         }}
                       </p>
@@ -582,7 +585,7 @@
                       <template v-if="form.wechat_connect_open_enabled">
                         <div class="ag-wide">
                           <label :for="`${fieldId}-wechat-connect-open-app-id`" class="input-label">AppID</label>
-                          <input :id="`${fieldId}-wechat-connect-open-app-id`" v-model="form.wechat_connect_open_app_id" data-testid="wechat-connect-open-app-id" type="text" :placeholder="localText('微信开放平台 PC 应用 AppID', 'WeChat Open Platform PC App ID')" class="input" />
+                          <input :id="`${fieldId}-wechat-connect-open-app-id`" v-model="form.wechat_connect_open_app_id" data-testid="wechat-connect-open-app-id" type="text" :placeholder="localText('微信开放平台 PC 应用 AppID', 'PC app ID')" class="input" />
                         </div>
                         <div class="ag-wide">
                           <label :for="`${fieldId}-wechat-connect-open-app-secret`" class="input-label">AppSecret</label>
@@ -594,8 +597,8 @@
                             class="input"
                             :placeholder="
                               form.wechat_connect_open_app_secret_configured
-                                ? localText('密钥已配置，留空以保留当前值。', 'Secret configured. Leave empty to keep the current value.')
-                                : localText('微信开放平台 PC 应用 AppSecret', 'WeChat Open Platform PC App Secret')
+                                ? localText('已配置，留空保持不变', 'Set. Leave empty to keep it.')
+                                : localText('微信开放平台 PC 应用 AppSecret', 'PC app secret')
                             "
                           />
                         </div>
@@ -618,7 +621,7 @@
                       <template v-if="form.wechat_connect_mp_enabled">
                         <div class="ag-wide">
                           <label :for="`${fieldId}-wechat-connect-mp-app-id`" class="input-label">AppID</label>
-                          <input :id="`${fieldId}-wechat-connect-mp-app-id`" v-model="form.wechat_connect_mp_app_id" data-testid="wechat-connect-mp-app-id" type="text" :placeholder="localText('公众号 AppID', 'Official Account App ID')" class="input" />
+                          <input :id="`${fieldId}-wechat-connect-mp-app-id`" v-model="form.wechat_connect_mp_app_id" data-testid="wechat-connect-mp-app-id" type="text" :placeholder="localText('公众号 AppID', 'Official Account app ID')" class="input" />
                         </div>
                         <div class="ag-wide">
                           <label :for="`${fieldId}-wechat-connect-mp-app-secret`" class="input-label">AppSecret</label>
@@ -630,17 +633,17 @@
                             class="input"
                             :placeholder="
                               form.wechat_connect_mp_app_secret_configured
-                                ? localText('密钥已配置，留空以保留当前值。', 'Secret configured. Leave empty to keep the current value.')
-                                : localText('公众号 AppSecret', 'Official Account App Secret')
+                                ? localText('已配置，留空保持不变', 'Set. Leave empty to keep it.')
+                                : localText('公众号 AppSecret', 'Official Account app secret')
                             "
                           />
                         </div>
                       </template>
                     </template>
                   </SetSection>
-                  <SetSection :level="3" :title="localText('移动应用', 'Mobile App')">
+                  <SetSection :level="3" :title="localText('移动应用', 'Mobile app')">
                     <template #right>
-                      <Toggle compact :aria-label="localText('移动应用', 'Mobile App')" :model-value="form.wechat_connect_mobile_enabled" data-testid="wechat-connect-mobile-enabled" @update:model-value="handleWeChatMobileEnabledChange" />
+                      <Toggle compact :aria-label="localText('移动应用', 'Mobile app')" :model-value="form.wechat_connect_mobile_enabled" data-testid="wechat-connect-mobile-enabled" @update:model-value="handleWeChatMobileEnabledChange" />
                       <p class="input-hint">
                         {{
                           localText(
@@ -654,7 +657,7 @@
                       <template v-if="form.wechat_connect_mobile_enabled">
                         <div class="ag-wide">
                           <label :for="`${fieldId}-wechat-connect-mobile-app-id`" class="input-label">AppID</label>
-                          <input :id="`${fieldId}-wechat-connect-mobile-app-id`" v-model="form.wechat_connect_mobile_app_id" data-testid="wechat-connect-mobile-app-id" type="text" :placeholder="localText('移动应用 AppID', 'Mobile App ID')" class="input" />
+                          <input :id="`${fieldId}-wechat-connect-mobile-app-id`" v-model="form.wechat_connect_mobile_app_id" data-testid="wechat-connect-mobile-app-id" type="text" :placeholder="localText('移动应用 AppID', 'Mobile app ID')" class="input" />
                         </div>
                         <div class="ag-wide">
                           <label :for="`${fieldId}-wechat-connect-mobile-app-secret`" class="input-label">AppSecret</label>
@@ -666,8 +669,8 @@
                             class="input"
                             :placeholder="
                               form.wechat_connect_mobile_app_secret_configured
-                                ? localText('密钥已配置，留空以保留当前值。', 'Secret configured. Leave empty to keep the current value.')
-                                : localText('移动应用 AppSecret', 'Mobile App Secret')
+                                ? localText('已配置，留空保持不变', 'Set. Leave empty to keep it.')
+                                : localText('移动应用 AppSecret', 'Mobile app secret')
                             "
                           />
                         </div>
@@ -679,13 +682,13 @@
                   {{
                     localText(
                       "如果同时启用 PC 应用和公众号/移动应用，这些应用需要挂在同一个微信开放平台主体下，否则 UnionID 无法稳定归并账号。",
-                      "When PC App is enabled together with Official Account or Mobile App, they should belong to the same WeChat Open Platform account so UnionID can merge identities reliably.",
+                      "When the PC app is enabled together with the Official Account or the mobile app, they should belong to the same WeChat Open Platform account so UnionID can merge identities reliably.",
                     )
                   }}
                 </p>
                 <div class="ag-form">
                   <div class="ag-wide">
-                    <label :for="`${fieldId}-wechat-connect-redirect-url`" class="input-label">{{ localText("浏览器回调地址", "Browser Redirect URL") }}</label>
+                    <label :for="`${fieldId}-wechat-connect-redirect-url`" class="input-label">{{ localText("浏览器回调地址", "Browser redirect URL") }}</label>
                     <input
                       :id="`${fieldId}-wechat-connect-redirect-url`"
                       v-model="form.wechat_connect_redirect_url"
@@ -698,7 +701,7 @@
                       {{
                         localText(
                           "用于 PC 应用和公众号的网页回调。移动应用走原生 SDK 时不直接使用这个浏览器回调。",
-                          "Used by PC App and Official Account browser callbacks. Native mobile SDK flows do not start from this browser callback directly.",
+                          "Used by the browser callbacks of the PC app and the Official Account. Native mobile SDK flows do not start from this browser callback directly.",
                         )
                       }}
                     </p>
@@ -761,7 +764,7 @@
                 <!-- 身份同步（仅 internal_only 模式下可见）: what is copied, and into which attribute -->
                 <div v-if="form.dingtalk_connect_corp_restriction_policy === 'internal_only'" class="settings-ledger">
                   <div v-if="dingtalkSyncFields.some((sync) => form[sync.enabled])" class="settings-ledger-head settings-sync-row" aria-hidden="true">
-                    <span></span>
+                    <span>{{ t("admin.settings.dingtalk.syncTitle") }}</span>
                     <span>{{ t("admin.settings.dingtalk.syncDisplayNameTarget") }}</span>
                     <span>{{ t("admin.settings.dingtalk.syncAttrDisplayName") }}</span>
                   </div>
@@ -782,7 +785,7 @@
                         <input :id="`${fieldId}-${sync.id}-attr-name`" v-model="form[sync.name]" type="text" class="input" :placeholder="sync.namePlaceholder" />
                       </div>
                     </template>
-                    <template v-else><div class="settings-blank"></div><div class="settings-blank"></div></template>
+                    <div v-else class="settings-blank"></div>
                   </div>
                   <!-- Without its permission DingTalk leaves the field out, and nothing says so. -->
                   <template v-for="sync in dingtalkSyncFields" :key="sync.id">
@@ -902,11 +905,12 @@
               <button type="button" class="btn btn-secondary" :title="oidcRedirectUrlSuggestion" @click="setAndCopyOIDCRedirectUrl">{{ t("admin.settings.oidc.quickSetCopy") }}</button>
             </template>
           </SetSection>
+          </div>
         </div>
         <!-- /Tab: Security — Registration, Turnstile, LinuxDo, OIDC -->
 
         <!-- Tab: Users -->
-        <div v-if="openedTabs.has('users')" v-show="activeTab === 'users'">
+        <div v-if="openedTabs.has('users')" v-show="activeTab === 'users'" class="ag-sections">
           <SetSection :level="2" :title="t('admin.settings.defaults.title')">
             <div class="ag-wide settings-thirds">
               <div>
@@ -981,11 +985,14 @@
             </div>
           </SetSection>
 
-          <SetSection :level="2" :title="t('admin.settings.authSourceDefaults.title')">
-            <SettingRow class="ag-wide" :label="t('admin.settings.authSourceDefaults.requireEmailLabel')" :hint="t('admin.settings.authSourceDefaults.requireEmailHint')" :control-id="`${fieldId}-switch-force-email-on-third-party-signup`">
-              <Toggle :id="`${fieldId}-switch-force-email-on-third-party-signup`" v-model="form.force_email_on_third_party_signup" compact :aria-label="t('admin.settings.authSourceDefaults.requireEmailLabel')" />
-            </SettingRow>
-          </SetSection>
+          <!-- What a new user gets by the service they came through; the sources are parts of the one section. -->
+          <SetSection :level="2" :title="t('admin.settings.authSourceDefaults.title')" bare>
+            <div class="ag-sections">
+            <div class="ag-form">
+              <SettingRow class="ag-wide" :label="t('admin.settings.authSourceDefaults.requireEmailLabel')" :hint="t('admin.settings.authSourceDefaults.requireEmailHint')" :control-id="`${fieldId}-switch-force-email-on-third-party-signup`">
+                <Toggle :id="`${fieldId}-switch-force-email-on-third-party-signup`" v-model="form.force_email_on_third_party_signup" compact :aria-label="t('admin.settings.authSourceDefaults.requireEmailLabel')" />
+              </SettingRow>
+            </div>
           <SetSection v-for="authSource in authSourceDefaultsMeta" :key="authSource.source" :level="3" :title="authSource.title" bare>
             <template #right>
               <Toggle
@@ -1093,11 +1100,13 @@
               </div>
             </template>
           </SetSection>
+            </div>
+          </SetSection>
         </div>
         <!-- /Tab: Users -->
 
         <!-- Tab: Gateway -->
-        <div v-if="openedTabs.has('gateway')" v-show="activeTab === 'gateway'">
+        <div v-if="openedTabs.has('gateway')" v-show="activeTab === 'gateway'" class="ag-sections">
           <!-- Two cooldowns, twins: after 529 (overload) and after 429 (rate limit). While one is open the other keeps a room. -->
           <div class="ag-rooms settings-twins" style="--ag-rooms: 2" data-stack data-own>
             <SetSection :level="2" :title="t('admin.settings.overloadCooldown.title')">
@@ -1187,7 +1196,8 @@
             <template v-if="!rectifierCopy.ready || rectifierForm.enabled" #default>
               <SectionState v-if="!rectifierCopy.ready" :lost="rectifierCopy.lost" />
               <div v-else class="ag-sections">
-                <div class="ag-rooms settings-switches" style="--ag-rooms: 3">
+                <!-- One switch a line: a third of the frame cannot hold an English name and its hint. -->
+                <div class="ag-rooms settings-switches" style="--ag-rooms: 1">
                   <SettingRow :label="t('admin.settings.rectifier.thinkingSignature')" :hint="t('admin.settings.rectifier.thinkingSignatureHint')" :control-id="`${fieldId}-switch-rectifier-form-thinking-signature-enabled`">
                     <Toggle :id="`${fieldId}-switch-rectifier-form-thinking-signature-enabled`" v-model="rectifierForm.thinking_signature_enabled" compact :aria-label="t('admin.settings.rectifier.thinkingSignature')" />
                   </SettingRow>
@@ -1545,7 +1555,7 @@
               </div>
               <SetSection :level="3" :title="t('admin.settings.gatewayForwarding.codexFingerprintSignals')" bare>
                 <div class="ag-sections">
-                  <div v-if="codexFingerprintRows.length" class="settings-ledger" style="--settings-rooms: 3">
+                  <div v-if="codexFingerprintRows.length" class="settings-ledger" style="--settings-fields: 1fr 2fr 1fr">
                     <div class="settings-ledger-head" aria-hidden="true">
                       <span></span>
                       <span>{{ t("admin.settings.gatewayForwarding.codexFpTypeName") }}</span>
@@ -1640,7 +1650,7 @@
               </SetSection>
               <SetSection :level="3" :title="t('admin.settings.gatewayForwarding.codexWhitelist')" bare>
                 <template v-if="codexWhitelistRows.length" #default>
-                  <div class="settings-ledger" style="--settings-rooms: 3">
+                  <div class="settings-ledger" style="--settings-fields: 1fr 2fr 1fr">
                     <div class="settings-ledger-head" aria-hidden="true">
                       <span></span>
                       <span>{{ t("admin.settings.gatewayForwarding.codexOriginatorName") }}</span>
@@ -1701,6 +1711,8 @@
             </div>
           </SetSection>
 
+          <!-- What is asked of the upstreams on a clock: their price factor, and two usage readings side by side. -->
+          <div class="ag-rooms settings-group" style="--ag-rooms: 1">
           <!-- Upstream Billing Probe -->
           <SetSection data-own :level="2" :title="t('admin.settings.upstreamBillingProbe.title')" data-testid="upstream-billing-probe-settings">
             <template v-if="!upstreamBillingProbeCopy.lost" #right>
@@ -1794,7 +1806,10 @@
               </template>
             </SetSection>
           </div>
+          </div>
 
+          <!-- How a request picks its account: the rules, the ceilings, the experiment that replaces them. -->
+          <div class="ag-rooms settings-group" style="--ag-rooms: 1">
           <!-- Gateway Scheduling -->
           <SetSection :level="2" :title="t('admin.settings.scheduling.title')">
             <SettingRow
@@ -1896,6 +1911,7 @@
               </div>
             </template>
           </SetSection>
+          </div>
 
           <!-- Forwarding -->
           <SetSection :level="2" :title="t('admin.settings.gatewayForwarding.title')">
@@ -1996,7 +2012,7 @@
                   </template>
                   <template #right>
                     <div class="settings-marks" data-two>
-                      <div class="settings-mark"><Toggle v-model="block.enabled" compact :aria-label="t('admin.settings.gatewayForwarding.claudeOAuthSystemPromptBlocks') + ' ' + (index + 1)" /></div>
+                      <Toggle v-model="block.enabled" compact :aria-label="t('admin.settings.gatewayForwarding.claudeOAuthSystemPromptBlocks') + ' ' + (index + 1)" />
                       <button type="button" class="settings-mark" :aria-label="t('common.remove')" :title="t('common.remove')" @click="removeClaudeOAuthSystemPromptBlock(index)">
                         <Icon name="x" size="sm" />
                       </button>
@@ -2211,7 +2227,7 @@
         <!-- /Tab: Gateway — Claude Code, Scheduling -->
 
         <!-- Tab: General -->
-        <div v-show="activeTab === 'general'">
+        <div v-show="activeTab === 'general'" class="ag-sections">
           <SetSection :level="2" :title="t('admin.settings.site.title')">
             <div>
               <label :for="`${fieldId}-site-name`" class="input-label">{{ t("admin.settings.site.siteName") }}</label>
@@ -2372,16 +2388,14 @@
                       <Toggle v-model="item.hide_open_button" compact :aria-label="t('admin.settings.customMenu.hideOpenButton')" data-testid="custom-menu-hide-open-button" />
                     </SettingRow>
                   </div>
-                  <!-- Up and down are the halves of one room. A page that cannot go further leaves its half blank. -->
+                  <!-- Up and down are the halves of one room; at an end of the list the arrow is off, as in every ordered list. -->
                   <div class="settings-menu-order">
-                    <button v-if="index > 0" type="button" class="settings-mark" :aria-label="t('admin.settings.customMenu.moveUp')" :title="t('admin.settings.customMenu.moveUp')" @click="moveMenuItem(index, -1)">
-                      <Icon name="chevronUp" size="sm" />
+                    <button type="button" class="settings-mark" :disabled="index === 0" :aria-label="t('admin.settings.customMenu.moveUp')" :title="t('admin.settings.customMenu.moveUp')" @click="moveMenuItem(index, -1)">
+                      <Icon name="arrowUp" size="sm" />
                     </button>
-                    <span v-else class="settings-mark"></span>
-                    <button v-if="index < form.custom_menu_items.length - 1" type="button" class="settings-mark" :aria-label="t('admin.settings.customMenu.moveDown')" :title="t('admin.settings.customMenu.moveDown')" @click="moveMenuItem(index, 1)">
-                      <Icon name="chevronDown" size="sm" />
+                    <button type="button" class="settings-mark" :disabled="index === form.custom_menu_items.length - 1" :aria-label="t('admin.settings.customMenu.moveDown')" :title="t('admin.settings.customMenu.moveDown')" @click="moveMenuItem(index, 1)">
+                      <Icon name="arrowDown" size="sm" />
                     </button>
-                    <span v-else class="settings-mark"></span>
                   </div>
                 </div>
               </div>
@@ -2410,7 +2424,7 @@
         <!-- /Tab: General -->
 
         <!-- Tab: Login Agreement -->
-        <div v-if="openedTabs.has('agreement')" v-show="activeTab === 'agreement'">
+        <div v-if="openedTabs.has('agreement')" v-show="activeTab === 'agreement'" class="ag-sections">
           <SetSection :level="2" :title="localText('登录条款确认', 'Login agreement')">
             <template #right>
               <Toggle v-model="form.login_agreement_enabled" compact :aria-label="localText('登录条款确认', 'Login agreement')" />
@@ -2493,7 +2507,7 @@
         </div>
         <!-- /Tab: Login Agreement -->
         <!-- Tab: Features (功能开关) -->
-        <div v-if="openedTabs.has('features')" v-show="activeTab === 'features'">
+        <div v-if="openedTabs.has('features')" v-show="activeTab === 'features'" class="ag-sections">
           <SetSection :level="2" :title="t('admin.settings.features.channelMonitor.title')">
             <template #left>
               <router-link to="/admin/channels/monitor" class="btn btn-secondary">{{ t("admin.settings.features.channelMonitor.configureLink") }}</router-link>
@@ -2549,6 +2563,8 @@
             </template>
           </SetSection>
 
+          <!-- The two pages that show a customer the models. -->
+          <div class="ag-rooms settings-group" style="--ag-rooms: 1">
           <SetSection :level="2" :title="t('admin.settings.features.availableChannels.title')">
             <template #left>
               <router-link to="/admin/channels/pricing" class="btn btn-secondary">{{ t("admin.settings.features.availableChannels.configureLink") }}</router-link>
@@ -2575,7 +2591,10 @@
               </SettingRow>
             </template>
           </SetSection>
+          </div>
 
+          <!-- Two switches of the whole site, each a name and its choice. -->
+          <div class="ag-rooms settings-group" style="--ag-rooms: 1">
           <SetSection :level="2" :title="t('admin.settings.features.siteBillingMode.title')">
             <template #right>
               <Select
@@ -2597,7 +2616,10 @@
               <p class="input-hint">{{ t("admin.settings.features.pluginManagement.enabledHint") }}</p>
             </template>
           </SetSection>
+          </div>
 
+          <!-- Risk control: the centre, the block after a refused request, who is exempt. -->
+          <div class="ag-rooms settings-group" style="--ag-rooms: 1">
           <SetSection :level="2" :title="t('admin.settings.features.riskControl.title')">
             <template #left>
               <router-link to="/admin/risk-control" class="btn btn-secondary">{{ t("admin.settings.features.riskControl.configureLink") }}</router-link>
@@ -2627,8 +2649,10 @@
               <p class="input-hint">{{ t("admin.settings.features.riskControl.riskControlUserAllowlistHint") }}</p>
             </div>
           </SetSection>
+          </div>
 
-          <!-- Affiliate (邀请返利) -->
+          <!-- Affiliate (邀请返利): the general terms, then the users with their own. -->
+          <div class="ag-rooms settings-group" style="--ag-rooms: 1">
           <SetSection :level="2" :title="t('admin.settings.features.affiliate.title')">
             <template #right>
               <Toggle :id="`${fieldId}-switch-affiliate-enabled`" v-model="form.affiliate_enabled" compact :aria-label="t('admin.settings.features.affiliate.enabled')" />
@@ -2679,15 +2703,7 @@
             <div class="ag-sections">
               <div class="ag-tool-band">
                 <div class="ag-tool-room">
-                  <input
-                    v-model="affiliateState.search"
-                    type="search"
-                    class="input"
-                    :aria-label="t('admin.settings.features.affiliate.customUsers.searchPlaceholder')"
-                    :placeholder="t('admin.settings.features.affiliate.customUsers.searchPlaceholder')"
-                    @input="onAffiliateSearchInput"
-                    @keydown.enter.prevent
-                  />
+                  <SearchInput v-model="affiliateState.search" :placeholder="t('admin.settings.features.affiliate.customUsers.searchPlaceholder')" @update:model-value="onAffiliateSearchInput" @keydown.enter.prevent />
                 </div>
                 <div class="ag-tool-room">
                   <button type="button" class="btn btn-secondary" @click="openAffiliateModal(null)">
@@ -2706,16 +2722,16 @@
                 :data="affiliateState.entries"
                 :loading="affiliateState.loading && !affiliateState.entries.length"
                 row-key="user_id"
+                :lines="1"
                 :selection-label="(entry: AffiliateAdminEntry) => t('common.selectRow', { name: entry.email || entry.username })"
                 @update:selected-keys="affiliateState.selected = $event as number[]"
               >
-                <template #cell-email="{ value }"><span class="settings-one-line" :title="value">{{ value }}</span></template>
-                <template #cell-username="{ value, mobile }"><span class="settings-one-line" :title="value">{{ value || (mobile ? "" : "—") }}</span></template>
-                <template #cell-aff_code="{ row }">
-                  <span class="ag-cell-lines">
-                    <span>{{ row.aff_code }}</span>
-                    <span v-if="row.aff_code_custom">{{ t("admin.settings.features.affiliate.customUsers.customBadge") }}</span>
-                  </span>
+                <!-- A row keeps one line; a card turns a long address after its @ and dots instead of cutting it. -->
+                <template #cell-email="{ value, mobile }"><span :class="mobile ? '[overflow-wrap:anywhere]' : 'settings-one-line'" :title="value"><BreakingText :text="value" /></span></template>
+                <template #cell-username="{ value, mobile }"><span :class="mobile ? '[overflow-wrap:anywhere]' : 'settings-one-line'" :title="value">{{ value || (mobile ? "" : "—") }}</span></template>
+                <!-- One line a record: a custom code says so beside itself, or under itself in a card. -->
+                <template #cell-aff_code="{ row, mobile }">
+                  <span>{{ row.aff_code }}<small v-if="row.aff_code_custom" class="settings-own-code" :class="{ block: mobile }">{{ mobile ? "" : " · " }}{{ t("admin.settings.features.affiliate.customUsers.customBadge") }}</small></span>
                 </template>
                 <template #cell-aff_rebate_rate_percent="{ value }">
                   {{ value != null ? `${value}%` : t("admin.settings.features.affiliate.customUsers.useGlobal") }}
@@ -2744,10 +2760,11 @@
               </div>
             </div>
           </SetSection>
+          </div>
         </div>
         <!-- /Tab: Features -->
         <!-- Tab: Payment -->
-        <div v-if="openedTabs.has('payment')" v-show="activeTab === 'payment'">
+        <div v-if="openedTabs.has('payment')" v-show="activeTab === 'payment'" class="ag-sections">
           <SetSection :level="2" :title="t('admin.settings.payment.title')">
             <template #right>
               <Toggle :id="`${fieldId}-switch-payment-enabled`" v-model="form.payment_enabled" compact :aria-label="t('admin.settings.payment.enabled')" />
@@ -2965,12 +2982,14 @@
         </div>
 
         <!-- Tab: Email -->
-        <div v-if="openedTabs.has('email')" v-show="activeTab === 'email'">
+        <div v-if="openedTabs.has('email')" v-show="activeTab === 'email'" class="ag-sections">
           <!-- Mail is only sent, so only set up, while email verification is on. -->
           <SetSection v-if="!form.email_verify_enabled" :level="2" :title="t('admin.settings.emailTabDisabledTitle')" bare>
             <p class="settings-state">{{ t("admin.settings.emailTabDisabledHint") }}</p>
           </SetSection>
-          <SetSection v-else :level="2" :title="t('admin.settings.smtp.title')">
+          <!-- The mail server and its test, then a letter to an address of your choice: the address and its send button are one set. -->
+          <div v-else class="ag-rooms settings-group" style="--ag-rooms: 1">
+          <SetSection :level="2" :title="t('admin.settings.smtp.title')">
             <div>
               <label :for="`${fieldId}-smtp-host`" class="input-label">{{ t("admin.settings.smtp.host") }}</label>
               <input :id="`${fieldId}-smtp-host`" v-model="form.smtp_host" type="text" :placeholder="t('admin.settings.smtp.hostPlaceholder')" class="input" />
@@ -3009,25 +3028,37 @@
             <SettingRow class="ag-wide" :label="t('admin.settings.smtp.useTls')" :control-id="`${fieldId}-switch-smtp-use-tls`">
               <Toggle :id="`${fieldId}-switch-smtp-use-tls`" v-model="form.smtp_use_tls" compact :aria-label="t('admin.settings.smtp.useTls')" />
             </SettingRow>
-            <!-- Trying it out: the connection, then a letter to an address of your choice. -->
             <template #foot>
               <button type="button" class="btn btn-secondary" :disabled="testingSmtp || loadFailed" @click="testSmtpConnection">
                 {{ testingSmtp ? t("admin.settings.smtp.testing") : t("admin.settings.smtp.testConnection") }}
               </button>
-              <input
-                :id="`${fieldId}-test-email-address`"
-                v-model="testEmailAddress"
-                type="email"
-                class="input settings-floor-field"
-                :aria-label="t('admin.settings.testEmail.recipientEmail')"
-                :placeholder="t('admin.settings.testEmail.recipientEmail')"
-              />
-              <button type="button" class="btn btn-secondary" :disabled="sendingTestEmail || !testEmailAddress || loadFailed" @click="sendTestEmail">
-                {{ sendingTestEmail ? t("admin.settings.testEmail.sending") : t("admin.settings.testEmail.sendTestEmail") }}
-              </button>
             </template>
           </SetSection>
+          <section class="ag-section" :aria-label="t('admin.settings.testEmail.sendTestEmail')">
+            <div class="ag-sections">
+              <div class="ag-tool-band">
+                <div class="ag-tool-room">
+                  <input
+                    :id="`${fieldId}-test-email-address`"
+                    v-model="testEmailAddress"
+                    type="email"
+                    class="input"
+                    :aria-label="t('admin.settings.testEmail.recipientEmail')"
+                    :placeholder="t('admin.settings.testEmail.recipientEmail')"
+                  />
+                </div>
+                <div class="ag-tool-room">
+                  <button type="button" class="btn btn-secondary" :disabled="sendingTestEmail || !testEmailAddress || loadFailed" @click="sendTestEmail">
+                    {{ sendingTestEmail ? t("admin.settings.testEmail.sending") : t("admin.settings.testEmail.sendTestEmail") }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+          </div>
 
+          <!-- What is written to whom: three notices, each with its switch. -->
+          <div class="ag-rooms settings-group" style="--ag-rooms: 1">
           <SetSection :level="2" :title="t('admin.settings.subscriptionExpiryNotify.title')">
             <template #right>
               <Toggle :id="`${fieldId}-switch-subscription-expiry-notify-enabled`" v-model="form.subscription_expiry_notify_enabled" compact :aria-label="t('admin.settings.subscriptionExpiryNotify.enabled')" />
@@ -3059,18 +3090,27 @@
               <p class="input-hint">{{ t("admin.settings.quotaNotify.emailsHint") }}</p>
             </template>
             <template v-if="form.account_quota_notify_enabled && form.account_quota_notify_emails?.length" #default>
-              <div class="settings-ledger" style="--settings-rooms: 1">
-                <div v-for="(entry, index) in form.account_quota_notify_emails || []" :key="index" class="settings-ledger-row settings-mail-row" role="group" :aria-label="t('common.email') + ' ' + (index + 1)">
-                  <div class="settings-mark">
-                    <Toggle
-                      compact
-                      :model-value="!entry.disabled"
-                      :aria-label="t('admin.settings.quotaNotify.emails') + ' · ' + (entry.email || index + 1)"
-                      @update:model-value="entry.disabled = !$event"
-                    />
-                  </div>
+              <div class="settings-ledger" style="--settings-fields: 3fr 1fr">
+                <div class="settings-ledger-head" aria-hidden="true">
+                  <span></span>
+                  <span>{{ t("common.email") }}</span>
+                  <span>{{ t("common.active") }}</span>
+                  <span></span>
+                </div>
+                <div v-for="(entry, index) in form.account_quota_notify_emails || []" :key="index" class="settings-ledger-row" role="group" :aria-label="t('common.email') + ' ' + (index + 1)">
+                  <span class="settings-ledger-no" aria-hidden="true">{{ index + 1 }}</span>
                   <div class="settings-ledger-room">
                     <input v-model="entry.email" type="email" class="input" :aria-label="t('common.email') + ' ' + (index + 1)" :placeholder="t('admin.settings.quotaNotify.emailPlaceholder')" />
+                  </div>
+                  <div class="settings-ledger-room settings-ledger-switch">
+                    <SettingRow :label="t('common.active')">
+                      <Toggle
+                        compact
+                        :model-value="!entry.disabled"
+                        :aria-label="t('admin.settings.quotaNotify.emails') + ' · ' + (entry.email || index + 1)"
+                        @update:model-value="entry.disabled = !$event"
+                      />
+                    </SettingRow>
                   </div>
                   <button type="button" class="settings-mark" :aria-label="t('common.remove')" :title="t('common.remove')" @click="form.account_quota_notify_emails.splice(index, 1)">
                     <Icon name="x" size="sm" />
@@ -3085,23 +3125,25 @@
               </button>
             </template>
           </SetSection>
+          </div>
 
-          <div class="ag-sections" data-own><EmailTemplateEditor /></div>
+          <div data-own><EmailTemplateEditor /></div>
         </div>
         <!-- /Tab: Email -->
 
         <!-- Tab: Backup -->
-        <div v-if="openedTabs.has('backup')" v-show="activeTab === 'backup'">
-          <BackupSettings />
-        </div>
+        <!-- Backups are read on their own: they stay when the settings could not be. -->
+        <BackupSettings v-if="openedTabs.has('backup')" v-show="activeTab === 'backup'" data-own />
         </div>
 
-        <!-- The save row has its own space below the panel. -->
+        <!-- The save stands free on the axis in a quiet bar under the panel: always in reach, over nothing. -->
         <div v-show="activeTab !== 'backup' && !loadFailed" class="settings-save-dock">
-          <button type="submit" :disabled="saving || loadFailed" class="btn btn-primary">
-            <Icon v-if="saving" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-            {{ saving ? t("admin.settings.saving") : t("admin.settings.saveSettings") }}
-          </button>
+          <div class="ag-floor" data-sticky>
+            <button type="submit" :disabled="saving || loadFailed" class="btn btn-primary">
+              <Icon v-if="saving" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+              {{ saving ? t("admin.settings.saving") : t("admin.settings.saveSettings") }}
+            </button>
+          </div>
         </div>
       </form>
 
@@ -3203,22 +3245,23 @@
       <!-- Affiliate batch rate -->
       <BaseDialog
         :show="affiliateBatchModal.open"
-        :title="t('admin.settings.features.affiliate.batchModal.title', { count: affiliateState.selected.length })"
+        :title="t('admin.settings.features.affiliate.batchModal.title')"
         width="narrow"
         close-on-click-outside
         @close="affiliateBatchModal.open = false"
       >
         <div class="ag-form">
           <div class="ag-wide">
+            <label :for="`${fieldId}-affiliate-batch-rate`" class="input-label">{{ t("admin.settings.features.affiliate.batchModal.rateLabel", { count: affiliateState.selected.length }) }}</label>
             <div class="settings-unit" data-unit="%">
               <input
+                :id="`${fieldId}-affiliate-batch-rate`"
                 v-model="affiliateBatchModal.rate"
                 type="number"
                 step="0.01"
                 min="0"
                 max="100"
                 class="input"
-                :aria-label="t('admin.settings.features.affiliate.modal.rateLabel')"
                 :placeholder="t('admin.settings.features.affiliate.batchModal.placeholder')"
               />
             </div>
@@ -3236,16 +3279,18 @@
       <!-- Web search trial -->
       <BaseDialog :show="wsTestDialogOpen" :title="t('admin.settings.webSearchEmulation.title')" close-on-click-outside @close="wsTestDialogOpen = false">
         <div class="ag-sections">
-          <input
-            v-model="wsTestQuery"
-            type="text"
-            class="input settings-floor-field"
-            :aria-label="t('admin.settings.webSearchEmulation.test') + ' · ' + t('common.search')"
-            :placeholder="t('admin.settings.webSearchEmulation.testDefaultQuery')"
-            @keyup.enter="testWebSearchProvider()"
-          />
+          <div class="ag-form">
+            <input
+              v-model="wsTestQuery"
+              type="text"
+              class="input ag-wide"
+              :aria-label="t('admin.settings.webSearchEmulation.test') + ' · ' + t('common.search')"
+              :placeholder="t('admin.settings.webSearchEmulation.testDefaultQuery')"
+              @keyup.enter="testWebSearchProvider()"
+            />
+          </div>
           <div v-if="wsTestResult" class="settings-results" role="group" :aria-label="t('admin.settings.webSearchEmulation.testResultTitle')" aria-live="polite">
-            <p>{{ t("admin.settings.webSearchEmulation.testResultProvider") }}: {{ webSearchProviderLabel(wsTestResult.provider) }}</p>
+            <p>{{ t("admin.settings.webSearchEmulation.testResultProvider") }}{{ isZhLocale ? "：" : ": " }}{{ webSearchProviderLabel(wsTestResult.provider) }}</p>
             <p v-if="wsTestResult.results.length === 0">{{ t("admin.settings.webSearchEmulation.testNoResults") }}</p>
             <div v-for="(r, rIdx) in wsTestResult.results" :key="rIdx">
               <a :href="r.url" target="_blank" class="ag-cell-link">{{ r.title }}</a>
@@ -3269,6 +3314,7 @@
 
 <script setup lang="ts">
 import ActionDialog from "@/components/common/ActionDialog.vue";
+import BreakingText from "@/components/common/BreakingText.vue";
 import { useActionDialog } from "@/composables/useActionDialog";
 import PageLoading from '@/components/common/PageLoading.vue'
 import CurrencyInput from "@/components/common/CurrencyInput.vue";
@@ -3334,8 +3380,10 @@ import DataTable from "@/components/common/DataTable.vue";
 import EmptyState from "@/components/common/EmptyState.vue";
 import Pagination from "@/components/common/Pagination.vue";
 import RowActions from "@/components/common/RowActions.vue";
+import SearchInput from "@/components/common/SearchInput.vue";
 import SetSection from "@/components/common/SetSection.vue";
 import SettingRow from "@/components/common/SettingRow.vue";
+import ChoiceButton from "@/components/common/ChoiceButton.vue";
 import Toggle from "@/components/common/Toggle.vue";
 import ProxySelector from "@/components/common/ProxySelector.vue";
 import ImageUpload from "@/components/common/ImageUpload.vue";
@@ -4862,7 +4910,7 @@ async function resetWebSearchUsage(idx: number) {
   if (!await confirmAction({
     title: t("admin.settings.webSearchEmulation.resetUsage"),
     message: t("admin.settings.webSearchEmulation.resetUsageConfirm"),
-    subject: provider.type,
+    subject: webSearchProviderLabel(provider.type),
     confirmText: t("admin.settings.webSearchEmulation.resetUsage"),
     danger: true
   })) return;
@@ -5954,7 +6002,7 @@ async function saveSettings() {
       appStore.showError(
         localText(
           "公众号和移动应用不能同时启用。",
-          "Official Account and Mobile App cannot be enabled at the same time.",
+          "The Official Account and the mobile app cannot be enabled at the same time.",
         ),
       );
       return;
@@ -6574,6 +6622,7 @@ async function createAdminApiKey() {
 async function regenerateAdminApiKey() {
   if (!await confirmAction({
     title: t("admin.settings.adminApiKey.regenerate"),
+    subject: t("adminAccessKeys.legacy"),
     message: t("admin.settings.adminApiKey.regenerateConfirm"),
     confirmText: t("admin.settings.adminApiKey.regenerate"),
     danger: true
@@ -6584,6 +6633,7 @@ async function regenerateAdminApiKey() {
 async function deleteAdminApiKey() {
   if (!await confirmAction({
     title: t("admin.settings.adminApiKey.delete"),
+    subject: t("adminAccessKeys.legacy"),
     message: t("admin.settings.adminApiKey.deleteConfirm"),
     confirmText: t("admin.settings.adminApiKey.delete"),
     danger: true
@@ -6910,7 +6960,7 @@ const betaPolicyScopeOptions = computed(() => [
 
 // Beta Policy 方法
 const betaDisplayNames: Record<string, string> = {
-  "fast-mode-2026-02-01": "Fast Mode",
+  "fast-mode-2026-02-01": "Fast mode",
   "context-1m-2025-08-07": "Context 1M",
 };
 
@@ -7815,146 +7865,166 @@ watch(
 </script>
 
 <style scoped>
-/* Keep controls out of the area used by the tabs and the save action. */
+/* The tabs, a scrolling panel of sections, the save: the page keeps to the window and only the panel moves. The save is
+   the window's floor, as on every page that keeps its save in view: it takes the page's lower margin. */
 .settings-form {
+  /* Number and bin of an edited list stand on the page's own lines (FieldBand and the head of the recharge ladder). */
+  --field-end: calc(2 * var(--ag-pad-room) + var(--ag-icon-control));
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
-  height: calc(100dvh - var(--ag-header-height, 64px) - 2 * var(--ag-page-inset) - 2px);
+  height: calc(100dvh - var(--ag-header-height, 64px) - var(--ag-page-inset));
 }
-#settings-panel { container: settings / inline-size; position: relative; min-height: 0; overflow: auto; border-block: 1px solid var(--ag-rule); scroll-padding-block: 16px; }
-#settings-panel:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-/* Sections share their walls. A tab shorter than the frame ends with one more, and the rest of the frame is paper; a tab
-   as long as the frame ends on the frame's own wall. */
-:root body #settings-panel:not(#ag) { display: flex; flex-direction: column; background: var(--ag-paper); }
-#settings-panel::after { content: ''; flex: 1 1 0; background: linear-gradient(var(--ag-rule) 1px, transparent 1px); }
-#settings-panel:has(+ .settings-save-dock[style*='display: none']) { border-bottom: 0; }
-:root body #settings-panel > div:not(#ag) { display: grid; flex: none; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
-:root body #settings-panel > div[style*='display: none']:not(#ag) { display: none !important; }
-:root body #settings-panel > div > *:not(#ag) { margin: 0; }
-#settings-panel > div > :not(.ag-section, .ag-rooms, .ag-floor, .ag-sections) { background: var(--ag-paper); }
-#settings-panel[data-unread] > div:not(.settings-unread) > :not([data-own]) { display: none !important; }
-.settings-unread:has(~ div:not([style*='display: none']) > [data-own]) { padding-bottom: 1px; }
-:root body #settings-panel > div > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+:root body .settings-form.settings-form:not(#ag) { margin-bottom: calc(var(--ag-page-inset) * -1); }
+/* The panel reaches 8px into the page's margin on both sides and its scrollbar lies there. Its sections take the width of the form,
+   not of what a scrollbar leaves, so they stand on the page's own lines in every browser, whatever its scrollbars take. */
+@property --settings-span { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.settings-form { container-type: inline-size; }
+#settings-panel { --settings-span: 100cqi; margin-inline: calc(var(--ag-space-03) * -1); padding-inline-start: var(--ag-space-03); }
+#settings-panel > * { width: var(--settings-span); }
+:root body #settings-panel:not(#ag) { container: settings / inline-size; position: relative; min-height: 0; overflow: hidden auto; padding-block: var(--ag-gap-group); scroll-padding-block: var(--ag-gap-group); }
+/* Without a save under it the last section keeps the page's margin. */
+:root body #settings-panel:has(+ .settings-save-dock[style*='display: none']):not(#ag) { padding-bottom: var(--ag-page-inset); }
+#settings-panel:focus-visible { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(var(--ag-focus) * -2); }
+/* What this page saves as one could not be read: only what loads on its own stays, also inside a shared frame. */
+#settings-panel[data-unread] > div:not(.settings-unread, [data-own]) > :not([data-own], :has([data-own])) { display: none !important; }
+#settings-panel[data-unread] .settings-group > :not([data-own]) { display: none !important; }
 /* Once a section holds a change its save is what the eye needs, and it stands where the hint would hang. */
 :root body #settings-panel .ag-section:has(> .ag-floor > .btn-primary:enabled) > :deep(.ag-title-card .input-hint):not(#ag) { display: none; }
 /* Under the last section of a tab is the page's own save, so its hints open upwards. */
 :root body #settings-panel > div > :last-child:not(:first-child) :deep(:has(> .input-hint):is(:has(:focus-visible), :hover) > .input-hint:not([data-keep])):not(#ag):not(#ag) { top: auto; bottom: calc(100% + 4px); }
 .settings-tabs-scroll { container-type: inline-size; }
-.settings-tabs { --settings-columns: 9; display: grid; grid-template-columns: repeat(var(--settings-columns), minmax(0, 1fr)); gap: 1px; background: var(--ag-rule); }
-.settings-tab { position: relative; min-width: 0; min-height: 48px; padding: 0 4px; background: var(--ag-paper); color: var(--ag-ink); text-align: center; }
+/* Nine tabs are one row while the longest word fits a ninth, else three rows of three parted by soft walls. */
+.settings-tabs { --settings-columns: 9; grid-auto-flow: row; grid-template-columns: repeat(var(--settings-columns), minmax(0, 1fr)); }
+:root body .settings-tab:not(#ag):not(#ag) { padding-inline: var(--ag-space-02); }
+/* Three rows of three stay three by three: the ninth takes no row of its own. */
+:root body .settings-tabs > .settings-tab:not(#ag):not(#ag) { grid-column: auto; }
 .settings-tab-label { white-space: nowrap; }
-:root body .settings-tab[aria-selected="true"]:not(#ag) { font-weight: 700; }
-:root body .settings-tab[aria-selected="true"]:not(#ag) { background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
-.settings-tab[aria-selected="true"]::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--ag-zone, var(--ag-ink)); }
-.settings-tab:focus-visible, .settings-tab[aria-selected="false"]:hover { outline: 1px solid currentColor; outline-offset: -5px; }
-/* Nine tabs are one row while the longest word fits a ninth, else three rows of three. */
-@container (max-width: 52rem) { .settings-tabs { --settings-columns: 3; } }
+@container (max-width: 52rem) {
+  .settings-tabs { --settings-columns: 3; }
+  :root body .settings-tabs.ag-view-tabs:not(#ag) { gap: var(--ag-gap-wall); background: var(--ag-wall); }
+  :root body .settings-tabs > .settings-tab:not(#ag):not(#ag) { margin-bottom: 0; border-inline: 0 !important; }
+}
+/* A window too low for tabs, panel and save scrolls as a page, with the save at its end. */
 @media (max-height: 639px) {
   .settings-form { height: auto; grid-template-rows: auto auto auto; }
-  #settings-panel { overflow: visible; }
+  :root body #settings-panel:not(#ag) { overflow: visible; }
 }
-/* The panel draws the line above the save; the button has none of its own. */
-:root body .settings-save-dock > button:not(#ag):not(#ag) { justify-content: center; width: 100%; height: 48px; border: 0 !important; }
-:root body .settings-save-dock > button:disabled:not(#ag):not(#ag) { opacity: 1 !important; }
 
-/* A list edited in place is a ledger: its number in a square at the left wall, equal rooms, its delete mark in the same
-   square at the right (a band wide with its wall, as the ends of a FieldBand). The head names the rooms once; on a phone, where rooms stand on each other, each says its own name. */
-.settings-ledger { --settings-end: calc(var(--ag-band) - 1px); display: grid; gap: 1px; background: var(--ag-rule); }
-.settings-ledger-head, .settings-ledger-row { display: grid; grid-template-columns: var(--settings-end) repeat(var(--settings-rooms, 2), minmax(0, 1fr)) var(--settings-end); gap: 1px; background: var(--ag-rule); }
-.settings-ledger-head > *, .settings-ledger-row > * { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: var(--ag-band); background: var(--ag-paper); }
-:root body .settings-ledger-head > span:not(#ag), :root body .settings-ledger-no:not(#ag) { padding: 4px 8px; font-size: var(--ag-type-caption); line-height: 16px; text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .settings-ledger-room > label:not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.settings-ledger-room { position: relative; }
-.settings-ledger-room > .ag-select { flex: 1; min-width: 0; }
-:root body .settings-ledger-room > .input.input:not([type="checkbox"]):not([type="radio"]):not(#ag) { width: 100%; height: var(--ag-band); min-height: var(--ag-band); padding: 0 var(--ag-u); border: 0 !important; text-align: center; }
-:root body .settings-ledger-room :deep(.select-trigger):not(#ag) { position: relative; justify-content: center; width: 100%; height: var(--ag-band); min-height: var(--ag-band); padding: 0 calc(var(--ag-u) * 2.5) !important; border: 0 !important; }
-:root body .settings-ledger-room :deep(.select-value):not(#ag) { flex: 0 1 auto; text-align: center; }
-:root body .settings-ledger-room :deep(.select-icon):not(#ag) { position: absolute; top: 50%; right: 12px; margin: 0; transform: translateY(-50%); }
+/* A list edited in place is a ledger: a table whose cells are fields. The head is a table's head; the number and the cross
+   stand on the frame's padding line, in two columns of one width; words and values start 16px into their room, under their
+   name. On a phone, where rooms stand on each other, each says its own name, as every room does that no head names (FieldRoom.vue). */
+.settings-ledger { --settings-end: calc(2 * var(--ag-pad-room) + var(--ag-icon-control)); display: grid; gap: var(--ag-gap-wall); background: var(--ag-wall); }
+.settings-ledger-head, .settings-ledger-row { display: grid; grid-template-columns: var(--settings-end) var(--settings-fields, repeat(var(--settings-rooms, 2), minmax(0, 1fr))) var(--settings-end); gap: var(--ag-gap-wall); background: var(--ag-wall); }
+.settings-ledger-head > *, .settings-ledger-row > * { display: flex; align-items: center; min-width: 0; min-height: var(--ag-band); background: var(--ag-paper); }
+:root body .settings-ledger-head > span:not(#ag) { padding: var(--ag-space-02) var(--ag-pad-x); background: var(--ag-paper-2); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+:root body .settings-ledger-no:not(#ag) { justify-content: center; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+.settings-ledger-room { --settings-field: var(--ag-band); position: relative; }
+.settings-ledger-room:has(> label) { --settings-field: var(--ag-control); flex-direction: column; align-items: stretch; justify-content: flex-end; min-height: var(--ag-row-list-tall); }
+:root body .settings-ledger-room > label:not(#ag) { padding: var(--ag-space-03) var(--ag-pad-x) 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+.settings-ledger-room > .ag-select { min-width: 0; }
+:root body .settings-ledger-room > .input.input:not([type="checkbox"]):not([type="radio"]):not(#ag) { width: 100%; height: var(--settings-field); min-height: var(--settings-field); padding: 0 var(--ag-pad-x); border: 0 !important; }
+:root body .settings-ledger-room :deep(.select-trigger):not(#ag):not(#ag):not(#ag) { position: relative; justify-content: flex-start; width: 100%; height: var(--settings-field); min-height: var(--settings-field); padding: 0 var(--ag-space-08) 0 var(--ag-pad-x) !important; border: 0 !important; }
+/* Under a head the name is for screen readers alone. */
+@media (min-width: 768px) {
+  .settings-ledger-row:not(.settings-menu-row) > .settings-ledger-room:has(> label) { --settings-field: var(--ag-band); justify-content: center; min-height: var(--ag-band); }
+  :root body .settings-ledger-row:not(.settings-menu-row) > .settings-ledger-room > label:not(#ag) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+:root body .settings-ledger-room :deep(.select-value):not(#ag) { flex: 1 1 auto; min-width: 0; text-align: start; }
+:root body .settings-ledger-room :deep(.select-icon):not(#ag) { position: absolute; top: 50%; right: var(--ag-space-04); margin: 0; transform: translateY(-50%); }
 /* A group's name takes one line here; its badge carries all of it as a title. */
 :root body .settings-ledger-room :deep(.select-value .ag-group-name):not(#ag) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root body .settings-ledger-room > .ag-setting:not(#ag) { flex: 1; padding: 0 var(--ag-u); }
-/* Under its word in the head a switch stands on the room's axis; on a phone, where there is no head, the word is beside it. */
+:root body .settings-ledger-room > .ag-setting:not(#ag) { flex: 1; padding: 0 var(--ag-pad-x); }
+/* Under its word in the head a switch stands where words start; on a phone, where there is no head, the word is beside it. */
 @media (min-width: 768px) {
-  :root body .settings-ledger-switch > .ag-setting:not(#ag) { display: flex; justify-content: center; }
+  :root body .settings-ledger-switch > .ag-setting:not(#ag) { display: flex; }
   :root body .settings-ledger-switch > .ag-setting > :deep(.ag-setting-name):not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 :root body .settings-mark:not(#ag) { display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; min-height: var(--ag-band); padding: 0; background: var(--ag-paper); }
-:root body .settings-ledger-room > .input:focus-visible:not(#ag), :root body .settings-ledger-room :deep(.select-trigger):hover:not(#ag), :root body .settings-ledger-room :deep(.select-trigger):focus-visible:not(#ag), :root body .settings-ledger-room :deep(.select-trigger[aria-expanded='true']):not(#ag),
-:root body .settings-mark:not(:disabled):hover:not(#ag), :root body .settings-mark:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
-/* The mark's square takes its wall in: the wall is the row's own line, seen through the first pixel. */
+:root body .settings-mark:not(:disabled):hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .settings-mark:not(:disabled):active:not(#ag) { background: var(--ag-active) !important; }
+/* The room is the field: the ring lies inside it. */
+:root body .settings-ledger-room > .input:focus-visible:not(#ag):not(#ag), :root body .settings-mark:focus-visible:not(#ag):not(#ag), :root body .settings-ledger-room :deep(.select-trigger:focus-visible):not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -2); }
+/* The mark's column takes its wall in: the wall is the row's own line, seen through the first pixel. */
 :root body .settings-ledger-row > .settings-mark:last-child:not(#ag) { width: calc(100% + 1px); margin-inline-start: -1px; padding-inline-start: 1px; background-clip: content-box; }
-/* A menu page has two rows of the same three rooms between its two squares. */
+/* A menu page has two rows of the same three rooms between its number and its cross. No head can name both rows, so its rooms do. */
 .settings-menu-row > .settings-ledger-no { grid-row: 1 / span 2; grid-column: 1; }
 .settings-menu-row > .settings-mark { grid-row: 1 / span 2; grid-column: -2 / -1; }
+/* Its picture is a room like the fields beside it: the mark, the way to set it, the way to clear it, no box of their own. */
+.settings-menu-row > .settings-ledger-room > :deep(:has(> .ag-upload)) { flex: 1; min-width: 0; }
+.settings-menu-row :deep(.ag-upload) { grid-template-columns: var(--ag-band) minmax(0, 1fr); height: var(--ag-band); border: 0; }
+.settings-menu-row :deep(.ag-upload:has(> .ag-upload-clear)) { grid-template-columns: var(--ag-band) minmax(0, 1fr) var(--ag-band); }
 /* On a frame too narrow for three rooms abreast the same six stand in three rows of two. */
 @container settings (max-width: 62rem) {
   .settings-menu-row { --settings-rooms: 2; }
   .settings-menu-row > .settings-ledger-no, .settings-menu-row > .settings-mark { grid-row: 1 / span 3; }
 }
-:root body .settings-menu-order:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 1px; background: var(--ag-rule); }
-/* A mail address: whether it is written to in the left square, its delete mark in the right one. */
-.settings-ledger-row.settings-mail-row { grid-template-columns: 64px minmax(0, 1fr) 64px; }
-/* A choice of two or three fills its field; one that swaps the fields under it fills the frame. */
+:root body .settings-menu-order:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 1px; background: var(--ag-wall); }
+/* A choice of two or three fills its field. */
 :root body .ag-segmented.settings-choice:not(#ag) { display: grid; width: 100%; }
 :root body .ag-segmented.settings-choice > [aria-checked='true']:not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 600; }
-:root body .ag-rooms.settings-choice > button:not(#ag) { min-width: 0; min-height: var(--ag-band); padding: 4px 8px; background: var(--ag-paper) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; }
-:root body .ag-rooms.settings-choice > button[aria-pressed='true']:not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 600; }
-:root body .ag-rooms.settings-choice > button[aria-pressed='false']:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
 /* A fixed beginning and what follows it read as one address. */
-.settings-prefixed { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; height: var(--ag-control); padding-inline-start: var(--ag-u); border: 1px solid var(--ag-rule); }
-.settings-prefixed > span { opacity: 0.65; }
-:root body .settings-prefixed > input:not(#ag) { min-width: 0; height: 100%; padding: 0 var(--ag-u) 0 0; border: 0 !important; background: transparent !important; outline: 0 !important; }
-.settings-prefixed:focus-within { outline: 2px solid var(--ag-ink); outline-offset: 3px; }
+.settings-prefixed { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; height: var(--ag-control); padding-inline-start: var(--ag-pad-x); border: 1px solid var(--ag-rule); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
+:root body .settings-prefixed > span:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .settings-prefixed > input:not(#ag) { min-width: 0; height: 100%; padding: 0 var(--ag-pad-x) 0 0; border: 0 !important; background: transparent !important; outline: 0 !important; font: inherit; }
+/* The frame round the input is the field: it answers the pointer and carries the ring, like every field. */
+:is(.settings-prefixed, .settings-tags):hover:not(:focus-within) { background: var(--ag-hover); }
+/* The ring lies on the frame, as on every field; a cross inside has its own. */
+:is(.settings-prefixed, .settings-tags, .settings-secret):has(> input:focus-visible) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(-1 * var(--ag-focus)); }
 /* The unit stands at the field's right wall; a currency before its figure, as in MoneyField. */
 .settings-unit { position: relative; }
-.settings-unit[data-unit]::after { content: attr(data-unit); position: absolute; top: 50%; right: var(--ag-u); transform: translateY(-50%); pointer-events: none; opacity: 0.65; }
-:root body .settings-unit[data-unit] > .input:not(#ag) { padding-inline-end: calc(var(--ag-u) * 3); }
-.settings-unit[data-lead]::before { content: attr(data-lead); position: absolute; top: 0; left: 0; display: grid; place-items: center; width: var(--ag-control); height: var(--ag-control); pointer-events: none; }
-:root body .settings-unit[data-lead] > .input:not(#ag) { padding-inline-start: var(--ag-control); }
-:root body .settings-unit[data-wide] > .input:not(#ag) { padding-inline-end: calc(var(--ag-u) * 6); }
-/* A field between two buttons is a room of their floor. */
-:root body .settings-floor-field.input:not([type="checkbox"]):not([type="radio"]):not(#ag) { width: 100%; height: var(--ag-band); min-height: var(--ag-band); border: 0 !important; text-align: center; }
-:root body .settings-floor-field:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+.settings-unit[data-unit]::after { content: attr(data-unit); position: absolute; top: 50%; right: var(--ag-space-05); transform: translateY(-50%); pointer-events: none; }
+:root body .settings-unit[data-unit]:not(#ag)::after { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .settings-unit[data-unit] > .input:not(#ag) { padding-inline-end: var(--ag-space-09); }
+.settings-unit[data-lead]::before { content: attr(data-lead); position: absolute; top: 0; left: var(--ag-pad-x); display: flex; align-items: center; height: var(--ag-control); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); pointer-events: none; }
+:root body .settings-unit[data-lead] > .input:not(#ag) { padding-inline-start: var(--ag-space-07); }
+:root body .settings-unit[data-wide] > .input:not(#ag) { padding-inline-end: var(--ag-space-12); }
 /* The last row of a dialog has no room below it. */
 :root body .settings-hint-up:is(:has(:focus-visible), :hover) > .input-hint:not(#ag):not(#ag) { top: auto; bottom: calc(100% + 4px); }
 /* The web search trial: lines of results. */
 .settings-results { max-height: 50dvh; overflow: auto; }
-:root body .settings-results > *:not(#ag) { display: grid; align-content: center; min-height: calc(var(--ag-u) * 4); padding: 10px calc(var(--ag-u) * 1.5); }
+:root body .settings-results > *:not(#ag) { display: grid; align-content: center; min-height: var(--ag-space-10); padding: var(--ag-space-03) var(--ag-pad-room); }
 :root body .settings-results > p:not(#ag) { min-height: var(--ag-band); text-align: center; }
 :root body .settings-results > * + *:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
 :root body .settings-results p:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+@media (max-width: 767px) { :root body .settings-results p:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
 /* Nothing yet, or not loaded yet: one line on the axis, one row high. */
-:root body .settings-state:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 8px calc(var(--ag-u) * 1.5); background: var(--ag-paper); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+:root body .settings-state:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-space-06); background: var(--ag-paper); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
 .settings-form :deep(.ag-form:has(> .settings-state)) { padding: 0; }
-/* Values typed one after another stand in one field. */
-.settings-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: var(--ag-control); padding: 6px var(--ag-u); border: 1px solid var(--ag-rule); }
-.settings-tag { display: inline-flex; align-items: stretch; gap: 1px; max-width: 100%; height: 26px; border: 1px solid var(--ag-rule); background: var(--ag-rule); }
-.settings-tag > span { min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ag-type-caption); line-height: 24px; background: var(--ag-paper); }
-:root body .settings-tag > button:not(.btn):not(#ag):not(#ag) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; min-width: 24px; height: 24px; min-height: 24px; padding: 0; background: var(--ag-paper); }
-:root body .settings-tags > input:not(#ag) { flex: 1 1 160px; min-width: 0; height: 24px; padding: 0; border: 0 !important; background: transparent !important; outline: 0 !important; }
-.settings-tags:focus-within { outline: 2px solid var(--ag-ink); outline-offset: 3px; }
+/* Values typed one after another stand in one field, each a tag: 24px high on the pressed surface, its cross a square at
+   its end (Carbon, Tag). One line of them is a field of 40px. */
+.settings-tags { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: var(--ag-space-03); min-height: var(--ag-control); padding: var(--ag-space-02) var(--ag-pad-x); border: 1px solid var(--ag-rule); }
+.settings-tag { display: inline-flex; align-items: center; max-width: 100%; height: var(--ag-size-xs); background: var(--ag-selected); }
+.settings-tag > span { min-width: 0; padding-inline-start: var(--ag-space-03); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .settings-tag > button:not(.btn):not(#ag):not(#ag) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--ag-size-xs); min-width: var(--ag-size-xs); height: 100%; min-height: 0; padding: 0; background: transparent; }
+:root body .settings-tag > button:not(.btn):hover:not(#ag):not(#ag) { background: var(--ag-active) !important; }
+:root body .settings-tag > button:not(.btn):focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -1); }
+:root body .settings-tags > input:not(#ag) { flex: 1 1 24ch; min-width: 0; height: var(--ag-size-xs); padding: 0; border: 0 !important; background: transparent !important; outline: 0 !important; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
 /* A secret with its marks inside the field. */
-.settings-secret { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-columns: 38px; grid-auto-flow: column; gap: 1px; height: var(--ag-control); border: 1px solid var(--ag-rule); background: var(--ag-rule); }
-:root body .settings-secret > input:not(#ag) { min-width: 0; height: 38px; padding: 0 var(--ag-u); border: 0 !important; background: var(--ag-paper) !important; }
+.settings-secret { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-columns: 38px; grid-auto-flow: column; gap: 1px; height: var(--ag-control); border: 1px solid var(--ag-rule); background: var(--ag-wall); }
+:root body .settings-secret > input:not(#ag) { min-width: 0; height: 38px; padding: 0 var(--ag-pad-x); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
+:root body .settings-secret > input:hover:not(:focus):not(#ag) { background: var(--ag-hover) !important; }
+:root body .settings-secret > input:focus-visible:not(#ag) { outline: 0 !important; }
 :root body .settings-secret > .settings-mark:not(#ag) { min-height: 38px; }
-:root body .settings-code:not(#ag) { display: block; padding: 8px var(--ag-u); border: 1px solid var(--ag-rule); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; user-select: all; }
+:root body .settings-code:not(#ag) { display: block; padding: var(--ag-space-03) var(--ag-space-05); border: 1px solid var(--ag-rule); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; user-select: all; }
 /* Switches side by side in equal rooms; on a narrow frame they are rows. */
-:root body .settings-switches > .ag-setting:not(#ag) { min-height: var(--ag-band); padding: 4px calc(var(--ag-u) * 1.5); background: var(--ag-paper); }
+:root body .settings-switches > .ag-setting:not(#ag) { min-height: var(--ag-band); padding: var(--ag-space-02) var(--ag-space-06); background: var(--ag-paper); }
 .settings-ledger-row.settings-sync-row, .settings-ledger-head.settings-sync-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.settings-sync-row > .settings-ledger-room > .ag-setting { padding: 0 calc(var(--ag-u) * 1.5) !important; }
-/* Short values as figures: the name above, the value on the room's axis. */
-.settings-figures > div { display: grid; align-content: center; gap: 4px; min-height: calc(var(--ag-u) * 6); padding: 12px 8px; text-align: center; }
-:root body .settings-figures label:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .settings-figures .input.input:not([type="checkbox"]):not([type="radio"]):not(#ag) { width: 100%; height: 32px; min-height: 32px; padding: 0 4px; border: 0 !important; text-align: center; }
-:root body .settings-figures .input:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -1px; }
+.settings-sync-row > .settings-ledger-room > .ag-setting { padding: 0 var(--ag-pad-room) !important; }
+.settings-ledger-head.settings-sync-row > :first-child { padding-inline-start: var(--ag-pad-room) !important; }
+.settings-sync-row > .settings-blank { grid-column: 2 / -1; }
+/* Short values side by side: each room is a field, its name over its value, both 16px in (FieldRoom.vue). */
+.settings-figures > div { display: grid; align-content: end; padding-top: var(--ag-space-03); }
+:root body .settings-figures label:not(#ag) { margin: 0; padding: 0 var(--ag-pad-x); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .settings-figures .input.input:not([type="checkbox"]):not([type="radio"]):not(#ag) { width: 100%; height: var(--ag-control); min-height: var(--ag-control); padding: 0 var(--ag-pad-x); border: 0 !important; }
+:root body .settings-figures .input:focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -2); }
 @container settings (max-width: 62rem) {
   .settings-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .settings-thirds[data-words] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .settings-thirds[data-words] > :first-child { grid-column: 1 / -1; }
   /* The add button keeps a line of its own; the usual patterns share the next one, or two, each unbroken. */
   :root body .settings-patterns > :deep(.ag-floor):not(#ag) { display: flex; flex-wrap: wrap; }
-  :root body .settings-patterns > :deep(.ag-floor > .btn):not(#ag):not(#ag) { flex: 1 1 0; width: auto; padding-inline: 4px !important; white-space: nowrap; }
+  :root body .settings-patterns > :deep(.ag-floor > .btn):not(#ag):not(#ag) { flex: 1 1 0; width: auto; padding-inline: var(--ag-space-02) !important; white-space: nowrap; }
   :root body .settings-patterns > :deep(.ag-floor > .btn:first-child):not(#ag):not(#ag) { flex-basis: 100%; }
 }
 /* Sections side by side share the lines between title, fields and floor, whatever each of them holds. */
@@ -7966,33 +8036,43 @@ watch(
   /* All of them closed: a title and a floor, so two rows. */
   .settings-twins:not(:has(.ag-form)) { grid-template-rows: auto auto; }
   .settings-twins:not(:has(.ag-form)) > .ag-section { grid-row: span 2; }
-  /* Two ink floors side by side would read as one bar: paper parts them. */
-  :root body .settings-twins > .ag-section:has(> .ag-floor > .btn-primary:enabled) + .ag-section > :deep(.ag-floor > .btn-primary:enabled):not(#ag):not(#ag) { border-inline-start: 1px solid var(--ag-paper) !important; }
 }
-/* Three marks in a title card's quarter, or two. */
-.settings-marks { display: grid; flex: 1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
-:root body .settings-mark:disabled:not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) 32%, transparent) !important; }
-:root body .settings-fold:not(#ag) { gap: 12px; font-size: var(--ag-type-caption) !important; }
+/* A ledger under a title begins with a wall, like the shared rooms and tables there. */
+:root body .settings-form .ag-section > .ag-title-card + .ag-form-bare > .settings-ledger:first-child:not(#ag) { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+/* A pattern's usual values stand beside the button that adds an empty one: on a wide panel five share the row. */
+@container settings (min-width: 62.01rem) {
+  :root body .settings-patterns > :deep(.ag-floor:has(> :nth-child(5)) > .btn):not(#ag):not(#ag) { flex-basis: calc(20% - var(--ag-gap-group) * 4 / 5); min-width: 0; padding-inline: var(--ag-space-03) !important; }
+  /* A long label keeps one line: with one button or two, a quarter grows to hold it. */
+  :root body .settings-form :deep(.ag-floor:not(:has(> :nth-child(3))) > .btn):not(#ag) { min-width: max-content; }
+}
+/* Marks beside a title: squares of one control side by side, the outer mark on the frame's padding line. */
+.settings-marks { display: flex; align-items: center; margin-inline-start: calc(var(--ag-pad-room) - var(--ag-space-04)); }
+.settings-marks[data-two] { gap: var(--ag-gap-set); margin-inline: auto calc(var(--ag-pad-room) - var(--ag-space-04)); }
+:root body .settings-marks > .settings-mark:not(#ag):not(#ag) { flex: none; width: var(--ag-control); min-height: var(--ag-control); }
+:root body .settings-mark:disabled:not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent) !important; }
+:root body .settings-fold:not(#ag) { gap: var(--ag-gap-icon); font-size: var(--ag-type-caption) !important; white-space: nowrap; }
 .settings-fold > [data-tone='crit'], .settings-usage[data-tone='crit'] > span { color: var(--ag-crit-ink) !important; font-weight: 600; }
 .settings-fold > [data-tone='warn'], .settings-usage[data-tone='warn'] > span { color: var(--ag-warn-ink) !important; font-weight: 600; }
-.settings-usage { display: grid; align-content: center; gap: 4px; height: var(--ag-control); }
-.settings-usage > span { font-size: var(--ag-type-caption); line-height: 16px; }
-:root body .settings-summary:not(#ag) { flex-direction: column; padding: 4px 8px; line-height: 16px; text-align: center; }
+.settings-usage { display: grid; align-content: center; gap: var(--ag-space-02); height: var(--ag-control); }
+.settings-usage > span { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .settings-summary:not(#ag) { flex-direction: column; align-items: flex-start; line-height: var(--ag-lead-caption); }
 /* A value that is only read is drawn paler than one that can be typed. */
 :root body .settings-form .input[readonly]:not(#ag) { border-color: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
 /* A state that asks for action carries its mark, not only its colour. */
 .settings-form [class~='text-amber-600']::before { content: '▲ '; }
+:root body .settings-own-code:not(#ag) { font-size: var(--ag-type-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 /* An address keeps to one line; the whole of it is its title. */
 .settings-one-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root body .settings-form :deep(.table-wrapper.table-wrapper tr > [data-column='email']):not(#ag):not(#ag) { width: 36%; }
 /* One sentence that is read before the rooms above it are used. */
-:root body .settings-line:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
-/* On a phone a sentence to read is body copy, as every hint there. */
-@media (max-width: 639px) { :root body .settings-line:not(#ag) { padding-inline: var(--ag-u); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
+:root body .settings-line:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-06); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+/* On a phone a sentence is read at the reading size, as every hint there; no line ends inside a Chinese word. */
+@media (max-width: 767px) { :root body .settings-line:not(#ag) { padding-inline: var(--ag-pad-room); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
+@media (min-width: 768px) { :root:lang(zh) body .settings-line:not(#ag), :root:lang(zh) body .settings-state:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 /* Three or four short fields on one line, also where one of their names takes two. */
-.settings-thirds, .cancel-rate-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: var(--ag-u) calc(var(--ag-u) * 1.5); }
+.settings-thirds, .cancel-rate-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: var(--ag-gap-field) var(--ag-gap-column); }
 .cancel-rate-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.settings-form input { text-overflow: ellipsis; }
+.settings-form :deep(input) { text-overflow: ellipsis; }
 /* A switch beside a field stands on the field's own line, not on its label's. */
 :root body .settings-beside.ag-setting:not(#ag) { align-self: end; align-items: end; }
 @media (max-width: 1023px) {
@@ -8001,40 +8081,35 @@ watch(
 }
 @media (max-width: 767px) {
   .settings-thirds, .settings-thirds[data-words], .settings-ledger-row.settings-sync-row { grid-template-columns: minmax(0, 1fr); }
-  .settings-ledger-row.settings-mail-row > .settings-mark:first-child { grid-column: 1; }
   /* Half a phone is narrow for some choices: their words take two lines. */
   :root body .ag-segmented.settings-choice:not(#ag) { min-width: 0; }
-  :root body .ag-segmented.settings-choice > button:not(#ag) { padding: 8px 4px !important; line-height: 20px; white-space: normal; }
+  :root body .ag-segmented.settings-choice > button:not(#ag) { padding: var(--ag-space-03) var(--ag-space-02) !important; line-height: var(--ag-lead-body); white-space: normal; }
   .settings-blank { display: none !important; }
   /* Stacked, a closed twin needs no empty room, nor the line that would close it. */
   .settings-twins :deep(.ag-form:empty) { display: none; }
   .settings-twins > .ag-section:has(> .ag-form:empty) { grid-template-rows: auto; }
   /* Switches in rooms start where the fields do. */
-  :root body .settings-switches > .ag-setting:not(#ag) { padding-inline: var(--ag-u); }
-  .settings-sync-row > .settings-ledger-room > .ag-setting { padding-inline: var(--ag-u) !important; }
+  :root body .settings-switches > .ag-setting:not(#ag) { padding-inline: var(--ag-space-05); }
+  .settings-sync-row > .settings-ledger-room > .ag-setting { padding-inline: var(--ag-space-05) !important; }
   /* Two buttons share a line while both names fit on it; if not, each has its own. */
   :root body .settings-pair > :deep(.ag-floor):not(#ag) { display: flex; flex-wrap: wrap; }
   :root body .settings-pair > :deep(.ag-floor > .btn):not(#ag):not(#ag) { flex: 1 1 calc(50% - 1px); width: auto; white-space: nowrap; }
-  /* On a phone a tag is as high as a finger needs. */
-  .settings-tag { height: 42px; }
-  .settings-tag > span { line-height: 40px; }
-  :root body .settings-tag > button:not(.btn):not(#ag):not(#ag) { width: 40px; height: 40px; }
-  /* One room keeps its name; two or more stand on each other, where one line of names would fit none of them. */
+  /* On a phone a tag is as high as a finger needs, and its words can be read. */
+  .settings-tags { padding-block: var(--ag-space-03); }
+  .settings-tag { height: var(--ag-control); }
+  .settings-tag > span { padding-inline-start: var(--ag-space-04); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+  :root body .settings-tag > button:not(.btn):not(#ag):not(#ag) { width: var(--ag-control); }
+  /* One room keeps its head; two or more stand on each other, where one line of names would fit none of them. */
   .settings-ledger-head { grid-template-columns: var(--settings-end) minmax(0, 1fr) var(--settings-end); }
   .settings-ledger-head:has(> :nth-child(4)), .settings-ledger-head.settings-sync-row { display: none; }
   .settings-ledger-row { grid-template-columns: var(--settings-end) minmax(0, 1fr) var(--settings-end); }
   .settings-ledger-row > .settings-ledger-room ~ .settings-ledger-room, .settings-ledger-row > .settings-menu-order { grid-column: 1 / -1; }
   .settings-ledger-row > .settings-ledger-no { grid-row: 1; }
-  .settings-ledger-room:has(> label) { flex-direction: column; min-height: 64px; padding-top: 8px; }
-  .settings-ledger-room:has(> label) > .ag-select { flex: none; width: 100%; }
-  :root body .settings-ledger-room > label:not(#ag) { position: static; width: auto; height: auto; padding: 0 8px; clip-path: none; font-size: var(--ag-type-caption); line-height: 16px; white-space: normal; text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-  :root body .settings-ledger-room:has(> label) > .input.input:not([type="checkbox"]):not([type="radio"]):not(#ag), :root body .settings-ledger-room:has(> label) :deep(.select-trigger):not(#ag):not(#ag) { height: 40px; min-height: 40px; }
   .settings-ledger-row > .settings-mark { grid-row: 1; grid-column: 3; }
   /* The hint of the room in use opens under it, on the line where the room's words begin. */
   .settings-ledger-switch { flex-wrap: wrap; }
   .settings-ledger-switch > :is(.ag-setting, .input-hint) { flex: 1 0 100%; }
-  :root body .settings-ledger-switch > .ag-setting:not(#ag) { padding-block: 4px; }
-  :root body .settings-ledger-room > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag) { box-sizing: border-box; padding: 0 var(--ag-u) 8px !important; text-align: center; }
-  :root body .settings-ledger-switch > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag) { text-align: left; }
+  :root body .settings-ledger-switch > .ag-setting:not(#ag) { padding-block: var(--ag-space-02); }
+  :root body .settings-ledger-room > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag) { box-sizing: border-box; padding: 0 var(--ag-pad-x) var(--ag-space-03) !important; text-align: start; }
 }
 </style>

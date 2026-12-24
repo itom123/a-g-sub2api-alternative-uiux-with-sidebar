@@ -5,6 +5,8 @@ interface ActionOptions {
   message: string
   subject?: string
   confirmText?: string
+  /** The way back in its own words, where "Cancel" would read like the act itself. */
+  cancelText?: string
   danger?: boolean
 }
 

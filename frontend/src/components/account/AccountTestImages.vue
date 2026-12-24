@@ -24,7 +24,7 @@ const selected = ref<number | null>(null)
 
 <style scoped>
 /* Every picture has the same room, whatever its shape; the whole one opens on its own. */
-.ag-test-image { display: grid; place-items: center; min-width: 0; height: 288px; padding: var(--ag-u); }
+.ag-test-image { display: grid; place-items: center; min-width: 0; height: 288px; padding: var(--ag-space-05); }
 .ag-test-image:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .ag-test-image:is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
 .ag-test-image > img { max-width: 100%; max-height: 256px; object-fit: contain; }

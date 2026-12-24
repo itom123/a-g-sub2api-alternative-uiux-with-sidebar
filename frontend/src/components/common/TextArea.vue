@@ -1,8 +1,9 @@
 <template>
   <div class="w-full">
-    <label v-if="label" :for="id" class="input-label mb-1.5 block">
+    <label v-if="label" :for="id" class="input-label block">
       {{ label }}
-      <span v-if="required" class="text-red-500">*</span>
+      <span v-if="optional" class="ag-label-mark">{{ t('common.optional') }}</span>
+      <span v-else-if="markRequired" class="ag-label-mark">{{ t('common.required') }}</span>
     </label>
     <div class="relative">
       <textarea
@@ -14,10 +15,11 @@
         :placeholder="placeholderText"
         :readonly="readonly"
         :rows="rows"
+        :aria-invalid="error ? 'true' : undefined"
+        :aria-describedby="describedBy"
         :class="[
-          'input w-full min-h-[80px] transition-all duration-200 resize-y',
-          error ? 'input-error ring-2 ring-red-500/20' : '',
-          disabled ? 'cursor-not-allowed bg-gray-100 opacity-60 dark:bg-dark-900' : ''
+          'input w-full min-h-[80px] resize-y',
+          error ? 'input-error' : ''
         ]"
         @input="onInput"
         @change="$emit('change', ($event.target as HTMLTextAreaElement).value)"
@@ -26,17 +28,18 @@
       ></textarea>
     </div>
     <!-- Hint / Error Text -->
-    <p v-if="error" class="input-error-text mt-1.5">
+    <p v-if="error" :id="messageId" class="input-error-text">
       {{ error }}
     </p>
-    <p v-else-if="hint" class="input-hint mt-1.5">
+    <p v-else-if="hint" :id="messageId" class="input-hint">
       {{ hint }}
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   modelValue: string | null | undefined
@@ -49,13 +52,18 @@ interface Props {
   hint?: string
   id?: string
   rows?: number | string
+  /** Mark the smaller group of a form only: `optional` where most fields are required, `markRequired` where most are not. */
+  optional?: boolean
+  markRequired?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
   required: false,
   readonly: false,
-  rows: 3
+  rows: 3,
+  optional: false,
+  markRequired: false
 })
 
 const emit = defineEmits<{
@@ -65,8 +73,11 @@ const emit = defineEmits<{
   (e: 'focus', event: FocusEvent): void
 }>()
 
+const { t } = useI18n()
 const textAreaRef = ref<HTMLTextAreaElement | null>(null)
 const placeholderText = computed(() => props.placeholder || '')
+const messageId = useId()
+const describedBy = computed(() => (props.error || props.hint ? messageId : undefined))
 
 const onInput = (event: Event) => {
   const value = (event.target as HTMLTextAreaElement).value

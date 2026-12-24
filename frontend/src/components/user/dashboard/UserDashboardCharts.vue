@@ -157,7 +157,7 @@ const tokenSection = computed<ChartKeySection>(() => ({
 }))
 const dataColumns = computed<Column[]>(() => [
   { key: 'date', label: t('accountInsights.charts.date'), mobileRole: 'title' },
-  ...tokenSeries.map((series): Column => ({ key: series.key, label: t(`accountInsights.charts.${series.label}`), formatter: formatNumberLocaleString, mobileRole: 'pair' })),
+  ...tokenSeries.map((series): Column => ({ key: series.key, label: t(`accountInsights.charts.${series.label}`), formatter: formatNumberLocaleString, mobileRole: 'pair', numeric: true })),
   { key: 'actual_cost', label: t('accountInsights.stats.actualCost'), formatter: formatMoney, mobileRole: 'corner' },
 ])
 const keyFooter = computed(() => {
@@ -188,7 +188,9 @@ watch(() => props.trend, () => select(null))
 /* Beside a longer list the plot grows with its room, so its axis ends where the list ends. */
 .account-trends:has(> .account-room), .account-trends > .account-room { display: grid; }
 .account-trends > .account-room .account-trend-canvas { height: 100%; }
-.account-trend-pick { align-items: center; justify-content: center; margin: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* The dates under the axis and 16px are as high as the foot beside them, so the axis runs on in the wall over that foot. */
+@media (min-width: 768px) { .account-trends .account-room-body { padding-bottom: var(--ag-space-05); } }
+.account-trend-pick { align-items: center; justify-content: center; margin: 0; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
 /* The frame clips its canvas: Chart.js resizes on the next observer tick, so for a frame after the layout narrows (the
    sidebar now snaps rather than sliding) the old, wider canvas would otherwise widen the page. */
 .account-trend-canvas, :deep(.account-token-embedded .ag-token-canvas) { position: relative; height: 240px; min-height: 240px; overflow: clip; }

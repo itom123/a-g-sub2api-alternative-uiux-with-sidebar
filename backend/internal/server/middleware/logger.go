@@ -27,7 +27,7 @@ func Logger() gin.HandlerFunc {
 			return
 		}
 		// The home page's IP check keeps nothing about the visitor, not even an access-log line (fork, docs/fork/CUSTOMIZATIONS.md §19).
-		if path == "/api/v1/ip-check" {
+		if path == "/api/v1/ip-check" || path == "/api/v1/ip-check/route" {
 			return
 		}
 

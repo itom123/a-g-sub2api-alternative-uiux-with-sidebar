@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount, shallowMount } from '@vue/test-utils'
 
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...await importOriginal<typeof import('vue-i18n')>(),
@@ -81,6 +81,22 @@ describe('ops settings load guard', () => {
     await wrapper.setProps({ show: false })
     await wrapper.setProps({ show: true })
     await flushPromises()
+    expect(wrapper.get('button.btn-primary').attributes('disabled')).toBeUndefined()
+  })
+  it('offers to read the settings again in the dialog itself', async () => {
+    opsAPI.getEmailNotificationConfig.mockRejectedValueOnce(new Error('load failed'))
+    const wrapper = mount(OpsSettingsDialog, {
+      props: { show: false },
+      global: { stubs: { BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' }, SetSection: true, ViewTabs: true } },
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    const state = wrapper.get('[role="alert"]')
+    expect(state.text()).toContain('admin.ops.settings.loadFailed')
+    expect(wrapper.get('button.btn-primary').attributes('disabled')).toBeDefined()
+    await state.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     expect(wrapper.get('button.btn-primary').attributes('disabled')).toBeUndefined()
   })
 })

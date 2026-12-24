@@ -69,7 +69,7 @@ function fmtLimit(n: number | null): string {
 </script>
 
 <style scoped>
-.ag-quota-list { display: grid; gap: 8px; font-variant-numeric: tabular-nums; }
-.ag-quota-list > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; }
+.ag-quota-list { display: grid; gap: var(--ag-space-03); font-variant-numeric: tabular-nums; }
+.ag-quota-list > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--ag-space-03); }
 .ag-quota-list > div > :first-child { grid-column: 1 / -1; font-weight: 600; }
 </style>

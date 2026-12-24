@@ -1,15 +1,12 @@
 <template>
   <!-- One list. Find by a word, a verdict or a level; eight more fields wait behind 更多条件. A row says who, what was
-       found, what was asked, where and when, on two lines; everything else opens with it. -->
-  <section ref="workspace" class="ag-sections audit-events" :aria-label="t('admin.promptAudit.events.title')">
-    <form class="ag-sections" @submit.prevent="applyFilters">
+       found, what was asked, where and when, on two lines; everything else opens with it. The controls stand free over the
+       list's frame, like those of every list. -->
+  <section ref="workspace" class="ag-part audit-events" :aria-label="t('admin.promptAudit.events.title')">
+    <form class="ag-part" @submit.prevent="applyFilters">
       <RecordToolbar>
-        <template #search>
-          <div class="relative">
-            <Icon name="search" size="md" class="absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-            <input v-model="localFilters.keyword" type="text" class="input" :aria-label="t('admin.promptAudit.events.keyword')" :placeholder="t('admin.promptAudit.events.keyword')" @change="filtersChanged" />
-          </div>
-        </template>
+        <!-- Every letter counts, also the cross that clears them: a deletion by filter takes over what stands here. -->
+        <template #search><SearchInput v-model="localFilters.keyword" :placeholder="t('admin.promptAudit.events.keyword')" @update:model-value="filtersChanged" /></template>
         <template #primary><button type="submit" class="btn btn-primary">{{ t('common.search') }}</button></template>
         <template #tools>
           <button type="button" class="btn btn-secondary" :aria-expanded="moreOpen" :aria-controls="moreId" data-test="more-filters" @click="moreOpen = !moreOpen">
@@ -36,11 +33,13 @@
       <button type="button" class="btn btn-secondary" @click="$emit('selection', [])">{{ t('admin.promptAudit.events.clearSelection') }}</button>
       <button type="button" class="btn btn-secondary events-delete" @click="$emit('batch-delete')">{{ t('admin.promptAudit.events.deleteSelected', { count: selectedIds.length }) }}</button>
     </div>
-    <template v-if="error">
-      <p role="alert" class="ag-room-state">{{ error }}</p>
-      <div class="ag-floor"><button type="button" class="btn btn-secondary" data-test="retry-events" @click="applyFilters">{{ t('admin.promptAudit.actions.retry') }}</button></div>
-    </template>
-    <div v-else class="event-list">
+    <div v-if="error">
+      <EmptyState role="alert" :title="error">
+        <template #action><button type="button" class="btn btn-secondary" data-test="retry-events" @click="applyFilters">{{ t('admin.promptAudit.actions.retry') }}</button></template>
+      </EmptyState>
+    </div>
+    <!-- Cards are records of their own; a table and its foot share one frame. -->
+    <div v-else class="event-list" :class="{ 'ag-frameless': cardsShown }">
       <DataTable
         :columns="columns"
         :data="events"
@@ -73,9 +72,9 @@
             <span><BreakableText :value="row.snapshot.endpoint" :whole="!mobile" /></span>
           </div>
         </template>
-        <template #cell-group="{ row }"><span class="event-group" :title="row.snapshot.group_name || undefined">{{ row.snapshot.group_name || '—' }}</span></template>
+        <template #cell-group="{ row }"><span class="event-group" :title="row.snapshot.group_name || undefined"><BreakableText :value="row.snapshot.group_name" /></span></template>
         <template #cell-time="{ row }">
-          <time :datetime="row.created_at" class="ag-cell-lines event-lines"><span>{{ formatDate(row.created_at) }}</span><span>{{ formatClock(row.created_at) }}</span></time>
+          <time :datetime="row.created_at" class="ag-cell-lines event-lines"><span v-for="part in timeParts(row.created_at)" :key="part">{{ part }}</span></time>
         </template>
         <template #cell-actions="{ row, mobile }">
           <RowActions
@@ -88,20 +87,22 @@
           />
         </template>
       </DataTable>
+      <div v-if="total > 0" class="event-foot"><Pagination :total="total" :page="page" :page-size="pageSize" @update:page="$emit('page', $event)" @update:page-size="$emit('page-size', $event)" /></div>
     </div>
-    <div v-if="!error && total > 0"><Pagination :total="total" :page="page" :page-size="pageSize" @update:page="$emit('page', $event)" @update:page-size="$emit('page-size', $event)" /></div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, h, reactive, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useElementSize } from '@vueuse/core'
+import { useElementSize, useMediaQuery } from '@vueuse/core'
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Select from '@/components/common/Select.vue'
 import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
+import { timeParts } from '@/components/admin/settings/timeParts'
 import Icon from '@/components/icons/Icon.vue'
 import type { Column } from '@/components/common/types'
 import Pagination from '@/components/common/Pagination.vue'
@@ -123,7 +124,7 @@ const emit = defineEmits<{
   (event: 'batch-delete'): void
   (event: 'preview-delete'): void
 }>()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const localFilters = reactive<PromptEventFilters>(cloneData(props.filters))
 watch(() => props.filters, (value) => Object.assign(localFilters, cloneData(value)), { deep: true })
 
@@ -154,16 +155,19 @@ const riskOptions = computed(() => [
 const workspace = ref<HTMLElement>()
 const { width } = useElementSize(workspace)
 const columns = computed<Column[]>(() => [
-  { key: 'identity', label: t('admin.promptAudit.events.account'), fullLabel: t('admin.promptAudit.events.identity'), width: 232, mobileRole: 'title' },
-  { key: 'result', label: t('admin.promptAudit.events.result'), width: 136, mobileRole: 'lead' },
-  { key: 'preview', label: t('admin.promptAudit.events.preview'), width: 200, mobileRole: 'block' },
-  { key: 'route', label: t('admin.promptAudit.events.route'), width: 152, mobileRole: 'pair' },
+  { key: 'identity', label: t('admin.promptAudit.events.account'), fullLabel: t('admin.promptAudit.events.identity'), width: 228, mobileRole: 'title' },
+  { key: 'result', label: t('admin.promptAudit.events.result'), width: 156, mobileRole: 'lead' },
+  { key: 'preview', label: t('admin.promptAudit.events.preview'), width: 176, mobileRole: 'block' },
+  { key: 'route', label: t('admin.promptAudit.events.route'), width: 160, mobileRole: 'pair' }, // /v1/chat/completions on one line
   { key: 'group', label: t('admin.promptAudit.events.group'), width: 104, mobileRole: 'pair' },
-  { key: 'time', label: t('admin.promptAudit.events.time'), width: 96, mobileRole: 'corner' },
+  { key: 'time', label: t('admin.promptAudit.events.time'), width: 104, mobileRole: 'corner' },
   { key: 'actions', label: t('admin.promptAudit.common.actions'), width: 96 },
 ])
 // Also allow the table's 44 px selection column.
 const compactCards = computed(() => width.value > 0 && width.value < columns.value.reduce((sum, column) => sum + (column.width || 0), 44))
+// DataTable also draws cards on a window under 1024 px.
+const narrowWindow = useMediaQuery('(max-width: 1023px)')
+const cardsShown = computed(() => compactCards.value || narrowWindow.value)
 
 // Add line break opportunities without inserting characters into copied text. A table cell keeps its one line `whole`.
 function BreakableText({ value, whole }: { value?: string; whole?: boolean }) {
@@ -182,12 +186,6 @@ function applyFilters() {
 function resetFilters() {
   Object.assign(localFilters, emptyEventFilters())
   applyFilters()
-}
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'short' }).format(new Date(value))
-}
-function formatClock(value: string): string {
-  return new Intl.DateTimeFormat(locale.value, { timeStyle: 'medium' }).format(new Date(value))
 }
 function decisionTone(decision: string): 'warn' | 'crit' | undefined {
   return decision === 'critical' ? 'crit' : decision === 'flag' ? 'warn' : undefined
@@ -218,11 +216,14 @@ function formatCategories(categories: string[]): string {
 <style scoped>
 /* The word comes before the button that looks for it, on a narrow frame too. */
 .audit-events :deep(.ag-record-primary) { order: 0; }
+.event-foot { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+.ag-frameless > .event-foot { border-top: 0 !important; }
 :root body .events-delete:not(#ag) { color: var(--ag-crit-ink) !important; }
 /* Two lines a cell, each on one line of its own; the whole of a long name is its hint and opens with the row. */
 .event-lines { width: 100%; }
-:root body .event-list :deep(.table-wrapper) .event-lines > :is(span, strong):not(#ag):not(#ag), :root body .event-list :deep(.table-wrapper) .event-group:not(#ag) { display: block; overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
-.event-preview { display: -webkit-box; overflow: hidden; margin: 0; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+:root body .event-list :deep(.table-wrapper) .event-lines > :is(span, strong):not(#ag):not(#ag) { display: block; overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+/* The words asked and the group's name have two lines, as high as the cells beside them; a name turns after its dash. */
+.event-preview, .event-list :deep(.table-wrapper) .event-group { display: -webkit-box; overflow: hidden; margin: 0; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .event-list :deep(.data-card) .event-lines { overflow-wrap: anywhere; }
 .event-list :deep(.data-card) .event-group { white-space: normal; overflow-wrap: anywhere; }
 :root body .event-lines strong[data-tone='warn']:not(#ag):not(#ag) { color: var(--ag-warn-ink) !important; }

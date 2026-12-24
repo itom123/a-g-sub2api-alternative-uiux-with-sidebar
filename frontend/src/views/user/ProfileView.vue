@@ -34,7 +34,7 @@
         :user-email="user.email"
       />
 
-      <p v-if="contactInfo" class="profile-contact">{{ t('common.contactSupport') }} <strong>{{ contactInfo }}</strong></p>
+      <p v-if="contactInfo" class="ag-frameless profile-contact">{{ t('common.contactSupport') }} <strong>{{ contactInfo }}</strong></p>
     </div>
   </AppLayout>
 </template>
@@ -105,5 +105,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.profile-contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; min-height: var(--ag-band); padding: 8px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
+/* A footnote under the page: words on the axis, no frame of its own. */
+.profile-contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--ag-gap-set); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
 </style>

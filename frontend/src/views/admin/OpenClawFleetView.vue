@@ -16,7 +16,7 @@
 
         <!-- Someone is waiting for an answer: that comes first. -->
         <SetSection v-if="requests.length" bare :level="2" :title="t('fleet.access')">
-          <DataTable :columns="requestColumns" :data="requests" row-key="id" :actions-count="2">
+          <DataTable :columns="requestColumns" :data="requests" row-key="id" selectable :selected-keys="bulk.ids" :selection-label="(row: OpenClawAccessRequest) => t('common.selectRow', { name: requester(row) })" :actions-count="2" @update:selected-keys="bulk.setIds">
             <template #cell-user_email="{ row }"><span class="fleet-member" :title="row.user_email || undefined"><template v-for="(part, index) in breakAfter(row.user_email || t('fleet.user', { id: row.user_id }))" :key="index">{{ part }}<wbr /></template></span></template>
             <template #cell-action="{ value }">{{ value === 'create' ? t('fleet.create') : t('fleet.delete') }}</template>
             <template #cell-reason="{ value }"><RecordName v-if="foldsAway(value)" class="fleet-reason" :name="value" /><span v-else>{{ value || '—' }}</span></template>
@@ -31,6 +31,7 @@
               ]"
             /></template>
           </DataTable>
+          <BulkBand :list="bulk" :acts="bulkActs" />
         </SetSection>
 
         <dl v-if="items.length" class="ag-rooms ag-figures fleet-figures" data-pair style="--ag-rooms: 4" data-testid="fleet-metrics">
@@ -43,17 +44,14 @@
 
         <ViewTabs v-model="view" id-base="fleet" :tabs="views" :label="t('fleet.views')" />
 
-        <div v-if="view === 'models'" id="fleet-panel-models" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" aria-labelledby="fleet-tab-models">
+        <div v-if="view === 'models'" id="fleet-panel-models" class="ag-sections" role="tabpanel" aria-labelledby="fleet-tab-models">
           <FleetModels :workspaces="items" @saved="refresh()" />
         </div>
 
-        <div v-if="view === 'workspaces'" id="fleet-panel-workspaces" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" aria-labelledby="fleet-tab-workspaces">
+        <div v-if="view === 'workspaces'" id="fleet-panel-workspaces" class="ag-part" role="tabpanel" aria-labelledby="fleet-tab-workspaces">
         <RecordToolbar v-if="items.length">
           <template #search>
-            <div class="relative">
-              <Icon name="search" size="md" class="absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-              <input v-model="search" class="input fleet-search" :placeholder="t('fleet.search')" :aria-label="t('fleet.search')" />
-            </div>
+            <SearchInput v-model="search" :placeholder="t('fleet.search')" />
           </template>
           <template #tools>
             <Select v-model="sortKey" :options="sortOptions" :searchable="false" :aria-label="t('fleet.sort')" />
@@ -191,13 +189,11 @@
 
         </div>
 
-        <div v-if="view === 'members'" id="fleet-panel-members" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" aria-labelledby="fleet-tab-members">
-          <DataTable :columns="memberColumns" :data="members" row-key="user_id" :loading="loading && !members.length" :actions-count="1">
-            <template #cell-email="{ row }"><div class="ag-cell-lines"><span class="fleet-member" :title="row.email"><template v-for="(part, index) in breakAfter(row.email)" :key="index">{{ part }}<wbr /></template></span><span v-if="row.username" class="ag-cell-note">{{ row.username }}</span></div></template>
-            <template #cell-granted_at="{ value }">{{ formatDate(value) }}</template>
-            <template #cell-actions="{ row, mobile }"><RowActions :mobile="mobile" :label="t('fleet.memberActions', { email: row.email })" :actions="[{ key: 'revoke', icon: 'ban', label: t('fleet.revoke'), title: t('fleet.revokeHint'), busy: policyBusy === row.user_id, onSelect: () => revoke(row.user_id, row.email) }]" /></template>
-          </DataTable>
-        </div>
+        <DataTable v-if="view === 'members'" id="fleet-panel-members" role="tabpanel" aria-labelledby="fleet-tab-members" :columns="memberColumns" :data="members" row-key="user_id" :loading="loading && !members.length" :actions-count="1">
+          <template #cell-email="{ row }"><div class="ag-cell-lines"><span class="fleet-member" :title="row.email"><template v-for="(part, index) in breakAfter(row.email)" :key="index">{{ part }}<wbr /></template></span><span v-if="row.username" class="ag-cell-note">{{ row.username }}</span></div></template>
+          <template #cell-granted_at="{ value }">{{ formatDate(value) }}</template>
+          <template #cell-actions="{ row, mobile }"><RowActions :mobile="mobile" :label="t('fleet.memberActions', { email: row.email })" :actions="[{ key: 'revoke', icon: 'ban', label: t('fleet.revoke'), title: t('fleet.revokeHint'), busy: policyBusy === row.user_id, onSelect: () => revoke(row.user_id, row.email) }]" /></template>
+        </DataTable>
       </template>
     </div>
     <ActionDialog v-if="pendingAction" :request="pendingAction" />
@@ -218,6 +214,7 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import PageLoading from '@/components/common/PageLoading.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
 import RowActions from '@/components/common/RowActions.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import RecordName from '@/components/common/RecordName.vue'
@@ -228,6 +225,8 @@ import { defaultOptions, modelColumns, sameModels, toggleModel, type ModelDraft 
 import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import FactList, { type Fact } from '@/components/common/FactList.vue'
 import Icon from '@/components/icons/Icon.vue'
+import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
+import { useBulkList } from '@/composables/useBulkList'
 import { cnyCost } from '@/utils/currency'
 import { formatCompactNumber, formatDateTimeToMinute, formatRelativeTime } from '@/utils/format'
 import { formatMultiplier } from '@/utils/formatters'
@@ -525,6 +524,23 @@ function formatDate(value: string) { return formatDateTimeToMinute(value, locale
 
 /** Two lines of the column hold 72 cells (a Chinese character takes two); only a longer text needs its fold. */
 function foldsAway(text: string) { return (text || '').replace(/[\u0100-\u{10ffff}]/gu, 'xx').length > 72 }
+const requester = (request: OpenClawAccessRequest) => request.user_email || t('fleet.user', { id: request.user_id })
+const bulk = useBulkList<OpenClawAccessRequest>({
+  rows: requests,
+  getId: (request) => request.id,
+  getName: requester,
+  reload: () => load(),
+  dropMissing: true
+})
+const bulkActs = computed<BulkActItem[]>(() => {
+  // Approving a deletion ends a workspace: it is asked for on its own row, never among others.
+  const creations = bulk.rows.filter((request) => request.action === 'create')
+  return [
+    { key: 'approve', label: t('fleet.approve'), count: creations.length, onSelect: () => void bulk.act({ verb: t('fleet.approve'), title: t('fleet.approve'), message: t('bulk.fleet.approve'), rows: creations }, (request) => reviewAdminOpenClawAccessRequest(request.id, true)) },
+    { key: 'reject', label: t('fleet.reject'), danger: true, onSelect: () => void bulk.act({ verb: t('fleet.reject'), title: t('fleet.reject'), message: t('bulk.fleet.reject'), rows: bulk.rows, danger: true }, (request) => reviewAdminOpenClawAccessRequest(request.id, false)) }
+  ]
+})
+
 async function decide(request: OpenClawAccessRequest, approved: boolean) {
   // Approving a deletion ends a workspace: one press must not do it.
   if (approved && request.action === 'delete' && !await confirmAction({
@@ -568,12 +584,11 @@ onBeforeUnmount(() => {
 <style scoped>
 /* A sentence between two bands: on the axis, in the colour of what it asks for. */
 /* (Three #ag: a sentence in a fold stands in a cell, where every line is as small as a cell's.) */
-:root body .fleet-notice:not(#ag):not(#ag):not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+:root body .fleet-notice:not(#ag):not(#ag):not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-06); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 :root body .fleet-notice[data-tone='warn']:not(#ag), :root body .fleet-alert[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .fleet-notice[data-tone='crit']:not(#ag), :root body .fleet-alert[data-tone='crit']:not(#ag), :root body .fleet-delete:not(:disabled):not(#ag) { color: var(--ag-crit-ink) !important; }
 /* A failure follows the reader: the tenant it is about may stand far down the list. */
 .fleet-error { position: sticky; top: var(--ag-header-height, 64px); z-index: 10; }
-.fleet-error::after { content: ''; position: absolute; inset: auto 0 -1px; height: 1px; background: var(--ag-rule); }
 
 /* Names, figures and notes of the four totals share their lines, also when one note takes two. */
 :root body .fleet-figures > div:not(#ag) { justify-content: flex-start; }
@@ -581,7 +596,6 @@ onBeforeUnmount(() => {
 :root:lang(zh) .fleet-figures .ag-figure-note { word-break: keep-all; }
 
 /* One tenant, one row on the columns of every list. */
-:root body .fleet-ledger th:not(#ag):not(#ag) { font-weight: 400; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 :root body .fleet-ledger tr > [data-column='state']:not(#ag):not(#ag) { width: 14%; }
 :root body .fleet-ledger tr > :is([data-column='models'], [data-column='requests']):not(#ag):not(#ag) { width: 12%; }
 :root body .fleet-ledger tr > [data-column='services']:not(#ag):not(#ag) { width: 20%; }
@@ -595,16 +609,15 @@ onBeforeUnmount(() => {
   :root body .fleet-ledger tr > [data-column='billed']:not(#ag):not(#ag) { width: 10%; }
 }
 :root body .fleet-ledger .fleet-name:not(#ag) { margin: 0; font-size: inherit; font-weight: inherit; line-height: inherit; }
-.fleet-services { margin: 0; padding: 0; font-size: var(--ag-type-caption); line-height: 20px; list-style: none; }
+.fleet-services { margin: 0; padding: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); list-style: none; }
 .fleet-services > li { display: inline; }
 .fleet-services > li + li::before { content: ' '; }
-:root body .fleet-ledger .fleet-alert:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; }
-:root body .fleet-ledger > tbody > .fleet-row:hover:not(#ag) { background: var(--ag-paper-2) !important; }
-.fleet-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-inline-end: -8px; }
+:root body .fleet-ledger .fleet-alert:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); }
+:root body .fleet-ledger > tbody > .fleet-row:hover:not(#ag) { background: var(--ag-hover) !important; }
+.fleet-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--ag-space-02); margin-inline-end: calc(var(--ag-space-03) * -1); }
 :root body .fleet-actions > [aria-expanded='true']:not(#ag) { border-color: var(--ag-ink) !important; }
 /* A soft line under every tenant; an open one carries the zone's bar on the wall, from its row to the end of its folds. */
-:root body .fleet-ledger > tbody > tr > td:not(#ag):not(#ag) { border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
-:root body .fleet-ledger > tbody[data-open] > tr > td:not(#ag):not(#ag) { border-bottom-color: var(--ag-rule) !important; }
+:root body .fleet-ledger > tbody > tr > td:not(#ag):not(#ag) { border-bottom: var(--ag-line) solid var(--ag-wall) !important; }
 :root body .fleet-ledger > tbody:last-child > tr:last-child > td:not(#ag):not(#ag) { border-bottom: 0 !important; }
 .fleet-ledger > tbody[data-open] > tr > td:first-child { position: relative; }
 .fleet-ledger > tbody[data-open] > tr > td:first-child::after { content: ''; position: absolute; z-index: 1; inset: 0 auto -1px 0; width: 4px; background: var(--ag-zone); }
@@ -617,39 +630,39 @@ onBeforeUnmount(() => {
   .fleet-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* What somebody writes reads at the size of the row; a long text opens in place. */
-:root body .fleet-reason:not(#ag):not(#ag):not(#ag), :root body .fleet-reason:not(#ag) :deep(span):not(#ag):not(#ag) { max-width: 100%; font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; }
+:root body .fleet-reason:not(#ag):not(#ag):not(#ag), :root body .fleet-reason:not(#ag) :deep(span):not(#ag):not(#ag) { max-width: 100%; font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); }
 /* An address takes one line in a table; on a card it breaks after its own marks. */
 @media (min-width: 1024px) { :root body .fleet-member:not(#ag) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fleet-member wbr { display: none; } }
 @media (min-width: 1280px) { .fleet-ledger wbr { display: none; } }
 
 /* The models of one tenant: its default, then its switches (ModelSwitches.vue). */
-.fleet-editor { min-width: 0; margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); border: 0; }
+.fleet-editor { min-width: 0; margin: 0; padding: var(--ag-space-05) var(--ag-space-06); border: 0; }
 /* The default's field is as wide as the last column of switches under it. */
-@media (min-width: 768px) { .fleet-editor > .ag-setting { grid-template-columns: minmax(0, 1fr) calc((100% - (max(var(--fleet-columns), 2) - 1) * 24px) / max(var(--fleet-columns), 2)); column-gap: calc(var(--ag-u) * 1.5); } }
+@media (min-width: 768px) { .fleet-editor > .ag-setting { grid-template-columns: minmax(0, 1fr) calc((100% - (max(var(--fleet-columns), 2) - 1) * var(--ag-gap-column)) / max(var(--fleet-columns), 2)); column-gap: var(--ag-gap-column); } }
 .fleet-default { width: 100%; }
 
 /* Narrow: a tenant is a room. Who and how it runs, its four readings under their names, then its two folds as the floor. */
-.fleet-ledger { --fleet-pad: var(--ag-u); }
-@media (min-width: 1024px) and (max-width: 1279px) { .fleet-ledger { --fleet-pad: calc(var(--ag-u) * 1.5); } }
+.fleet-ledger { --fleet-pad: var(--ag-space-05); }
+@media (min-width: 1024px) and (max-width: 1279px) { .fleet-ledger { --fleet-pad: var(--ag-space-06); } }
 @media (max-width: 1279px) {
   :root body .fleet-ledger:not(#ag), :root body .fleet-ledger > tbody:not(#ag) { display: block; }
   .fleet-ledger > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  :root body .fleet-ledger > tbody + tbody:not(#ag), :root body .fleet-ledger > tbody > tr + tr:not(#ag) { border-top: 1px solid var(--ag-rule) !important; }
-  :root body .fleet-ledger .fleet-row:not(#ag) { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px var(--ag-u); padding: var(--ag-u) var(--fleet-pad) 0; background: var(--ag-paper) !important; }
+  :root body .fleet-ledger > tbody + tbody:not(#ag), :root body .fleet-ledger > tbody > tr + tr:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
+  :root body .fleet-ledger .fleet-row:not(#ag) { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ag-space-04) var(--ag-space-05); padding: var(--ag-space-05) var(--fleet-pad) 0; background: var(--ag-paper) !important; }
   /* Name and state fill the first line; the four readings start on the next. */
   :root body .fleet-ledger .fleet-row:not(#ag)::before { content: ''; flex: 1 0 100%; order: 1; height: 0; }
-  :root body .fleet-ledger .fleet-row > td:not(#ag):not(#ag):not(#ag) { display: block; flex: 1 1 calc(25% - var(--ag-u)); order: 2; width: auto; min-width: 0; height: auto; padding: 0 !important; border: 0 !important; text-align: left; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-  :root body .fleet-ledger .fleet-row > td[data-column='name']:not(#ag):not(#ag):not(#ag) { flex: 1 1 0; order: 0; margin-bottom: -12px; }
-  :root body .fleet-ledger .fleet-row > td[data-column='state']:not(#ag):not(#ag):not(#ag) { flex: 0 1 auto; order: 0; margin-bottom: -12px; }
+  :root body .fleet-ledger .fleet-row > td:not(#ag):not(#ag):not(#ag) { display: block; flex: 1 1 calc(25% - var(--ag-space-05)); order: 2; width: auto; min-width: 0; height: auto; padding: 0 !important; border: 0 !important; text-align: left; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+  :root body .fleet-ledger .fleet-row > td[data-column='name']:not(#ag):not(#ag):not(#ag) { flex: 1 1 0; order: 0; margin-bottom: calc(var(--ag-space-04) * -1); }
+  :root body .fleet-ledger .fleet-row > td[data-column='state']:not(#ag):not(#ag):not(#ag) { flex: 0 1 auto; order: 0; margin-bottom: calc(var(--ag-space-04) * -1); }
   .fleet-row > td > .ag-cell-lines { justify-items: start; }
-  .fleet-services:first-child { padding-top: 2px; }
+  .fleet-services:first-child { padding-top: var(--ag-space-01); }
   .fleet-services > li { display: block; }
   .fleet-row > td[data-column='state'] > .ag-cell-lines { justify-items: end; text-align: right; }
-  :root body .fleet-row > td[data-label]:not(#ag)::before { content: attr(data-label); display: block; margin-bottom: 4px; font-size: var(--ag-type-caption); font-weight: 500; line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
-  :root body .fleet-ledger .fleet-row > td[data-column='actions']:not(#ag):not(#ag):not(#ag) { flex: 1 0 calc(100% + 2 * var(--fleet-pad)); margin: 4px calc(var(--fleet-pad) * -1) 0; }
-  .fleet-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; padding-top: 1px; background: var(--ag-rule); }
+  :root body .fleet-row > td[data-label]:not(#ag)::before { content: attr(data-label); display: block; margin-bottom: var(--ag-space-02); font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+  :root body .fleet-ledger .fleet-row > td[data-column='actions']:not(#ag):not(#ag):not(#ag) { flex: 1 0 calc(100% + 2 * var(--fleet-pad)); margin: var(--ag-space-02) calc(var(--fleet-pad) * -1) 0; }
+  .fleet-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; padding-top: 1px; background: var(--ag-wall); }
   :root body .fleet-actions > .ag-row-action:not(#ag):not(#ag) { display: flex; width: 100%; height: var(--ag-band); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); }
-  .fleet-word { display: inline-flex; align-items: center; gap: 8px; }
+  .fleet-word { display: inline-flex; align-items: center; gap: var(--ag-space-03); }
   .fleet-mark { display: none; }
   /* What is folded out starts on the tenant's own edge. */
   .fleet-editor, .fleet-panel :deep(.ag-facts) { padding-inline: var(--fleet-pad); }
@@ -659,7 +672,7 @@ onBeforeUnmount(() => {
   .fleet-ledger > tbody[data-open] > .fleet-row > td:first-child { position: static; }
 }
 @media (max-width: 767px) {
-  :root body .fleet-ledger .fleet-row > td[data-label]:not(#ag):not(#ag):not(#ag) { flex-basis: calc(50% - var(--ag-u)); }
-  .fleet-editor { padding-block: 8px; }
+  :root body .fleet-ledger .fleet-row > td[data-label]:not(#ag):not(#ag):not(#ag) { flex-basis: calc(50% - var(--ag-space-05)); }
+  .fleet-editor { padding-block: var(--ag-space-03); }
 }
 </style>

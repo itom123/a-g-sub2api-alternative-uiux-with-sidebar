@@ -1,7 +1,7 @@
 <template>
   <!-- Prices by the clock: where and on which days, then one record per period. Without a period there is nothing to set. -->
   <section class="time-pricing" :aria-label="t('admin.channels.form.timePricing')">
-    <FieldBand v-show="modelValue.periods.length" :rooms="2">
+    <FieldBand v-show="modelValue.periods.length" :rooms="2" stack>
       <FieldRoom :label="t('admin.channels.form.timezone')">
         <Select
           :model-value="modelValue.timezone"
@@ -156,6 +156,5 @@ function removePeriod(index: number) {
 </script>
 
 <style scoped>
-:root body .time-pricing:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
-:root body .time-pricing > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+:root body .time-pricing:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-wall); background: var(--ag-wall); }
 </style>

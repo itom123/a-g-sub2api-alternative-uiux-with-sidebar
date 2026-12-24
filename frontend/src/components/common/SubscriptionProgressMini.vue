@@ -22,7 +22,7 @@
       <!-- A header readout (ag-system.css §4): what is left of the plan nearest its limit, over a 2px line of what is
            used. The plan's name, the other plans and the dates are one press away in the panel. -->
       <span class="subscription-mini-name">
-        <template v-if="finiteWindow">{{ periodLabel(finiteWindow) }}<span class="subscription-mini-remaining">{{ ` ${t('subscriptionProgress.remaining')}` }}</span></template>
+        <template v-if="finiteWindow">{{ periodLabel(finiteWindow) }}<span class="subscription-mini-remaining">{{ ` ${t('subscriptionProgress.remaining').toLowerCase()}` }}</span></template>
         <template v-else>{{ t('subscriptionProgress.title') }}</template>
       </span>
       <span class="subscription-mini-value" data-testid="subscription-mini-remaining">
@@ -199,40 +199,40 @@ onMounted(() => {
 <style scoped>
 .subscription-mini { min-width: 0; max-width: 22rem; color: var(--ag-ink, #000) !important; }
 /* No frame: a two-line readout whose type comes from the header rules (ag-system.css §4). */
-.subscription-mini-trigger { position: relative; display: inline-grid; min-width: 0; max-width: 100%; align-content: center; justify-items: start; padding: 0 0.5rem; border: 0; background: transparent; text-align: left; }
+.subscription-mini-trigger { position: relative; display: inline-grid; min-width: 0; max-width: 100%; align-content: center; justify-items: start; padding: 0 var(--ag-space-03); border: 0; background: transparent; text-align: left; }
 .subscription-mini-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .subscription-mini-value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .subscription-period { margin-inline-end: 0.1em; }
 @media (max-width: 359px) { .subscription-period { display: none; } }
 /* The limiting window's meter in the readout: a 2px line along the control's foot, clear of the figure's descenders;
    while the panel is open the ink foot takes its place and the panel shows the full meters. */
-.subscription-mini-line { position: absolute; right: var(--ag-g-9, 9px); bottom: 0; left: var(--ag-g-9, 9px); height: 2px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.subscription-mini-line { position: absolute; right: var(--ag-space-03); bottom: 0; left: var(--ag-space-03); height: 2px; background: color-mix(in srgb, currentColor 14%, transparent); }
 .subscription-mini-line > span { display: block; height: 100%; background: var(--ag-series-1, currentColor); }
 .subscription-mini-line[data-tone='warn'] > span { background: var(--ag-warn-ink, currentColor); }
 .subscription-mini-line[data-tone='crit'] > span { background: var(--ag-crit, currentColor); }
 .subscription-mini-trigger[aria-expanded='true'] .subscription-mini-line { display: none; }
 
-.subscription-note { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--ag-rule); text-align: center; color: color-mix(in srgb, currentColor 72%, transparent) !important; }
+.subscription-note { margin: 0; padding: var(--ag-space-04) var(--ag-space-05); border-bottom: 1px solid var(--ag-wall) !important; text-align: center; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 .subscription-note[data-tone='warn'] { color: var(--ag-warn-ink, currentColor) !important; }
-.subscription-plan { padding: 16px; }
-.subscription-plan + .subscription-plan { border-top: 1px solid var(--ag-rule); }
-.subscription-plan-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--ag-g-7, 8px); margin-bottom: var(--ag-g-9, 8px); }
-.subscription-plan-head h4 { min-width: 0; overflow: hidden; font-size: var(--ag-type-body, 15px); font-weight: 700; line-height: var(--ag-lead-body, 24px); text-overflow: ellipsis; white-space: nowrap; }
+.subscription-plan { padding: var(--ag-space-05); }
+.subscription-plan + .subscription-plan { border-top: 1px solid var(--ag-wall) !important; }
+.subscription-plan-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--ag-space-03); margin-bottom: var(--ag-space-03); }
+.subscription-plan-head h4 { min-width: 0; overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-overflow: ellipsis; white-space: nowrap; }
 .subscription-signal { width: 16px; height: 16px; }
-.subscription-expiry { color: color-mix(in srgb, currentColor 72%, transparent) !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.subscription-window + .subscription-window { margin-top: 16px; }
-.subscription-window-head, .subscription-window-foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-9, 8px); font-variant-numeric: tabular-nums; }
-.subscription-window-head { margin-bottom: var(--ag-g-4, 4px); }
-.subscription-window-period { color: color-mix(in srgb, currentColor 72%, transparent) !important; }
-.subscription-window-head strong { font-size: var(--ag-type-body, 15px); font-weight: 700; overflow-wrap: anywhere; text-align: right; }
-.subscription-window-foot { margin-top: var(--ag-g-4, 4px); color: color-mix(in srgb, currentColor 72%, transparent) !important; }
+.subscription-expiry { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.subscription-window + .subscription-window { margin-top: var(--ag-space-05); }
+.subscription-window-head, .subscription-window-foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-space-03); font-variant-numeric: tabular-nums; }
+.subscription-window-head { margin-bottom: var(--ag-space-02); }
+.subscription-window-period { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.subscription-window-head strong { font-size: var(--ag-type-body); font-weight: 600; overflow-wrap: anywhere; text-align: right; }
+.subscription-window-foot { margin-top: var(--ag-space-02); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 .subscription-window-foot > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .subscription-window[data-tone='crit'] .subscription-window-head strong { color: var(--ag-crit, currentColor) !important; }
 .subscription-text-button { margin-inline-start: 0.5ch; text-decoration: underline; text-underline-offset: 3px; }
 button:focus-visible, a:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
 @media (max-width: 639px) {
   .subscription-mini { max-width: min(40vw, 12rem); }
-  .subscription-mini-trigger { padding: 0 0.35rem; }
+  .subscription-mini-trigger { padding: 0 var(--ag-space-02); }
   .subscription-mini-line { right: 0.35rem; left: 0.35rem; }
   .subscription-mini-remaining { display: none; }
 }

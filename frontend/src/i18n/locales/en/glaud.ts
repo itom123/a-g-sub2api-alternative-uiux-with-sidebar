@@ -9,7 +9,7 @@ export default {
   "stopped": "Stopped",
   "lastCleanup": "Last worker cleanup",
   "pendingPurges": "Account purges pending",
-  "workerUsage": "{used} stored · {reserved} reserved for uploads · {count} recordings",
+  "workerUsage": "{used}\u00a0stored · {reserved}\u00a0reserved for uploads · {count}\u00a0recordings",
   "sourceDays": "Source retention after processing",
   "resultDays": "Transcript retention after processing",
   "days": "{count} days",
@@ -40,9 +40,9 @@ export default {
   "refresh": "Refresh",
   "retry": "Try again",
   "unavailable": "Glaud is currently unavailable.",
-  "loadError": "Could not load Glaud. Try again.",
+  "loadError": "Could not load Glaud",
   "requestTitle": "Request access",
-  "extensionAccess": "This is an internal AG feature. Apply below and wait for administrator approval. If declined or removed, you can apply again.",
+  "extensionAccess": "An internal AG feature. An administrator approves each request. If declined or removed, you can apply again.",
   "extensionReason": "How would you like to use this feature?",
   "applyForTool": "Apply for {tool}",
   "reason": "What would you like to transcribe?",
@@ -67,7 +67,7 @@ export default {
   "recordings": "Recordings",
   "noRecordings": "Your uploaded recordings will appear here.",
   "storage": "{used} of {limit} GiB used · {count} of {max} recordings",
-  "retention": "Originals are kept for 7 days and transcripts for 30 days after processing.",
+  "retention": "Originals are kept for 7\u00a0days and transcripts for 30\u00a0days after processing.",
   "untitled": "Untitled recording",
   "back": "Back to recordings",
   "transcript": "Transcript",
@@ -157,5 +157,5 @@ export default {
   "noRecordingMatches": "No matching recordings.",
   "storageLabel": "Recording storage used",
   "readerTitle": "From recording to words",
-  "selectRecording": "Choose a recording to read, label speakers or export your transcript."
+  "selectRecording": "Choose a recording to read"
 }

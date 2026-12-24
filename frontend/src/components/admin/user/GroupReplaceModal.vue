@@ -88,12 +88,15 @@ const handleReplace = async () => {
 </script>
 
 <style scoped>
-.ag-swap-choices { max-height: 288px; overflow-y: auto; }
-.ag-swap-choices > label { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); padding: 8px var(--ag-u); text-align: center; overflow-wrap: anywhere; cursor: pointer; }
-.ag-swap-choices > label + label { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-.ag-swap-choices > label:is(:hover, :focus-within) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
-:root body .ag-swap-choices > label[data-chosen]:not(#ag) { background: var(--ag-ink) !important; font-weight: 700; }
+/* Under the group that goes, the choices are a list: a line over the first, one between two. */
+.ag-swap-choices { max-height: 288px; overflow-y: auto; border-top: 1px solid var(--ag-wall) !important; }
+.ag-swap-choices > label { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-05); text-align: center; overflow-wrap: anywhere; cursor: pointer; }
+.ag-swap-choices > label + label { border-top: 1px solid var(--ag-wall) !important; }
+.ag-swap-choices > label:hover { background: var(--ag-hover); }
+.ag-swap-choices > label:has(:focus-visible) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(var(--ag-focus) * -2); }
+:root body .ag-swap-choices > label[data-chosen]:not(#ag) { background: var(--ag-ink) !important; font-weight: 600; }
 :root body .ag-swap-choices > label[data-chosen]:not(#ag), :root body .ag-swap-choices > label[data-chosen] > *:not(#ag) { color: var(--ag-paper) !important; }
-.ag-swap-choices > label[data-chosen]:is(:hover, :focus-within) { outline-color: var(--ag-paper); }
-.ag-swap-note { margin: 0; padding: 12px var(--ag-u); text-align: center; text-wrap: balance; }
+:root body .ag-swap-choices > label[data-chosen]:hover:not(#ag) { background: var(--ag-ink-hover) !important; }
+.ag-swap-choices > label[data-chosen]:has(:focus-visible) { outline-color: var(--ag-paper); }
+.ag-swap-note { margin: 0; padding: var(--ag-space-04) var(--ag-space-05); text-align: center; text-wrap: balance; }
 </style>

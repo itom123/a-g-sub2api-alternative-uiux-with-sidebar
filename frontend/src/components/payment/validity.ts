@@ -14,8 +14,7 @@ export function validityUnitOf(unit: string | null | undefined): 'days' | 'weeks
 /** How long a plan runs, on its own ("30 天", "1 个月"), as the admin list shows it. */
 export function planValidity(plan: Pick<SubscriptionPlan, 'validity_days' | 'validity_unit'>, t: TranslateFn): string {
   const unit = validityUnitOf(plan.validity_unit)
-  // "1 Month" is a button elsewhere; in a list it reads like its neighbours, "2 weeks", "30 days".
-  return unit === 'months' && plan.validity_days === 1 ? t('payment.oneMonth').toLowerCase() : `${plan.validity_days} ${t(`payment.${unit}`)}`
+  return unit === 'months' && plan.validity_days === 1 ? t('payment.oneMonth') : `${plan.validity_days} ${t(`payment.${unit}`)}`
 }
 
 /**

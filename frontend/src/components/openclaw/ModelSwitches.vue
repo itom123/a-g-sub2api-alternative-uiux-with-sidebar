@@ -29,9 +29,9 @@ const columns = computed(() => modelColumns(props.models.length))
 </script>
 
 <style scoped>
-.fleet-model-list { display: grid; grid-template-columns: repeat(var(--fleet-columns), minmax(0, 1fr)); column-gap: calc(var(--ag-u) * 1.5); margin: 0; padding: 0; list-style: none; }
-:root body .fleet-model:not(#ag) { position: relative; display: grid; min-width: 0; min-height: var(--ag-control); padding-block: 4px; border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .fleet-model .fleet-model-switch:not(#ag) { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: var(--ag-u); width: 100%; }
+.fleet-model-list { display: grid; grid-template-columns: repeat(var(--fleet-columns), minmax(0, 1fr)); column-gap: var(--ag-gap-column); margin: 0; padding: 0; list-style: none; }
+:root body .fleet-model:not(#ag) { position: relative; display: grid; min-width: 0; min-height: var(--ag-control); padding-block: var(--ag-space-02); border-top: var(--ag-line) solid var(--ag-wall) !important; }
+:root body .fleet-model .fleet-model-switch:not(#ag) { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: var(--ag-gap-group); width: 100%; }
 :root body .fleet-model :deep(.ag-switch-label):not(#ag) { flex: 1; text-align: left; }
 :root body .fleet-model:not([data-on]) :deep(.ag-switch-label):not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 /* Lines part the rows; what stands above the first row parts it already. */

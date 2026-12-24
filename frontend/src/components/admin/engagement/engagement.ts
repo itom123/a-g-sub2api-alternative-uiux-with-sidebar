@@ -52,9 +52,10 @@ export function conditionBadge(condition: EngagementCondition): string {
   return { good: 'badge-success', warn: 'badge-warning', crit: 'badge-danger', unknown: 'badge-gray' }[conditionTone(condition)]
 }
 
-/** Labels only at the given points of a time axis. The callers name the first and the last, and mirror what is between. */
+/** Labels only at the given points of a time axis. The callers name the first and the last, and mirror what is between. The
+ *  two at the ends stand inside the plot, so it reaches the room's own lines. */
 export function pinTicks(points: number[]) {
-  return { ticks: { autoSkip: false, maxRotation: 0 }, afterBuildTicks: (axis: { ticks: Array<{ value: number }> }) => { axis.ticks = points.map((value) => ({ value })) } }
+  return { ticks: { align: 'inner' as const, autoSkip: false, maxRotation: 0 }, afterBuildTicks: (axis: { ticks: Array<{ value: number }> }) => { axis.ticks = points.map((value) => ({ value })) } }
 }
 
 /** Mutually exclusive states; counts and shares always use the full analysed population. */

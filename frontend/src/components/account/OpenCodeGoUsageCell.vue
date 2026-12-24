@@ -35,7 +35,7 @@
     </div>
     <!-- What else the account's details know (today's traffic) stands over the button, which is the floor in every panel. -->
     <slot />
-    <div class="ag-floor">
+    <div class="ag-floor" data-bleed>
       <button type="button" class="btn btn-secondary" :disabled="refreshing" data-testid="opencode-go-usage-query" @click="refreshUsage">
         <Icon v-if="refreshing" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
         {{ t('admin.accounts.usageWindow.activeQuery') }}

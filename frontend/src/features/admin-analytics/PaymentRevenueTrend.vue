@@ -54,5 +54,6 @@ const options = computed(() => ({
 </script>
 
 <style scoped>
-.analytics-trend { height: 300px; min-width: 0; }
+/* As high as every other plot. */
+.analytics-trend { height: calc(var(--ag-space-13) * 2); min-width: 0; }
 </style>

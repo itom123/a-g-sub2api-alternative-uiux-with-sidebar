@@ -140,19 +140,19 @@ async function handleApply() {
 </script>
 
 <style scoped>
-:root body .monitor-apply-note:not(#ag) { margin: 0; padding: 14px 24px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
-:root body .monitor-apply-count:not(#ag) { display: flex; align-items: center; justify-content: center; margin: 0; font-size: var(--ag-type-caption); line-height: 20px; font-variant-numeric: tabular-nums; }
+:root body .monitor-apply-note:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-06); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+:root body .monitor-apply-count:not(#ag) { display: flex; align-items: center; justify-content: center; margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); font-variant-numeric: tabular-nums; }
 .monitor-apply-list { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
 /* The soft line lies in the gap, so every row keeps its height. */
 .monitor-apply-list > li + li::before { content: ''; position: absolute; inset: -1px 0 auto; height: 1px; background: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
 .monitor-apply-list > li { position: relative; }
-:root body .monitor-apply-list label:not(#ag) { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: var(--ag-band); margin: 0; padding: 8px 24px; font-size: var(--ag-type-body); font-weight: 400; line-height: 24px; cursor: pointer; }
-:root body .monitor-apply-list label:is(:hover, :has(:focus-visible)):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
-:root body .monitor-apply-list input:not(#ag) { width: 16px; height: 16px; margin: 0; }
+:root body .monitor-apply-list label:not(#ag) { display: grid; grid-template-columns: var(--ag-icon-control) minmax(0, 1fr) auto; align-items: center; gap: var(--ag-space-04); min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-space-06); font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); cursor: pointer; }
+:root body .monitor-apply-list label:hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .monitor-apply-list input:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); margin: 0; }
 .monitor-apply-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.monitor-apply-list small { font-size: var(--ag-type-caption); line-height: 20px; text-align: end; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+.monitor-apply-list small { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: end; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
 @media (max-width: 767px) {
   :root body .monitor-apply-count:not(#ag) { grid-row: 1; grid-column: 1 / -1; min-height: var(--ag-band); }
-  :root body .monitor-apply-list label:not(#ag) { padding-inline: 16px; }
+  :root body .monitor-apply-list label:not(#ag) { padding-inline: var(--ag-space-05); }
 }
 </style>

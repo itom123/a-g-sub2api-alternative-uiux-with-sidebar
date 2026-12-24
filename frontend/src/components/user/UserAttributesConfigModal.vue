@@ -1,8 +1,15 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.users.attributes.configButton')" width="wide" @close="emit('close')">
     <div class="ag-sections">
-      <div v-if="loading" class="ag-room-state"><LoadingSpinner size="xl" /></div>
-      <DataTable v-else :columns="columns" :data="attributes" row-key="id" class="ag-attribute-rows">
+      <DataTable
+        class="ag-attribute-rows"
+        :columns="columns"
+        :data="attributes"
+        :loading="loading"
+        :error="loadFailed && !attributes.length ? t('admin.users.attributes.failedToLoad') : undefined"
+        row-key="id"
+        @retry="loadAttributes"
+      >
         <template #cell-name="{ row }">
           <span class="ag-cell-lines">
             <span :title="row.description || undefined">{{ row.name }}</span>
@@ -75,13 +82,13 @@
             />
           </div>
           <div>
-            <label :for="`${fieldId}-placeholder`" class="input-label">{{ t('admin.users.attributes.placeholder') }}</label>
-            <input :id="`${fieldId}-placeholder`" v-model="form.placeholder" type="text" class="input" :placeholder="t('common.optional')" data-testid="attribute-placeholder" />
+            <label :for="`${fieldId}-placeholder`" class="input-label">{{ t('admin.users.attributes.placeholder') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
+            <input :id="`${fieldId}-placeholder`" v-model="form.placeholder" type="text" class="input" data-testid="attribute-placeholder" />
             <p class="input-hint">{{ t('admin.users.attributes.placeholderHint') }}</p>
           </div>
           <div class="ag-wide">
-            <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.users.attributes.fieldDescription') }}</label>
-            <input :id="`${fieldId}-description`" v-model="form.description" type="text" class="input" :placeholder="t('common.optional')" data-testid="attribute-description" />
+            <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.users.attributes.fieldDescription') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
+            <input :id="`${fieldId}-description`" v-model="form.description" type="text" class="input" data-testid="attribute-description" />
           </div>
           <SettingRow :label="t('admin.users.attributes.required')" :control-id="`${fieldId}-required`">
             <Toggle :id="`${fieldId}-required`" v-model="form.required" compact :aria-label="t('admin.users.attributes.required')" />
@@ -149,7 +156,6 @@
 </template>
 
 <script setup lang="ts">
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { computed, useId, ref, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -195,6 +201,8 @@ const columns = computed<Column[]>(() => [
 ])
 
 const loading = ref(false)
+/** The last read failed: an empty table must not claim there are none. */
+const loadFailed = ref(false)
 const saving = ref(false)
 const attributes = ref<UserAttributeDefinition[]>([])
 const showEditModal = ref(false)
@@ -218,7 +226,9 @@ const loadAttributes = async () => {
   loading.value = true
   try {
     attributes.value = await adminAPI.userAttributes.listDefinitions()
+    loadFailed.value = false
   } catch (error: any) {
+    loadFailed.value = true
     appStore.showError(error.response?.data?.detail || t('admin.users.attributes.failedToLoad'))
   } finally {
     loading.value = false
@@ -337,9 +347,14 @@ watch(() => props.show, (isShow) => {
 </script>
 
 <style scoped>
-.ag-option { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--ag-u) * 1.5); }
+/* A value and its label stand under the two columns of fields above; on a phone they are twins of one set. */
+.ag-option { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-gap-column); }
+@media (max-width: 767px) { .ag-option { gap: var(--ag-gap-set); } }
 :root body .ag-option > .input:nth-child(2):not(#ag) { padding-inline-end: var(--ag-control); }
 .ag-option > button { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--ag-control); height: var(--ag-control); }
-.ag-option > button:is(:hover, :focus-visible) { outline: 1px solid currentColor; outline-offset: -5px; }
+/* Its surface answers and its ring lies inside the field's line. */
+:root body .ag-option > button:not(#ag) { border: var(--ag-line) solid transparent !important; background-clip: padding-box; }
+:root body .ag-option > button:hover:not(#ag) { background-color: var(--ag-hover); }
+:root body .ag-option > button:focus-visible:not(#ag) { outline-offset: calc(var(--ag-focus) * -2); }
 :root body .ag-sections .ag-attribute-rows :deep(tr > [data-column='name']):not(#ag):not(#ag) { width: 34%; }
 </style>

@@ -9,8 +9,8 @@
       <div v-if="group.description || facts.length || peakNote || longContextNote" class="pricing-group-facts">
         <p v-if="group.description" class="pricing-group-description">{{ group.description }}</p>
         <ul v-if="facts.length"><li v-for="fact in facts" :key="fact">{{ fact }}</li></ul>
-        <div v-if="peakNote">{{ peakNote }}</div>
-        <div v-if="longContextNote">{{ longContextNote }}</div>
+        <p v-if="peakNote" class="pricing-group-note">{{ peakNote }}</p>
+        <p v-if="longContextNote" class="pricing-group-note">{{ longContextNote }}</p>
       </div>
       <PlazaModelPricingTable
         v-if="group.models.length > 0"
@@ -85,7 +85,8 @@ const peakWindow = computed(() => {
 })
 
 const peakNote = computed(() => {
-  return peakWindow.value ? t('catalog.peakApart', { window: peakWindow.value }) : ''
+  // The rate stays beside its hours when the line breaks.
+  return peakWindow.value ? t('catalog.peakApart', { window: peakWindow.value.replace(' ×', '\u00a0×') }) : ''
 })
 
 /**
@@ -102,13 +103,18 @@ const longContextNote = computed(() => {
 </script>
 
 <style scoped>
-.pricing-group-rate { flex-wrap: wrap; gap: 0 8px; line-height: 20px; }
+.pricing-group-rate { flex-wrap: wrap; gap: 0 var(--ag-space-03); line-height: var(--ag-lead-body); }
 .pricing-group-rate > * { white-space: nowrap; }
 .pricing-group { scroll-margin-top: calc(var(--ag-header-height, 64px) + 1px); }
-:root body .pricing-group .ag-title-side > .btn:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
-/* What the owner wrote about the group, then its conditions, one line each, on the axis. */
-.pricing-group-facts { display: grid; align-content: center; justify-items: center; gap: 4px; min-height: var(--ag-band); box-sizing: border-box; padding: 8px 24px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; font-variant-numeric: tabular-nums; }
-:root body .pricing-group-description:not(#ag) { max-width: 72ch; margin: 0; font-size: var(--ag-type-body); line-height: 24px; white-space: pre-line; overflow-wrap: anywhere; }
+:root body .pricing-group .ag-title-side > .btn:focus-visible:not(#ag) { outline-offset: calc(-2 * var(--ag-focus)); }
+/* What the owner wrote about the group, then its conditions, one line each, on the axis: 16px under the name they belong
+   to, and 16px over the list. */
+.pricing-group-facts { display: grid; justify-items: center; gap: var(--ag-space-02); padding: var(--ag-space-02) var(--ag-space-06) var(--ag-space-05); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; font-variant-numeric: tabular-nums; }
+:root body .pricing-group-description:not(#ag) { max-width: var(--ag-measure); margin: 0; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); white-space: pre-line; overflow-wrap: anywhere; }
+:root body .pricing-group-note:not(#ag) { margin: 0; }
+@media (min-width: 640px) { :root body .pricing-group-note:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); } }
 @media (max-width: 359px) { :root body .pricing-group .ag-title-side > .btn:not(#ag):not(#ag) { font-size: var(--ag-type-caption); } }
-.pricing-group-facts > ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; margin: 0; padding: 0; list-style: none; }
+/* Without conditions the list itself begins with the line under the name. */
+:root body .plaza-pricing-table:first-child:not(#ag) { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+.pricing-group-facts > ul { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ag-space-02) var(--ag-space-06); margin: 0; padding: 0; list-style: none; }
 </style>

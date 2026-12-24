@@ -7,6 +7,8 @@
       <template v-else>
         <p v-if="!supported" class="passkey-note" role="status">{{ t('profile.passkey.unsupported') }}</p>
         <div v-if="loading" class="ag-room"><LoadingSpinner size="xl" /></div>
+        <!-- A list that could not be read is not an empty one. -->
+        <p v-else-if="failed" class="ag-room" role="alert">{{ t('profile.passkey.loadFailed') }}</p>
         <div v-else-if="credentials.length === 0 && !showAddForm" class="ag-room passkey-none">
           <p>{{ t('profile.passkey.empty') }}</p>
           <p v-if="supported" class="account-caption">{{ t('profile.passkey.description') }}</p>
@@ -47,8 +49,9 @@
       </template>
     </div>
 
-    <div v-if="enabled && supported" class="ag-floor">
-      <template v-if="showAddForm">
+    <div v-if="enabled && (supported || failed)" class="ag-floor">
+      <button v-if="failed" type="button" class="btn btn-secondary" :disabled="loading" @click="loadCredentials">{{ t('accountInsights.common.retry') }}</button>
+      <template v-else-if="showAddForm">
         <button type="button" class="btn btn-secondary" :disabled="busy" @click="cancelAdd">{{ t('common.cancel') }}</button>
         <button type="submit" :form="`${titleId}-add`" class="btn btn-primary" :disabled="busy || newPassword.length === 0">
           {{ busy ? t('common.processing') : t('profile.passkey.continue') }}
@@ -115,6 +118,7 @@ const { t } = useI18n()
 const appStore = useAppStore()
 const supported = passkeyAPI.isSupported()
 const loading = ref(false)
+const failed = ref(false)
 const busy = ref(false)
 const showAddForm = ref(false)
 const newName = ref('')
@@ -146,15 +150,15 @@ async function loadCredentials(): Promise<void> {
     return
   }
   loading.value = true
+  failed.value = false
   try {
     credentials.value = await passkeyAPI.list()
   } catch (error) {
     // 字符串错误码在 reason 字段（code 是数字状态码）；
     // 设置变更竞态下后端仍可能返回 PASSKEY_DISABLED，静默处理
     const reason = (error as { reason?: string }).reason
-    if (reason !== 'PASSKEY_DISABLED') {
-      appStore.showError(t('profile.passkey.loadFailed'))
-    }
+    // The room itself says it, with the way to try again.
+    if (reason !== 'PASSKEY_DISABLED') failed.value = true
   } finally {
     loading.value = false
   }
@@ -263,13 +267,24 @@ watch(
 
 <style scoped>
 .passkey-body { display: flex; flex-direction: column; }
-.passkey-body > .ag-room { flex: 1; min-height: calc(var(--ag-u) * 6); }
-.passkey-none { gap: 4px; text-wrap: balance; }
+.passkey-body > .ag-room { flex: 1; min-height: var(--ag-space-12); }
+.passkey-none { gap: var(--ag-space-02); text-wrap: balance; }
+/* The new device's fields stand on the lines of the password's beside them. */
+.passkey-body > .ag-form { padding-top: var(--ag-space-05); }
+/* A line must not cut a Chinese word. */
+@media (min-width: 360px) { :root:lang(zh) body .passkey-body p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
+/* On a phone a sentence is read, not a caption. */
+@media (max-width: 767px) { :root body .passkey-body p.account-caption:not(#ag):not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
 .passkey-rows > * + * { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+/* A short list ends with its own line, not in the air over the button. */
+.passkey-rows:not(:has(> :nth-child(5))) { border-bottom: 1px solid var(--ag-wall) !important; }
 /* Beside the password the room is as tall as its three fields: more devices scroll inside it, so that both floors stay where
-   they are. */
-@media (min-width: 768px) { .passkey-body:has(> .passkey-rows) { height: 0; min-height: 100%; overflow-y: auto; } }
-.passkey-note { padding: 12px calc(var(--ag-u) * 1.5); border-bottom: 1px solid var(--ag-rule); text-align: center; }
-.passkey-action { display: grid; gap: calc(var(--ag-u) * 1.5); }
+   they are. From the fifth on, a line says where the list goes on. */
+@media (min-width: 768px) {
+  .passkey-body:has(> .passkey-rows) { height: 0; min-height: 100%; overflow-y: auto; }
+  .passkey-body:has(> .passkey-rows > :nth-child(5)) { border-bottom: 1px solid var(--ag-wall) !important; }
+}
+.passkey-note { padding: var(--ag-space-04) var(--ag-space-06); border-bottom: 1px solid var(--ag-wall) !important; text-align: center; }
+.passkey-action { display: grid; gap: var(--ag-space-06); }
 .passkey-action > p { overflow-wrap: anywhere; }
 </style>

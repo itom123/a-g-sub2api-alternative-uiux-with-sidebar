@@ -17,7 +17,7 @@
   </p>
 
   <!-- Until the terms are accepted the fields above and the button below stay shut: this pair says why and opens them. -->
-  <div v-else-if="!accepted && documents.length > 0" class="ag-floor">
+  <div v-else-if="!accepted && documents.length > 0" class="ag-floor" data-bleed>
     <p class="ag-auth-reason">{{ t('legal.loginAgreementPrompt.noticeTitle') }}</p>
     <button type="button" class="btn btn-primary" @click="emit('open')">{{ t('legal.loginAgreementPrompt.viewTerms') }}</button>
   </div>

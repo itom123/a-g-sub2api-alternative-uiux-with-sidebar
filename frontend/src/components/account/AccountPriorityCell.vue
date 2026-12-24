@@ -170,8 +170,11 @@ onBeforeUnmount(() => {
 :root body .ag-priority:not(#ag):not(#ag) { border: 1px solid transparent !important; }
 :root body .ag-priority > *:not(#ag):not(#ag) { position: relative; display: grid; place-items: center; width: 100%; min-width: 0; height: 32px; min-height: 0; padding: 0; border: 0; background: var(--ag-paper) !important; font: inherit; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; font-variant-numeric: tabular-nums; }
 :root body .ag-priority > .ag-priority-value:not(#ag):not(#ag) { opacity: 1 !important; font-weight: 400; }
-:root body .ag-priority-active > .ag-priority-value:not(#ag):not(#ag) { font-weight: 700; }
-:root body .ag-priority > :focus-visible:not(#ag):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+:root body .ag-priority-active > .ag-priority-value:not(#ag):not(#ag) { font-weight: 600; }
+/* At rest the figure lies on its row's surface; the control is paper only while it is in use. */
+@media (hover: hover) { :root body td .ag-priority:not(:hover, :focus-within, .ag-priority-active) > *:not(#ag):not(#ag) { background: transparent !important; } }
+:root body .ag-priority > .ag-priority-step:not(:disabled):hover:not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body .ag-priority > :focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: -4px; }
 :root body .ag-priority > input:not(#ag):not(#ag) { outline: 0; box-shadow: none; }
 .ag-priority-saving { position: absolute; inset: auto 0 0; height: 2px; background: var(--ag-ink); }
 /* The walls and the steps come and go together; a step at its limit is a pale mark. */

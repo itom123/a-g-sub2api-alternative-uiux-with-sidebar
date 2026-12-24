@@ -85,11 +85,11 @@ const hiddenCount = computed(() => {
 
 <style scoped>
 .ag-groups-cell { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; min-width: 0; }
-.ag-groups-cell[data-wrap] { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 16px; }
+.ag-groups-cell[data-wrap] { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: var(--ag-space-02) var(--ag-space-05); }
 :root body .ag-groups-cell > :deep(.ag-group-badge:not(#ag)) { max-width: 100%; min-width: 0; }
 :root body .ag-groups-cell:not([data-wrap]) > :deep(.ag-group-badge .ag-group-name:not(#ag)) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-groups-all { margin: 0; padding: 0; list-style: none; }
-.ag-groups-all > li { display: flex; align-items: center; min-height: var(--ag-control); padding: 8px var(--ag-u); }
-:root body .ag-groups-all :deep(.ag-group-identity:not(#ag)) { gap: 12px; }
+.ag-groups-all > li { display: flex; align-items: center; min-height: var(--ag-control); padding: var(--ag-space-03) var(--ag-space-05); }
+:root body .ag-groups-all :deep(.ag-group-identity:not(#ag)) { gap: var(--ag-space-04); }
 :root body .ag-groups-all :deep(svg:not(#ag)) { flex: none; width: 16px; height: 16px; }
 </style>

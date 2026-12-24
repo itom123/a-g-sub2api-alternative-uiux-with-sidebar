@@ -135,10 +135,13 @@ onBeforeUnmount(() => { generation++; stepUp.onCancel?.(); store.reset(); window
 </script>
 
 <style scoped>
-.inbox-figure { padding: calc(var(--ag-u) * 1.5); }
-.inbox-figure > dl { display: grid; gap: 4px; margin: 0; }
-.inbox-figure dd { margin: 0; font-size: var(--ag-type-figure); font-weight: 700; line-height: var(--ag-lead-figure); overflow-wrap: anywhere; user-select: all; }
+.inbox-figure { padding: var(--ag-space-06); }
+@media (min-width: 360px) { :root:lang(zh) body .inbox-figure p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
+.inbox-figure > dl { display: grid; gap: var(--ag-space-02); margin: 0; }
+.inbox-figure dd { margin: 0; font-size: var(--ag-type-figure); font-weight: 600; line-height: var(--ag-lead-figure); overflow-wrap: anywhere; user-select: all; }
 :root body .inbox-problem:not(#ag) { color: var(--ag-crit-ink) !important; font-weight: 600; }
 :root body .inbox-facts dd:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-:root body .inbox-facts > div:not(#ag) { justify-content: start; min-height: calc(var(--ag-u) * 5); padding: 12px 8px; }
+:root body .inbox-facts > div:not(#ag) { justify-content: start; min-height: var(--ag-space-11); padding: var(--ag-space-04) var(--ag-space-03); }
+/* On a phone the dialog is the window and its floor is far below: the three rooms close themselves. */
+@media (max-width: 767px) { :root body .inbox-facts:not(#ag) { border-bottom: 1px solid var(--ag-wall) !important; } }
 </style>

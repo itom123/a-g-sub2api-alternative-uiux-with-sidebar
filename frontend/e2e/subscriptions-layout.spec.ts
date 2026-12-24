@@ -98,7 +98,7 @@ test('single and bulk quota resets only reset the weekly window', async ({ page 
   await page.goto('/admin/subscriptions', { waitUntil: 'networkidle' })
   await expect(page.locator('.subscription-usage-cell [role="progressbar"]')).toHaveAttribute('aria-valuenow', String(8 / row.group!.weekly_limit_usd! * 100))
   await page.getByTestId('subscription-reset-quota').click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Reset Weekly Quota', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset weekly quota', exact: true }).click()
   await expect.poll(() => resets.length).toBe(1)
   expect(resets[0]).toEqual({ daily: false, weekly: true, monthly: false })
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -109,7 +109,7 @@ test('single and bulk quota resets only reset the weekly window', async ({ page 
   await expect(dialog.locator('input[type="checkbox"]')).toHaveCount(0)
   await expect(dialog).not.toContainText(/Daily|Monthly/)
   // The floor of every dialog says the act itself, for one record or for many.
-  await dialog.getByRole('button', { name: 'Reset Weekly Quota', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Reset weekly quota', exact: true }).click()
   await expect.poll(() => resets.length).toBe(2)
   expect(resets[1]).toEqual({ subscription_ids: [500], action: 'reset_quota', daily: false, weekly: true, monthly: false })
   expect(row).toMatchObject({ daily_usage_usd: 4, weekly_usage_usd: 0, monthly_usage_usd: 40 })

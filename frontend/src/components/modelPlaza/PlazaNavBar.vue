@@ -48,8 +48,8 @@ const backTarget = computed(() => (authStore.isAdmin ? '/admin/dashboard' : '/da
 </script>
 
 <style scoped>
-.plaza-home { display: inline-flex; align-items: center; min-height: 40px; }
+.plaza-home { display: inline-flex; align-items: center; min-height: var(--ag-control); }
 .plaza-home-wait { width: 36px; height: 36px; background: var(--ag-paper-2); }
 :root body .ag-public-header .btn-primary:not(#ag) { white-space: nowrap; }
-:root body .ag-public-header .ag-theme-toggle:not(#ag) { width: 40px; border: 0 !important; background: transparent !important; color: var(--ag-ink) !important; }
+:root body .ag-public-header .ag-theme-toggle:not(#ag) { width: var(--ag-control); border: 0 !important; background: transparent !important; color: var(--ag-ink) !important; }
 </style>
