@@ -552,6 +552,7 @@ else
 		backend/internal/openclawworker/worker_test.go
 		backend/internal/openclawworker/cell_channels_test.go
 		backend/internal/openclawworker/cell_models_test.go
+		backend/internal/openclawworker/cell_models_contract_test.go
 	)
 	declare -A pkg_tests=()
 	expected=0
