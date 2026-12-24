@@ -117,6 +117,6 @@ onBeforeUnmount(() => {
 .ag-snow { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; font-family: var(--ag-font-mono); pointer-events: none; }
 :root body:has(.ag-snow):not(#ag), :root body:has(.ag-snow) :is(.ag-shell, .ag-app-main, .ag-landing, .ag-ipcheck, .ag-auth, .ag-auth-terminal, .lookup):not(#ag) { background: transparent !important; }
 :root body .ag-snow:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), var(--ag-paper)) !important; }
-html.dark body .ag-snow:not(#ag) { color: color-mix(in srgb, var(--ag-ink) 28%, var(--ag-paper)) !important; }
+html.dark body .ag-snow:not(#ag) { color: color-mix(in srgb, var(--ag-ink) 24%, var(--ag-paper)) !important; }
 @media print { .ag-snow { display: none; } }
 </style>
