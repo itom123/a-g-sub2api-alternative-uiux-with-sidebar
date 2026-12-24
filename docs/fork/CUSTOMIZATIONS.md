@@ -1323,3 +1323,17 @@ rule about secondary labels and descriptions.
 
 The redesign changed no API call and no stored value. Recorded payloads of the
 account, group and channel forms are equal before and after.
+
+## 42. Christmas event, 25 to 31 December 2026 (temporary)
+
+- The owner asked for it on 24 December 2026: ASCII snow for each visitor, and hats
+  on the AG mark.
+- It starts on 25 December 2026 at 00:00 and ends on 1 January 2027 at 00:00, China
+  time. `components/seasonal/christmas.ts` holds both times. The year is fixed, so
+  the event does not come back.
+- The snow lies behind the page. Frames filled with paper cover it. It uses the
+  clock of the mark (`glitchClock.ts`). With reduced motion there is no snow.
+- The hats are a layer on the mark. `agMark.ts` does not change.
+- After the event, remove it: delete `components/seasonal` and
+  `e2e/christmas.spec.ts`. Then remove its lines from `App.vue`,
+  `AgGlitchMark.vue` and `e2e/fixtures.ts`, and this section.

@@ -11,7 +11,11 @@ import { getSetupStatus } from '@/api/setup'
 import { updateFavicon } from '@/utils/branding'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
+import { christmas, useChristmasTimer } from '@/components/seasonal/christmas'
 
+const ChristmasSnow = defineAsyncComponent(() => import('@/components/seasonal/ChristmasSnow.vue'))
+useChristmasTimer()
+const SIGN_IN_ROUTES = new Set(['Login', 'Register', 'EmailVerify', 'ForgotPassword', 'ResetPassword'])
 const HarnessInbox = defineAsyncComponent(() => import('@/components/harness/HarnessInbox.vue'))
 const router = useRouter()
 const route = useRoute()
@@ -183,6 +187,7 @@ onMounted(async () => {
 <template>
   <NavigationProgress />
   <RouterView />
+  <ChristmasSnow v-if="christmas" :sparse="SIGN_IN_ROUTES.has(String(route.name))" />
   <Toast />
   <AnnouncementPopup />
   <HarnessInbox v-if="authStore.harnessOwnerId" />

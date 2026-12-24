@@ -31,6 +31,7 @@
       </g>
     </template>
     <g v-else class="ag-mark-glyph" :data-outline="frame.phase === 'invert' || undefined"><path :d="AG_MARK_A" /><path :d="AG_MARK_G" /></g>
+    <ChristmasHats v-if="christmas" :transform="sliced ? `translate(${offsets[0]} 0)` : undefined" />
   </svg>
 </template>
 
@@ -38,6 +39,8 @@
 import { computed } from 'vue'
 import { AG_MARK_A, AG_MARK_G, AG_MARK_HEIGHT, AG_MARK_SEATS, AG_MARK_WIDTH } from './agMark'
 import { glitchSign, useGlitchClock } from './glitchClock'
+import ChristmasHats from '@/components/seasonal/ChristmasHats.vue'
+import { christmas } from '@/components/seasonal/christmas'
 
 /** `size` is the mark's width; its height follows the mark's own proportions. */
 const props = withDefaults(defineProps<{ size?: number | string; label?: string; decorative?: boolean }>(), { size: 40, label: 'AG' })
