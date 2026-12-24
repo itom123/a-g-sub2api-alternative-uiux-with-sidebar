@@ -16,6 +16,12 @@ const STILL = '*, *::before, *::after { transition: none !important; animation: 
 const CONTROLS = 'a[href], button, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="switch"], [role="radio"], [role="checkbox"], summary, .sidebar-link, .select-trigger, [tabindex]:not([tabindex="-1"])'
 const OVERLAYS = '.ag-help-tooltip, .ag-chart-tooltip, [role="tooltip"], .select-dropdown-portal, [role="menu"]'
 
+async function openStill(page: Page, theme: 'light' | 'dark', route: string, role: 'user' | 'admin') {
+  await prepare(page, theme, true, role)
+  await page.goto(route, { waitUntil: 'networkidle' })
+  await page.addStyleTag({ content: STILL })
+}
+
 async function hoverEveryControl(page: Page): Promise<Array<GlyphIssue & { control: number }>> {
   const count = await page.evaluate((selector) => {
     const controls = [...document.querySelectorAll(selector)].filter((el) => {
@@ -66,15 +72,16 @@ async function openEveryDropdown(page: Page): Promise<GlyphIssue[]> {
 
 for (const theme of ['light', 'dark'] as const) {
   for (const [route, role] of ROUTES) {
-    test(`${theme} ${route}: hovered, selected and opened controls keep their glyphs`, async ({ page }, info) => {
+    // Two cases, so the hover sweep and the dropdown sweep each get the full case time on a slow runner.
+    test(`${theme} ${route}: hovered and selected controls keep their glyphs`, async ({ page }, info) => {
       test.skip(info.project.name !== 'desktop', 'hover is a pointer state; the phone project has none')
-      await prepare(page, theme, true, role)
-      await page.goto(route, { waitUntil: 'networkidle' })
-      await page.addStyleTag({ content: STILL })
-      const hovered = await hoverEveryControl(page)
-      const opened = await openEveryDropdown(page)
-      expect(hovered, 'Glyphs that vanish when their control is hovered').toEqual([])
-      expect(opened, 'Glyphs that vanish in an open or hovered dropdown').toEqual([])
+      await openStill(page, theme, route, role)
+      expect(await hoverEveryControl(page), 'Glyphs that vanish when their control is hovered').toEqual([])
+    })
+    test(`${theme} ${route}: opened dropdowns keep their glyphs`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'desktop', 'hover is a pointer state; the phone project has none')
+      await openStill(page, theme, route, role)
+      expect(await openEveryDropdown(page), 'Glyphs that vanish in an open or hovered dropdown').toEqual([])
     })
   }
 }

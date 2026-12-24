@@ -32,7 +32,8 @@ test('ClawHub only loads its workspace after approval and allows another applica
   approved=true;pending=false
   await page.getByRole('button',{name:'Refresh',exact:true}).click()
   await expect(page.getByRole('button',{name:'New workspace',exact:true})).toBeVisible()
-  expect(businessCalls).toBeGreaterThan(0)
+  // The button renders before the workspace sends its first request.
+  await expect.poll(()=>businessCalls).toBeGreaterThan(0)
   approved=false // Revocation: hide the workspace and offer a new application.
   await page.reload()
   await expect(page.getByRole('heading',{name:/Request access.*ClawHub/})).toBeVisible()
