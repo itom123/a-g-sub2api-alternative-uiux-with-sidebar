@@ -60,8 +60,9 @@ for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
       })))
       for (const choice of choices) {
         expect(choice.scroll - choice.width).toBeLessThanOrEqual(1)
-        expect(choice.descriptionSize).toBeGreaterThanOrEqual(15)
-        expect(choice.nameSize).toBeGreaterThanOrEqual(15)
+        // Read at 16px on a phone and at 14px from a tablet on (--ag-type-reading, 24 December 2026).
+        expect(choice.descriptionSize).toBeGreaterThanOrEqual(width < 768 ? 16 : 14)
+        expect(choice.nameSize).toBeGreaterThanOrEqual(width < 768 ? 16 : 14)
       }
       await page.screenshot({ path: info.outputPath('group-picker.png'), fullPage: true, scale: 'css' })
       // Rotation/short visual space must re-place the same open panel, not leave

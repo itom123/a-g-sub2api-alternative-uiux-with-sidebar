@@ -23,15 +23,19 @@ const { t } = useI18n()
 </script>
 
 <style scoped>
-.ag-selection-rooms { flex: none; border-top: 1px solid var(--ag-rule); }
-.ag-selection-rooms > p { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 4px 8px; font-size: var(--ag-type-caption); font-weight: 700; line-height: 16px; text-align: center; }
-/* Up to six rooms share the frame, so their words are captions, on two lines when a word is long. */
-:root body .ag-selection-rooms :slotted(.btn):not(#ag):not(#ag), :root body .ag-selection-rooms > .btn:not(#ag):not(#ag) { padding: 4px 8px !important; font-size: var(--ag-type-caption) !important; line-height: 16px; white-space: normal; }
+/* A band of the list's frame (ag-composition.css gives it 8px around and 32px acts, 40 under a finger). */
+.ag-selection-rooms { flex: none; border-top: 1px solid var(--ag-wall) !important; }
+.ag-selection-rooms > p { display: flex; align-items: center; justify-content: center; margin: 0; font-weight: 600; text-align: center; }
+:root body .ag-selection-rooms > p:not(#ag):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* Up to six rooms share the frame, so their words are captions, on two lines when a word is long; a room is as high as the
+   longest word beside it. */
+:root body .ag-selection-rooms :slotted(.btn):not(#ag):not(#ag), :root body .ag-selection-rooms > .btn:not(#ag):not(#ag) { height: auto !important; padding: var(--ag-space-02) var(--ag-space-03) !important; font-size: var(--ag-type-caption) !important; line-height: var(--ag-lead-caption); white-space: normal; }
 :root body .ag-selection-rooms :slotted(.btn:disabled):not(#ag):not(#ag) { outline: 0; }
-/* A room is as high as the longest word beside it. */
-:root body .ag-selection-rooms :slotted(.btn):not(#ag):not(#ag), :root body .ag-selection-rooms > .btn:not(#ag):not(#ag) { height: auto !important; }
-/* Beside cards the frame is too narrow for six rooms in a line: how many and letting go share the first, the acts the second. */
-.mobile-mode .ag-selection-rooms { position: sticky; bottom: 0; z-index: 10; }
+/* Beside cards the frame is too narrow for six rooms in a line: how many and letting go share the first, the acts the second.
+   It stays at the foot of the window on its own paper with its soft line over it, so the cards pass under it, not through its
+   gaps; no frame stands round it there, so its rooms end on the edges of the cards. */
+.mobile-mode .ag-selection-rooms { position: sticky; bottom: 0; z-index: 10; background: var(--ag-paper) !important; }
+:root body .mobile-mode .ag-selection-rooms:not(#ag):not(#ag):not(#ag) { padding-inline: 0; }
 :root body .mobile-mode .ag-selection-rooms:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(12, minmax(0, 1fr)); }
 .mobile-mode .ag-selection-rooms > p { order: -2; }
 .mobile-mode .ag-selection-rooms > .btn:last-child { order: -1; }
@@ -40,8 +44,13 @@ const { t } = useI18n()
 :root body .mobile-mode .ag-selection-rooms:has(> :nth-child(3):last-child) > :slotted(.btn):not(#ag) { grid-column: 1 / -1 !important; }
 :root body .mobile-mode .ag-selection-rooms:has(> :nth-child(4):last-child) > :slotted(.btn):not(#ag) { grid-column: span 6 !important; }
 :root body .mobile-mode .ag-selection-rooms:has(> :nth-child(5):last-child) > :slotted(.btn):not(#ag) { grid-column: span 4 !important; }
-/* On a phone the acts stand in pairs. */
+/* Five acts are three and two, six are twice three, so that no corner stays empty. */
+:root body .mobile-mode .ag-selection-rooms:has(> :nth-child(7):last-child) > :slotted(.btn):not(#ag):not(#ag) { grid-column: span 4 !important; }
+:root body .mobile-mode .ag-selection-rooms:has(> :nth-child(7):last-child) > :slotted(.btn:nth-child(n + 5)):not(#ag):not(#ag) { grid-column: span 6 !important; }
+:root body .mobile-mode .ag-selection-rooms:has(> :nth-child(8):last-child) > :slotted(.btn):not(#ag):not(#ag) { grid-column: span 4 !important; }
+/* On a phone the acts stand in pairs; one left over takes the whole line. */
 @media (max-width: 639px) {
-  :root body .mobile-mode .ag-selection-rooms:not(:has(> :nth-child(3):last-child)) > :slotted(.btn):not(#ag):not(#ag) { grid-column: span 6 !important; }
+  :root body .mobile-mode .ag-selection-rooms:not(:has(> :nth-child(3):last-child)) > :slotted(.btn):not(#ag):not(#ag):not(#ag) { grid-column: span 6 !important; }
+  :root body .mobile-mode .ag-selection-rooms > :slotted(.btn:nth-child(even):nth-last-child(2)):not(#ag):not(#ag):not(#ag) { grid-column: 1 / -1 !important; }
 }
 </style>

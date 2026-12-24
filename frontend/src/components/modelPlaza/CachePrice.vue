@@ -54,23 +54,23 @@ const kept = computed(() => ([
 /* The writes hang from the read price like any other hint, pressed open, so no row changes its height. The soft underline
    says that something hangs there, as it does under a model's name. */
 :root body .pricing-cache-details:not(#ag) { position: relative; display: inline-block; }
-:root body .pricing-cache-details > summary:not(#ag):not(#ag) { position: relative; display: inline-block; min-height: 0; padding: 0; cursor: pointer; font-size: inherit; font-weight: inherit; line-height: 20px; list-style: none; }
+:root body .pricing-cache-details > summary:not(#ag):not(#ag) { position: relative; display: inline-block; min-height: 0; padding: 0; cursor: pointer; font-size: inherit; font-weight: inherit; line-height: var(--ag-lead-body); list-style: none; }
 :root body .pricing-cache-details > summary:not(#ag):not(#ag)::before { content: none; }
-:root body .pricing-cache-details > summary::after { content: ''; position: absolute; inset: -10px -16px; }
+:root body .pricing-cache-details > summary::after { content: ''; position: absolute; inset: calc(-1 * var(--ag-space-04)) calc(-1 * var(--ag-space-05)); }
 :root body .pricing-cache-details > summary :is(.cache-writes-only, :deep(.price-figure:not([data-missing]))):not(#ag) { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); text-underline-offset: 4px; }
 :root body .pricing-cache-details:is([open], :hover) > summary :is(.cache-writes-only, :deep(.price-figure:not([data-missing]))):not(#ag) { text-decoration-color: currentColor; }
-:root body .price-writes:not(#ag) { position: absolute; z-index: 20; top: calc(100% + 8px); right: -16px; display: grid; grid-template-columns: repeat(var(--price-writes), auto); gap: 0 16px; box-sizing: border-box; width: max-content; max-width: calc(100vw - 64px); padding: 12px 16px; background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+:root body .price-writes:not(#ag) { position: absolute; z-index: 20; top: calc(100% + var(--ag-space-03)); right: calc(-1 * var(--ag-space-05)); display: grid; grid-template-columns: repeat(var(--price-writes), auto); gap: 0 var(--ag-space-05); box-sizing: border-box; width: max-content; max-width: calc(100vw - var(--ag-size-xl)); padding: var(--ag-space-04) var(--ag-space-05); border: var(--ag-line) solid var(--ag-paper) !important; outline: var(--ag-line) solid var(--ag-ink); background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-body); text-align: center; font-variant-numeric: tabular-nums; }
 .price-writes > [role='row'] { display: contents; }
 .price-writes [role='columnheader'], .price-writes .price-writes-tier { font-weight: 400; white-space: nowrap; }
 .price-writes .price-writes-tier { text-align: left; }
 /* In the middle of the page the panel hangs on its price's own axis. */
 :root body .pricing-with-reference .price-writes:not(#ag) { right: 50%; transform: translateX(50%); }
-:root body .pricing-with-reference td:last-child .price-writes:not(#ag) { right: -16px; transform: none; }
+:root body .pricing-with-reference td:last-child .price-writes:not(#ag) { right: calc(-1 * var(--ag-space-05)); transform: none; }
 @container price-list (max-width: 55.99rem) {
-  :root body .price-writes:not(#ag), :root body .pricing-with-reference .price-writes:not(#ag) { right: -16px; transform: none; }
+  :root body .price-writes:not(#ag), :root body .pricing-with-reference .price-writes:not(#ag) { right: calc(-1 * var(--ag-space-05)); transform: none; }
   /* The input column has the tier's name over each price; the line is left empty here, so the prices stay level. */
   .cache-tier::before { content: '\00a0'; display: block; }
-  .cache-tier + .cache-tier { margin-top: 4px; }
+  .cache-tier + .cache-tier { margin-top: var(--ag-space-02); }
   :root body .cache-price :deep(.price-figure:not([data-missing])):not(#ag) { padding-inline: 0; }
 }
 </style>

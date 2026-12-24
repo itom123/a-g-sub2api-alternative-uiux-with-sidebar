@@ -7,8 +7,8 @@
     :show-close-button="!submitting"
     @close="close"
   >
-    <!-- A ledger: the field in the left half, its new value in the right. An empty right half is a field that keeps what
-         it has, so ticking one never moves the others. -->
+    <!-- A ledger: the field in the left half, its new value in the right. A field that is not ticked keeps what it has, and
+         ticking one never moves another out of its column. -->
     <form id="bulk-edit-keys-form" @submit.prevent="submit">
       <div class="ag-sections">
         <fieldset :disabled="submitting" class="bulk-ledger">
@@ -17,7 +17,7 @@
               <input v-model="enabled[field.key]" type="checkbox" class="checkbox" :data-test="`enable-${field.test}`" />
               {{ t(field.label) }}
             </label>
-            <div class="ag-tool-room bulk-value" :data-money="field.kind === 'limit' || undefined">
+            <div class="bulk-value" :data-money="field.kind === 'limit' || undefined">
               <template v-if="enabled[field.key]">
                 <Select
                   v-if="field.key === 'group_id'"
@@ -26,6 +26,7 @@
                   :placeholder="t('keys.selectGroup')"
                   :disabled="submitting"
                   :aria-label="t(field.label)"
+                  :aria-describedby="needs[field.key] && `bulk-${field.key}-line`"
                   searchable
                   data-test="group-input"
                 />
@@ -37,21 +38,21 @@
                   :aria-label="t(field.label)"
                   data-test="status-input"
                 />
-                <template v-else-if="field.kind === 'limit'">
-                  <CurrencyInput
-                    v-model="limits[field.key]"
-                    type="number"
-                    min="0"
-                    step="any"
-                    required
-                    class="input"
-                    :placeholder="t('keys.bulkEdit.limitPlaceholder')"
-                    :aria-label="t(field.label)"
-                    :data-test="`${field.key}-input`"
-                  />
-                  <p class="input-hint">{{ t('keys.bulkEdit.limitHint') }}</p>
-                </template>
-                <div v-else-if="field.key === 'expires_at'" class="ag-sections">
+                <CurrencyInput
+                  v-else-if="field.kind === 'limit'"
+                  v-model="limits[field.key]"
+                  type="number"
+                  min="0"
+                  step="any"
+                  required
+                  class="input"
+                  :placeholder="t('keys.bulkEdit.limitPlaceholder')"
+                  :aria-label="t(field.label)"
+                  :aria-invalid="needs[field.key]?.wrong || undefined"
+                  :aria-describedby="`bulk-${field.key}-line`"
+                  :data-test="`${field.key}-input`"
+                />
+                <div v-else-if="field.key === 'expires_at'" class="bulk-expiry">
                   <label class="bulk-never">
                     <input v-model="neverExpires" type="checkbox" class="checkbox" data-test="never-expires" />
                     {{ t('keys.noExpiration') }}
@@ -63,6 +64,7 @@
                     required
                     class="input"
                     :aria-label="t('keys.expirationDate')"
+                    :aria-describedby="needs[field.key] && `bulk-${field.key}-line`"
                     data-test="expiration-input"
                   />
                 </div>
@@ -76,12 +78,14 @@
                   />
                   <p class="input-hint" data-keep>{{ t('keys.bulkEdit.ipHint') }}</p>
                 </div>
+                <!-- One line under a field: what its value means, or in its place what is wrong with it. An empty group says so itself. -->
+                <p v-if="field.kind === 'limit' && !needs[field.key]?.wrong" :id="`bulk-${field.key}-line`" class="input-hint" data-keep>{{ t('keys.bulkEdit.limitHint') }}</p>
+                <p v-else-if="needs[field.key]" :id="`bulk-${field.key}-line`" role="alert" :class="needs[field.key]?.wrong ? 'input-error-text' : field.key === 'group_id' ? 'sr-only' : 'input-hint'">{{ needs[field.key]?.text }}</p>
               </template>
             </div>
           </div>
         </fieldset>
 
-        <p v-if="validationError" role="alert" class="bulk-alert">{{ validationError }}</p>
         <div v-if="individualReview.length" role="alert" class="bulk-alert">
           <p>{{ t('keys.bulkEdit.individualReview') }}</p>
           <ul>
@@ -196,25 +200,27 @@ const statusOptions = computed(() => [
   { value: 'inactive', label: t('keys.disable') }
 ])
 
-const validationError = computed(() => {
+/** What a ticked field still needs before anything can be sent; `wrong` once it holds a value that cannot be used. */
+const needs = computed(() => {
+  const needed: Partial<Record<EditableField, { text: string; wrong: boolean }>> = {}
   if (enabled.group_id && !props.groups.some((group) => group.id === groupId.value)) {
-    return t('keys.groupRequired')
+    needed.group_id = { text: t('keys.groupRequired'), wrong: groupId.value !== null }
   }
   for (const { key } of limitFields) {
     if (!enabled[key]) continue
     const value = String(limits[key]).trim()
     if (!value || !Number.isFinite(Number(value)) || Number(value) < 0) {
-      return t('keys.bulkEdit.invalidLimit')
+      needed[key] = { text: t('keys.bulkEdit.invalidLimit'), wrong: value !== '' }
     }
   }
   if (enabled.expires_at && !neverExpires.value && !Number.isFinite(Date.parse(expirationDate.value))) {
-    return t('keys.bulkEdit.invalidExpiration')
+    needed.expires_at = { text: t('keys.bulkEdit.invalidExpiration'), wrong: false }
   }
-  return ''
+  return needed
 })
 const canSubmit = computed(() =>
   pendingKeys.value.length > 0 && Object.values(enabled).some(Boolean)
-  && !validationError.value && !submitting.value
+  && !Object.keys(needs.value).length && !submitting.value
 )
 
 watch(() => props.show, (show) => {
@@ -289,20 +295,33 @@ const submit = async () => {
 </script>
 
 <style scoped>
-.bulk-ledger { display: grid; gap: 1px; min-width: 0; margin: 0; padding: 0; background: var(--ag-rule); }
-.bulk-name { display: flex; align-items: center; gap: 12px; min-height: var(--ag-band); padding: 0 calc(var(--ag-u) * 1.5); cursor: pointer; }
+/* A ledger of rows: the field's name at the left wall; ticked, its new value on the right half. A field that keeps what it has
+   is its name alone, open space beside it and no empty room. */
+.bulk-ledger { display: grid; gap: 1px; min-width: 0; margin: 0; padding: 0; background: var(--ag-wall); }
+:root body .bulk-ledger > .ag-rooms:not(#ag) { gap: 0 var(--ag-gap-column); background: var(--ag-paper) !important; }
+.bulk-name { display: flex; align-items: center; align-self: start; gap: var(--ag-gap-icon); min-height: var(--ag-band); padding-inline-start: var(--ag-pad-room); cursor: pointer; }
 .bulk-name:has(:checked) { font-weight: 600; }
-:root body .bulk-value:not(#ag) { background: var(--ag-paper); }
-/* An amount carries its currency at the wall of its room, like the key's own dialog. */
-.bulk-value[data-money]:has(> .input)::before { content: '¥'; position: absolute; z-index: 1; top: 0; left: var(--ag-u); line-height: var(--ag-band); pointer-events: none; }
-.bulk-value > .ag-sections { grid-auto-rows: minmax(var(--ag-band), auto); }
-.bulk-never { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: var(--ag-band); background: var(--ag-paper); cursor: pointer; }
+.bulk-value { position: relative; display: grid; align-content: center; gap: var(--ag-gap-help); min-width: 0; padding: var(--ag-space-02) var(--ag-pad-room) var(--ag-space-02) 0; }
+.bulk-value > :is(.ag-select, .input, textarea) { width: 100%; }
+.bulk-value:has(> :is(.bulk-list, .input-hint, .input-error-text)) { padding-bottom: var(--ag-space-04); }
+:root body .bulk-value > :is(.input-hint, .input-error-text):not(#ag) { margin: 0; }
+/* An amount carries its currency inside its field, like the key's own dialog. */
+.bulk-value[data-money]:has(> .input)::before { content: '¥'; position: absolute; z-index: 1; top: var(--ag-space-02); left: calc(var(--ag-space-05) + var(--ag-line)); line-height: var(--ag-control); pointer-events: none; }
+:root body .bulk-value[data-money] > .input:not(#ag) { padding-inline-start: var(--ag-space-07); }
+.bulk-expiry { display: grid; gap: var(--ag-gap-set); }
+.bulk-never { display: flex; align-items: center; gap: var(--ag-gap-icon); min-height: var(--ag-control); cursor: pointer; }
 /* A list of addresses is typed from its left wall, on three lines. */
-.bulk-list { position: relative; }
-:root body .bulk-list > textarea.input:not(#ag):not(#ag) { display: block; height: 96px !important; padding: 12px var(--ag-u); line-height: 24px; text-align: left; resize: vertical; }
-:root body .bulk-list > .input-hint:not(#ag) { margin: 0; padding: 0 var(--ag-u) 12px; }
-.bulk-alert { display: grid; gap: 8px; margin: 0; padding: 12px calc(var(--ag-u) * 1.5); background: var(--ag-paper); text-align: center; }
+.bulk-list { position: relative; display: grid; gap: var(--ag-gap-help); }
+:root body .bulk-list > textarea.input:not(#ag):not(#ag) { display: block; height: var(--ag-space-12) !important; padding: var(--ag-space-04) var(--ag-space-05); line-height: var(--ag-lead-body); text-align: left; resize: vertical; }
+:root body .bulk-list > .input-hint:not(#ag) { margin: 0; }
+.bulk-alert { display: grid; gap: var(--ag-space-03); margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); background: var(--ag-paper); text-align: center; }
 :root body .bulk-alert:not(#ag) { color: var(--ag-crit-ink) !important; }
-@media (max-width: 639px) { :root body .bulk-value :deep(.select-value):not(#ag) { font-size: var(--ag-type-caption); } }
-.bulk-alert > ul { max-height: 160px; margin: 0; padding: 0; overflow-y: auto; list-style: none; overflow-wrap: anywhere; }
+.bulk-alert > ul { max-height: var(--ag-space-13); margin: 0; padding: 0; overflow-y: auto; list-style: none; overflow-wrap: anywhere; }
+/* On a phone a new value stands under its field's name. */
+@media (max-width: 639px) {
+  :root body .bulk-ledger > .ag-rooms:not(#ag) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .bulk-value:empty { display: none; }
+  .bulk-value { padding: 0 var(--ag-pad-room) var(--ag-space-05); }
+  .bulk-value[data-money]:has(> .input)::before { top: 0; left: calc(var(--ag-pad-room) + var(--ag-space-05) + var(--ag-line)); }
+}
 </style>

@@ -47,6 +47,8 @@
           :cards="compactCards"
           :data="visibleBatchJobs"
           :loading="loadingKeys || loadingJobs"
+          :error="loadFailed && !visibleBatchJobs.length ? batchImageText('loadJobsFailed') : undefined"
+          @retry="refreshPage"
           :expandable-actions="false"
           row-key="id"
           selectable
@@ -126,7 +128,7 @@
             <Icon v-if="bulkDownloading" name="refresh" size="sm" class="animate-spin" />
             {{ t('batchImage.actions.downloadSelected') }}
           </button>
-          <button type="button" class="btn btn-danger" :disabled="bulkDeleting" @click="deleteSelectedJobs">
+          <button type="button" class="btn btn-danger" :disabled="bulkDeleting || !selectedRows.some(canDeleteRecord)" @click="deleteSelectedJobs">
             <Icon v-if="bulkDeleting" name="refresh" size="sm" class="animate-spin" />
             {{ t('batchImage.actions.deleteRecords') }}
           </button>
@@ -482,6 +484,7 @@ import {
   type BatchImageReferenceImage,
   type BatchImageStatus,
   type BatchImageSubmitItem,
+  type BatchImageSubmitRequest,
 } from '@/api/batchImage'
 import type { ApiKey } from '@/types'
 import type { Column } from '@/components/common/types'
@@ -539,8 +542,8 @@ const columns = computed<Column[]>(() => [
   { key: 'model', label: stacked.value ? t('batchImage.columns.model') : `${t('batchImage.columns.model')} · ${t('batchImage.columns.apiKey')}`, mobileRole: 'lead' },
   ...(stacked.value ? [{ key: 'api_key_name', label: t('batchImage.columns.apiKey'), mobileRole: 'pair' } satisfies Column] : []),
   { key: 'status', label: t('common.status'), mobileRole: 'corner' },
-  { key: 'counts', label: t('batchImage.columns.result'), mobileRole: 'pair' },
-  { key: 'cost', label: t('batchImage.columns.cost'), mobileRole: 'pair' },
+  { key: 'counts', label: t('batchImage.columns.result'), mobileRole: 'pair', numeric: true },
+  { key: 'cost', label: t('batchImage.columns.cost'), mobileRole: 'pair', numeric: true },
   { key: 'downloaded', label: t('batchImage.columns.downloadStatus'), mobileRole: 'pair' },
   { key: 'actions', label: t('common.actions') },
 ])
@@ -587,8 +590,9 @@ const pagination = reactive({
 const apiKeys = ref<ApiKey[]>([])
 const loadingKeys = ref(false)
 const loadingJobs = ref(false)
-/** A list that could not be read is not an empty list, and must not say so. */
+/** A list that could not be read is not an empty list, and must not say so; nor may one whose keys could not be read. */
 const loadFailed = ref(false)
+let keysFailed = false
 const submitting = ref(false)
 const refreshing = ref(false)
 const cancelling = ref(false)
@@ -743,11 +747,13 @@ const hasDetailActions = computed(() => {
 /** Most jobs have nothing to explain; then the items have no column for it. */
 const hasReasons = computed(() => items.value.some(item => itemReason(item)))
 
+/** The state among the readings says in ink what its badge says in the list. */
+const stateInk: Partial<Record<ReturnType<typeof statusBadgeClass>, string>> = { 'badge-danger': 'batch-crit', 'badge-warning': 'batch-warn' }
 const detailReadings = computed(() => {
   const job = currentDisplayJob.value
   if (!job) return []
   return [
-    { label: t('common.status'), value: statusLabel(job) },
+    { label: t('common.status'), value: statusLabel(job), valueClass: stateInk[statusBadgeClass(job)] },
     {
       label: t(hasChildJobs(job.id) ? 'batchImage.detail.aggregatedResult' : 'batchImage.detail.result'),
       value: t('batchImage.list.succeeded', { n: job.success_count }),
@@ -959,6 +965,7 @@ async function loadApiKeys() {
   try {
     const response = await keysAPI.list(1, 100, { status: 'active', sort_by: 'created_at', sort_order: 'desc' }, { signal })
     if (signal.aborted) return false
+    keysFailed = false
     apiKeys.value = response.items || []
     if (!selectedApiKey.value && geminiApiKeys.value.length > 0) {
       form.apiKeyId = geminiApiKeys.value[0].id
@@ -972,6 +979,7 @@ async function loadApiKeys() {
     }
   } catch (error: any) {
     if (signal.aborted) return false
+    keysFailed = true
     appStore.showError(batchImageErrorMessage(error, batchImageText('loadKeysFailed')))
   } finally {
     if (keyRequest === controller) {
@@ -1200,6 +1208,7 @@ async function loadBatchJobs() {
   closeMoreMenu()
   if (!keys.length) {
     loadingJobs.value = false
+    loadFailed.value = keysFailed
     batchJobs.value = []
     pagination.has_more = false
     return
@@ -1359,8 +1368,8 @@ async function submitJob() {
   if (!key) return
 	  submitting.value = true
 	  try {
-	    const job = await submitBatchImageJob(
-	      key.key,
+	    const job = await submitOnce(
+	      key,
 	      {
 	        model: form.model,
         task_name: form.taskName.trim() || defaultTaskName(),
@@ -1369,6 +1378,7 @@ async function submitJob() {
         items: parsedItems.value,
 	      },
 	      `sub2api-ui-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+	      [form.model, form.taskName.trim(), form.responseMimeType, parsedItems.value],
 	    )
 	    if (disposed) return
 	    closeDetail()
@@ -1464,10 +1474,17 @@ function canDownload(job: Pick<BatchImageJob, 'status' | 'success_count'>) {
   return job.status === 'completed' && job.success_count > 0
 }
 
-/** Takes a job as the service reports it: the images its retries have made up for are taken off here, and only here. */
+/** Takes a job as the service reports it: the images its retries have made up for are taken off here, and only here.
+    A job and its retries are one family. While a retry is under way it still asks for these images, and what one retry could
+    not make another may have made since: asking again, from any of them, would have an image made, and charged, twice. */
 function canRetry(job: Pick<BatchImageJob, 'status' | 'fail_count'>) {
   const display = 'id' in job ? displayJob(job as BatchImageJob) : job
-  return TERMINAL_STATUSES.has(display.status) && display.fail_count > 0
+  if (!TERMINAL_STATUSES.has(display.status) || display.fail_count <= 0) return false
+  if (!('id' in job)) return true
+  const root = rootBatchIdForRetry(job as BatchImageJob)
+  if (childrenByParent.value.get(root)?.some(child => !TERMINAL_STATUSES.has(child.status))) return false
+  const main = batchJobs.value.find(row => row.id === root)
+  return !main || displayJob(main).fail_count > 0
 }
 
 function isDownloadingJob(batchId: string) {
@@ -1512,6 +1529,7 @@ async function cancelSelected() {
     message: batchImageText('cancelConfirm'),
     subject: jobName(currentJob.value),
     confirmText: t('batchImage.actions.cancelJob'),
+    cancelText: t('batchImage.actions.keepJob'),
     danger: true
   })) return
   if (currentJob.value?.id !== jobId || !canCancel(currentJob.value)) return
@@ -1550,19 +1568,19 @@ async function retryFailedJob(job: BatchImageJobRow | BatchImageJob) {
   if (!key) return
   retryingBatchId.value = job.id
   try {
-    const sourceItems = await ensureItemsForRetry(key.key, job.id)
+    const sourceItems = await ensureItemsForRetry(key.key, job)
     // Every image is charged: ask only for the job's own failures that no retry has made up for.
-    const recovered = recoveredCustomIds(sourceItems, job.id)
+    const made = new Set(sourceItems.filter(isSuccessfulImageItem).map(item => retrySourceCustomID(item.custom_id)))
     const failedItems = sourceItems
-      .filter(item => item.status === 'failed' && item.batch_id === job.id && !recovered.has(item.custom_id))
+      .filter(item => item.status === 'failed' && item.batch_id === job.id && !made.has(retrySourceCustomID(item.custom_id)))
       .map(item => ({ custom_id: retryCustomID(item.custom_id), prompt: String(item.prompt_preview || '').trim() }))
       .filter(item => item.prompt)
     if (failedItems.length === 0) {
       appStore.showError(batchImageText('retryMissingPrompts'))
       return
     }
-    const retryJob = await submitBatchImageJob(
-      key.key,
+    const retryJob = await submitOnce(
+      key,
       {
         model: job.model,
         task_name: `${job.task_name || defaultTaskName()} ${t('batchImage.messages.retryTaskNameSuffix')}`,
@@ -1573,6 +1591,7 @@ async function retryFailedJob(job: BatchImageJobRow | BatchImageJob) {
         items: failedItems,
       },
       `sub2api-ui-retry-${job.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      [job.id, failedItems.map(item => retrySourceCustomID(item.custom_id))],
     )
     if (disposed) return
     closeDetail()
@@ -1594,14 +1613,34 @@ async function retryFailedJob(job: BatchImageJobRow | BatchImageJob) {
   }
 }
 
-/** The items of a job together with those of its retries, as the detail dialog shows them. */
-async function ensureItemsForRetry(apiKey: string, batchId: string): Promise<BatchImageDetailItem[]> {
-  if (selectedBatchId.value === batchId && items.value.length > 0) {
+/** The items of a job's whole family, a main job's as the detail dialog shows them. */
+async function ensureItemsForRetry(apiKey: string, job: BatchImageJobRow | BatchImageJob): Promise<BatchImageDetailItem[]> {
+  const root = rootBatchIdForRetry(job)
+  if (job.id === root && selectedBatchId.value === root && items.value.length > 0) {
     return items.value
   }
-  const ids = [batchId, ...(childrenByParent.value.get(batchId) || []).map(child => child.id)]
-  const lists = await Promise.all(ids.map(id => listBatchImageItems(apiKey, id)))
+  const ids = [...new Set([root, ...(childrenByParent.value.get(root) || []).map(child => child.id), job.id])]
+  // The record of another member may have been deleted since: then it has nothing to say.
+  const gone = (id: string) => (error: any) => { if (id !== job.id && error?.status === 404) return { data: [] as BatchImageItem[] }; throw error }
+  const lists = await Promise.all(ids.map(id => listBatchImageItems(apiKey, id).catch(gone(id))))
   return lists.flatMap((list, index) => (list.data || []).map(item => ({ ...item, batch_id: ids[index], source_task_name: '' })))
+}
+
+/** A submission whose answer never came: the service may have taken it. Sent again unchanged it is the same request with the
+    same key, and the service returns the job it has made instead of making, and charging, a second one. */
+let unanswered: { wish: string; body: BatchImageSubmitRequest; key: string } | null = null
+async function submitOnce(apiKey: ApiKey, body: BatchImageSubmitRequest, key: string, wish: unknown) {
+  const of = JSON.stringify([apiKey.id, wish])
+  const request = unanswered?.wish === of ? unanswered : { wish: of, body, key }
+  try {
+    const job = await submitBatchImageJob(apiKey.key, request.body, request.key)
+    unanswered = null
+    return job
+  } catch (error: any) {
+    // The service's own refusal carries its code; a lost connection has no status, a gateway's error only the number.
+    unanswered = !error?.status || (error.status >= 500 && error.code === error.status) ? request : null
+    throw error
+  }
 }
 
 function retryCustomID(customID: string) {
@@ -2137,8 +2176,8 @@ function batchImageErrorReference(error: any) {
 }
 
 function batchImageAdminError(base: string, error: any) {
-  const reference = batchImageErrorReference(error)
-  return `${base}${reference ? ` ${reference}` : ''} ${batchImageText('adminReference')}`
+  const words = base.replace(/[。.]$/, '') + batchImageErrorReference(error)
+  return isZhLocale() ? `${words}。${batchImageText('adminReference')}` : `${words}. ${batchImageText('adminReference')}`
 }
 
 function batchImagePlainError(base: string) {
@@ -2242,7 +2281,7 @@ function batchImageErrorMessage(error: any, fallback: string) {
   }
   if (isZhLocale()) {
     const detail = message ? `${batchImageText('errorReference')}：${message}` : batchImageText('adminReference')
-    return `${fallback}。${detail} ${batchImageErrorReference(error)}`
+    return `${fallback}。${detail}${batchImageErrorReference(error)}`
   }
   return message || fallback
 }
@@ -2252,9 +2291,11 @@ function formatDate(timestamp: number) {
   return formatDateTimeToMinute(new Date(timestamp * 1000))
 }
 
-/** A job sent without a name is called by its time; then the time is not said a second time. */
-function isNamed(job: Pick<BatchImageJob, 'task_name' | 'created_at'>) {
-  return !!job.task_name && job.task_name !== defaultTaskName(job.created_at)
+/** A job sent without a name is called by its time; then the time is not said a second time. The browser wrote that name a moment
+    before the service noted its own time, so what tells it is its form: six numbers and nothing else. */
+function isNamed(job: Pick<BatchImageJob, 'task_name'>) {
+  const name = job.task_name || ''
+  return !!name && !(/^[\d\s/.,:年月日时分秒上下午오전후APMapm-]+$/.test(name) && name.match(/\d+/g)?.length === 6)
 }
 function jobName(job: Pick<BatchImageJob, 'task_name' | 'created_at'>) {
   return isNamed(job) ? job.task_name || '' : formatDate(job.created_at)
@@ -2317,92 +2358,112 @@ onBeforeUnmount(() => {
 <style scoped>
 /* The list: a job's name and its time, the model and its key, then what came of it. Every cell keeps to its lines. */
 .batch-line, .batch-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root body .batch-name:not(#ag) { min-height: 0; padding: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; text-align: left; }
+:root body .batch-name:not(#ag) { min-height: 0; padding: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-align: left; }
 .batch-name:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
-.batch-when { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.batch-when { display: flex; flex-wrap: wrap; gap: 0 var(--ag-space-04); }
 :root body .batch-children:not(#ag) { min-height: 0; padding: 0; font-size: inherit; line-height: inherit; text-decoration: underline; text-underline-offset: 4px; }
 .batch-counts, .batch-cost, .batch-downloaded { font-variant-numeric: tabular-nums; }
-.batch-page :deep(.table-wrapper [data-column='id']) { width: 24% !important; }
-.batch-page :deep(.table-wrapper [data-column='model']) { width: 20%; }
+/* Each column is as wide as what it has to say on one line: a whole model name, a state, a sum of nine digits, a day; the
+   job's name takes the rest. */
+:root body .batch-page :deep(.table-wrapper tr > [data-column='id']):not(#ag):not(#ag) { width: auto; }
+:root body .batch-page :deep(.table-wrapper tr > [data-column='model']):not(#ag):not(#ag) { width: 236px; }
+:root body .batch-page :deep(.table-wrapper tr > [data-column='status']):not(#ag):not(#ag) { width: 152px; }
+:root body .batch-page :deep(.table-wrapper tr > [data-column='counts']):not(#ag):not(#ag) { width: 88px; }
+:root body .batch-page :deep(.table-wrapper tr > :is([data-column='cost'], [data-column='downloaded'])):not(#ag):not(#ag) { width: 108px; }
+:root body .batch-page :deep(.table-wrapper td:is([data-column='model'], [data-column='status'], [data-column='counts'], [data-column='cost'], [data-column='downloaded'])):not(#ag):not(#ag) { padding-inline: var(--ag-space-02) !important; }
+/* A sum in hold stands as its word over the sum: a number is never broken. */
+.batch-cost { overflow-wrap: normal; word-break: keep-all; }
 /* A time stands as date over hour, as in every other list. */
 .batch-page :deep(td[data-column='downloaded'] .batch-downloaded) { display: inline-block; max-width: 11ch; }
 
 /* A job: its readings, then its items on the lines of any list. Names stand on one line and so do the readings, also beside the
    room that counts what failed. */
-:root body .batch-readings :deep(.reading-cell):not(#ag):not(#ag) { justify-content: flex-start; padding-top: 26px; }
+:root body .batch-readings :deep(.reading-cell):not(#ag):not(#ag) { justify-content: flex-start; padding-top: var(--ag-space-06); }
 .batch-items { container: batch-items / inline-size; background: var(--ag-paper); }
 .batch-items table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-:root body .batch-items th:not(#ag), :root body .batch-items td:not(#ag) { height: 64px; padding: 8px; border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
-:root body .batch-items th:not(#ag) { height: var(--ag-band); font-weight: 400; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-:root body .batch-items tr:not(#ag) { border: 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .batch-items thead tr:not(#ag) { border-bottom-color: var(--ag-rule) !important; }
+:root body .batch-items th:not(#ag), :root body .batch-items td:not(#ag) { height: var(--ag-row-list-tall); padding: var(--ag-space-03); border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
+/* The head of this table is the head of every list: 48px on the second paper, the column's name in 600. */
+:root body .batch-items th:not(#ag) { height: var(--ag-band); background: var(--ag-paper-2) !important; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+:root body .batch-items tr:not(#ag) { border: 0 !important; border-bottom: 1px solid var(--ag-wall) !important; }
 :root body .batch-items tbody tr:last-child:not(#ag) { border-bottom: 0 !important; }
-:root body .batch-items tr > :first-child:not(#ag) { width: 20%; padding-inline-start: calc(var(--ag-u) * 1.5); text-align: left; }
+:root body .batch-items tr > :first-child:not(#ag) { width: 20%; padding-inline-start: var(--ag-space-06); text-align: left; }
 :root body .batch-items tr > :nth-child(2):not(#ag) { width: 30%; }
 :root body .batch-items tr > :nth-child(3):not(#ag) { width: 12%; }
 :root body .batch-items tr > :nth-child(4):not(#ag) { width: 10%; }
-:root body .batch-items tr > :last-child:not(#ag) { padding-inline-end: calc(var(--ag-u) * 1.5); text-align: right; }
-:root body .batch-items td:first-child:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; }
+:root body .batch-items tr > :last-child:not(#ag) { padding-inline-end: var(--ag-space-06); text-align: right; }
+:root body .batch-items td:first-child:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+/* Beside a prompt of two lines a long number has two as well. */
+.batch-items td:first-child > .batch-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 :root body .batch-items td:nth-child(5):not(#ag) { text-wrap: balance; }
 :root body .batch-items td:last-child > .batch-preview:not(#ag):not(#ag) { display: flex; justify-content: flex-end; margin: 0 0 0 auto; }
 :root body .batch-items tr[data-recovered] > td:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 :root body .batch-prompt-trigger:not(#ag) { display: -webkit-box; max-width: 100%; min-height: 0; margin-inline: auto; padding: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: inherit; line-height: inherit; text-align: center; overflow-wrap: anywhere; }
 .batch-prompt-trigger:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
-.batch-prompt-trigger:focus-visible { outline: 2px solid var(--ag-ink); outline-offset: 2px; }
-.batch-preview { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-inline: auto; padding: 0; }
+.batch-prompt-trigger:focus-visible { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: var(--ag-focus); }
+.batch-preview { display: flex; align-items: center; justify-content: center; width: var(--ag-size-lg); height: var(--ag-size-lg); margin-inline: auto; padding: 0; }
 .batch-preview > img { width: 100%; height: 100%; object-fit: cover; }
-button.batch-preview:not(:disabled):is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -1px; }
+button.batch-preview:not(:disabled):hover { background: var(--ag-hover); }
+button.batch-preview:not(:disabled):focus-visible { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: -4px; }
 @container batch-items (max-width: 859px) {
   .batch-items table, .batch-items tbody { display: block; }
   .batch-items thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   :root body .batch-items thead th:not(#ag):not(#ag) { width: auto; overflow-wrap: normal; }
-  .batch-items tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'id status' 'prompt image' 'reason reason'; align-items: center; gap: 4px var(--ag-u); padding: var(--ag-u); }
+  .batch-items tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'id status' 'prompt image' 'reason reason'; align-items: center; gap: var(--ag-space-02) var(--ag-space-05); padding: var(--ag-space-05); }
   :root body .batch-items tr > td:not(#ag):not(#ag) { display: block; width: auto; height: auto; min-width: 0; padding: 0; text-align: left; }
   .batch-items td:nth-child(1) { grid-area: id; }
   .batch-items td:nth-child(2) { grid-area: prompt; }
-  .batch-items td:nth-child(3) { grid-area: status; }
+  .batch-items td:nth-child(3) { grid-area: status; justify-self: end; }
   .batch-items td:nth-child(4) { grid-area: image; }
   .batch-items td:nth-child(5) { grid-area: reason; }
-  :root body .batch-items .batch-prompt-trigger:not(#ag):not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: 24px; text-align: left; }
-  :root body .batch-items td[data-empty]:not(#ag):not(#ag) { visibility: hidden; height: 0; margin-top: -4px; overflow: hidden; }
+  :root body .batch-items .batch-prompt-trigger:not(#ag):not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: left; }
+  :root body .batch-items td[data-empty]:not(#ag):not(#ag) { visibility: hidden; height: 0; margin-top: calc(var(--ag-space-02) * -1); overflow: hidden; }
   :root body .batch-items .batch-preview:not(#ag):not(#ag) { display: flex; justify-content: flex-end; margin: 0 0 0 auto; }
 }
-.batch-figure { display: grid; justify-items: center; gap: var(--ag-u); margin: 0; }
+.batch-figure { display: grid; justify-items: center; gap: var(--ag-space-05); margin: 0; }
 .batch-figure > img { max-width: 100%; max-height: 70vh; object-fit: contain; }
-:root body .batch-figure > figcaption:not(#ag) { font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
+:root body .batch-figure > figcaption:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
 
 /* A new job */
-.batch-prompt-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-u) calc(var(--ag-u) * 1.5); }
-:root body .batch-warn:not(#ag) { color: var(--ag-warn-ink) !important; }
-.batch-add-reference:focus-within { outline: 2px solid var(--ag-ink); outline-offset: -5px; }
+.batch-prompt-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-gap-field) var(--ag-gap-column); }
+:root body .batch-warn:not(#ag), :root body .batch-readings :deep(.batch-warn):not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .batch-readings :deep(.batch-crit):not(#ag) { color: var(--ag-crit-ink) !important; }
+/* A file picker drawn as a button keeps the button's height. */
+:root body .batch-add-reference:not(#ag) { height: var(--ag-control); padding-block: 0; }
+.batch-add-reference:focus-within { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: -5px; }
 :root body .batch-add-reference[data-disabled]:not(#ag) { pointer-events: none; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
-/* What is attached and what is added are rows: the name at the left wall, the way out at the right. */
+/* What is attached and what is added are rows: the name at the left wall, the way out at the right. Its mark, not its square,
+   stands on the line of the fields. */
 .batch-refs { margin: 0; padding: 0; list-style: none; }
-.batch-refs > li { display: grid; grid-template-columns: minmax(0, 1fr) var(--ag-control); align-items: center; min-height: var(--ag-control); }
-.batch-refs > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+.batch-refs > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ag-space-04); min-height: var(--ag-control); }
+:root body .batch-refs > li + li:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
 .batch-refs span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root body .batch-refs button:not(#ag) { display: flex; align-items: center; justify-content: flex-end; width: 100%; height: var(--ag-control); }
+:root body :is(.batch-refs, .batch-prompts) button:not(#ag) { display: flex; align-items: center; justify-content: center; width: var(--ag-control); height: var(--ag-control); margin-inline-end: calc((var(--ag-icon-control) - var(--ag-control)) / 2); }
+:is(.batch-refs, .batch-prompts) button:hover { background: var(--ag-hover); }
+:root body :is(.batch-refs, .batch-prompts) button:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(var(--ag-focus) * -1); }
 .batch-prompts { margin: 0; padding: 0; list-style: none; }
-.batch-prompts > li { display: grid; grid-template-columns: minmax(0, 1fr) var(--ag-band); align-items: center; min-height: 64px; padding: 8px 12px 8px calc(var(--ag-u) * 1.5); }
-.batch-prompts > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-.batch-prompt-id { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: var(--ag-type-caption); line-height: 20px; overflow-wrap: anywhere; }
+.batch-prompts > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ag-space-04); min-height: var(--ag-row-list-tall); padding: var(--ag-space-03) var(--ag-pad-room); }
+:root body .batch-prompts > li + li:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
+.batch-prompt-id { display: flex; flex-wrap: wrap; gap: 0 var(--ag-space-04); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
 .batch-prompts p { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; white-space: pre-line; }
-:root body .batch-prompts button:not(#ag) { display: flex; align-items: center; justify-content: center; width: var(--ag-band); height: var(--ag-band); }
-.batch-terms { margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
+/* What a press costs is a sentence to be read, not a note. */
+.batch-terms { margin: 0; padding: var(--ag-space-05) var(--ag-pad-room); text-align: center; text-wrap: balance; }
 
 /* The guide */
 .batch-steps { margin: 0; padding: 0; list-style: none; }
-.batch-steps > li { justify-content: flex-start; gap: 8px; min-height: calc(var(--ag-u) * 8); text-wrap: balance; }
-:root body .batch-steps strong:not(#ag) { font-size: var(--ag-type-heading); line-height: 32px; font-variant-numeric: tabular-nums; }
+.batch-steps > li { justify-content: flex-start; gap: var(--ag-space-03); min-height: calc(var(--ag-space-05) * 8); text-wrap: balance; }
+:root body .batch-steps strong:not(#ag) { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; }
 .batch-steps span { max-width: 44ch; }
-.batch-failed { flex-direction: column; gap: var(--ag-u); }
-:root body .batch-guide:not(#ag) { display: block; width: 100%; padding: calc(var(--ag-u) * 1.5); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: 20px; resize: vertical; }
-:root body .batch-guide:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.batch-failed { flex-direction: column; gap: var(--ag-space-05); }
+:root body .batch-guide:not(#ag) { display: block; width: 100%; height: calc(var(--ag-pad-room) + 20 * var(--ag-lead-caption)); padding: var(--ag-pad-room); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); resize: vertical; }
+:root body .batch-guide:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: -4px; }
 
 .batch-prompt-popover { user-select: text; }
-.batch-prompt-text { margin: 0; padding: var(--ag-u); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); white-space: pre-wrap; overflow-wrap: anywhere; }
-:root body .batch-prompt-popover .ag-floor:not(#ag) { margin: 0; }
-@media (max-width: 767px) { .batch-prompt-fields { grid-template-columns: minmax(0, 1fr); } .batch-prompts > li { padding-inline: var(--ag-u) 4px; } }
+.batch-prompt-text { margin: 0; padding: var(--ag-space-05); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+:root body .batch-prompt-popover .ag-floor:not(#ag):not(#ag) { margin: 0; padding: 0 var(--ag-space-05) var(--ag-space-05); }
+@media (max-width: 767px) {
+  .batch-prompt-fields { grid-template-columns: minmax(0, 1fr); }
+  :root body .batch-figure > figcaption:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+}
 /* Chinese lines break after a mark, never inside a word. */
 :root:lang(zh) body .batch-steps > li:not(#ag), :root:lang(zh) body .batch-terms:not(#ag), :root:lang(zh) body .batch-figure > figcaption:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
 </style>

@@ -174,6 +174,13 @@ describe('admin BackupView', () => {
     expect(document.body.querySelector('a[href="https://example.test/part-2"]')).not.toBeNull()
   })
 
+  it('大小按量级换单位，超过 1024 MB 写作 GB', async () => {
+    listBackups.mockResolvedValue({ items: [512, 30.9 * 1024 ** 2, 5 * 1024 ** 3].map((size, index) => ({ ...baseRecord(`size-${index}`), size_bytes: size })) })
+    const wrapper = mountBackupView()
+    await flushPromises()
+    expect(wrapper.findAll('td[data-column="size_bytes"]').map((cell) => cell.text())).toEqual(['512 B', '30.9 MB', '5.0 GB'])
+  })
+
   it('旧单文件记录仍使用单个下载地址', async () => {
     listBackups.mockResolvedValue({ items: [baseRecord('legacy')] })
     getDownloadURL.mockResolvedValue({ url: 'https://example.test/legacy.sql.gz' })

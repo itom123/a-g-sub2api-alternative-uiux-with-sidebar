@@ -84,9 +84,10 @@ function methodLabel(method: PaymentMethodOption): string {
 </script>
 
 <style scoped>
-.pay-method { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; max-width: 100%; }
-.pay-method > img { flex: none; width: 24px; height: 24px; object-fit: contain; }
+.pay-method { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--ag-gap-icon); max-width: 100%; }
+.pay-method > img { flex: none; width: var(--ag-icon-control-lg); height: var(--ag-icon-control-lg); object-fit: contain; }
 :root body .pay-choice:disabled .pay-method > img:not(#ag) { filter: grayscale(1); opacity: .5; }
-:root body .pay-method-fee:not(#ag) { flex: 1 0 100%; font-size: var(--ag-type-caption); font-weight: 400; line-height: 16px; text-align: center; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-.pay-method-only { display: grid; place-items: center; min-height: calc(var(--ag-u) * 4); margin: 0; }
+:root body .pay-method-fee:not(#ag) { flex: 1 0 100%; font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); text-align: center; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .pay-method-only:not(#ag) { display: grid; place-items: center; min-height: var(--ag-band); margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .pay-method-only:has(.pay-method-fee):not(#ag) { min-height: var(--ag-row-list-tall); }
 </style>

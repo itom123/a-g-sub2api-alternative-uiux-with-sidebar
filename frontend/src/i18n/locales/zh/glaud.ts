@@ -9,7 +9,7 @@ export default {
   "stopped": "已停止",
   "lastCleanup": "最近一次清理",
   "pendingPurges": "等待清理的账号数",
-  "workerUsage": "已使用 {used} · 上传预留 {reserved} · 共 {count} 份录音",
+  "workerUsage": "已使用\u00a0{used} · 上传预留\u00a0{reserved} · 共\u00a0{count}\u00a0份录音",
   "sourceDays": "处理后原始文件保存时间",
   "resultDays": "处理后逐字稿保存时间",
   "days": "{count} 天",
@@ -40,9 +40,9 @@ export default {
   "refresh": "刷新",
   "retry": "重试",
   "unavailable": "Glaud 暂时不可用。",
-  "loadError": "无法加载 Glaud，请重试。",
+  "loadError": "无法加载 Glaud",
   "requestTitle": "申请使用",
-  "extensionAccess": "这是 AG 内部用户的扩展功能。提交申请后，需经管理员批准才能使用。申请被拒绝或权限被移除后，可以重新申请。",
+  "extensionAccess": "这是 AG 内部扩展功能，经管理员批准后使用。未获批准或权限被移除后，可以重新申请。",
   "extensionReason": "你希望如何使用这项功能？",
   "applyForTool": "申请使用 {tool}",
   "reason": "你想转写什么内容？",
@@ -67,7 +67,7 @@ export default {
   "recordings": "我的录音",
   "noRecordings": "上传的录音会显示在这里。",
   "storage": "已用 {used} / {limit} GiB · 已保存 {count} / {max} 份录音",
-  "retention": "处理完成后，原始文件保留 7 天，逐字稿保留 30 天。",
+  "retention": "处理完成后，原始文件保留 7\u00a0天，逐字稿保留 30\u00a0天。",
   "untitled": "未命名录音",
   "back": "返回录音列表",
   "transcript": "逐字稿",
@@ -157,5 +157,5 @@ export default {
   "noRecordingMatches": "没有符合条件的录音。",
   "storageLabel": "录音存储用量",
   "readerTitle": "让录音成为文字",
-  "selectRecording": "选择一份录音，阅读逐字稿、标注说话人或导出文本。"
+  "selectRecording": "选择一份录音阅读"
 }

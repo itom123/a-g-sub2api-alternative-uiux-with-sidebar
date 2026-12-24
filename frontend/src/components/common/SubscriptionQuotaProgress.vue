@@ -53,11 +53,11 @@ const valueText = computed(() => progress.value ? t('subscriptionProgress.usageA
 </script>
 
 <style scoped>
-.subscription-quota-progress { display: flex; align-items: center; gap: var(--ag-g-9, 8px); width: 100%; min-width: 0; font-size: var(--ag-type-caption, 12px); line-height: var(--ag-lead-caption, 20px); font-variant-numeric: tabular-nums; }
-.subscription-quota-progress__track { position: relative; flex: 1; min-width: 0; height: var(--ag-g-12, 12px); overflow: hidden; border: 1px solid var(--ag-rule, currentColor); background: var(--ag-paper, #fff); }
+.subscription-quota-progress { display: flex; align-items: center; gap: var(--ag-space-03); width: 100%; min-width: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); font-variant-numeric: tabular-nums; }
+.subscription-quota-progress__track { position: relative; flex: 1; min-width: 0; height: var(--ag-space-04); overflow: hidden; border: 1px solid var(--ag-rule, currentColor); background: var(--ag-paper, #fff); }
 .subscription-quota-progress__fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--ag-series-1, currentColor); }
 .subscription-quota-progress[data-tone='warn'] .subscription-quota-progress__fill { background: var(--ag-warn, currentColor); }
 .subscription-quota-progress[data-tone='crit'] .subscription-quota-progress__fill { background: var(--ag-crit, currentColor); }
 .subscription-quota-progress__label { flex: 0 0 auto; min-width: 6.5em; text-align: right; white-space: nowrap; }
-.subscription-quota-progress--compact .subscription-quota-progress__track { height: var(--ag-g-9, 8px); }
+.subscription-quota-progress--compact .subscription-quota-progress__track { height: var(--ag-space-03); }
 </style>

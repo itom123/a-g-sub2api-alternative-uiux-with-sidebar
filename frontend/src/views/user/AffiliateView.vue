@@ -2,14 +2,22 @@
   <AppLayout>
     <div class="ag-set">
       <PageLoading v-if="loading" />
-      <EmptyState v-else-if="!detail" :title="t('affiliate.loadFailed')" :action-text="t('subscriptionProgress.retry')" :action-icon="false" @action="loadAffiliateDetail()" />
+      <EmptyState v-else-if="!detail" role="alert" :title="t('affiliate.loadFailed')" retry @retry="loadAffiliateDetail()" />
       <template v-else>
-        <!-- What it pays, whom it brought, what is ready, what it paid; under them the one step: into the balance -->
-        <PaymentFacts :facts="figures" />
-        <div class="ag-floor">
-          <button class="btn btn-primary" :disabled="transferring || refreshing || detail.aff_quota <= 0" :title="detail.aff_quota <= 0 ? t('affiliate.transfer.empty') : undefined" @click="transferQuota">
-            {{ transferring ? t('affiliate.transfer.transferring') : t('affiliate.transfer.button') }}
-          </button>
+        <!-- The money is one picture: what is ready is the page's figure, with its one step, into the balance; under it
+             what the invitations pay, whom they brought and what they paid -->
+        <div class="affiliate-money">
+          <div class="ag-sections">
+            <div class="ag-star" data-testid="affiliate-ready">
+              <p class="account-caption">{{ t('affiliate.stats.availableQuota') }}</p>
+              <div class="account-hero-amount"><p class="account-hero-figure" :style="{ '--ag-digits': ready.length }">{{ ready }}</p></div>
+              <p v-if="detail.aff_frozen_quota > 0" class="account-caption">{{ t('affiliate.stats.frozenQuota') }} {{ groupReading(formatCurrency(detail.aff_frozen_quota)) }}</p>
+              <button class="btn btn-primary" data-span="quarter" :disabled="transferring || refreshing || detail.aff_quota <= 0" :title="detail.aff_quota <= 0 ? t('affiliate.transfer.empty') : undefined" @click="transferQuota">
+                {{ transferring ? t('affiliate.transfer.transferring') : t('affiliate.transfer.button') }}
+              </button>
+            </div>
+            <PaymentFacts :facts="figures" />
+          </div>
         </div>
 
         <!-- The code and the link are one thing written twice: twins -->
@@ -28,29 +36,33 @@
         </div>
 
         <ViewTabs v-model="view" id-base="affiliate" :tabs="tabs" :label="t('affiliate.title')" />
-        <div v-show="view === 'people'" id="affiliate-panel-people" role="tabpanel" aria-labelledby="affiliate-tab-people" data-testid="affiliate-invitee-list">
-          <DataTable :columns="columns" :data="detail.invitees" row-key="user_id" :show-mobile-field="key => key !== 'created_at'">
-            <template #cell-email="{ row, mobile }">
-              <div class="ag-cell-lines" :title="row.email || row.username">
-                <span class="max-w-full lg:truncate">{{ row.email || row.username || '—' }}</span>
-                <span v-if="mobile"><span class="sr-only">{{ t('affiliate.invitees.columns.joinedAt') }} </span>{{ formatDateTime(row.created_at) || '—' }}</span>
-              </div>
-            </template>
-            <template #cell-username="{ row }"><span class="block lg:truncate" :title="row.username">{{ (row.email && row.username) || '—' }}</span></template>
-            <template #cell-rebated_recharge_count="{ row }">
-              <div class="ag-cell-lines">
-                <span class="tabular-nums">{{ row.rebated_recharge_count ?? 0 }} / {{ detail.rebate_recharge_limit }}</span>
-                <span v-if="row.rebated_recharge_count >= detail.rebate_recharge_limit">{{ t('affiliate.invitees.limitReached') }}</span>
-              </div>
-            </template>
-            <template #cell-created_at="{ value }">{{ formatDateTime(value) || '—' }}</template>
-            <template #cell-total_rebate="{ value }"><strong>{{ groupReading(formatCurrency(value)) }}</strong></template>
-            <template #empty><EmptyState :title="t('affiliate.invitees.empty')" /></template>
-          </DataTable>
+        <!-- Everything a tab shows is one element, so it joins the tabs; on a phone each record is a frame of its own, so
+             the list draws none around them -->
+        <div :class="{ 'ag-frameless': cards && view === 'people' }">
+          <div v-show="view === 'people'" id="affiliate-panel-people" role="tabpanel" aria-labelledby="affiliate-tab-people" data-testid="affiliate-invitee-list">
+            <DataTable :columns="columns" :data="detail.invitees" row-key="user_id" :lines="rowLines" :show-mobile-field="key => key !== 'created_at'">
+              <template #cell-email="{ row, mobile }">
+                <div class="ag-cell-lines" :title="row.email || row.username">
+                  <span class="max-w-full lg:truncate">{{ row.email || row.username || '—' }}</span>
+                  <span v-if="mobile"><span class="sr-only">{{ t('affiliate.invitees.columns.joinedAt') }} </span>{{ formatDateTime(row.created_at) || '—' }}</span>
+                </div>
+              </template>
+              <template #cell-username="{ row }"><span class="block lg:truncate" :title="row.username">{{ (row.email && row.username) || '—' }}</span></template>
+              <template #cell-rebated_recharge_count="{ row }">
+                <div class="ag-cell-lines">
+                  <span class="tabular-nums">{{ row.rebated_recharge_count ?? 0 }} / {{ detail.rebate_recharge_limit }}</span>
+                  <span v-if="row.rebated_recharge_count >= detail.rebate_recharge_limit">{{ t('affiliate.invitees.limitReached') }}</span>
+                </div>
+              </template>
+              <template #cell-created_at="{ value }">{{ formatDateTime(value) || '—' }}</template>
+              <template #cell-total_rebate="{ value }"><strong>{{ groupReading(formatCurrency(value)) }}</strong></template>
+              <template #empty><EmptyState :title="t('affiliate.invitees.empty')" /></template>
+            </DataTable>
+          </div>
+          <ul v-show="view === 'rules'" id="affiliate-panel-rules" role="tabpanel" aria-labelledby="affiliate-tab-rules" class="affiliate-rules">
+            <li v-for="rule in rules" :key="rule">{{ rule }}</li>
+          </ul>
         </div>
-        <ul v-show="view === 'rules'" id="affiliate-panel-rules" role="tabpanel" aria-labelledby="affiliate-tab-rules" class="affiliate-rules">
-          <li v-for="rule in rules" :key="rule">{{ rule }}</li>
-        </ul>
       </template>
     </div>
     <ConfirmDialog
@@ -68,6 +80,7 @@
 import PageLoading from '@/components/common/PageLoading.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { computed, onMounted, ref } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
@@ -92,6 +105,8 @@ const authStore = useAuthStore()
 const { copyToClipboard } = useClipboard()
 
 const loading = ref(true)
+// DataTable draws cards below 1024px.
+const cards = useMediaQuery('(max-width: 1023px)')
 const transferring = ref(false)
 const refreshing = ref(false)
 const showRefreshConfirm = ref(false)
@@ -111,11 +126,12 @@ const formattedRebateRate = computed(() => {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toString()
 })
 
+/** What can go into the balance now: the page's figure. */
+const ready = computed(() => groupReading(formatCurrency(detail.value?.aff_quota ?? 0)))
 const figures = computed<PaymentFact[]>(() => detail.value ? [
   // How often the rate applies belongs to the rate: "10%" alone would promise it on every top-up.
   { key: 'rate', label: `${t('affiliate.stats.rebateRate')} · ${t('affiliate.stats.rebateRateHint', { count: detail.value.rebate_recharge_limit })}`, value: `${formattedRebateRate.value}%` },
   { key: 'invited', label: t('affiliate.stats.invitedUsers'), value: detail.value.aff_count.toLocaleString() },
-  { key: 'available', label: t('affiliate.stats.availableQuota'), value: groupReading(formatCurrency(detail.value.aff_quota)), note: detail.value.aff_frozen_quota > 0 ? `${t('affiliate.stats.frozenQuota')} ${groupReading(formatCurrency(detail.value.aff_frozen_quota))}` : undefined },
   { key: 'total', label: t('affiliate.stats.totalQuota'), value: groupReading(formatCurrency(detail.value.aff_history_quota)) },
 ] : [])
 
@@ -133,6 +149,8 @@ const columns = computed<Column[]>(() => [
   { key: 'created_at', label: t('affiliate.invitees.columns.joinedAt') },
   { key: 'total_rebate', label: t('affiliate.invitees.columns.rebate'), mobileRole: 'corner' },
 ])
+/** Records of one line stand 48 high; a used-up limit writes a second line, and then they all stand 64. */
+const rowLines = computed(() => detail.value?.invitees.some(row => row.rebated_recharge_count >= detail.value!.rebate_recharge_limit) ? 2 : 1)
 /** The terms, one to a line; a term that is not set is not said. */
 const rules = computed(() => {
   const terms = detail.value
@@ -216,9 +234,11 @@ onMounted(() => {
 @media (min-width: 768px) {
   .affiliate-twins > .ag-section { grid-template-rows: subgrid; grid-row: span 3; }
 }
-.affiliate-share { min-height: calc(var(--ag-u) * 6); }
-:root body .affiliate-share > code:not(#ag) { max-width: 100%; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+.affiliate-share { min-height: var(--ag-space-12); }
+:root body .affiliate-share > code:not(#ag) { max-width: 100%; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
 .affiliate-rules { margin: 0; padding: 0; list-style: none; }
-.affiliate-rules > li { display: grid; place-items: center; min-height: calc(var(--ag-u) * 4); padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
+.affiliate-rules > li { display: grid; place-items: center; min-height: var(--ag-row-list); padding: var(--ag-space-04) var(--ag-pad-room); text-align: center; text-wrap: balance; }
+/* Chinese breaks after a mark, not inside a word; on a phone the browser's own rules hold. */
+@media (min-width: 768px) { .affiliate-rules > li { word-break: keep-all; overflow-wrap: anywhere; } }
 .affiliate-rules > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
 </style>

@@ -125,17 +125,19 @@ describe('AffiliateView', () => {
 
     await flushPromises()
 
-    expect(wrapper.findAll('.ag-figures > div')).toHaveLength(4)
+    // What is ready is the page's figure; the rate, the invitations and the total stand under it.
+    expect(wrapper.get('[data-testid="affiliate-ready"] .account-hero-figure').text()).toMatch(/\d/)
+    expect(wrapper.findAll('.ag-figures > div')).toHaveLength(3)
     const values = wrapper.findAll('code')
     expect(values).toHaveLength(2)
     // The pair folds to one column on a phone (data-stack), and each value is alone in its room above its own button.
     const twins = values.map(value => value.element.closest('section')!)
     expect(twins[0].parentElement).toBe(twins[1].parentElement)
     expect(twins[0].parentElement!.hasAttribute('data-stack')).toBe(true)
-    expect(twins.map(room => room.querySelector('.ag-floor')?.textContent?.trim())).toEqual(['Copy Code', 'Copy Link'])
+    expect(twins.map(room => room.querySelector('.ag-floor')?.textContent?.trim())).toEqual(['Copy code', 'Copy link'])
 
     const copyButtons = wrapper.findAll('button').filter((button) =>
-      ['Copy Code', 'Copy Link'].includes(button.text()),
+      ['Copy code', 'Copy link'].includes(button.text()),
     )
     expect(copyButtons).toHaveLength(2)
 
@@ -143,7 +145,7 @@ describe('AffiliateView', () => {
     await copyButtons[1].trigger('click')
     await flushPromises()
 
-    expect(copyToClipboard).toHaveBeenNthCalledWith(1, affiliateCode, 'Affiliate code copied')
+    expect(copyToClipboard).toHaveBeenNthCalledWith(1, affiliateCode, 'Invite code copied')
     expect(copyToClipboard).toHaveBeenNthCalledWith(
       2,
       `${window.location.origin}/register?aff=${encodeURIComponent(affiliateCode)}`,

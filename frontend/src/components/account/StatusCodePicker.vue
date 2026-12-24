@@ -1,9 +1,9 @@
 <template>
-  <div class="ag-sections">
+  <div class="code-picker">
     <p class="code-warning" data-keep>{{ t('admin.accounts.customErrorCodesWarning') }}</p>
     <!-- Seven known codes, the ones added by hand, and the room that adds one. -->
     <div
-      class="ag-choice-grid ag-rooms"
+      class="ag-choice-grid ag-rooms ag-frame"
       data-full="4"
       role="group"
       :aria-label="t('admin.accounts.customErrorCodes')"
@@ -110,10 +110,14 @@ function remove(code: number) {
 </script>
 
 <style scoped>
-.code-warning { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+.code-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-group); padding: 0 var(--ag-pad-room) var(--ag-space-05); }
+.code-warning { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+/* The room that adds a code is as high as the codes. */
+.code-picker > .ag-rooms { grid-auto-rows: 1fr; }
 /* The number stands on the room's axis: the plus at the right wall is answered by an empty square at the left. */
-.code-own { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: stretch; min-height: 56px; }
+.code-own { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: stretch; }
 :root body .code-own > .input:not(#ag):not(#ag) { grid-column: 2; height: 100%; min-height: 0; padding: 0; border: 0 !important; text-align: center; }
 .code-own > button { display: flex; align-items: center; justify-content: center; }
-.code-own > button:is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.code-own > button:hover { background: var(--ag-hover); }
+.code-own > button:focus-visible { outline-offset: -4px; }
 </style>

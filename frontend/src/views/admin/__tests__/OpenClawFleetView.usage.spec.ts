@@ -156,7 +156,7 @@ describe('OpenClaw fleet usage', () => {
 
   it('translates the model editor and usage, and preserves workspace and model names', async () => {
     const wrapper = await mountFleet('zh')
-    expect(wrapper.get('.fleet-search').attributes('placeholder')).toBe('搜索用户或工作区')
+    expect(wrapper.get('.ag-search input').attributes('placeholder')).toBe('搜索用户或工作区')
     expect(names(wrapper)[0]).toBe('Idle workspace')
     expect(wrapper.get('[data-testid="fleet-services"]').text()).toContain('尚未完成设置')
     expect(headings(wrapper)).toMatchObject({ requests: '请求数 / 近 7 天', billed: '计费 / 近 7 天' })
@@ -545,6 +545,7 @@ describe('OpenClaw fleet usage', () => {
     const tab = () => flat(wrapper.get('[data-testid="fleet-view-workspaces"]').text())
     expect(tab()).toBe('Workspaces')
     await wrapper.get('[data-testid="fleet-view-members"]').trigger('click')
-    expect(tab()).toBe('Workspaces✕1 failed')
+    expect(tab()).toBe('Workspaces1 failed')
+    expect(wrapper.get('#fleet-tab-workspaces').find('.badge-danger').exists()).toBe(true)
   })
 })

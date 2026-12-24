@@ -16,7 +16,7 @@ vi.mock('@/stores/payment', () => ({
 }))
 vi.mock('@/stores', () => ({ useAppStore: () => ({ showError: vi.fn() }) }))
 vi.mock('@/api/payment', () => ({ paymentAPI: {} }))
-vi.mock('qrcode', () => ({ default: { toCanvas: vi.fn() } }))
+vi.mock('qrcode', () => ({ default: { create: () => ({ modules: { size: 29 } }), toCanvas: vi.fn() } }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: { order_id: '42', expires_at: new Date(Date.now() + 120_000).toISOString() } }),
   useRouter: () => ({ push: vi.fn() }),

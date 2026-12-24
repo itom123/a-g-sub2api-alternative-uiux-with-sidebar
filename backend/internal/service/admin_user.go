@@ -576,15 +576,17 @@ func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, 
 		return nil, fmt.Errorf("unsupported balance operation: %q", operation)
 	}
 	if errors.Is(err, ErrBalanceNegative) {
-		return nil, fmt.Errorf("balance cannot be negative, current balance: %.2f, requested operation would result in: %.2f", change.Old, change.New)
+		return nil, infraerrors.BadRequest("BALANCE_NEGATIVE", fmt.Sprintf("balance cannot be negative, current balance: %.2f, requested operation would result in: %.2f", change.Old, change.New)).WithCause(ErrBalanceNegative)
 	}
 	if err != nil {
 		return nil, err
 	}
 
+	// The balance is written. An error from here on would let the same idempotency key book it again.
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
-		return nil, err
+		logger.LegacyPrintf("service.admin", "reload user after balance change failed: user_id=%d err=%v", userID, err)
+		user = &User{ID: userID, Balance: change.New}
 	}
 
 	balanceDiff := change.New - change.Old

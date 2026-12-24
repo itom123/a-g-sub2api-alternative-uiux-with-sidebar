@@ -65,6 +65,6 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
-.quota-notify { display: grid; gap: 8px; }
-.quota-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.quota-notify { display: grid; gap: var(--ag-space-03); }
+.quota-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-space-03); }
 </style>

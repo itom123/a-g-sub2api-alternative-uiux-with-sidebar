@@ -26,12 +26,12 @@ export function navigateOptions(event: KeyboardEvent) {
   next.click()
 }
 
-/** Move focus through button choices. Only Enter, Space or a click can change the form. */
+/** Move focus through button choices, rooms or segments. Only Enter, Space or a click can change the form. */
 export function focusChoice(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
   const current = event.target
-  const selector = 'button.ag-choice[aria-pressed]'
+  const selector = ':is(button.ag-choice, .ag-segmented > button)[aria-pressed]'
   if (!(current instanceof HTMLButtonElement) || !current.matches(selector)) return
   // Platform rows share a CSS grid. Other groups are direct siblings.
   const grid = current.closest('.ag-platform-grid')

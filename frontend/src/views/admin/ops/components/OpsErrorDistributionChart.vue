@@ -72,8 +72,8 @@ const limited = computed(() => (props.overview ? (props.overview.upstream_429_co
 <template>
   <section class="ag-plot-room" data-testid="ops-error-classes">
     <TitleCard :title="t('admin.ops.errorDistribution')">
-      <template #left><span v-if="succeeded != null" class="ag-title-word" data-testid="ops-succeeded">{{ t('admin.ops.successCount') }} {{ formatNumber(succeeded) }}</span></template>
-      <template #right><span v-if="limited != null" class="ag-title-word" data-testid="ops-upstream-limited">429/529 {{ formatNumber(limited) }}</span></template>
+      <template #left><span v-if="succeeded != null" class="ag-title-word break-keep" data-testid="ops-succeeded">{{ t('admin.ops.successCount') }} {{ formatNumber(succeeded) }}</span></template>
+      <template #right><span v-if="limited != null" class="ag-title-word break-keep" data-testid="ops-upstream-limited">429/529 {{ formatNumber(limited) }}</span></template>
     </TitleCard>
     <OpsBars v-if="state === 'ready'" fill :rows="categories" />
     <div v-else class="ag-room-state">

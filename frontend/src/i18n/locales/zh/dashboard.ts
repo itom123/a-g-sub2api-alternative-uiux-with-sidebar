@@ -66,7 +66,7 @@ export default {
   // API Keys
   keys: {
     title: 'API 密钥',
-    description: '管理您的 API 密钥和访问令牌',
+    description: '管理你的 API 密钥和访问令牌',
     searchPlaceholder: '按名称或密钥搜索',
     actions: { setUp: '接入', manage: '管理' },
     groupPicker: { title: '{name} 的分组', saving: '正在更换分组…' },
@@ -206,7 +206,7 @@ export default {
       clientTabs: '客户端',
       shellTabs: '命令行环境',
       title: '使用 API 密钥',
-      description: '将以下环境变量添加到您的终端配置文件或直接在终端中运行。',
+      description: '将以下环境变量添加到你的终端配置文件或直接在终端中运行。',
       copy: '复制',
       copied: '已复制',
       thisSession: '仅本次会话',
@@ -225,9 +225,9 @@ export default {
       openai: {
         description: '将以下配置文件添加到 Codex CLI 配置目录中。',
         authModeTitle: 'Codex 认证模式',
-        authModeDescription: '配置默认启用实时联网搜索。API Key 模式支持 Codex 原生生图，生图仍需分组权限、可用余额和上游支持；旧版客户端可选择兼容模式。',
+        authModeDescription: '配置默认启用实时联网搜索。API 密钥模式支持 Codex 原生生图，生图仍需分组权限、可用余额和上游支持；旧版客户端可选择兼容模式。',
         authModeLegacy: '兼容模式',
-        authModeApiKey: 'API Key 模式',
+        authModeApiKey: 'API 密钥模式',
         authModeApiKeyRestartNotice: '配置含 API 密钥，请勿共享或提交到仓库。保存后新建会话；若未生效，重启 Codex。',
         configTomlHint: '请确保以下内容位于 config.toml 文件的开头部分',
         note: '如果目录不存在，先运行 mkdir -p ~/.codex。',
@@ -248,7 +248,7 @@ export default {
         note: 'System One 不支持流式请求，也不兼容 Chat Completions、Responses、Claude Code 或 Codex 客户端。'
       },
       antigravity: {
-        description: '为 Antigravity 分组配置 API 访问。请根据您使用的客户端选择对应的配置方式。',
+        description: '为 Antigravity 分组配置 API 访问。请根据你使用的客户端选择对应的配置方式。',
         claudeCode: 'Claude Code',
         geminiCli: 'Gemini CLI',
         claudeNote:
@@ -258,7 +258,7 @@ export default {
       },
       gemini: {
         description:
-          '将以下环境变量添加到您的终端配置文件或直接在终端中运行，以配置 Gemini CLI 访问。',
+          '将以下环境变量添加到你的终端配置文件或直接在终端中运行，以配置 Gemini CLI 访问。',
         modelComment: '如果你有 Gemini 3 权限可以填：gemini-3-pro-preview',
         note: '这些环境变量将在当前终端会话中生效。如需永久配置，请将其添加到 ~/.bashrc、~/.zshrc 或相应的配置文件中。'
       },
@@ -276,7 +276,7 @@ export default {
         noteWindows:
           '设置 GROK_MODELS_BASE_URL 与 XAI_API_KEY，将完整 config.toml 保存为 %USERPROFILE%\\.grok\\config.toml，运行 grok inspect，再用 /model 选择 grok-4.5（编程场景可用 grok-build-0.1）。',
         claudeNote:
-          '二选一：终端环境变量仅当前会话；~/.claude/settings.json 可持久化。请勿把含 API Key 的文件提交到仓库。',
+          '二选一：终端环境变量仅当前会话；~/.claude/settings.json 可持久化。请勿把含 API 密钥的文件提交到仓库。',
         codexNote:
           '导出 AG_API_KEY，将 config.toml 保存到 ~/.codex（可用 mkdir -p ~/.codex）。优先 env_key，勿提交密钥。',
         codexNoteWindows:
@@ -284,31 +284,33 @@ export default {
       },
       deepseek: {
         description: '通过当前 DeepSeek 分组配置 Claude Code、Codex 或 OpenCode。',
-        codexDescription: '使用 API Key 配置 Codex，并通过当前 DeepSeek 分组发送请求。',
+        codexDescription: '使用 API 密钥配置 Codex，并通过当前 DeepSeek 分组发送请求。',
         codexConfigTomlHint: '保存 config.toml 后重启 Codex，客户端会加载远程目录。使用本地文件模式时，还需下载目录并保存到配置中的路径。',
-        codexNote: '启动 Codex 前先导出 AG_API_KEY。下载的目录只包含模型元数据，不包含 API Key。'
+        codexNote: '启动 Codex 前先导出 AG_API_KEY。下载的目录只包含模型元数据，不包含 API 密钥。'
       },
       minimax: {
         description: '通过当前 MiniMax 分组配置 Claude Code、Codex 或 OpenCode。',
-        codexDescription: '使用 API Key 配置 Codex，并通过当前 MiniMax 分组发送请求。',
+        codexDescription: '使用 API 密钥配置 Codex，并通过当前 MiniMax 分组发送请求。',
         codexConfigTomlHint: '保存 config.toml 后重启 Codex，客户端会加载远程目录。使用本地文件模式时，还需下载目录并保存到配置中的路径。',
-        codexNote: '启动 Codex 前先导出 AG_API_KEY。下载的目录只包含模型元数据，不包含 API Key。'
+        codexNote: '启动 Codex 前先导出 AG_API_KEY。下载的目录只包含模型元数据，不包含 API 密钥。'
       },
       composite: {
         description: '通过当前 Composite 路由分组配置受支持的客户端。',
-        codexDescription: '使用 API Key 和当前 Composite 分组的完整模型目录配置 Codex。',
+        codexDescription: '使用 API 密钥和当前 Composite 分组的完整模型目录配置 Codex。',
         codexConfigTomlHint: '保存 config.toml 后重启 Codex，客户端会加载远程目录。使用本地文件模式时，还需下载目录并保存到配置中的路径。',
         codexNote: '启动 Codex 前先导出 AG_API_KEY；分组会根据目录中选中的模型路由请求。'
       },
       routedCodex: {
         description: '使用当前路由分组的完整模型目录配置 Codex。',
         configTomlHint: '保存 config.toml 后重启 Codex，客户端会加载远程目录。使用本地文件模式时，还需下载目录并保存到配置中的路径。',
-        note: '启动 Codex 前先导出 AG_API_KEY。下载的目录只包含模型元数据，不包含 API Key。'
+        note: '启动 Codex 前先导出 AG_API_KEY。下载的目录只包含模型元数据，不包含 API 密钥。'
       },
       codexModelCatalog: {
         mode: '目录来源',
         remote: '远程（0.156.0+）',
+        remoteName: '远程',
         local: '本地文件（旧版）',
+        localName: '本地文件',
         oversized: '完整目录超过远程加载的 1 MiB 限制，已改为本地文件。请下载目录并保存到配置中的路径。',
         title: 'Codex 模型目录',
         description: 'Codex 会用配置中的认证信息加载并刷新远程目录。旧版客户端请改用本地文件：获取并下载目录，再保存到所示路径。',
@@ -317,12 +319,12 @@ export default {
         download: '下载目录',
         saveAs: '下载后保存为',
         modelsCount: '已获取 {count} 个模型',
-        errorDescription: '无法使用当前 API Key 获取模型目录。'
+        errorDescription: '无法使用当前 API 密钥获取模型目录。'
       },
       opencode: {
         title: 'OpenCode 配置示例',
         subtitle: 'opencode.json',
-        hint: '配置文件路径：~/.config/opencode/opencode.json（或 opencode.jsonc），不存在需手动创建。可使用默认 provider（openai/anthropic/google）或自定义 provider_id。API Key 支持直接配置或通过客户端 /connect 命令配置。示例仅供参考，模型与选项可按需调整。'
+        hint: '配置文件路径：~/.config/opencode/opencode.json（或 opencode.jsonc），不存在需手动创建。可使用默认 provider（openai/anthropic/google）或自定义 provider_id。API 密钥可直接写入，也可用客户端的 /connect 命令配置。示例仅供参考，模型与选项可按需调整。'
       }
     },
     customKeyLabel: '自定义密钥',
@@ -343,7 +345,7 @@ export default {
       'CC-Switch 未安装或协议处理程序未注册。请先安装 CC-Switch 或手动复制 API 密钥。',
     ccsClientSelect: {
       title: '选择客户端',
-      description: '请选择您要导入到 CC-Switch 的客户端类型：',
+      description: '请选择你要导入到 CC-Switch 的客户端类型：',
       transportTitle: '选择 Codex 传输方式',
       codexHttp: 'Codex CLI (HTTP)',
       codexHttpDesc: '使用 HTTP 流式传输',
@@ -510,9 +512,11 @@ export default {
     rate: '倍率',
     original: '原始',
     billed: '计费',
-    noRecords: '未找到使用记录，请尝试调整筛选条件。',
+    noRecords: '暂无使用记录',
+    noRecordsHint: '请尝试调整筛选条件。',
     statsUnavailable: '用量统计暂不可用',
     failedToLoad: '加载使用记录失败',
+    chartsFailed: '加载图表数据失败',
     noDataToExport: '没有可导出的数据',
     exportSuccess: '使用数据导出成功',
     exportFailed: '使用数据导出失败',
@@ -648,6 +652,7 @@ export default {
     overall: {
       operational: '全部正常',
       degraded: '部分异常',
+      partial: '部分未检测',
       unavailable: '不可用'
     },
     columns: {
@@ -793,7 +798,7 @@ export default {
     copyLink: '复制链接',
     codeCopied: '邀请码已复制',
     linkCopied: '邀请链接已复制',
-    loadFailed: '加载邀请返利数据失败',
+    loadFailed: '邀请返利加载失败',
     transferFailed: '转入余额失败',
     stats: {
       rebateRate: '我的返利比例',
@@ -857,7 +862,7 @@ export default {
     codeRule4: '余额和并发数即时更新',
     recentActivity: '最近活动',
     activity: { what: '内容', when: '时间', change: '变动' },
-    historyWillAppear: '您的兑换历史将显示在这里',
+    historyWillAppear: '暂无兑换记录',
     balanceAddedRedeem: '余额充值（兑换）',
     balanceAddedAffiliate: '余额充值（返利转入）',
     balanceAddedAdmin: '余额充值（管理员）',
@@ -869,7 +874,6 @@ export default {
     subscriptionAssigned: '订阅已分配',
     subscriptionAssignedDesc: '您已获得 {groupName} 的访问权限',
     subscriptionDays: '{days} 天',
-    days: '天',
     codeRedeemSuccess: '兑换成功！',
     failedToRedeem: '兑换失败，请检查兑换码后重试。',
     errors: {
@@ -880,7 +884,7 @@ export default {
       REDEEM_RATE_LIMITED: '失败次数过多，请稍后再试。',
       REDEEM_CODE_UNSUPPORTED_TYPE: '该兑换码不能在此处使用。'
     },
-    historyLoadFailed: '加载兑换记录失败，请重试。',
+    historyLoadFailed: '兑换记录加载失败',
     userRefreshFailed: '兑换成功，但账户信息刷新失败。',
     subscriptionRefreshFailed: '兑换成功，但订阅状态刷新失败。',
     pleaseEnterCode: '请输入兑换码'
@@ -956,7 +960,7 @@ export default {
       verifyEmailFirst: '请先验证您的邮箱',
       verifyPasswordFirst: '请先验证您的身份',
       emailCode: '邮箱验证码',
-      enterEmailCode: '请输入 6 位验证码',
+      enterEmailCode: '6 位验证码',
       sendCode: '发送验证码',
       codeSent: '验证码已发送到您的邮箱',
       sendCodeFailed: '发送验证码失败'

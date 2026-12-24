@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -230,19 +231,17 @@ func (s *AnnouncementService) ListForUser(ctx context.Context, userID int64, unr
 		return nil, fmt.Errorf("get user: %w", err)
 	}
 
-	activeSubs, err := s.userSubRepo.ListActiveByUserID(ctx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("list active subscriptions: %w", err)
-	}
-	activeGroupIDs := make(map[int64]struct{}, len(activeSubs))
-	for i := range activeSubs {
-		activeGroupIDs[activeSubs[i].GroupID] = struct{}{}
-	}
-
 	now := time.Now()
 	anns, err := s.announcementRepo.ListActive(ctx, now)
 	if err != nil {
 		return nil, fmt.Errorf("list active announcements: %w", err)
+	}
+
+	audience, err := s.audienceOf(ctx, user, now, func(conditionType string) bool {
+		return slices.ContainsFunc(anns, func(a Announcement) bool { return a.Targeting.Uses(conditionType) })
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	visible := make([]Announcement, 0, len(anns))
@@ -252,7 +251,7 @@ func (s *AnnouncementService) ListForUser(ctx context.Context, userID int64, unr
 		if !a.IsActiveAt(now) {
 			continue
 		}
-		if !a.Targeting.Matches(user.Balance, activeGroupIDs) {
+		if !a.Targeting.Matches(audience) {
 			continue
 		}
 		visible = append(visible, a)
@@ -315,16 +314,11 @@ func (s *AnnouncementService) MarkRead(ctx context.Context, userID, announcement
 		return ErrAnnouncementNotFound
 	}
 
-	activeSubs, err := s.userSubRepo.ListActiveByUserID(ctx, userID)
+	audience, err := s.audienceOf(ctx, user, now, a.Targeting.Uses)
 	if err != nil {
-		return fmt.Errorf("list active subscriptions: %w", err)
+		return err
 	}
-	activeGroupIDs := make(map[int64]struct{}, len(activeSubs))
-	for i := range activeSubs {
-		activeGroupIDs[activeSubs[i].GroupID] = struct{}{}
-	}
-
-	if !a.Targeting.Matches(user.Balance, activeGroupIDs) {
+	if !a.Targeting.Matches(audience) {
 		return ErrAnnouncementNotFound
 	}
 
@@ -364,18 +358,14 @@ func (s *AnnouncementService) ListUserReadStatus(
 		return nil, nil, fmt.Errorf("get read map: %w", err)
 	}
 
+	audiences, err := s.audiencesOf(ctx, users, time.Now(), ann.Targeting)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	out := make([]AnnouncementUserReadStatus, 0, len(users))
 	for i := range users {
 		u := users[i]
-		subs, err := s.userSubRepo.ListActiveByUserID(ctx, u.ID)
-		if err != nil {
-			return nil, nil, fmt.Errorf("list active subscriptions: %w", err)
-		}
-		activeGroupIDs := make(map[int64]struct{}, len(subs))
-		for j := range subs {
-			activeGroupIDs[subs[j].GroupID] = struct{}{}
-		}
-
 		readAt, ok := readMap[u.ID]
 		var ptr *time.Time
 		if ok {
@@ -388,12 +378,113 @@ func (s *AnnouncementService) ListUserReadStatus(
 			Email:    u.Email,
 			Username: u.Username,
 			Balance:  u.Balance,
-			Eligible: domain.AnnouncementTargeting(ann.Targeting).Matches(u.Balance, activeGroupIDs),
+			Eligible: ann.Targeting.Matches(audiences[i]),
 			ReadAt:   ptr,
 		})
 	}
 
 	return out, page, nil
+}
+
+// AnnouncementReach is how many active accounts a set of rules shows an announcement to right now.
+type AnnouncementReach struct {
+	Matched int `json:"matched"`
+	Total   int `json:"total"`
+}
+
+// PreviewReach counts the active accounts that the rules match. It changes nothing.
+func (s *AnnouncementService) PreviewReach(ctx context.Context, targeting AnnouncementTargeting) (*AnnouncementReach, error) {
+	normalized, err := targeting.NormalizeAndValidate()
+	if err != nil {
+		return nil, err
+	}
+
+	const pageSize = 500
+	now := time.Now()
+	reach := &AnnouncementReach{}
+	for page := 1; ; page++ {
+		users, _, err := s.userRepo.ListWithFilters(ctx,
+			pagination.PaginationParams{Page: page, PageSize: pageSize, SortBy: "id", SortOrder: pagination.SortOrderAsc},
+			UserListFilters{Status: StatusActive},
+		)
+		if err != nil {
+			return nil, fmt.Errorf("list users: %w", err)
+		}
+		audiences, err := s.audiencesOf(ctx, users, now, normalized)
+		if err != nil {
+			return nil, err
+		}
+		reach.Total += len(users)
+		for i := range audiences {
+			if normalized.Matches(audiences[i]) {
+				reach.Matched++
+			}
+		}
+		if len(users) < pageSize {
+			return reach, nil
+		}
+	}
+}
+
+func newAnnouncementAudience(user *User, now time.Time) AnnouncementAudience {
+	return AnnouncementAudience{
+		UserID:                     user.ID,
+		Email:                      user.Email,
+		Role:                       user.Role,
+		Balance:                    user.Balance,
+		TotalRecharged:             user.TotalRecharged,
+		CreatedAt:                  user.CreatedAt,
+		ActiveSubscriptionGroupIDs: make(map[int64]struct{}),
+		Now:                        now,
+	}
+}
+
+// audienceOf reads the subscriptions and the last request of one account only when a rule asks for them.
+func (s *AnnouncementService) audienceOf(ctx context.Context, user *User, now time.Time, uses func(string) bool) (AnnouncementAudience, error) {
+	audience := newAnnouncementAudience(user, now)
+	if uses(AnnouncementConditionTypeSubscription) {
+		subs, err := s.userSubRepo.ListActiveByUserID(ctx, user.ID)
+		if err != nil {
+			return audience, fmt.Errorf("list active subscriptions: %w", err)
+		}
+		for i := range subs {
+			audience.ActiveSubscriptionGroupIDs[subs[i].GroupID] = struct{}{}
+		}
+	}
+	if uses(AnnouncementConditionTypeLastUsed) {
+		lastUsedAt, err := s.userRepo.GetLatestUsedAtByUserID(ctx, user.ID)
+		if err != nil {
+			return audience, fmt.Errorf("get last use: %w", err)
+		}
+		audience.LastUsedAt = lastUsedAt
+	}
+	return audience, nil
+}
+
+// audiencesOf does the same for one page of ListWithFilters, which brings the subscriptions along.
+func (s *AnnouncementService) audiencesOf(ctx context.Context, users []User, now time.Time, targeting AnnouncementTargeting) ([]AnnouncementAudience, error) {
+	audiences := make([]AnnouncementAudience, len(users))
+	ids := make([]int64, len(users))
+	for i := range users {
+		audiences[i] = newAnnouncementAudience(&users[i], now)
+		ids[i] = users[i].ID
+		for _, sub := range users[i].Subscriptions {
+			// The list also brings subscriptions that ran out but are not marked yet.
+			if sub.Status == SubscriptionStatusActive && sub.ExpiresAt.After(now) {
+				audiences[i].ActiveSubscriptionGroupIDs[sub.GroupID] = struct{}{}
+			}
+		}
+	}
+	if len(ids) > 0 && targeting.Uses(AnnouncementConditionTypeLastUsed) {
+		lastUsed, err := s.userRepo.GetLatestUsedAtByUserIDs(ctx, ids)
+		if err != nil {
+			return nil, fmt.Errorf("get last use: %w", err)
+		}
+		for i := range users {
+			audiences[i].LastUsedAt = lastUsed[users[i].ID]
+		}
+	}
+	return audiences, nil
 }
 
 func isValidAnnouncementStatus(status string) bool {

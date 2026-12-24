@@ -27,6 +27,9 @@
             spellcheck="false"
           />
           <kbd class="ag-kbd">Esc</kbd>
+          <button type="button" class="ag-palette-close" tabindex="-1" :aria-label="t('common.close')" @click="close">
+            <Icon name="x" aria-hidden="true" />
+          </button>
         </div>
         <div id="ag-palette-list" class="ag-palette-list" role="listbox" :aria-label="t('nav.palette.title')">
           <template v-for="group in grouped" :key="group.key">

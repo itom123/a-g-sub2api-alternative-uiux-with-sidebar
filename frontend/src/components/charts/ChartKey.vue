@@ -132,13 +132,13 @@ function press(row: ChartKeyRow) {
 /** Caption type (12px JetBrains Mono): 7.2px a Latin character, 12px a CJK one, which may break anywhere. */
 const LATIN = 7.2
 const CJK = 12
-/** The narrowest cell that shows `label` whole on at most two lines without cutting a word: padding, the box, the
- * swatch and their gaps, then the longest word or half the name, whichever is wider. */
+/** The narrowest cell that shows `label` whole on at most two lines without cutting a word: the cell's 8px sides, the box,
+ * the swatch and their 8px gaps, then the longest word or half the name, whichever is wider. */
 function cellNeed(label: string, box: boolean, tone: boolean): number {
   const wide = (text: string) => measure(text)?.width ?? [...text].reduce((sum, ch) => sum + (/[⺀-鿿豈-﫿＀-￯]/.test(ch) ? CJK : LATIN), 0)
   const words = label.split(/\s+/).filter(Boolean)
   const longest = Math.max(0, ...words.map((word) => (/[⺀-鿿]/.test(word) ? Math.max(...[...word].map(wide)) : wide(word))))
-  const marks = 18 + (box ? 13 + 7 : 0) + 24 + 7 + (tone ? 12 + 7 : 0)
+  const marks = 16 + (box ? 16 + 8 : 0) + 24 + 8 + (tone ? 16 + 8 : 0)
   return Math.ceil(marks + Math.max(longest, wide(label) / 2) + 2)
 }
 function rowAttrs(row: ChartKeyRow) {
@@ -176,19 +176,19 @@ const KeySwatch = defineComponent({
 :root body .ag-chart-key[data-layout='list'] .ag-chart-key-name:not(#ag) { white-space: nowrap; }
 /* Narrow phones: the kinds of token are two short words, one under the other rather than cut. */
 @media (max-width: 389px) {
-  :root body .ag-chart-key[data-layout='list'] .ag-chart-key-row:not(#ag):not(#ag) { padding-inline: 16px; }
-  :root body .ag-chart-key[data-layout='list'][data-toggle] .ag-chart-key-name:not(#ag):not(#ag) { white-space: normal; line-height: 16px; }
+  :root body .ag-chart-key[data-layout='list'] .ag-chart-key-row:not(#ag):not(#ag) { padding-inline: var(--ag-space-05); }
+  :root body .ag-chart-key[data-layout='list'][data-toggle] .ag-chart-key-name:not(#ag):not(#ag) { white-space: normal; line-height: var(--ag-lead-caption); }
 }
 :root body .ag-chart-key[data-layout='list'] .ag-chart-key-name > span:not(#ag) { overflow: hidden; text-overflow: ellipsis; }
-:root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell:not(#ag):not(#ag) { align-content: center; justify-content: center; justify-items: center; gap: 0; box-sizing: border-box; min-height: 64px; padding: 8px; text-align: center; }
-:root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell-name:not(#ag) { align-items: center; line-height: 20px; }
+:root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell:not(#ag):not(#ag) { align-content: center; justify-content: center; justify-items: center; gap: 0; box-sizing: border-box; min-height: 64px; padding: var(--ag-space-03); text-align: center; }
+:root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell-name:not(#ag) { align-items: center; line-height: var(--ag-lead-body); }
 :root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell-name > :is(.ag-check, .ag-chart-key-swatch, .ag-chart-key-fill, .ag-chart-key-tone):not(#ag) { margin-top: 0; }
 :root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell-value:not(#ag) { justify-content: center; }
-:root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cells:not(#ag):not(#ag) { background: var(--ag-rule) !important; }
+:root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cells:not(#ag):not(#ag) { background: var(--ag-wall) !important; }
 /* The chosen row carries the zone's bar at the wall, as a chosen tab does at its head. */
 :root body .ag-chart-key-row[aria-pressed]:not(#ag):not(#ag) { background: transparent !important; }
 :root body .ag-chart-key-row[aria-pressed] *:not(#ag) { background: transparent !important; }
 :root body .ag-chart-key-row[aria-pressed='true']:not(#ag)::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ag-zone); }
-:root body .ag-chart-key-row[aria-pressed='true'] .ag-chart-key-name:not(#ag) { font-weight: 700; }
+:root body .ag-chart-key-row[aria-pressed='true'] .ag-chart-key-name:not(#ag) { font-weight: 600; }
 :root body .ag-chart-key-row[aria-pressed]:hover .ag-chart-key-name > span:not(#ag) { text-decoration: underline; text-underline-offset: 4px; }
 </style>

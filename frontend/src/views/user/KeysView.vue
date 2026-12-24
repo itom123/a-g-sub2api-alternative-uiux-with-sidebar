@@ -2,6 +2,7 @@
   <AppLayout>
     <TablePageLayout ref="keyPage" class="ag-keys-page" :cards="compactCards" :data-columns="byWords ? 'words' : undefined">
       <template #filters>
+        <div class="ag-keys-filters">
           <RecordToolbar>
             <template #search>
               <SearchInput
@@ -87,7 +88,9 @@
               </PhoneFilterDisclosure>
             </template>
           </RecordToolbar>
-          <EndpointPopover v-if="hasEndpoints && !desktop" :api-base-url="publicSettings?.api_base_url || ''" :custom-endpoints="publicSettings?.custom_endpoints || []" />
+          <!-- On a narrow screen the routes stand over the records, in a frame of their own. -->
+          <EndpointPopover v-if="hasEndpoints && !desktop" class="ag-frame" :api-base-url="publicSettings?.api_base_url || ''" :custom-endpoints="publicSettings?.custom_endpoints || []" />
+        </div>
       </template>
 
       <template #table>
@@ -98,10 +101,12 @@
           :loading="loading"
           selectable
           row-key="id"
-          :selected-keys="selectedIds"
+          :selected-keys="bulk.ids"
           :selection-label="(key: ApiKey) => t('keys.bulkEdit.selectKey', { name: key.name })"
-          @update:selected-keys="handleSelectionChange"
+          @update:selected-keys="bulk.setIds"
           :server-side-sort="true"
+          :error="loadFailed && !apiKeys.length ? t('keys.failedToLoad') : undefined"
+          @retry="loadApiKeys"
           default-sort-key="created_at"
           default-sort-order="desc"
           @sort="handleSort"
@@ -115,7 +120,7 @@
           </template>
 
           <template #cell-name="{ value, row }">
-            <div class="ag-key-name flex items-center gap-1.5" :title="value">
+            <div class="ag-key-name flex items-center gap-2" :title="value">
               <RecordName :name="value" />
               <Icon
                 v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0"
@@ -211,8 +216,8 @@
           </template>
 
           <template #cell-expires_at="{ value }">
-            <span v-if="value" :class="['text-sm text-gray-500 dark:text-dark-400', { 'ag-key-past': isPast(value) }]" :title="isPast(value) ? t('keys.status.expired') : undefined">{{ formatDateTimeToMinute(value) }}</span>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{ t('keys.noExpiration') }}</span>
+            <span v-if="value" class="ag-key-time" :class="{ 'ag-key-past': isPast(value) }" :title="isPast(value) ? t('keys.status.expired') : undefined">{{ formatDateTimeToMinute(value) }}</span>
+            <span v-else class="ag-key-never">{{ t('keys.noExpiration') }}</span>
           </template>
 
           <template #cell-status="{ row }">
@@ -228,21 +233,17 @@
           </template>
 
           <template #cell-last_used_at="{ value }">
-            <span v-if="value" class="text-sm text-gray-500 dark:text-dark-400">
-              {{ formatDateTimeToMinute(value) }}
-            </span>
+            <span v-if="value" class="ag-key-time">{{ formatDateTimeToMinute(value) }}</span>
             <span v-else>—</span>
           </template>
 
           <template #cell-last_used_ip="{ value }">
-            <span v-if="value" class="text-sm text-gray-500 dark:text-dark-400">
-              {{ value }}
-            </span>
+            <span v-if="value">{{ value }}</span>
             <span v-else>—</span>
           </template>
 
           <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTimeToMinute(value) }}</span>
+            <span class="ag-key-time">{{ formatDateTimeToMinute(value) }}</span>
           </template>
 
           <template #cell-actions="{ row, mobile }">
@@ -268,8 +269,8 @@
                 { key: 'use', icon: 'terminal', label: t('keys.useKey'), testid: 'key-use', onSelect: () => openUseKeyModal(row) },
                 !publicSettings?.hide_ccs_import_button && { key: 'ccs', icon: 'upload', label: `${t('keys.importToCcSwitch')} · ${row.name}`, onSelect: () => importToCcswitch(row) },
                 { key: 'workbuddy', icon: 'cube', label: t('keys.workBuddySetup.title'), onSelect: () => { workBuddySetupKey = row } },
-                { key: 'toggle', icon: row.status === 'active' ? 'ban' : 'checkCircle', label: row.status === 'active' ? t('keys.disable') : t('keys.enable'), onSelect: () => toggleKeyStatus(row) },
                 { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => editKey(row) },
+                { key: 'toggle', icon: row.status === 'active' ? 'ban' : 'checkCircle', label: row.status === 'active' ? t('keys.disable') : t('keys.enable'), onSelect: () => toggleKeyStatus(row) },
                 { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => confirmDelete(row) }
               ]"
             />
@@ -279,9 +280,7 @@
             <EmptyState :title="t(loadFailed ? 'keys.failedToLoad' : filterSearch.trim() || keyFilterCount ? 'keys.noMatches' : 'keys.noKeysYet')" />
           </template>
         </DataTable>
-        <SelectionBand v-if="selectedIds.length" :label="t('keys.bulkEdit.selectedCount', { count: selectedIds.length }, selectedIds.length)" @clear="selectedIds = []">
-          <button type="button" class="btn btn-secondary" :disabled="loading" data-test="bulk-edit-keys" @click="showBulkEditModal = true">{{ t('keys.bulkEdit.title') }}</button>
-        </SelectionBand>
+        <BulkBand :list="bulk" :acts="bulkActs" />
       </template>
 
       <template #pagination>
@@ -299,7 +298,7 @@
     </TablePageLayout>
 
     <!-- Create and edit: one set (ag-composition.css §12). The provider's four rooms open onto the fields they decide.
-         Every option is a drawer: its name on the axis, its switch in the right quarter, its fields inside when it is on. -->
+         Every option is a setting: its name at the left wall, its switch at the right, its fields under it when it is on. -->
     <BaseDialog
       :show="showCreateModal || showEditModal"
       :title="showEditModal ? t('keys.editKey') : t('keys.createKey')"
@@ -439,9 +438,13 @@
             </template>
           </SetSection>
 
-          <SetSection v-if="!showEditModal" :title="t('keys.customKeyLabel')">
-            <template #right><Toggle v-model="formData.use_custom_key" compact :aria-label="t('keys.customKeyLabel')" /></template>
-            <template v-if="formData.use_custom_key" #default>
+          <!-- What a key may also have: each a setting, its name at the left wall and its switch at the right, its fields
+               under it while it is on. -->
+          <section v-if="!showEditModal" class="ag-key-option" :aria-label="t('keys.customKeyLabel')">
+            <SettingRow :label="t('keys.customKeyLabel')" :control-id="`${fieldId}-custom-key-switch`">
+              <Toggle :id="`${fieldId}-custom-key-switch`" v-model="formData.use_custom_key" compact :aria-label="t('keys.customKeyLabel')" />
+            </SettingRow>
+            <div v-if="formData.use_custom_key" class="ag-form">
               <div class="ag-wide">
                 <input
                   v-model="formData.custom_key"
@@ -452,38 +455,40 @@
                   :aria-describedby="`${fieldId}-custom-key-note`"
                   :placeholder="t('keys.customKeyPlaceholder')"
                 />
-                <p v-if="customKeyError" :id="`${fieldId}-custom-key-note`" class="ag-key-error" role="alert">{{ customKeyError }}</p>
+                <p v-if="customKeyError" :id="`${fieldId}-custom-key-note`" class="input-error-text" role="alert">{{ customKeyError }}</p>
                 <p v-else :id="`${fieldId}-custom-key-note`" class="input-hint">{{ t('keys.customKeyHint') }}</p>
               </div>
-            </template>
-          </SetSection>
+            </div>
+          </section>
 
-          <SetSection :title="t('keys.rateLimitSection')" bare>
-            <template #right><Toggle v-model="formData.enable_rate_limit" compact :aria-label="t('keys.rateLimitSection')" /></template>
-            <template v-if="formData.enable_rate_limit" #default>
-              <div class="ag-key-thirds">
-                <div v-for="period in rateWindows" :key="period">
-                  <label :for="`${fieldId}-form-data-rate-limit-${period}`" class="input-label">{{ t(`keys.rateLimit${period}`) }}</label>
-                  <div class="ag-key-money">
-                    <CurrencyInput
-                      :id="`${fieldId}-form-data-rate-limit-${period}`"
-                      v-model.number="formData[`rate_limit_${period}`]"
-                      type="number"
-                      step="any"
-                      min="0"
-                      class="input"
-                      :placeholder="t('keys.unlimited')"
-                    />
-                  </div>
-                  <p class="input-hint">{{ t('keys.rateLimitHint') }}</p>
+          <section class="ag-key-option" :aria-label="t('keys.rateLimitSection')">
+            <SettingRow :label="t('keys.rateLimitSection')" :control-id="`${fieldId}-rate-limit-switch`">
+              <Toggle :id="`${fieldId}-rate-limit-switch`" v-model="formData.enable_rate_limit" compact :aria-label="t('keys.rateLimitSection')" />
+            </SettingRow>
+            <div v-if="formData.enable_rate_limit" class="ag-key-thirds">
+              <div v-for="period in rateWindows" :key="period">
+                <label :for="`${fieldId}-form-data-rate-limit-${period}`" class="input-label">{{ t(`keys.rateLimit${period}`) }}</label>
+                <div class="ag-key-money">
+                  <CurrencyInput
+                    :id="`${fieldId}-form-data-rate-limit-${period}`"
+                    v-model.number="formData[`rate_limit_${period}`]"
+                    type="number"
+                    step="any"
+                    min="0"
+                    class="input"
+                    :placeholder="t('keys.unlimited')"
+                  />
                 </div>
+                <p class="input-hint">{{ t('keys.rateLimitHint') }}</p>
               </div>
-            </template>
-          </SetSection>
+            </div>
+          </section>
 
-          <SetSection :title="t('keys.ipRestriction')">
-            <template #right><Toggle v-model="formData.enable_ip_restriction" compact :aria-label="t('keys.ipRestriction')" /></template>
-            <template v-if="formData.enable_ip_restriction" #default>
+          <section class="ag-key-option" :aria-label="t('keys.ipRestriction')">
+            <SettingRow :label="t('keys.ipRestriction')" :control-id="`${fieldId}-ip-switch`">
+              <Toggle :id="`${fieldId}-ip-switch`" v-model="formData.enable_ip_restriction" compact :aria-label="t('keys.ipRestriction')" />
+            </SettingRow>
+            <div v-if="formData.enable_ip_restriction" class="ag-form">
               <div>
                 <label :for="`${fieldId}-form-data-ip-whitelist`" class="input-label">{{ t('keys.ipWhitelist') }}</label>
                 <textarea
@@ -506,42 +511,39 @@
                 />
                 <p class="input-hint">{{ t('keys.ipBlacklistHint') }}</p>
               </div>
-            </template>
-          </SetSection>
+            </div>
+          </section>
 
-          <SetSection :title="t('keys.expiration')" bare>
-            <template #right><Toggle v-model="formData.enable_expiration" compact :aria-label="t('keys.expiration')" /></template>
-            <template v-if="formData.enable_expiration" #default>
-              <div class="ag-sections">
-                <div class="ag-rooms" style="--ag-rooms: 3" role="group" :aria-label="t('keys.expiration')">
-                  <button
-                    v-for="days in (['7', '30', '90'] as const)"
-                    :key="days"
-                    type="button"
-                    class="ag-choice"
-                    :aria-pressed="formData.expiration_preset === days"
-                    @click="setExpirationDays(parseInt(days))"
-                  >
-                    <span class="ag-choice-label">{{ showEditModal ? t('keys.extendDays', { days }) : t('keys.expiresInDays', { days }) }}</span>
-                  </button>
-                </div>
-                <div class="ag-form ag-key-band">
-                  <div class="ag-wide">
-                    <label :for="`${fieldId}-form-data-expiration-date`" class="input-label">{{ t('keys.expirationDate') }}</label>
-                    <input
-                      :id="`${fieldId}-form-data-expiration-date`"
-                      v-model="formData.expiration_date"
-                      type="datetime-local"
-                      class="input"
-                      @input="formData.expiration_preset = 'custom'"
-                    />
-                    <!-- The stored date is said only while the field above holds another one -->
-                    <p v-if="storedExpiration" class="input-hint" data-keep>{{ t('keys.currentExpiration') }} {{ storedExpiration }}</p>
-                  </div>
-                </div>
+          <section class="ag-key-option" :aria-label="t('keys.expiration')">
+            <SettingRow :label="t('keys.expiration')" :control-id="`${fieldId}-expiration-switch`">
+              <Toggle :id="`${fieldId}-expiration-switch`" v-model="formData.enable_expiration" compact :aria-label="t('keys.expiration')" />
+            </SettingRow>
+            <div v-if="formData.enable_expiration" class="ag-form">
+              <div class="ag-segmented ag-wide w-full" role="group" :aria-label="t('keys.expiration')">
+                <button
+                  v-for="days in (['7', '30', '90'] as const)"
+                  :key="days"
+                  type="button"
+                  :aria-pressed="formData.expiration_preset === days"
+                  @click="setExpirationDays(parseInt(days))"
+                >
+                  {{ showEditModal ? t('keys.extendDays', { days }) : t('keys.expiresInDays', { days }) }}
+                </button>
               </div>
-            </template>
-          </SetSection>
+              <div class="ag-wide">
+                <label :for="`${fieldId}-form-data-expiration-date`" class="input-label">{{ t('keys.expirationDate') }}</label>
+                <input
+                  :id="`${fieldId}-form-data-expiration-date`"
+                  v-model="formData.expiration_date"
+                  type="datetime-local"
+                  class="input"
+                  @input="formData.expiration_preset = 'custom'"
+                />
+                <!-- The stored date is said only while the field above holds another one -->
+                <p v-if="storedExpiration" class="input-hint" data-keep>{{ t('keys.currentExpiration') }} {{ storedExpiration }}</p>
+              </div>
+            </div>
+          </section>
 
           <label v-if="removingAllLimits" class="ag-key-note ag-key-confirm">
             <input v-model="confirmUnlimited" type="checkbox" required />
@@ -560,7 +562,7 @@
 
     <BulkEditKeysModal
       :show="showBulkEditModal"
-      :selected-keys="selectedApiKeys"
+      :selected-keys="bulk.rows"
       :groups="groups"
       @close="showBulkEditModal = false"
       @updated="handleBulkUpdated"
@@ -718,9 +720,11 @@ import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import RecordToolbar from '@/components/layout/RecordToolbar.vue'
-import SelectionBand from '@/components/admin/SelectionBand.vue'
+import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
+import { useBulkList } from '@/composables/useBulkList'
 import QuotaReading from '@/components/common/QuotaReading.vue'
 import SetSection from '@/components/common/SetSection.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import DataTable from '@/components/common/DataTable.vue'
 	import Pagination from '@/components/common/Pagination.vue'
@@ -784,7 +788,7 @@ const allColumns = computed<Column[]>(() => [
   { key: 'id', label: t('keys.id'), sortable: true, mobileRole: 'corner' },
   { key: 'key', label: t('keys.apiKey'), sortable: false, mobileRole: 'lead' },
   { key: 'group', label: t('keys.group'), sortable: true, mobileRole: 'lead' },
-  { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true, mobileRole: 'pair' },
+  { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true, mobileRole: 'pair', numeric: true },
   { key: 'usage', label: t('keys.usage'), sortable: false, mobileRole: 'block' },
   { key: 'rate_limit', label: t('keys.rateLimitColumn'), sortable: false, mobileRole: 'block' },
   { key: 'expires_at', label: t('keys.expiresAt'), sortable: true, mobileRole: 'pair' },
@@ -885,20 +889,7 @@ const columns = computed<Column[]>(() =>
 const byWords = computed(() => columns.value.length > 6 || isColumnVisible('rate_limit'))
 
 const apiKeys = ref<ApiKey[]>([])
-const selectedIds = ref<number[]>([])
 const showBulkEditModal = ref(false)
-const selectedApiKeys = computed(() => apiKeys.value.filter((key) => selectedIds.value.includes(key.id)))
-
-const handleSelectionChange = (ids: Array<string | number>) => {
-  const visibleIds = new Set(apiKeys.value.map((key) => key.id))
-  selectedIds.value = [...new Set(ids.map(Number))].filter((id) => visibleIds.has(id))
-}
-
-const handleBulkUpdated = (succeededIds: number[]) => {
-  const succeeded = new Set(succeededIds)
-  selectedIds.value = selectedIds.value.filter((id) => !succeeded.has(id))
-  loadApiKeys()
-}
 
 const groups = ref<Group[]>([])
 const loading = ref(false)
@@ -1051,7 +1042,7 @@ const statusFilterOptions = computed(() => [
 ])
 
 const onFilterChange = () => {
-  selectedIds.value = []
+  bulk.clear()
   pagination.value.page = 1
   loadApiKeys()
 }
@@ -1170,6 +1161,51 @@ const isAbortError = (error: unknown) => {
 /** A list that could not be read is not an empty list, and must not say so. */
 const loadFailed = ref(false)
 
+const listFilters = () => {
+  const filters: {
+    search?: string
+    status?: string
+    group_id?: number | string
+    sort_by?: string
+    sort_order?: 'asc' | 'desc'
+  } = {}
+  if (filterSearch.value) filters.search = filterSearch.value
+  if (filterStatus.value) filters.status = filterStatus.value
+  if (filterGroupId.value !== '') filters.group_id = filterGroupId.value
+  filters.sort_by = sortState.value.sort_by
+  filters.sort_order = sortState.value.sort_order
+  return filters
+}
+
+// The page, the order and the filters each clear the selection, so it never holds a key the reader has not seen listed.
+const bulk = useBulkList<ApiKey>({
+  rows: apiKeys,
+  getId: (key) => key.id,
+  getName: (key) => key.name,
+  reload: () => loadApiKeys(),
+  scope: listFilters,
+  dropMissing: true,
+  fetchPage: (page, size) => keysAPI.list(page, size, { ...listFilters(), sort_by: 'created_at', sort_order: 'desc' }),
+  total: () => pagination.value.total,
+  pagination: pagination.value
+})
+
+const handleBulkUpdated = (succeededIds: number[]) => {
+  bulk.remove(succeededIds)
+  loadApiKeys()
+}
+
+const bulkActs = computed<BulkActItem[]>(() => {
+  const off = bulk.rows.filter((key) => key.status !== 'active')
+  const on = bulk.rows.filter((key) => key.status === 'active')
+  return [
+    { key: 'edit', label: t('keys.bulkEdit.title'), disabled: loading.value, onSelect: () => { showBulkEditModal.value = true } },
+    { key: 'enable', label: t('keys.enable'), count: off.length, onSelect: () => void bulk.act({ verb: t('keys.enable'), title: t('keys.enable'), message: t('bulk.keys.enable'), rows: off }, (key) => keysAPI.toggleStatus(key.id, 'active')) },
+    { key: 'disable', label: t('keys.disable'), count: on.length, onSelect: () => void bulk.act({ verb: t('keys.disable'), title: t('keys.disable'), message: t('bulk.keys.disable'), rows: on }, (key) => keysAPI.toggleStatus(key.id, 'inactive')) },
+    { key: 'delete', label: t('common.delete'), danger: true, onSelect: () => void bulk.act({ verb: t('common.delete'), title: t('keys.deleteKey'), message: t('bulk.keys.delete'), rows: bulk.rows, danger: true }, (key) => keysAPI.delete(key.id)) }
+  ]
+})
+
 const loadApiKeys = async () => {
   abortController?.abort()
   const controller = new AbortController()
@@ -1180,26 +1216,11 @@ const loadApiKeys = async () => {
   usageStats.value = {}
   usageLoading.value = false
   try {
-    // Build filters
-    const filters: {
-      search?: string
-      status?: string
-      group_id?: number | string
-      sort_by?: string
-      sort_order?: 'asc' | 'desc'
-    } = {}
-    if (filterSearch.value) filters.search = filterSearch.value
-    if (filterStatus.value) filters.status = filterStatus.value
-    if (filterGroupId.value !== '') filters.group_id = filterGroupId.value
-    filters.sort_by = sortState.value.sort_by
-    filters.sort_order = sortState.value.sort_order
-
-    const response = await keysAPI.list(pagination.value.page, pagination.value.page_size, filters, {
+    const response = await keysAPI.list(pagination.value.page, pagination.value.page_size, listFilters(), {
       signal
     })
     if (signal.aborted) return
     apiKeys.value = response.items
-    handleSelectionChange(selectedIds.value)
     pagination.value.total = response.total
     pagination.value.pages = response.pages
 
@@ -1272,20 +1293,20 @@ const closeUseKeyModal = () => {
 }
 
 const handlePageChange = (page: number) => {
-  selectedIds.value = []
+  bulk.clear()
   pagination.value.page = page
   loadApiKeys()
 }
 
 const handlePageSizeChange = (pageSize: number) => {
-  selectedIds.value = []
+  bulk.clear()
   pagination.value.page_size = pageSize
   pagination.value.page = 1
   loadApiKeys()
 }
 
 const handleSort = (key: string, order: 'asc' | 'desc') => {
-  selectedIds.value = []
+  bulk.clear()
   sortState.value.sort_by = key
   sortState.value.sort_order = order
   pagination.value.page = 1
@@ -1707,106 +1728,128 @@ onUnmounted(() => {
 
 <style scoped>
 /* The create and edit dialog: only what the shared parts do not draw. */
-.ag-key-band, .ag-key-thirds, .ag-key-reading, .ag-key-note { background: var(--ag-paper); }
-.ag-key-providers { min-width: 0; margin: 0; padding: 0; background: var(--ag-rule); }
-.ag-key-provider { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: calc(var(--ag-u) * 6); padding: var(--ag-u) 8px; text-align: center; cursor: pointer; }
-.ag-key-provider-marks { display: flex; align-items: center; justify-content: center; gap: var(--ag-u); height: 24px; }
+.ag-key-band, .ag-key-reading, .ag-key-note { background: var(--ag-paper); }
+.ag-key-providers { min-width: 0; margin: 0; padding: 0; background: var(--ag-wall); }
+/* A setting's line is 48px; what it opens stands under it in the same room. */
+.ag-key-option > .ag-setting { padding: var(--ag-space-02) var(--ag-pad-room); }
+.ag-key-option > :is(.ag-form, .ag-key-thirds) { padding-top: var(--ag-space-03); }
+.ag-key-provider { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ag-space-03); min-height: var(--ag-space-12); padding: var(--ag-space-05) var(--ag-space-03); text-align: center; cursor: pointer; }
+.ag-key-provider-marks { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-05); height: var(--ag-size-xs); }
 /* The chosen provider opens into the fields it decides, like any chosen tab. */
-.ag-key-provider:has(:checked) { font-weight: 700; }
-.ag-key-provider:has(:checked)::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--ag-zone); }
+.ag-key-provider:has(:checked) { font-weight: 600; }
+.ag-key-provider:has(:checked)::before { content: ''; position: absolute; inset: 0 0 auto; height: var(--ag-line-selected); background: var(--ag-zone); }
 .ag-key-provider:has(:checked)::after { content: ''; position: absolute; inset: auto 0 -1px; height: 1px; background: var(--ag-paper); }
-.ag-key-provider:has(:focus-visible) { outline: 2px solid var(--ag-ink); outline-offset: -5px; }
+.ag-key-provider:has(:focus-visible) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: -4px; }
 :root body .ag-key-provider:has(:disabled):not(#ag) { cursor: not-allowed; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
-.ag-key-note { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: var(--ag-band); margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; }
-.ag-key-providers > .ag-key-note { border-top: 1px solid var(--ag-rule); }
+.ag-key-note { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-04); min-height: var(--ag-band); margin: 0; padding: var(--ag-space-04) var(--ag-space-06); text-align: center; }
+.ag-key-providers > .ag-key-note { border-top: 1px solid var(--ag-wall) !important; }
 :root body .ag-key-error:not(#ag) { color: var(--ag-crit-ink) !important; }
-p.ag-key-error:not(.ag-key-note) { margin: 8px 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .ag-key-money { position: relative; }
-.ag-key-money::before { content: '¥'; position: absolute; z-index: 1; top: 50%; left: 17px; transform: translateY(-50%); pointer-events: none; }
-:root body .ag-key-money > .input:not(#ag) { padding-inline-start: 36px; }
+.ag-key-money::before { content: '¥'; position: absolute; z-index: 1; top: 50%; left: calc(var(--ag-space-05) + var(--ag-line)); transform: translateY(-50%); pointer-events: none; }
+:root body .ag-key-money > .input:not(#ag) { padding-inline-start: var(--ag-space-07); }
 :root body .ag-key-band .ag-group-badge:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-weight: 400; }
-:root body .ag-key-unset:not(#ag) { color: color-mix(in srgb, currentColor 65%, transparent) !important; }
-.ag-key-reading { padding: var(--ag-u) calc(var(--ag-u) * 1.5); }
-.ag-key-thirds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-u) calc(var(--ag-u) * 1.5); padding: calc(var(--ag-u) * 1.5); }
+:root body .ag-key-unset:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+.ag-key-reading { padding: var(--ag-space-05) var(--ag-space-06); }
+/* In a room the name stands over its sums, so every room has the same lines. */
+.ag-key-reading :deep(.ag-quota-values) { display: grid; justify-items: start; }
+.ag-key-reading :deep(.ag-quota-amounts) { margin-inline-start: 0; }
+.ag-key-thirds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-gap-field) var(--ag-gap-column); padding: var(--ag-pad-room); }
 @media (max-width: 767px) {
   /* Two rows of providers: under the first row stands another provider, not the fields. */
   .ag-key-provider:nth-child(-n + 2):has(:checked)::after { content: none; }
-  .ag-key-thirds { grid-template-columns: minmax(0, 1fr); padding: var(--ag-u); }
-  .ag-key-reading { padding-inline: var(--ag-u); }
+  .ag-key-thirds { grid-template-columns: minmax(0, 1fr); }
+  .ag-key-reading { padding-inline: var(--ag-space-05); }
 }
-/* The list. */
+/* The list. Its controls, then on a narrow screen its routes: 16px apart. */
+.ag-keys-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-group); }
 /* The picker's name stands level with its close mark, on one line or two. */
 :root body .ag-group-picker-head > .modal-title:not(#ag):not(#ag) { align-self: center; }
-/* The group picker's rows: name at the left wall, rate at the right. */
-:root body .ag-key-group-option:not(#ag) { display: flex; align-items: center; width: 100%; min-height: 64px; padding: 8px calc(var(--ag-u) * 1.5) 7px; text-align: left; }
+/* The group picker's rows: name under the search's mark, the tick under the close mark. */
+:root body .ag-key-group-option:not(#ag) { display: flex; align-items: center; width: 100%; min-height: var(--ag-row-list-tall); padding: var(--ag-space-03) var(--ag-space-05); text-align: left; }
 .ag-key-group-option + .ag-key-group-option { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-.ag-key-group-option:not(.select-option-selected):is(:hover, :focus-visible) { background: var(--ag-paper-2); }
+.ag-key-group-option:not(.select-option-selected):is(:hover, :focus-visible) { background: var(--ag-hover); }
 .select-search { flex: none; }
-:root body .ag-key-reset:not(#ag) { min-height: 24px; text-decoration: underline; text-underline-offset: 4px; }
+:root body .ag-key-reset:not(#ag) { min-height: var(--ag-size-xs); text-decoration: underline; text-underline-offset: 4px; }
 :root body .ag-key-past:not(#ag) { color: var(--ag-crit-ink) !important; }
-.ag-key-limits, .ag-key-windows { display: grid; gap: 8px; }
+.ag-key-limits, .ag-key-windows { display: grid; gap: var(--ag-space-03); }
 .ag-key-limits > .ag-key-reset { justify-self: center; }
-@media (max-width: 1023px) { :root body .ag-key-limits > .ag-key-reset:not(#ag) { min-height: var(--ag-control); padding-inline: var(--ag-u); } }
+@media (max-width: 1023px) { :root body .ag-key-limits > .ag-key-reset:not(#ag) { min-height: var(--ag-control); padding-inline: var(--ag-space-05); } }
 .ag-key-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-wrap: pretty; }
 .ag-key-usage { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* Today stands at the left end of the meter, thirty days at its right: every row has the same two edges. */
+.ag-key-usage > .ag-key-spend { flex-wrap: wrap; justify-content: space-between; gap: 0 var(--ag-gap-group); width: 100%; }
+/* Peak hours are the group's own second line: they stand under its name and rate, and widen neither. */
+.ag-key-group-button :deep(.ag-group-badge:has(.ag-badge-label + .ag-badge-label)) { display: grid; flex: 1 1 auto; grid-template-columns: minmax(0, auto) auto minmax(0, 1fr); gap: 0 var(--ag-space-03); }
+.ag-key-group-button :deep(.ag-group-identity + .ag-badge-label) { max-width: none; white-space: nowrap; }
+:root body .ag-key-group-button :deep(.ag-badge-label + .ag-badge-label):not(#ag):not(#ag):not(#ag) { grid-column: 1 / -1; width: 0; min-width: 100%; max-width: none; padding: 0; border: 0 !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: normal; text-wrap: balance; }
+:root body .ag-key-never:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 @media (min-width: 1024px) {
   /* One line for the name, one for the key: every row is as tall as the next. The whole name is its title. */
-  :root body .ag-keys-page :deep(.table-wrapper td):not(#ag):not(#ag) { height: 64px; padding-block: 4px 3px !important; }
+  :root body .ag-keys-page :deep(.table-wrapper td):not(#ag):not(#ag) { height: var(--ag-row-list-tall); padding-block: var(--ag-space-02) var(--ag-space-02) !important; }
   td .ag-key-name { max-width: 100%; }
   td .ag-key-name :deep(.ag-record-name) { min-width: 0; }
   td .ag-key-name :deep(span.ag-record-name) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  td .ag-key-name :deep(details.ag-record-name:not([open]) > summary > span) { -webkit-line-clamp: 1; }
+  /* A long name fills its line before it is cut: a clamp would break it at its first hyphen. */
+  td .ag-key-name :deep(details.ag-record-name:not([open]) > summary > span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   td .ag-key-group { display: flex; justify-content: center; }
-  :root body td .ag-key-group-button:not(#ag) { min-height: 40px; }
-  /* A group carries its rate and often a struck one: it needs more of the row than a key's name. One line; the title has the rest. */
+  :root body td .ag-key-group-button:not(#ag) { min-height: var(--ag-control); }
+  /* Shares of the frame by what each has to say: a group carries its rate and often a struck one, a key's readings a meter
+     and two sums, a date ten signs; the state takes the rest. */
   :root body .ag-keys-page :deep(.table-wrapper tr > [data-column='name']):not(#ag):not(#ag) { width: 18%; }
-  :root body .ag-keys-page :deep(.table-wrapper tr > [data-column='group']):not(#ag):not(#ag) { width: 22%; }
+  :root body .ag-keys-page :deep(.table-wrapper tr > [data-column='group']):not(#ag):not(#ag) { width: 21%; }
+  :root body .ag-keys-page :deep(.table-wrapper tr > [data-column='usage']):not(#ag):not(#ag) { width: 20%; }
+  :root body .ag-keys-page :deep(.table-wrapper tr > [data-column='expires_at']):not(#ag):not(#ag) { width: 10.5%; }
+  :root body .ag-keys-page :deep(.table-wrapper td:is([data-column='group'], [data-column='usage'], [data-column='expires_at'])):not(#ag):not(#ag) { padding-inline: var(--ag-space-02) !important; }
   /* Once shares of the frame no longer hold their words (byWords), a column is as wide as what it says, and what the window
      does not hold scrolls under the name and the acts. */
   :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper table):not(#ag):not(#ag) { min-width: max-content; table-layout: auto; }
-  :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column]:not([data-column='select'], [data-column='actions'])):not(#ag):not(#ag) { width: auto; padding-inline: 8px !important; }
-  :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column][data-column='name']):not(#ag):not(#ag) { width: 180px; padding-inline: 4px 12px !important; }
-  :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column][data-column='group']):not(#ag):not(#ag) { width: 196px; }
+  :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column]:not([data-column='select'], [data-column='actions'])):not(#ag):not(#ag) { width: auto; padding-inline: var(--ag-space-03) !important; }
+  :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column][data-column='name']):not(#ag):not(#ag) { width: 180px; padding-inline: var(--ag-space-03) var(--ag-space-04) !important; }
+  /* A column as wide as its words still keeps a name to its own share: one line, cut at the end. */
+  .ag-keys-page[data-columns='words'] td .ag-key-name { width: var(--ag-space-13); }
+  :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column][data-column='group']):not(#ag):not(#ag) { width: 232px; }
   :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column][data-column='usage']):not(#ag):not(#ag) { width: 204px; }
   :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column][data-column='status']):not(#ag):not(#ag) { width: 92px; }
   /* The windows of a key are a ledger: a line each over its own meter, the reset beside them, and the row stays as tall as the rest. */
-  :root body .ag-keys-page :deep(.table-wrapper td[data-column='rate_limit']):not(#ag):not(#ag) { padding-block: 2px 1px !important; }
-  td .ag-key-limits { display: grid; grid-template-columns: minmax(238px, max-content) auto; align-items: center; justify-content: center; column-gap: 12px; }
+  :root body .ag-keys-page :deep(.table-wrapper td[data-column='rate_limit']):not(#ag):not(#ag) { padding-block: var(--ag-space-01) 1px !important; }
+  td .ag-key-limits { display: grid; grid-template-columns: minmax(238px, max-content) auto; align-items: center; justify-content: center; column-gap: var(--ag-space-04); }
   td .ag-key-windows { gap: 0; }
-  td .ag-key-windows > .ag-quota-reading { grid-template-columns: minmax(0, 1fr) 70px; grid-template-rows: 16px 2px; gap: 1px 12px; height: 20px; }
-  :root body td .ag-key-windows > .ag-quota-reading :deep(:is(.ag-quota-values, .ag-quota-reset)):not(#ag):not(#ag) { flex-wrap: nowrap; line-height: 16px; white-space: nowrap; }
+  td .ag-key-windows > .ag-quota-reading { grid-template-columns: minmax(0, 1fr) 70px; grid-template-rows: 16px 2px; gap: 1px var(--ag-space-04); height: 20px; }
+  :root body td .ag-key-windows > .ag-quota-reading :deep(:is(.ag-quota-values, .ag-quota-reset)):not(#ag):not(#ag) { flex-wrap: nowrap; line-height: var(--ag-lead-caption); white-space: nowrap; }
   :root body td .ag-key-windows > .ag-quota-reading > :deep(.ag-quota-reset):not(#ag):not(#ag) { grid-area: 1 / 2; justify-content: flex-start; }
   :root body td .ag-key-windows > .ag-quota-reading > :deep(.ag-meter-track):not(#ag):not(#ag) { grid-area: 2 / 1 / auto / -1; height: 2px; border: 0 !important; background: color-mix(in srgb, currentColor 14%, transparent) !important; }
-  :root body td .ag-key-group-button :deep(.ag-group-name):not(#ag) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* Very large amounts take two lines rather than their neighbour's room. */
-  td .ag-key-spend { flex-wrap: wrap; }
-  /* A second label (peak hours) stands under the first, in one piece. */
-  td .ag-key-group-button :deep(.ag-badge-label) { max-width: none; white-space: nowrap; }
-  td .ag-key-group-button :deep(.ag-group-badge:has(.ag-badge-label + .ag-badge-label)) { flex-wrap: wrap; justify-content: center; width: min-content; min-width: 128px; gap: 0 8px; }
-  td .ag-key-group-button :deep(.ag-badge-label + .ag-badge-label) { padding: 0; border: 0 !important; }
-  td .ag-key-usage { width: 192px; max-width: 100%; margin-inline: auto; }
-  .ag-keys-page[data-columns='words'] td .ag-key-usage { width: 188px; }
+  /* A name too long for its line takes the row's second one; beside peak hours, which stand there, it is cut. The title has the rest. */
+  :root body td .ag-key-group-button :deep(.ag-group-name):not(#ag) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; word-break: keep-all; }
+  :root body td .ag-key-group-button :deep(.ag-group-badge:has(.ag-badge-label + .ag-badge-label) .ag-group-name):not(#ag) { display: block; text-overflow: ellipsis; white-space: nowrap; }
+  td .ag-key-group-button :deep(.ag-group-badge:has(.ag-badge-label + .ag-badge-label)) { grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto minmax(0, 1fr); min-width: 17ch; text-align: center; }
+  td .ag-key-group-button :deep(.ag-group-badge:has(.ag-badge-label + .ag-badge-label) > .ag-group-identity) { grid-column: 2; }
+  /* Large sums take two lines, and the row stays as tall as the rest. */
+  :root body .ag-keys-page :deep(.table-wrapper td[data-column='usage']):not(#ag):not(#ag) { padding-block: 1px !important; }
+  td .ag-key-usage, td .ag-key-usage > .ag-quota-reading { gap: var(--ag-space-01); }
+  td .ag-key-usage :deep(:is(.ag-quota-values, .ag-quota-amounts)) { row-gap: 0; }
+  td .ag-key-usage :deep(.ag-quota-values) { flex-wrap: nowrap; align-items: flex-start; }
+  td .ag-key-usage :deep(.ag-quota-values > :first-child) { flex: none; }
+  /* The whole column is the room of a key's readings: its meter and its two sums keep one line each. */
+  td .ag-key-usage { width: 100%; max-width: 100%; margin-inline: auto; }
   .ag-keys-page :deep(th[data-column='current_concurrency'] > div > span:first-child) {
     max-width: 11ch;
     white-space: normal;
     text-wrap: balance;
   }
-  .ag-keys-page :deep(td:is([data-column='expires_at'], [data-column='created_at'], [data-column='last_used_at']) > span) {
-    display: inline-block;
-    white-space: normal;
-    max-width: 11ch;
-    font-size: var(--ag-type-caption) !important;
-    line-height: var(--ag-lead-caption) !important;
-    font-variant-numeric: tabular-nums;
-  }
+  /* A time stands as date over hour, as in every other list. */
+  td > .ag-key-time { display: inline-block; max-width: 11ch; white-space: normal; font-variant-numeric: tabular-nums; }
 }
+/* On a card the readings name themselves: no label over their labels. */
+.ag-keys-page :deep(.data-card [data-field='usage'] > .data-card-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .data-card .ag-key-usage { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 .data-card .ag-key-group-button { width: 100%; min-height: var(--ag-control); }
+/* On a card the group is a value like the others, so its name and rate have their size. */
+:root body .data-card .ag-key-group-button :deep(:is(.ag-group-name, .ag-badge-label)):not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 @container ag-table (min-width: 676px) {
   .ag-keys-page :deep(.data-card-list) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--ag-g-15);
+    gap: var(--ag-space-05);
   }
   .ag-keys-page :deep(.data-card-list > *) { margin: 0; }
   .ag-keys-page :deep(.data-card-list > :not(.data-card)) { grid-column: 1 / -1; }

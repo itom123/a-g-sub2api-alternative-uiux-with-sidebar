@@ -1,9 +1,9 @@
 <template>
   <AppLayout>
     <div class="ag-set">
-      <header class="ag-title-card plugins-head">
-        <div class="ag-title-side" />
-        <div class="ag-floor gap-px">
+      <!-- The controls of every list (RecordToolbar): make on the axis, the tool on the right. A plugin is not searched. -->
+      <RecordToolbar>
+        <template #primary>
           <input
             :aria-label="t('admin.plugins.upload')"
             ref="fileInput"
@@ -13,15 +13,19 @@
             @change="handleFileSelected"
           />
           <button type="button" class="btn btn-primary" :disabled="uploading" :title="t('admin.plugins.uploadHint')" @click="fileInput?.click()">
-            <Icon name="upload" size="sm" />
+            <Icon name="upload" size="md" />
             {{ uploading ? t("common.processing") : t("admin.plugins.upload") }}
           </button>
-        </div>
-        <div class="ag-title-side"><RefreshButton class="ag-side-centre" :loading="loading" :disabled="loading" @refresh="loadPlugins" /></div>
-      </header>
+        </template>
+        <template #tools>
+          <button type="button" class="btn btn-secondary" :disabled="loading" :title="t('common.refresh')" :aria-label="t('common.refresh')" :aria-busy="loading ? 'true' : undefined" data-testid="refresh-button" @click="loadPlugins">
+            <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
+          </button>
+        </template>
+      </RecordToolbar>
 
       <PageLoading v-if="loading && !plugins.length" />
-      <p v-else-if="loadError" class="ag-room-state" role="alert">{{ loadError }}</p>
+      <EmptyState v-else-if="loadError" role="alert" :title="t('admin.plugins.loadFailed')" :description="loadError" retry @retry="loadPlugins" />
       <EmptyState v-else-if="!plugins.length" :title="t('admin.plugins.empty')" :description="t('admin.plugins.uploadHint')" />
 
       <!-- One plugin, one part of the page: what it is across the top, how it stands in four rooms, what can be done as
@@ -77,7 +81,7 @@
           </div>
         </dl>
 
-        <div class="ag-floor gap-px plugin-floor">
+        <div class="ag-floor">
           <button type="button" class="btn btn-secondary" :aria-expanded="opened.has(plugin.id)" :aria-controls="`plugin-details-${plugin.id}`" @click="toggleDetails(plugin.id)">
             {{ t("admin.plugins.details") }}
             <Icon :name="opened.has(plugin.id) ? 'chevronUp' : 'chevronDown'" size="sm" aria-hidden="true" />
@@ -94,9 +98,9 @@
           >{{ t("admin.plugins.enable") }}</button>
         </div>
 
-        <div v-if="opened.has(plugin.id)" :id="`plugin-details-${plugin.id}`" data-testid="plugin-details">
+        <div v-if="opened.has(plugin.id)" :id="`plugin-details-${plugin.id}`" class="plugin-papers" data-testid="plugin-details">
           <FactList :facts="factsOf(plugin)" />
-          <div class="ag-floor gap-px plugin-details-floor">
+          <div class="ag-floor">
             <button
               type="button"
               class="btn btn-secondary plugin-uninstall"
@@ -145,7 +149,6 @@
 </template>
 
 <script setup lang="ts">
-import RefreshButton from '@/components/common/RefreshButton.vue'
 import ActionDialog from "@/components/common/ActionDialog.vue";
 import { useActionDialog } from "@/composables/useActionDialog";
 import PageLoading from '@/components/common/PageLoading.vue'
@@ -161,6 +164,7 @@ import {
 } from "@/api/admin";
 import { useAppStore } from "@/stores";
 import AppLayout from "@/components/layout/AppLayout.vue";
+import RecordToolbar from "@/components/layout/RecordToolbar.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
 import Icon from "@/components/icons/Icon.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
@@ -381,7 +385,7 @@ async function testPlugin(plugin: PluginInstallation): Promise<void> {
     );
     if (result.success)
       appStore.showSuccess(result.message || t("admin.plugins.testSuccess"));
-    else appStore.showError(result.message || t("common.error"));
+    else appStore.showError(result.message || t("admin.plugins.testFailed"));
   } catch (error: unknown) {
     reportSensitiveActionError(error);
   } finally {
@@ -529,7 +533,7 @@ async function handleBridgeMessage(event: MessageEvent): Promise<void> {
         // may call config.test for lightweight status polling, not just as an
         // explicit "test" action, and those must not spam a success toast.
         if (!result.success)
-          appStore.showError(result.message || t("common.error"));
+          appStore.showError(result.message || t("admin.plugins.testFailed"));
         break;
       }
       case "plugin.status": {
@@ -595,29 +599,31 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-:root body .plugin-notice:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; overflow-wrap: anywhere; }
+:root body .plugin-notice:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-06); text-align: center; overflow-wrap: anywhere; }
+/* The four rooms, and the papers that open under the buttons, begin and end with a line, as in every section. */
+.plugin-readings { border-block: var(--ag-line) solid var(--ag-wall) !important; }
+.plugin-papers { border-top: var(--ag-line) solid var(--ag-wall) !important; }
 :root body .plugin-readings dd[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .plugin-notice:not(#ag), :root body .plugin-readings dd[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 .plugin-readings dd[data-tone]::before { content: '▲ '; }
 /* The share of traffic: a line to pull, or the same line filled in, and its figure at the right. */
-.plugin-rollout { display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: center; gap: 12px; width: 100%; }
+.plugin-rollout { display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: center; gap: var(--ag-space-04); width: 100%; }
 .plugin-rollout > :last-child { text-align: right; }
 :root body .plugin-range:not(#ag) { appearance: none; width: 100%; height: 24px; margin: 0; padding: 0; border: 0 !important; background: transparent !important; cursor: ew-resize; }
-.plugin-range::-webkit-slider-runnable-track { height: 12px; border: 1px solid var(--ag-rule); background: linear-gradient(to right, var(--ag-series-1) var(--fill), var(--ag-paper) var(--fill)); }
-.plugin-range::-moz-range-track { height: 10px; border: 1px solid var(--ag-rule); background: linear-gradient(to right, var(--ag-series-1) var(--fill), var(--ag-paper) var(--fill)); }
-.plugin-range::-webkit-slider-thumb { appearance: none; width: 8px; height: 24px; margin-top: -7px; border: 0; border-radius: 0; background: var(--ag-ink); }
-.plugin-range::-moz-range-thumb { width: 8px; height: 24px; border: 0; border-radius: 0; background: var(--ag-ink); }
-.plugin-details-floor { margin: 0; border-top: 1px solid var(--ag-rule); padding: 0; }
+/* The frame of the line is drawn inside it, so the grip reaches both ends and stands on its middle: 6px over it, 6 under. */
+.plugin-range::-webkit-slider-runnable-track { height: var(--ag-space-04); border: 0; background: linear-gradient(to right, var(--ag-series-1) var(--fill), var(--ag-paper) var(--fill)); box-shadow: inset 0 0 0 1px var(--ag-rule); }
+.plugin-range::-moz-range-track { height: var(--ag-space-04); border: 0; background: linear-gradient(to right, var(--ag-series-1) var(--fill), var(--ag-paper) var(--fill)); box-shadow: inset 0 0 0 1px var(--ag-rule); }
+.plugin-range::-webkit-slider-thumb { appearance: none; width: 8px; height: var(--ag-space-06); margin-top: calc((var(--ag-space-04) - var(--ag-space-06)) / 2); border: 0; border-radius: 0; background: var(--ag-ink); }
+.plugin-range::-moz-range-thumb { width: 8px; height: var(--ag-space-06); border: 0; border-radius: 0; background: var(--ag-ink); }
+.plugin-range:hover::-webkit-slider-thumb { background: var(--ag-ink-hover); }
+.plugin-range:hover::-moz-range-thumb { background: var(--ag-ink-hover); }
 :root body .plugin-uninstall:not(:disabled):not(#ag) { color: var(--ag-crit-ink) !important; }
 .plugin-frame { position: relative; min-height: 520px; overflow: hidden; }
 .plugin-frame > iframe { display: block; width: 100%; height: 100%; border: 0; }
-.plugin-frame-state { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 8px; padding: calc(var(--ag-u) * 2); text-align: center; text-wrap: balance; }
-@media (max-width: 1023px) { :root body .plugin-readings[data-words] dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); } }
+.plugin-frame-state { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: var(--ag-space-03); padding: var(--ag-space-07); text-align: center; text-wrap: balance; }
+@media (max-width: 1023px) { :root body .plugin-readings[data-words] dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
 @media (max-width: 767px) {
   /* A finger's height for the line to pull; the room does not grow by it. */
-  :root body .plugin-range:not(#ag):not(#ag) { height: var(--ag-control); margin-block: -8px; }
-  .plugin-floor { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  :root body .plugins-head:not(#ag) { grid-template-columns: 80px minmax(0, 1fr) 80px; }
-  :root body .plugins-head > :is(.ag-title-side, .ag-floor):not(#ag) { display: flex; grid-row: 1; grid-column: auto; }
+  :root body .plugin-range:not(#ag):not(#ag) { height: var(--ag-control); margin-block: calc(var(--ag-space-03) * -1); }
 }
 </style>

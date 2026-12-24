@@ -16,10 +16,11 @@ vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: vi.fn().mockResolvedValu
 vi.mock('@/api/admin/ops', () => ({ opsAPI: { listAlertRules: vi.fn().mockResolvedValue([]), createAlertRule } }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: vi.fn(), showSuccess: vi.fn() }) }))
 
-async function openBlankRule() {
-  const pass = { template: '<div><slot name="search" /><slot name="tools" /><slot /></div>' }
+async function openBlankRule(attachTo?: Element) {
+  const pass = { template: '<div><slot name="search" /><slot name="primary" /><slot name="tools" /><slot /></div>' }
   const wrapper = shallowMount(OpsAlertRulesCard, {
     props: { show: true },
+    attachTo,
     global: { stubs: { RecordToolbar: pass, SetSection: pass, BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' } } },
   })
   await flushPromises()
@@ -47,6 +48,20 @@ describe('alert rule integer durations', () => {
     expect(wrapper.text()).not.toContain('admin.ops.alertRules.validation.nameRequired')
     await wrapper.findAll('button').find(b => b.text() === 'common.save')!.trigger('click')
     expect(wrapper.text()).toContain('admin.ops.alertRules.validation.nameRequired')
+    expect(createAlertRule).not.toHaveBeenCalled()
+  })
+  it('puts the cursor into the first wrong field and says each fault under its own field', async () => {
+    const wrapper = await openBlankRule(document.body)
+    const cooldown = wrapper.get('input[min="0"][max="1440"]')
+    await cooldown.setValue('-1')
+    const name = wrapper.get('input[type="text"]')
+    expect(document.activeElement).not.toBe(name.element)
+    await wrapper.findAll('button').find(b => b.text() === 'common.save')!.trigger('click')
+    expect(document.activeElement).toBe(name.element)
+    for (const [field, words] of [[name, 'nameRequired'], [cooldown, 'cooldownRange']] as const) {
+      expect(field.attributes('aria-invalid')).toBe('true')
+      expect(document.getElementById(field.attributes('aria-describedby')!)?.textContent).toBe(`admin.ops.alertRules.validation.${words}`)
+    }
     expect(createAlertRule).not.toHaveBeenCalled()
   })
   it('allows whole-minute boundaries and a fractional metric threshold', async () => {

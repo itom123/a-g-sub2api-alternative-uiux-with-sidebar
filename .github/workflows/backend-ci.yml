@@ -191,7 +191,7 @@ jobs:
                 "\($path) \($passed)/\(.assertionResults | length) passed",
                 (.assertionResults | to_entries[] | select(.value.status != "passed") |
                   "\($path) case \(.key + 1) did not pass")),
-              (.success and ($files | map(.assertionResults | length)) == [2,38,3,5,7,18,12,16,1,15,38,8,8,23,4,1,13,15,34] and
+              (.success and ($files | map(.assertionResults | length)) == [2,38,3,5,7,18,13,16,1,15,38,8,8,23,4,1,13,17,34] and
                all($files[]; .status == "passed" and all(.assertionResults[]; .status == "passed")))
             end
           ' "${specs[@]}" < "$work/vitest.json"

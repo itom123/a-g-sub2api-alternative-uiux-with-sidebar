@@ -220,6 +220,26 @@ func (h *AnnouncementHandler) Delete(c *gin.Context) {
 	response.Success(c, gin.H{"message": "Announcement deleted successfully"})
 }
 
+// PreviewReach counts whom a set of targeting rules would reach, before anything is saved
+// POST /api/v1/admin/announcements/reach
+func (h *AnnouncementHandler) PreviewReach(c *gin.Context) {
+	// A count changes nothing, and the editor asks for one after every edit.
+	middleware2.SkipAudit(c)
+	var req struct {
+		Targeting service.AnnouncementTargeting `json:"targeting"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	reach, err := h.announcementService.PreviewReach(c.Request.Context(), req.Targeting)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, reach)
+}
+
 // ListReadStatus handles listing users read status for an announcement
 // GET /api/v1/admin/announcements/:id/read-status
 func (h *AnnouncementHandler) ListReadStatus(c *gin.Context) {

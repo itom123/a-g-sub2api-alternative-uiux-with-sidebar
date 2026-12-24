@@ -1,8 +1,11 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.users.groups')" width="wide" @close="$emit('close')">
     <div v-if="user" class="ag-sections">
-      <SetSection :title="user.email" :level="4">
-        <template v-if="!loading && publicGroupConfigs.length > 0" #default>
+      <SetSection v-if="!loaded" :title="user.email" :level="4" bare>
+        <DataTable class="ag-group-rows" :lines="1" :columns="columns" :data="[]" :loading="loading" :error="t('admin.users.failedToLoadGroups')" @retry="load" />
+      </SetSection>
+      <SetSection v-else :title="user.email" :level="4">
+        <template v-if="publicGroupConfigs.length > 0" #default>
           <SettingRow class="ag-wide" :label="t('admin.users.restrictPublicGroups')" :hint="t('admin.users.restrictPublicGroupsHint')" :control-id="`${fieldId}-restrict`">
             <Toggle
               :id="`${fieldId}-restrict`"
@@ -15,13 +18,13 @@
           </SettingRow>
         </template>
       </SetSection>
-      <div v-if="loading" class="ag-room-state"><LoadingSpinner size="xl" /></div>
-      <EmptyState v-else-if="loaded && groupConfigs.length === 0" :title="t('common.noGroupsAvailable')" />
-      <template v-else>
+      <EmptyState v-if="loaded && groupConfigs.length === 0" :title="t('common.noGroupsAvailable')" />
+      <template v-else-if="loaded">
         <!-- An exclusive group is granted row by row; an empty rate is the group's own. -->
         <SetSection v-if="exclusiveGroupConfigs.length > 0" :title="t('admin.users.exclusiveGroups')" :level="4" bare>
           <DataTable
             class="ag-group-rows"
+            :lines="1"
             :columns="columns"
             :data="exclusiveGroupConfigs"
             row-key="groupId"
@@ -51,6 +54,7 @@
         <SetSection v-if="publicGroupConfigs.length > 0" :title="restrictPublicGroups ? t('admin.users.publicGroupsRestricted') : t('admin.users.publicGroups')" :level="4" bare>
           <DataTable
             class="ag-group-rows"
+            :lines="1"
             :columns="columns"
             :data="publicGroupConfigs"
             row-key="groupId"
@@ -95,13 +99,13 @@ import { useId, ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
+import { extractApiErrorMessage } from '@/utils/apiError'
 import type { AdminUser, Group, GroupPlatform } from '@/types'
 import type { Column } from '@/components/common/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -133,7 +137,7 @@ const restrictPublicGroups = ref(false)
 
 const columns = computed<Column[]>(() => [
   { key: 'groupName', label: t('admin.users.group'), mobileRole: 'title' },
-  { key: 'defaultRate', label: t('admin.users.defaultRate'), mobileRole: 'pair' },
+  { key: 'defaultRate', label: t('admin.users.defaultRate'), numeric: true, mobileRole: 'pair' },
   { key: 'customRate', label: t('admin.users.customRate'), mobileRole: 'pair' }
 ])
 
@@ -250,6 +254,7 @@ const handleSave = async () => {
     emit('close')
   } catch (error) {
     console.error('Failed to update user group config:', error)
+    appStore.showError(extractApiErrorMessage(error, t('admin.users.failedToUpdateAllowedGroups')))
   } finally {
     submitting.value = false
   }
@@ -260,11 +265,12 @@ const handleSave = async () => {
 /* The rates stand on the same two lines in both lists, with check marks in front of the names or without. */
 :root body .ag-sections .ag-group-rows :deep(tr > [data-column='groupName']):not(#ag):not(#ag) { width: auto; }
 :root body .ag-sections .ag-group-rows :deep(tr > :is([data-column='defaultRate'], [data-column='customRate'])):not(#ag):not(#ag) { width: 25%; }
-:root body .ag-rate:not(#ag) { width: 100%; max-width: 144px; text-align: center; appearance: textfield; }
-:root body .data-card .ag-rate:not(#ag) { max-width: none; }
+/* A group is one line, so its rate is a dense field: 32px in a row of 48. A card keeps the 40px a finger needs. */
+:root body .ag-rate.input:not(#ag):not(#ag) { width: 100%; max-width: 144px; height: var(--ag-control-sm); min-height: var(--ag-control-sm); text-align: center; appearance: textfield; }
+:root body .data-card .ag-rate.input:not(#ag):not(#ag) { max-width: none; height: var(--ag-control); min-height: var(--ag-control); }
 /* On a card the default stands level with the field beside it. */
 .ag-group-rows :deep(.data-card [data-field='defaultRate'] .data-card-value) { display: flex; align-items: center; min-height: var(--ag-control); }
 .ag-group-rows :deep(td .ag-group-name) { -webkit-line-clamp: 1; word-break: break-all; }
-:root body .ag-sections :deep(.ag-group-rows .data-card .ag-group-name):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; }
+:root body .ag-sections :deep(.ag-group-rows .data-card .ag-group-name):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
 .ag-rate::-webkit-outer-spin-button, .ag-rate::-webkit-inner-spin-button { margin: 0; appearance: none; }
 </style>

@@ -1,16 +1,16 @@
 <template>
   <BaseDialog :show="!!apiKey" :title="t('keys.workBuddySetup.title')" width="wide" @close="$emit('close')">
     <!-- Four numbered steps in the order WorkBuddy asks for them. The connection is a form of the same shape as a title
-         card: the field's name in the left quarter, its value on the axis, copy in the right quarter. -->
+         card: the field's name at the left wall, its value on the axis, copy at the right wall. -->
     <div class="ag-sections">
-      <SetSection :title="`1 · ${t('keys.workBuddySetup.stepOpen')}`" />
+      <SetSection class="wb-open" :title="`1 · ${t('keys.workBuddySetup.stepOpen')}`" />
 
       <SetSection :title="`2 · ${t('keys.workBuddySetup.stepConnect')}`" bare>
         <template #left><SetupRouteSelect v-model="chosenRoute" :routes="routes ?? []" /></template>
         <template #right><span class="ag-title-word">{{ t('keys.group') }} · {{ apiKey?.group?.name || '—' }}</span></template>
         <div class="ag-sections">
           <div v-for="field in connectionFields" :key="field.label" class="ag-title-card">
-            <component :is="field.key === 'model' ? 'label' : 'span'" class="ag-title-word" :for="field.key === 'model' ? modelId : undefined">{{ field.label }}</component>
+            <div class="ag-title-side"><component :is="field.key === 'model' ? 'label' : 'span'" class="ag-title-word" :for="field.key === 'model' ? modelId : undefined">{{ field.label }}</component></div>
             <template v-if="field.key === 'model'">
               <NativeSelect v-if="models.length" :id="modelId" v-model="model" fill>
                 <option v-for="id in models" :key="id" :value="id">{{ id }}</option>
@@ -31,6 +31,7 @@
       </SetSection>
 
       <SetSection :title="`3 · ${t('keys.workBuddySetup.advanced')}`" bare>
+        <!-- Which model these settings are for: a typed ID too is named here -->
         <template #left><span class="ag-title-word">{{ model || '—' }}</span></template>
         <template #right><span class="ag-title-word" :title="t('keys.workBuddySetup.catalogHint')">{{ t('keys.workBuddySetup.unknownNote') }}</span></template>
         <div class="ag-sections">
@@ -164,25 +165,29 @@ watch(() => props.apiKey, async (key, _previous, onCleanup) => {
 </script>
 
 <style scoped>
+/* A model's name or a group's is one word of any length. */
+.ag-title-side > .ag-title-word { min-width: 0; line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
 /* The value stands on the axis of its room; the room is the field. */
-:root body .wb-value:not(#ag) { display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--ag-band); padding: 8px 12px; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-align-last: center; overflow-wrap: anywhere; font-variant-ligatures: none; }
-:root body .wb-value:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink) !important; outline-offset: -5px; }
-.wb-note { display: grid; gap: 4px; padding: var(--ag-u) calc(var(--ag-u) * 1.5); background: var(--ag-paper); text-align: center; text-wrap: balance; }
+:root body .wb-value:not(#ag) { display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-04); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-align-last: center; overflow-wrap: anywhere; font-variant-ligatures: none; }
+:root body .wb-value:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -5px; }
+.wb-note { display: grid; gap: var(--ag-space-02); padding: var(--ag-space-05) var(--ag-space-06); background: var(--ag-paper); text-align: center; text-wrap: balance; }
 :root body .wb-note > *:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-.wb-note > ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; padding: 0; list-style: none; }
+.wb-note > ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--ag-space-06); padding: 0; list-style: none; }
 :root body .wb-caution:not(#ag) { color: var(--ag-warn-ink) !important; }
 .wb-caution::before { content: '▲ '; }
 .wb-settings { margin: 0; }
-.wb-settings > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--ag-band); padding: 8px calc(var(--ag-u) * 1.5); }
-:root body .wb-settings :is(dt, dd):not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-:root body .wb-settings dd:not(#ag) { font-weight: 600; text-align: right; }
+.wb-settings > div { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-04); min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-06); }
+/* Read like every list of facts (FactList.vue): the name in a caption, the value in body type. */
+:root body .wb-settings dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .wb-settings dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-align: right; }
 @media (max-width: 767px) {
   /* The name and its copy share a line, the value takes the next. */
   .ag-title-card > .wb-room, .ag-title-card > .native-select { grid-row: 2; grid-column: 1 / -1; }
-  :root body code.wb-value:not(#ag) { font-size: var(--ag-type-caption); }
-  .wb-settings > div { padding-inline: var(--ag-u); }
-  .wb-note { padding-inline: var(--ag-u); }
+  .wb-settings > div { padding-inline: var(--ag-space-05); }
+  .wb-note { padding-inline: var(--ag-space-05); }
+  /* On a phone a sentence is read, not a caption (owner, 10 December 2026). */
+  :root body .wb-note > *:not(#ag), :root body .wb-note li:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 }
 /* Chinese lines break after a mark, never inside a word. */
-:root:lang(zh) body .wb-note > p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+:root:lang(zh) body .wb-note > p:not(#ag), :root:lang(zh) body .wb-open :deep(h3):not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
 </style>

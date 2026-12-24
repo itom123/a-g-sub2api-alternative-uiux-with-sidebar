@@ -112,13 +112,15 @@ function handleUpload(event: Event) {
 </script>
 
 <style scoped>
-.ag-upload { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 1px; height: var(--ag-control); border: 1px solid var(--ag-rule); background: var(--ag-rule); }
-.ag-upload:has(> .ag-upload-clear) { grid-template-columns: 38px minmax(0, 1fr) 38px; }
+.ag-upload { display: grid; grid-template-columns: calc(var(--ag-control) - 2 * var(--ag-line)) minmax(0, 1fr); gap: var(--ag-gap-wall); height: var(--ag-control); border: var(--ag-line) solid var(--ag-rule); background: var(--ag-wall); }
+.ag-upload:has(> .ag-upload-clear) { grid-template-columns: calc(var(--ag-control) - 2 * var(--ag-line)) minmax(0, 1fr) calc(var(--ag-control) - 2 * var(--ag-line)); }
 .ag-upload > * { display: flex; align-items: center; justify-content: center; min-width: 0; background: var(--ag-paper); }
 .ag-upload-mark { display: block; width: 24px; height: 24px; object-fit: contain; }
 .ag-upload-mark :deep(svg) { width: 100%; height: 100%; }
-.ag-upload-pick { position: relative; padding: 0 12px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; cursor: pointer; }
-:root body .ag-upload-clear:not(#ag) { padding: 0; }
-.ag-upload-pick:hover, .ag-upload-pick:focus-within, :root body .ag-upload-clear:hover:not(#ag), :root body .ag-upload-clear:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
-:root body .ag-upload-error:not(#ag) { margin: 4px 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: var(--ag-crit-ink) !important; }
+.ag-upload-pick { position: relative; padding: 0 var(--ag-space-05); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; cursor: pointer; }
+:root body .ag-upload-clear:not(#ag) { padding: 0; border: 0; }
+/* Under the pointer the room's surface changes; the keyboard's ring lies inside it. */
+.ag-upload-pick:hover, :root body .ag-upload-clear:hover:not(#ag) { background: var(--ag-hover) !important; }
+.ag-upload-pick:focus-within, :root body .ag-upload-clear:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -4px; }
+:root body .ag-upload-error:not(#ag) { margin: var(--ag-gap-help) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: var(--ag-crit-ink) !important; }
 </style>

@@ -12,21 +12,28 @@
       </RecordToolbar>
       <!-- Nothing could be read: the reason stands in the list's place, never above an empty list that would say "none". -->
       <p v-if="error && overview" class="glaud-note" role="alert">{{ error }}</p>
-      <EmptyState v-else-if="error" role="alert" :title="error" />
+      <EmptyState v-else-if="error" role="alert" :title="error" retry @retry="refresh" />
       <p v-if="notice" class="glaud-note" role="status">{{ notice }}</p>
 
-      <DataTable v-if="overview || !error" :id="`glaud-panel-${view}`" role="tabpanel" :aria-labelledby="`glaud-tab-${view}`" :data-view="view" :columns="columns" :data="overview?.entries || []" :loading="loading" row-key="user_id" :actions-count="2">
-        <template #cell-email="{ row }"><span class="ag-cell-lines"><span class="truncate" :title="row.email"><BreakingText :text="row.email" /></span><span v-if="row.username" class="ag-cell-note truncate" :title="row.username">{{ row.username }}</span></span></template>
-        <template #cell-reason="{ value }"><RecordName v-if="value" :name="value" /><span v-else>—</span></template>
-        <template #cell-requested_at="{ value }"><time v-if="value" :datetime="value">{{ formatDateTimeToMinute(value, locale) }}</time><span v-else>—</span></template>
-        <!-- The column says what was sent; a card has no head, so there the state is a sentence. -->
-        <template #cell-delivery="{ row, mobile }"><span class="badge" :class="deliveryMark[(row as AdminEntry).delivery]" :title="mobile ? undefined : t('glaud.delivery.' + row.delivery)">{{ t((mobile ? 'glaud.delivery.' : 'glaud.deliveryStates.') + row.delivery) }}</span></template>
-        <template #cell-actions="{ row, mobile }"><RowActions :words="view === 'requests'" :actions="actionsFor(row as AdminEntry)" :mobile="mobile" :label="row.email" /></template>
-        <template #empty><EmptyState :title="t('glaud.emptyEntries')" /></template>
-      </DataTable>
-      <div v-if="overview || !error"><Pagination :total="overview?.total || 0" :page="page" :page-size="pageSize" :page-size-options="[10, 20, 50, 100]" @update:page="page = $event" @update:page-size="pageSize = $event" /></div>
+      <!-- The list and its foot in one frame; on a narrow screen each record is a frame of its own. -->
+      <div v-if="overview || !error" class="glaud-admin-list" :class="{ 'ag-frameless': stacked }">
+        <DataTable :id="`glaud-panel-${view}`" role="tabpanel" :aria-labelledby="`glaud-tab-${view}`" :data-view="view" :columns="columns" :data="overview?.entries || []" :loading="loading" row-key="user_id" selectable :selected-keys="bulk.ids" :selection-label="(entry: AdminEntry) => t('common.selectRow', { name: entry.email })" :actions-count="2" @update:selected-keys="bulk.setIds">
+          <template #cell-email="{ row }"><span class="ag-cell-lines"><span class="truncate" :title="row.email"><BreakingText :text="row.email" /></span><span v-if="row.username" class="ag-cell-note truncate" :title="row.username">{{ row.username }}</span></span></template>
+          <template #cell-reason="{ value }"><RecordName v-if="value" :name="value" /><span v-else>—</span></template>
+          <template #cell-requested_at="{ value }"><time v-if="value" :datetime="value">{{ formatDateTimeToMinute(value, locale) }}</time><span v-else>—</span></template>
+          <!-- The column says what was sent; a card has no head, so there the state is a sentence. -->
+          <template #cell-delivery="{ row, mobile }"><span class="badge" :class="deliveryMark[(row as AdminEntry).delivery]" :title="mobile ? undefined : t('glaud.delivery.' + row.delivery)">{{ t((mobile ? 'glaud.delivery.' : 'glaud.deliveryStates.') + row.delivery) }}</span></template>
+          <template #cell-actions="{ row, mobile }"><RowActions :words="view === 'requests'" :actions="actionsFor(row as AdminEntry)" :mobile="mobile" :label="row.email" /></template>
+          <template #empty><EmptyState :title="t('glaud.emptyEntries')" /></template>
+        </DataTable>
+        <BulkBand :list="bulk" :acts="bulkActs" />
+        <Pagination v-if="overview?.total" class="glaud-admin-foot" :total="overview.total" :page="page" :page-size="pageSize" :page-size-options="[10, 20, 50, 100]" @update:page="page = $event" @update:page-size="pageSize = $event" />
+      </div>
 
-      <details class="glaud-fold glaud-service-details"><summary>{{ t('glaud.health') }}</summary><GlaudHealth @denied="failed" /></details>
+      <!-- The service behind the list is a part of its own. -->
+      <div class="ag-part">
+        <details class="glaud-fold glaud-service-details"><summary>{{ t('glaud.health') }}</summary><GlaudHealth @denied="failed" /></details>
+      </div>
       <ConfirmDialog :show="!!confirmEntry" :title="t('glaud.revoke')" :message="t('glaud.confirmRevoke', { email: confirmEntry?.email || '' })" :confirm-text="t('glaud.revoke')" danger @cancel="confirmEntry = undefined" @confirm="confirmRevoke" />
     </div>
   </AppLayout>
@@ -44,8 +51,11 @@ import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import { formatDateTimeToMinute } from '@/utils/format'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useMediaQuery } from '@vueuse/core'
 import { glaudAPI, httpFailure, type AdminAction, type AdminEntry, type AdminOverview } from '@/api/glaud'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
+import { useBulkList } from '@/composables/useBulkList'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -56,6 +66,8 @@ import '@/components/glaud/glaud.css'
 const { t, locale } = useI18n()
 const auth = useAuthStore()
 const overview = ref<AdminOverview>()
+// Below the desktop the table is cards (DataTable), and a card brings its own frame.
+const stacked = useMediaQuery('(max-width: 1023px)')
 const view = ref<'members' | 'requests'>('members')
 const tabs = computed(() => {
   const waiting = overview.value?.pending ?? 0
@@ -121,6 +133,25 @@ async function decide(entry: AdminEntry, action: AdminAction) {
   catch (e) { failed(e); if (httpFailure(e).status === 409) await refresh() }
   finally { busy.value=false }
 }
+const bulk = useBulkList<AdminEntry>({
+  rows: computed(() => overview.value?.entries ?? []),
+  getId: (entry) => entry.user_id,
+  getName: (entry) => entry.email,
+  reload: () => refresh(),
+  scope: () => [view.value, search.value, page.value, pageSize.value],
+  dropMissing: true,
+  describeError: (failure) => httpFailure(failure).message || t('glaud.actionError')
+})
+const decideAll = (action: AdminAction, message: string, danger = false) => {
+  const label = t(`glaud.${action}`)
+  void bulk.act({ verb: label, title: label, message, rows: bulk.rows, danger }, (entry) => glaudAPI.decide(entry.user_id, action, entry.revision))
+}
+const bulkActs = computed<BulkActItem[]>(() => view.value === 'requests'
+  ? [
+      { key: 'approve', label: t('glaud.approve'), disabled: busy.value, onSelect: () => decideAll('approve', t('bulk.glaud.approve')) },
+      { key: 'reject', label: t('glaud.reject'), danger: true, disabled: busy.value, onSelect: () => decideAll('reject', t('bulk.glaud.reject'), true) }
+    ]
+  : [{ key: 'revoke', label: t('glaud.revoke'), danger: true, disabled: busy.value, onSelect: () => decideAll('revoke', t('bulk.glaud.revoke'), true) }])
 function confirmRevoke() { const entry=confirmEntry.value; confirmEntry.value=undefined; if (entry) void decide(entry,'revoke') }
 function focused() { if (!document.hidden && !busy.value) void refresh() }
 watch([view,search,pageSize], () => { controller?.abort(); generation++; loading.value=false; page.value=1; overview.value=undefined; confirmEntry.value=undefined; clearTimeout(debounce); debounce=setTimeout(refresh,200) })

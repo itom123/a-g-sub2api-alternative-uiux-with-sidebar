@@ -1,116 +1,208 @@
 /*
- * AG_> composition: every page is shot flat-on. Loaded after ag-system.css, which holds the tokens, type and controls.
+ * AG_> composition. Loaded after ag-system.css (controls and colour) and ag-tokens.css (every number).
  * The rules are DESIGN.md, "Composition"; the short form:
  *
  *   1. One axis. Everything is centred on it, or stands left of it with a twin of the same width on the right.
- *   2. Equal rooms. A page is one frame cut into halves, thirds or quarters, never 62 and 38. Rooms share their walls:
- *      the frame is ink, the rooms are paper laid on it 1px apart, so a quarter line and a half line are one line.
- *   3. One module. Heights and gaps are multiples of 16px: bands 48, headers 64, margins 32 on all four sides.
- *   4. A section opens with a title card: its name on the axis, a control in each outer quarter.
- *   5. One star. The page's main figure alone gets a frame inside the frame.
- *   6. One figure, one place; a control that would change nothing is not drawn; detail waits behind a named tab.
- *   7. Rows mirror: the first column is flush left, the last flush right, everything between is centred.
+ *   2. Space says what belongs together (Carbon and Atlassian, Spacing). Rooms of one picture touch, one soft line apart.
+ *      A title stands 16px over what it names. Sections stand 32px apart; a part with its own title, 48px.
+ *   3. One frame, one section. The ink frame holds what is read together; nothing inside it draws a second box.
+ *   4. Equal rooms: halves, thirds or quarters, never 62 and 38.
+ *   5. The parent owns the space: a part of a page has no margin of its own.
+ *   6. One star. The page's main figure alone gets a frame inside the frame.
+ *   7. One figure, one place; a control that would change nothing is not drawn; detail waits behind a named tab.
  */
-:root { --ag-u: 16px; --ag-band: 48px; --ag-margin: 32px; --ag-set-limit: 1344px; }
-@media (max-width: 1023px) { :root { --ag-margin: 16px; } }
 
-/* ===================================================================== 1. The set: one frame, equal rooms */
+/* ===================================================================== 1. The page: a stack of sections */
 .ag-shell { --ag-page-inset: var(--ag-margin); --ag-page-limit: calc(var(--ag-set-limit) + 2 * var(--ag-margin)); }
-/* Touching frames share one line (owner, 5 December: "whenever the edges of boxes converge, the thickness doubles"): the 1px of ink between two rooms. A room draws no frame. */
-:root body .ag-set:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; margin: 0; padding: 1px; background: var(--ag-rule); }
-.ag-set > *, .ag-rooms > * { min-width: 0; background: var(--ag-paper); }
-.ag-rooms { display: grid; grid-template-columns: repeat(var(--ag-rooms, 2), minmax(0, 1fr)); gap: 1px; }
-.ag-rooms.ag-rooms, .ag-set > .ag-rooms { background: var(--ag-rule); }
+/* .ag-set is the page (or a sheet of its own); .ag-part groups a title with everything it names; .ag-sections directly on
+   a page is a stack of the same kind. Each of them spaces its own children; none of the children has a margin. */
+:root body :is(.ag-set, .ag-part, .ag-set > .ag-sections, .ag-part > .ag-sections):not(#ag) { display: block; min-width: 0; margin: 0; padding: 0; border: 0 !important; background: transparent !important; }
+:root body :is(.ag-set, .ag-part, .ag-set > .ag-sections, .ag-part > .ag-sections) > *:not(#ag) { margin: 0; }
+:root body :is(.ag-set, .ag-part, .ag-set > .ag-sections, .ag-part > .ag-sections) > :not(:empty, .sr-only, [style*='display: none']) ~ *:not(.sr-only):not(#ag) { margin-top: var(--ag-gap-section); }
+:root body .ag-part > :not(:empty, .sr-only, [style*='display: none']) ~ *:not(.sr-only):not(#ag):not(#ag),
+:root body :is(.ag-set, .ag-set > .ag-sections) > :is(.ag-title-card, .ag-record-toolbar, .ag-hub-tabs, .ag-controls, [role='alert']) + *:not(#ag):not(#ag) { margin-top: var(--ag-gap-group); }
+:root body :is(.ag-set, .ag-set > .ag-sections) > :not(:empty) ~ :is(.ag-title-card, .ag-part):not(#ag):not(#ag) { margin-top: var(--ag-gap-part); }
+/* A warning stands 16px over what it speaks about, also when that begins with a title. */
+:root body :is(.ag-set, .ag-set > .ag-sections) > [role='alert'] + :is(.ag-title-card, .ag-part):not(#ag):not(#ag):not(#ag) { margin-top: var(--ag-gap-group); }
+:root body :is(.ag-set, .ag-part, .ag-set > .ag-sections, .ag-part > .ag-sections) > .ag-view-tabs + *:not(#ag):not(#ag):not(#ag) { margin-top: 0; border-top: 0 !important; }
+/* The frame: 1px of ink around one section. Titles, tabs, controls and buttons stand free on the page. */
+:root body :is(.ag-set, .ag-part, .ag-set > .ag-sections, .ag-part > .ag-sections) > :not(.ag-title-card, .ag-view-tabs, .ag-hub-tabs, .ag-record-toolbar, .ag-controls, .ag-floor, .ag-part, .ag-set, .ag-sections, .ag-frameless, .sr-only):not(#ag), :root body .ag-frame:not(#ag) { border: var(--ag-line) solid var(--ag-rule) !important; background: var(--ag-paper); }
+
+/* Rooms of one picture touch: Carbon's condensed gutter, 1px of border-subtle. Touching frames share one line (owner, 5
+   December: "whenever the edges of boxes converge, the thickness doubles"), so a room draws none of its own. */
+.ag-rooms { display: grid; grid-template-columns: repeat(var(--ag-rooms, 2), minmax(0, 1fr)); gap: var(--ag-gap-wall); }
+.ag-rooms > * { min-width: 0; background: var(--ag-paper); }
+:root body .ag-rooms:not(#ag) { background: var(--ag-wall) !important; }
 .ag-rooms > :only-child { grid-column: 1 / -1; }
-.ag-room { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(var(--ag-u) * 1.5) var(--ag-u); text-align: center; }
+.ag-room { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: var(--ag-pad-room) var(--ag-space-05); text-align: center; }
 @media (max-width: 767px) { .ag-rooms[data-stack] { grid-template-columns: minmax(0, 1fr); } .ag-rooms[data-pair] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* The title card: name on the axis, a control filling each outer quarter. An empty quarter stays, as the twin. */
-.ag-title-card { --ag-quarter: calc((100% - 3px) / 4); display: grid; grid-template-columns: var(--ag-quarter) minmax(0, 1fr) var(--ag-quarter); gap: 1px; align-items: stretch; min-height: var(--ag-band); background: var(--ag-rule) !important; }
-.ag-title-card > * { min-width: 0; background: var(--ag-paper); }
-.ag-title-card > :is(h2, h3, h4) { display: flex; align-items: center; justify-content: center; gap: var(--ag-u); }
-:root body .ag-title-card > h2:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); }
-:root body .ag-title-card > :is(h3, h4, h2[data-plain]):not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
-:root body .ag-title-card > :is(h2, h3, h4):not(#ag) { padding: 4px var(--ag-u); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+/* The title card: name on the axis, a control over each outer quarter of the frame below. A side without a control stays
+   open space, as wide as its twin. On the page its controls are fields; inside a room they are bare words. */
+.ag-title-card { --ag-quarter: 25%; display: grid; grid-template-columns: var(--ag-quarter) minmax(0, 1fr) var(--ag-quarter); align-items: center; min-height: var(--ag-band); background: var(--ag-paper); }
+.ag-title-card > * { min-width: 0; }
+.ag-title-card > :is(h2, h3, h4) { display: flex; align-items: center; justify-content: center; gap: var(--ag-gap-group); }
+:root body .ag-title-card > h2:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 600; line-height: var(--ag-lead-title); }
+:root body .ag-title-card > :is(h3, h4, h2[data-plain]):not(#ag) { margin: 0; font-size: var(--ag-type-subtitle); font-weight: 600; line-height: var(--ag-lead-subtitle); }
+:root body .ag-title-card > :is(h2, h3, h4):not(#ag) { padding: var(--ag-space-02) var(--ag-space-05); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+/* A name of two lines keeps the air of a name of one. */
+:root body .ag-title-card > :is(h3, h4, h2[data-plain]):not(#ag) { padding-block: var(--ag-space-04); }
 .ag-title-card > h2:not([data-plain])::before, .ag-title-card > h2:not([data-plain])::after { content: ''; flex: none; width: 8px; height: 8px; background: var(--ag-zone); }
-.ag-title-side { display: flex; align-items: stretch; }
+.ag-title-side { position: relative; display: flex; align-items: center; min-height: var(--ag-control); }
+.ag-title-side:last-child { justify-content: flex-end; }
+:root body :is(.ag-set, .ag-part, .ag-set > .ag-sections, .ag-part > .ag-sections) > .ag-title-card:not(#ag) { min-height: var(--ag-control); background: transparent !important; }
 
-/* A control in a room is the room: no box inside the box, its word on the room's own centre. */
-:root body .ag-fill .select-trigger:not(#ag), :root body .ag-fill.ag-select .select-trigger:not(#ag) { position: relative; justify-content: center; width: 100%; height: 100%; min-height: var(--ag-band); padding: 0 calc(var(--ag-u) * 2); border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); }
-:root body .ag-fill .select-value:not(#ag) { flex: 0 1 auto; text-align: center; }
-:root body .ag-fill .select-icon:not(#ag) { position: absolute; top: 50%; right: 12px; margin: 0; transform: translateY(-50%); }
+/* A choice in a title card. */
 .ag-fill, .ag-fill > .ag-select { flex: 1 1 auto; width: 100%; min-width: 0; }
-:root body .ag-fill .select-trigger:is(:hover, :focus-visible, [aria-expanded='true']):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.ag-fill.relative { display: flex; }
+:root body .ag-title-side .ag-fill :is(.select-trigger, .date-picker-trigger):not(#ag), :root body .ag-title-side .ag-fill.ag-select .select-trigger:not(#ag) { position: relative; justify-content: flex-start; gap: var(--ag-gap-icon); width: 100%; height: var(--ag-control); min-height: var(--ag-control); padding: 0 var(--ag-pad-x); border: var(--ag-line) solid var(--ag-rule) !important; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
+:root body .ag-fill :is(.select-value, .date-picker-value):not(#ag) { flex: 1 1 auto; min-width: 0; text-align: start; }
+/* A period too long for its field gives up the calendar mark before its words. */
+:root body .ag-fill .date-picker-value:not(#ag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-fill:has(> .date-picker-trigger) { container-type: inline-size; }
+@container (max-width: 12rem) { :root:not(:lang(zh)) .ag-fill > .date-picker-trigger > .date-picker-icon { display: none; } }
+:root body .ag-fill :is(.select-icon, .date-picker-chevron):not(#ag) { flex: none; margin: 0; }
+/* A mark in front of the choice, 16px in, its word 8px after it: a calendar, the refresh ring. */
+:root body .ag-fill-mark:not(#ag) { position: absolute; z-index: 1; top: 50%; left: var(--ag-space-05); width: 16px; height: 16px; margin: 0; padding: 0; transform: translateY(-50%); }
+.ag-fill-mark { pointer-events: none; }
+/* The ring is a button of its own: a 32px square (on a phone 40px high) around the mark, so the mark keeps its place. */
+:root body .account-refresh > .ag-refresh:not(#ag):not(#ag):not(#ag) { position: absolute; z-index: 1; top: 50%; left: var(--ag-space-03); width: var(--ag-control-sm); min-width: var(--ag-control-sm); height: var(--ag-control-sm); min-height: var(--ag-control-sm); margin: 0; transform: translateY(-50%); }
+@media (max-width: 767px) { :root body .account-refresh > .ag-refresh:not(#ag):not(#ag):not(#ag) { height: var(--ag-control); min-height: var(--ag-control); } }
+:root body :is(.ag-title-side:has(> .ag-fill-mark), .account-refresh) :is(.select-trigger, .date-picker-trigger):not(#ag):not(#ag):not(#ag) { justify-content: flex-start; padding-inline-start: var(--ag-space-08); }
+:root body .account-refresh > .ag-refresh > svg:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); }
+/* Inside a room a choice is its word and its chevron: at the room's left edge, or at its right. */
+:root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side .ag-fill :is(.select-trigger, .date-picker-trigger):not(#ag):not(#ag) { border: 0 !important; background: transparent !important; padding-inline: var(--ag-pad-room); }
+/* A quarter of a half room still holds a word of eight letters. The choice ends 8px from the frame, like a button there, so its
+   word, the words of its menu and the rows under it stand on one line. */
+:root body .ag-title-card:has(> .ag-title-side > .ag-fill):not(#ag) { --ag-quarter: max(25%, 8.75rem); }
+@media (min-width: 768px) {
+  :root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-card:has(> .ag-title-side > .ag-fill) > :is(h2, h3, h4):not(#ag):not(#ag) { margin-inline: calc(var(--ag-space-03) * -1); padding-inline: 0; }
+  :root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side > .ag-fill:not(#ag) { flex: 1 1 auto; width: auto; margin-inline: calc(var(--ag-pad-room) - var(--ag-pad-x)); }
+  :root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side:not(:has(> .ag-fill-mark)) .ag-fill :is(.select-trigger, .date-picker-trigger):not(#ag):not(#ag):not(#ag) { padding-inline: var(--ag-pad-x); }
+}
+:root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side .ag-fill .select-value:not(#ag):not(#ag) { flex: 0 1 auto; }
+:root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side:last-child .ag-fill .select-trigger:not(#ag):not(#ag) { justify-content: flex-end; }
+:root body .ag-title-side .ag-fill :is(.select-trigger, .date-picker-trigger):is(:hover, [aria-expanded='true']):not(#ag):not(#ag) { background: var(--ag-hover) !important; }
 
-/* ===================================================================== 2. The star (rule 5) */
-.ag-star { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-items: center; row-gap: var(--ag-u); padding-block: calc(var(--ag-u) * 3); text-align: center; }
-.ag-star::before { content: ''; position: absolute; inset: 7px; border: 1px solid var(--ag-rule); pointer-events: none; }
+/* ===================================================================== 2. The star */
+.ag-star { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-items: center; row-gap: var(--ag-space-05); padding-block: var(--ag-space-09); text-align: center; }
+.ag-star::before { content: ''; position: absolute; inset: calc(var(--ag-space-03) - 1px); border: var(--ag-line) solid var(--ag-rule); pointer-events: none; }
 /* Words take the full width; the meter runs from the first quarter line to the third; the button is the middle eighth
    on each side of the axis. */
-.ag-star > *, .ag-star > .account-runway > * { grid-column: 1 / -1; min-width: 0; max-width: calc(100% - 4 * var(--ag-u)); }
+.ag-star > *, .ag-star > .account-runway > * { grid-column: 1 / -1; min-width: 0; max-width: calc(100% - 2 * var(--ag-space-07)); }
 .ag-star [data-span='half'] { grid-column: 2 / 4; width: 100%; max-width: none; }
 .ag-star [data-span='quarter'] { grid-column: 2 / 4; width: 50%; max-width: none; }
-@media (max-width: 767px) { .ag-star :is([data-span='half'], [data-span='quarter']) { grid-column: 1 / -1; width: calc(100% - 4 * var(--ag-u)); } }
+@media (max-width: 767px) { .ag-star { padding-block: var(--ag-space-08); } .ag-star :is([data-span='half'], [data-span='quarter']) { grid-column: 1 / -1; width: calc(100% - 2 * var(--ag-space-07)); } }
 
 /* ===================================================================== 3. Figures and tabs in equal rooms */
 .ag-figures { margin: 0; }
-:root body .ag-figures > div:not(#ag) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: calc(var(--ag-u) * 6); padding: var(--ag-u); text-align: center; }
-:root body .ag-figures dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-:root body .ag-figures dd:not(#ag) { margin: 0; font-size: var(--ag-type-heading); font-weight: 700; line-height: 32px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-:root body .ag-figures dd.ag-figure-note:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+/* Name, figure and note stand on shared lines across each row of rooms (subgrid), however long any one of them is. A room
+   keeps the same air above and below; where rooms are taller than their words, the words meet in the middle. */
+:root body .ag-figures.ag-rooms:not(#ag) { grid-auto-rows: auto; }
+:root body .ag-figures > div:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; grid-row: span 2; justify-items: center; row-gap: 0; min-width: 0; padding: var(--ag-pad-room) var(--ag-space-05); text-align: center; }
+:root body .ag-figures:has(> div > :nth-child(3)) > div:not(#ag) { grid-row: span 3; }
+:root body .ag-figures > div > dt:not(#ag) { align-self: end; }
+:root body .ag-figures > div > dd:not(#ag) { align-self: start; }
+:root body .ag-figures:has(> div > :nth-child(3)) > div > dd:not(.ag-figure-note):not(#ag) { align-self: center; }
+/* A room whose name is for screen readers alone gives its reading the whole height. */
+:root body .ag-figures > div > dt.sr-only + dd:not(#ag):not(#ag) { grid-row: 1 / -1; align-self: center; margin-top: 0; }
+/* A page may turn its rooms into a ledger on a phone, name and reading on one line: nothing to share there. */
+@media (max-width: 639px) { :root body .ag-figures.harness-facts > div:not(#ag) { display: flex; grid-row: auto; } }
+:root body .ag-figures dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-figures dd:not(#ag) { min-width: 0; max-width: 100%; margin: var(--ag-space-02) 0 0; font-size: var(--ag-type-heading); font-weight: 600; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; overflow-wrap: break-word; text-wrap: balance; }
+:root body .ag-figures dd.ag-figure-note:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+@media (max-width: 767px) { :root body .ag-figures dd:not(.ag-figure-note):not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); } }
 
 /* A reading that is a word, not a number, takes the title size; one that needs action takes its signal's ink. */
-:root body .ag-figures[data-words] dd:not(.ag-figure-note):not(#ag) { font-size: var(--ag-type-title); line-height: 24px; }
+:root body .ag-figures[data-words] dd:not(.ag-figure-note):not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
 :root body .ag-figures dd[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .ag-figures dd[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 
-.ag-view-tabs { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 1px; background: var(--ag-rule); }
-:root body .ag-view-tab:not(#ag) { position: relative; min-width: 0; min-height: var(--ag-band); padding: 0 8px; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
-:root body .ag-view-tab:not(#ag) { white-space: normal; padding-block: 4px; }
-:root body .ag-view-tab[aria-selected='true']:not(#ag) { font-weight: 700; color: var(--ag-ink) !important; }
-/* The chosen tab opens into the room below: its lower wall is gone and the zone's bar stands on its head. */
-:root body .ag-view-tab[aria-selected='true']:not(#ag)::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--ag-zone); }
-:root body .ag-view-tab[aria-selected='true']:not(#ag)::after { content: ''; position: absolute; inset: auto 0 -1px; height: 1px; background: var(--ag-paper); }
-:root body .ag-view-tab:hover:not(#ag) { text-decoration: underline; text-underline-offset: 5px; }
-:root body .ag-view-tab:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -5px; }
-.ag-view-tab > span { margin-inline-start: 8px; }
-:root body .ag-view-tab-count:not(#ag) { font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
-:root body .ag-view-tab-alert:not(#ag) { font-weight: 600; color: var(--ag-warn-ink) !important; }
+/* Tabs: folders of equal width on one line (Carbon, contained tabs on the grid). The chosen one is paper with the zone's
+   2px bar on its head, and opens into the frame below; the others lie behind it. */
+.ag-view-tabs, :root body .ag-hub-tabs:not(#ag) { position: relative; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 0; padding: 0; border: 0 !important; border-bottom: var(--ag-line) solid var(--ag-rule) !important; background: transparent; }
+:root body :is(.ag-view-tab, .ag-hub-tab):not(#ag) { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--ag-gap-icon); min-width: 0; min-height: var(--ag-band); margin: 0; padding: var(--ag-space-02) var(--ag-space-05); border: 0 !important; background: var(--ag-paper-2) !important; font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); text-align: center; text-decoration: none; white-space: normal; overflow-wrap: break-word; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body :is(.ag-view-tab, .ag-hub-tab) + :is(.ag-view-tab, .ag-hub-tab):not(#ag) { border-left: var(--ag-line) solid var(--ag-wall) !important; }
+:root body :is(.ag-view-tab[aria-selected='true'], .ag-hub-tab[aria-current='page']):not(#ag) { z-index: 1; margin-bottom: -1px; border-inline: var(--ag-line) solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-weight: 600; color: var(--ag-ink) !important; }
+:root body :is(.ag-view-tab[aria-selected='true'], .ag-hub-tab[aria-current='page']):not(#ag)::before { content: ''; position: absolute; inset: 0 -1px auto; height: var(--ag-line-selected); background: var(--ag-zone); }
+:root body :is(.ag-view-tab[aria-selected='false'], .ag-hub-tab:not([aria-current='page'])):hover:not(#ag) { background: var(--ag-hover) !important; color: var(--ag-ink) !important; }
+:root body :is(.ag-view-tab, .ag-hub-tab):focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -4px; }
+/* The chosen tab's own ink edge is the line before its neighbour: no soft wall beside it. */
+:root body :is(.ag-view-tab[aria-selected='true'], .ag-hub-tab[aria-current='page']) + :is(.ag-view-tab, .ag-hub-tab):not(#ag):not(#ag) { border-left: 0 !important; }
+/* In a room the frame's own line is the first tab's left edge and the last one's right. */
+:root body :is(.ag-rooms, .ag-section, .ag-section > .ag-form-bare, .modal-body, .ag-frame) > .ag-view-tabs > .ag-view-tab:first-child:not(#ag):not(#ag) { border-left: 0 !important; }
+:root body :is(.ag-rooms, .ag-section, .ag-section > .ag-form-bare, .modal-body, .ag-frame) > .ag-view-tabs > .ag-view-tab:last-child:not(#ag):not(#ag) { border-right: 0 !important; }
+:root body .ag-view-tab-count:not(#ag) { font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-view-tab-alert:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-gap-icon); font-weight: 600; color: var(--ag-warn-ink) !important; }
 :root body .ag-view-tab-alert[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
+:root body .ag-view-tab-alert:not(#ag):not(#ag) { font-size: inherit; line-height: inherit; }
+/* Tabs join the frame under them; free content, and a stack of several frames, stands 16px under the tab line. */
+:root body :is(.ag-set, .ag-part, .ag-set > .ag-sections, .ag-part > .ag-sections) > .ag-view-tabs + :is(.ag-part, .ag-sections, .ag-title-card, .ag-view-tabs, .ag-record-toolbar, .ag-controls, .ag-tool-room, .ag-tool-band, .ag-floor, .ag-frameless, .table-page-layout):not(#ag):not(#ag):not(#ag) { margin-top: var(--ag-gap-group); }
+/* The pages of a hub are tabs over the whole page: its first frame joins them, anything free stands 16px under. */
+:root body .ag-hub-tabs + *:not(#ag):not(#ag) { margin-top: var(--ag-gap-group); }
+:root body .ag-hub-tabs + .ag-set:not(:has(> :first-child:is(.ag-title-card, .ag-view-tabs, .ag-record-toolbar, .ag-controls, .ag-tool-room, .ag-tool-band, .ag-floor, .ag-part, .ag-sections, .ag-frameless, .sr-only))):not(#ag):not(#ag):not(#ag) { margin-top: 0; }
+:root body .ag-hub-tabs + .ag-set > :first-child:not(.ag-title-card, .ag-view-tabs, .ag-record-toolbar, .ag-controls, .ag-tool-room, .ag-tool-band, .ag-floor, .ag-part, .ag-sections, .ag-frameless, .sr-only):not(#ag):not(#ag):not(#ag) { border-top: 0 !important; }
+/* Second-level tabs, under the tabs of a hub and inside a dialog, are lines, never folders in folders (Carbon, Tabs: "line
+   tabs" inside a component): words on one soft line, the chosen one with the zone's 2px bar on it. The frame under them is
+   whole again and stands 16px away; in a dialog the line is the wall of the room below. */
+:root body :is(.ag-workspace:has(.ag-hub-tabs), .modal-body) .ag-view-tabs:not(#ag):not(#ag) { gap: 0; border-bottom: var(--ag-line) solid var(--ag-wall) !important; background: var(--ag-paper); }
+:root body :is(.ag-workspace:has(.ag-hub-tabs), .modal-body) .ag-view-tab:not(#ag):not(#ag):not(#ag) { margin-bottom: 0; border: 0 !important; background: transparent !important; }
+:root body :is(.ag-workspace:has(.ag-hub-tabs), .modal-body) .ag-view-tab[aria-selected='true']:not(#ag):not(#ag)::before { inset: auto 0 -1px; }
+:root body :is(.ag-workspace:has(.ag-hub-tabs), .modal-body) .ag-view-tab[aria-selected='false']:hover:not(#ag):not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body .ag-workspace:has(.ag-hub-tabs) .ag-view-tabs + *:not(#ag):not(#ag):not(#ag):not(#ag) { margin-top: var(--ag-gap-group); }
+:root body .ag-workspace:has(.ag-hub-tabs) :is(.ag-set, .ag-part, .ag-set > .ag-sections, .ag-part > .ag-sections) > .ag-view-tabs + :not(.ag-title-card, .ag-view-tabs, .ag-record-toolbar, .ag-controls, .ag-tool-room, .ag-tool-band, .ag-floor, .ag-part, .ag-sections, .ag-frameless, .table-page-layout, .sr-only):not(#ag):not(#ag):not(#ag):not(#ag) { border-top: var(--ag-line) solid var(--ag-rule) !important; }
+/* In a stack of a dialog the 1px gap is already the line. */
+:root body .modal-body :is(.ag-sections, .ag-rooms) > .ag-view-tabs:not(#ag):not(#ag):not(#ag) { border-bottom: 0 !important; }
+/* On a phone, tabs that need two rows are equal cells parted by soft walls; the chosen one is paper under the bar. */
+@media (max-width: 767px) {
+  :root body .ag-view-tabs:has(> :nth-child(4)):not(#ag) { gap: var(--ag-gap-wall); background: var(--ag-wall); }
+  :root body .ag-view-tabs:has(> :nth-child(4)) > .ag-view-tab:not(#ag):not(#ag) { margin-bottom: 0; border-inline: 0 !important; }
+  /* These cells have no side lines, so the bar ends with its cell. In a dialog and under a hub they keep their walls too. */
+  :root body .ag-view-tabs:has(> :nth-child(4)) > .ag-view-tab[aria-selected='true']:not(#ag):not(#ag)::before { inset-inline: 0; }
+  :root body :is(.ag-workspace:has(.ag-hub-tabs), .modal-body) .ag-view-tabs:has(> :nth-child(4)):not(#ag):not(#ag) { gap: var(--ag-gap-wall); background: var(--ag-wall); }
+  :root body :is(.ag-workspace:has(.ag-hub-tabs), .modal-body) .ag-view-tabs:has(> :nth-child(4)) > .ag-view-tab:not(#ag):not(#ag):not(#ag) { background: var(--ag-paper) !important; }
+  /* "Content moderation" on one line in half a phone. */
+  :root body .ag-hub-tabs > *:not(#ag) { padding-inline: var(--ag-space-03) !important; }
+}
 
 /* ===================================================================== 3. Pagination (rule 5) */
-:root body .ag-pagination:not(#ag) { min-height: var(--ag-control); padding: 0; border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
+:root body .ag-pagination:not(#ag) { min-height: var(--ag-control); padding: 0; border: 0 !important; background: transparent !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
 :root body .ag-pagination[data-single]:not(#ag) { min-height: 0; }
 .ag-pagination-count { margin-inline-end: auto; font-variant-numeric: tabular-nums; }
-:root body .ag-pagination .select-trigger:not(#ag) { min-height: var(--ag-control-sm); height: var(--ag-control-sm); padding-block: 0; font-size: var(--ag-type-caption); }
+/* The count is a reading of the foot, not a sentence: it keeps the foot's size on a phone. */
+:root body .ag-pagination .ag-pagination-count:not(#ag):not(#ag) { font-size: inherit; line-height: inherit; }
+:root body .ag-pagination .select-trigger:not(#ag) { min-height: var(--ag-control-sm); height: var(--ag-control-sm); padding-block: 0; font-size: var(--ag-type-body); }
 .ag-pagination-pages { display: inline-flex; align-items: center; }
-:root body .ag-pager:not(#ag) { align-items: center; justify-content: center; min-width: var(--ag-control-sm); height: var(--ag-control-sm); padding: 0 var(--ag-g-7); border: 0 !important; background: transparent !important; color: var(--ag-ink); font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
+:root body .ag-pager:not(#ag) { align-items: center; justify-content: center; min-width: var(--ag-control-sm); height: var(--ag-control-sm); padding: 0 var(--ag-space-03); border: 0 !important; background: transparent !important; color: var(--ag-ink); font-size: var(--ag-type-body); font-variant-numeric: tabular-nums; }
 :root body .ag-pager:not(.hidden):not(#ag) { display: inline-flex; }
-:root body .ag-pager[aria-current='page']:not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 700; }
+:root body .ag-pager[aria-current='page']:not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 600; }
 :root body .ag-pager:disabled:not(#ag) { border: 0 !important; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); opacity: 1; }
-:root body .ag-pager:not(:disabled):not([aria-current]):hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -1px; }
-.ag-pager-of { padding-inline: var(--ag-g-7); }
+/* An end that cannot be passed is off (contract: states); the ellipsis between pages stays legible. */
+:root body .ag-pager:disabled:not(#ag):not(#ag) { opacity: 1 !important; }
+:root body .ag-pager:disabled[aria-label]:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent) !important; }
+:root body .ag-pager:not(:disabled):not([aria-current]):hover:not(#ag) { background: var(--ag-hover) !important; }
+.ag-pager-of { padding-inline: var(--ag-space-03); }
 @media (max-width: 639px) {
   :root body .ag-pager:not(.hidden):not(#ag) { min-width: var(--ag-control); height: var(--ag-control); }
 }
 
-/* The foot of a list is a title card too: count, pages on the axis, page size. */
-:root body .ag-pagination:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: var(--ag-band); padding: 0 var(--ag-u); }
+/* The foot of a list closes its frame: count, pages on the axis, page size. */
+:root body .ag-pagination:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: var(--ag-band); padding: 0 var(--ag-pad-room); }
 :root body .ag-pagination[data-single]:not(#ag) { display: flex; justify-content: center; min-height: var(--ag-band); }
 :root body .ag-pagination[data-single] .ag-pagination-count:not(#ag) { margin: 0 auto; }
 .ag-pagination > .ag-pagination-pages { grid-column: 2; grid-row: 1; }
 .ag-pagination > .ag-pagination-count { grid-column: 1; grid-row: 1; }
-.ag-pagination > .ag-pagination-size { grid-column: 3; grid-row: 1; justify-self: end; }
+.ag-pagination > .ag-pagination-size { grid-column: 3; grid-row: 1; flex-wrap: wrap; justify-content: flex-end; justify-self: end; }
 
 /* ===================================================================== 5. The shell */
 /* The header is a title card: tools, the page's name on the axis of the page below it, the account. A sum is never cut:
    where the room is short, the name gives way. */
-:root body .ag-app-header .ag-header-content:not(#ag) { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: var(--ag-u); }
+:root body .ag-app-header .ag-header-content:not(#ag) { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: var(--ag-space-05); }
 .ag-header-lead { display: flex; align-items: center; min-width: 0; }
 :root body .ag-header-location:not(#ag) { justify-self: center; text-align: center; }
-:root body .ag-breadcrumb:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-u); }
+:root body .ag-breadcrumb:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-05); }
 .ag-breadcrumb::before, .ag-breadcrumb::after { content: ''; flex: none; width: 8px; height: 8px; background: var(--ag-zone); }
-:root body .ag-breadcrumb-page:not(#ag) { font-size: var(--ag-type-title); line-height: 24px; }
+:root body .ag-breadcrumb-page:not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
 :root body .ag-app-header .ag-header-actions:not(#ag) { justify-self: end; max-width: none; }
 :root body .ag-app-header .ag-header-actions.ag-header-lead:not(#ag) { justify-self: start; }
 /* The outer edges of the first tool and of the account tile stand on the frame's own edges. */
@@ -119,71 +211,95 @@
 /* Two readouts, two lines each, on the same two baselines. */
 :root body .ag-app-header :is(.subscription-mini, .ag-header-cash):not(#ag) { display: block; height: 40px; min-height: 0; }
 :root body .ag-app-header :is(.subscription-mini-trigger, .ag-header-readout):not(#ag) { display: grid; grid-template-rows: 16px 20px; align-content: center; justify-items: center; height: 40px; text-align: center; }
-:root body .ag-app-header :is(.subscription-mini-name, .ag-header-readout-caption):not(#ag) { grid-row: 1; line-height: 16px; }
-:root body .ag-app-header :is(.subscription-mini-value, .ag-header-readout-value):not(#ag) { grid-row: 2; line-height: 20px; }
+:root body .ag-app-header :is(.subscription-mini-name, .ag-header-readout-caption):not(#ag) { grid-row: 1; line-height: var(--ag-lead-caption); }
+:root body .ag-app-header :is(.subscription-mini-value, .ag-header-readout-value):not(#ag) { grid-row: 2; line-height: var(--ag-lead-body); }
 :root body .ag-app-header .subscription-mini-line:not(#ag) { bottom: -2px; }
 @media (min-width: 1024px) and (max-width: 1151px) { .subscription-mini-remaining { display: none; } }
 
-/* The sidebar is an index on one line pitch: the names of the parts, the pages and the gaps all sit on it. */
-.ag-shell { --ag-row: 32px; }
-@media (min-width: 1024px) and (max-height: 1120px) { .ag-shell { --ag-row: 28px; } }
-:root body .sidebar .sidebar-header:not(#ag) { justify-content: center; padding-inline: 0; }
+/* The sidebar is an index on one line pitch: the names of the parts and of the pages sit on it, 16px part the parts
+   (contract §7). A row is 32px (Carbon side nav), 28px where the window is low, 40px under a finger in the drawer. */
+.ag-shell { --ag-row: 32px; --ag-side: var(--ag-space-06); }
+@media (min-width: 1024px) and (max-height: 999px) { .ag-shell { --ag-row: 28px; } }
+@media (max-width: 1023px) { .ag-shell { --ag-row: 40px; --ag-side: var(--ag-space-05); } }
+/* The AG mark opens and closes the index, and it is the one thing in the shell that keeps to a corner instead of an axis
+   (owner, 24 December 2026: "always at the same left edge corner"). It is one fixed button: its glyphs start on the
+   index's own edge (--ag-side: 24px, 16px in the drawer), its middle is the middle of the 64px head. The sidebar's head
+   and the page's header keep its place free, the name and the first tool 48px on from that edge. */
+:root body .ag-sidebar-toggle:not(#ag) {
+  position: fixed;
+  z-index: 41; /* over the drawer (40), under every dialog (50) */
+  top: var(--ag-space-04);
+  left: calc(var(--ag-side) - var(--ag-space-02));
+  display: grid;
+  place-items: center;
+  width: var(--ag-control-header);
+  height: var(--ag-control-header);
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent !important;
+  transition: filter var(--ag-fast-02) var(--ag-ease);
+}
+:root body .ag-sidebar-toggle:hover:not(#ag) { filter: var(--ag-halo); }
+:root body .ag-sidebar-toggle:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -1px; }
+:root body .sidebar .sidebar-header:not(#ag) { padding-inline: calc(var(--ag-side) + var(--ag-space-09)) 0; }
 :root body .sidebar .sidebar-header .sidebar-brand:not(#ag) { flex: none; width: auto; }
-/* The index starts level with the frame beside it. */
-:root body .sidebar .sidebar-nav:not(#ag) { padding: var(--ag-margin) 12px; }
+/* Where the page's own edge is already past the mark (a wide window), the tools stay on that edge. */
+@media (min-width: 1024px) {
+  :root body .ag-header-cornered .ag-header-lead:not(#ag) { padding-inline-start: max(0px, var(--ag-side) + var(--ag-space-09) - max(var(--ag-margin), (100vw - var(--ag-set-limit)) / 2)); }
+}
+/* The index starts level with the frame beside it; under the console switch, 16px on. */
+:root body .sidebar .sidebar-nav:not(#ag) { padding: var(--ag-margin) calc(var(--ag-side) - var(--ag-space-04)); }
+:root body .sidebar .ag-console-switch + .sidebar-nav:not(#ag) { padding-top: var(--ag-space-05); }
 :root body .sidebar .sidebar-nav :is(.ag-nav-zone-label, .sidebar-link):not(#ag) { height: var(--ag-row); min-height: var(--ag-row); margin: 0; padding-block: 0; }
-:root body .sidebar .sidebar-section + .sidebar-section:not(#ag) { margin: calc(var(--ag-row) / 2) 0 0; }
-:root body .sidebar .ag-nav-zone-label:not(#ag), :root body .sidebar .sidebar-section:first-child .ag-nav-zone-label:not(#ag) { gap: 17px; margin: 0; padding-inline: 17px 12px; }
+:root body .sidebar .sidebar-section + .sidebar-section:not(#ag) { margin: var(--ag-space-05) 0 0; }
+:root body .sidebar .ag-nav-zone-label:not(#ag), :root body .sidebar .sidebar-section:first-child .ag-nav-zone-label:not(#ag) { gap: var(--ag-space-05); margin: 0; padding-inline: var(--ag-space-05) var(--ag-space-04); }
 :root body .ag-console-switch:not(#ag) { margin: 0; border: 0; border-bottom: 1px solid var(--ag-rule); }
 :root body .ag-console-switch > button:not(#ag) { min-height: var(--ag-band); }
-:root body .sidebar .ag-sidebar-foot:not(#ag) { display: grid; grid-template-columns: 1fr 1fr; flex: none; margin-top: auto; border-top: 1px solid var(--ag-rule); }
-:root body .ag-sidebar-foot-action:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: var(--ag-band); }
-:root body .ag-sidebar-foot-action + .ag-sidebar-foot-action:not(#ag) { border-left: 1px solid var(--ag-rule) !important; }
+/* The two view settings are two squares under the API status, on its edges: the first mark under the codes, the last
+   mark's right side under the status's chevron. */
+:root body .sidebar .ag-sidebar-foot:not(#ag) { display: flex; justify-content: space-between; flex: none; margin-top: auto; padding: 0 calc(var(--ag-side) - var(--ag-space-04)); border-top: 1px solid var(--ag-wall) !important; }
+:root body .ag-sidebar-foot-action:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: var(--ag-control); height: var(--ag-band); }
 :root body .ag-sidebar-foot-action > svg:not(#ag) { width: var(--ag-icon-nav); height: var(--ag-icon-nav); }
 :root body .ag-sidebar-foot-action:hover:not(#ag) { filter: var(--ag-halo); }
 @media (max-width: 1023px) {
-  :root body .ag-app-header .ag-header-content:not(#ag) { grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding-block: 8px; }
+  /* The first row and the edges around it make the same 64px head as the drawer's, so the mark stands still. */
+  :root body .ag-app-header .ag-header-content:not(#ag) { grid-template: minmax(calc(var(--ag-space-10) - 2 * var(--ag-space-03) - 2px), auto) auto / auto minmax(0, 1fr); gap: var(--ag-space-02) var(--ag-space-03); padding-block: var(--ag-space-03); }
+  :root body .ag-app-header .ag-header-lead:not(#ag) { padding-inline-start: calc(var(--ag-side) + var(--ag-space-09) - var(--ag-margin)); }
   :root body .ag-app-header .ag-header-location:not(#ag) { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
   :root body .ag-app-header .ag-header-actions:not(.ag-header-lead):not(#ag) { grid-column: 2 / -1; }
 }
 
 /* ===================================================================== 6. Account page (用量与余额) */
-:root body .account-caption:not(#ag) { margin: 0; font-size: var(--ag-type-caption); font-weight: 400; line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .account-caption:not(#ag) { margin: 0; font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 .account-hero-amount { width: 100%; container-type: inline-size; }
-:root body .account-hero-figure:not(#ag) { margin: 0; font-size: clamp(var(--ag-type-body), 160cqi / var(--ag-digits), var(--ag-g-64)); font-weight: 700; line-height: 80px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-@media (max-width: 767px) { :root body .account-hero-figure:not(#ag) { font-size: clamp(var(--ag-type-body), 150cqi / var(--ag-digits), var(--ag-g-50)); line-height: 64px; } }
+:root body .account-hero-figure:not(#ag) { margin: 0; font-size: clamp(var(--ag-type-body), 160cqi / var(--ag-digits), var(--ag-type-display)); font-weight: 600; line-height: var(--ag-lead-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 767px) { :root body .account-hero-figure:not(#ag) { font-size: clamp(var(--ag-type-body), 150cqi / var(--ag-digits), var(--ag-type-hero)); line-height: var(--ag-lead-display); } }
 .account-runway { display: contents; }
-:root body .account-runway-figure:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-:root body .account-runway-figure > strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 700; }
+:root body .account-runway-figure:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--ag-space-04); margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .account-runway-figure > strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; }
 :root body .account-runway-figure > span:not(.ag-spend-pulse):not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 :root body .account-star .ag-meter:not(#ag) { width: 100%; margin: 0; }
 :root body .account-star > .btn:not(#ag) { justify-content: center; height: var(--ag-band); }
 .account-runway-how { text-align: center; }
-:root body details.account-runway-how > summary:not(#ag):not(#ag) { justify-content: center; margin-inline: auto; font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-:root body .account-runway-how[open] > summary:not(#ag) { margin-bottom: var(--ag-u); }
-:root body .account-runway-note:not(#ag) { margin: var(--ag-u) auto 0; max-width: 60ch; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
-:root body .account-custom-range:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--ag-rule); }
-:root body .account-custom-range > .input:not(#ag) { width: 100%; min-height: var(--ag-band); border: 0 !important; text-align: center; }
-:root body .account-range-error:not(#ag) { margin: 0; padding: 12px var(--ag-u); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: var(--ag-crit-ink) !important; }
+:root body details.account-runway-how > summary:not(#ag):not(#ag) { justify-content: center; margin-inline: auto; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .account-runway-how[open] > summary:not(#ag) { margin-bottom: var(--ag-space-05); }
+:root body .account-runway-note:not(#ag) { margin: var(--ag-space-05) auto 0; max-width: 60ch; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .account-range-error:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-05); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: var(--ag-crit-ink) !important; }
 .account-refresh { position: relative; display: flex; width: 100%; }
-/* Both outer quarters read the same way: a mark at the left wall, the word on the centre, a chevron at the right wall. */
-:root body :is(.account-refresh > .ag-refresh, .ag-fill-mark):not(#ag) { position: absolute; z-index: 1; top: 50%; left: 12px; width: 24px; height: 24px; margin: 0; padding: 2px; transform: translateY(-50%); }
 .ag-fill-mark { pointer-events: none; }
 .ag-title-side { position: relative; }
-.account-room > .ag-title-card { box-sizing: border-box; border-bottom: 1px solid var(--ag-rule); }
-@media (min-width: 768px) { :root body .account-room > .ag-title-card:not(#ag) { height: calc(var(--ag-band) + 1px); }
-  :root body .account-room > .ag-title-card .select-trigger:not(#ag) { min-height: 0; } }
 .account-room { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-.account-room-body { min-width: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5) calc(var(--ag-u) * 1.5); }
+.account-room-body { min-width: 0; padding: var(--ag-space-03) var(--ag-pad-room) var(--ag-pad-room); }
 :root body .account-panel .card:not(#ag) { padding: 0; border: 0 !important; background: transparent !important; }
-.account-panel-pad { display: grid; gap: calc(var(--ag-u) * 1.5); padding: calc(var(--ag-u) * 1.5); }
+.account-panel-pad { display: grid; gap: var(--ag-space-06); padding: var(--ag-space-06); }
 .account-panel-close { display: flex; align-items: center; justify-content: center; height: var(--ag-band); }
 
 /* A pulse on one side of a line is answered by an empty square of its size on the other, so the words stay on the axis. */
 .ag-spend-twin { flex: none; width: 8px; height: 8px; }
 .account-explorer-body { display: flex; flex-direction: column; justify-content: center; }
-:root body .account-explorer-totals:not(#ag) { justify-content: center; padding-top: var(--ag-u); }
-:root body .account-export:not(#ag) { padding: 4px 0; font-size: var(--ag-type-caption); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; color: var(--ag-ink) !important; }
+:root body .account-explorer-totals:not(#ag) { justify-content: center; padding-top: var(--ag-space-05); }
+:root body .account-export:not(#ag) { padding: var(--ag-space-02) 0; font-size: var(--ag-type-caption); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; color: var(--ag-ink) !important; }
 .account-explorer { container: explorer / inline-size; }
 
 /* The how-to line is words on the axis; its marker would pull it to one side. */
@@ -193,264 +309,332 @@
 /* ===================================================================== 7. Tables in modules (rule 7) */
 /* Twelve and a half per cent is the module: the frame's quarter lines are also the columns' lines. First column flush
    left, last flush right, the rest centred; every row is the same height. */
-.ag-module-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
-:root body .ag-module-table :is(th, td):not(#ag) { height: 56px; padding: 0 8px; border: 0 !important; background: transparent !important; text-align: center; vertical-align: middle; }
-:root body .ag-module-table th:not(#ag) { height: var(--ag-band); font-size: var(--ag-type-caption); font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .ag-module-table tr > :first-child:not(#ag) { padding-inline-start: calc(var(--ag-u) * 1.5); text-align: left; }
-:root body .ag-module-table tr > :last-child:not(#ag) { padding-inline-end: calc(var(--ag-u) * 1.5); text-align: right; }
-:root body .ag-module-table tr:not(#ag) { border: 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .ag-module-table thead > tr:not(#ag) { border-bottom-color: var(--ag-rule) !important; }
-:root body .ag-module-table tbody > tr:last-child:not(#ag) { border-bottom-color: var(--ag-rule) !important; }
+.ag-module-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--ag-type-body); font-variant-numeric: tabular-nums; }
+:root body .ag-module-table :is(th, td):not(#ag) { height: var(--ag-row-list); padding: 0 var(--ag-space-03); border: 0 !important; background: transparent !important; text-align: center; vertical-align: middle; }
+:root body .ag-module-table th:not(#ag) { height: var(--ag-band); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); color: var(--ag-ink) !important; text-wrap: balance; }
+:root body .ag-module-table tr > :first-child:not(#ag) { padding-inline-start: var(--ag-space-06); text-align: left; }
+:root body .ag-module-table tr > :last-child:not(#ag) { padding-inline-end: var(--ag-space-06); text-align: right; }
+:root body .ag-module-table tr:not(#ag) { border: 0 !important; border-bottom: var(--ag-line) solid var(--ag-wall) !important; }
+:root body .ag-module-table thead > tr:not(#ag) { background: var(--ag-paper-2); }
+:root body .ag-module-table tbody > tr:last-child:not(#ag) { border-bottom: 0 !important; }
+:root body .ag-module-table tbody > tr:hover:not(#ag) { background: var(--ag-hover) !important; }
 :root body .ag-module-table .ag-key-sort:not(#ag) { justify-content: center; margin-inline: auto; }
-:root body .ag-module-table .ag-row-action:not(#ag) { margin-inline-end: -8px; }
+:root body .ag-module-table .ag-row-action:not(#ag) { margin-inline-end: calc(var(--ag-space-03) * -1); }
 /* The last sign, not the edge of its square, ends on the line of the column's name. */
-:root body .table-wrapper tr > [data-column='actions'] .ag-row-actions:not([data-words]):not(#ag) { margin-inline-end: -6px; }
+:root body .table-wrapper tr > [data-column='actions'] .ag-row-actions:not([data-words]):not(#ag) { margin-inline-end: calc(var(--ag-space-03) * -1); }
 /* Decisions in words. */
-:root body .ag-row-actions[data-words] > .ag-row-action:not(#ag) { gap: 8px; width: auto; min-width: 0; padding-inline: 8px !important; }
-:root body .ag-row-actions[data-words] > .ag-row-action:last-child:not(#ag) { margin-inline-end: -9px; }
+:root body .ag-row-actions[data-words] > .ag-row-action:not(#ag) { gap: var(--ag-space-03); width: auto; min-width: 0; padding-inline: var(--ag-space-03) !important; }
+:root body .ag-row-actions[data-words] > .ag-row-action:last-child:not(#ag) { margin-inline-end: calc(var(--ag-space-03) * -1); }
 :root body :is(.ag-set, .ag-sections) .table-wrapper table:has(.ag-row-actions[data-words]) tr > [data-column='actions']:not(#ag):not(#ag) { width: 240px; }
 @media (max-width: 1279px) {
   .ag-module-table, .ag-module-table > tbody { display: block; }
   .ag-module-table > :is(thead, colgroup) { display: none; }
-  :root body .ag-module-table tbody > tr:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; align-items: center; column-gap: 8px; min-height: 64px; padding: 12px var(--ag-u); }
-  :root body .ag-module-table tbody tr > td:not(#ag):not(#ag) { height: auto; padding: 0; line-height: 20px; }
+  :root body .ag-module-table tbody > tr:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; align-items: center; column-gap: var(--ag-space-03); min-height: 64px; padding: var(--ag-space-04) var(--ag-space-05); }
+  :root body .ag-module-table tbody tr > td:not(#ag):not(#ag) { height: auto; padding: 0; line-height: var(--ag-lead-body); }
   :root body .ag-module-table tbody td:is(:nth-child(3), :nth-child(5), :nth-child(6)):not(#ag) { display: none; }
-  :root body .ag-module-table tbody td:is(:nth-child(1), :nth-child(2)):not(#ag) { font-size: var(--ag-type-body); font-weight: 700; }
+  :root body .ag-module-table tbody td:is(:nth-child(1), :nth-child(2)):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; }
   :root body .ag-module-table tbody td:nth-child(2):not(#ag) { text-align: right; }
   :root body .ag-module-table tbody td:nth-child(4):not(#ag) { grid-column: 1; grid-row: 2; text-align: left; }
   :root body .ag-module-table tbody td:nth-child(4):not(#ag)::before { content: attr(data-label) ' '; }
   :root body .ag-module-table tbody td:last-child:not(#ag) { grid-column: 3; grid-row: 1 / span 2; padding: 0; }
 }
 
-/* The sort mark hangs beside its word; the word itself stays over the middle of its figures. */
-:root body .ag-module-table .ag-key-sort:not(#ag) { position: relative; display: inline-block; padding: 0; }
+/* The sort mark hangs beside its word; the word itself stays over the middle of its figures. The word keeps the mark's
+   room on both sides, so the mark never leaves the column: a long name takes two lines. */
+:root body .ag-module-table .ag-key-sort:not(#ag) { position: relative; display: inline-block; max-width: calc(100% - 2 * (var(--ag-icon-control) + var(--ag-space-02))); padding: 0; text-wrap: balance; }
 :root body .ag-module-table .ag-key-sort > svg:not(#ag) { position: absolute; top: 50%; left: calc(100% + 4px); transform: translateY(-50%); }
+/* Only the sorted column shows its arrow at rest, as in every table. */
+:root body .ag-module-table th:not([aria-sort]) .ag-key-sort > svg:not(#ag):not(#ag) { opacity: 0; transition: opacity var(--ag-fast-02) var(--ag-ease); }
+:root body .ag-module-table th:not([aria-sort]):is(:hover, :focus-within) .ag-key-sort > svg:not(#ag):not(#ag) { opacity: 1; }
+@media (hover: none) { :root body .ag-module-table th:not([aria-sort]) .ag-key-sort > svg:not(#ag):not(#ag) { opacity: 1; } }
 
-/* ===================================================================== 8. Lists: controls, rows, foot, in one frame */
-.ag-record-toolbar { display: grid; gap: 1px; background: var(--ag-rule); }
-.ag-tool-band { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; }
-/* Three eighths, a quarter, three eighths: the middle room is the star's button on the account page. */
-.ag-tool-band[data-primary] { --ag-eighth: calc((100% - 7px) / 8); grid-template-columns: minmax(0, 1fr) calc(var(--ag-eighth) * 2 + 1px) minmax(0, 1fr); }
-:root body .ag-tool-room:not(#ag), .ag-tool-band { background: var(--ag-rule); }
-:root body .ag-tool-room:not(#ag) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px !important; min-width: 0; }
-.ag-tool-room > * { min-width: 0; background: var(--ag-paper); }
+/* ===================================================================== 8. Lists: controls, then the list in its frame */
+/* The controls stand free over the frame: find on the left, make on the axis, tools on the right, the two outer sets of one
+   width; the filters in equal shares under them. 8px inside a set, 16px between two sets. */
+.ag-record-toolbar { display: grid; gap: var(--ag-gap-set); }
+.ag-tool-band { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-gap-group); }
+/* The act on the axis is a quarter of the bar, never narrower than its words. */
+.ag-tool-band[data-primary] { grid-template-columns: minmax(0, 1fr) minmax(max-content, calc(25% - var(--ag-gap-group) / 2)) minmax(0, 1fr); }
+:root body .ag-tool-room:not(#ag) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--ag-gap-set) !important; min-width: 0; background: transparent; }
+.ag-tool-room > * { min-width: 0; }
 :root body .ag-tool-room > *:not(#ag) { width: 100%; max-width: none; }
-:root body .ag-tool-room :is(.btn, .input, .select-trigger):not(#ag) { width: 100% !important; height: var(--ag-band) !important; min-height: var(--ag-band) !important; margin: 0; border: 0 !important; font-size: var(--ag-type-body) !important; }
-:root body .ag-tool-room .btn:not(#ag) { justify-content: center; gap: 8px; padding: 0 8px !important; }
-:root body .ag-tool-room .btn-secondary:not(#ag) { font-weight: 500; background: var(--ag-paper) !important; }
-:root body .ag-tool-room .btn > svg:not(#ag) { flex: none; width: 19px; height: 19px; margin: 0; }
-/* A field reads from its middle, like every other room; the magnifier keeps the left wall and its twin the right. */
-:root body .ag-tool-room .input:not(#ag) { display: block; padding: 0 calc(var(--ag-u) * 2.5); line-height: var(--ag-band); text-align: center; background: var(--ag-paper) !important; }
-:root body .ag-tool-room .select-trigger:not(#ag) { position: relative; justify-content: center; padding: 0 calc(var(--ag-u) * 2.5); background: var(--ag-paper) !important; }
-:root body .ag-tool-room .select-value:not(#ag) { flex: 0 1 auto; text-align: center; }
-:root body .ag-tool-room .select-icon:not(#ag) { position: absolute; top: 50%; right: 12px; margin: 0; transform: translateY(-50%); }
-:root body .ag-tool-room :is(.btn-secondary, .select-trigger):is(:hover, :focus-visible, [aria-expanded='true']):not(#ag), :root body .ag-tool-room .input:focus:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+:root body .ag-tool-room :is(.btn, .input, .select-trigger):not(#ag) { width: 100% !important; height: var(--ag-control) !important; min-height: var(--ag-control) !important; margin: 0; font-size: var(--ag-type-body) !important; line-height: var(--ag-lead-body); }
+:root body .ag-tool-room .btn:not(#ag) { justify-content: center; gap: var(--ag-gap-icon); padding: 0 var(--ag-space-03) !important; }
+:root body .ag-tool-room .btn > svg:not(#ag) { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); margin: 0; }
+/* What is typed or chosen starts at the field's own edge, 16px in, wherever the field stands. */
+:root body .ag-tool-room .input:not(#ag) { padding: 0 var(--ag-pad-x); text-align: start; }
+:root body .ag-record-search .input:not(#ag) { padding-inline-start: var(--ag-space-08); }
+:root body .ag-tool-room .select-trigger:not(#ag) { justify-content: space-between; gap: var(--ag-gap-icon); padding: 0 var(--ag-pad-x); }
+:root body .ag-tool-room .select-value:not(#ag) { flex: 1 1 auto; min-width: 0; text-align: start; }
 
-/* Rows. Up to nine columns share the frame evenly; the first holds the name and takes two shares. */
-:root body :is(.ag-set, .ag-sections) .table-wrapper table:not(:has(th:nth-child(10))):not(#ag) { width: 100%; min-width: 0; table-layout: fixed; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper.table-wrapper :is(th, td):not(#ag) { height: 64px; padding: 8px 4px !important; border-inline: 0 !important; text-align: center; vertical-align: middle; font-size: var(--ag-type-caption); line-height: 20px; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper td:not(#ag) :is(.text-sm, .text-xs, .badge, span, p, div, a, button):not(#ag) { font-size: inherit; line-height: inherit; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper.table-wrapper tr > :is([data-column]:first-child:not([data-column='select']), :is(.w-11, [data-column='select']) + [data-column]):is(td):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper.table-wrapper th:not(#ag) { height: var(--ag-band); white-space: nowrap; border-top: 0 !important; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper td:not(#ag) { white-space: normal; overflow-wrap: break-word; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper td:is([data-column='name'], [data-column='email'], [data-column='user'], [data-column='user_email'], [data-column='used_by']):not(#ag) { overflow-wrap: anywhere; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper tr > :is(.w-11, [data-column='select']):not(#ag) { width: 64px; min-width: 64px; padding-inline: 8px !important; text-align: center; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper tr > [data-column='actions']:not(#ag) { width: 144px; padding-inline-end: calc(var(--ag-u) * 1.5) !important; text-align: right; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper tr > [data-column='actions'] :is(.ag-row-actions, .flex):not(#ag) { justify-content: flex-end; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper tr > [data-column]:first-child:not([data-column='select']):not(#ag) { padding-inline-start: calc(var(--ag-u) * 1.5) !important; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper tr > :is([data-column]:first-child:not([data-column='select']), :is(.w-11, [data-column='select']) + [data-column]):not(#ag) { width: 20%; text-align: left; }
+/* Rows (Carbon, Data table). Up to nine columns share the frame evenly; the first holds the name and takes two shares. */
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper table:not(:has(th:nth-child(10))):not(#ag) { width: 100%; min-width: 0; table-layout: fixed; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper.table-wrapper :is(th, td):not(#ag) { height: var(--ag-row-list-tall); padding: var(--ag-space-03) !important; border-inline: 0 !important; border-bottom-color: var(--ag-wall) !important; text-align: center; vertical-align: middle; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+/* A list whose records are one line each (Carbon: 48px; 64px only for two lines). DataTable `lines`. */
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper[data-lines='1'] td:not(#ag):not(#ag) { height: var(--ag-row-list); }
+/* A cell speaks the body size whatever markup it draws; a meter's block keeps its captions. */
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper td:not(#ag) :is(.text-sm, .text-xs, .badge, span, p, div, a, button):not(.ag-key-usage, .ag-key-usage *, .ag-quota-reading, .ag-quota-reading *):not(#ag) { font-size: inherit; line-height: inherit; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper.table-wrapper tr > :is([data-column]:first-child:not([data-column='select']), :is(.w-11, [data-column='select']) + [data-column]):is(td):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+/* A head is as high as the rows, up to 48, on the second paper: the column's name in ink, 14/20 and 600 (Carbon,
+   heading-compact-01). A name too long for its column takes a second line between its words (only a word wider than the
+   column breaks); it is never cut and never a code. A page that sets column widths gives each the room of its name. */
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper.table-wrapper th:not(#ag) { height: var(--ag-band); padding-block: var(--ag-space-02) !important; border-top: 0 !important; background: var(--ag-paper-2) !important; color: var(--ag-ink) !important; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); white-space: normal; overflow-wrap: break-word; text-wrap: balance; }
+:root body .table-wrapper.table-wrapper th[data-column] .ag-th > span:not(#ag) { overflow: visible; text-overflow: clip; white-space: normal; }
+/* A centred name takes 4px sides: it stands on the same axis and keeps more of a narrow column for itself. */
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper.table-wrapper th[data-column]:not(:first-child, :is(.w-11, [data-column='select']) + [data-column], :last-child):not(#ag):not(#ag) { padding-inline: var(--ag-space-02) !important; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper td:not(#ag) { white-space: normal; overflow-wrap: break-word; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper td:is([data-column='name'], [data-column='email'], [data-column='user'], [data-column='user_email'], [data-column='used_by']):not(#ag) { overflow-wrap: anywhere; }
+/* The box column: the box on the frame's 24px inset, the name 16px after it. */
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper tr > :is(.w-11, [data-column='select']):not(#ag) { width: var(--ag-size-lg); min-width: var(--ag-size-lg); padding-inline: var(--ag-space-06) var(--ag-space-03) !important; text-align: center; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper tr > [data-column='actions']:not(#ag) { width: 144px; padding-inline-end: var(--ag-space-06) !important; text-align: right; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper tr > [data-column='actions'] :is(.ag-row-actions, .flex):not(#ag) { justify-content: flex-end; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper tr > [data-column]:first-child:not([data-column='select']):not(#ag) { padding-inline-start: var(--ag-space-06) !important; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper tr > :is([data-column]:first-child:not([data-column='select']), :is(.w-11, [data-column='select']) + [data-column]):not(#ag) { width: 20%; text-align: left; }
 /* A list wider than the frame scrolls under its first and last columns; each keeps a wall. */
-:root body :is(.ag-set, .ag-sections) .table-wrapper.is-scrollable .sticky-col-right:not(#ag):not(#ag) { border-left: 1px solid var(--ag-rule) !important; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper.is-scrollable :is(.sticky-col-left, .sticky-col-left-second):not(#ag):not(#ag) { border-right: 1px solid var(--ag-rule) !important; }
-/* A chosen row carries the zone's bar on the wall, like every other chosen thing; its paper stays paper. */
-:root body :is(.ag-set, .ag-sections) :is(tr[aria-selected='true'] > td, .data-card[data-selected]):not(#ag):not(#ag) { background: var(--ag-paper) !important; }
-:root body :is(.ag-set, .ag-sections) :is(tr[aria-selected='true'] > td:first-child, .data-card[data-selected]):not(#ag):not(#ag) { box-shadow: inset 4px 0 0 var(--ag-zone) !important; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper.is-scrollable .sticky-col-right:not(#ag):not(#ag) { border-left: 1px solid var(--ag-wall) !important; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper.is-scrollable :is(.sticky-col-left, .sticky-col-left-second):not(#ag):not(#ag) { border-right: 1px solid var(--ag-wall) !important; }
+/* The whole row answers the pointer (Carbon: always), and pressing it changes nothing. A chosen row takes the selected
+   surface and the zone's 2px bar on its wall. A pinned cell takes its row's surface. */
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper tbody > tr[data-row-id]:is(:hover, :focus-within) > td:not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .data-card-list > .data-card.cursor-pointer:hover:not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+/* A page with a box column of its own says its choice with the ticked box. */
+:root body :is(.ag-set, .ag-sections, .modal-body) :is(.table-wrapper tbody > tr[aria-selected='true'] > td, .table-wrapper tbody > tr:has(> [data-column='select'] input:checked) > td, .data-card[data-selected], .data-card:has([data-field='select'] input:checked)):not(#ag):not(#ag):not(#ag) { background: var(--ag-selected) !important; }
+:root body :is(.ag-set, .ag-sections, .modal-body) :is(tr[aria-selected='true'] > td:first-child, tr:has(> [data-column='select'] input:checked) > td:first-child, .data-card[data-selected], .data-card:has([data-field='select'] input:checked)):not(#ag):not(#ag) { box-shadow: inset var(--ag-line-selected) 0 0 var(--ag-zone) !important; }
 /* Everything between the first and last column hangs on its own centre. */
-:root body :is(.ag-set, .ag-sections) .table-wrapper tr > [data-column]:not(:first-child, :is(.w-11, [data-column='select']) + [data-column], [data-column='actions']) :is(.flex, .inline-flex):not(#ag) { justify-content: center; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column]:not(:first-child, :is(.w-11, [data-column='select']) + [data-column], [data-column='actions']) > .flex:not(#ag) { position: relative; width: fit-content; margin-inline: auto; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column] .ag-table-sort:not(#ag) { position: absolute; left: calc(100% + 2px); margin: 0; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column] > .flex:not(#ag) { position: relative; width: fit-content; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column='actions'] > .flex:not(#ag) { margin-inline-start: auto; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column='select'] > .flex:not(#ag) { margin-inline: auto; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper :is(td, th) input[type='checkbox']:not(#ag):not(#ag) { display: block; margin-inline: auto; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper tr > [data-column]:not(:first-child, :is(.w-11, [data-column='select']) + [data-column], [data-column='actions']) :is(.flex, .inline-flex):not(#ag) { justify-content: center; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper th[data-column]:not(:first-child, :is(.w-11, [data-column='select']) + [data-column], [data-column='actions']) > .flex:not(#ag) { position: relative; width: fit-content; margin-inline: auto; }
+/* The sort mark hangs beside its word and never moves it. Only the sorted column shows its arrow at rest (Carbon); the
+   others show theirs under the pointer and the keyboard, and always where nothing can hover. */
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper th[data-column] .ag-table-sort:not(#ag) { position: absolute; left: calc(100% + 2px); margin: 0; }
+:root body .table-wrapper th[aria-sort='none'] .ag-table-sort:not(#ag):not(#ag) { opacity: 0; transition: opacity var(--ag-fast-02) var(--ag-ease); }
+:root body .table-wrapper th[aria-sort='none']:is(:hover, :focus-visible, :focus-within) .ag-table-sort:not(#ag):not(#ag) { opacity: 1; }
+@media (hover: none) { :root body .table-wrapper th[aria-sort='none'] .ag-table-sort:not(#ag):not(#ag) { opacity: 1; } }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper th[aria-sort]:is(:hover, :focus-visible):not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper th[data-column] > .flex:not(#ag) { position: relative; width: fit-content; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper th[data-column='actions'] > .flex:not(#ag) { margin-inline-start: auto; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper th[data-column='select'] > .flex:not(#ag) { margin-inline: auto; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper :is(td, th) input[type='checkbox']:not(#ag):not(#ag) { display: block; margin-inline: auto; }
 /* A table without row actions ends on its last figures, flush right. */
-:root body :is(.ag-set, .ag-sections) .table-wrapper tr > [data-column]:last-child:not([data-column='actions'], :first-child):not(#ag) { padding-inline-end: calc(var(--ag-u) * 1.5) !important; text-align: right; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper tr > [data-column]:last-child:not([data-column='actions'], :first-child) :is(.flex, .inline-flex):not(#ag) { justify-content: flex-end; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column]:last-child:not([data-column='actions'], :first-child) > .flex:not(#ag):not(#ag) { margin-inline: auto 0; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column]:last-child:not(:first-child) .ag-table-sort:not(#ag):not(#ag) { right: calc(100% + 2px); left: auto; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper tr > :is([data-column='usage'], [data-column='group']):not(#ag) { width: 20%; }
-.ag-key-usage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; justify-items: center; width: 100%; max-width: 192px; margin-inline: auto; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper tr > [data-column]:last-child:not([data-column='actions'], :first-child):not(#ag) { padding-inline-end: var(--ag-space-06) !important; text-align: right; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper tr > [data-column]:last-child:not([data-column='actions'], :first-child) :is(.flex, .inline-flex):not(#ag) { justify-content: flex-end; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper th[data-column]:last-child:not([data-column='actions'], :first-child) > .flex:not(#ag):not(#ag) { margin-inline: auto 0; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper th[data-column]:last-child:not(:first-child) .ag-table-sort:not(#ag):not(#ag) { right: calc(100% + 2px); left: auto; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper tr > :is([data-column='usage'], [data-column='group']):not(#ag) { width: 20%; }
+/* A list with nothing in it, or one that could not be read, keeps the height of the five rows it waited in, ruled where
+   those rows end; in a dialog, the smaller room of the dialog. */
+:root body .table-wrapper td .ag-nodata:not([data-compact]):not(#ag) { min-height: calc(5 * var(--ag-row-list-tall)); }
+:root body .table-wrapper[data-lines='1'] td .ag-nodata:not([data-compact]):not(#ag) { min-height: calc(5 * var(--ag-row-list)); }
+:root body .modal-body .table-wrapper td .ag-nodata:not([data-compact]):not(#ag):not(#ag) { min-height: 12rem; }
+:root body .table-wrapper td .ag-nodata[data-shape='rows']:not(#ag)::before { --row: var(--ag-row-list-tall); background: var(--line) 0 calc(var(--row) - 1px), var(--line) 0 calc(2 * var(--row) - 1px), var(--line) 0 calc(3 * var(--row) - 1px), var(--line) 0 calc(4 * var(--row) - 1px) !important; background-repeat: no-repeat !important; background-size: 100% 1px !important; }
+:root body .table-wrapper[data-lines='1'] td .ag-nodata[data-shape='rows']:not(#ag)::before { --row: var(--ag-row-list); }
+/* Figures in a middle column stand on its axis and share their right edge, so their digits compare (DataTable.vue gives
+   each numeric column the width of its longest value). At the walls they stay flush with the wall. */
+:root body .table-wrapper .ag-figure:not(#ag) { max-width: 100%; margin-inline: auto; font-variant-numeric: tabular-nums; }
+:root body .table-wrapper .ag-figure-content:not(#ag) { width: max-content; max-width: 100%; margin-inline-start: auto; text-align: right; }
+:root body .table-wrapper .ag-figure-content :is(.flex, .inline-flex):not(#ag):not(#ag):not(#ag) { justify-content: flex-end; }
+:root body .table-wrapper .ag-figure-content .flex-col:not(#ag):not(#ag) { align-items: flex-end; }
+:root body .table-wrapper .ag-figure-content .ag-cell-lines:not(#ag):not(#ag) { justify-items: end; }
+:root body .table-wrapper .ag-figure-content :is(button, a, .text-left, .text-center):not(#ag):not(#ag) { text-align: right; }
+:root body .table-wrapper td:first-child > .ag-figure:not(#ag):not(#ag) { margin-inline: 0 auto; }
+:root body .table-wrapper td:last-child > .ag-figure:not(#ag):not(#ag) { margin-inline: auto 0; }
+/* A row's act answers with its surface, one step darker than the row under it; off, its mark is pale. */
+:root body :is(.ag-row-action, .ag-group-action):not(:disabled):hover:not(#ag):not(#ag) { border-color: transparent !important; background: var(--ag-hover) !important; }
+:root body tr :is(.ag-row-action, .ag-group-action):not(:disabled):hover:not(#ag):not(#ag) { background: var(--ag-selected) !important; }
+:root body tr[aria-selected='true'] :is(.ag-row-action, .ag-group-action):not(:disabled):hover:not(#ag):not(#ag) { background: var(--ag-paper) !important; }
+:root body :is(.ag-row-action, .ag-group-action):not(:disabled):active:not(#ag):not(#ag):not(#ag) { background: var(--ag-active) !important; }
+:root body :is(.ag-row-action, .ag-group-action):disabled:not([aria-busy='true']):not(#ag):not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent) !important; }
+/* The chosen rows: how many, what can be done and the way out in one bar one row high, 8px between the acts and from the
+   frame, so that no control's line lies on the frame's (components/admin/SelectionBand.vue, AccountBulkActionsBar.vue). */
+:root body .ag-tool-room:is(.ag-selection-rooms, .ag-account-selection):not(#ag):not(#ag) { padding: var(--ag-space-03); }
+:root body .ag-tool-room:is(.ag-selection-rooms, .ag-account-selection) > p:not(#ag):not(#ag):not(#ag) { min-height: var(--ag-control-sm); }
+:root body .ag-tool-room:is(.ag-selection-rooms, .ag-account-selection) .btn:not(#ag):not(#ag):not(#ag) { min-height: var(--ag-control-sm) !important; }
+@media (max-width: 767px) { :root body .ag-tool-room:is(.ag-selection-rooms, .ag-account-selection) .btn:not(#ag):not(#ag):not(#ag) { min-height: var(--ag-control) !important; } }
+.ag-key-usage { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-space-02); justify-items: center; width: 100%; max-width: 192px; margin-inline: auto; }
 .ag-key-usage > .ag-quota-reading { width: 100%; }
-.ag-key-spend { display: flex; white-space: nowrap; justify-content: center; gap: 0 12px; margin: 0; font-size: var(--ag-type-caption); line-height: 16px; }
+.ag-key-spend { display: flex; white-space: nowrap; justify-content: center; gap: 0 var(--ag-space-04); margin: 0; }
+/* A word beside a figure is a caption, on a phone too: not a sentence that takes the reading size. */
+:root body .ag-key-spend:not(#ag):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 @media (max-width: 1023px) {
-  .ag-tool-band, .ag-tool-band[data-primary] { grid-template-columns: minmax(0, 1fr); }
+  .ag-tool-band, .ag-tool-band[data-primary] { grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-set); }
   /* One mark alone is no band: it takes the square at the end of the search, over the square of the sort. */
-  .ag-tool-band.ag-tool-band:has(> .ag-record-tools > :only-child) { grid-template-columns: minmax(0, 1fr) var(--ag-band); }
+  .ag-tool-band.ag-tool-band:has(> .ag-record-tools > :only-child) { grid-template-columns: minmax(0, 1fr) var(--ag-control); }
+  /* A tool that is a word takes its own width and its 16px sides. */
+  .ag-tool-band.ag-tool-band:has(> .ag-record-tools > .btn:only-child:not([data-ag-refresh-only], [data-ag-icon-only])) { grid-template-columns: minmax(0, 1fr) max-content; }
+  :root body .ag-record-tools > .btn:only-child:not([data-ag-refresh-only], [data-ag-icon-only]):not(#ag):not(#ag) { width: auto; padding-inline: var(--ag-space-05) !important; }
+  /* A mark beside a word or a list is a square here too. */
+  :root body .ag-record-tools:has(> :is([data-ag-refresh-only], [data-ag-icon-only]):last-child:nth-child(2)):has(> :first-child:not([data-ag-refresh-only], [data-ag-icon-only])):not(#ag) { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr) var(--ag-control) !important; }
   .ag-tool-band > .ag-record-primary { grid-column: 1 / -1; }
+  /* A list without a search: its act and its one mark share the row. */
+  :root body .ag-tool-band[data-primary]:not(:has(> .ag-record-search > *)):has(> .ag-record-tools > :only-child):not(#ag) { grid-template-columns: minmax(0, 1fr) var(--ag-control); }
+  :root body .ag-tool-band[data-primary]:not(:has(> .ag-record-search > *)):has(> .ag-record-tools > :only-child) > .ag-record-primary:not(#ag) { grid-column: 1; }
+  :root body .ag-tool-band:not(:has(> .ag-record-search > *)) > .ag-record-search:not(#ag):not(#ag) { display: none; }
   .ag-record-primary { order: -1; }
   .ag-tool-label { display: none; }
 }
 @media (min-width: 640px) and (max-width: 1023px) { .ag-tool-label { display: inline; } }
 
 /* A refresh word is drawn as its icon everywhere (utils/refreshButtons.ts); in a tool room the icon keeps its room. */
-:root body :is(.ag-tool-room, .ag-title-side) [data-ag-refresh-only][data-ag-refresh-only]:not(#ag):not(#ag) { width: 100% !important; height: var(--ag-band) !important; background: var(--ag-paper) !important; }
-/* The sort of a stacked list is a band too: what by, and which way. */
-:root body .ag-card-sort:not(#ag) { position: relative; display: grid; flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) var(--ag-band); gap: 1px; width: 100%; background: var(--ag-rule); }
-:root body .ag-card-sort > :is(select, button):not(#ag):not(#ag):not(#ag) { appearance: none; width: 100% !important; height: var(--ag-band) !important; margin: 0; border: 0 !important; background: var(--ag-paper) !important; color: var(--ag-ink) !important; text-align: center; text-align-last: center; }
-:root body .ag-card-sort > select:not(#ag):not(#ag):not(#ag) { padding: 0 calc(var(--ag-u) * 2.5); font-size: var(--ag-type-body); text-overflow: ellipsis; }
-.ag-card-sort-mark { background: var(--ag-paper); position: absolute; top: 50%; right: calc(var(--ag-band) + 13px); pointer-events: none; transform: translateY(-50%); }
+:root body :is(.ag-tool-room, .ag-title-side) [data-ag-refresh-only][data-ag-refresh-only]:not(#ag):not(#ag) { width: 100% !important; height: var(--ag-control) !important; background: var(--ag-paper) !important; }
+:root body .ag-tool-room [data-ag-refresh-only][data-ag-refresh-only]:not(#ag):not(#ag) { border: var(--ag-line) solid var(--ag-rule) !important; }
+/* Beside a field that can take the space, a mark alone is a square: the search runs up to it, or the select beside it does. A
+   set of marks shares its width evenly, so the bar has no hole (owner, 6 December: "左上角空，右下角空"). */
+@media (min-width: 1024px) {
+  .ag-tool-band:not([data-primary]):has(> .ag-record-search > *):has(> .ag-record-tools > :is([data-ag-refresh-only], [data-ag-icon-only]):only-child) { grid-template-columns: minmax(0, 1fr) var(--ag-control); gap: var(--ag-gap-set); }
+  :root body .ag-record-tools:has(> :is(.ag-select, :has(> .select-trigger))):not(#ag) { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+  :root body .ag-record-tools:has(> :is(.ag-select, :has(> .select-trigger))):has(> :is([data-ag-refresh-only], [data-ag-icon-only]):last-child:nth-child(2)):not(#ag), :root body .ag-tool-band:not([data-primary]) > .ag-record-tools:has(> :first-child:not([data-ag-refresh-only], [data-ag-icon-only])):has(> :is([data-ag-refresh-only], [data-ag-icon-only]):last-child:nth-child(2)):not(#ag) { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr) var(--ag-control); }
+}
+/* Without a main act the bar's halves stand over four choices: the same 8px between them, so their edges meet. */
+@media (min-width: 1024px) { .ag-tool-band:not([data-primary]):has(+ .ag-record-filters > :nth-child(4):last-child) { gap: var(--ag-gap-set); } }
+/* What is chosen or searched in a tool row reads as large on a phone as what is typed there. */
+:root body .ag-tool-room .select-trigger:not(#ag):not(#ag), :root body .ag-group-search > input:not(#ag):not(#ag) { font-size: var(--ag-type-reading) !important; line-height: var(--ag-lead-reading); }
+/* Filters stand two or three to a row there and keep the body size: Linux draws a letter up to 5% wider (whole pixels), and
+   "All platforms" must stay whole in half a phone. */
+@media (max-width: 767px) { :root body .ag-tool-room.ag-record-filters .select-trigger:not(#ag):not(#ag):not(#ag) { gap: var(--ag-space-02) !important; padding-inline: var(--ag-space-05) var(--ag-space-04) !important; font-size: var(--ag-type-body) !important; line-height: var(--ag-lead-body); } }
+/* The frame of a list cuts what leaves it, but not the ring of a control at its edge. */
+:root body .table-page-layout.ag-set:not(.mobile-mode):not(#ag):not(#ag) { overflow: clip; overflow-clip-margin: var(--ag-space-02); }
+/* A head and a row of one line are 48px, their line included: the height gives the air, not the padding. */
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper.table-wrapper:not(#ag) th:not(#ag), :root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper.table-wrapper[data-lines='1']:not(#ag) td:not(#ag) { padding-block: 0 !important; }
+/* Inside a frame the sort keeps 16px from the walls: no control's line lies on the frame's. */
+:root body :is(.ag-rooms, .ag-section, .ag-sections, .modal-body) div:has(> .ag-card-sort:only-child):not(#ag) { padding: var(--ag-space-05); }
+/* The sort of a stacked list: what by, and which way. */
+:root body .ag-card-sort:not(#ag) { position: relative; display: grid; flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) var(--ag-control); gap: var(--ag-gap-set); width: 100%; }
+:root body .ag-card-sort > :is(select, button):not(#ag):not(#ag):not(#ag) { appearance: none; width: 100% !important; height: var(--ag-control) !important; margin: 0; border: var(--ag-line) solid var(--ag-rule) !important; background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
+:root body .ag-card-sort > select:not(#ag):not(#ag):not(#ag) { padding: 0 var(--ag-space-08) 0 var(--ag-pad-x); font-size: var(--ag-type-reading); text-overflow: ellipsis; }
+.ag-card-sort-mark { position: absolute; top: 50%; right: calc(var(--ag-control) + var(--ag-gap-set) + var(--ag-space-04)); pointer-events: none; transform: translateY(-50%); }
 @media (max-width: 767px) {
-  :root body .ag-fill .select-trigger:not(#ag), :root body .ag-fill.ag-select .select-trigger:not(#ag) { padding: 0 28px; }
-  :root body .ag-fill .select-icon:not(#ag) { right: 6px; }
-  :root body :is(.account-refresh > .ag-refresh, .ag-fill-mark):not(#ag) { left: 4px; }
   /* A title card stacks: the name on its own line, its two controls as halves under it, still on one axis. */
-  .ag-title-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ag-title-card { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-gap-set); }
   .ag-title-card > :is(h2, h3, h4) { grid-row: 1; grid-column: 1 / -1; min-height: var(--ag-band); }
   .ag-title-card[role='alert'] > p { grid-row: 1; grid-column: 1 / -1; min-height: var(--ag-band); }
-  .ag-title-card > .ag-title-side { min-height: var(--ag-band); }
   .ag-title-card > .ag-title-side:not(:has(*)) { display: none; }
   /* One control alone takes the whole line under the name. */
-  .ag-title-card:has(> .ag-title-side:empty) > .ag-title-side { grid-column: 1 / -1; }
-  /* A switch or a refresh mark alone needs no line of its own: it stands at the right wall of the name's line. */
-  .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold])):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .input-hint))) { grid-template-columns: 72px minmax(0, 1fr) 72px; }
-  .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold])):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .input-hint))) > .ag-title-side:not(#ag) { display: flex; grid-row: 1; grid-column: auto; }
-  .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold])):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .input-hint))) > :is(h2, h3, h4, .ag-tool-room):not(#ag) { grid-row: 1; grid-column: auto; }
+  .ag-title-card:has(> .ag-title-side:empty) > .ag-title-side { grid-column: 1 / -1; justify-content: center; }
+  .ag-title-card:has(> .ag-title-side:empty) > .ag-title-side > :is(.badge, .ag-title-word) { margin-inline: auto; text-align: center; }
+  :root body .ag-title-card:has(> .ag-title-side:empty) > .ag-title-side .ag-fill .select-trigger:not(#ag):not(#ag):not(#ag) { justify-content: center; }
+  /* A switch, a refresh ring or any mark alone needs no line of its own: it stands at the right wall of the name's line. */
+  .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child)):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child, .input-hint))) { grid-template-columns: 72px minmax(0, 1fr) 72px; }
+  .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child)):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child, .input-hint))) > .ag-title-side:not(#ag) { display: flex; grid-row: 1; grid-column: auto; }
+  .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child)):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child, .input-hint))) > :is(h2, h3, h4, .ag-tool-room):not(#ag) { grid-row: 1; grid-column: auto; }
   .ag-view-tabs { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ag-view-tabs > .ag-view-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .ag-view-tabs:has(> :nth-child(3):last-child):not(:has(.ag-view-tab-alert)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ag-view-tabs:not(:has(.ag-view-tab-alert)) > .ag-view-tab:nth-child(3):last-child { grid-column: auto; }
-  :root body .ag-tool-room .select-trigger:not(#ag):not(#ag) { padding: 0 28px; }
-  :root body .ag-tool-room .select-icon:not(#ag):not(#ag) { right: 6px; }
-  :root body .ag-view-tab[aria-selected='true']:not(#ag)::after { content: none; }
+  .ag-view-tabs:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ag-view-tabs > .ag-view-tab:nth-child(3):last-child { grid-column: auto; }
+  /* A third of a phone holds the name and the mark; what the mark means is on the view itself and in the tab's name. A warning
+     that comes or goes never moves the tabs. */
+  :root body .ag-view-tabs:has(> :nth-child(3):last-child) .ag-view-tab-alert-text:not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   :root body .ag-app-header .subscription-mini:not(#ag) { max-width: none; }
+  /* Words beside a title stand under it as its caption: 16px over the name, 8 between, 16 under them. */
+  :root body :is(.ag-section, .ag-plot-room, .ag-frame) > .ag-title-card:has(> .ag-title-side > :is(.ag-title-word, .badge)):not(:has(> .ag-title-side > :not(.ag-title-word, .badge))):not(#ag):not(#ag):not(#ag) { padding-block: var(--ag-space-05); }
+  :root body :is(.ag-section, .ag-plot-room, .ag-frame) > .ag-title-card:has(> .ag-title-side > :is(.ag-title-word, .badge)):not(:has(> .ag-title-side > :not(.ag-title-word, .badge))) > :is(h2, h3, h4, .ag-title-side):not(#ag):not(#ag):not(#ag) { min-height: 0; padding-block: 0; }
+  :root body :is(.ag-section, .ag-plot-room, .ag-frame) > .ag-title-card:not(:has(> .ag-title-side > :not(.ag-title-word, .badge))) > .ag-title-side > .ag-title-word:not(#ag) { padding-block: 0; }
 }
 
 /* ===================================================================== 9. Records on a narrow frame */
-/* Each record is a room of the same frame, not a card floating in it. */
-:root body :is(.ag-set, .ag-sections) .data-card-list:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin: 0; padding: 0; background: var(--ag-rule); }
-:root body :is(.ag-set, .ag-sections) .data-card-list > *:not(#ag) { margin: 0; border: 0 !important; background: var(--ag-paper) !important; }
-:root body :is(.ag-set, .ag-sections) .ag-card-tools:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; padding: 0; background: var(--ag-rule) !important; }
-:root body :is(.ag-set, .ag-sections) .ag-card-tools > *:not(.ag-card-sort):not(#ag) { background: var(--ag-paper); }
+/* On a narrow frame each record is a frame of its own, with its acts as its floor; alike things stand alike distances apart. */
+:root body :is(.ag-set, .ag-sections, .modal-body) .data-card-list:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-group); margin: 0; padding: 0; background: transparent; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .data-card-list > *:not(.ag-card-tools):not(#ag) { margin: 0; border: var(--ag-line) solid var(--ag-rule) !important; background: var(--ag-paper) !important; }
+/* Inside one frame (a dialog, a section) the records are its rows, parted by soft walls: a frame draws no second box. */
+:root body :is(.modal-body, .ag-section, .ag-sections) .data-card-list:not(#ag):not(#ag) { gap: var(--ag-gap-wall); background: var(--ag-wall); }
+:root body :is(.modal-body, .ag-section, .ag-sections) .data-card-list > *:not(#ag):not(#ag):not(#ag) { border: 0 !important; background: var(--ag-paper); }
+:root body :is(.modal-body, .ag-section, .ag-sections) .data-card-list > .ag-card-tools:not(#ag):not(#ag):not(#ag) { padding: var(--ag-space-05); background: var(--ag-paper) !important; }
+/* A record's fields stand in pairs, 16px between the rows (contract: records on a phone). */
+:root body .data-card-roles:not(#ag):not(#ag) { row-gap: var(--ag-space-05); }
+:root body :is(.ag-set, .ag-sections) .ag-card-tools:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-set); margin: 0; padding: 0; border: 0 !important; background: transparent !important; }
 :root body :is(.ag-set, .ag-sections) .ag-card-tools > label:not(#ag) { justify-content: center; min-height: var(--ag-band); }
 :root body :is(.ag-set, .ag-sections) .data-card .ag-key-usage:not(#ag) { max-width: none; }
 :root body .ag-tool-room .ag-phone-filters > .ag-phone-filters-toggle:not(#ag):not(#ag-pf) { justify-content: center; }
-:root body .ag-tool-room .ag-phone-filters:not(#ag) { gap: 1px; background: var(--ag-rule); }
-:root body .ag-tool-room .ag-phone-filters[data-open] > .ag-phone-filters-body:not(#ag) { gap: 1px; background: var(--ag-rule); }
+:root body .ag-tool-room .ag-phone-filters:not(#ag) { gap: var(--ag-gap-set); }
+:root body .ag-tool-room .ag-phone-filters[data-open] > .ag-phone-filters-body:not(#ag) { gap: var(--ag-gap-set); }
 :root body :is(.ag-set, .ag-sections) .ag-card-tools > label:not(#ag) { width: 100%; justify-self: stretch; }
 /* Half a tablet is as narrow as a phone: its title cards stack the same way. */
 @media (min-width: 768px) and (max-width: 1023px) {
-  .account-room > .ag-title-card { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
-  :root body .account-room > .ag-title-card:not(#ag) { height: calc(var(--ag-band) * 2 + 2px); }
-  :root body .account-room > .ag-title-card > :is(h2, h3, h4):not(#ag):not(#ag) { grid-row: 1; grid-column: 1 / -1; }
+  .account-room > .ag-title-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root body .account-room > .ag-title-card > :is(h2, h3, h4):not(#ag):not(#ag) { grid-row: 1; grid-column: 1 / -1; min-height: var(--ag-band); }
 }
 
-
-/* ===================================================================== 10. Any page as a set */
-/* Every block of a page is a band of its frame. A card is a room: no box, the frame's padding. Cards side by side are
-   rooms side by side. Nothing on a page draws an edge of its own next to one of these. */
-:root body .ag-set > *:not(#ag) { margin: 0; }
-:root body .ag-set > :empty { display: none; }
-:root body :is(.ag-set, .ag-sections) .card:not(#ag), :root body :is(.ag-set, .ag-sections) .stat-card:not(#ag) { margin: 0; padding: calc(var(--ag-u) * 1.5); border: 0 !important; background: var(--ag-paper) !important; }
+/* ===================================================================== 10. Cards from upstream markup */
+/* A card on a page is a frame; a card in a frame is only its content. Cards side by side are rooms side by side. */
+.ag-set > :empty { display: none; }
+:root body :is(.ag-set, .ag-sections) .card:not(#ag), :root body :is(.ag-set, .ag-sections) .stat-card:not(#ag) { margin: 0; padding: var(--ag-space-06); border: 0 !important; background: var(--ag-paper) !important; }
 :root body :is(.ag-set, .ag-sections) .card:has(> :is(.card-header, .card-body)):not(#ag), :root body :is(.ag-set, .ag-sections) .card.p-0:not(#ag) { padding: 0; }
-:root body :is(.ag-set, .ag-sections) .card > .card-header:not(#ag) { justify-content: center; min-height: var(--ag-band); padding: 8px var(--ag-u); border: 0 !important; border-bottom: 1px solid var(--ag-rule) !important; text-align: center; }
-:root body :is(.ag-set, .ag-sections) .card > .card-body:not(#ag) { padding: calc(var(--ag-u) * 1.5); }
-:root body :is(.ag-set, .ag-sections) .grid:has(> .card):not(:has(> :not(.card))):not(#ag), :root body :is(.ag-set, .ag-sections) .ag-stat-grid:not(#ag) { gap: 1px !important; padding: 0 !important; background: var(--ag-rule) !important; }
+:root body :is(.ag-set, .ag-sections) .card > .card-header:not(#ag) { justify-content: center; min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-05) 0; border: 0 !important; text-align: center; }
+:root body :is(.ag-set, .ag-sections) .card > .card-body:not(#ag) { padding: var(--ag-space-06); }
+:root body :is(.ag-set, .ag-sections) .grid:has(> .card):not(:has(> :not(.card))):not(#ag), :root body :is(.ag-set, .ag-sections) .ag-stat-grid:not(#ag) { gap: 1px !important; padding: 0 !important; background: var(--ag-wall) !important; }
 :root body :is(.ag-set, .ag-sections) .grid:has(> .card):not(:has(> :not(.card))) > .card:not(#ag) { margin: 0 !important; border: 0 !important; }
+/* Brought into view, a card stops under the header that stays on the page. */
+:root body :is(.ag-set, .ag-sections) .card:not(#ag) { scroll-margin-top: var(--ag-header-height, 64px); }
 /* A room inside a room: a soft line parts it from what is above, never a second box. */
 :root body :is(.ag-set, .ag-sections) .card .card:not(#ag) { padding: 0; }
-.ag-set .ag-hub-tabs { margin: 0; }
-/* Sibling pages of one entry are tabs of equal width on top of the frame they open. */
-:root body .ag-hub-tabs:not(#ag) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; margin: 0; padding: 1px 1px 0; border: 0 !important; background: var(--ag-rule); }
-:root body .ag-hub-tab:not(#ag) { white-space: normal; overflow-wrap: break-word; line-height: 20px; position: relative; display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 0 8px; border: 0 !important; background: var(--ag-paper); font-size: var(--ag-type-body); text-align: center; }
-:root body .ag-hub-tab[aria-current='page']:not(#ag) { font-weight: 700; }
-:root body .ag-hub-tab[aria-current='page']:not(#ag)::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--ag-zone); }
-:root body .ag-hub-tab[aria-current='page']:not(#ag)::after { content: ''; position: absolute; inset: auto 0 -1px; z-index: 1; height: 1px; background: var(--ag-paper); }
-
 /* Three tools or more are marks alone; each keeps its word as its name and its hint. */
 :root body .ag-record-tools:has(> :nth-child(3)) .btn:not(#ag) { gap: 0; font-size: 0 !important; }
 :root body .ag-record-tools:has(> :nth-child(3)) .btn > span:not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-:root body .ag-tool-room .btn-danger:not(#ag) { background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
+:root body .ag-tool-room .btn-danger:not(#ag) { border-color: var(--ag-rule) !important; background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
 :root body .ag-tool-room :is(.btn-danger:not(:disabled), [data-tone='crit']):not(#ag) { color: var(--ag-crit) !important; }
 :root body .ag-tool-room > .btn:not(#ag) { text-align: center; }
-:root body .ag-tool-room .btn:disabled:not(.btn-primary):not(#ag) { opacity: 1; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
 /* A code, an address or a figure is one word. */
 :root body :is(.ag-set, .ag-sections) .table-wrapper td:not(#ag) :is(code, .font-mono, .tabular-nums) { overflow-wrap: normal; }
 
 /* A state is one mark and one word, the same size whatever it says; an empty square answers the mark. */
-:root body .badge:not(:is(a, button)):not(#ag), :root body .badge:is(.badge-warning, .badge-danger):not(:is(a, button)):not(#ag) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 0; padding: 0; border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); font-weight: 600; line-height: 20px; }
+:root body .badge:not(:is(a, button)):not(#ag), :root body .badge:is(.badge-warning, .badge-danger):not(:is(a, button)):not(#ag) { display: inline-flex; align-items: center; justify-content: center; gap: var(--ag-space-03); min-height: 0; padding: 0; border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); }
 .badge:is(.badge-success, .badge-gray, .badge-warning, .badge-danger):not(:has(svg, [class*='rounded-full']))::before { content: ''; flex: none; width: 8px; height: 8px; background: currentColor; }
 .badge.badge-gray:not(:has(svg, [class*='rounded-full']))::before { background: transparent; box-shadow: none; outline: 1px solid currentColor; outline-offset: -1px; }
 .badge.badge-warning:not(:has(svg, [class*='rounded-full']))::before { width: 10px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .badge.badge-danger:not(:has(svg, [class*='rounded-full']))::before { width: 10px; height: 10px; clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%); }
 .ag-cell-link { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); text-underline-offset: 4px; font-weight: 600; }
 .ag-cell-link:hover { text-decoration-color: currentColor; }
-:root body .ag-tool-room .btn:disabled:not(#ag) { border: 0 !important; background: var(--ag-paper) !important; }
 :root body .ag-tool-room > * { grid-column: auto !important; }
-/* Five filters or more read at caption size, so each keeps its whole name. */
-:root body .ag-record-filters:has(> :nth-child(5), .ag-phone-filters-body > :nth-child(5)) :is(.input, .select-trigger):not(#ag) { padding-inline: 12px !important; font-size: var(--ag-type-caption) !important; }
-:root body .ag-record-filters:has(> :nth-child(5), .ag-phone-filters-body > :nth-child(5)) .select-trigger:not(#ag) { padding-inline-end: 28px !important; }
-:root body .ag-record-filters:has(> :nth-child(5), .ag-phone-filters-body > :nth-child(5)) .select-icon:not(#ag) { right: 6px; }
-.ag-bulk-count { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: var(--ag-band); background: var(--ag-paper); }
-:root body .ag-bulk-tools .btn:not(#ag) { padding: 4px !important; font-size: var(--ag-type-caption) !important; line-height: 16px; white-space: normal; }
+.ag-bulk-count { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-04); min-height: var(--ag-band); background: var(--ag-paper); }
+:root body .ag-bulk-tools .btn:not(#ag) { padding: var(--ag-space-02) !important; font-size: var(--ag-type-caption) !important; line-height: var(--ag-lead-caption); white-space: normal; }
 
 /* ===================================================================== 11. Plots, keys and ranked lists */
 :root body :is(.ag-set, .ag-sections) .ag-plot-room:not(#ag), :root body :is(.ag-set, .ag-sections) .card.ag-plot-room:not(#ag) { display: flex; flex-direction: column; padding: 0; }
 :root body .ag-set .ag-title-card:not(#ag) { flex: none; }
-:root body :is(.ag-set, .ag-sections) .ag-plot-room > .ag-title-card:not(#ag) { box-sizing: border-box; min-height: calc(var(--ag-band) + 1px); border-bottom: 1px solid var(--ag-rule); }
-.ag-title-tools { justify-content: space-between !important; padding: 0 4px; }
+:root body :is(.ag-set, .ag-sections) .ag-plot-room > .ag-title-card:not(#ag) { box-sizing: border-box; min-height: var(--ag-band); }
+.ag-title-tools { justify-content: space-between !important; padding: 0 var(--ag-space-02); }
 .ag-title-tools { align-items: center; }
 :root body .ag-title-tools:not(#ag)::before, :root body .ag-title-tools:not(#ag)::after { content: none; }
 :root body .ag-title-tools > :is(button, .ag-refresh):not(#ag) { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0 !important; }
-.ag-title-word { display: flex; flex: 1; align-items: center; justify-content: center; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
-.ag-room-state { display: flex; flex: 1; align-items: center; justify-content: center; min-height: calc(var(--ag-u) * 12); padding: var(--ag-u); background: var(--ag-paper); }
+.ag-title-word { display: flex; flex: 0 1 auto; align-items: center; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
+.ag-room-state { display: flex; flex: 1; align-items: center; justify-content: center; min-height: calc(var(--ag-space-05) * 12); padding: var(--ag-pad-room); background: var(--ag-paper); }
 :root body .ag-room-state > .ag-nodata:not(#ag) { align-self: stretch; height: auto; }
 .ag-plot-room > .ag-rooms { flex: 1; }
-.ag-plot-body { display: flex; flex-direction: column; justify-content: center; padding: calc(var(--ag-u) * 1.5); }
-:root body .ag-plot-body > .ag-user-trend-plot:not(#ag) { aspect-ratio: auto; height: 320px; min-height: 0; max-height: none; }
+.ag-plot-body { display: flex; flex-direction: column; justify-content: center; padding: var(--ag-space-03) var(--ag-pad-room) var(--ag-pad-room); }
 .ag-plot-key { display: flex; flex-direction: column; min-width: 0; }
 /* The key fills its half: the rows share the height, the foot rests on the room's floor. */
 :root body :is(.ag-set, .ag-sections) :is(.ag-plot-key > .ag-chart-key[data-layout='list'], .ag-user-trend-list > .ag-user-trend-panel):not(#ag) { display: flex; flex: 1; flex-direction: column; height: 100%; border: 0 !important; }
 :root body .ag-set .ag-user-trend-list:not(#ag) { position: relative; min-height: 368px; background: var(--ag-paper); }
 @media (min-width: 768px) { :root body .ag-set .ag-user-trend-panel:not(#ag) { position: absolute; inset: 0; } }
-:root body :is(.ag-set, .ag-sections) :is(.ag-chart-key-row, .ag-user-trend-row):not(#ag) { min-height: var(--ag-control); padding-inline: calc(var(--ag-u) * 1.5); }
+:root body :is(.ag-set, .ag-sections) :is(.ag-chart-key-row, .ag-user-trend-row):not(#ag) { min-height: var(--ag-control); padding-inline: var(--ag-pad-room); }
 :root body :is(.ag-set, .ag-sections) .ag-chart-key[data-layout='list'] > ol:not(#ag) { flex: 1; }
-:root body :is(.ag-set, .ag-sections) :is(.ag-chart-key-foot, .ag-user-trend-foot):not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-u); min-height: var(--ag-band); padding: 0 var(--ag-u); border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; text-align: center; }
+:root body :is(.ag-set, .ag-sections) :is(.ag-chart-key-foot, .ag-user-trend-foot):not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-05); min-height: var(--ag-band); padding: 0 var(--ag-space-05); border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; text-align: center; }
 /* A key in cells is a row of equal rooms under its plot. */
-:root body :is(.ag-set, .ag-sections) .ag-plot-key .ag-chart-key-cells:not(#ag) { gap: 1px; margin: 0; border: 0 !important; border-top: 1px solid var(--ag-rule) !important; background: var(--ag-rule); }
+:root body :is(.ag-set, .ag-sections) .ag-plot-key .ag-chart-key-cells:not(#ag) { gap: 1px; margin: 0; border: 0 !important; border-top: 1px solid var(--ag-wall) !important; background: var(--ag-wall); }
 :root body :is(.ag-set, .ag-sections) .ag-plot-key .ag-chart-key-cell:not(#ag) { align-items: center; justify-content: center; border: 0 !important; background: var(--ag-paper) !important; text-align: center; }
 :root body :is(.ag-set, .ag-sections) .ag-plot-key .ag-chart-key-cells > li:not(#ag) { border: 0 !important; background: var(--ag-paper); }
-:root body :is(.ag-set, .ag-sections) .ag-plot-key .ag-chart-key-strap:not(#ag) { justify-content: center; padding: 8px var(--ag-u); }
+:root body :is(.ag-set, .ag-sections) .ag-plot-key .ag-chart-key-strap:not(#ag) { justify-content: center; padding: var(--ag-space-03) var(--ag-space-05); }
 
-.ag-ranks { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; container-type: inline-size; }
+.ag-ranks { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--ag-type-body); font-variant-numeric: tabular-nums; container-type: inline-size; }
 .ag-plot-room { container: plot-room / inline-size; }
-:root body .ag-ranks :is(th, td):not(#ag) { height: 48px; padding: 4px 8px; border: 0 !important; background: transparent !important; text-align: center; vertical-align: middle; line-height: 20px; }
-:root body .ag-ranks th:not(#ag) { font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .ag-ranks tr:not(#ag) { border: 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .ag-ranks thead > tr:not(#ag) { border-bottom-color: var(--ag-rule) !important; }
+:root body .ag-ranks :is(th, td):not(#ag) { height: 48px; padding: var(--ag-space-02) var(--ag-space-03); border: 0 !important; background: transparent !important; text-align: center; vertical-align: middle; line-height: var(--ag-lead-body); }
+:root body .ag-ranks th:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; color: var(--ag-ink) !important; }
+:root body .ag-ranks tr:not(#ag) { border: 0 !important; border-bottom: var(--ag-line) solid var(--ag-wall) !important; }
+:root body .ag-ranks thead > tr:not(#ag) { background: var(--ag-paper-2); }
 :root body .ag-ranks tbody > tr:last-child:not(#ag) { border-bottom: 0 !important; }
-:root body .ag-ranks tr > :first-child:not(#ag) { width: 25%; padding-inline-start: 24px; text-align: left; }
-:root body .ag-ranks tr > :last-child:not(#ag) { padding-inline-end: 24px; text-align: right; }
+:root body .ag-ranks tr > :first-child:not(#ag) { width: 25%; padding-inline-start: var(--ag-space-06); text-align: left; }
+:root body .ag-ranks tr > :last-child:not(#ag) { padding-inline-end: var(--ag-space-06); text-align: right; }
 :root body .ag-ranks tbody .ag-ranks-name:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; overflow-wrap: anywhere; }
 @container plot-room (max-width: 55.99rem) {
   :root body .ag-ranks:not(#ag), :root body .ag-ranks > :is(thead, tbody):not(#ag) { display: block; }
-  :root body .ag-ranks tr:not(#ag) { display: grid; grid-template-columns: repeat(var(--ag-ranks), minmax(0, 1fr)); align-items: center; padding: 12px 24px; row-gap: 8px; }
+  :root body .ag-ranks tr:not(#ag) { display: grid; grid-template-columns: repeat(var(--ag-ranks), minmax(0, 1fr)); align-items: center; padding: var(--ag-space-04) var(--ag-space-06); row-gap: var(--ag-space-03); }
   :root body .ag-ranks thead > tr:not(#ag) { padding-block: 0; min-height: 40px; }
   :root body .ag-ranks thead > tr > :first-child:not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   :root body .ag-ranks tr > :is(th, td):not(#ag) { width: auto; height: auto; padding: 0; }
   :root body .ag-ranks tbody tr > .ag-ranks-name:not(#ag) { grid-column: 1 / -1; width: auto; padding: 0; }
 }
 .ag-ranks tr[data-expandable] { cursor: pointer; }
-:root body .ag-ranks tr[data-expandable]:hover:not(#ag) { background: var(--ag-paper-2) !important; }
+:root body .ag-ranks tbody > tr:hover:not(#ag) { background: var(--ag-hover) !important; }
 
-/* The date range as a room of a title card. */
-.ag-fill.relative { display: flex; }
-:root body .ag-fill .date-picker-trigger:not(#ag) { position: relative; justify-content: center; width: 100%; height: 100%; min-height: var(--ag-band); padding: 0 40px; border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); }
-:root body .ag-fill .date-picker-trigger > :is(.date-picker-icon, .date-picker-chevron):not(#ag) { position: absolute; top: 50%; margin: 0; transform: translateY(-50%); }
-:root body .ag-title-side > .ag-fill .date-picker-trigger > :is(.date-picker-icon, .date-picker-chevron) svg:not(#ag):not(#ag) { width: 20px; height: 20px; }
-:root body .ag-fill .date-picker-trigger > .date-picker-icon:not(#ag) { left: 12px; } :root body .ag-fill .date-picker-trigger > .date-picker-chevron:not(#ag) { right: 12px; }
-:root body .ag-fill .date-picker-value:not(#ag) { flex: 0 1 auto; white-space: nowrap; }
 .ag-figure-alert { color: var(--ag-crit-ink); }
-:root body .ag-title-card > .ag-title-side > .ag-fill:only-child .select-icon:not(#ag) { right: 12px; }
 
 /* The usage study's modules. */
 
@@ -460,73 +644,102 @@
 .ag-cell-lines > * { max-width: 100%; }
 :is([data-column]:first-child, [data-column='select'] + [data-column], .w-11 + [data-column], .data-card-value) > .ag-cell-lines, .data-card .ag-cell-lines { justify-items: start; }
 [data-column]:last-child:not(:first-child, [data-column='actions']) > .ag-cell-lines { justify-items: end; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper.table-wrapper tr > td .ag-cell-lines > :last-child:not(:first-child):not(#ag):not(#ag), :root body .data-card-value > .ag-cell-lines > :last-child:not(:first-child):not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper.table-wrapper tr > td .ag-cell-lines > :last-child:not(:first-child):not(#ag):not(#ag), :root body .data-card-value > .ag-cell-lines > :last-child:not(:first-child):not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); }
 :root body .data-card-actions:empty:not(#ag) { display: none; }
 /* Mark, name and state share the first line of a card; everything else starts on the next. */
 :root body .data-card-roles:not(#ag)::before { content: ''; order: -7; flex: 1 1 100%; height: 0; }
-:root body .data-card-roles > :is([data-mobile-role='select'], [data-mobile-role='title'], [data-mobile-role='corner']):not(#ag):not(#ag) { margin-bottom: calc(var(--ag-g-12) * -1); }
-:root body .data-card-roles > [data-mobile-role='corner'] > .data-card-value:not(#ag) { display: flex; align-items: center; min-height: 24px; }
+:root body .data-card-roles > :is([data-mobile-role='select'], [data-mobile-role='title'], [data-mobile-role='corner']):not(#ag):not(#ag) { margin-bottom: calc(var(--ag-space-05) * -1); }
+:root body .data-card-roles > [data-mobile-role='corner'] > .data-card-value:not(#ag) { display: flex; align-items: center; min-height: var(--ag-lead-body); }
 :root body .data-card-roles > [data-mobile-role='title'] :is(.data-card-value, .data-card-value .font-medium):not(#ag):not(#ag) { font-weight: 600; }
 /* The faint lines of an empty list reach the walls. */
 :root body .table-wrapper td:has(.empty-state):not(#ag):not(#ag):not(#ag) { padding: 0 !important; }
 /* A chosen group is written like every other chosen word of a form. */
-:root body :is(.ag-form, .modal-body) .select-value .ag-group-badge:not(#ag):not(#ag) { font-size: var(--ag-type-body) !important; font-weight: 400; line-height: 24px; }
+:root body :is(.ag-form, .modal-body) .select-value .ag-group-badge:not(#ag):not(#ag) { font-size: var(--ag-type-body) !important; font-weight: 400; line-height: var(--ag-lead-body); }
 :root body .data-card-roles > [data-mobile-role='corner'] .ag-cell-lines:not(#ag) { justify-items: end; text-align: right; }
 /* What can be done with a record is the card's floor: equal rooms from wall to wall. */
-:root body .data-card .data-card-actions:not(#ag) { width: auto; margin: var(--ag-u) calc(var(--ag-u) * -1) calc(var(--ag-u) * -1); padding: 0; border: 0 !important; border-top: 1px solid var(--ag-rule) !important; }
-:root body .data-card-roles > .data-card-actions:not(#ag) { flex: 1 0 calc(100% + 2 * var(--ag-u)); margin-top: 4px; }
-:root body .data-card-actions > div:not(#ag):not(#ag) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px !important; width: 100%; background: var(--ag-rule); }
+:root body .data-card .data-card-actions:not(#ag) { width: auto; margin: var(--ag-space-05) calc(var(--ag-space-05) * -1) calc(var(--ag-space-05) * -1); padding: 0; border: 0 !important; border-top: 1px solid var(--ag-wall) !important; }
+:root body .data-card-roles > .data-card-actions:not(#ag) { flex: 1 0 calc(100% + 2 * var(--ag-space-05)); margin-top: 0; }
+:root body .data-card-actions > div:not(#ag):not(#ag) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px !important; width: 100%; background: var(--ag-wall); }
 :root body .data-card-actions > div > *:not(#ag) { min-width: 0; background: var(--ag-paper); }
-:root body .data-card-actions > div :is(.ag-row-action, .btn):not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: var(--ag-band); margin: 0; padding: 0 8px; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); }
-:root body .data-card-actions > div :is(.ag-row-action, .btn):disabled:not([aria-busy='true']):not(#ag):not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .data-card-actions > div :is(.ag-row-action, .btn):not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); width: 100%; height: var(--ag-band); margin: 0; padding: 0 var(--ag-space-03); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); }
+:root body .data-card-actions > div :is(.ag-row-action, .btn):disabled:not([aria-busy='true']):not(#ag):not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent) !important; }
 :root body :is(.ag-set, .ag-sections) .ag-record-name > summary:not(#ag):not(#ag) { min-height: 0; }
 :root body .ag-record-name > summary:not(#ag):not(#ag)::before { content: none; }
+/* A name has one weight, long or short, linked or not. */
+:root body .ag-record-name:not(#ag), :root body .ag-record-name > summary:not(#ag):not(#ag) { font-weight: inherit; }
 .ag-cell-lines > :last-child:not(:first-child) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
 /* More of a record, on a phone card, waits behind one word. */
-:root body .data-card-roles > .data-card-more:not(#ag) { order: 9; flex: 1 1 100%; }
+/* It is part of the card's floor, wall to wall, a soft line over it; the acts stand straight under it. */
+:root body .data-card-roles > .data-card-more:not(#ag) { order: 9; flex: 1 0 calc(100% + 2 * var(--ag-space-05)); margin: 0 calc(var(--ag-space-05) * -1) calc(var(--ag-space-05) * -1); border-top: 1px solid var(--ag-wall) !important; }
 :root body .data-card-more > button:not(#ag) { width: 100%; min-height: var(--ag-control); font-size: var(--ag-type-caption); text-decoration: underline; text-underline-offset: 4px; }
+/* Under a name with a line of its own (a time, a state) the word stands at the end of that line, 4px under the name; opened, its
+   other word stands on the same spot. */
+:root body .data-card-roles > [data-mobile-role='lead']:not(#ag) { margin-top: calc(var(--ag-space-02) - var(--ag-space-05)); }
+:root body .data-card-roles:has(> .data-card-more) > [data-mobile-role='lead']:not(:has(~ [data-mobile-role='lead'])):not(#ag) { flex: 1 1 calc(100% - 10rem); }
+:root body .data-card-roles:has(> [data-mobile-role='lead']) > .data-card-more:not(#ag) { order: -7; flex: none; margin: calc(var(--ag-space-02) - var(--ag-space-05)) 0 0 auto; border: 0 !important; }
+:root body .data-card-roles:has(> [data-mobile-role='lead']) > .data-card-more > button:not(#ag) { position: relative; display: block; width: auto; min-height: 0; line-height: var(--ag-lead-body); }
+:root body .data-card-roles:has(> [data-mobile-role='lead']) > .data-card-more > button:not(#ag)::after { content: ''; position: absolute; inset: calc(var(--ag-space-02) * -1) calc(var(--ag-space-05) * -1) calc(var(--ag-space-05) * -1); }
+/* Box, name and state share the middle of the name's first line; a switch among the readings stands on their line, its target
+   reaches over it. */
+:root body .data-card-roles > :is([data-mobile-role='select'], [data-mobile-role='corner']):not(#ag):not(#ag) { min-height: var(--ag-lead-body); }
+:root body .data-card-roles > [data-mobile-role='select'] > .data-card-value:not(#ag) { display: flex; }
+:root body .data-card-roles > [data-mobile-role='pair'] > .data-card-value > .ag-switch:not(#ag) { margin-block: calc((var(--ag-size-xs) - var(--ag-control)) / 2); }
+:root body .data-card-roles > .data-card-field:not([data-mobile-role]):not(#ag) { align-items: baseline; }
+/* A name that is missing leaves no empty line. */
+:root body .data-card-roles > [data-mobile-role]:has(> .data-card-value > span:empty:only-child):not(#ag) { display: none; }
 
 /* ===================================================================== 12. Forms (every page and dialog that sets something) */
 /* A section opens with its name in a band across the frame. A control that belongs to the whole section stands in the
    outer room of that band. */
-:root body :is(.ag-set, .ag-sections) .card > .border-b:first-child:has(h2, h3):not(#ag), :root body :is(.ag-set, .ag-sections) .card > .flex:first-child:has(h2, h3):not(#ag), :root body :is(.ag-set, .ag-sections) .card > :is(h2, h3):first-child:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--ag-u); box-sizing: border-box; min-height: calc(var(--ag-band) + 1px); margin: 0; padding: 0 calc(var(--ag-u) * 1.5); border: 0 !important; border-bottom: 1px solid var(--ag-rule) !important; text-align: center; }
+:root body :is(.ag-set, .ag-sections) .card > .border-b:first-child:has(h2, h3):not(#ag), :root body :is(.ag-set, .ag-sections) .card > .flex:first-child:has(h2, h3):not(#ag), :root body :is(.ag-set, .ag-sections) .card > :is(h2, h3):first-child:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--ag-space-05); box-sizing: border-box; min-height: var(--ag-band); margin: 0; padding: 0 var(--ag-pad-room); border: 0 !important; text-align: center; }
 :root body :is(.ag-set, .ag-sections) .card > :is(h2, h3):first-child:not(#ag) { display: flex; justify-content: center; }
-:root body :is(.ag-set, .ag-sections) .card:is(.p-3, .p-4, .p-5, .p-6, [class~='sm:p-6']) > :is(.flex, h2, h3):first-child:is(h2, h3, :has(h2, h3)):not(#ag) { margin: calc(var(--ag-u) * -1.5) calc(var(--ag-u) * -1.5) calc(var(--ag-u) * 1.5); }
+:root body :is(.ag-set, .ag-sections) .card:is(.p-3, .p-4, .p-5, .p-6, [class~='sm:p-6']) > :is(.flex, h2, h3):first-child:is(h2, h3, :has(h2, h3)):not(#ag) { margin: calc(var(--ag-space-06) * -1) calc(var(--ag-space-06) * -1) var(--ag-space-06); }
 :root body :is(.ag-set, .ag-sections) .card > .border-b:first-child > :only-child:not(#ag), :root body :is(.ag-set, .ag-sections) .card > :is(.border-b, .flex):first-child:has(h2, h3) > :first-child:not(#ag) { grid-column: 2; margin: 0; }
 :root body :is(.ag-set, .ag-sections) .card > :is(.border-b, .flex):first-child:has(h2, h3) > :nth-child(2):not(#ag) { grid-column: 3; justify-self: end; margin: 0; }
-:root body :is(.ag-set, .ag-sections) .card > * > :is(h2, h3):not(#ag):not(#ag), :root body :is(.ag-set, .ag-sections) .card > :is(h2, h3):not(#ag):not(#ag), :root body :is(.ag-set, .ag-sections) .card > .border-b:first-child :is(h2, h3):not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
+:root body :is(.ag-set, .ag-sections) .card > :not(.ag-title-card) > :is(h2, h3):not(#ag):not(#ag), :root body :is(.ag-set, .ag-sections) .card > :is(h2, h3):not(#ag):not(#ag), :root body :is(.ag-set, .ag-sections) .card > .border-b:first-child :is(h2, h3):not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
 :root body :is(.ag-set, .ag-sections) .card:has(> .border-b:first-child):not(#ag), :root body :is(.ag-set, .ag-sections) .card:has(> .p-6):not(#ag) { padding: 0; }
-:root body :is(.ag-set, .ag-sections) .card > .p-6:not(#ag) { padding: calc(var(--ag-u) * 1.5); }
-/* The section's buttons are its floor: equal rooms from wall to wall. */
-:root body :is(.ag-set, .ag-sections) .card:is(.p-3, .p-4, .p-5, .p-6, [class~='sm:p-6']) > .flex:last-child:has(> .btn):not(:has(> :not(.btn))):not(:first-child):not(#ag), .ag-floor { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; margin: calc(var(--ag-u) * 1.5) calc(var(--ag-u) * -1.5) calc(var(--ag-u) * -1.5); padding: 1px 0 0; background: var(--ag-rule); }
-.ag-set > .ag-floor { margin: 0; padding: 0; }
-:root body :is(.ag-set, .ag-sections) .card:is(.p-3, .p-4, .p-5, .p-6, [class~='sm:p-6']) > .flex:last-child:has(> .btn):not(:has(> :not(.btn))):not(:first-child) > .btn:not(#ag), :root body .ag-floor > .btn:not(#ag) { justify-content: center; width: 100%; height: var(--ag-band); border: 0 !important; font-size: var(--ag-type-body); }
-:root body .ag-floor > .btn-secondary:not(#ag) { background: var(--ag-paper) !important; }
-:root body :is(.ag-set, .modal-content) .btn:disabled:not(#ag):not(#ag) { border-style: solid; opacity: 1; background: var(--ag-paper) !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body :is(.ag-set, .ag-sections) .card > .p-6:not(#ag) { padding: var(--ag-space-06); }
+/* The section's buttons. On a page they stand on the axis under what they act on, each as wide as a quarter of the frame, 48px
+   below the last field (Carbon, Forms: buttons never bleed in a page). In a dialog, a sheet or a phone's record they are the
+   floor: equal rooms from wall to wall (data-bleed). */
+:root body :is(.ag-set, .ag-sections) .card:is(.p-3, .p-4, .p-5, .p-6, [class~='sm:p-6']) > .flex:last-child:has(> .btn):not(:has(> :not(.btn))):not(:first-child):not(#ag), .ag-floor { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: var(--ag-gap-group); margin: 0; padding: var(--ag-space-06) var(--ag-pad-room); background: var(--ag-paper); }
+:root body :is(.ag-set, .ag-part, .ag-set > .ag-sections, .ag-part > .ag-sections) > .ag-floor:not(#ag) { padding: 0 var(--ag-pad-room); background: transparent; }
+/* On a phone these buttons fill the column, so their edges are the frame's edges. */
+@media (max-width: 767px) { :root body :is(.ag-set, .ag-part, .ag-set > .ag-sections, .ag-part > .ag-sections) > .ag-floor:not([data-sticky]):not(#ag):not(#ag) { padding-inline: 0; } }
+:root body :is(.ag-set, .ag-sections) .card:is(.p-3, .p-4, .p-5, .p-6, [class~='sm:p-6']) > .flex:last-child:has(> .btn):not(:has(> :not(.btn))):not(:first-child) > .btn:not(#ag), :root body .ag-floor > *:not(#ag) { flex: 0 1 calc(25% - var(--ag-gap-group) * 3 / 4); min-width: min(12rem, 100%); }
+:root body .ag-floor > .btn:not(#ag) { justify-content: center; height: auto; min-height: var(--ag-control); font-size: var(--ag-type-body); }
+.ag-floor[data-bleed] { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--ag-gap-wall); padding: 0; background: var(--ag-wall); border-top: var(--ag-line) solid var(--ag-wall) !important; }
+/* Over the general rule for buttons side by side (ag-system.css §8). */
+:root body .ag-floor[data-bleed]:not(#ag):not(#ag):not(#ag) { gap: var(--ag-gap-wall); }
+:root body .ag-floor[data-bleed] > *:not(#ag) { min-width: 0; }
+:root body .ag-floor[data-bleed] > .btn:not(#ag):not(#ag) { min-height: var(--ag-band); border: 0 !important; }
+:root body :is(.ag-set, .modal-content) .btn:disabled:not(#ag):not(#ag) { border: var(--ag-line) solid var(--ag-wall) !important; opacity: 1 !important; background: var(--ag-paper) !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent) !important; }
 /* A setting is a pair: its name on the left wall, its switch on the right. Settings stand on one line pitch. */
-:root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch):not(.ag-tool-room, .ag-title-side):not(#ag) { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--ag-u); min-height: var(--ag-control); border-radius: 0; }
+:root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch):not(.ag-tool-room, .ag-title-side):not(#ag) { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--ag-space-05); min-height: var(--ag-control); border-radius: 0; }
 :root body :is(.ag-set, .modal-body) .flex > .ag-switch:not(#ag) { flex: none; }
 /* What a switch does, when its name does not say it, shows on touch and focus like any other hint. */
 :root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch) > div:has(> :is(label, h3, h4, p, span) + p):not(#ag) { position: relative; flex: 1; min-width: 0; }
-:root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch) > div > :is(label, h3, h4, p, span) + p:not([class*='text-red'], [class*='text-amber'], [data-keep]):not(#ag) { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; max-width: 56ch; margin: 0; padding: 8px 12px; background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); opacity: 0; pointer-events: none; }
+:root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch) > div > :is(label, h3, h4, p, span) + p:not([class*='text-red'], [class*='text-amber'], [data-keep]):not(#ag) { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; max-width: 56ch; margin: 0; padding: var(--ag-space-03) var(--ag-space-04); background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); opacity: 0; pointer-events: none; }
 :root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch):is(:hover, :has(:focus-visible)) > div > :is(label, h3, h4, p, span) + p:not(#ag) { opacity: 1; transition: opacity 0s 400ms; }
 /* A line of small readings anywhere on a page is a row of equal rooms, centred. */
-:root body .ag-reading-grid dl:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 50% - 1px), 1fr)); gap: 1px; margin: 0; background: var(--ag-rule); }
-:root body .ag-reading-grid .reading-cell:not(#ag) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: calc(var(--ag-u) * 6); padding: var(--ag-u); border: 0 !important; background: var(--ag-paper); text-align: center; }
-:root body .ag-reading-grid .reading-cell dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-:root body .ag-reading-grid .reading-cell dd:not(#ag) { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; margin: 0; }
-:root body .ag-reading-grid .reading-cell strong:not(#ag) { max-width: 100%; font-size: var(--ag-type-title); line-height: 24px; }
-:root body .ag-reading-grid .reading-cell dd > span:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
-:root body .ag-stat-grid > .card:not(#ag) { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(var(--ag-u) * 6); padding: var(--ag-u); text-align: center; }
+:root body .ag-reading-grid dl:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 50% - 1px), 1fr)); gap: 1px; margin: 0; background: var(--ag-wall); }
+:root body .ag-reading-grid .reading-cell:not(#ag) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ag-space-02); min-height: var(--ag-space-12); padding: var(--ag-space-05); border: 0 !important; background: var(--ag-paper); text-align: center; }
+:root body .ag-reading-grid .reading-cell dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-reading-grid .reading-cell dd:not(#ag) { display: flex; flex-direction: column; align-items: center; gap: var(--ag-space-02); width: 100%; margin: 0; }
+:root body .ag-reading-grid .reading-cell strong:not(#ag) { max-width: 100%; font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
+:root body .ag-reading-grid .reading-cell dd > span:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+:root body .ag-stat-grid > .card:not(#ag) { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: var(--ag-space-12); padding: var(--ag-space-05); text-align: center; }
 /* An alert is a band of the frame with its signal on the wall; it says one thing, on the axis. */
-.ag-set > :is([role='alert'], [role='status'], .ag-error):not(.ag-title-card, .ag-rooms) { padding: 12px calc(var(--ag-u) * 1.5); text-align: center; }
+.ag-set > :is([role='alert'], [role='status'], .ag-error):not(.ag-title-card, .ag-rooms) { padding: var(--ag-space-04) var(--ag-space-06); text-align: center; }
+/* An error has a red frame, as a field with an error has. */
+:root body :is(.ag-set, .ag-part, .ag-set > .ag-sections) > :is(p, div)[role='alert']:not(.empty-state, .ag-frameless, .ag-title-card, [data-tone='warn']):not(#ag):not(#ag) { border-color: var(--ag-crit) !important; }
 :root body .ag-set > :is(.border, .rounded-lg, .rounded-xl):not(#ag) { border: 0 !important; }
-.ag-set > .empty-state, .ag-set > div:has(> .empty-state:only-child) { min-height: calc(var(--ag-u) * 14); }
+.ag-set > .empty-state, .ag-set > div:has(> .empty-state:only-child) { min-height: calc(var(--ag-space-05) * 14); }
 .ag-side-centre { margin: auto; }
 :root body .ag-title-card > .ag-floor:not(#ag) { margin: 0; padding: 0; }
 
 /* SetSection.vue and SettingRow.vue: the parts every form is built from. */
-.ag-section { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-auto-rows: auto; gap: 1px; min-width: 0; background: var(--ag-rule); }
+.ag-section { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-auto-rows: auto; min-width: 0; background: var(--ag-paper); }
 .ag-section > * { background: var(--ag-paper); }
 /* A name with no control on either side is one plain band. Beside a twin that has controls it keeps its quarters. */
 :is(.ag-section, .ag-plot-room) > .ag-title-card:not(:has(> .ag-title-side > *)) > .ag-title-side { display: none; }
@@ -535,78 +748,137 @@
   .ag-rooms:has(> :is(.ag-section, .ag-plot-room) > .ag-title-card > .ag-title-side > *) > :is(.ag-section, .ag-plot-room) > .ag-title-card > .ag-title-side:not(#ag) { display: flex; }
   .ag-rooms:has(> :is(.ag-section, .ag-plot-room) > .ag-title-card > .ag-title-side > *) > :is(.ag-section, .ag-plot-room) > .ag-title-card > :is(h2, h3, h4):not(#ag) { grid-column: auto; }
 }
-.ag-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
-.ag-sections > :not(.ag-section, .ag-sections, .ag-rooms, .ag-floor, .ag-view-tabs, .ag-tool-room, .ag-tool-band, .ag-title-card, .ag-record-toolbar) { background: var(--ag-paper); }
-.ag-section > :is(.ag-section, .ag-sections, .ag-rooms, .ag-floor, .ag-view-tabs, .ag-tool-room, .ag-tool-band) { background: var(--ag-rule); }
+.ag-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-wall); }
+.ag-sections > :not(.ag-section, .ag-sections, .ag-rooms, .ag-floor, .ag-view-tabs, .ag-title-card) { background: var(--ag-paper); }
+.ag-section > :is(.ag-section, .ag-sections, .ag-rooms) { background: var(--ag-wall); }
+/* Under its title a section's own rooms and list begin with a line. */
+.ag-section > .ag-title-card + .ag-form-bare > :is(.ag-rooms, .table-wrapper, .field-band, .data-card-list):first-child, .ag-section > .ag-title-card + .ag-form-bare > .ag-sections > :is(.ag-rooms, .field-band, .data-card-list):first-child { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+/* So does every divided picture: no wall starts in the air. */
+/* (Between two rooms the 1px gap is already the line.) */
+:root body :is(.ag-section, .ag-plot-room, .ag-frame) > .ag-title-card + .ag-rooms:not(#ag) { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+/* And before the section's buttons they end with one: the buttons belong to the whole section, not to its last part. */
+:root body .ag-section > .ag-form-bare:not(:has(> .ag-sections > .ag-form:last-child)) + .ag-floor:not([data-bleed]):not(#ag):not(#ag) { border-top: var(--ag-line) solid var(--ag-wall) !important; }
 /* A section that is its name alone has one wall under it. */
 .ag-section:has(> :only-child), .ag-section:has(> .ag-form[style*='display: none']):not(:has(> .ag-floor)) { grid-template-rows: auto; }
-/* Buttons in a floor share one wall, whatever a row of buttons does elsewhere. */
-:root body .ag-floor:not(#ag):not(#ag) { gap: 1px; background: var(--ag-rule) !important; }
-/* In a dialog the rooms reach the dialog's own walls. */
-.modal-body > .ag-sections, .modal-body > form:not(.ag-sections) > .ag-sections { margin: calc(var(--ag-margin) * -1); }
+/* In a dialog the rooms reach the dialog's own walls: out by the room's padding, which the body has. */
+.modal-body > .ag-sections, .modal-body > form:not(.ag-sections) > .ag-sections { margin: calc(var(--ag-pad-room) * -1); }
+/* In a dialog a section is titled, not banded: its name 16px over what it names, 32px and the soft wall to the next. */
+:root body .modal-body .ag-sections > .ag-section > .ag-title-card:has(+ .ag-form:not([style*='display: none'])):not(#ag):not(#ag) { min-height: 0; padding-block: var(--ag-space-05); }
+:root body .modal-body .ag-sections > .ag-section > .ag-title-card:has(> .ag-title-side > *):has(+ .ag-form:not([style*='display: none'])):not(#ag):not(#ag) { padding-block: var(--ag-space-03); }
+:root body .modal-body .ag-sections > .ag-section > .ag-title-card:has(+ .ag-form:not([style*='display: none'])) > :is(h2, h3, h4):not(#ag):not(#ag) { min-height: 0; padding-block: 0; }
+:root body .modal-body .ag-sections > .ag-section > .ag-title-card + .ag-form:not(#ag):not(#ag) { padding-top: 0; }
+:root body .modal-body .ag-sections > .ag-section > .ag-form:not(.ag-form-bare):not(#ag) { padding-bottom: var(--ag-space-05); }
+/* Every wall of a dialog has 16px on both sides, also between the parts of one section. */
+:root body .modal-body .ag-sections > .ag-form:not(.ag-form-bare):not(#ag) { padding-block: var(--ag-space-05); }
+:root body .modal-body .ag-sections > .ag-section > .ag-form:first-child:not(.ag-form-bare):not(#ag) { padding-top: var(--ag-space-05); }
+/* The buttons of a part stand 16px from what they act on and 16px from the wall; straight under a title the title gives the air. */
+:root body .modal-body :is(.ag-section .ag-form-bare, .ag-section .ag-sections) > .ag-floor:not([data-bleed]):not(#ag):not(#ag), :root body .modal-body .ag-section > .ag-form + .ag-floor:not([data-bleed]):not(#ag):not(#ag) { padding-block: var(--ag-space-05); }
+:root body .modal-body .ag-section > .ag-form:not(.ag-form-bare) + .ag-floor:not([data-bleed]):not(#ag):not(#ag) { padding-top: 0; }
+:root body .modal-body .ag-section > .ag-title-card + .ag-form-bare > :is(.ag-floor, .ag-tool-room):first-child:not([data-bleed]):not(#ag):not(#ag), :root body .modal-body .ag-section > .ag-title-card + .ag-form-bare > .ag-sections > :is(.ag-floor, .ag-tool-room):first-child:not([data-bleed]):not(#ag):not(#ag), :root body .modal-body .ag-section > .ag-title-card + .ag-form-bare > .ag-sections > .ag-sections:first-child > :is(.ag-floor, .ag-tool-room):first-child:not([data-bleed]):not(#ag):not(#ag) { padding-top: 0; }
+:root body .modal-body .ag-section > .ag-title-card + .ag-floor:not([data-bleed]):not(#ag):not(#ag) { padding-block: 0 var(--ag-space-05); }
+:root body .modal-body .ag-sections > .ag-section > .ag-title-card:has(> .ag-title-side > .ag-title-check):has(+ .ag-form:not([style*='display: none'])):not(#ag):not(#ag) { padding-block: var(--ag-space-02); }
+/* On a phone a dialog is as high as the window: a shorter stack ends with its wall, so its last rooms do not end in the air. An
+   outline adds nothing to the scroll; under a full dialog it lies behind the foot's own line. */
+@media (max-width: 767px) { :root body .modal-body > .ag-sections:not(#ag), :root body .modal-body > form > .ag-sections:not(#ag), :root body .modal-body > form.ag-sections:not(#ag) { outline: var(--ag-line) solid var(--ag-wall); outline-offset: var(--ag-line); } }
+/* A section that holds rooms: its first room takes its air from the title, not twice. */
+:root body .modal-body .ag-sections > .ag-section > .ag-title-card + .ag-form-bare > .ag-sections > .ag-form:first-child:not(#ag):not(#ag) { padding-top: 0; }
+/* A row of free controls inside a section or a dialog's stack stands on paper, 16px from its walls: its fields keep
+   their own lines, and the gaps between them are paper, never grey blocks. */
+:root body :is(.ag-section, .modal-body) .ag-sections > :is(.ag-tool-room, .ag-tool-band, .ag-record-toolbar):not(#ag) { padding: var(--ag-space-05) var(--ag-pad-room); background: var(--ag-paper); }
 /* Fields stand in twin columns; one that needs the width takes both. */
-.ag-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: var(--ag-u) calc(var(--ag-u) * 1.5); padding: calc(var(--ag-u) * 1.5); }
+.ag-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: var(--ag-gap-field) var(--ag-gap-column); padding: var(--ag-pad-room); }
+/* The title above already gives the first field its air. Bare content (rows, a table) touches the walls. */
+.ag-section > .ag-title-card + .ag-form:not(.ag-form-bare) { padding-top: var(--ag-space-05); }
+:root body .ag-section > .ag-title-card + .ag-form-bare > .ag-sections > .ag-form:first-child:not(.ag-form-bare):not(#ag) { padding-top: var(--ag-space-05); }
 .ag-form > .ag-wide { grid-column: 1 / -1; }
 .ag-form.ag-form-bare { display: block; padding: 0; }
 .modal-body > .ag-form { padding: 0; }
 @container (max-width: 40rem) { .ag-form { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 767px) { .ag-form { grid-template-columns: minmax(0, 1fr); padding: var(--ag-u); } }
+@media (max-width: 767px) { .ag-form { grid-template-columns: minmax(0, 1fr); } }
 :root body .ag-form :is(.input, .select-trigger, textarea):not(#ag) { width: 100%; max-width: none; }
-:root body .ag-section > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+/* From the last field to its buttons: 48px in all, the form's own padding and 24px more (Carbon, Forms). */
+:root body .ag-section > .ag-form + .ag-floor:not([data-bleed]):not(#ag) { padding-top: var(--ag-space-06); }
 /* In a field words start 16px from its edge, whatever kind of field it is. */
-:root body :is(.ag-form, .modal-body) :not(.ag-tool-room, .ag-title-side, .ag-fill) > .select-trigger:not(#ag):not(#ag) { padding-inline: 16px 12px; }
+:root body :is(.ag-form, .modal-body) :not(.ag-tool-room, .ag-title-side, .ag-fill) > .select-trigger:not(#ag):not(#ag) { padding-inline: var(--ag-space-05) var(--ag-space-04); }
 /* A part of a section is lighter than the section. */
-:root body .ag-section .ag-section > .ag-title-card > :is(h3, h4):not(#ag):not(#ag) { font-weight: 500; }
+:root body .ag-section .ag-section > .ag-title-card > :is(h3, h4):not(#ag):not(#ag) { font-weight: 400; }
 /* What the section's own control does hangs under the whole band, on the axis. */
 .ag-title-card:has(> .ag-title-side > .input-hint) { position: relative; }
 :root body .ag-title-side:has(> .input-hint):not(#ag) { position: static; }
 :root body .ag-title-side > .input-hint:not(#ag) { text-align: center; }
-.ag-setting { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ag-u); min-height: var(--ag-control); }
-:root body .ag-setting-name:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); }
-.ag-setting-control { display: flex; align-items: center; justify-content: flex-end; gap: var(--ag-g-7); }
+.ag-setting { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ag-space-05); min-height: var(--ag-control); }
+/* A setting's row is 40px: its name and its control stand on one middle line. */
+:root body .ag-setting-name:not(#ag) { display: flex; align-items: center; min-height: var(--ag-control); margin: 0; font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); }
+.ag-setting-control { display: flex; align-items: center; justify-content: flex-end; gap: var(--ag-space-03); }
 :root body .ag-setting > .input-hint[data-keep]:not(#ag) { grid-column: 1 / -1; }
 /* A switch in a title card's outer quarter stands on the quarter's centre. */
-.ag-title-side > :is(.ag-switch, .badge, .ag-refresh) { margin: auto; }
-:root body .ag-title-side > .btn:not(#ag) { justify-content: center; width: 100%; height: 100%; min-height: var(--ag-band); border: 0 !important; background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-size: var(--ag-type-body); }
+/* What stands beside a title stands on the frame's own line, first at the left and last at the right, over the edges of the
+   fields and columns under it. A refresh mark stands there with its mark, not with its square. */
+.ag-title-side > :is(.ag-switch, .badge, .ag-refresh, .ag-title-word, .ag-help-icon-trigger) { margin: 0 auto 0 var(--ag-pad-room); }
+.ag-title-card > :is(h2, h3, h4) ~ .ag-title-side > :is(.ag-switch, .badge, .ag-refresh, .ag-title-word, .ag-help-icon-trigger) { margin: 0 var(--ag-pad-room) 0 auto; }
+/* --mark-in: how far the mark lies inside its square, 8px in one of 32px, 12px in one of 40px. */
+.ag-title-side > :is(.ag-refresh, .ag-help-icon-trigger) { --mark-in: var(--ag-space-03); margin-inline-start: calc(var(--ag-pad-room) - var(--mark-in)); }
+.ag-title-card > :is(h2, h3, h4) ~ .ag-title-side > :is(.ag-refresh, .ag-help-icon-trigger) { margin-inline: auto calc(var(--ag-pad-room) - var(--mark-in)); }
+.ag-title-side > .ag-refresh[data-size='md'] { --mark-in: var(--ag-space-04); }
+@media (max-width: 767px) { .ag-title-side > .ag-refresh { --mark-in: var(--ag-space-04); } }
+:root body .ag-title-side > .btn:not(#ag) { justify-content: center; width: 100%; height: var(--ag-control); min-height: var(--ag-control); font-size: var(--ag-type-body); }
+:root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side > .btn:not(#ag) { width: auto; margin-inline: calc(var(--ag-pad-room) - var(--ag-pad-x)); border: 0 !important; background: transparent !important; color: var(--ag-ink) !important; }
+:root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side > .btn[data-ag-icon-only]:not(#ag):not(#ag) { margin-inline: calc(var(--ag-pad-room) - var(--ag-space-04)); }
+:root body .ag-title-side > .btn[data-ag-refresh-only][data-ag-refresh-only]:not(#ag):not(#ag):not(#ag) { width: var(--ag-control) !important; margin-inline: calc(var(--ag-pad-room) - var(--ag-space-04)); }
+:root body .ag-title-card > :is(h2, h3, h4) ~ .ag-title-side > .btn[data-fold]:not(#ag):not(#ag) { flex: none; width: var(--ag-control); margin-inline: auto calc(var(--ag-pad-room) - var(--ag-space-04)); }
+:root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side > .btn:disabled:not(#ag):not(#ag):not(#ag) { border: 0 !important; background: transparent !important; }
+:root body .ag-title-side > .btn:not(:disabled):hover:not(#ag):not(#ag) { background: var(--ag-hover) !important; }
 
 /* The index and the brand speak the ladder's sizes. */
 :root body .sidebar .sidebar-label:not(#ag), :root body .ag-console-switch > button:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 :root body .sidebar .sidebar-brand-title:not(#ag), :root body .sidebar .sidebar-brand-title .ag-glitch-text-face:not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
 /* Platform, type and plan of an account: words after the platform's mark. Nothing here needs action, so nothing is filled. */
-:root body .ag-platform-type .ag-platform-item:not(#ag):not(#ag) { padding: 0; border: 0 !important; background: transparent !important; color: inherit !important; font-size: var(--ag-type-caption); line-height: 20px; }
-:root body .ag-platform-type :is(.ag-platform-primary, .ag-platform-plan-row):not(#ag) { gap: 8px; border: 0 !important; }
+:root body .ag-platform-type .ag-platform-item:not(#ag):not(#ag) { padding: 0; border: 0 !important; background: transparent !important; color: inherit !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-platform-type :is(.ag-platform-primary, .ag-platform-plan-row):not(#ag) { gap: var(--ag-space-03); border: 0 !important; }
 :root body .ag-platform-type .ag-platform-item:not(:first-child):not(#ag), :root body .ag-platform-type .ag-platform-plan-row:not(#ag), :root body .ag-platform-type .ag-platform-expiry:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 :root body .ag-platform-type:not(#ag) { gap: 0; }
 .ag-form > .ag-setting { align-self: start; }
 @media (max-width: 767px) {
-  .ag-floor:has(> :nth-child(4):last-child) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ag-floor[data-bleed]:has(> :nth-child(4):last-child) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* Three acts on a phone: two twins, and the main act on a row of its own, where it stands: last or first. */
-  .ag-floor:has(> :nth-child(3):last-child) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ag-floor:not([data-marks]):has(> :nth-child(3):last-child):not(:has(> .btn-primary:first-child)) > :last-child, .ag-floor:not([data-marks]):has(> :nth-child(3):last-child) > .btn-primary:first-child { grid-column: 1 / -1; }
+  .ag-floor[data-bleed]:has(> :nth-child(3):last-child) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ag-floor[data-bleed]:not([data-marks]):has(> :nth-child(3):last-child):not(:has(> .btn-primary:first-child)) > :last-child, .ag-floor[data-bleed]:not([data-marks]):has(> :nth-child(3):last-child) > .btn-primary:first-child { grid-column: 1 / -1; }
+  /* Free buttons stand in halves, 16px apart; a last odd one takes its row. */
+  .ag-floor:not([data-bleed]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-gap-group); }
+  .ag-floor:not([data-bleed]) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+/* A save that stays in view (class="ag-floor" data-sticky): the free floor on paper with a soft line over it, never an
+   ink bar from wall to wall. Its button stands on the axis, a quarter wide, like any page's. */
+:root body .ag-floor[data-sticky]:not(#ag):not(#ag):not(#ag) { position: sticky; bottom: 0; z-index: 10; padding: var(--ag-space-05) var(--ag-pad-room); border: 0 !important; border-top: var(--ag-line) solid var(--ag-wall) !important; background: var(--ag-paper); }
+/* Required or optional: mark only the smaller group of a form, in words, after the label (Carbon, Forms). */
+:root body .ag-label-mark:not(#ag) { font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+/* A box or a radio and its words: 8px between them; under a finger the whole line is 40px. */
+:root body :is(.ag-form, .modal-body, .ag-sheet) label:has(> input:is([type='checkbox'], [type='radio']):not(.sr-only, [class~='peer'])):not(.ag-rooms > label, .ag-title-check):not(#ag) { column-gap: var(--ag-gap-icon); }
+@media (max-width: 767px) { :root body :is(.ag-form, .modal-body, .ag-sheet) label:has(> input:is([type='checkbox'], [type='radio']):not(.sr-only, [class~='peer'])):not(.ag-rooms > label, .ag-title-check):not(#ag) { min-height: var(--ag-control); } }
 
 /* A native choice (its phone wheel and its keyboard are the system's) shows the same chevron as every other one. */
-:root { --ag-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M5.5 9L12 15.5L18.5 9'/%3E%3C/svg%3E"); }
-html.dark { --ag-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M5.5 9L12 15.5L18.5 9'/%3E%3C/svg%3E"); }
-:root body select.input:not([multiple]):not(#ag):not(#ag) { appearance: none; padding-inline-end: 40px; background: var(--ag-paper) var(--ag-chevron) no-repeat right 12px center / 20px 20px !important; }
+:root { --ag-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M5.5 9L12 15.5L18.5 9'/%3E%3C/svg%3E"); --ag-chevron-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20' fill='none' stroke='%23000' stroke-opacity='.29' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M5.5 9L12 15.5L18.5 9'/%3E%3C/svg%3E"); }
+html.dark { --ag-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M5.5 9L12 15.5L18.5 9'/%3E%3C/svg%3E"); --ag-chevron-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20' fill='none' stroke='%23fff' stroke-opacity='.29' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M5.5 9L12 15.5L18.5 9'/%3E%3C/svg%3E"); }
+:root body select.input:not([multiple]):not(#ag):not(#ag) { appearance: none; padding-inline-end: var(--ag-space-08); background: var(--ag-paper) var(--ag-chevron) no-repeat right 12px center / 16px 16px !important; }
+:root body select.input:disabled:not([multiple]):not(#ag):not(#ag) { background-image: var(--ag-chevron-off) !important; }
 
 /* ===================================================================== 13. Choices */
 /* What opens the room below it (a platform, a type, a mode) is a row of rooms: its word on the axis, the chosen one bold under the zone's bar like a
    chosen tab. A choice among fields is a segmented control. Radios keep their inputs; the whole room is their target. */
 :root body .ag-rooms:is(.ag-platform-grid, .ag-choice-grid, .ag-radio-options, .ag-check-options):not(#ag) { align-items: stretch; gap: 1px; margin: 0; }
-:root body .ag-rooms .ag-choice:not(#ag), :root body .ag-rooms:is(.ag-radio-options, .ag-check-options) > label:not(#ag) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: auto; max-width: none; min-height: var(--ag-band); margin: 0; padding: 8px 12px; border: 0 !important; background: var(--ag-paper) !important; text-align: center; cursor: pointer; }
+:root body .ag-rooms .ag-choice:not(#ag), :root body .ag-rooms:is(.ag-radio-options, .ag-check-options) > label:not(#ag) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ag-space-02); width: auto; max-width: none; min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-space-04); border: 0 !important; background: var(--ag-paper) !important; text-align: center; cursor: pointer; }
 :root body .ag-rooms .ag-choice:disabled:not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; cursor: not-allowed; }
-:root body .ag-rooms.ag-platform-grid .ag-choice:not(#ag) { min-height: 72px; gap: 8px; padding: 8px 4px; }
+:root body .ag-rooms.ag-platform-grid .ag-choice:not(#ag) { min-height: 72px; gap: var(--ag-space-03); padding: var(--ag-space-03) var(--ag-space-02); }
 :root body .ag-rooms .ag-choice .ag-choice-copy:not(#ag) { gap: 0; }
 :root body .ag-rooms .ag-choice .ag-choice-label:not(#ag) { font-weight: 400; line-height: var(--ag-lead-body); }
-:root body .ag-rooms.ag-platform-grid .ag-choice .ag-choice-label:not(#ag) { line-height: 16px; }
-:root body .ag-rooms .ag-choice .ag-choice-detail:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; }
-:root body .ag-rooms .ag-choice:is([aria-pressed='true'], [aria-checked='true']) .ag-choice-label:not(#ag), :root body .ag-rooms.ag-radio-options > label:has(:checked) > span:not(#ag) { font-weight: 700; }
-:root body .ag-rooms .ag-choice:is([aria-pressed='true'], [aria-checked='true']):not(#ag)::before, :root body .ag-rooms.ag-radio-options > label:has(:checked):not(#ag)::before { content: ''; position: absolute; inset: 0 0 auto; width: auto; height: 4px; background: var(--ag-zone); }
+:root body .ag-rooms.ag-platform-grid .ag-choice .ag-choice-label:not(#ag) { line-height: var(--ag-lead-caption); }
+:root body .ag-rooms .ag-choice .ag-choice-detail:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-rooms .ag-choice:is([aria-pressed='true'], [aria-checked='true']) .ag-choice-label:not(#ag), :root body .ag-rooms.ag-radio-options > label:has(:checked) > span:not(#ag) { font-weight: 600; }
+:root body .ag-rooms .ag-choice:is([aria-pressed='true'], [aria-checked='true']):not(#ag)::before, :root body .ag-rooms.ag-radio-options > label:has(:checked):not(#ag)::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; width: auto; height: var(--ag-line-selected); background: var(--ag-zone); }
 :root body .ag-rooms.ag-radio-options > label > input:not(#ag) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-:root body .ag-rooms.ag-check-options > label:not(#ag) { flex-direction: row; gap: 8px; }
-:root body .ag-rooms :is(.ag-choice:enabled, label:not(.ag-setting-name, .input-label)):hover:not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
-:root body .ag-rooms .ag-choice:focus-visible:not(#ag), :root body .ag-rooms.ag-radio-options > label:has(:focus-visible):not(#ag) { outline: 2px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body .ag-rooms.ag-check-options > label:not(#ag) { flex-direction: row; gap: var(--ag-space-03); }
+:root body .ag-rooms :is(.ag-choice:enabled, label:not(.ag-setting-name, .input-label)):hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .ag-rooms .ag-choice:focus-visible:not(#ag), :root body .ag-rooms.ag-radio-options > label:has(:focus-visible):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -4px; }
 @media (max-width: 767px) {
   :root body .ag-rooms.ag-platform-grid .ag-choice:not(#ag) { flex-direction: row; min-height: var(--ag-band); }
 }
@@ -620,24 +892,24 @@ html.dark { --ag-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.or
 .ag-rooms[data-full='3'] > :nth-child(3n+1):last-child { grid-column: span 12; }
 .ag-rooms[data-full='3'] > :is(:nth-child(3n+1):nth-last-child(2), :nth-child(3n+2):last-child) { grid-column: span 6; }
 @media (max-width: 767px) { .ag-rooms.ag-rooms[data-full] > *:not(#ag) { grid-column: span 6; } .ag-rooms.ag-rooms[data-full] > :nth-child(odd):last-child:not(#ag) { grid-column: span 12; } }
-.ag-title-word { padding: 4px 8px; text-align: center; text-wrap: balance; }
-:root body :is(.table-wrapper, .data-card) .ag-cell-lines > .ag-cell-note.ag-cell-note:not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+.ag-title-word { padding-block: var(--ag-space-02); text-align: start; text-wrap: balance; }
+.ag-title-card > :is(h2, h3, h4) ~ .ag-title-side > .ag-title-word { text-align: end; }
+:root body :is(.table-wrapper, .data-card) .ag-cell-lines > .ag-cell-note.ag-cell-note:not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 :root body .ag-tool-room .ag-phone-filters-count:not(#ag):not(#ag) { margin-left: 0; }
 .ag-room-state { text-align: center; text-wrap: balance; }
 :root body .ag-sections > .ag-pagination:not(#ag) { background: var(--ag-paper) !important; }
 .ag-form textarea { display: block; }
-/* --- §12, after `.ag-sections > :not(…)`: a stack in a stack, and a row of controls, keep their walls. */
-.ag-sections > .ag-sections, .ag-sections > .ag-tool-room { background: var(--ag-rule); }
-:root body :is(.ag-sections, .ag-form-bare) > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+/* --- §12, after `.ag-sections > :not(…)`: a stack in a stack keeps its walls. */
+.ag-sections > .ag-sections { background: var(--ag-wall); }
 /* A run of equal cells (switches, selects): a last odd one takes the row. */
 .ag-form[data-run] > :nth-child(odd):last-child { grid-column: 1 / -1; }
 /* A field and its quick values share one frame, the values at its right wall. */
-.ag-quick { position: relative; display: grid; grid-auto-flow: column; grid-template-columns: minmax(0, 1fr); grid-auto-columns: 80px; gap: 1px; background: var(--ag-rule); }
+.ag-quick { position: relative; display: grid; grid-auto-flow: column; grid-template-columns: minmax(0, 1fr); grid-auto-columns: 80px; gap: 1px; background: var(--ag-wall); }
 .ag-quick::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--ag-rule); pointer-events: none; }
 :root body .ag-quick > .input:not(#ag):not(#ag) { border: 0 !important; }
 :root body .ag-quick > .input:focus-visible:not(#ag) { outline-offset: -4px; }
-:root body .ag-quick > button:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-control); padding: 0 4px; background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-size: var(--ag-type-caption); line-height: 16px; }
-:root body .ag-quick > button:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body .ag-quick > button:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-control); padding: 0 var(--ag-space-02); background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-quick > button:hover:not(#ag) { background: var(--ag-hover) !important; }
 .ag-rooms[data-full] { grid-auto-flow: row; }
 /* Pairs on a phone: a last odd room takes its row. */
 @media (max-width: 767px) { .ag-rooms[data-pair] > :nth-child(odd):last-child { grid-column: 1 / -1; } }
@@ -648,14 +920,13 @@ html.dark { --ag-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.or
 :root body .ag-form:not(.ag-form-bare) .ag-rooms:is(.ag-choice-grid, .ag-radio-options, .ag-check-options) > *:not(#ag):not(#ag) { min-height: var(--ag-control); }
 @media (max-width: 767px) {
 /* a floor's words may take two lines; five rooms are one and two pairs */
-  :root body .ag-floor > .btn:not(#ag):not(#ag) { height: auto; min-height: var(--ag-band); padding-block: 4px !important; line-height: 20px; }
-  .ag-floor:has(> :nth-child(5):last-child) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ag-floor:has(> :nth-child(5):last-child) > :first-child { grid-column: 1 / -1; }
+  :root body .ag-floor > .btn:not(#ag):not(#ag) { height: auto; padding-block: var(--ag-space-02) !important; }
+  .ag-floor[data-bleed]:has(> :nth-child(5):last-child) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ag-floor[data-bleed]:has(> :nth-child(5):last-child) > :first-child { grid-column: 1 / -1; }
 }
 :root body :is(.ag-floor, .ag-title-side) > .btn:not(#ag) { text-align: center; }
 /* twin rows meet on their first line: a name of two lines, or a kept hint, no longer moves its switch */
 :root body .ag-setting:not(#ag) { align-items: start; }
-:root body .ag-setting-name:not(#ag) { padding-block: 8px; }
 :root body .ag-setting-control:not(#ag) { min-height: var(--ag-control); }
 /* Words on their way: a pale line where each will stand, on the same edge or axis. */
 .ag-waiting { width: var(--ag-wait, 60%); height: 8px; margin-inline: auto; background: color-mix(in srgb, var(--ag-ink) 10%, transparent); animation: ag-waiting 1.2s ease-in-out infinite alternate; }
@@ -664,24 +935,22 @@ html.dark { --ag-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.or
 @keyframes ag-waiting { to { opacity: 0.4; } }
 @media (prefers-reduced-motion: reduce) { .ag-waiting { animation: none; } }
 /* A star that ends with its "how" word keeps the same air under it as over its first line. */
-.ag-star > .account-runway-how:not([open]):last-child { margin-bottom: calc(var(--ag-u) * -1.5); }
+.ag-star > .account-runway-how:not([open]):last-child { margin-bottom: calc(var(--ag-space-06) * -1); }
 .ag-bulk-count { font-size: var(--ag-type-caption); }
 @media (max-width: 639px) {
   :root body .ag-tool-room.ag-bulk-tools:has(> :nth-child(3)):not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root body .ag-tool-room.ag-bulk-tools > :last-child:nth-child(odd):not(:only-child):not(#ag):not(#ag) { grid-column: 1 / -1 !important; }
 }
-.ag-rooms > .ag-floor:not(#ag) { margin: 0; padding: 0; }
-/* The jump to a page stands where the page size does. */
-.ag-pagination > div:has(> input) { grid-column: 3; grid-row: 1; justify-self: end; }
+/* The jump to a page is a field of the foot. */
 :root body .ag-pagination .input:not(#ag):not(#ag):not(#ag) { height: var(--ag-control-sm); min-height: var(--ag-control-sm); }
 /* A state is as tall as its line, so its word stands where plain words stand, whatever the size of its mark. */
 :root body .badge:not(:is(a, button)):not(#ag) { vertical-align: top; }
 .ag-set > .fixed { background: transparent; }
 @media (max-width: 767px) {
   /* Marks, unlike words, fit three in a row. */
-  .ag-floor[data-marks]:has(> :nth-child(3):last-child) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ag-floor[data-bleed][data-marks]:has(> :nth-child(3):last-child) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* The two halves of a card stand on the same lines from card to card. */
-  :root body .data-card-roles > [data-mobile-role='pair']:not(#ag):not(#ag) { flex: 1 1 calc(50% - var(--ag-g-15) / 2); min-width: 0; }
+  :root body .data-card-roles > [data-mobile-role='pair']:not(#ag):not(#ag) { flex: 1 1 calc(50% - var(--ag-space-05) / 2); min-width: 0; }
 }
 @media (max-width: 639px) {
   /* On a phone the pages say the place themselves; the count is read out, not shown. */
@@ -690,17 +959,14 @@ html.dark { --ag-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.or
   :root body .ag-pagination:not([data-single]) > .ag-pagination-count:not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 /* A list with every column switched on is as wide as its words: shares of a frame mean nothing there. */
-:root body :is(.ag-set, .ag-sections) .table-wrapper table:has(th:nth-child(10)) tr > [data-column]:not([data-column='select'], [data-column='actions']):not(#ag):not(#ag) { width: auto; padding-inline-end: 12px !important; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper table:has(th:nth-child(10)) tr > [data-column]:not(:first-child, [data-column='select'], [data-column='actions']):not(#ag):not(#ag) { padding-inline-start: 12px !important; }
-:root body .ag-chart-key-cell-value > small:not(#ag) { line-height: 16px; }
-/* Four filters on a tablet take the caption size, like five on a laptop. */
-@media (min-width: 768px) and (max-width: 1279px) {
-  :root body .ag-record-filters:has(> :nth-child(4), .ag-phone-filters-body > :nth-child(4)) :is(.input, .select-trigger):not(#ag):not(#ag) { padding-inline: 12px 28px !important; font-size: var(--ag-type-caption) !important; }
-  :root body .ag-record-filters:has(> :nth-child(4), .ag-phone-filters-body > :nth-child(4)) .select-icon:not(#ag):not(#ag) { right: 6px; }
-}
+:root body :is(.ag-set, .ag-sections) .table-wrapper table:has(th:nth-child(10)) tr > [data-column]:not([data-column='select'], [data-column='actions']):not(#ag):not(#ag) { width: auto; padding-inline-end: var(--ag-space-04) !important; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper table:has(th:nth-child(10)) tr > [data-column]:not(:first-child, [data-column='select'], [data-column='actions']):not(#ag):not(#ag) { padding-inline-start: var(--ag-space-04) !important; }
+/* The name keeps its place beside its box, however many columns follow. */
+:root body :is(.ag-set, .ag-sections) .table-wrapper table:has(th:nth-child(10)) tr > :is(.w-11, [data-column='select']) + [data-column]:not(#ag):not(#ag):not(#ag) { padding-inline-start: var(--ag-space-03) !important; }
+:root body .ag-chart-key-cell-value > small:not(#ag) { line-height: var(--ag-lead-caption); }
 /* A tick that stands for a whole section fills its quarter; the quarter is its target. */
-.ag-title-side > .ag-title-check { display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--ag-band); cursor: pointer; }
-:root body .ag-title-side > .ag-title-check:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.ag-title-side > .ag-title-check { display: flex; align-items: center; justify-content: flex-start; width: 100%; padding-inline: var(--ag-pad-room); min-height: var(--ag-band); cursor: pointer; }
+:root body .ag-title-side > .ag-title-check:hover:not(#ag) { background: var(--ag-hover); }
 @media (max-width: 767px) {
   /* A date with its time needs the whole width; its quick values stand under it. */
   .ag-quick:has(> input[type='datetime-local']) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -708,32 +974,32 @@ html.dark { --ag-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.or
 }
 @media (min-width: 768px) and (max-width: 1023px) { .ag-quick { grid-auto-columns: 60px; } }
 /* What an opened card adds is a ledger: the field's name at the left wall, its value at the right one. */
-:root body .data-card-roles > [data-mobile-role='more']:not(#ag) { align-items: center; min-height: calc(var(--ag-control) + 1px); padding: 4px 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
-:root body .data-card-roles > [data-mobile-role='more'] ~ [data-mobile-role='more']:not(#ag) { margin-top: calc(var(--ag-g-12) * -1); }
+:root body .data-card-roles > [data-mobile-role='more']:not(#ag) { align-items: center; min-height: calc(var(--ag-control) + 1px); padding: var(--ag-space-02) 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .data-card-roles > [data-mobile-role='more'] ~ [data-mobile-role='more']:not(#ag) { margin-top: calc(var(--ag-space-05) * -1); }
 :root body .data-card-roles > [data-mobile-role='more'] > .data-card-label:not(#ag) { flex: none; }
-:root body .data-card-roles > [data-mobile-role='more'] > .data-card-value:not(#ag):not(#ag) { width: auto; font-size: var(--ag-type-caption); line-height: 20px; text-align: right; }
+:root body .data-card-roles > [data-mobile-role='more'] > .data-card-value:not(#ag):not(#ag) { width: auto; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: right; }
 :root body .data-card-roles > [data-mobile-role='more'] .ag-cell-lines:not(#ag) { justify-items: end; }
+:root body .data-card-roles:has(> [data-mobile-role='lead']) > [data-mobile-role='more']:not(:has(~ [data-mobile-role='more'])):not(#ag) { margin-bottom: calc(var(--ag-space-05) * -1); }
 /* One page of results that still offers a page size keeps the three columns of the foot, so its count stays on the axis. */
 :root body .ag-pagination[data-single]:has(> .ag-pagination-size):not(#ag) { display: grid; }
 .ag-pagination[data-single]:has(> .ag-pagination-size) > .ag-pagination-count { grid-column: 2; }
-/* Five filters on a narrow tablet stand in two full rows: three and two. */
-@media (min-width: 640px) and (max-width: 767px) {
+/* Five filters below the open index stand in two full rows, three and two: one row would cut their words. */
+@media (min-width: 640px) and (max-width: 1279px) {
   :root body .ag-record-filters:has(> :nth-child(5):last-child, .ag-phone-filters-body > :nth-child(5):last-child):not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   :root body .ag-record-filters:has(> :nth-child(5):last-child) > *:not(#ag):not(#ag), :root body .ag-record-filters .ag-phone-filters-body:has(> :nth-child(5):last-child) > *:not(#ag):not(#ag) { grid-column: span 2 !important; }
   :root body .ag-record-filters:has(> :nth-child(5):last-child) > :nth-child(n + 4):not(#ag):not(#ag), :root body .ag-record-filters .ag-phone-filters-body:has(> :nth-child(5):last-child) > :nth-child(n + 4):not(#ag):not(#ag) { grid-column: span 3 !important; }
 }
-/* The tabs of sibling pages stand on top of the list's frame: one band and its line. */
-.ag-workspace:has(.ag-hub-tabs) { --ag-above-list: calc(var(--ag-band) + 1px); }
+/* The tabs of sibling pages stand over the list: one band, its line and the space of a title. */
+.ag-workspace:has(.ag-hub-tabs) { --ag-above-list: calc(var(--ag-band) + var(--ag-gap-group) + 1px); }
 /* The way out of a search is our cross, not the browser's blue one. */
 input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; margin: 0; cursor: pointer; background: linear-gradient(45deg, transparent calc(50% - .8px), var(--ag-ink) calc(50% - .8px) calc(50% + .8px), transparent calc(50% + .8px)) center / 14px 14px no-repeat, linear-gradient(-45deg, transparent calc(50% - .8px), var(--ag-ink) calc(50% - .8px) calc(50% + .8px), transparent calc(50% + .8px)) center / 14px 14px no-repeat; }
 /* From 1024 to 1279px the open index leaves the page a tablet's width: twin title cards take two lines there too. */
 @media (min-width: 1024px) and (max-width: 1279px) {
-  .account-room > .ag-title-card { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
-  :root body .account-room > .ag-title-card:not(#ag):not(#ag) { height: calc(var(--ag-band) * 2 + 2px); }
-  :root body .account-room > .ag-title-card > :is(h2, h3, h4):not(#ag):not(#ag) { grid-row: 1; grid-column: 1 / -1; }
+  .account-room > .ag-title-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root body .account-room > .ag-title-card > :is(h2, h3, h4):not(#ag):not(#ag) { grid-row: 1; grid-column: 1 / -1; min-height: var(--ag-band); }
 }
 /* The keyboard's ring lies inside the room it belongs to. */
-:root body :is(.ag-title-side, .ag-floor, .modal-footer) > .btn:focus-visible:not(#ag):not(#ag) { outline: 2px solid currentColor; outline-offset: -5px; }
+:root body :is(.ag-floor[data-bleed], .modal-footer) > .btn:focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid currentColor !important; outline-offset: -4px; }
 @media (min-width: 1024px) and (max-width: 1279px) {
   /* There a tool is its mark; its word stays its name. */
   :root body .ag-record-tools .btn:has(> svg) { gap: 0; }
@@ -742,9 +1008,49 @@ input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; a
 /* An act that ends something wears its ink wherever it stands. */
 :root body :is(.ag-floor, .ag-title-side) > .btn[data-tone='crit']:not(:disabled):not(#ag):not(#ag) { color: var(--ag-crit-ink) !important; }
 /* GlitchValue counts the signs (--ag-digits, one more than there are): a long figure takes the size at which its room holds it. */
-/* Only rooms with a counted figure are containers: a container cannot share its neighbours' lines (subgrid). */
-:root body .ag-figures > div:has(> dd .ag-gv):not(#ag) { container-type: inline-size; }
-:root body .ag-figures > div > dd:not(.ag-figure-note) .ag-gv:not(#ag) { font-size: min(1em, 166cqi / (var(--ag-digits, 2) - 1)); }
+/* The measure is the figure's own box, not its room: a room that is a container cannot share its neighbours' lines. */
+:root body .ag-figures > div > dd:not(.ag-figure-note):has(.ag-gv):not(#ag) { justify-self: stretch; container-type: inline-size; }
+/* A counted note does not wrap: it may use the room's side padding, centred, rather than leave the room. */
+:root body .ag-figures > div > dd.ag-figure-note:has(.ag-gv):not(#ag):not(#ag) { justify-self: stretch; max-width: none; margin-inline: calc(var(--ag-space-05) * -1); }
+:root body .ag-figures > div > dd:not(.ag-figure-note) .ag-gv:not(#ag) { font-size: min(1em, 158cqi / (var(--ag-digits, 2) - 1)); }
 :root body .ag-chart-tooltip > p:has(> .ag-chart-tooltip-key):not(#ag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* On a phone a sentence is body type (owner, 10 December 2026); a caption is for a word beside a figure. */
-@media (max-width: 639px) { :root body .ag-nodata .ag-nodata-body > p.ag-nodata-note:not(#ag):not(#ag), :root body p.account-caption[role='status']:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
+/* On a phone a sentence is reading type (owner, 10 December 2026); a caption is for a word beside a figure. */
+@media (max-width: 639px) { :root body .ag-nodata .ag-nodata-body > p.ag-nodata-note:not(#ag):not(#ag), :root body p.account-caption[role='status']:not(#ag):not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
+
+/* ===================================================================== 14. The sheet */
+/* A thing that stands alone in the window (sign in, consent, a payment's state, a page that is not there) is one frame: its
+   title, its content and its floor, one soft line apart, like a dialog. */
+.ag-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-wall); min-width: 0; border: var(--ag-line) solid var(--ag-rule); background: var(--ag-wall); }
+.ag-sheet > * { min-width: 0; background: var(--ag-paper); }
+.ag-sheet > .ag-rooms, .ag-sheet > .ag-sections { background: var(--ag-wall); }
+/* On a page a sheet keeps its own frame and its soft walls; its floor's line is the gap above it. */
+:root body :is(.ag-set, .ag-part) > .ag-sheet:not(#ag):not(#ag) { background: var(--ag-wall); }
+.ag-sheet > .ag-floor[data-bleed] { border-top: 0 !important; }
+/* Records shown as cards are frames already; the list round them is none. */
+:root body :is(.ag-set, .ag-part, .ag-set > .ag-sections) > .data-card-list:not(#ag):not(#ag) { border: 0 !important; background: transparent; }
+/* The one act of a star is as high as a band. */
+:root body .ag-star > .btn:not(#ag):not(#ag) { justify-content: center; min-height: var(--ag-band); }
+/* In a frame the ring lies inside the room it belongs to. */
+:root body :is(.ag-title-side > .btn, .ag-rooms > :is(button, a), .ag-section > .ag-title-card button):focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -2); }
+/* A finger needs 40px: the acts of a record and the box that chooses it. */
+@media (max-width: 767px) {
+  :root body .data-card .ag-row-action:not(#ag):not(#ag) { min-width: var(--ag-control); min-height: var(--ag-control); }
+  :root body .data-card [data-mobile-role='select']:not(#ag) { position: relative; }
+  :root body .data-card [data-mobile-role='select'] > input[type='checkbox']:not(#ag)::after { content: ''; position: absolute; inset: -12px; }
+}
+/* A list without a search has nothing for the bar's two ends: its one tool and its act are twins on the axis, the act last,
+   and no corner is empty (owner, 6 December: "左上角空，右下角空"). */
+@media (min-width: 1024px) {
+  :root body .ag-tool-band[data-primary]:not(:has(> .ag-record-search > *)):has(> .ag-record-tools > :only-child):not(#ag) { grid-template-columns: repeat(2, minmax(max-content, calc(25% - var(--ag-gap-group) * 3 / 4))); justify-content: center; }
+  :root body .ag-tool-band[data-primary]:not(:has(> .ag-record-search > *)):has(> .ag-record-tools > :only-child) > .ag-record-search:not(#ag):not(#ag) { display: none; }
+  :root body .ag-tool-band[data-primary]:not(:has(> .ag-record-search > *)) > .ag-record-tools:has(> :only-child):not(#ag) { order: -1; }
+}
+/* A foot in a room is paper, and a field that begins with a mark keeps the mark's place. */
+:root body .ag-rooms > .ag-pagination:not(#ag):not(#ag) { background: var(--ag-paper) !important; }
+:root body .ag-tool-room .ag-search > .input:not(#ag):not(#ag) { padding-inline-start: var(--ag-space-08); }
+/* One or two buttons: a quarter of the frame, never under 12rem in a small room, never under their words. */
+@media (min-width: 640px) { :root body .ag-floor:not([data-bleed]):not(:has(> :nth-child(3))) > .btn:not(#ag):not(#ag) { flex-basis: max(25% - var(--ag-gap-group) * 3 / 4, min(12rem, 100%)); min-width: max-content; white-space: nowrap; } }
+/* Four stand in one row from 768px where the floor has the whole width; in half a room they keep their words. */
+@media (min-width: 768px) { :root body .ag-floor:not([data-bleed], :is(.ag-rooms, .ag-plot-room) *):has(> :nth-child(4):last-child) > *:not(#ag):not(#ag) { min-width: 0; } }
+/* Two filters stand under the search and the tools: their gap is under the gap above. */
+@media (min-width: 1024px) { :root body .ag-tool-room.ag-record-filters:is(:has(> :nth-child(2):last-child:not(.ag-phone-filters)), :has(.ag-phone-filters-body > :nth-child(2):last-child)):not(#ag) { gap: var(--ag-gap-group) !important; } }

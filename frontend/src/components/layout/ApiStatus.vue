@@ -119,24 +119,26 @@ watch(visibility, (visible, _, cleanup) => {
 </script>
 
 <style scoped>
-/* On the lines of the index above: codes under the icons, bars under the names, the chevron at the same right wall. */
-.ag-api-status { flex: none; padding: 0 24px; border-top: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: 20px; font-variant-numeric: tabular-nums; }
-summary { display: flex; align-items: center; gap: 8px; min-height: calc(var(--ag-row, 32px) + 8px); cursor: pointer; list-style: none; }
+/* On the lines of the index above: the box on the rows' edges, codes under the marks, bars under the names, the chevron
+   at the same right wall. */
+.ag-api-status { flex: none; padding: 0 calc(var(--ag-side) - var(--ag-space-04)); border-top: 1px solid var(--ag-wall) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); font-variant-numeric: tabular-nums; }
+summary { display: flex; align-items: center; gap: var(--ag-space-03); min-height: calc(var(--ag-row, 32px) + 8px); padding: 0 var(--ag-space-04); cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary strong { margin-right: auto; font-weight: 600; }
-summary:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+summary:hover { background: var(--ag-hover); }
 summary:focus-visible { outline: 2px solid; outline-offset: -2px; }
 details[open] summary svg { transform: rotate(180deg); }
-table { width: 100%; margin-bottom: 8px; table-layout: fixed; }
+table { width: calc(100% - 2 * var(--ag-space-04)); margin: 0 var(--ag-space-04) var(--ag-space-03); table-layout: fixed; }
 thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 th, td { height: 20px; padding: 0; text-align: right; white-space: nowrap; }
-col:nth-child(1) { width: 32px; }
+/* The code's column is the mark's 16px and the 12px after it, so the bars start where the names do. */
+col:nth-child(1) { width: calc(var(--ag-space-05) + var(--ag-space-04)); }
 col:nth-child(3) { width: 45px; }
 col:nth-child(4) { width: 48px; }
 tbody th { font-weight: 600; text-align: left; }
 tbody td:last-child { font-weight: 600; }
-:root body td > .badge:not(#ag) { gap: 4px; font-size: inherit; line-height: inherit; }
-.ag-api-bars { display: grid; grid-template-columns: repeat(12, 5px); gap: 2px; }
+:root body td > .badge:not(#ag) { gap: var(--ag-space-02); font-size: inherit; line-height: inherit; }
+.ag-api-bars { display: grid; grid-template-columns: repeat(12, 5px); gap: var(--ag-space-01); }
 .ag-api-bars i { height: 8px; background: color-mix(in srgb, currentColor 20%, transparent); }
 .ag-api-bars [data-state="pass"]::after { content: ''; display: block; width: var(--coverage); height: 100%; margin-left: auto; background: var(--ag-good); }
 .ag-api-bars [data-state="fail"] { background: var(--ag-crit); }

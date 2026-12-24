@@ -2,14 +2,10 @@
   <BaseDialog :show="show" :title="t('admin.users.apiKeys')" width="wide" @close="handleClose">
     <div v-if="user" class="ag-sections">
       <SetSection :title="user.email" :level="4" bare>
-        <div v-if="loading" class="ag-room-state"><LoadingSpinner size="xl" /></div>
-        <div v-else-if="loadFailed" role="alert">
-          <EmptyState :title="t('keys.failedToLoad')" :action-text="t('admin.users.desktop.refresh')" :action-icon="false" @action="load" />
-        </div>
-        <DataTable v-else :columns="columns" :data="apiKeys" row-key="id" class="ag-key-rows">
-          <template #cell-name="{ row }">
+        <DataTable :columns="columns" :data="apiKeys" :loading="loading" :error="loadFailed ? t('admin.users.failedToLoadApiKeys') : undefined" row-key="id" class="ag-key-rows" @retry="load">
+          <template #cell-name="{ row, mobile }">
             <span class="ag-cell-lines">
-              <span class="line-clamp-1" :title="row.name">{{ row.name }}</span>
+              <span :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.name">{{ row.name }}</span>
               <code class="ag-cell-note">{{ maskApiKey(row.key) }}</code>
             </span>
           </template>
@@ -46,7 +42,7 @@
               {{ t('keys.status.' + value) }}
             </span>
           </template>
-          <template #cell-created_at="{ value }"><time class="tabular-nums" :datetime="value" :title="formatDateTime(value)">{{ formatDateTimeToMinute(value) }}</time></template>
+          <template #cell-created_at="{ value, mobile }"><RecordTime :value="value" :line="mobile" /></template>
           <template #empty><EmptyState :title="t('admin.users.noApiKeys')" /></template>
         </DataTable>
       </SetSection>
@@ -108,7 +104,6 @@
 </template>
 
 <script setup lang="ts">
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { isManagedOpenClawGroup } from '@/utils/openclaw'
 import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
@@ -117,11 +112,11 @@ import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
-import { formatDateTime, formatDateTimeToMinute } from '@/utils/format'
 import type { AdminUser, AdminGroup, ApiKey } from '@/types'
 import type { Column } from '@/components/common/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import RecordTime from '@/components/admin/RecordTime.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
@@ -239,6 +234,10 @@ function handleClose() {
 </script>
 
 <style scoped>
-:root body .ag-sections .ag-key-rows :deep(tr > [data-column='name']):not(#ag):not(#ag) { width: 34%; }
-:root body .ag-sections .ag-key-rows :deep(tr > [data-column='group']):not(#ag):not(#ag) { width: 30%; }
+/* A state and a day take the width of their words, the group one line with its rate; the name takes the rest. */
+:root body .ag-sections .ag-key-rows :deep(tr > [data-column='name']):not(#ag):not(#ag) { width: auto; }
+:root body .ag-sections .ag-key-rows :deep(tr > [data-column='group']):not(#ag):not(#ag) { width: 288px; }
+:root body .ag-sections .ag-key-rows :deep(tr > [data-column='status']):not(#ag):not(#ag) { width: 144px; }
+:root body .ag-sections .ag-key-rows :deep(tr > [data-column='created_at']):not(#ag):not(#ag) { width: 124px; white-space: nowrap; }
+.ag-key-rows :deep(td[data-column='created_at'] .ag-cell-lines) { justify-items: end; }
 </style>

@@ -36,7 +36,7 @@ const bound = computed<{ name?: string; used: number; limit: number } | undefine
 })
 const reading = (write: typeof cents) => {
   const b = bound.value
-  return `${write(b ? b.used : quota.value!.used, locale.value)} / ${b ? write(b.limit, locale.value, true) : t('harness.unlimited')}`
+  return `${write(b ? b.used : quota.value!.used, locale.value)}\u00a0/ ${b ? write(b.limit, locale.value, true) : t('harness.unlimited')}`
 }
 const percent = computed(() => bound.value ? Math.round(shareOf(bound.value)) : 0)
 const tone = computed(() => bound.value && toneOf(percent.value))
@@ -45,17 +45,19 @@ const tight = computed(() => !bound.value?.name && closest.value && shareOf(clos
 
 <style scoped>
 /* Line, bar and caption together are as high as the two lines of the other cells. */
-.harness-allowance { gap: 2px; }
+.harness-allowance { gap: var(--ag-space-01); }
 .harness-allowance:has(> :nth-child(3)) { gap: 1px; }
-.harness-allowance > strong { position: relative; line-height: 20px; white-space: nowrap; }
+/* What is spent and what may be stay on one line as long as the column holds them; a very long pair parts between the two,
+   never inside a sum. */
+.harness-allowance > strong { line-height: var(--ag-lead-body); text-align: center; overflow-wrap: normal; text-wrap: balance; }
 .harness-allowance > strong[data-tone='warn'] { color: var(--ag-warn-ink); }
 .harness-allowance > strong[data-tone='crit'] { color: var(--ag-crit-ink); }
-/* The mark hangs beside the figure, which stays on the column's axis. */
-:root body .harness-allowance > strong > .badge:not(#ag) { position: absolute; top: 50%; right: calc(100% + 4px); transform: translateY(-50%); }
+/* The mark hangs before the figure's first sign and takes no room, so the figure stays on the column's axis. */
+:root body .harness-allowance > strong > .badge:not(#ag):not(#ag) { justify-content: flex-end; width: var(--ag-space-04); height: var(--ag-lead-body); margin-inline: calc((var(--ag-space-04) + var(--ag-gap-icon)) * -1) var(--ag-gap-icon); }
 .harness-allowance > :is(.ag-usage-meter, .ag-meter) { width: 100%; margin: 0; }
-.harness-allowance > .ag-usage-meter { margin-block: 2px; }
-.harness-allowance > .ag-meter { margin-block: 2px; }
+.harness-allowance > .ag-usage-meter { margin-block: var(--ag-space-01); }
+.harness-allowance > .ag-meter { margin-block: var(--ag-space-01); }
 :root body .harness-allowance .ag-meter-track:not(#ag):not(#ag) { height: 8px; }
-:root body .harness-allowance > :is(.ag-cell-note, .badge):not(#ag):not(#ag) { line-height: 16px; }
+:root body .harness-allowance > :is(.ag-cell-note, .badge):not(#ag):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 :root body .harness-allowance > .ag-cell-note:not(#ag):not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 </style>

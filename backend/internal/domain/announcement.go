@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,15 +23,26 @@ const (
 const (
 	AnnouncementConditionTypeSubscription = "subscription"
 	AnnouncementConditionTypeBalance      = "balance"
+	// user: these accounts, or everyone but them.
+	AnnouncementConditionTypeUser = "user"
+	// recharged: how much the account has topped up in all.
+	AnnouncementConditionTypeRecharged = "recharged"
+	// registered / last_used: whole days since then. An account without a request has been unused for ever.
+	AnnouncementConditionTypeRegistered = "registered_days"
+	AnnouncementConditionTypeLastUsed   = "unused_days"
+	// email_domain: the part after the @, without subdomains.
+	AnnouncementConditionTypeEmailDomain = "email_domain"
+	AnnouncementConditionTypeRole        = "role"
 )
 
 const (
-	AnnouncementOperatorIn  = "in"
-	AnnouncementOperatorGT  = "gt"
-	AnnouncementOperatorGTE = "gte"
-	AnnouncementOperatorLT  = "lt"
-	AnnouncementOperatorLTE = "lte"
-	AnnouncementOperatorEQ  = "eq"
+	AnnouncementOperatorIn    = "in"
+	AnnouncementOperatorNotIn = "not_in"
+	AnnouncementOperatorGT    = "gt"
+	AnnouncementOperatorGTE   = "gte"
+	AnnouncementOperatorLT    = "lt"
+	AnnouncementOperatorLTE   = "lte"
+	AnnouncementOperatorEQ    = "eq"
 )
 
 var (
@@ -48,22 +61,60 @@ type AnnouncementConditionGroup struct {
 }
 
 type AnnouncementCondition struct {
-	// Type: subscription | balance
+	// Type: subscription | balance | user | recharged | registered_days | unused_days | email_domain | role
 	Type string `json:"type"`
 
 	// Operator:
-	// - subscription: in
-	// - balance: gt/gte/lt/lte/eq
+	// - subscription, user, email_domain, role: in/not_in
+	// - balance, recharged: gt/gte/lt/lte/eq
+	// - registered_days, unused_days: gte/lte
 	Operator string `json:"operator"`
 
 	// subscription 条件：匹配的订阅套餐（group_id）
 	GroupIDs []int64 `json:"group_ids,omitempty"`
 
-	// balance 条件：比较阈值
+	// user 条件：账号 ID
+	UserIDs []int64 `json:"user_ids,omitempty"`
+
+	// email_domain / role 条件：小写取值
+	Values []string `json:"values,omitempty"`
+
+	// balance / recharged 条件：比较阈值；registered_days / unused_days 条件：天数
 	Value float64 `json:"value,omitempty"`
 }
 
-func (t AnnouncementTargeting) Matches(balance float64, activeSubscriptionGroupIDs map[int64]struct{}) bool {
+const (
+	maxAnnouncementTargetUsers  = 1000
+	maxAnnouncementTargetValues = 100
+	maxAnnouncementTargetDays   = 36500
+)
+
+// AnnouncementAudience is what the rules can ask about one account.
+type AnnouncementAudience struct {
+	UserID                     int64
+	Email                      string
+	Role                       string
+	Balance                    float64
+	TotalRecharged             float64
+	CreatedAt                  time.Time
+	LastUsedAt                 *time.Time
+	ActiveSubscriptionGroupIDs map[int64]struct{}
+	Now                        time.Time
+}
+
+// Uses reports whether any rule asks for this condition, so costly facts are read only when needed.
+func (t AnnouncementTargeting) Uses(conditionType string) bool {
+	for _, group := range t.AnyOf {
+		for _, cond := range group.AllOf {
+			if cond.Type == conditionType {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (t AnnouncementTargeting) Matches(user AnnouncementAudience) bool {
 	// 空规则：展示给所有用户
 	if len(t.AnyOf) == 0 {
 		return true
@@ -76,7 +127,7 @@ func (t AnnouncementTargeting) Matches(balance float64, activeSubscriptionGroupI
 		}
 		allMatched := true
 		for _, cond := range group.AllOf {
-			if !cond.Matches(balance, activeSubscriptionGroupIDs) {
+			if !cond.Matches(user) {
 				allMatched = false
 				break
 			}
@@ -89,44 +140,84 @@ func (t AnnouncementTargeting) Matches(balance float64, activeSubscriptionGroupI
 	return false
 }
 
-func (c AnnouncementCondition) Matches(balance float64, activeSubscriptionGroupIDs map[int64]struct{}) bool {
+func (c AnnouncementCondition) Matches(user AnnouncementAudience) bool {
 	switch c.Type {
 	case AnnouncementConditionTypeSubscription:
-		if c.Operator != AnnouncementOperatorIn {
-			return false
-		}
 		if len(c.GroupIDs) == 0 {
 			return false
 		}
-		if len(activeSubscriptionGroupIDs) == 0 {
-			return false
-		}
-		for _, gid := range c.GroupIDs {
-			if _, ok := activeSubscriptionGroupIDs[gid]; ok {
-				return true
-			}
-		}
-		return false
+		return c.matchesMembership(slices.ContainsFunc(c.GroupIDs, func(id int64) bool {
+			_, ok := user.ActiveSubscriptionGroupIDs[id]
+			return ok
+		}))
+
+	case AnnouncementConditionTypeUser:
+		return len(c.UserIDs) > 0 && c.matchesMembership(slices.Contains(c.UserIDs, user.UserID))
+
+	case AnnouncementConditionTypeEmailDomain:
+		return len(c.Values) > 0 && c.matchesMembership(slices.Contains(c.Values, emailDomain(user.Email)))
+
+	case AnnouncementConditionTypeRole:
+		return len(c.Values) > 0 && c.matchesMembership(slices.Contains(c.Values, user.Role))
 
 	case AnnouncementConditionTypeBalance:
-		switch c.Operator {
-		case AnnouncementOperatorGT:
-			return balance > c.Value
-		case AnnouncementOperatorGTE:
-			return balance >= c.Value
-		case AnnouncementOperatorLT:
-			return balance < c.Value
-		case AnnouncementOperatorLTE:
-			return balance <= c.Value
-		case AnnouncementOperatorEQ:
-			return balance == c.Value
-		default:
-			return false
+		return c.matchesNumber(user.Balance)
+
+	case AnnouncementConditionTypeRecharged:
+		return c.matchesNumber(user.TotalRecharged)
+
+	case AnnouncementConditionTypeRegistered:
+		return c.matchesNumber(wholeDays(user.CreatedAt, user.Now))
+
+	case AnnouncementConditionTypeLastUsed:
+		if user.LastUsedAt == nil {
+			return c.Operator == AnnouncementOperatorGTE
 		}
+		return c.matchesNumber(wholeDays(*user.LastUsedAt, user.Now))
 
 	default:
 		return false
 	}
+}
+
+func (c AnnouncementCondition) matchesMembership(member bool) bool {
+	switch c.Operator {
+	case AnnouncementOperatorIn:
+		return member
+	case AnnouncementOperatorNotIn:
+		return !member
+	default:
+		return false
+	}
+}
+
+func (c AnnouncementCondition) matchesNumber(actual float64) bool {
+	switch c.Operator {
+	case AnnouncementOperatorGT:
+		return actual > c.Value
+	case AnnouncementOperatorGTE:
+		return actual >= c.Value
+	case AnnouncementOperatorLT:
+		return actual < c.Value
+	case AnnouncementOperatorLTE:
+		return actual <= c.Value
+	case AnnouncementOperatorEQ:
+		return actual == c.Value
+	default:
+		return false
+	}
+}
+
+func wholeDays(from, now time.Time) float64 {
+	return math.Floor(now.Sub(from).Hours() / 24)
+}
+
+func emailDomain(email string) string {
+	at := strings.LastIndex(email, "@")
+	if at < 0 {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSpace(email[at+1:]))
 }
 
 func (t AnnouncementTargeting) NormalizeAndValidate() (AnnouncementTargeting, error) {
@@ -162,6 +253,23 @@ func (t AnnouncementTargeting) NormalizeAndValidate() (AnnouncementTargeting, er
 				}
 				cond.GroupIDs = append(cond.GroupIDs, gid)
 			}
+			for _, userID := range c.UserIDs {
+				if userID <= 0 {
+					return AnnouncementTargeting{}, ErrAnnouncementInvalidTarget
+				}
+				if !slices.Contains(cond.UserIDs, userID) {
+					cond.UserIDs = append(cond.UserIDs, userID)
+				}
+			}
+			for _, raw := range c.Values {
+				value := strings.ToLower(strings.TrimSpace(raw))
+				if cond.Type == AnnouncementConditionTypeEmailDomain {
+					value = strings.TrimPrefix(value, "@")
+				}
+				if value != "" && !slices.Contains(cond.Values, value) {
+					cond.Values = append(cond.Values, value)
+				}
+			}
 
 			if err := cond.validate(); err != nil {
 				return AnnouncementTargeting{}, err
@@ -176,27 +284,37 @@ func (t AnnouncementTargeting) NormalizeAndValidate() (AnnouncementTargeting, er
 }
 
 func (c AnnouncementCondition) validate() error {
+	valid := false
+	member := c.Operator == AnnouncementOperatorIn || c.Operator == AnnouncementOperatorNotIn
 	switch c.Type {
 	case AnnouncementConditionTypeSubscription:
-		if c.Operator != AnnouncementOperatorIn {
-			return ErrAnnouncementInvalidTarget
-		}
-		if len(c.GroupIDs) == 0 {
-			return ErrAnnouncementInvalidTarget
-		}
-		return nil
+		valid = member && len(c.GroupIDs) > 0
 
-	case AnnouncementConditionTypeBalance:
+	case AnnouncementConditionTypeUser:
+		valid = member && len(c.UserIDs) > 0 && len(c.UserIDs) <= maxAnnouncementTargetUsers
+
+	case AnnouncementConditionTypeEmailDomain:
+		valid = member && len(c.Values) > 0 && len(c.Values) <= maxAnnouncementTargetValues &&
+			!slices.ContainsFunc(c.Values, func(domain string) bool { return strings.ContainsAny(domain, "@ ") })
+
+	case AnnouncementConditionTypeRole:
+		valid = member && len(c.Values) > 0 &&
+			!slices.ContainsFunc(c.Values, func(role string) bool { return role != RoleAdmin && role != RoleUser })
+
+	case AnnouncementConditionTypeBalance, AnnouncementConditionTypeRecharged:
 		switch c.Operator {
 		case AnnouncementOperatorGT, AnnouncementOperatorGTE, AnnouncementOperatorLT, AnnouncementOperatorLTE, AnnouncementOperatorEQ:
-			return nil
-		default:
-			return ErrAnnouncementInvalidTarget
+			valid = true
 		}
 
-	default:
+	case AnnouncementConditionTypeRegistered, AnnouncementConditionTypeLastUsed:
+		valid = (c.Operator == AnnouncementOperatorGTE || c.Operator == AnnouncementOperatorLTE) &&
+			c.Value >= 0 && c.Value <= maxAnnouncementTargetDays && c.Value == math.Trunc(c.Value)
+	}
+	if !valid {
 		return ErrAnnouncementInvalidTarget
 	}
+	return nil
 }
 
 type Announcement struct {

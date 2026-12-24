@@ -19,7 +19,7 @@
         :data-tone="redeemFeedback.kind === 'success' ? undefined : redeemFeedback.kind === 'warning' ? 'warn' : 'crit'"
       >{{ redeemFeedback.text }}</p>
     </template>
-    <div v-if="visible || $slots['pre-actions']" class="ag-floor">
+    <div v-if="visible || $slots['pre-actions']" class="ag-floor" data-bleed>
       <slot name="pre-actions" />
       <button v-if="visible" type="button" class="btn btn-secondary" data-testid="claude-reset-count" :disabled="loading || redeeming" :title="countButtonTitle" @click="refresh">
         <Icon v-if="loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />

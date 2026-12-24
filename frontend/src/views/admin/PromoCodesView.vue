@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <TablePageLayout ref="listPage" :cards="compactCards">
+    <TablePageLayout ref="listPage" class="ag-promo-list" :cards="compactCards">
       <template #filters>
         <RecordToolbar>
           <template #search>
@@ -40,23 +40,31 @@
       </template>
 
       <template #table>
+        <!-- Every record of a code is one line, the two moments included. -->
         <DataTable
           :cards="compactCards"
+          :lines="1"
           :columns="columns"
           :data="codes"
           :loading="loading"
+          :error="loadFailed && !codes.length ? t('admin.promo.failedToLoad') : undefined"
+          @retry="loadCodes"
+          row-key="id"
+          selectable
+          :selected-keys="bulk.ids"
+          :selection-label="(code: PromoCode) => t('common.selectRow', { name: code.code })"
+          @update:selected-keys="bulk.setIds"
           :server-side-sort="true"
           default-sort-key="created_at"
           default-sort-order="desc"
           @sort="handleSort"
         >
           <template #cell-code="{ value, mobile }">
-            <div class="flex w-full min-w-0 items-center gap-2">
-              <code class="min-w-0 flex-1" :class="mobile ? 'break-all' : 'truncate'" :title="value">{{ value }}</code>
+            <div class="flex w-full min-w-0 gap-2" :class="mobile ? 'items-start' : 'items-center'">
+              <code class="min-w-0" :class="mobile ? '[overflow-wrap:anywhere]' : 'flex-1 truncate'" :title="value">{{ value }}</code>
               <button
                 type="button"
-                class="ag-row-action"
-                :class="{ '-my-1': mobile }"
+                class="ag-row-action code-copy"
                 :title="copiedCode === value ? t('admin.promo.copied') : t('keys.copyToClipboard')"
                 :aria-label="copiedCode === value ? t('admin.promo.copied') : t('keys.copyToClipboard')"
                 @click="copyToClipboard(value)"
@@ -75,9 +83,9 @@
             <span class="badge" :class="isUsable(row) ? 'badge-success' : 'badge-gray'">{{ getStatusLabel(value, row) }}</span>
           </template>
 
-          <template #cell-expires_at="{ value, mobile }"><RecordTime :value="value" :line="mobile" :none="t('admin.promo.neverExpires')" /></template>
+          <template #cell-expires_at="{ value }"><RecordTime :value="value" line :none="t('admin.promo.neverExpires')" /></template>
 
-          <template #cell-created_at="{ value, mobile }"><RecordTime :value="value" :line="mobile" /></template>
+          <template #cell-created_at="{ value }"><RecordTime :value="value" line /></template>
 
           <template #cell-actions="{ row, mobile }">
             <RowActions
@@ -93,9 +101,10 @@
           </template>
 
           <template #empty>
-            <EmptyState :title="t(loadFailed ? 'admin.promo.failedToLoad' : searchQuery.trim() || filters.status ? 'admin.promo.noMatches' : 'admin.promo.noCodesYet')" />
+            <EmptyState :title="t(searchQuery.trim() || filters.status ? 'admin.promo.noMatches' : 'admin.promo.noCodesYet')" />
           </template>
         </DataTable>
+        <PromoBulk :list="bulk" />
       </template>
 
       <template #pagination>
@@ -162,12 +171,11 @@
               />
             </SettingRow>
             <div class="ag-wide">
-              <label :for="`${fieldId}-notes`" class="input-label">{{ t('admin.promo.notes') }}</label>
+              <label :for="`${fieldId}-notes`" class="input-label">{{ t('admin.promo.notes') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
               <textarea :id="`${fieldId}-notes`"
                 v-model="form.notes"
                 rows="2"
                 class="input"
-                :placeholder="t('common.optional')"
               ></textarea>
             </div>
           </div>
@@ -192,19 +200,27 @@
       @close="showUsagesDialog = false"
     >
       <div class="ag-sections">
-        <SetSection :title="currentViewingCode?.code || ''" :level="4" />
-        <DataTable class="promo-usages" :columns="usageColumns" :data="usages" :loading="usagesLoading" row-key="id">
-          <template #cell-user="{ row, mobile }">
-            <span class="block" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.user?.email">
-              <BreakingText :text="row.user?.email || t('admin.promo.userPrefix', { id: row.user_id })" />
-            </span>
-          </template>
-          <template #cell-used_at="{ value }"><RecordTime :value="value" line /></template>
-          <template #cell-bonus_amount="{ value }">{{ formatCny(value) }}</template>
-          <template #empty>
-            <EmptyState :title="usagesFailed ? t('admin.promo.failedToLoadUsages') : t('admin.promo.noUsages')" />
-          </template>
-        </DataTable>
+        <SetSection :title="currentViewingCode?.code || ''" :level="4" bare>
+          <DataTable
+            class="promo-usages"
+            :lines="1"
+            :columns="usageColumns"
+            :data="usages"
+            :loading="usagesLoading"
+            :error="usagesFailed && !usages.length ? t('admin.promo.failedToLoadUsages') : undefined"
+            row-key="id"
+            @retry="loadUsages"
+          >
+            <template #cell-user="{ row, mobile }">
+              <span class="block" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.user?.email">
+                <BreakingText :text="row.user?.email || t('admin.promo.userPrefix', { id: row.user_id })" />
+              </span>
+            </template>
+            <template #cell-used_at="{ value }"><RecordTime :value="value" line /></template>
+            <template #cell-bonus_amount="{ value }">{{ formatCny(value) }}</template>
+            <template #empty><EmptyState :title="t('admin.promo.noUsages')" /></template>
+          </DataTable>
+        </SetSection>
         <div v-if="usagesTotal > 0">
           <Pagination
             :page="usagesPage"
@@ -261,6 +277,8 @@ import MoneyField from '@/components/admin/MoneyField.vue'
 import BreakingText from '@/components/common/BreakingText.vue'
 import RecordTime from '@/components/admin/RecordTime.vue'
 import Icon from '@/components/icons/Icon.vue'
+import PromoBulk from '@/components/bulk/PromoBulk.vue'
+import { useBulkList } from '@/composables/useBulkList'
 import { useCompactCards } from '@/composables/useCompactCards'
 
 const fieldId = useId()
@@ -341,8 +359,8 @@ const filterStatusOptions = computed(() => [
 
 const columns = computed<Column[]>(() => [
   { key: 'code', label: t('admin.promo.columns.code'), mobileRole: 'title' },
-  { key: 'bonus_amount', label: t('admin.promo.columns.bonusAmount'), sortable: true, mobileRole: 'pair' },
-  { key: 'usage', label: t('admin.promo.columns.usage'), mobileRole: 'pair' },
+  { key: 'bonus_amount', label: t('admin.promo.columns.bonusAmount'), sortable: true, numeric: true, mobileRole: 'pair' },
+  { key: 'usage', label: t('admin.promo.columns.usage'), numeric: true, mobileRole: 'pair' },
   { key: 'expires_at', label: t('admin.promo.columns.expiresAt'), sortable: true, mobileRole: 'pair' },
   { key: 'created_at', label: t('admin.promo.columns.createdAt'), sortable: true, mobileRole: 'pair' },
   { key: 'status', label: t('admin.promo.columns.status'), sortable: true, mobileRole: 'corner' },
@@ -372,6 +390,18 @@ const getStatusLabel = (status: string, row: PromoCode) => {
 // API calls
 let abortController: AbortController | null = null
 
+const listFilters = () => ({ status: filters.status || undefined, search: searchQuery.value || undefined })
+const bulk = useBulkList<PromoCode>({
+  rows: codes,
+  getId: (code) => code.id,
+  getName: (code) => code.code,
+  reload: () => loadCodes(),
+  scope: listFilters,
+  fetchPage: (page, size) => adminAPI.promo.list(page, size, { ...listFilters(), sort_by: 'created_at', sort_order: 'desc' }),
+  total: () => pagination.total,
+  pagination
+})
+
 const loadCodes = async () => {
   if (abortController) {
     abortController.abort()
@@ -385,8 +415,7 @@ const loadCodes = async () => {
       pagination.page,
       pagination.page_size,
       {
-        status: filters.status || undefined,
-        search: searchQuery.value || undefined,
+        ...listFilters(),
         sort_by: sortState.sort_by,
         sort_order: sortState.sort_order
       },
@@ -563,6 +592,7 @@ const confirmDelete = async () => {
 
   try {
     await adminAPI.promo.delete(deletingCode.value.id)
+    bulk.remove([deletingCode.value.id])
     appStore.showSuccess(t('admin.promo.codeDeleted'))
     showDeleteDialog.value = false
     deletingCode.value = null
@@ -618,6 +648,26 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* Every short fact takes the width of its words and stays on one line, a moment with its hour too, down to 1280px; a longer sum
+   widens its column (--ag-figure-n: the longest value DataTable has measured); the code takes the rest. */
+:root body .ag-promo-list:not(#ag) :deep(.table-wrapper :is(.ag-figure, .ag-figure-content)):not(#ag) { max-width: none; }
+:root body .ag-promo-list:not(#ag) :deep(.table-wrapper tr > [data-column='code']) { width: auto; }
+:root body .ag-promo-list:not(#ag) :deep(.table-wrapper tr > [data-column='bonus_amount']) { width: max(128px, calc(var(--ag-figure-1, 0px) + var(--ag-space-05))); }
+:root body .ag-promo-list:not(#ag) :deep(.table-wrapper tr > [data-column='usage']) { width: max(128px, calc(var(--ag-figure-2, 0px) + var(--ag-space-05))); }
+:root body .ag-promo-list:not(#ag) :deep(.table-wrapper tr > :is([data-column='expires_at'], [data-column='created_at'])) { width: 152px; }
+:root body .ag-promo-list:not(#ag) :deep(.table-wrapper tr > [data-column='status']) { width: 104px; }
+:root body .ag-promo-list:not(#ag) :deep(.table-wrapper tr > :is([data-column='bonus_amount'], [data-column='usage'], [data-column='expires_at'], [data-column='created_at'], [data-column='status'])) { white-space: nowrap; }
+@media (max-width: 1439px) {
+  :root body .ag-promo-list:not(#ag) :deep(.table-wrapper tr > [data-column='bonus_amount']) { width: max(112px, calc(var(--ag-figure-1, 0px) + var(--ag-space-03))); }
+  :root body .ag-promo-list:not(#ag) :deep(.table-wrapper tr > [data-column='usage']) { width: max(112px, calc(var(--ag-figure-2, 0px) + var(--ag-space-03))); }
+  :root body .ag-promo-list:not(#ag) :deep(.table-wrapper tr > :is([data-column='expires_at'], [data-column='created_at'])) { width: 144px; }
+  :root body .ag-promo-list:not(#ag) :deep(.table-wrapper tr > [data-column='status']) { width: 92px; }
+  :root body .ag-promo-list:not(#ag) :deep(.table-wrapper tr > [data-column='actions']) { width: 128px; }
+  :root body .ag-promo-list:not(#ag) :deep(.table-wrapper.table-wrapper tr > :is([data-column='bonus_amount'], [data-column='usage'], [data-column='expires_at'], [data-column='created_at'], [data-column='status'])) { padding-inline: var(--ag-space-02) !important; }
+}
+/* On a card the mark stands 8px after the code, on the first line of a long one: its square adds no height and no space. */
+.data-card .code-copy { margin-block: calc((var(--ag-lead-body) - var(--ag-control-sm)) / 2); margin-inline-start: calc((var(--ag-icon-control) - var(--ag-control-sm)) / 2); }
+@media (max-width: 767px) { .data-card .code-copy { margin-block: calc((var(--ag-lead-body) - var(--ag-control)) / 2); margin-inline-start: calc((var(--ag-icon-control) - var(--ag-control)) / 2); } }
 /* Who takes half, so that an address is read whole; when and how much a quarter each. */
 :root body .promo-usages.table-wrapper:not(#ag) :deep(tr > [data-column='user']:first-child) { width: 50%; }
 </style>

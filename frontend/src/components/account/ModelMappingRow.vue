@@ -1,5 +1,6 @@
 <template>
-  <!-- One mapping: the model asked for, the arrow on the axis, the model sent. Its number at the left wall answers the cross at the right. -->
+  <!-- One mapping: the model asked for, the arrow on the axis, the model sent, as free fields 8px apart. Its number at the left answers the
+       cross at the right. -->
   <div class="ag-model-mapping">
     <div class="ag-tool-room mapping-rooms">
       <span class="mapping-mark" aria-hidden="true">{{ index + 1 }}</span>
@@ -52,16 +53,15 @@ defineEmits<{ remove: [] }>()
 
 <style scoped>
 .ag-model-mapping { container: ag-map / inline-size; }
-:root body .mapping-rooms.ag-tool-room:not(#ag) { grid-template-columns: var(--ag-band) minmax(0, 1fr) var(--ag-band) minmax(0, 1fr) var(--ag-band); background: var(--ag-rule); }
+:root body .mapping-rooms.ag-tool-room:not(#ag) { grid-template-columns: var(--ag-control) minmax(0, 1fr) var(--ag-space-06) minmax(0, 1fr) var(--ag-control); }
 .mapping-mark { display: flex; align-items: center; justify-content: center; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
-:root body .mapping-rooms > .input:not(#ag):not(#ag) { padding: 0 12px; font-size: var(--ag-type-caption) !important; text-overflow: ellipsis; }
-:root body .mapping-rooms > .input[aria-invalid='true']:not(#ag):not(#ag) { outline: 1px solid var(--ag-crit); outline-offset: -5px; }
-/* Narrow: the target under the source. Two tall rooms answer each other at the walls, the number over an arrow that points down, and the cross. */
+:root body .mapping-rooms > .input:not(#ag):not(#ag) { text-overflow: ellipsis; }
+/* Narrow: the target under the source. The number over an arrow that points down answers the tall cross. */
 @container ag-map (max-width: 30rem) {
-  :root body .mapping-rooms.ag-tool-room:not(#ag) { grid-auto-flow: row; grid-template-columns: var(--ag-band) minmax(0, 1fr) var(--ag-band); }
+  :root body .mapping-rooms.ag-tool-room:not(#ag) { grid-auto-flow: row; grid-template-columns: var(--ag-control) minmax(0, 1fr) var(--ag-control); }
   :root body .mapping-rooms > .btn:not(#ag):not(#ag) { grid-area: 1 / 3 / 3 / 4 !important; height: 100% !important; }
-  :root body .mapping-rooms > .mapping-mark:not(#ag):not(#ag) { grid-area: 1 / 1 / 3 / 2 !important; align-items: start; padding-top: 16px; }
-  :root body .mapping-rooms > .mapping-arrow:not(#ag):not(#ag) { align-items: end; padding: 0 0 16px; background: transparent; }
+  :root body .mapping-rooms > .mapping-mark:not(#ag):not(#ag) { grid-area: 1 / 1 / 3 / 2 !important; align-items: start; padding-top: var(--ag-space-04); }
+  :root body .mapping-rooms > .mapping-arrow:not(#ag):not(#ag) { align-items: end; padding: 0 0 var(--ag-space-04); }
   .mapping-arrow > :deep(svg) { transform: rotate(90deg); }
 }
 </style>

@@ -6,6 +6,7 @@
     :subject="request.subject"
     :danger="request.danger"
     :confirm-text="request.confirmText"
+    :cancel-text="request.cancelText"
     :confirm-disabled="incomplete"
     :show-close-button="!request.input"
     :hide-cancel="request.input?.readOnly"

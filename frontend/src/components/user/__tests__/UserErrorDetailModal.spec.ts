@@ -67,4 +67,13 @@ describe('user error detail requests', () => {
     expect(wrapper.text()).toContain('usage.errors.detail.loadFailed')
     expect(wrapper.find('.animate-spin').exists()).toBe(false)
   })
+
+  it('reads the same record again when asked', async () => {
+    getDetail.mockRejectedValueOnce(new Error('current failure')).mockResolvedValueOnce(detail('current-model'))
+    const wrapper = await open(); await flushPromises()
+    await wrapper.get('[role="alert"] button').trigger('click'); await flushPromises()
+    expect(getDetail.mock.calls).toEqual([[1], [1]])
+    expect(wrapper.text()).toContain('current-model')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
 })

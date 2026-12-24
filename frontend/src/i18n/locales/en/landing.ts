@@ -222,7 +222,7 @@ export default {
       username: 'Username',
       password: 'Password',
       database: 'Database',
-      usernamePlaceholder: 'Empty for the default user',
+      usernamePlaceholder: 'Default user if empty',
       enableTls: 'Enable TLS',
       enableTlsHint: 'Use TLS when connecting to Redis (public CA certs)'
     },
@@ -231,7 +231,7 @@ export default {
       email: 'Email',
       password: 'Password',
       confirmPassword: 'Confirm password',
-      passwordPlaceholder: 'Min 8 characters',
+      passwordPlaceholder: 'At least 8 characters',
       passwordMismatch: 'Passwords do not match'
     },
     ready: {

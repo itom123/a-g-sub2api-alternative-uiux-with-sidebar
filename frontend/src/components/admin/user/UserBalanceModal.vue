@@ -25,8 +25,8 @@
             </MoneyField>
           </div>
           <div class="ag-wide">
-            <label :for="`${fieldId}-notes`" class="input-label">{{ t('admin.users.notes') }}</label>
-            <textarea :id="`${fieldId}-notes`" v-model="form.notes" rows="2" class="input" :placeholder="t('common.optional')"></textarea>
+            <label :for="`${fieldId}-notes`" class="input-label">{{ t('admin.users.notes') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
+            <textarea :id="`${fieldId}-notes`" v-model="form.notes" rows="2" class="input"></textarea>
           </div>
         </div>
       </div>
@@ -96,7 +96,7 @@ const handleBalanceSubmit = async () => {
   submitting.value = true
   try {
     await adminAPI.users.updateBalance(props.user.id, form.amount, props.operation, form.notes)
-    appStore.showSuccess(t('common.success')); emit('success'); emit('close')
+    appStore.showSuccess(t(props.operation === 'add' ? 'admin.users.depositSuccess' : 'admin.users.withdrawSuccess')); emit('success'); emit('close')
   } catch (e: any) {
     console.error('Failed to update balance:', e)
     appStore.showError(extractApiErrorMessage(e, t('common.error')))

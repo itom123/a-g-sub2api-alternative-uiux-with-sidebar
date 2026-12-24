@@ -3,9 +3,9 @@
        key, what it used, when it was last there, what can be done; one caption under each. On a narrow frame it is a card. -->
   <li class="computer harness-row">
     <div>
-      <strong :title="[label, machine].join(' · ')">{{ label }}</strong>
+      <strong :title="[label, ...machine].join(' · ')">{{ label }}</strong>
       <small v-if="showPerson" :title="person">{{ person }}</small>
-      <small v-if="!showPerson || !wide">{{ machine }}</small>
+      <small v-if="!showPerson || !wide"><template v-for="(part, index) in machine" :key="index"><template v-if="index"> · </template><span class="computer-part">{{ part }}</span></template></small>
     </div>
     <div class="computer-system"><span>{{ system }}</span></div>
     <!-- One state, the one that decides whether it can work now; what else stands in the way is its caption. -->
@@ -50,18 +50,18 @@ const state = computed(() => {
   const word = d.status !== 'revoked' && person ? t('harness.deviceStates.paused') : d.status === 'active' && again || own
   const notes = d.status === 'revoked' ? [] : [person, again].filter(note => note && note !== word)
   return {
-    word, note: wide.value ? notes[0] : notes.join(' · '), all: [...new Set([own, person, again])].filter(Boolean).join(' · '),
+    word, note: wide.value ? notes[0] : notes.join('\u00a0· '), all: [...new Set([own, person, again])].filter(Boolean).join(' · '),
     mark: word === again ? 'badge-warning' : d.status === 'active' && !person ? 'badge-success' : 'badge-gray'
   }
 })
 const requests = computed(() => `${props.device.requests_30d.toLocaleString(locale.value)} ${t('harness.requests30d')}`)
 const person = computed(() => [props.employee.name, props.employee.team].filter(Boolean).join(' / '))
 const system = computed(() => `${props.device.os === 'macos' ? 'macOS' : 'Windows'} ${props.device.app_version}`)
-// What tells two computers of one name apart.
+// What tells two computers of one name apart; a line ends between the two, never at the hyphen of a name.
 const machine = computed(() => [
   props.device.alias && props.device.hostname !== props.device.alias ? props.device.hostname : '',
   props.device.id.slice(-8)
-].filter(Boolean).join(' · '))
+].filter(Boolean))
 const suggestRotation = computed(() => props.device.status !== 'revoked' && props.device.issued_at &&
   Date.now() - Date.parse(props.device.issued_at) >= 30 * 86400000)
 // Pausing stands in the middle of every row, after the way to a new key or, where a computer has none of its own, the name. A mark
@@ -71,7 +71,8 @@ const actions = computed<RowActionItem[]>(() => {
   const list: RowActionItem[] = []
   const waits = employee.status !== 'active'
   const rename: RowActionItem = { key: 'rename', icon: 'edit', label: t('harness.rename'), disabled, onSelect: () => emit('rename', device) }
-  if (device.key_mode) list.push({ key: 'rotate', icon: 'sync', label: t('harness.rotate'), title: waits ? `${t('harness.rotate')} · ${t('harness.personPaused')}` : suggestRotation.value ? `${t('harness.rotate')} · ${t('harness.rotationReminder')}` : undefined, testid: 'harness-rotate', disabled: disabled || waits, onSelect: () => emit('rotate', employee, device) })
+  // On a card the word stands in a third of a phone.
+  if (device.key_mode) list.push({ key: 'rotate', icon: 'sync', label: t(wide.value ? 'harness.rotate' : 'harness.rotateShort'), title: waits ? `${t('harness.rotate')} · ${t('harness.personPaused')}` : suggestRotation.value ? `${t('harness.rotate')} · ${t('harness.rotationReminder')}` : t('harness.rotate'), testid: 'harness-rotate', disabled: disabled || waits, onSelect: () => emit('rotate', employee, device) })
   else list.push(rename)
   if (device.status !== 'revoked') list.push({ key: 'toggle', icon: device.status === 'paused' ? 'play' : 'pause', label: t(device.status === 'paused' ? 'harness.resume' : 'harness.pause'), disabled, onSelect: () => emit('toggle', device) })
   if (device.key_mode) list.push(rename)

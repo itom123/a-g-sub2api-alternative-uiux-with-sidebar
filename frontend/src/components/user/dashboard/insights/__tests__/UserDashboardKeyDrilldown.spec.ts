@@ -63,7 +63,10 @@ describe('UserDashboardKeyDrilldown', () => {
     expect(wrapper.get('[data-testid="key-model-split"]').text()).toContain('accountInsights.common.noData')
     // One part can fail or load while the other stands.
     await wrapper.setProps({ dailyError: true })
-    expect(wrapper.findAll('[role="alert"]').map((alert) => alert.text())).toEqual(['accountInsights.drilldown.unavailable'])
+    expect(wrapper.findAll('[role="alert"] h3').map((title) => title.text())).toEqual(['accountInsights.drilldown.unavailable'])
+    // What could not be read offers to read it again.
+    await wrapper.get('[data-testid="key-daily-usage"] [role="alert"] button').trigger('click')
+    expect(wrapper.emitted('retry')).toHaveLength(1)
     await wrapper.setProps({ dailyError: false, modelsLoading: true })
     expect(wrapper.get('[data-testid="key-model-split"]').findComponent({ name: 'LoadingSpinner' }).exists()).toBe(true)
     expect(wrapper.get('[data-testid="key-daily-usage"]').findComponent({ name: 'LoadingSpinner' }).exists()).toBe(false)

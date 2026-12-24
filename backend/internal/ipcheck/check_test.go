@@ -56,15 +56,20 @@ func (f *fakeResolver) LookupAddr(_ context.Context, addr string) ([]string, err
 func readyLists(t *testing.T, tor, dc, vpn string) *Lists {
 	t.Helper()
 	lists := NewLists(func(_ context.Context, url string) (io.ReadCloser, error) {
-		switch url {
-		case TorExitURL:
-			return io.NopCloser(strings.NewReader(tor)), nil
-		case DatacenterURL:
-			return io.NopCloser(strings.NewReader(dc)), nil
-		case VPNURL:
-			return io.NopCloser(strings.NewReader(vpn)), nil
+		text, ok := map[string]string{
+			TorExitURL: tor, DatacenterURL: dc, VPNURL: vpn,
+			Datacenter6:    "2001:310::/32\n",
+			VPN6:           "2001:550:1d05::/48\n",
+			DropURL:        "; Spamhaus DROP List\n1.10.16.0/20 ; SBL256894\n",
+			Drop6URL:       "; Spamhaus IPv6 DROP List\n2001:678:254::/48 ; SBL697648\n",
+			CompromisedURL: "101.32.189.19\n",
+			AttacksURL:     "101.32.189.19\n2001:678:254::9\n",
+			FeedsURL:       "# IPsum\n101.32.189.19\t9\n101.32.216.220\t2\n",
+		}[url]
+		if !ok {
+			return nil, errors.New("unexpected url")
 		}
-		return nil, errors.New("unexpected url")
+		return io.NopCloser(strings.NewReader(text)), nil
 	})
 	lists.Refresh(context.Background())
 	return lists
@@ -165,7 +170,7 @@ func TestNetworkSignsDoNotAddUp(t *testing.T) {
 
 // A list that could not be asked is never evidence of a clean address.
 func TestUnansweredChecksAreUnverifiedNotClean(t *testing.T) {
-	resolver := &fakeResolver{fail: map[string]bool{"dnsbl.dronebl.org": true, "bl.spamcop.net": true, "all.s5h.net": true}}
+	resolver := &fakeResolver{fail: map[string]bool{"dnsbl.dronebl.org": true, "bl.spamcop.net": true, "all.s5h.net": true, "psbl.surriel.com": true}}
 	lists := NewLists(func(context.Context, string) (io.ReadCloser, error) { return nil, errors.New("offline") })
 	lists.Refresh(context.Background())
 	report := New(resolver, lists).Check(context.Background(), "81.0.113.4")
@@ -173,7 +178,7 @@ func TestUnansweredChecksAreUnverifiedNotClean(t *testing.T) {
 	require.Equal(t, StateUnverified, stateOf(report, "tor"))
 	require.Equal(t, StateUnverified, stateOf(report, "datacenter"))
 	require.Equal(t, VerdictUnverified, report.Verdict)
-	require.Equal(t, 7, report.Unverified)
+	require.Equal(t, 12, report.Unverified)
 }
 
 func TestIPv6SkipsIPv4OnlyListsAndUsesNibbles(t *testing.T) {
@@ -210,13 +215,14 @@ func TestListsKeepThePreviousCopyWhenARefreshFails(t *testing.T) {
 		if !ok {
 			return nil, errors.New("offline")
 		}
-		return io.NopCloser(strings.NewReader(map[string]string{TorExitURL: "185.220.101.1\n", DatacenterURL: "3.5.0.0/19\n", VPNURL: "45.83.0.0/22\n"}[url])), nil
+		return io.NopCloser(strings.NewReader(map[string]string{TorExitURL: "185.220.101.1\n", VPNURL: "45.83.0.0/22\n", VPN6: "2001:550:1d05::/48\n"}[url])), nil
 	})
 	lists.Refresh(context.Background())
 	ok = false
 	lists.Refresh(context.Background())
 	snapshot := lists.snapshot
 	require.True(t, snapshot.TorReady)
+	require.False(t, snapshot.DatacenterReady, "an empty file is not a list")
 	require.True(t, snapshot.Tor[netip.MustParseAddr("185.220.101.1")])
 	hit, _ := snapshot.matchVPN(netip.MustParseAddr("45.83.1.9"))
 	require.True(t, hit)
@@ -232,4 +238,79 @@ func TestFakeResolverAnswersAreUnverified(t *testing.T) {
 	require.Equal(t, StateUnverified, stateOf(report, "dnsbl:dronebl"))
 	require.Equal(t, StateUnverified, stateOf(report, "dnsbl:spamcop"))
 	require.Equal(t, StateClear, stateOf(report, "dnsbl:s5h"))
+}
+
+// The threat lists: a criminal network is a sign of its own, reports of attacks add up to their own cap.
+func TestThreatListsAreScored(t *testing.T) {
+	lists := readyLists(t, "185.220.101.1\n", "3.5.0.0/19\n", "45.83.0.0/22\n")
+	check := func(ip string) Report { return New(&fakeResolver{}, lists).Check(context.Background(), ip) }
+
+	attacker := check("101.32.189.19")
+	for _, id := range []string{"compromised", "attacks", "feeds"} {
+		require.Equal(t, StateHit, stateOf(attacker, id), id)
+	}
+	require.Equal(t, 70, attacker.Score, "three reports of 15, capped at 30")
+
+	require.Equal(t, StateClear, stateOf(check("101.32.216.220"), "feeds"), "two feeds may be wrong")
+
+	criminal := check("1.10.17.1")
+	require.Equal(t, StateHit, stateOf(criminal, "drop"))
+	require.Equal(t, 40, criminal.Score)
+	require.Equal(t, VerdictRisky, criminal.Verdict)
+}
+
+// A list of IPv4 addresses says nothing about an IPv6 address, so it must not call it clear.
+func TestIPv6IsOnlyClearedByListsThatKnowIPv6(t *testing.T) {
+	lists := readyLists(t, "185.220.101.1\n", "3.5.0.0/19\n", "45.83.0.0/22\n")
+	report := New(&fakeResolver{}, lists).Check(context.Background(), "2001:678:254::9")
+	for id, state := range map[string]string{
+		"tor": StateNA, "compromised": StateNA, "feeds": StateNA, "vpn": StateClear, "datacenter": StateClear, "drop": StateHit, "attacks": StateHit,
+	} {
+		require.Equal(t, state, stateOf(report, id), id)
+	}
+	require.Equal(t, StateHit, stateOf(New(&fakeResolver{}, lists).Check(context.Background(), "2001:550:1d05::1"), "vpn"))
+}
+
+func TestDroneBLSaysWhy(t *testing.T) {
+	resolver := &fakeResolver{host: map[string][]string{"4.113.0.81.dnsbl.dronebl.org": {"127.0.0.13"}}}
+	report := New(resolver, readyLists(t, "185.220.101.1\n", "3.5.0.0/19\n", "45.83.0.0/22\n")).Check(context.Background(), "81.0.113.4")
+	for _, check := range report.Checks {
+		if check.ID == "dnsbl:dronebl" {
+			require.Equal(t, "bruteforce", check.Reason)
+		}
+	}
+	require.Equal(t, 85, report.Score)
+}
+
+// Only a name that leads back to the address is confirmed; none of it changes the score.
+func TestReverseNameMustLeadBack(t *testing.T) {
+	lists := readyLists(t, "185.220.101.1\n", "3.5.0.0/19\n", "45.83.0.0/22\n")
+	run := func(host map[string][]string, fail map[string]bool) Report {
+		resolver := &fakeResolver{ptr: map[string][]string{"81.0.113.4": {"home.example.net."}}, host: host, fail: fail}
+		return New(resolver, lists).Check(context.Background(), "81.0.113.4")
+	}
+	require.Equal(t, StateClear, stateOf(run(map[string][]string{"home.example.net": {"81.0.113.4"}}, nil), "rdns"))
+	require.Equal(t, StateInfo, stateOf(run(map[string][]string{"home.example.net": {"192.0.2.7"}}, nil), "rdns"))
+	require.Equal(t, StateUnverified, stateOf(run(nil, map[string]bool{"home.example.net": true}), "rdns"))
+	report := run(nil, nil)
+	require.Equal(t, StateInfo, stateOf(report, "rdns"))
+	require.Equal(t, 100, report.Score)
+	require.Equal(t, "home.example.net", report.PTR)
+}
+
+// The first visitor after a restart waits for the lists instead of reading that nothing could be asked.
+func TestTheFirstCheckWaitsForTheLists(t *testing.T) {
+	source := readyLists(t, "185.220.101.1\n", "3.5.0.0/19\n", "45.83.0.0/22\n")
+	report := New(&fakeResolver{}, NewLists(source.fetch)).Check(context.Background(), "185.220.101.1")
+	require.Equal(t, StateHit, stateOf(report, "tor"))
+	require.Equal(t, 1, report.Unverified, "only the relay line, which needs the network's number")
+}
+
+func TestTheNarrowestAnnouncedBlockCounts(t *testing.T) {
+	resolver := &fakeResolver{txt: map[string][]string{"4.113.0.81.origin.asn.cymru.com": {
+		"2856 | 81.0.0.0/12 | GB | ripencc | 2003-01-07", "64500 | 81.0.113.0/24 | NL | ripencc | 2020-01-07", "broken",
+	}}}
+	report := New(resolver, readyLists(t, "185.220.101.1\n", "3.5.0.0/19\n", "45.83.0.0/22\n")).Check(context.Background(), "81.0.113.4")
+	require.Equal(t, "81.0.113.0/24", report.Prefix)
+	require.Equal(t, 64500, report.ASN)
 }

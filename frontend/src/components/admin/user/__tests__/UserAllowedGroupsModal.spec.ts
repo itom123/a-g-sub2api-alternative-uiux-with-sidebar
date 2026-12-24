@@ -3,9 +3,9 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import type { AdminUser } from '@/types'
 import UserAllowedGroupsModal from '../UserAllowedGroupsModal.vue'
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn() }))
+const mocks = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn(), showError: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI: { groups: { list: mocks.list }, users: { update: mocks.update } } }))
-vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showSuccess: vi.fn(), showError: vi.fn() }) }))
+vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showSuccess: vi.fn(), showError: mocks.showError }) }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
 afterEach(() => vi.restoreAllMocks())
@@ -47,6 +47,23 @@ describe('UserAllowedGroupsModal load readiness', () => {
     expect(save.attributes('disabled')).toBeDefined()
     await save.trigger('click')
     expect(mocks.update).not.toHaveBeenCalled()
+    // It says so, and one button reads again.
+    expect(wrapper.get('[role="alert"]').text()).toContain('admin.users.failedToLoadGroups')
+    await wrapper.get('[data-testid="empty-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(save.attributes('disabled')).toBeUndefined()
+  })
+
+  it('says that the groups could not be saved and keeps the dialog open', async () => {
+    mocks.update.mockRejectedValueOnce(new Error('Offline'))
+    const wrapper = await openDialog()
+    await flushPromises()
+    await wrapper.get('button.btn-primary').trigger('click')
+    await flushPromises()
+    expect(mocks.showError).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.emitted('success')).toBeUndefined()
   })
 
   it('does not reuse a previous successful load after reopening fails', async () => {

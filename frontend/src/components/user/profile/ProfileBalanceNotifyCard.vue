@@ -1,7 +1,8 @@
 <template>
-  <!-- One switch in the title card. On: two rooms, how low and who is told, whose fields, captions and buttons stand on the
-       same three lines; under them the addresses, one line each on the columns of the sign-in methods. -->
-  <section class="ag-sections" :aria-labelledby="`${fieldId}-title`">
+  <!-- One frame, one section. Its switch stands in the title card. On: two rooms, how low and who is told, whose fields,
+       captions and buttons stand on the same three lines; under them the addresses, one line each on the columns of the
+       sign-in methods. -->
+  <section class="ag-rooms alert-section" style="--ag-rooms: 1" :aria-labelledby="`${fieldId}-title`">
     <TitleCard :title="t('profile.balanceNotify.title')" :title-id="`${fieldId}-title`" :level="2" plain>
       <template #right>
         <Toggle
@@ -15,7 +16,7 @@
       </template>
     </TitleCard>
 
-    <div v-if="notifyEnabled" class="ag-rooms" data-stack>
+    <div v-if="notifyEnabled" class="ag-rooms" data-stack style="--ag-rooms: 2">
       <form class="alert-room" @submit.prevent="handleThresholdUpdate">
         <div class="alert-field">
           <label :for="`${fieldId}-custom-threshold`" class="input-label">{{ t('profile.balanceNotify.threshold') }} (¥)</label>
@@ -52,7 +53,7 @@
             :placeholder="t('profile.balanceNotify.emailPlaceholder')"
             @keyup.enter="addPendingEmail"
           />
-          <p v-if="!hasRecipient" class="input-hint alert-warning" data-keep>▲ {{ t('profile.balanceNotify.extraEmailsHint') }}</p>
+          <p v-if="!hasRecipient" class="input-hint alert-warning" data-keep><span aria-hidden="true">▲</span><span>{{ t('profile.balanceNotify.extraEmailsHint') }}</span></p>
           <p v-if="!canAddMore" class="input-hint" data-keep>{{ t('profile.balanceNotify.maxEmailsReached') }}</p>
         </div>
         <div class="ag-floor">
@@ -375,19 +376,21 @@ async function verifySavedEmail(email: string) {
 </script>
 
 <style scoped>
-.alert-room { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 1px; background: var(--ag-rule) !important; }
-.alert-room > * { min-width: 0; background: var(--ag-paper); }
-:root body .alert-room > .ag-floor:not(#ag):not(#ag) { margin: 0; padding: 0; }
-.alert-field { padding: calc(var(--ag-u) * 1.5); }
-:root body .alert-field > .input-hint:not(#ag):not(#ag) { margin: 8px 0 0; text-wrap: balance; }
-:root body .alert-warning:not(#ag):not(#ag) { color: var(--ag-warn-ink) !important; }
+/* A room is its field and its button on the axis, 48px apart like every other section's; the twins' buttons stand on one line. */
+.alert-room { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.alert-room > * { min-width: 0; }
+.alert-field { padding: var(--ag-space-06); }
+:root body .alert-field > .input-hint:not(#ag):not(#ag) { margin: var(--ag-space-03) 0 0; text-wrap: balance; }
+:root body .alert-warning:not(#ag):not(#ag) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--ag-gap-icon); color: var(--ag-warn-ink) !important; }
 .alert-rows { margin: 0; padding: 0; list-style: none; }
 :root body .alert-rows > li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-/* The code, its way back, the clock and the answer stand on the quarter lines under the address they belong to. */
-:root body .alert-code:not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-top: 1px; background: var(--ag-rule); }
-:root body .alert-code[data-two] > .input:not(#ag) { grid-column: span 2 !important; }
-:root body .alert-rows > li:has(> .alert-code) + li:not(#ag) { border-top-color: var(--ag-rule) !important; }
-:root body .alert-code > .input:not(#ag) { padding: 0 8px; }
-@media (max-width: 767px) { .alert-field { padding: var(--ag-u); } }
-@media (max-width: 639px) { :root body .alert-code:not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* The code, its way back, the clock and the answer are free controls under the address they belong to, on the quarter
+   lines; where there is no way back, in thirds. */
+:root body .alert-code:not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0 var(--ag-space-06) var(--ag-space-05); background: var(--ag-paper); }
+:root body .alert-code[data-two]:not(#ag):not(#ag) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 767px) { .alert-field { padding: var(--ag-space-05); } }
+@media (max-width: 639px) {
+  :root body .alert-code.alert-code:not(#ag):not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: var(--ag-space-05); }
+  :root body .alert-code[data-two] > .input:not(#ag):not(#ag) { grid-column: 1 / -1 !important; }
+}
 </style>

@@ -1,13 +1,16 @@
 <template>
   <!-- Who used the most in the page's period and conditions. A row opens that user's records. -->
-  <div ref="root" class="ag-rooms usage-ranking" style="--ag-rooms: 1">
+  <ListFrame ref="root" class="usage-ranking" :cards="compactCards">
     <!-- The API ranks from the top, so a newly chosen figure starts there (the key mounts the list anew); the same figure
          again turns the list over in place. -->
     <DataTable
       :key="sortBy"
+      :cards="compactCards"
       :columns="columns"
       :data="rows"
       :loading="loading"
+      :error="failed ? t('admin.usage.failedToLoad') : undefined"
+      @retry="load"
       row-key="user_id"
       clickable-rows
       server-side-sort
@@ -30,7 +33,7 @@
     <div v-if="!loading && items.length"><div class="ag-pagination" data-single>
       <p class="ag-pagination-count">{{ t('admin.usage.tokenRanking.userCount', { count: items.length }) }}</p>
     </div></div>
-  </div>
+  </ListFrame>
 </template>
 
 <script setup lang="ts">
@@ -40,7 +43,9 @@ import { getUserBreakdown, type UserBreakdownParams } from '@/api/admin/dashboar
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import UserEmail from './UserEmail.vue'
+import ListFrame from '@/components/admin/dashboard/ListFrame.vue'
 import type { Column } from '@/components/common/types'
+import { useCompactCards } from '@/composables/useCompactCards'
 import type { UserBreakdownItem } from '@/types'
 import { groupReading } from '@/utils/currency'
 import { formatCompactNumber, formatCostFixed } from '@/utils/format'
@@ -69,12 +74,15 @@ const METRICS: Array<{ key: SortKey; label: string; format: (value: number) => s
 ]
 const columns = computed<Column[]>(() => [
   { key: 'user', label: t('admin.usage.tokenRanking.columns.user'), mobileRole: 'title' },
-  ...METRICS.map((metric) => ({ key: metric.key, label: t(`admin.usage.tokenRanking.columns.${metric.label}`), sortable: true, mobileRole: 'pair' as const })),
+  ...METRICS.map((metric) => ({ key: metric.key, label: t(`admin.usage.tokenRanking.columns.${metric.label}`), sortable: true, mobileRole: 'pair' as const, numeric: true })),
 ])
 
-const root = ref<HTMLElement | null>(null)
+const root = ref<InstanceType<typeof ListFrame> | null>(null)
+const rootElement = () => root.value?.$el as HTMLElement | undefined
+const compactCards = useCompactCards(root)
 const items = ref<UserBreakdownItem[]>([])
 const loading = ref(false)
+const failed = ref(false)
 const sortBy = ref<SortKey>('total_tokens')
 const order = ref<'asc' | 'desc'>('desc')
 let reqSeq = 0
@@ -91,11 +99,11 @@ function onSort(key: string, next: 'asc' | 'desc') {
     order.value = next
     return
   }
-  const focused = root.value?.contains(document.activeElement) ?? false
+  const focused = rootElement()?.contains(document.activeElement) ?? false
   sortBy.value = key as SortKey
   order.value = 'desc'
   void load()
-  if (focused) void nextTick(() => root.value?.querySelector<HTMLElement>('th[aria-sort="descending"]')?.focus())
+  if (focused) void nextTick(() => rootElement()?.querySelector<HTMLElement>('th[aria-sort="descending"]')?.focus())
 }
 
 const load = async () => {
@@ -113,9 +121,11 @@ const load = async () => {
     const res = await getUserBreakdown(params)
     if (seq !== reqSeq) return
     items.value = res.users || []
+    failed.value = false
   } catch {
     if (seq !== reqSeq) return
     items.value = []
+    failed.value = true
   } finally {
     if (seq === reqSeq) loading.value = false
   }
@@ -132,15 +142,12 @@ defineExpose({ reload: load })
 </script>
 
 <style scoped>
-/* The rank is a column of its own inside the name's room, so the name's column is the wider for it. */
-:root body .usage-ranking :deep(.table-wrapper tr > [data-column='user']):not(#ag):not(#ag) { width: 26%; }
-.usage-ranked { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 8px; }
+/* The rank is a column of its own inside the name's room, so the name's column is the wider for it. The sum the list is
+   sorted by has room for its mark, the last column for its wider padding; the rest are equal. */
+:root body .usage-ranking :deep(.table-wrapper tr > [data-column='user']):not(#ag):not(#ag) { width: 25%; }
+:root body .usage-ranking :deep(.table-wrapper tr > [data-column='total_tokens']):not(#ag):not(#ag) { width: 15.5%; }
+:root body .usage-ranking :deep(.table-wrapper tr > [data-column='actual_cost']):not(#ag):not(#ag) { width: 13%; }
+.usage-ranked { display: grid; grid-template-columns: var(--ag-size-xs) minmax(0, 1fr); align-items: center; gap: var(--ag-space-03); }
 :root body .usage-rank:not(#ag) { font-size: var(--ag-type-caption) !important; font-weight: 400; font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-.usage-ranked-by { font-weight: 700; }
-/* Beside the open index a heading of two words takes two lines, no wider than its longer word, so that its mark stays
-   beside it; the band keeps its height. */
-@media (min-width: 1024px) and (max-width: 1279px) {
-  :root body .usage-ranking :deep(.table-wrapper.table-wrapper th[data-column]):not(#ag):not(#ag):not(#ag) { line-height: 16px; white-space: normal; word-break: keep-all; }
-  :root body .usage-ranking :deep(.table-wrapper.table-wrapper th[data-column] > .flex):not(#ag):not(#ag):not(#ag) { width: min-content; }
-}
+.usage-ranked-by { font-weight: 600; }
 </style>

@@ -11,12 +11,13 @@
         :inputmode="kind === 'code' ? 'numeric' : undefined"
         :maxlength="kind === 'code' ? 6 : undefined"
         class="input"
-        :class="{ 'oauth-secret': secret, 'ag-auth-code': kind === 'code' }"
+        :class="{ 'ag-auth-code': kind === 'code' }"
+        :aria-describedby="hint ? `${id}-aside` : undefined"
         :disabled="disabled"
       />
       <RevealButton v-if="secret" v-model="visible" :disabled="disabled" :aria-controls="id" />
     </div>
-    <p v-if="hint" class="input-hint">{{ hint }}</p>
+    <p v-if="hint" :id="`${id}-aside`" class="ag-auth-aside">{{ hint }}</p>
   </div>
 </template>
 
@@ -40,8 +41,9 @@ defineOptions({ inheritAttrs: false })
 const props = defineProps<{
   kind: keyof typeof fields
   disabled?: boolean
+  /** A short rule for what is typed; it stands beside the name. */
   hint?: string
-  /** What the field is for, when its kind alone does not say it; the kind then stands at the label's right wall. */
+  /** What the field is for, when its kind alone does not say it; the kind then stands beside it. */
   label?: string
 }>()
 const attrs = useAttrs()
@@ -53,9 +55,3 @@ const { t } = useI18n()
 const field = computed(() => fields[props.kind])
 const secret = computed(() => field.value.type === 'password')
 </script>
-
-<style scoped>
-:root body input.oauth-secret:not(#ag) {
-  padding-inline-end: 48px !important;
-}
-</style>

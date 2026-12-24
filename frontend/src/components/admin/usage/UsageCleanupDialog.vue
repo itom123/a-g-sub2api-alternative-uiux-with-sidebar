@@ -21,11 +21,11 @@
       </div>
 
       <div id="usage-cleanup-panel-tasks" class="usage-cleanup-view" :data-away="view !== 'tasks' || undefined" role="tabpanel" aria-labelledby="usage-cleanup-tab-tasks">
-        <DataTable :columns="taskColumns" :data="tasks" :loading="tasksLoading && !tasks.length" row-key="id">
+        <DataTable :columns="taskColumns" :data="tasks" :loading="tasksLoading && !tasks.length" row-key="id" :error="tasksFailed && !tasks.length ? t('admin.usage.cleanup.loadFailed') : undefined" @retry="loadTasks">
           <template #cell-status="{ row }">
             <span class="ag-cell-lines">
               <span class="badge" :class="STATUS_MARK[row.status] ?? 'badge-gray'">{{ statusLabel(row.status) }}</span>
-              <span class="usage-cleanup-note" :title="row.error_message || undefined">#{{ row.id }}<template v-if="row.error_message"> · {{ row.error_message }}</template></span>
+              <span class="usage-cleanup-note ag-cell-note" :title="row.error_message || undefined">#{{ row.id }}<template v-if="row.error_message"> · {{ row.error_message }}</template></span>
             </span>
           </template>
           <template #cell-range="{ row }">
@@ -137,6 +137,7 @@ const cleanupModelOptions = computed(() => {
 
 const tasks = ref<UsageCleanupTask[]>([])
 const tasksLoading = ref(false)
+const tasksFailed = ref(false)
 const tasksPage = ref(1)
 const tasksPageSize = ref(5)
 const tasksTotal = ref(0)
@@ -157,7 +158,7 @@ const views = computed(() => [
 const taskColumns = computed<Column[]>(() => [
   { key: 'status', label: t('common.status'), mobileRole: 'title' },
   { key: 'range', label: t('admin.usage.cleanup.range'), mobileRole: 'block' },
-  { key: 'deleted_rows', label: t('admin.usage.cleanup.deletedRows'), mobileRole: 'pair' },
+  { key: 'deleted_rows', label: t('admin.usage.cleanup.deletedRows'), mobileRole: 'pair', numeric: true },
   { key: 'created_at', label: t('usage.time'), mobileRole: 'pair' },
   { key: 'actions', label: t('common.actions') },
 ])
@@ -241,6 +242,7 @@ const loadTasks = async () => {
     if (requestId !== taskRequestId) return
     tasks.value = res.items || []
     tasksTotal.value = res.total || 0
+    tasksFailed.value = false
     if (res.page) {
       tasksPage.value = res.page
     }
@@ -250,6 +252,7 @@ const loadTasks = async () => {
   } catch (error) {
     if (requestId !== taskRequestId) return
     console.error('Failed to load cleanup tasks:', error)
+    tasksFailed.value = true
     appStore.showError(t('admin.usage.cleanup.loadFailed'))
   } finally {
     if (requestId === taskRequestId) tasksLoading.value = false
@@ -405,7 +408,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.usage-cleanup-view { display: grid; gap: 1px; background: var(--ag-rule); }
+.usage-cleanup-view { display: grid; gap: 1px; background: var(--ag-wall); }
 @media (max-width: 767px) { .usage-cleanup-view[data-away] { display: none; } }
 @media (min-width: 768px) {
   .usage-cleanup-views { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -417,12 +420,12 @@ onUnmounted(() => {
   :root body .usage-cleanup-view :deep(.table-wrapper > table:has(.ag-nodata)):not(#ag) { height: 100%; }
 }
 .usage-cleanup-view > * { min-width: 0; background: var(--ag-paper); }
-.usage-cleanup-effect { display: grid; justify-items: center; gap: 4px; padding: var(--ag-u) calc(var(--ag-u) * 1.5); text-align: center; }
+.usage-cleanup-effect { display: grid; justify-items: center; gap: var(--ag-space-02); padding: var(--ag-space-05) var(--ag-space-06); text-align: center; }
 :root body .usage-cleanup-effect > p:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 :root body .usage-cleanup-effect > .usage-cleanup-warning:not(#ag) { font-weight: 600; color: var(--ag-crit-ink) !important; }
 .usage-cleanup-warning { text-wrap: balance; }
 .usage-cleanup-warning::before { content: '▲ '; }
 /* The two ends of a range are equals. */
-:root body .usage-cleanup-span > span:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-caption) !important; font-weight: 400; line-height: 20px; font-variant-numeric: tabular-nums; color: inherit; }
+:root body .usage-cleanup-span > span:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-caption) !important; font-weight: 400; line-height: var(--ag-lead-caption); font-variant-numeric: tabular-nums; color: inherit; }
 .table-wrapper .usage-cleanup-note { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

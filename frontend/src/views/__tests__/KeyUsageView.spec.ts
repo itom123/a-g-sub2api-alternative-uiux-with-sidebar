@@ -104,6 +104,9 @@ vi.mock('@/stores', () => ({
   }),
 }))
 
+// The question stands on the sign-in sheet (AuthLayout); the stub keeps its two slots.
+const AuthLayout = { template: '<main><slot name="lead" /><slot /></main>' }
+
 describe('KeyUsageView daily detail', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -188,6 +191,7 @@ describe('KeyUsageView daily detail', () => {
     const wrapper = mount(KeyUsageView, {
       global: {
         stubs: {
+          AuthLayout,
           RouterLink: { template: '<a><slot /></a>' },
           LocaleSwitcher: true, ThemeToggle: true,
           Icon: true,
@@ -219,6 +223,7 @@ describe('KeyUsageView daily detail', () => {
     const wrapper = mount(KeyUsageView, {
       global: {
         stubs: {
+          AuthLayout,
           RouterLink: { template: '<a><slot /></a>' },
           LocaleSwitcher: true, ThemeToggle: true,
           Icon: true,
@@ -267,16 +272,16 @@ describe('KeyUsageView daily detail', () => {
 
   function mountLookup() {
     return mount(KeyUsageView, {
-      global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, LocaleSwitcher: true, ThemeToggle: true, Icon: true } },
+      global: { stubs: { AuthLayout, RouterLink: { template: '<a><slot /></a>' }, LocaleSwitcher: true, ThemeToggle: true, Icon: true } },
     })
   }
 
   it('counts both endpoints of 7-day and 30-day ranges through a clock change', async () => {
     vi.setSystemTime(new Date(2026, 2, 10, 0, 15))
     const view = mountLookup()
-    const input = view.get('#lookup-key')
-    await input.setValue('fixture')
-    await input.trigger('keydown.enter')
+    const input = () => view.get('#lookup-key')
+    await input().setValue('fixture')
+    await input().trigger('keydown.enter')
     await flushPromises()
     const ranges = view.findAll('.lookup-dates button')
     for (const [index, start] of [[1, '2026-03-04'], [2, '2026-02-09']] as const) {
@@ -292,7 +297,7 @@ describe('KeyUsageView daily detail', () => {
     await dates[1].setValue('2026-01-01')
     expect(dates[0].attributes('aria-invalid')).toBe('true')
     expect(view.get('.lookup-custom button').attributes('disabled')).toBeDefined()
-    await input.trigger('keydown.enter')
+    await input().trigger('keydown.enter')
     expect(fetch).toHaveBeenCalledTimes(3)
     await dates[1].setValue('2026-02-10')
     await view.get('.lookup-custom button').trigger('click')
@@ -305,26 +310,65 @@ describe('KeyUsageView daily detail', () => {
     let finish!: (result: Response) => void
     vi.mocked(fetch).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
     const view = mountLookup()
-    const input = view.get('#lookup-key')
-    await input.setValue('first')
-    await input.trigger('keydown.enter')
+    const input = () => view.get('#lookup-key')
+    await input().setValue('first')
+    await input().trigger('keydown.enter')
     const first = vi.mocked(fetch).mock.calls[0][1]?.signal
-    await input.setValue('second')
+    await input().setValue('second')
     expect(first?.aborted).toBe(true)
     finish(new Response(JSON.stringify({ planName: 'Old plan', balance: 1 })))
     await flushPromises()
     expect(view.text()).not.toContain('Old plan')
     expect(showSuccess).not.toHaveBeenCalled()
-    await input.trigger('keydown.enter')
+    await input().trigger('keydown.enter')
     await flushPromises()
     expect(view.find('.lookup-results').exists()).toBe(true)
-    await input.setValue('third')
+    await input().setValue('third')
     expect(view.find('.lookup-results').exists()).toBe(false)
+    expect((input().element as HTMLInputElement).value).toBe('third')
     vi.mocked(fetch).mockImplementationOnce(() => new Promise(() => {}))
-    await input.trigger('keydown.enter')
+    await input().trigger('keydown.enter')
     const last = vi.mocked(fetch).mock.calls.at(-1)![1]?.signal
     view.unmount()
     expect(last?.aborted).toBe(true)
+  })
+
+  it('gives the keyboard back to the control that asked, on the report and again on the sheet', async () => {
+    const view = mount(KeyUsageView, {
+      attachTo: document.body,
+      global: { stubs: { AuthLayout, RouterLink: { template: '<a><slot /></a>' }, LocaleSwitcher: true, ThemeToggle: true, Icon: true } },
+    })
+    const field = () => view.get('#lookup-key').element as HTMLInputElement
+    await view.get('#lookup-key').setValue('sk-test-key')
+    field().focus()
+    await view.get('#lookup-key').trigger('keydown.enter')
+    await flushPromises()
+    expect(view.find('.lookup-results').exists()).toBe(true)
+    expect(document.activeElement).toBe(field())
+
+    // Typing over an answer brings the sheet back with the caret where it was.
+    field().value = 'sk-test'
+    field().setSelectionRange(3, 3)
+    await view.get('#lookup-key').trigger('input')
+    await nextTick()
+    expect(view.find('.lookup-results').exists()).toBe(false)
+    expect(document.activeElement).toBe(field())
+    expect(field().selectionStart).toBe(3)
+
+    // A refusal on the report brings the sheet back too: its button asked, so its button has the keyboard.
+    const ask = () => view.get('.lookup-submit').element as HTMLButtonElement
+    ask().focus()
+    await view.get('.lookup-submit').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(ask())
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('refused'))
+    const range = view.findAll('.lookup-dates button')[1]
+    ;(range.element as HTMLButtonElement).focus()
+    await range.trigger('click')
+    await flushPromises()
+    expect(view.get('[role=alert]').text()).toBe('refused')
+    expect(document.activeElement).toBe(ask())
+    view.unmount()
   })
 
   it('shows the final reading without scheduling frames when motion is reduced', async () => {
@@ -351,6 +395,7 @@ describe('KeyUsageView daily detail', () => {
     const wrapper = mount(KeyUsageView, {
       global: {
         stubs: {
+          AuthLayout,
           RouterLink: { template: '<a><slot /></a>' },
           LocaleSwitcher: true, ThemeToggle: true,
           Icon: true,
@@ -405,6 +450,7 @@ describe('KeyUsageView subscription feature flag', () => {
     const wrapper = mount(KeyUsageView, {
       global: {
         stubs: {
+          AuthLayout,
           RouterLink: { template: '<a><slot /></a>' },
           LocaleSwitcher: true, ThemeToggle: true,
           Icon: true,

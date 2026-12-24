@@ -17,7 +17,7 @@
         </RecordToolbar>
       </template>
       <template #table>
-      <OrderTable :orders="orders" :loading="loading" :failed="loadFailed" :cards="compactCards" @retry="fetchOrders">
+      <OrderTable :orders="orders" :loading="loading" :failed="loadFailed" :cards="compactCards" row-key="id" selectable :selected-keys="bulk.ids" :selection-label="(order: PaymentOrder) => t('common.selectRow', { name: order.out_trade_no || `#${order.id}` })" @update:selected-keys="bulk.setIds" @retry="fetchOrders">
         <template #actions="{ row, mobile }">
           <RowActions
             :mobile="mobile"
@@ -28,6 +28,7 @@
           />
         </template>
       </OrderTable>
+      <BulkBand :list="bulk" :acts="bulkActs" />
       </template>
       <template #pagination>
       <Pagination
@@ -93,6 +94,8 @@ import Select from '@/components/common/Select.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import Icon from '@/components/icons/Icon.vue'
 import OrderTable from '@/components/payment/OrderTable.vue'
+import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
+import { useBulkList } from '@/composables/useBulkList'
 import PaymentFacts from '@/components/payment/PaymentFacts.vue'
 import { formatPaymentAmount } from '@/components/payment/currency'
 
@@ -146,6 +149,28 @@ async function fetchOrders() {
     loading.value = false
   }
 }
+
+const bulk = useBulkList<PaymentOrder>({
+  rows: orders,
+  getId: (order) => order.id,
+  getName: (order) => order.out_trade_no || `#${order.id}`,
+  reload: () => fetchOrders(),
+  scope: () => currentFilter.value,
+  fetchPage: async (page, size) => (await paymentAPI.getMyOrders({ page, page_size: size, status: currentFilter.value || undefined })).data,
+  total: () => pagination.total,
+  pagination,
+  describeError: (error) => extractI18nErrorMessage(error, t, 'payment.errors', t('common.error'))
+})
+const bulkActs = computed<BulkActItem[]>(() => {
+  const pending = bulk.rows.filter((order) => order.status === 'PENDING')
+  return [{
+    key: 'cancel',
+    label: t('payment.orders.cancel'),
+    danger: true,
+    count: pending.length,
+    onSelect: () => void bulk.act({ verb: t('payment.orders.cancel'), title: t('payment.orders.cancel'), message: t('bulk.orders.cancel'), rows: pending, danger: true }, (order) => paymentAPI.cancelOrder(order.id))
+  }]
+})
 
 function handlePageChange(page: number) { pagination.page = page; fetchOrders() }
 function handlePageSizeChange(size: number) { pagination.page_size = size; pagination.page = 1; fetchOrders() }

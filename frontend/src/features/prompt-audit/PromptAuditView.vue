@@ -1,16 +1,16 @@
 <template>
   <AppLayout>
     <div class="audit-page ag-set">
-      <template v-if="loadErrors.config && !draft">
-        <p role="alert" class="ag-room-state">{{ loadErrors.config }}</p>
-        <div class="ag-floor"><button type="button" class="btn btn-secondary" @click="loadConfig">{{ t('admin.promptAudit.actions.retry') }}</button></div>
-      </template>
+      <!-- What could not be read and the way to read it again, in one frame. -->
+      <div v-if="loadErrors.config && !draft"><EmptyState role="alert" :title="loadErrors.config" retry @retry="loadConfig" /></div>
 
       <template v-else>
         <!-- What happened, then the three things that decide it. A view that holds a fault says so on its tab. -->
         <ViewTabs v-model="activeTab" :tabs="pageTabs" :label="t('admin.promptAudit.title')" id-base="prompt-audit" />
 
-        <div v-show="activeTab === 'events'" id="prompt-audit-panel-events" role="tabpanel" aria-labelledby="prompt-audit-tab-events" class="ag-sections" data-test="tab-panel-events">
+        <!-- One element under the tabs, whichever panel shows: it stands 16px under their line. -->
+        <div class="ag-part">
+        <div v-show="activeTab === 'events'" id="prompt-audit-panel-events" role="tabpanel" aria-labelledby="prompt-audit-tab-events" class="ag-part" data-test="tab-panel-events">
           <EventWorkspace
             :events="events.items"
             :total="events.total"
@@ -30,7 +30,7 @@
             @batch-delete="requestBatchDelete"
             @preview-delete="requestFilterDeletePreview"
           />
-          <p v-if="draft?.enabled && !draft.store_pass_events" class="audit-note" data-test="pass-events-disabled-notice" role="status">
+          <p v-if="draft?.enabled && !draft.store_pass_events" class="audit-note ag-frameless" data-test="pass-events-disabled-notice" role="status">
             {{ t('admin.promptAudit.events.passEventsDisabled') }}
             <button type="button" class="ag-cell-link" @click="activeTab = 'config'">{{ t('admin.promptAudit.events.openConfiguration') }}</button>
           </p>
@@ -69,11 +69,12 @@
           <p v-if="loadErrors.groups" role="alert" class="audit-note" data-tone="warn">{{ loadErrors.groups }}</p>
           <PolicyPanel v-if="draft" :draft="draft" :groups="groups" @update:draft="replaceDraft" />
         </div>
+        </div>
 
-        <div v-if="draft && activeTab !== 'events'" class="audit-save-bar ag-floor" :data-dirty="dirty || undefined">
+        <div v-if="draft && activeTab !== 'events'" class="audit-save-bar ag-floor" :data-dirty="dirty || undefined" :data-sticky="dirty || undefined">
           <span role="status" :data-tone="dirty ? 'warn' : undefined">
             <template v-if="dirty">{{ t('admin.promptAudit.saveBar.dirty') }}</template>
-            <template v-else>{{ t('admin.promptAudit.saveBar.synced') }}<small v-if="draft.updated_at" :title="t('admin.promptAudit.configVersion', { version: draft.config_version })">v{{ draft.config_version }} · {{ formatDate(draft.updated_at) }}</small></template>
+            <template v-else>{{ t('admin.promptAudit.saveBar.synced') }}<small v-if="draft.updated_at" :title="t('admin.promptAudit.configVersion', { version: draft.config_version })"><span aria-hidden="true"> · </span>v{{ draft.config_version }} · {{ formatDateTime(draft.updated_at) }}</small></template>
           </span>
           <button type="button" class="btn btn-secondary" :disabled="!dirty || loading.saving" @click="resetDraft">{{ t('common.reset') }}</button>
           <button type="button" class="btn btn-primary" :disabled="!dirty || loading.saving" data-test="save-config" @click="saveConfig">
@@ -125,8 +126,10 @@ import { computed, onMounted, onScopeDispose, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
+import { formatDateTime } from '@/utils/format'
 import RuntimeOverview from './components/RuntimeOverview.vue'
 import EndpointPool from './components/EndpointPool.vue'
 import PolicyPanel from './components/PolicyPanel.vue'
@@ -148,7 +151,7 @@ import type {
 } from './types'
 import { buildUpdateRequest, cloneData, configToDraft, draftFingerprint, emptyEventFilters } from './viewModel'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const appStore = useAppStore()
 type PromptAuditPageTab = 'events' | 'config' | 'pool' | 'policy'
 const activeTab = ref<PromptAuditPageTab>('events')
@@ -439,28 +442,32 @@ async function confirmFilterDelete(filters?: PromptEventFilters) {
     appStore.showError(errorMessage(error, 'admin.promptAudit.errors.deleteConfirmation'))
   } finally { loading.deleting = false }
 }
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value))
-}
 
 onMounted(loadInitial)
 </script>
 
 <style scoped>
-:root body .audit-note:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; font-size: var(--ag-type-caption); line-height: 24px; }
-@media (max-width: 639px) { :root body .audit-note:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
+:root body .audit-note:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); text-align: center; text-wrap: balance; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+@media (max-width: 767px) { :root body .audit-note:not(#ag):not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
+/* Balanced lines must not cut a Chinese word. */
+@media (min-width: 768px) { :root:lang(zh) body .audit-note:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 :root body .audit-note[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .audit-note > button:not(#ag) { padding: 0; border: 0; background: transparent !important; font-size: inherit; line-height: inherit; }
-/* The draft's floor stays in sight while the draft is edited: how it stands, back, forward. */
-@media (max-width: 767px) { .audit-save-bar.audit-save-bar { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } .audit-save-bar > span { grid-column: 1 / -1; } }
-.audit-save-bar > span { display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; min-height: var(--ag-band); padding: 4px 8px; background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; }
-:root body .audit-save-bar > span > small:not(#ag) { flex: 1 0 100%; font-size: var(--ag-type-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .audit-save-bar > span[data-tone='warn']:not(#ag) { font-weight: 700; color: var(--ag-warn-ink) !important; }
-.audit-save-bar > span[data-tone='warn']::before { content: '▲'; margin-inline-end: 8px; }
-@media (min-height: 34rem) {
-  .audit-save-bar[data-dirty] { position: sticky; bottom: 0; z-index: 10; }
-  /* Over the page it slides on, the bar brings its own upper wall. */
-  .audit-save-bar[data-dirty]::after { content: ''; position: absolute; inset: -1px 0 auto; height: 1px; background: var(--ag-rule); }
-  .audit-page :deep(:is(input, button, summary, select)) { scroll-margin-block: calc(var(--ag-header-height, 64px) + 16px) calc(var(--ag-band) + 16px); }
+/* The draft's floor stays in sight while the draft is edited: how it stands in one line, then back and forward, twins on the
+   axis. */
+:root body .audit-save-bar:not(#ag) { row-gap: var(--ag-gap-set); }
+:root body .audit-save-bar > span:not(#ag) { flex: 1 0 100%; grid-column: 1 / -1; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+:root body .audit-save-bar > span > small:not(#ag) { white-space: nowrap; font-size: inherit; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+@media (max-width: 767px) {
+  :root body .audit-save-bar > span:not(#ag):not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
+  /* The version and its date have a line of their own. */
+  .audit-save-bar > span > small { display: block; }
+  .audit-save-bar > span > small > span { display: none; }
+  :root body .audit-save-bar > .btn:last-child:not(#ag):not(#ag) { grid-column: auto; }
 }
+:root body .audit-save-bar > span[data-tone='warn']:not(#ag) { font-weight: 600; color: var(--ag-warn-ink) !important; }
+.audit-save-bar > span[data-tone='warn']::before { content: '▲'; margin-inline-end: var(--ag-space-03); }
+.audit-page :deep(:is(input, button, summary, select)) { scroll-margin-block: calc(var(--ag-header-height, 64px) + var(--ag-space-05)) calc(var(--ag-size-2xl) + 2 * var(--ag-space-05)); }
+/* A very short window has no room to hold anything still. */
+@media (max-height: 34rem) { :root body .audit-save-bar.audit-save-bar[data-sticky]:not(#ag):not(#ag):not(#ag) { position: static; } }
 </style>

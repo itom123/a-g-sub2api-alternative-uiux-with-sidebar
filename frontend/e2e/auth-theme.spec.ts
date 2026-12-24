@@ -76,3 +76,42 @@ for (const locale of ['zh', 'en'] as const) {
     expect(sends).toBe(2)
   })
 }
+
+for (const [width, height] of [[1440, 900], [1440, 789], [1280, 700], [390, 844]] as const) {
+  test(`the sign-in sheet is whole at ${width}x${height} and its floor stays while a field is refused`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await prepare(page, 'light', false)
+    await page.goto('/login')
+    await expect(page.locator('#email')).toBeEnabled()
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+    const submit = page.locator('.ag-floor button[type=submit]')
+    const box = (await submit.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(height)
+    // The first name stands as far from the line over it as the last word from the line under it.
+    const air = await page.locator('.ag-auth-body').evaluate(room => {
+      const line = (element: Element) => { const range = document.createRange(); range.selectNodeContents(element); const r = range.getBoundingClientRect(); const lead = parseFloat(getComputedStyle(element).lineHeight); const middle = (r.top + r.bottom) / 2; return [middle - lead / 2, middle + lead / 2] }
+      const frame = room.getBoundingClientRect()
+      return [line(room.querySelector('.input-label')!)[0] - frame.top, frame.bottom - line(room.querySelector('a.ag-auth-line')!)[1]]
+    })
+    expect(Math.abs(air[0] - air[1])).toBeLessThanOrEqual(1)
+    // A phone's room holds one refusal; a second one opens 24px more.
+    const refused = width < 768 ? 1 : 2
+    await page.locator('#email').fill('a@b')
+    await page.locator('#password').fill(refused === 2 ? '12' : 'long enough')
+    await submit.click()
+    await expect(page.locator('.input-error-text')).toHaveCount(refused)
+    expect((await submit.boundingBox())!.y).toBe(box.y)
+  })
+}
+
+test('the register floor stays in the window and no rule covers the next name', async ({ page }) => {
+  await prepare(page, 'light', false)
+  await page.goto('/register')
+  await expect(page.locator('#password')).toBeEnabled()
+  const box = (await page.locator('.ag-floor button[type=submit]').boundingBox())!
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+  await page.locator('#password').focus()
+  const rule = (await page.locator('#password-rule').boundingBox())!
+  const field = (await page.locator('#password').boundingBox())!
+  expect(rule.y + rule.height).toBeLessThanOrEqual(field.y)
+})

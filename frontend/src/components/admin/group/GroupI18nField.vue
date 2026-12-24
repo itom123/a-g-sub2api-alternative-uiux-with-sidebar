@@ -2,7 +2,7 @@
   <!-- One text in several languages: the field keeps its place, the menu at the end of its label says which version it holds. -->
   <div class="i18n-field">
     <div class="i18n-field-head">
-      <label :for="`${fieldId}-control-ref`" class="input-label">{{ label }}</label>
+      <label :for="`${fieldId}-control-ref`" class="input-label">{{ label }} <span v-if="optional" class="ag-label-mark">{{ t('common.optional') }}</span></label>
       <div ref="menuRef" class="i18n-field-menu" @keydown.esc="closeOnEscape">
         <button type="button" data-testid="group-i18n-menu" :data-active="activeLocale || undefined" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
           <Icon name="globe" size="xs" aria-hidden="true" />
@@ -66,9 +66,10 @@ const props = withDefaults(
     multiline?: boolean
     /** 仅约束默认内容，译文始终可留空 */
     required?: boolean
+    optional?: boolean
     placeholder?: string
   }>(),
-  { multiline: false, required: false, placeholder: '' }
+  { multiline: false, required: false, optional: false, placeholder: '' }
 )
 
 const emit = defineEmits<{
@@ -169,11 +170,11 @@ onBeforeUnmount(() => {
 /* The menu takes no height of its own: this label stands on the same line as its neighbour's. */
 .i18n-field-head { position: relative; }
 .i18n-field-menu { position: absolute; top: -4px; right: 0; }
-.i18n-field-menu > button { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0; font-size: var(--ag-type-caption); line-height: 16px; }
+.i18n-field-menu > button { display: inline-flex; align-items: center; gap: var(--ag-space-03); height: 32px; padding: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .i18n-field-menu > button:hover > span { text-decoration: underline; text-underline-offset: 4px; }
-.i18n-field-menu > button[data-active] { font-weight: 700; }
+.i18n-field-menu > button[data-active] { font-weight: 600; }
 .i18n-field-list { position: absolute; z-index: 40; top: calc(100% + 4px); right: 0; width: max-content; min-width: 176px; border: 1px solid var(--ag-rule); background: var(--ag-paper); }
-.i18n-field-list > button { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-u); width: 100%; min-height: var(--ag-control); padding: 8px var(--ag-u); font-size: var(--ag-type-body); line-height: 20px; text-align: left; white-space: nowrap; }
-.i18n-field-list > button[data-active] { font-weight: 700; }
+.i18n-field-list > button { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-05); width: 100%; min-height: var(--ag-control); padding: var(--ag-space-03) var(--ag-space-05); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: left; white-space: nowrap; }
+.i18n-field-list > button[data-active] { font-weight: 600; }
 :root body .i18n-field-list > button:is(:hover, :focus-visible):not(#ag) { outline: 0 !important; background: var(--ag-paper-2) !important; }
 </style>

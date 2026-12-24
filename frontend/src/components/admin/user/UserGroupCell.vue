@@ -98,5 +98,5 @@ function replaceGroup(group: AdminGroup) {
 <style scoped>
 .ag-user-groups { display: grid; justify-items: center; }
 .data-card .ag-user-groups { justify-items: start; }
-:root body .ag-user-group-line:not(#ag) { display: inline-flex; align-items: center; gap: 4px; min-height: 20px; line-height: 20px; white-space: nowrap; }
+:root body .ag-user-group-line:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-gap-icon); min-height: 20px; line-height: var(--ag-lead-body); white-space: nowrap; }
 </style>

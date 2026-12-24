@@ -155,6 +155,13 @@ describe('EngagementView', () => {
     getOverview.mockRejectedValueOnce({ status: 503 })
     const wrapper = await mountPage()
     expect(wrapper.get('[role="alert"]').text()).toContain('engagement.disabled')
+    // The name of the server's setting stands under it, so whoever reads it knows what to change.
+    expect(wrapper.get('[role="alert"]').text()).toContain('ENGAGEMENT_DISABLED')
+    getOverview.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('engagement.loadFailed')
+    expect(wrapper.get('[role="alert"]').text()).not.toContain('ENGAGEMENT_DISABLED')
   })
 
   it('retains the last figures after a refresh fails, and recovers on retry', async () => {

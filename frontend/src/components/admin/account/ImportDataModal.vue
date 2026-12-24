@@ -34,7 +34,7 @@
           </dl>
         </SetSection>
         <SetSection v-if="errorItems.length" :title="t('admin.accounts.dataImportErrors')" bare>
-          <ul class="ag-import-errors">
+          <ul class="ag-rooms ag-import-errors" style="--ag-rooms: 1">
             <li v-for="(item, idx) in errorItems" :key="idx">
               <span>{{ t(item.kind === 'proxy' ? 'admin.accounts.columns.proxy' : 'admin.accounts.account') }}</span><span>{{ item.name || item.proxy_key || '—' }}</span><span>{{ item.message }}</span>
             </li>
@@ -292,14 +292,23 @@ const handleImport = async () => {
 </script>
 
 <style scoped>
-.ag-import-drop { display: grid; align-content: center; justify-items: center; gap: 8px; width: 100%; min-height: 144px; padding: calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; overflow-wrap: anywhere; }
+.ag-import-drop { display: grid; align-content: center; justify-items: center; gap: var(--ag-space-03); width: 100%; min-height: 144px; padding: var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; overflow-wrap: anywhere; }
 .ag-import-drop > strong { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
-.ag-import-drop:is(:hover, :focus-visible, [data-over]) { outline: 1px solid var(--ag-ink); outline-offset: -8px; }
-.ag-import-drop[data-over] { outline-width: 2px; }
-.ag-import-note { margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
-.ag-import-aside { display: flex; justify-content: center; gap: 12px; min-height: 20px; }
-:root body .ag-import-aside.ag-import-aside:not(#ag):not(#ag) { line-height: 20px; }
-.ag-import-errors { display: grid; grid-template-columns: max-content repeat(2, minmax(0, 1fr)); max-height: 192px; margin: 0; padding: 8px 0; overflow: auto; list-style: none; font-size: var(--ag-type-caption); line-height: 20px; }
-.ag-import-errors > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: var(--ag-u); padding: 4px calc(var(--ag-u) * 1.5); overflow-wrap: anywhere; }
+.ag-import-drop:hover { background: var(--ag-hover); }
+.ag-import-drop:focus-visible { outline-offset: -4px; }
+.ag-import-drop[data-over] { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: -8px; }
+.ag-import-note { margin: 0; padding: var(--ag-space-05) var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+.ag-import-aside { display: flex; justify-content: center; gap: var(--ag-space-04); min-height: 20px; }
+:root body .ag-import-aside.ag-import-aside:not(#ag):not(#ag) { line-height: var(--ag-lead-body); }
+/* A failure is a row like any other: what it was, its name, the reason at the right wall; on a phone the reason stands under the name.
+   Four rows and a half: the half says there are more. */
+.ag-import-errors { max-height: calc(var(--ag-band) * 4.5); margin: 0; padding: 0; overflow-y: auto; list-style: none; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.ag-import-errors > li { display: grid; grid-template-columns: 4rem repeat(2, minmax(0, 1fr)); align-items: center; column-gap: var(--ag-space-05); min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-pad-room); overflow-wrap: anywhere; }
+.ag-import-errors > li > :nth-child(2) { font-weight: 600; }
 .ag-import-errors > li > :last-child { text-align: right; }
+@media (max-width: 767px) {
+  .ag-import-errors { max-height: none; }
+  .ag-import-errors > li { grid-template-columns: 4rem minmax(0, 1fr); align-content: center; min-height: var(--ag-row-list-tall); }
+  .ag-import-errors > li > :last-child { grid-column: 2; text-align: left; }
+}
 </style>

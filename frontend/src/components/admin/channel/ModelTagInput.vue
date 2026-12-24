@@ -20,8 +20,9 @@
         @paste="handlePaste"
         @blur="addModel"
       />
+      <p v-if="bare" class="input-hint">{{ t('admin.channels.form.modelInputHint', 'Press Enter to add, supports paste for batch import.') }}</p>
     </div>
-    <p class="input-hint">{{ t('admin.channels.form.modelInputHint', 'Press Enter to add, supports paste for batch import.') }}</p>
+    <p v-if="!bare" class="input-hint">{{ t('admin.channels.form.modelInputHint', 'Press Enter to add, supports paste for batch import.') }}</p>
   </div>
 </template>
 
@@ -92,18 +93,24 @@ function handlePaste(e: ClipboardEvent) {
 </script>
 
 <style scoped>
-.model-tags { cursor: text; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: var(--ag-control); padding: 3px 12px; border: 1px solid var(--ag-rule); background: var(--ag-paper); }
-.model-tags[data-bare] + .input-hint { text-align: center; }
-.model-tags[data-bare] { justify-content: center; min-height: var(--ag-band); padding: 8px calc(var(--ag-u) * 1.5); border: 0; }
-.model-tag { display: inline-flex; align-items: center; max-width: 100%; min-height: 32px; font-size: var(--ag-type-body); line-height: 20px; }
+.model-tags { cursor: text; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ag-space-04); min-height: var(--ag-control); padding: var(--ag-space-02) var(--ag-pad-x); border: var(--ag-line) solid var(--ag-rule); background: var(--ag-paper); }
+.model-tags[data-bare] { align-content: center; min-height: var(--ag-band); padding: var(--ag-space-02) var(--ag-pad-room); overflow: hidden; border: 0; }
+/* In a room the hint stands in the field's own line, at its right end, and never lies over the tabs below. Where the words
+   leave it no room it wraps into a line without height and is only read out. */
+@media (min-width: 768px) {
+  :root body .model-tags[data-bare] > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag) { position: static; display: grid; align-items: center; align-self: flex-start; width: max-content; height: var(--ag-control-sm); max-height: none; margin: 0 0 calc(var(--ag-control-sm) * -1) auto; padding: 0; outline: 0; background: transparent !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; white-space: nowrap; }
+}
+/* On a phone it opens a line of its own (ag-overlays.css §7). */
+@media (max-width: 767px) { :root body .model-tags[data-bare] > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag) { flex: 1 0 100%; padding-bottom: var(--ag-space-03); } }
+.model-tag { display: inline-flex; align-items: center; max-width: 100%; min-height: var(--ag-control-sm); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
 .model-tag > span { min-width: 0; overflow-wrap: anywhere; }
-.model-tag > button { flex: none; display: grid; place-items: center; width: 32px; height: 32px; }
-:root body .model-tag > button > svg:not(#ag) { width: 16px; height: 16px; }
-.model-tag > button:hover { outline: 1px solid currentColor; outline-offset: -6px; }
-:root body .model-tags > input:not(#ag) { flex: 1 1 120px; min-width: 0; height: 32px; padding: 0; border: 0 !important; outline: 0 !important; background: transparent !important; font-size: var(--ag-type-body); }
-/* In a room the words stand on the axis: the field is only as wide as what it says. */
-:root body .model-tags[data-bare] > input:not(#ag) { flex: 0 1 auto; width: 12ch; min-width: 24px; max-width: 100%; text-align: center; }
+.model-tag > button { flex: none; display: grid; place-items: center; width: var(--ag-control-sm); height: var(--ag-control-sm); }
+:root body .model-tag > button > svg:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); }
+.model-tag > button:hover { background: var(--ag-hover); }
+:root body .model-tags > input:not(#ag) { flex: 1 1 calc(var(--ag-space-12) + var(--ag-space-06)); min-width: 0; height: var(--ag-control-sm); padding: 0; border: 0 !important; outline: 0 !important; background: transparent !important; font-size: var(--ag-type-reading); }
+/* In a room the field goes on where the words end, as wide as what it says. */
+:root body .model-tags[data-bare] > input:not(#ag) { flex: 0 1 auto; width: 12ch; min-width: var(--ag-size-xs); max-width: 100%; }
 @supports (field-sizing: content) { :root body .model-tags[data-bare] > input:not(#ag) { width: auto; field-sizing: content; } }
-.model-tags:focus-within { outline: 1px solid var(--ag-ink); outline-offset: 1px; }
-.model-tags[data-bare]:focus-within { outline-offset: -5px; }
+.model-tags:focus-within { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(-1 * var(--ag-focus)); }
+.model-tags[data-bare]:focus-within { outline-offset: calc(-2 * var(--ag-focus)); }
 </style>

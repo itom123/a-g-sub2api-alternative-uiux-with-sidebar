@@ -9,8 +9,11 @@
         {{ t('admin.settings.payment.createProvider') }}
       </button>
     </template>
-    <div class="provider-list">
-      <div v-if="loading && !providers.length" class="provider-state"><LoadingSpinner size="md" /></div>
+    <div class="provider-list" :aria-busy="loading || undefined">
+      <!-- Rows on their way keep their height -->
+      <div v-if="loading && !providers.length" class="provider-waiting" aria-hidden="true">
+        <div v-for="line in 2" :key="line" class="provider-waiting-row"><span class="ag-waiting"></span><span class="ag-waiting"></span></div>
+      </div>
       <template v-else-if="providers.length">
         <div class="provider-line provider-head" aria-hidden="true">
           <span></span>
@@ -38,7 +41,7 @@
           </div>
         </VueDraggable>
       </template>
-      <EmptyState v-else-if="failed" role="alert" :title="t('admin.settings.failedToLoad')" />
+      <EmptyState v-else-if="failed" role="alert" :title="t('admin.settings.failedToLoad')" retry @retry="emit('refresh')" />
       <EmptyState
         v-else
         :title="canCreate ? t('admin.settings.payment.noProviders') : t('admin.settings.payment.enableTypesFirst')"
@@ -49,7 +52,6 @@
 
 <script setup lang="ts">
 import EmptyState from '@/components/common/EmptyState.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import { ref, watch } from 'vue'
@@ -112,20 +114,22 @@ function getTypes(providerKey: string): TypeOption[] {
 </script>
 
 <style scoped>
-/* Head and rows stand on one set of columns: grip, name, methods, three switches, actions. */
-.provider-list { container: provider-list / inline-size; --provider-columns: minmax(0, 2fr) minmax(0, 3fr) repeat(3, minmax(0, 1fr)) 96px; }
-.provider-line { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: stretch; background: var(--ag-paper); }
+/* Head and rows stand on one set of columns: grip, name, methods, three switches, actions. The grip stands on the frame's
+   own line, the name 16px after it. */
+.provider-list { container: provider-list / inline-size; border-top: var(--ag-line) solid var(--ag-wall) !important; --provider-columns: minmax(0, 2fr) minmax(0, 3fr) repeat(3, minmax(0, 1fr)) 96px; }
+.provider-line { display: grid; grid-template-columns: calc(var(--ag-pad-room) + var(--ag-icon-control) + var(--ag-gap-group)) minmax(0, 1fr); align-items: stretch; background: var(--ag-paper); }
 :root body .provider-rows > .provider-line + .provider-line:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-.drag-handle { display: grid; place-items: center; }
-:root body .provider-head:not(#ag) { border-bottom: 1px solid var(--ag-rule); }
+.drag-handle { display: grid; place-items: center start; padding-inline-start: var(--ag-pad-room); }
+/* The head of a table: the second paper, the names in ink. */
+:root body .provider-head:not(#ag) { background: var(--ag-paper-2); border-bottom: 1px solid var(--ag-wall) !important; }
 .provider-heads { display: grid; grid-template-columns: var(--provider-columns); align-items: center; justify-items: center; min-height: var(--ag-band); }
-:root body .provider-heads > span:not(#ag) { padding-inline: 4px; font-size: var(--ag-type-caption); line-height: 16px; text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+:root body .provider-heads > span:not(#ag) { padding-inline: var(--ag-space-02); font-weight: 600; line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
 :root body .provider-heads > :first-child:not(#ag) { justify-self: start; padding: 0; }
-:root body .provider-heads > :last-child:not(#ag) { justify-self: end; padding: 0 24px 0 0; }
-.provider-state { display: grid; place-items: center; min-height: 192px; }
+:root body .provider-heads > :last-child:not(#ag) { justify-self: end; padding: 0 var(--ag-space-06) 0 0; }
+.provider-waiting-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: var(--ag-gap-group); min-height: var(--ag-row-list-tall); padding-inline: var(--ag-pad-room); }
+.provider-waiting-row + .provider-waiting-row { border-top: 1px solid var(--ag-wall) !important; }
 @container provider-list (max-width: 52rem) {
-  .provider-line { grid-template-columns: 48px minmax(0, 1fr); }
   .provider-head { display: none; }
-  .drag-handle { place-items: start center; padding-top: 16px; }
+  .drag-handle { align-items: start; padding-top: var(--ag-space-05); }
 }
 </style>

@@ -204,7 +204,7 @@ describe('admin DashboardView', () => {
     expect(chart.props('data').datasets[0].data).toEqual([5])
   })
 
-  it('says so when nothing came back, and asks again from its floor', async () => {
+  it('says so when nothing came back, and asks again', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     getSnapshotV2.mockReset()
     getSnapshotV2.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ stats: createDashboardStats(), trend: [], models: [] })
@@ -217,9 +217,9 @@ describe('admin DashboardView', () => {
       } }
     })
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toBe('admin.dashboard.failedToLoad')
+    expect(wrapper.get('[role="alert"] h3').text()).toBe('admin.dashboard.failedToLoad')
     expect(wrapper.find('[data-testid="dashboard-figures"]').exists()).toBe(false)
-    await wrapper.get('.ag-floor button').trigger('click')
+    await wrapper.get('[role="alert"] button').trigger('click')
     await flushPromises()
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="dashboard-figures"] > div')).toHaveLength(8)

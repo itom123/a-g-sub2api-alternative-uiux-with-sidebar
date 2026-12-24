@@ -104,12 +104,14 @@ describe('MCP OAuth connections', () => {
     expect(record(wrapper, 'grant-2').text()).toContain('mcp.readWrite')
   })
 
-  it('keeps loading failures visible and can refresh', async () => {
+  it.each(['refresh-grants', 'empty-retry'])('keeps loading failures visible and can refresh (%s)', async button => {
     listGrants.mockRejectedValueOnce({ message: 'Service unavailable' }).mockResolvedValueOnce([item])
     const wrapper = render()
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toBe('Service unavailable')
-    await wrapper.get('[data-testid="refresh-grants"]').trigger('click')
+    // The reason stands in the list's place, over one button that reads it again.
+    expect(wrapper.get('[role="alert"] .empty-state-title').text()).toBe('Service unavailable')
+    expect(wrapper.text()).not.toContain('mcp.empty')
+    await wrapper.get(`[data-testid="${button}"]`).trigger('click')
     await flushPromises()
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     expect(wrapper.find('[data-grant-id="grant-1"]').exists()).toBe(true)

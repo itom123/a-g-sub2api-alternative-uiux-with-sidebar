@@ -41,7 +41,7 @@ function bytes(value: number) {
   const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
   let unit = 0
   while (value >= 1024 && unit < units.length - 1) { unit++; value /= 1024 }
-  return value.toLocaleString(locale.value, {maximumFractionDigits: 2}) + ' ' + units[unit]
+  return value.toLocaleString(locale.value, {maximumFractionDigits: 2}) + '\u00a0' + units[unit]
 }
 function date(value: string) { return formatDateTimeToMinute(value, locale.value) }
 const figures = computed(() => {

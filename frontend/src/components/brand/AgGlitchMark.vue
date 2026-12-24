@@ -20,7 +20,7 @@
       </clipPath>
     </defs>
     <template v-if="frame.phase === 'ascii'">
-      <text v-for="(seat, index) in AG_MARK_SEATS" :key="index" class="ag-mark-sign" :x="seat.x" :y="seat.y">{{ glitchSign(frame.tick, index) }}</text>
+      <text v-for="(seat, index) in AG_MARK_SEATS" :key="index" class="ag-mark-sign" font-size="104" :x="seat.x" :y="seat.y">{{ glitchSign(frame.tick, index) }}</text>
       <rect class="ag-mark-scan" :x="-PAD" :y="10 + (frame.tick % 5) * 18" :width="AG_MARK_WIDTH + PAD * 2" height="4" />
     </template>
     <template v-else-if="sliced">

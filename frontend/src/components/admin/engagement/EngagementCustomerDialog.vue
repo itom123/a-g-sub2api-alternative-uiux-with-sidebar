@@ -2,17 +2,16 @@
   <BaseDialog :show="userId !== null" :title="title" width="extra-wide" @close="emit('close')">
     <!-- The four figures stand in the order of the table's columns; under them four views, each a pair of rooms. -->
     <div v-if="!detail" class="ag-sections">
-      <p v-if="loading" class="ag-room-state" role="status">{{ t('engagement.detail.loading') }}</p>
-      <template v-else-if="error">
-        <p class="ag-room-state" role="alert">{{ error }}</p>
-        <div class="ag-floor"><button class="btn btn-secondary" type="button" @click="load(userId)">{{ t('engagement.retry') }}</button></div>
-      </template>
+      <div v-if="loading" class="ag-room-state engagement-waiting" role="status"><LoadingSpinner /><span class="sr-only">{{ t('engagement.detail.loading') }}</span></div>
+      <div v-else-if="error" class="ag-room-state engagement-waiting" role="alert">
+        <EmptyState compact retry :title="error" @retry="load(userId)" />
+      </div>
     </div>
     <div v-else class="ag-sections" data-testid="engagement-detail">
       <dl class="ag-rooms ag-figures" data-pair style="--ag-rooms: 4" data-testid="engagement-detail-stats">
         <div>
           <dt>{{ t('engagement.columns.state') }}</dt>
-          <dd class="engagement-condition" :data-tone="['warn', 'crit'].includes(conditionTone(detail.condition)) ? conditionTone(detail.condition) : undefined">{{ t(`engagement.conditions.${detail.condition}`) }}</dd>
+          <dd><span class="badge engagement-condition" :class="conditionBadge(detail.condition)">{{ t(`engagement.conditions.${detail.condition}`) }}</span></dd>
           <dd class="ag-figure-note">{{ t('engagement.level', { level: detail.level }) }}</dd>
         </div>
         <div>
@@ -101,12 +100,14 @@ import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, CategoryScale, Filler, LinearScale, LineElement, PointElement, Tooltip, type Plugin } from 'chart.js'
 import { Line } from '@/components/charts/runtime'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import TitleCard from '@/components/common/TitleCard.vue'
 import ViewTabs from '@/components/common/ViewTabs.vue'
 import FactList, { type Fact } from '@/components/common/FactList.vue'
 import { engagementAPI, type EngagementDetail, type EngagementInterval } from '@/api/admin/engagement'
-import { conditionTone, driverText, hoursRange, nextTopupText, percent, pinTicks, runwayText } from './engagement'
+import { conditionBadge, driverText, hoursRange, nextTopupText, percent, pinTicks, runwayText } from './engagement'
 import { formatCny, toCny } from '@/utils/currency'
 import { formatDateTime } from '@/utils/format'
 import { usePhoneWidth } from '@/composables/usePhoneWidth'
@@ -322,22 +323,26 @@ const moneyOptions = computed(() => {
 </script>
 
 <style scoped>
-.engagement-condition[data-tone]::before { content: '▲ '; }
-/* A chart's two readings flank its name, on the same two lines in both rooms. */
-.engagement-reading { display: grid; margin: auto; text-align: center; font-variant-numeric: tabular-nums; }
-:root body .engagement-reading > span:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-.engagement-reading > strong { font-size: var(--ag-type-body); line-height: 20px; }
-.engagement-figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; margin: 0; padding: calc(var(--ag-u) * 1.5) calc(var(--ag-u) * 1.5) var(--ag-u); }
+/* The state wears the mark it has in the list, at the size of the figures beside it. */
+:root body .engagement-condition:not(#ag):not(#ag) { font-size: inherit; font-weight: inherit; line-height: inherit; }
+/* On its way, or not to be read, a customer keeps the height of the first view: the dialog does not jump. */
+@media (min-width: 768px) { .engagement-waiting { min-height: min(var(--ag-space-13) * 4, 100dvh - 169px); } }
+/* A chart's two readings flank its name on the lines the plot below keeps, and on the same two lines in both rooms. */
+.engagement-reading { display: grid; margin: 0 auto 0 var(--ag-pad-room); font-variant-numeric: tabular-nums; }
+.ag-title-side:last-child > .engagement-reading { margin: 0 var(--ag-pad-room) 0 auto; text-align: end; }
+:root body .engagement-reading > span:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+.engagement-reading > strong { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.engagement-figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--ag-space-03); margin: 0; padding: var(--ag-space-03) var(--ag-pad-room) var(--ag-space-05); }
 .engagement-plot { position: relative; min-width: 0; height: 240px; }
-:root body .engagement-figure > figcaption:not(#ag) { font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .engagement-figure > figcaption:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 /* Every view fills the same height, so choosing one moves nothing but its own content. */
-.engagement-panel { display: grid; grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; gap: 1px; background: var(--ag-rule); }
+.engagement-panel { display: grid; grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; gap: 1px; background: var(--ag-wall); }
 .engagement-panel > .ag-facts { background: var(--ag-paper); }
 .engagement-panel > .ag-figures { grid-auto-rows: minmax(0, 1fr); }
 @media (min-width: 768px) { .engagement-panel { min-height: 464px; } }
 .engagement-drivers { margin: 0; padding: 0; list-style: none; }
-.engagement-drivers > li { display: flex; align-items: center; justify-content: center; min-height: 64px; padding: 8px var(--ag-u); text-align: center; text-wrap: balance; }
+.engagement-drivers > li { display: flex; align-items: center; justify-content: center; min-height: var(--ag-row-list-tall); padding: var(--ag-space-03) var(--ag-space-05); text-align: center; text-wrap: balance; }
 .engagement-drivers [data-effect='up']::before { content: '↑ '; }
 .engagement-drivers [data-effect='down']::before { content: '↓ '; }
-:root body .engagement-none:not(#ag) { margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .engagement-none:not(#ag) { margin: 0; padding: var(--ag-space-05) var(--ag-space-06); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 </style>

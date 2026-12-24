@@ -139,6 +139,17 @@ func (s *RedeemCodeRepoSuite) TestDelete() {
 	s.Require().ErrorIs(err, service.ErrRedeemCodeNotFound)
 }
 
+// A used code records what somebody received, so it outlives a clean-up that was prepared before it was redeemed.
+func (s *RedeemCodeRepoSuite) TestDelete_KeepsUsedCodes() {
+	used := &service.RedeemCode{Code: "USED-MEANWHILE", Type: service.RedeemTypeBalance, Value: 5, Status: service.StatusUsed}
+	s.Require().NoError(s.repo.Create(s.ctx, used))
+
+	s.Require().ErrorIs(s.repo.Delete(s.ctx, used.ID), service.ErrRedeemCodeDeleteUsed)
+	_, err := s.repo.GetByID(s.ctx, used.ID)
+	s.Require().NoError(err)
+	s.Require().NoError(s.repo.Delete(s.ctx, used.ID+1_000_000), "a code that is gone already is no error")
+}
+
 // --- List / ListWithFilters ---
 
 func (s *RedeemCodeRepoSuite) TestList() {

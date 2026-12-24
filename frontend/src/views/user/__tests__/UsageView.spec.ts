@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
+import ChartTwins from '@/components/charts/ChartTwins.vue'
 import UsageView from '../UsageView.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
@@ -160,7 +161,7 @@ function mountUsageView() {
         DateRangePicker: true,
         Icon: true,
         UsageStatsCards: { name: 'UsageStatsCards', props: ['stats'], template: '<div />' },
-        UsageTable: { ...chartStub, props: ['columns'] },
+        UsageTable: { ...chartStub, name: 'UsageTable', props: ['columns', 'error'] },
         UserErrorRequestsTable: { name: 'UserErrorRequestsTable', props: ['rows', 'total', 'loading'], template: '<div />' },
         ModelDistributionChart: chartStub,
         GroupDistributionChart: chartStub,
@@ -239,9 +240,58 @@ describe('user UsageView', () => {
     expect(cards().exists()).toBe(false)
     expect(wrapper.text()).toContain('usage.statsUnavailable')
     getStats.mockResolvedValueOnce({ total_actual_cost: 0 })
-    await wrapper.findAll('button').find((button) => button.text() === 'Refresh')!.trigger('click')
+    await wrapper.get('button[aria-label="Refresh"]').trigger('click')
     await flushPromises()
     expect(cards().props('stats').total_actual_cost).toBe(0)
+    wrapper.unmount()
+  })
+
+  it('says a failed read once: in an empty list, or as a notice over rows that stay', async () => {
+    query.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mountUsageView()
+    await flushPromises()
+    const table = wrapper.getComponent({ name: 'UsageTable' })
+    expect(table.props('error')).toBe('Failed to load')
+    expect(showError).not.toHaveBeenCalled()
+
+    table.vm.$emit('retry')
+    await flushPromises()
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(table.props('error')).toBeUndefined()
+
+    query.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.get('button[aria-label="Refresh"]').trigger('click')
+    await flushPromises()
+    expect(table.props('error')).toBeUndefined()
+    expect(showError).toHaveBeenCalledTimes(1)
+    expect(showError).toHaveBeenCalledWith('Failed to load')
+    wrapper.unmount()
+  })
+
+  it('does not let charts that could not be read pass for no usage', async () => {
+    getStats.mockRejectedValueOnce(new Error('offline'))
+    getDashboardModels.mockRejectedValueOnce(new Error('offline'))
+    getDashboardSnapshotV2.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mountUsageView()
+    await flushPromises()
+    await wrapper.get('#usage-tab-charts').trigger('click')
+    // Nothing to draw: the frame says it once, in place of the charts.
+    expect(wrapper.get('#usage-panel-charts [role="alert"]').text()).toContain('usage.chartsFailed')
+    expect(wrapper.findComponent(ChartTwins).exists()).toBe(false)
+
+    // One read fails again: the others are drawn, and a band over them says that something is missing.
+    getDashboardModels.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.get('#usage-panel-charts [role="alert"] button').trigger('click')
+    await flushPromises()
+    expect([getStats, getDashboardModels, getDashboardSnapshotV2].map((read) => read.mock.calls.length)).toEqual([2, 2, 2])
+    expect(wrapper.get('#usage-panel-charts [role="alert"]').text()).toContain('usage.chartsFailed')
+    expect(wrapper.findComponent(ChartTwins).exists()).toBe(true)
+
+    await wrapper.get('#usage-panel-charts [role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('#usage-panel-charts [role="alert"]').exists()).toBe(false)
+    // The figures were read the second time, so nobody asks for them again.
+    expect(getStats).toHaveBeenCalledTimes(2)
     wrapper.unmount()
   })
 

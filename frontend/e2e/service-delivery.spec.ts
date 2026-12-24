@@ -19,7 +19,7 @@ test('group access denial explains the screenshot failure and refresh can recove
     : { json: { data: [{ id: 'claude-sonnet-test' }] } }))
   await page.goto('/keys', { waitUntil: 'networkidle' })
   await (await keySetupAction(page, /导入.*CC/)).click()
-  await expect(page.getByTestId('ccs-error')).toContainText('当前账户没有此 Key 所属分组的使用权限')
+  await expect(page.getByTestId('ccs-error')).toContainText('当前账户没有此密钥所属分组的使用权限')
   await expect(page.getByTestId('ccs-submit')).toBeDisabled()
   await expect(page.getByTestId('ccs-import-dialog')).not.toContainText('private policy response')
   blocked = false

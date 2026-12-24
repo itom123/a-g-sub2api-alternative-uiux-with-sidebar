@@ -22,18 +22,17 @@
         <input :id="`${idBase}-port`" v-model.number="form.port" type="number" required min="1" max="65535" placeholder="8080" class="input" />
       </div>
       <div>
-        <label :for="`${idBase}-username`" class="input-label">{{ t('admin.proxies.username') }}</label>
-        <input :id="`${idBase}-username`" v-model="form.username" type="text" class="input" :placeholder="t('common.optional')" />
+        <label :for="`${idBase}-username`" class="input-label">{{ t('admin.proxies.username') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
+        <input :id="`${idBase}-username`" v-model="form.username" type="text" class="input" />
       </div>
       <div>
-        <label :for="`${idBase}-password`" class="input-label">{{ t('admin.proxies.password') }}</label>
+        <label :for="`${idBase}-password`" class="input-label">{{ t('admin.proxies.password') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
         <div class="relative">
           <input
             :id="`${idBase}-password`"
             v-model="form.password"
             :type="passwordVisible ? 'text' : 'password'"
             class="input pr-10"
-            :placeholder="t('common.optional')"
             @input="emit('passwordInput')"
           />
           <RevealButton v-model="passwordVisible" />

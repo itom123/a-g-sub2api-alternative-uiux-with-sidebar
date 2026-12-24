@@ -1,7 +1,7 @@
 <template>
   <!-- What is being allowed, in the order it is judged: the code that must match, who and where, which groups pay, what it
        means, then no or yes. The stage is the sign-in one (AuthLayout). -->
-  <AuthLayout :title="t('desktop.title')" :log="false" style="--ag-auth-span: 1200px">
+  <AuthLayout :title="t('desktop.title')" :log="false" tall>
     <div class="ag-auth-step" data-zone="connect" :aria-busy="busy">
       <div v-if="!request" class="ag-auth-body ag-auth-say"><p role="alert">{{ t('desktop.invalid') }}</p></div>
       <template v-else>
@@ -12,20 +12,29 @@
         </div>
 
         <dl class="ag-rooms consent-facts" data-stack>
-          <div><dt>{{ t('desktop.account') }}</dt><dd>{{ accountLabel || '—' }}</dd></div>
+          <div><dt>{{ t('desktop.account') }}</dt><dd><BreakingText :text="accountLabel || '—'" /></dd></div>
           <div><dt>{{ t('desktop.target') }}</dt><dd class="consent-exact"><AddressText :value="request.redirect_uri" /></dd></div>
         </dl>
 
         <p v-if="failed" role="alert" class="ag-auth-error">{{ t(failed) }}</p>
-        <p v-else-if="busy" role="status" class="ag-auth-note">{{ t('desktop.working') }}</p>
+        <!-- The groups are on their way: a pale line where the first of them will stand. -->
+        <div v-else-if="busy && !groups.length" class="ag-form ag-auth-body" role="status">
+          <div>
+            <p class="input-label">{{ t(request.wallets ? 'desktop.firstWallet' : 'desktop.group') }}</p>
+            <div class="consent-soon"><i class="ag-waiting" /></div>
+            <p class="consent-line">{{ t('desktop.working') }}</p>
+          </div>
+        </div>
         <p v-else-if="!groups.length" role="status" class="ag-auth-note">{{ t('desktop.empty') }}</p>
+        <!-- While the answer is on its way the choices stay where they are, shut. -->
         <template v-else>
-          <div class="ag-form">
-            <div class="ag-wide">
+          <p v-if="busy" role="status" class="sr-only">{{ t('desktop.working') }}</p>
+          <div class="ag-form ag-auth-body">
+            <div>
               <label class="input-label" for="desktop-group">{{ t(request.wallets ? 'desktop.firstWallet' : 'desktop.group') }}</label>
               <Select
                 id="desktop-group" v-model="selected" :options="options" :aria-label="t(request.wallets ? 'desktop.firstWallet' : 'desktop.group')"
-                aria-describedby="desktop-catalog" :error="catalog === 'empty' || catalog === 'failed'"
+                aria-describedby="desktop-catalog" :error="catalog === 'empty' || catalog === 'failed'" :disabled="busy"
               />
               <div id="desktop-catalog" role="status" aria-live="polite" class="consent-line" :data-tone="catalog === 'empty' || catalog === 'failed' ? 'warn' : undefined">
                 <template v-if="catalog === 'checking'">{{ t('desktop.checking') }}</template>
@@ -74,9 +83,11 @@
 
         <ul class="consent-terms"><li v-for="line in sentences(t(request.wallets ? 'desktop.walletTerms' : 'desktop.terms'))" :key="line">{{ line }}</li></ul>
 
-        <div class="ag-floor">
-          <button type="button" class="btn btn-secondary" :disabled="busy" @click="decide(false)">{{ t('desktop.cancel') }}</button>
-          <button type="button" class="btn btn-primary" data-testid="allow-device" :disabled="busy || !!failed || !ready || !selected || !accountId" @click="decide(true)">{{ t(request.wallets && additional.length ? 'desktop.allowWallets' : 'desktop.allow', { count: additional.length + 1 }) }}</button>
+        <div class="ag-auth-keep">
+          <div class="ag-floor" data-bleed>
+            <button type="button" class="btn btn-secondary" :disabled="busy" @click="decide(false)">{{ t('desktop.cancel') }}</button>
+            <button type="button" class="btn btn-primary" data-testid="allow-device" :disabled="busy || !!failed || !ready || !selected || !accountId" @click="decide(true)">{{ t(request.wallets && additional.length ? 'desktop.allowWallets' : 'desktop.allow', { count: additional.length + 1 }) }}</button>
+          </div>
         </div>
       </template>
     </div>
@@ -90,6 +101,7 @@ import { useRoute } from 'vue-router'
 import { desktopCallback, desktopCatalog, desktopRequest, type DesktopCatalog } from '@/api/desktop'
 import { getAvailable } from '@/api/groups'
 import { AuthLayout } from '@/components/layout'
+import BreakingText from '@/components/common/BreakingText.vue'
 import Select from '@/components/common/Select.vue'
 import TitleCard from '@/components/common/TitleCard.vue'
 import AddressText from '@/components/keys/AddressText.vue'
@@ -199,35 +211,37 @@ async function decide(allow: boolean) {
 </script>
 
 <style scoped>
-.consent-star { row-gap: 8px; padding-block: calc(var(--ag-u) * 2.5); }
-:root body .consent-star > p:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-wrap: balance; }
-:root body .consent-code:not(#ag) { font-size: var(--ag-type-display); font-weight: 700; line-height: 64px; letter-spacing: .08em; margin-inline-end: -.08em; overflow-wrap: anywhere; }
-.consent-facts { margin: 0; }
-.consent-facts > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: calc(var(--ag-u) * 6); padding: var(--ag-u); text-align: center; }
+/* 24px between the star's own line and its words. */
+.consent-star { row-gap: var(--ag-space-03); padding-block: var(--ag-space-07); }
+:root body .consent-star > p:not(#ag) { margin: 0; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-wrap: balance; }
+:root body .consent-code:not(#ag) { font-size: var(--ag-type-display); font-weight: 600; line-height: var(--ag-lead-display); letter-spacing: .08em; margin-inline-end: -.08em; overflow-wrap: anywhere; }
 /* Side by side the names stand on one line, also when the address under one of them takes two. */
-@media (min-width: 768px) { .consent-facts > div { justify-content: flex-start; padding-top: 26px; } }
-:root body .consent-facts dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.consent-facts { margin: 0; }
+.consent-facts > div { display: grid; align-content: start; justify-items: center; gap: var(--ag-space-02); padding: var(--ag-space-05); text-align: center; }
+:root body .consent-facts dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 /* A return address is judged letter by letter: no ligature joins two of its signs. */
 :root body .consent-facts dd:not(#ag) { max-width: 100%; margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); font-variant-ligatures: none; overflow-wrap: anywhere; }
-:root body .consent-facts dd.consent-exact:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 24px; }
-.consent-line { min-height: 24px; margin-top: 8px; font-size: var(--ag-type-caption); line-height: 24px; }
+:root body .consent-facts dd.consent-exact:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); }
+/* Its small letters stand on the line of the larger ones beside it. */
+@media (min-width: 768px) { :root body .consent-facts dt + dd.consent-exact:not(#ag) { margin-block: var(--ag-space-01); } }
+.consent-soon { display: grid; align-content: center; height: var(--ag-control); border: 1px solid var(--ag-wall) !important; }
+.consent-line { min-height: var(--ag-lead-caption); margin: var(--ag-gap-help) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
 :root body .consent-line[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 .consent-line[data-tone='warn']::before { content: '▲ '; }
-.consent-line > button { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.consent-line > button { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 /* What is chosen from: one room a group, its name at the left wall and how it is paid at the right. */
-:root body .consent-group:not(#ag) { grid-template-rows: none; min-width: 0; margin: 0; padding: 0; border: 0; background: var(--ag-rule); }
-.consent-choices { max-height: calc(var(--ag-band) * 6 + 5px); overflow-y: auto; }
-.consent-choices > label { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); display: flex; align-items: center; gap: 12px; min-height: var(--ag-band); padding: 4px calc(var(--ag-u) * 1.5); cursor: pointer; }
+:root body .consent-group:not(#ag) { grid-template-rows: none; min-width: 0; margin: 0; padding: 0; border: 0; background: var(--ag-wall); }
+/* A long name takes a second line; its room grows with it and the list scrolls. The list begins with a line, like every
+   section's own rooms. */
+.consent-choices { grid-auto-rows: max-content; max-height: calc(var(--ag-band) * 6 + 5px); overflow-y: auto; border-top: 1px solid var(--ag-wall) !important; }
+.consent-choices > label { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); display: flex; align-items: center; gap: var(--ag-gap-icon); min-height: var(--ag-band); padding: var(--ag-space-02) var(--ag-pad-room); cursor: pointer; }
 .consent-choices > label:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .consent-choices > label > span { min-width: 0; overflow-wrap: anywhere; }
 :root body .consent-kind:not(#ag) { flex: none; margin-inline-start: auto; font-size: var(--ag-type-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-/* The terms are a ledger of sentences, each on its own line. */
-.consent-terms { margin: 0; padding: 8px calc(var(--ag-u) * 1.5); background: var(--ag-paper); list-style: none; }
-.consent-terms > li { padding: 8px 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-wrap: pretty; }
-.consent-terms > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-@media (max-width: 767px) {
-  .consent-choices > label, .consent-terms { padding-inline: var(--ag-u); }
-}
+/* The terms: each sentence on a line of its own, 8px from the next, on the axis like the rest of the sheet. */
+.consent-terms { display: grid; gap: var(--ag-space-03); margin: 0; padding: var(--ag-pad-room); background: var(--ag-paper); list-style: none; }
+.consent-choices + .consent-terms { padding-block: var(--ag-space-05); border-top: 1px solid var(--ag-wall) !important; }
+.consent-terms > li { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; }
 /* Chinese lines break after a mark, never inside a word. */
-:root:lang(zh) body .consent-star > p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+:root:lang(zh) body .consent-star > p:not(#ag), :root:lang(zh) body .consent-line:not(#ag), :root:lang(zh) body .consent-terms > li:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
 </style>

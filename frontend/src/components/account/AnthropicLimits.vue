@@ -79,72 +79,70 @@
     </template>
   </SetSection>
 
-  <SetSection bare :title="t('admin.accounts.quotaControl.rpmLimit.label')">
+  <SetSection :title="t('admin.accounts.quotaControl.rpmLimit.label')">
     <template #right>
       <Toggle v-model="rpmLimitEnabled" compact :aria-label="t('admin.accounts.quotaControl.rpmLimit.label')" />
       <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.hint') }}</p>
     </template>
     <template v-if="rpmLimitEnabled" #default>
-      <div class="ag-sections">
-        <div class="ag-choice-grid ag-rooms" role="group" :aria-label="t('admin.accounts.quotaControl.rpmLimit.strategy')">
-          <ChoiceButton
-            :label="t('admin.accounts.quotaControl.rpmLimit.strategyTiered')"
-            :detail="t('admin.accounts.quotaControl.rpmLimit.strategyTieredHint')"
-            :selected="rpmStrategy === 'tiered'"
-            @click="rpmStrategy = 'tiered'"
-          />
-          <ChoiceButton
-            :label="t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt')"
-            :detail="t('admin.accounts.quotaControl.rpmLimit.strategyStickyExemptHint')"
-            :selected="rpmStrategy === 'sticky_exempt'"
-            @click="rpmStrategy = 'sticky_exempt'"
-          />
-        </div>
-        <div class="ag-form" data-run>
-          <div>
-            <label :for="`${fieldId}-base-rpm`" class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpm') }}</label>
-            <input
-              :id="`${fieldId}-base-rpm`"
-              v-model.number="baseRpm"
-              type="number"
-              min="1"
-              max="1000"
-              step="1"
-              class="input"
-              :placeholder="t('admin.accounts.quotaControl.rpmLimit.baseRpmPlaceholder')"
-            />
-            <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpmHint') }}</p>
-          </div>
-          <div v-if="rpmStrategy === 'tiered'">
-            <label :for="`${fieldId}-rpm-sticky-buffer`" class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBuffer') }}</label>
-            <input
-              :id="`${fieldId}-rpm-sticky-buffer`"
-              v-model.number="rpmStickyBuffer"
-              type="number"
-              min="1"
-              step="1"
-              class="input"
-              :placeholder="t('admin.accounts.quotaControl.rpmLimit.stickyBufferPlaceholder')"
-            />
-            <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBufferHint') }}</p>
-          </div>
-        </div>
+      <div class="ag-choice-grid ag-rooms ag-wide" role="group" :aria-label="t('admin.accounts.quotaControl.rpmLimit.strategy')">
+        <ChoiceButton
+          :label="t('admin.accounts.quotaControl.rpmLimit.strategyTiered')"
+          :detail="t('admin.accounts.quotaControl.rpmLimit.strategyTieredHint')"
+          :selected="rpmStrategy === 'tiered'"
+          @click="rpmStrategy = 'tiered'"
+        />
+        <ChoiceButton
+          :label="t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt')"
+          :detail="t('admin.accounts.quotaControl.rpmLimit.strategyStickyExemptHint')"
+          :selected="rpmStrategy === 'sticky_exempt'"
+          @click="rpmStrategy = 'sticky_exempt'"
+        />
+      </div>
+      <div :class="{ 'ag-wide': rpmStrategy !== 'tiered' }">
+        <label :for="`${fieldId}-base-rpm`" class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpm') }}</label>
+        <input
+          :id="`${fieldId}-base-rpm`"
+          v-model.number="baseRpm"
+          type="number"
+          min="1"
+          max="1000"
+          step="1"
+          class="input"
+          :placeholder="t('admin.accounts.quotaControl.rpmLimit.baseRpmPlaceholder')"
+        />
+        <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpmHint') }}</p>
+      </div>
+      <div v-if="rpmStrategy === 'tiered'">
+        <label :for="`${fieldId}-rpm-sticky-buffer`" class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBuffer') }}</label>
+        <input
+          :id="`${fieldId}-rpm-sticky-buffer`"
+          v-model.number="rpmStickyBuffer"
+          type="number"
+          min="1"
+          step="1"
+          class="input"
+          :placeholder="t('admin.accounts.quotaControl.rpmLimit.stickyBufferPlaceholder')"
+        />
+        <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBufferHint') }}</p>
       </div>
     </template>
   </SetSection>
 
   <!-- 用户消息限速模式（独立于 RPM 开关，始终可见） -->
-  <SetSection bare :title="t('admin.accounts.quotaControl.rpmLimit.userMsgQueue')">
-    <div class="ag-choice-grid ag-rooms" style="--ag-rooms: 3" role="group" :aria-label="t('admin.accounts.quotaControl.rpmLimit.userMsgQueue')">
-      <ChoiceButton
-        v-for="option in queueOptions"
-        :key="option.value"
-        :label="option.label"
-        :selected="userMsgQueueMode === option.value"
-        @click="userMsgQueueMode = option.value"
-      />
+  <SetSection :title="t('admin.accounts.quotaControl.rpmLimit.userMsgQueue')">
+    <div class="ag-wide">
+      <div class="ag-segmented w-full" role="group" :aria-label="t('admin.accounts.quotaControl.rpmLimit.userMsgQueue')">
+        <button
+          v-for="option in queueOptions"
+          :key="option.value"
+          type="button"
+          :aria-pressed="userMsgQueueMode === option.value"
+          @click="userMsgQueueMode = option.value"
+        >{{ option.label }}</button>
+      </div>
+      <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.userMsgQueueHint') }}</p>
     </div>
-    <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.userMsgQueueHint') }}</p>
   </SetSection>
 </template>
 

@@ -17,7 +17,7 @@
       v-bind="tab.attrs"
       @click="emit('update:modelValue', tab.value)"
     >
-      <slot name="tab" :tab="tab">{{ tab.label }}</slot><span v-if="tab.count || (tab.count === 0 && showZero)" class="ag-view-tab-count">{{ tab.count }}</span><span v-if="tab.alert" class="ag-view-tab-alert" :data-tone="tab.alert.tone">{{ tab.alert.tone === 'crit' ? '✕' : '▲' }}<span class="ag-view-tab-alert-text"> {{ tab.alert.text }}</span></span>
+      <slot name="tab" :tab="tab">{{ tab.label }}</slot><span v-if="tab.count || (tab.count === 0 && showZero)" class="ag-view-tab-count">{{ tab.count }}</span><span v-if="tab.alert" class="ag-view-tab-alert badge" :class="tab.alert.tone === 'crit' ? 'badge-danger' : 'badge-warning'" :data-tone="tab.alert.tone"><span class="ag-view-tab-alert-text">{{ tab.alert.text }}</span></span>
     </button>
   </div>
 </template>

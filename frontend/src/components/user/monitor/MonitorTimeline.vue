@@ -43,5 +43,5 @@ const said = computed(() => {
 </script>
 
 <style scoped>
-:root body .monitor-paused:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: 24px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+:root body .monitor-paused:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: 24px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
 </style>

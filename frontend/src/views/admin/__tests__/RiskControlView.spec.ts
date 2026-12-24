@@ -274,6 +274,38 @@ describe('admin RiskControlView', () => {
     wrapper.unmount()
   })
 
+  it('keeps telling what is in force while the settings hold an unsaved draft', async () => {
+    getConfig.mockResolvedValue({ ...baseConfig(), model_filter: { type: 'include', models: ['gpt-5.6-sol'] } })
+    updateConfig.mockImplementation(async (payload: UpdateContentModerationConfig) => ({ ...baseConfig(), mode: payload.mode, all_groups: payload.all_groups, model_filter: payload.model_filter } as ContentModerationConfig))
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    const overview = () => wrapper.get('[data-test="risk-overview"]').text()
+    const saved = overview()
+    expect(saved).toContain('admin.riskControl.modePreBlock')
+    expect(saved).toContain('admin.riskControl.allGroups')
+    expect(saved).toContain('admin.riskControl.modelFilterIncludeSummary')
+
+    await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
+    await findButtonByText(wrapper, 'admin.riskControl.modeOff').trigger('click')
+    await openTab(wrapper, 'scope')
+    await findButtonByText(wrapper, 'admin.riskControl.selectedGroups').trigger('click')
+    await findButtonByText(wrapper, 'admin.riskControl.modelFilterAll').trigger('click')
+    expect(overview()).toBe(saved)
+    await findButtonByText(wrapper, 'common.cancel').trigger('click')
+    expect(overview()).toBe(saved)
+    expect(updateConfig).not.toHaveBeenCalled()
+
+    // The draft is still there, as it always was, and becomes the truth when it is saved.
+    await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
+    await findButtonByText(wrapper, 'common.save').trigger('click')
+    await flushPromises()
+    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({ mode: 'off', all_groups: false }))
+    expect(overview()).toContain('admin.riskControl.modeOff')
+    expect(overview()).toContain('admin.riskControl.groupCount')
+    expect(overview()).toContain('admin.riskControl.modelFilterAllSummary')
+    wrapper.unmount()
+  })
+
   it('renders image safety rejections as log-only hits, not audit errors', async () => {
     const row: ContentModerationLog = {
       engine_meta: null, id: 1, request_id: 'req-1', user_id: 100, user_email: 'u@example.com',
@@ -376,7 +408,9 @@ describe('admin RiskControlView', () => {
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
     await flushPromises()
     const failed = wrapper.get('[data-test="risk-load-failed"]')
-    expect(failed.get('[role="alert"]').text()).toBe('admin.riskControl.loadFailed')
+    // The alert says what failed and holds the way to read it again.
+    expect(failed.get('[role="alert"] .ag-nodata-title').text()).toBe('admin.riskControl.loadFailed')
+    expect(failed.findAll('button')).toHaveLength(1)
     expect(wrapper.text()).not.toContain('admin.riskControl.overview.disabled')
     expect(wrapper.text()).not.toContain('admin.riskControl.openSettings')
 

@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <TablePageLayout ref="listPage" class="ag-users" :cards="compactCards">
+    <TablePageLayout ref="listPage" class="ag-users" :data-wide="wideList || undefined" :cards="compactCards">
       <template #filters>
         <RecordToolbar>
           <template #search>
@@ -206,16 +206,18 @@
           :columns="columns"
           :data="users"
           :loading="loading"
+          :error="loadFailed && !users.length ? t('admin.users.failedToLoad') : undefined"
+          @retry="loadUsers"
           row-key="id"
           selectable
-          :selected-keys="selectedIds"
+          :selected-keys="bulk.ids"
           :selection-label="getUserSelectionLabel"
           :server-side-sort="true"
           default-sort-key="created_at"
           default-sort-order="desc"
           :sort-storage-key="USER_SORT_STORAGE_KEY"
           @sort="handleSort"
-          @update:selected-keys="handleSelectedKeysUpdate"
+          @update:selected-keys="bulk.setIds"
         >
           <!-- The name stands under the address until it has a column of its own. `live` is the green mark of whoever uses AG_> now
                (owner, 6 December: "a green icon if they are using AG_>"). -->
@@ -373,28 +375,11 @@
           </template>
 
           <template #empty>
-            <!-- Failed, nothing matches, nothing yet: three different facts. Refresh and create stand in the toolbar already. -->
-            <EmptyState :title="t(loadFailed ? 'admin.users.failedToLoad' : searchQuery.trim() || activeFilterCount ? 'admin.users.noMatches' : 'admin.users.noUsersYet')" />
+            <!-- Nothing matches, or nothing yet (a list that could not be read is the table's own state). Refresh and create stand in the toolbar already. -->
+            <EmptyState :title="t(searchQuery.trim() || activeFilterCount ? 'admin.users.noMatches' : 'admin.users.noUsersYet')" />
           </template>
         </DataTable>
-        <SelectionBand
-          v-if="selectedCount > 0"
-          :label="t('admin.users.bulkLimits.selectedCount', { count: selectedCount })"
-          @clear="clearSelection"
-        >
-          <button type="button" class="btn btn-secondary" data-test="bulk-edit-limits" @click="showBulkEditModal = true">
-            {{ t('admin.users.bulkLimits.act') }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-danger"
-            data-test="bulk-delete-users"
-            :disabled="bulkDeleting"
-            @click="bulkDeleteIds = [...selectedIds]"
-          >
-            {{ t('common.delete') }}
-          </button>
-        </SelectionBand>
+        <UserBulk :list="bulk" />
       </template>
 
       <!-- Pagination -->
@@ -411,24 +396,8 @@
     </TablePageLayout>
 
     <ConfirmDialog :show="showDeleteDialog" :title="t('admin.users.deleteUser')" :subject="deletingUser?.email" :message="t('admin.users.deleteEffect')" :confirm-text="t('common.delete')" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
-    <ConfirmDialog
-      :show="bulkDeleteIds.length > 0"
-      :title="t('admin.users.bulkDelete.title')"
-      :subject="t('admin.users.bulkLimits.selectedCount', { count: bulkDeleteIds.length })"
-      :message="t('admin.users.bulkDelete.confirm', { count: bulkDeleteIds.length })"
-      :confirm-text="t('common.delete')"
-      danger
-      @confirm="confirmBulkDelete"
-      @cancel="bulkDeleteIds = []"
-    />
     <UserCreateModal :show="showCreateModal" @close="showCreateModal = false" @success="loadUsers" />
     <UserEditModal :show="showEditModal" :user="editingUser" @close="closeEditModal" @success="loadUsers" />
-    <BulkEditUserModal
-      :show="showBulkEditModal"
-      :selected-ids="selectedIds"
-      @close="showBulkEditModal = false"
-      @success="handleBulkLimitsSuccess"
-    />
     <UserPlatformQuotaModal
       :show="showPlatformQuotaModal"
       :user="platformQuotaUser"
@@ -456,7 +425,7 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useActiveUsers } from '@/composables/useActiveUsers'
-import { useTableSelection } from '@/composables/useTableSelection'
+import { useBulkList } from '@/composables/useBulkList'
 import Icon from '@/components/icons/Icon.vue'
 
 const { t } = useI18n()
@@ -484,14 +453,13 @@ import UserConcurrencyCell from '@/components/user/UserConcurrencyCell.vue'
 import PlatformCostCell from '@/components/user/PlatformCostCell.vue'
 import UserPlatformQuotaCell from '@/components/user/UserPlatformQuotaCell.vue'
 import RecordTime from '@/components/admin/RecordTime.vue'
-import SelectionBand from '@/components/admin/SelectionBand.vue'
+import UserBulk from '@/components/bulk/UserBulk.vue'
 import UserFilterChooser from '@/components/admin/user/UserFilterChooser.vue'
 import UserGroupCell from '@/components/admin/user/UserGroupCell.vue'
 import UserIdentityCell from '@/components/admin/user/UserIdentityCell.vue'
 import UserSubscriptionsCell from '@/components/admin/user/UserSubscriptionsCell.vue'
 import UserCreateModal from '@/components/admin/user/UserCreateModal.vue'
 import UserEditModal from '@/components/admin/user/UserEditModal.vue'
-import BulkEditUserModal from '@/components/admin/user/BulkEditUserModal.vue'
 import UserPlatformQuotaModal from '@/components/admin/user/UserPlatformQuotaModal.vue'
 import UserApiKeysModal from '@/components/admin/user/UserApiKeysModal.vue'
 import UserDesktopDevicesModal from '@/components/admin/user/UserDesktopDevicesModal.vue'
@@ -562,14 +530,14 @@ const allColumns = computed<Column[]>(() => [
   { key: 'role', label: t('admin.users.columns.role'), sortable: true, mobileRole: 'lead' },
   { key: 'groups', label: t('admin.users.columns.groups'), sortable: false, mobileRole: 'block' },
   { key: 'subscriptions', label: t('admin.users.columns.subscriptions'), sortable: false, mobileRole: 'block' },
-  { key: 'balance', label: t('admin.users.columns.balance'), sortable: true, mobileRole: 'pair' },
+  { key: 'balance', label: t('admin.users.columns.balance'), sortable: true, numeric: true, mobileRole: 'pair' },
   { key: 'balance_platform_quota', label: t('admin.users.columns.balancePlatformQuota'), sortable: false, mobileRole: 'block' },
-  { key: 'usage', label: t('admin.users.columns.usage'), sortable: false, mobileRole: 'block' },
-  { key: 'usage_anthropic', label: t('admin.users.columns.usageAnthropic'), sortable: false, mobileRole: 'block' },
-  { key: 'usage_openai', label: t('admin.users.columns.usageOpenAI'), sortable: false, mobileRole: 'block' },
-  { key: 'usage_gemini', label: t('admin.users.columns.usageGemini'), sortable: false, mobileRole: 'block' },
-  { key: 'usage_antigravity', label: t('admin.users.columns.usageAntigravity'), sortable: false, mobileRole: 'block' },
-  { key: 'concurrency', label: t('admin.users.columns.concurrency'), sortable: true, mobileRole: 'pair' },
+  { key: 'usage', label: t('admin.users.columns.usage'), sortable: false, numeric: true, mobileRole: 'block' },
+  { key: 'usage_anthropic', label: t('admin.users.columns.usageAnthropic'), sortable: false, numeric: true, mobileRole: 'block' },
+  { key: 'usage_openai', label: t('admin.users.columns.usageOpenAI'), sortable: false, numeric: true, mobileRole: 'block' },
+  { key: 'usage_gemini', label: t('admin.users.columns.usageGemini'), sortable: false, numeric: true, mobileRole: 'block' },
+  { key: 'usage_antigravity', label: t('admin.users.columns.usageAntigravity'), sortable: false, numeric: true, mobileRole: 'block' },
+  { key: 'concurrency', label: t('admin.users.columns.concurrency'), sortable: true, numeric: true, mobileRole: 'pair' },
   { key: 'last_active_at', label: t('admin.users.columns.lastActive'), sortable: true, mobileRole: 'pair' },
   { key: 'last_used_at', label: t('admin.users.columns.lastUsed'), sortable: true, mobileRole: 'pair' },
   { key: 'created_at', label: t('admin.users.columns.created'), sortable: true, mobileRole: 'pair' },
@@ -705,6 +673,9 @@ const columns = computed<Column[]>(() =>
     col.key === 'email' || col.key === 'actions' || !hiddenColumns.has(col.key)
   )
 )
+
+// A column beyond the composed seven is on.
+const wideList = computed(() => columns.value.some(col => col.key.startsWith('attr_') || DEFAULT_HIDDEN_COLUMNS.includes(col.key)))
 
 // Too narrow for the seven columns of the composed table: the rows become cards. A reader who asked for more columns than
 // the frame holds keeps the table and scrolls it.
@@ -970,21 +941,6 @@ const toggleUsageSortMenu = (key: string) => {
   openUsageSortMenu.value = openUsageSortMenu.value === key ? null : key
 }
 
-const {
-  selectedIds,
-  selectedCount,
-  setSelectedIds,
-  clear: clearSelection,
-  removeMany: removeSelectedIds
-} = useTableSelection<AdminUser>({
-  rows: users,
-  getId: (user) => user.id
-})
-
-const handleSelectedKeysUpdate = (keys: Array<string | number>) => {
-  setSelectedIds(keys.filter((key): key is number => typeof key === 'number'))
-}
-
 const getUserSelectionLabel = (user: AdminUser) =>
   t('admin.users.bulkLimits.selectUser', { email: user.email })
 
@@ -1000,10 +956,7 @@ const pagination = reactive({
 
 const showCreateModal = ref(false)
 const showEditModal = ref(false)
-const showBulkEditModal = ref(false)
 const showDeleteDialog = ref(false)
-const bulkDeleteIds = ref<number[]>([])
-const bulkDeleting = ref(false)
 const showApiKeysModal = ref(false)
 const showAttributesModal = ref(false)
 const showPlatformQuotaModal = ref(false)
@@ -1182,6 +1135,32 @@ const handleAttributesModalClose = async () => {
   loadUsers()
 }
 
+const listFilters = () => {
+  const attributes: Record<number, string> = {}
+  for (const [attrId, value] of Object.entries(activeAttributeFilters)) {
+    if (value) attributes[Number(attrId)] = value
+  }
+  return {
+    role: filters.role as any,
+    status: filters.status as any,
+    search: searchQuery.value || undefined,
+    group_name: filters.group || undefined,
+    api_key_group_id: filters.apiKeyGroup ?? undefined,
+    attributes: Object.keys(attributes).length > 0 ? attributes : undefined
+  }
+}
+
+const bulk = useBulkList<AdminUser>({
+  rows: users,
+  getId: (user) => user.id,
+  getName: (user) => user.email,
+  reload: () => loadUsers(),
+  scope: listFilters,
+  fetchPage: (page, size) => adminAPI.users.list(page, size, { ...listFilters(), include_subscriptions: true, sort_by: 'id', sort_order: 'asc' }),
+  total: () => pagination.total,
+  pagination
+})
+
 const loadUsers = async () => {
   abortController?.abort()
   const currentAbortController = new AbortController()
@@ -1189,24 +1168,11 @@ const loadUsers = async () => {
   const { signal } = currentAbortController
   loading.value = true
   try {
-    // Build attribute filters from active filters
-    const attrFilters: Record<number, string> = {}
-    for (const [attrId, value] of Object.entries(activeAttributeFilters)) {
-      if (value) {
-        attrFilters[Number(attrId)] = value
-      }
-    }
-
     const response = await adminAPI.users.list(
       pagination.page,
       pagination.page_size,
       {
-        role: filters.role as any,
-        status: filters.status as any,
-        search: searchQuery.value || undefined,
-        group_name: filters.group || undefined,
-        api_key_group_id: filters.apiKeyGroup ?? undefined,
-        attributes: Object.keys(attrFilters).length > 0 ? attrFilters : undefined,
+        ...listFilters(),
         // 始终请求 subscriptions：列隐藏时仍需用于 UserPlatformQuotaModal 的 active-subscription 警示 banner
         include_subscriptions: true,
         sort_by: usageSort.value ? `${usageSort.value.key}_${usageSort.value.metric}` : sortState.sort_by,
@@ -1248,11 +1214,6 @@ const loadUsers = async () => {
       loading.value = false
     }
   }
-}
-
-const handleBulkLimitsSuccess = async () => {
-  clearSelection()
-  await loadUsers()
 }
 
 let searchTimeout: ReturnType<typeof setTimeout>
@@ -1415,7 +1376,8 @@ const confirmDelete = async () => {
   if (!deletingUser.value) return
   try {
     await adminAPI.users.delete(deletingUser.value.id)
-    appStore.showSuccess(t('common.success'))
+    bulk.remove([deletingUser.value.id])
+    appStore.showSuccess(t('admin.users.userDeleted'))
     showDeleteDialog.value = false
     deletingUser.value = null
     loadUsers()
@@ -1423,30 +1385,6 @@ const confirmDelete = async () => {
     appStore.showError(error.response?.data?.detail || t('admin.users.failedToDelete'))
     console.error('Error deleting user:', error)
   }
-}
-
-const confirmBulkDelete = async () => {
-  const ids = bulkDeleteIds.value
-  bulkDeleteIds.value = []
-  bulkDeleting.value = true
-  const deletedIds: number[] = []
-  for (const id of ids) {
-    try {
-      await adminAPI.users.delete(id)
-      deletedIds.push(id)
-    } catch (error) {
-      console.error('Error deleting user:', error)
-    }
-  }
-  removeSelectedIds(deletedIds)
-  if (deletedIds.length > 0) {
-    appStore.showSuccess(t('admin.users.bulkDelete.success', { count: deletedIds.length }))
-    pagination.page = 1
-  }
-  const failed = ids.length - deletedIds.length
-  if (failed > 0) appStore.showError(t('admin.users.bulkDelete.failed', { count: failed }))
-  await loadUsers()
-  bulkDeleting.value = false
 }
 
 const handleDeposit = (user: AdminUser) => {
@@ -1512,17 +1450,41 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* An e-mail is long and every other reading here is short: the first column takes three shares, the rest share evenly.
-   With more columns than the frame holds the table scrolls, and the address keeps one width there. */
-:root body .ag-users :deep(.table-wrapper tr > [data-column='email']):not(#ag):not(#ag) { width: 30%; }
-@media (max-width: 1360px) { :root body .ag-users :deep(.table-wrapper tr > [data-column='email']):not(#ag):not(#ag) { width: 27%; } }
-:root body .ag-users :deep(.table-wrapper table:has(th:nth-child(10)) tr > [data-column='email']):not(#ag):not(#ag) { width: 344px; }
-:root body .ag-users :deep(.table-wrapper tr > [data-column^='usage_']):not(#ag) { width: 12%; }
+/* Every short fact takes the width of its words and stays on one line, so that no day, sum or state is cut or runs into its
+   neighbour (2026/12/24 is 84px, "Disabled" with its mark 83); a longer sum widens its column (--ag-figure-n: the longest value
+   DataTable has measured); the address takes the rest. */
+:root body .ag-users:not([data-wide]) :deep(.table-wrapper :is(.ag-figure, .ag-figure-content)):not(#ag):not(#ag) { max-width: none; }
+:root body .ag-users :deep(.table-wrapper tr > [data-column='email']):not(#ag):not(#ag) { width: auto; }
+:root body .ag-users:not(#ag) :deep(.table-wrapper tr > [data-column='role']) { width: 72px; }
+:root body .ag-users:not(#ag) :deep(.table-wrapper tr > [data-column='balance']) { width: max(120px, calc(var(--ag-figure-1, 0px) + var(--ag-space-05)), calc(var(--ag-figure-2, 0px) + var(--ag-space-05))); }
+:root body .ag-users:not(#ag) :deep(.table-wrapper tr > :is([data-column='last_active_at'], [data-column='last_used_at'], [data-column='created_at'], [data-column='status'])) { width: 104px; }
+:root body .ag-users:not(#ag) :deep(.table-wrapper.table-wrapper tr > :is([data-column='role'], [data-column='balance'], [data-column='last_active_at'], [data-column='last_used_at'], [data-column='created_at'], [data-column='status'])) { white-space: nowrap; }
+@media (max-width: 1439px) {
+  :root body .ag-users:not(#ag) :deep(.table-wrapper tr > [data-column='role']) { width: 50px; }
+  :root body .ag-users:not(#ag) :deep(.table-wrapper tr > [data-column='balance']) { width: max(108px, calc(var(--ag-figure-1, 0px) + var(--ag-space-03)), calc(var(--ag-figure-2, 0px) + var(--ag-space-03))); }
+  :root body .ag-users:not(#ag) :deep(.table-wrapper tr > :is([data-column='last_active_at'], [data-column='last_used_at'], [data-column='created_at'], [data-column='status'])) { width: 92px; }
+  :root body .ag-users:not(#ag):not(#ag) :deep(.table-wrapper tr > [data-column='actions']) { width: 128px; }
+  :root body .ag-users:not(#ag) :deep(.table-wrapper.table-wrapper tr > :is([data-column='role'], [data-column='balance'], [data-column='last_active_at'], [data-column='last_used_at'], [data-column='created_at'], [data-column='status'])) { padding-inline: var(--ag-space-02) !important; }
+}
+/* A column that is switched on brings the width of its words: the list then scrolls under its first and last columns, it does
+   not squeeze the others. The address keeps one width there, a note two lines of 240px. */
+:root body .ag-users[data-wide] :deep(.table-wrapper table):not(#ag):not(#ag) { min-width: max-content; table-layout: auto; }
+:root body .ag-users[data-wide]:not(#ag) :deep(.table-wrapper tr > [data-column^='usage']) { width: auto; }
+:root body .ag-users[data-wide] :deep(.table-wrapper tr > [data-column='email']):not(#ag):not(#ag):not(#ag) { width: 300px; }
+.ag-users :deep(.table-wrapper td[data-column='notes'] > span) { width: 240px; margin-inline: auto; }
 
 /* On a card the check mark and the state stand level with the square of the initial; from a tablet up the four figures share
    one row. */
 .ag-users :deep(.data-card-roles > :is([data-mobile-role='select'], [data-mobile-role='corner'])) { min-height: 32px !important; }
-@media (min-width: 768px) { :root body .ag-users :deep(.data-card-roles > [data-mobile-role='pair']):not(#ag):not(#ag):not(#ag) { flex-basis: calc((100% - 3 * var(--ag-u)) / 4); } }
+@media (min-width: 768px) { :root body .ag-users :deep(.data-card-roles > [data-mobile-role='pair']):not(#ag):not(#ag):not(#ag) { flex-basis: calc((100% - 3 * var(--ag-space-05)) / 4); } }
+
+/* More than five filters stand in full rows of four, the last row sharing its width: never one long row of narrow boxes
+   that cuts their words. */
+:root body .ag-users:not(#ag) :deep(.ag-record-filters:has(> :nth-child(6))) { grid-auto-flow: row; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+:root body .ag-users :deep(.ag-record-filters:has(> :nth-child(6)) > *) { grid-column: span 3 !important; }
+:root body .ag-users :deep(.ag-record-filters:has(> :nth-child(6)) > :nth-child(4n + 1):last-child) { grid-column: span 12 !important; }
+:root body .ag-users :deep(.ag-record-filters:has(> :nth-child(6)) > :is(:nth-child(4n + 1):nth-last-child(2), :nth-child(4n + 2):last-child)) { grid-column: span 6 !important; }
+:root body .ag-users :deep(.ag-record-filters:has(> :nth-child(6)) > :is(:nth-child(4n + 1):nth-last-child(3), :nth-child(4n + 2):nth-last-child(2), :nth-child(4n + 3):last-child)) { grid-column: span 4 !important; }
 
 /* The name of a usage column stands on the column's centre like every other; its mark hangs beside it. */
 .usage-sort-trigger { position: relative; }

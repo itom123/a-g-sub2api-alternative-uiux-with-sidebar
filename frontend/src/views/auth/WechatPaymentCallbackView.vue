@@ -5,7 +5,7 @@
         <p v-if="errorMessage" role="alert"><Sentences :text="errorMessage" /></p>
         <LoadingSpinner v-else />
       </div>
-      <div class="ag-floor">
+      <div class="ag-floor" data-bleed>
         <button class="btn" :class="errorMessage ? 'btn-primary' : 'btn-secondary'" type="button" @click="goBackToPayment">
           {{ t('auth.wechatPayment.backToPayment') }}
         </button>

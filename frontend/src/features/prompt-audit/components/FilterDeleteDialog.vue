@@ -4,10 +4,10 @@
     <div class="ag-sections">
       <SetSection bare :level="4" :title="t('admin.promptAudit.events.filterTimeRange')">
         <div class="ag-sections">
-          <div class="ag-rooms delete-ranges" data-pair style="--ag-rooms: 3" role="radiogroup" :aria-label="t('admin.promptAudit.events.filterTimeRange')">
-            <label v-for="option in DELETE_RANGE_PRESETS" :key="option.id" :data-checked="preset === option.id || undefined">
-              <input v-model="preset" type="radio" name="prompt-delete-range" :value="option.id" class="sr-only" :data-test="`range-preset-${option.id}`" @change="criteriaChanged" />
-              {{ t(`admin.promptAudit.events.timePresets.${option.id}`) }}
+          <div class="ag-rooms ag-radio-options" data-pair style="--ag-rooms: 3" role="radiogroup" :aria-label="t('admin.promptAudit.events.filterTimeRange')">
+            <label v-for="option in DELETE_RANGE_PRESETS" :key="option.id">
+              <input v-model="preset" type="radio" name="prompt-delete-range" :value="option.id" :data-test="`range-preset-${option.id}`" @change="criteriaChanged" />
+              <span>{{ t(`admin.promptAudit.events.timePresets.${option.id}`) }}</span>
             </label>
           </div>
           <div v-if="preset === 'custom'" class="ag-form" data-test="custom-range">
@@ -61,7 +61,7 @@
         <p class="delete-line">{{ t('admin.promptAudit.events.filterDeleteWarning') }}</p>
         <FactList :facts="[
           { label: t('admin.promptAudit.events.snapshotMax'), value: preview.snapshot_max_id },
-          { label: t('admin.promptAudit.events.expiresAt'), value: formatDate(preview.expires_at) },
+          { label: t('admin.promptAudit.events.expiresAt'), value: formatDateTime(preview.expires_at) },
           { label: t('admin.promptAudit.events.filterHash'), value: preview.filter_hash, wide: true },
         ]" />
       </div>
@@ -95,6 +95,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import Icon from '@/components/icons/Icon.vue'
 import FactList from '@/components/common/FactList.vue'
+import { formatDateTime } from '@/utils/format'
 import type { PromptDeletePreview, PromptEventFilters } from '../types'
 import {
   DELETE_RANGE_PRESETS,
@@ -118,7 +119,7 @@ const emit = defineEmits<{
   (event: 'confirm', value: PromptEventFilters): void
   (event: 'criteria-change'): void
 }>()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const fieldId = useId()
 const moreFields = [
@@ -172,20 +173,17 @@ function requestConfirm() {
   if (confirmDisabled.value) return
   emit('confirm', resolveDeleteRangeFilters(local, preset.value))
 }
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value))
-}
 </script>
 
 <style scoped>
-.delete-ranges > label { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); padding: 4px 8px; text-align: center; cursor: pointer; }
-:root body .delete-ranges > label[data-checked]:not(#ag) { background: var(--ag-ink); color: var(--ag-paper) !important; font-weight: 700; }
-.delete-ranges > label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -5px; }
-:root body .delete-more > summary:not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); padding: 0 var(--ag-u); font-size: var(--ag-type-body); font-weight: 500; list-style: none; cursor: pointer; }
+:root body .delete-more > summary:not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); min-height: var(--ag-band); padding: 0 var(--ag-space-05); font-size: var(--ag-type-body); font-weight: 400; list-style: none; cursor: pointer; }
 :root body .delete-more > summary:not(#ag):not(#ag)::before { content: none; }
-.delete-more[open] > summary { border-bottom: 1px solid var(--ag-rule); }
+.delete-more[open] > summary { border-bottom: 1px solid var(--ag-wall) !important; }
 .delete-more[open] > summary > svg { transform: rotate(180deg); }
-:root body .delete-line:not(#ag), :root body .delete-count:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
-:root body .delete-line:not(#ag) { font-size: var(--ag-type-caption); line-height: 20px; }
-:root body .delete-count:not(#ag), :root body .delete-reason:not(#ag) { font-weight: 700; color: var(--ag-crit-ink) !important; }
+:root body .delete-more > summary:hover:not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body .delete-more > summary:focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -2); }
+/* How many and what follows: said at the size of what is read. */
+:root body .delete-line:not(#ag), :root body .delete-count:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; }
+@media (min-width: 768px) { :root:lang(zh) body .delete-line:not(#ag), :root:lang(zh) body .delete-count:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
+:root body .delete-count:not(#ag), :root body .delete-reason:not(#ag) { font-weight: 600; color: var(--ag-crit-ink) !important; }
 </style>

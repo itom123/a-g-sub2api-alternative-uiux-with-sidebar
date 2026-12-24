@@ -9,17 +9,11 @@
       <div class="ag-sections">
         <div class="ag-form">
           <div>
-            <label :for="`${fieldId}-name`" class="input-label">
-              {{ t('admin.settings.payment.providerName') }}
-              <span class="text-red-500">*</span>
-            </label>
+            <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.settings.payment.providerName') }}</label>
             <input :id="`${fieldId}-name`" v-model="form.name" type="text" class="input" required />
           </div>
           <div>
-            <label :for="`${fieldId}-provider-key`" class="input-label">
-              {{ t('admin.settings.payment.providerKey') }}
-              <span class="text-red-500">*</span>
-            </label>
+            <label :for="`${fieldId}-provider-key`" class="input-label">{{ t('admin.settings.payment.providerKey') }}</label>
             <Select :id="`${fieldId}-provider-key`"
               v-model="form.provider_key"
               :options="(!!editing ? allKeyOptions : enabledKeyOptions) as SelectOption[]"
@@ -125,9 +119,10 @@
             <div class="ag-form">
               <!-- One-line fields first, then the pasted keys; the odd one of either kind takes both columns. -->
               <div v-for="field in configFields" :key="field.key" :class="{ 'ag-wide': field.wide }">
+                <!-- Most fields are required, so the few that are not say so -->
                 <label :for="`${fieldId}-config-${field.key}`" class="input-label">
                   {{ field.label }}
-                  <span v-if="!field.optional" class="text-red-500">*</span>
+                  <span v-if="field.optional" class="ag-label-mark">{{ t('common.optional') }}</span>
                 </label>
                 <textarea
                   v-if="field.long"
@@ -170,7 +165,7 @@
                   v-model="config[field.key]"
                   type="text"
                   class="input"
-                  :placeholder="field.defaultValue || (field.optional ? t('common.optional') : '')"
+                  :placeholder="field.defaultValue || ''"
                 />
                 <p v-if="field.hintKey" class="input-hint">{{ t(field.hintKey) }}</p>
               </div>
@@ -178,7 +173,7 @@
               <!-- Callback addresses: an editable base and a fixed path; the whole address hangs below while it is edited. -->
               <template v-if="callbackPaths">
                 <div v-if="callbackPaths.notifyUrl" :class="{ 'ag-wide': !callbackPaths.returnUrl }">
-                  <label :for="`${fieldId}-notify-base-url`" class="input-label">{{ t('admin.settings.payment.field_notifyUrl') }} <span class="text-red-500">*</span></label>
+                  <label :for="`${fieldId}-notify-base-url`" class="input-label">{{ t('admin.settings.payment.field_notifyUrl') }}</label>
                   <input
                     :id="`${fieldId}-notify-base-url`"
                     v-model="notifyBaseUrl"
@@ -191,7 +186,7 @@
                   <p :id="`${fieldId}-notify-preview`" class="input-hint provider-url">{{ callbackBase(notifyBaseUrl) + callbackPaths.notifyUrl }}</p>
                 </div>
                 <div v-if="callbackPaths.returnUrl">
-                  <label :for="`${fieldId}-return-base-url`" class="input-label">{{ t('admin.settings.payment.field_returnUrl') }} <span class="text-red-500">*</span></label>
+                  <label :for="`${fieldId}-return-base-url`" class="input-label">{{ t('admin.settings.payment.field_returnUrl') }}</label>
                   <input
                     :id="`${fieldId}-return-base-url`"
                     v-model="returnBaseUrl"
@@ -890,10 +885,10 @@ defineExpose({ reset, loadProvider })
 
 <style scoped>
 :root body .provider-choice:not(#ag) { display: grid; width: 100%; }
-:root body .provider-line:not(#ag) { margin: 0; padding: 12px 24px; line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+:root body .provider-line:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
 .provider-url { overflow-wrap: anywhere; }
-.provider-guide { padding: 16px 24px 24px; background: var(--ag-paper); }
-:root body .provider-guide > h4:not(#ag) { margin: 0 0 8px; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); text-align: center; }
-:root body .provider-guide > p:not(#ag) { margin: 8px 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
-@media (max-width: 767px) { :root body .provider-line:not(#ag), :root body .provider-guide:not(#ag) { padding-inline: 16px; } }
+.provider-guide { padding: var(--ag-space-05) var(--ag-pad-room) var(--ag-pad-room); background: var(--ag-paper); }
+:root body .provider-guide > h4:not(#ag) { margin: 0 0 var(--ag-space-03); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-align: center; }
+:root body .provider-guide > p:not(#ag) { margin: var(--ag-space-03) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
+@media (max-width: 767px) { :root body .provider-guide > p:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
 </style>

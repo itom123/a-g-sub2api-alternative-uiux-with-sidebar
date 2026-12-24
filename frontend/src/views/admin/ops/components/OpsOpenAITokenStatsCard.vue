@@ -2,10 +2,13 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Select from '@/components/common/Select.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import Icon from '@/components/icons/Icon.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import TitleCard from '@/components/common/TitleCard.vue'
-import { opsAPI, type OpsOpenAITokenStatsItem, type OpsOpenAITokenStatsResponse, type OpsOpenAITokenStatsTimeRange } from '@/api/admin/ops'
+import type { Column } from '@/components/common/types'
+import { useCompactCards } from '@/composables/useCompactCards'
+import { opsAPI, type OpsOpenAITokenStatsResponse, type OpsOpenAITokenStatsTimeRange } from '@/api/admin/ops'
 import { formatNumber } from '@/utils/format'
 
 interface Props {
@@ -23,6 +26,8 @@ const props = withDefaults(defineProps<Props>(), {
 
 const { t } = useI18n()
 
+const room = ref<HTMLElement | null>(null)
+const compactCards = useCompactCards(room)
 const loading = ref(false)
 const errorMessage = ref('')
 const response = ref<OpsOpenAITokenStatsResponse | null>(null)
@@ -78,15 +83,18 @@ function formatInt(v?: number | null): string {
   return formatNumber(Math.round(v))
 }
 
-const columns = computed<Array<{ key: string; label: string; text: (row: OpsOpenAITokenStatsItem) => string }>>(() => [
-  { key: 'model', label: t('admin.ops.openaiTokenStats.table.model'), text: (row) => row.model },
-  { key: 'requests', label: t('admin.ops.openaiTokenStats.table.requestCount'), text: (row) => formatInt(row.request_count) },
-  { key: 'speed', label: t('admin.ops.openaiTokenStats.table.avgTokensPerSec'), text: (row) => formatRate(row.avg_tokens_per_sec) },
-  { key: 'ttft', label: t('admin.ops.openaiTokenStats.table.avgFirstTokenMs'), text: (row) => formatRate(row.avg_first_token_ms) },
-  { key: 'output', label: t('admin.ops.openaiTokenStats.table.totalOutputTokens'), text: (row) => formatInt(row.total_output_tokens) },
-  { key: 'duration', label: t('admin.ops.openaiTokenStats.table.avgDurationMs'), text: (row) => formatInt(row.avg_duration_ms) },
-  { key: 'samples', label: t('admin.ops.openaiTokenStats.table.requestsWithFirstToken'), text: (row) => formatInt(row.requests_with_first_token) }
-])
+const columns = computed<Column[]>(() => {
+  const figure = (key: string, label: string, formatter: (value?: number | null) => string): Column => ({ key, label: t(`admin.ops.openaiTokenStats.table.${label}`), numeric: true, mobileRole: 'pair', formatter })
+  return [
+    { key: 'model', label: t('admin.ops.openaiTokenStats.table.model'), width: 280, mobileRole: 'title' },
+    figure('request_count', 'requestCount', formatInt),
+    figure('avg_tokens_per_sec', 'avgTokensPerSec', formatRate),
+    figure('avg_first_token_ms', 'avgFirstTokenMs', formatRate),
+    figure('total_output_tokens', 'totalOutputTokens', formatInt),
+    figure('avg_duration_ms', 'avgDurationMs', formatInt),
+    figure('requests_with_first_token', 'requestsWithFirstToken', formatInt)
+  ]
+})
 
 function buildParams() {
   const params: Record<string, any> = {
@@ -166,7 +174,7 @@ function onNextPage() {
 </script>
 
 <template>
-  <section class="ag-section" data-testid="ops-token-stats">
+  <section ref="room" class="ag-section" data-testid="ops-token-stats">
     <TitleCard :title="t('admin.ops.openaiTokenStats.title')">
       <template #left><Select class="ag-fill" :aria-label="t('admin.ops.systemLogs.timeRange')" v-model="timeRange" :options="timeRangeOptions" :searchable="false" /></template>
       <template #right>
@@ -174,41 +182,31 @@ function onNextPage() {
       </template>
     </TitleCard>
     <div class="ag-band">
-      <p v-if="errorMessage" class="ops-error" role="alert">{{ errorMessage }}</p>
-      <div v-if="loading" class="ag-room-state"><LoadingSpinner size="md" /></div>
-      <EmptyState v-else-if="items.length === 0" :title="errorMessage ? '—' : t('admin.ops.openaiTokenStats.empty')" />
-      <div v-else class="max-h-[420px] overflow-auto">
-        <table class="ag-ranks" style="--ag-ranks: 3">
-          <thead>
-            <tr>
-              <th v-for="column in columns" :key="column.key" scope="col">{{ column.label }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in items" :key="row.model">
-              <td v-for="(column, index) in columns" :key="column.key" :class="{ 'ag-ranks-name': index === 0 }" :data-label="column.label" :title="index === 0 ? row.model : column.label">{{ column.text(row) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <footer v-if="!loading && !errorMessage && total > 0" class="ops-pages">
-        <Select v-if="viewMode === 'topn'" class="ag-fill" :aria-label="t('admin.ops.openaiTokenStats.viewModeTopN')" v-model="topN" :options="topNOptions" :searchable="false" />
-        <Select v-else class="ag-fill" :aria-label="t('pagination.perPage')" v-model="pageSize" :options="pageSizeOptions" :searchable="false" />
-        <button v-if="viewMode === 'pagination'" type="button" class="btn btn-secondary" :disabled="loading || page <= 1" @click="onPrevPage">{{ t('admin.ops.openaiTokenStats.prevPage') }}</button>
-        <button v-if="viewMode === 'pagination'" type="button" class="btn btn-secondary" :disabled="loading || page >= totalPages" @click="onNextPage">{{ t('admin.ops.openaiTokenStats.nextPage') }}</button>
-        <p>{{ viewMode === 'pagination' ? t('admin.ops.openaiTokenStats.pageInfo', { page, total: totalPages }) : t('admin.ops.openaiTokenStats.totalModels', { total }) }}</p>
+      <!-- A new range keeps the old rows until the new ones are here: the page does not jump. -->
+      <DataTable class="max-h-[420px] overflow-auto" :columns="columns" :data="items" :loading="loading && !items.length" :error="errorMessage" :lines="1" :cards="compactCards" row-key="model" @retry="loadData">
+        <!-- One line a model, so every row is as high as the next; the whole of a longer name is its hint, and a card shows it. -->
+        <template #cell-model="{ row, mobile }"><template v-if="mobile">{{ row.model }}</template><span v-else class="ops-model" :title="row.model">{{ row.model }}</span></template>
+        <template #empty><EmptyState :title="t('admin.ops.openaiTokenStats.empty')" /></template>
+      </DataTable>
+      <!-- The foot of a list: where you are, back and on, how many. -->
+      <footer v-if="!errorMessage && total > 0" class="ag-pagination ops-pages">
+        <p class="ag-pagination-count">{{ viewMode === 'pagination' ? t('admin.ops.openaiTokenStats.pageInfo', { page, total: totalPages }) : t('admin.ops.openaiTokenStats.totalModels', { total }) }}</p>
+        <div v-if="viewMode === 'pagination'" class="ag-pagination-pages">
+          <button type="button" class="ag-pager" :title="t('admin.ops.openaiTokenStats.prevPage')" :aria-label="t('admin.ops.openaiTokenStats.prevPage')" :disabled="loading || page <= 1" @click="onPrevPage"><Icon name="chevronLeft" size="sm" aria-hidden="true" /></button>
+          <button type="button" class="ag-pager" :title="t('admin.ops.openaiTokenStats.nextPage')" :aria-label="t('admin.ops.openaiTokenStats.nextPage')" :disabled="loading || page >= totalPages" @click="onNextPage"><Icon name="chevronRight" size="sm" aria-hidden="true" /></button>
+        </div>
+        <div class="ag-pagination-size">
+          <Select v-if="viewMode === 'topn'" class="ag-fill" :aria-label="t('admin.ops.openaiTokenStats.viewModeTopN')" v-model="topN" :options="topNOptions" :searchable="false" />
+          <Select v-else class="ag-fill" :aria-label="t('pagination.perPage')" v-model="pageSize" :options="pageSizeOptions" :searchable="false" />
+        </div>
       </footer>
     </div>
   </section>
 </template>
 
 <style scoped>
-:root body .ag-ranks td.ag-ranks-name:not(#ag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root body .ops-error:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; color: var(--ag-crit-ink) !important; }
-/* The foot is equal rooms: how many, back, on, and where you are. */
-.ops-pages { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; border-top: 1px solid var(--ag-rule); background: var(--ag-rule); }
-.ops-pages > * { min-width: 0; background: var(--ag-paper); }
-:root body .ops-pages > .btn:not(#ag) { justify-content: center; width: 100%; min-height: var(--ag-band); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); }
-:root body .ops-pages > p:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; font-size: var(--ag-type-caption); line-height: 20px; }
-@media (max-width: 767px) { .ops-pages { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ops-model { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root body .ops-pages:not(#ag):not(#ag) { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+.ops-pages > .ag-pagination-size { width: var(--ag-space-13); }
+@media (max-width: 639px) { .ops-pages > .ag-pagination-size { grid-column: 1; grid-row: 2; } }
 </style>

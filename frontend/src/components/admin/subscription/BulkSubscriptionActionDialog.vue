@@ -12,36 +12,35 @@
         <SetSection :title="t('admin.subscriptions.bulk.confirmTargets', { count: targets.length })" :level="4" bare>
           <ul class="ag-bulk-targets">
             <li v-for="subscription in targets" :key="subscription.id">
-              <span :title="`${subscription.email || ''} #${subscription.id}`.trim()">{{ subscription.email || `#${subscription.id}` }}</span>
+              <span :title="`${subscription.email || ''} #${subscription.id}`.trim()"><BreakingText :text="subscription.email || `#${subscription.id}`" /></span>
               <span :title="subscription.group">{{ subscription.group || t('admin.subscriptions.bulk.groupFallback', { id: subscription.groupId }) }}</span>
             </li>
           </ul>
         </SetSection>
 
-        <fieldset v-if="!result" :disabled="parametersLocked">
-          <div v-if="currentAction === 'extend'" class="ag-form">
-            <div class="ag-wide">
-              <label for="bulk-subscription-days" class="input-label">
-                {{ t('admin.subscriptions.form.adjustDays') }}
-              </label>
-              <input
-                id="bulk-subscription-days"
-                v-model.number="days"
-                type="number"
-                min="-36500"
-                max="36500"
-                step="1"
-                class="input"
-                :disabled="parametersLocked"
-                :placeholder="t('admin.subscriptions.adjustDaysPlaceholder')"
-                aria-describedby="bulk-subscription-days-hint"
-              />
-              <p v-if="daysError && !parametersLocked" id="bulk-subscription-days-hint" role="alert" class="input-hint text-red-600 dark:text-red-400">{{ daysError }}</p>
-              <p v-else id="bulk-subscription-days-hint" class="input-hint">{{ t('admin.subscriptions.bulk.extendHint') }}</p>
-            </div>
+        <!-- The fields are a room of the stack themselves, so they keep the 48px a form has over its floor. -->
+        <fieldset v-if="!result && currentAction === 'extend'" class="ag-form" :disabled="parametersLocked">
+          <div class="ag-wide">
+            <label for="bulk-subscription-days" class="input-label">
+              {{ t('admin.subscriptions.form.adjustDays') }}
+            </label>
+            <input
+              id="bulk-subscription-days"
+              v-model.number="days"
+              type="number"
+              min="-36500"
+              max="36500"
+              step="1"
+              class="input"
+              :disabled="parametersLocked"
+              :placeholder="t('admin.subscriptions.adjustDaysPlaceholder')"
+              aria-describedby="bulk-subscription-days-hint"
+            />
+            <p v-if="daysError && !parametersLocked" id="bulk-subscription-days-hint" role="alert" class="input-hint text-red-600 dark:text-red-400">{{ daysError }}</p>
+            <p v-else id="bulk-subscription-days-hint" class="input-hint">{{ t('admin.subscriptions.bulk.extendHint') }}</p>
           </div>
-          <p v-else class="ag-bulk-note">{{ t(currentAction === 'reset_quota' ? 'admin.subscriptions.bulk.resetHint' : `admin.subscriptions.bulk.${currentAction}Hint`) }}</p>
         </fieldset>
+        <p v-else-if="!result" class="ag-bulk-note">{{ t(currentAction === 'reset_quota' ? 'admin.subscriptions.bulk.resetHint' : `admin.subscriptions.bulk.${currentAction}Hint`) }}</p>
 
         <p v-if="targetsError && !parametersLocked" role="alert" class="ag-bulk-note"><span class="badge badge-danger">{{ targetsError }}</span></p>
 
@@ -53,7 +52,7 @@
         <SetSection v-if="result" :title="t('admin.subscriptions.bulk.result', { success: result.success_count, failed: result.failed_count })" :level="4" bare aria-live="polite">
           <ul v-if="failedResults.length" class="ag-bulk-targets ag-bulk-failures">
             <li v-for="item in failedResults" :key="item.subscription_id">
-              <span :title="failedTargetLabel(item.subscription_id)">{{ failedTargetLabel(item.subscription_id) }}</span>
+              <span :title="failedTargetLabel(item.subscription_id)"><BreakingText :text="failedTargetLabel(item.subscription_id)" /></span>
               <span class="badge badge-danger">{{ item.error || t('admin.subscriptions.bulk.itemFailed') }}</span>
             </li>
           </ul>
@@ -86,6 +85,7 @@ import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { SubscriptionBulkAction, SubscriptionBulkActionRequest, SubscriptionBulkActionResult } from '@/api/admin/subscriptions'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import BreakingText from '@/components/common/BreakingText.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import type { UserSubscription } from '@/types'
 import { weeklySubscriptionQuotaReset } from '@/utils/subscriptionDisplay'
@@ -195,20 +195,24 @@ async function submit() {
 </script>
 
 <style scoped>
-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-/* Who at the left wall, which plan at the right, one line each; six rows, then the list scrolls. */
-.ag-bulk-targets { max-height: 240px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.ag-bulk-targets > li { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(40%); align-items: center; gap: var(--ag-u); height: var(--ag-control); padding: 0 calc(var(--ag-u) * 1.5); box-sizing: border-box; }
+fieldset { min-width: 0; margin: 0; border: 0; }
+/* Who at the left wall, which plan at the right, one line each; five rows, then the list scrolls. */
+.ag-bulk-targets { max-height: calc(5 * var(--ag-row-list) + 1px); margin: 0; padding: 0; overflow-y: auto; border-top: 1px solid var(--ag-wall) !important; list-style: none; }
+.ag-bulk-targets > li { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(40%); align-items: center; gap: var(--ag-space-05); height: var(--ag-row-list); padding: 0 var(--ag-pad-room); box-sizing: border-box; }
 .ag-bulk-targets > li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ag-bulk-targets > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+.ag-bulk-targets > li + li { border-top: 1px solid var(--ag-wall) !important; }
 :root body .ag-bulk-targets > li > :last-child:not(#ag) { justify-self: end; max-width: 100%; text-align: right; }
 /* Why one failed is read in full. */
-.ag-bulk-failures > li { height: auto; min-height: var(--ag-control); padding-block: 8px; }
+.ag-bulk-failures > li { height: auto; min-height: var(--ag-row-list); padding-block: var(--ag-space-03); }
 :root body .ag-bulk-failures > li > :last-child:not(#ag):not(#ag) { white-space: normal; }
+@media (min-width: 640px) { .ag-bulk-targets:not(.ag-bulk-failures) :deep(wbr) { display: none; } }
+/* On a phone who and which plan are read in full too, one under the other. */
 @media (max-width: 639px) {
-  .ag-bulk-failures > li { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  :root body .ag-bulk-failures > li > :last-child:not(#ag):not(#ag) { justify-self: start; text-align: left; }
+  .ag-bulk-targets { max-height: none; }
+  .ag-bulk-targets > li { grid-template-columns: minmax(0, 1fr); gap: 0; height: auto; min-height: var(--ag-row-list-tall); align-content: center; padding-block: var(--ag-space-03); }
+  .ag-bulk-targets > li > span { white-space: normal; overflow-wrap: anywhere; }
+  :root body .ag-bulk-targets > li > :last-child:not(#ag):not(#ag) { justify-self: start; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: left; }
 }
-.ag-bulk-note { margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
-.ag-bulk-note > p { margin: 8px 0 0; }
+.ag-bulk-note { margin: 0; padding: var(--ag-space-05) var(--ag-pad-room); text-align: center; text-wrap: balance; }
+.ag-bulk-note > p { margin: var(--ag-space-03) 0 0; }
 </style>

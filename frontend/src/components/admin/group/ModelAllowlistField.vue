@@ -58,21 +58,25 @@ function add() {
 </script>
 
 <style scoped>
-:root body .allowlist:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
-:root body .allowlist-line:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 8px var(--ag-u); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; font-variant-numeric: tabular-nums; }
+:root body .allowlist:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-wall); }
+:root body .allowlist-line:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-space-05); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; font-variant-numeric: tabular-nums; }
 :root body .allowlist-line[data-error]:not(#ag) { color: var(--ag-crit-ink) !important; }
+/* The two rows of tools stand free on paper, over and under the list, on the line of its names and 16px from it. */
+:root body .allowlist > .ag-tool-room:not(#ag) { padding: var(--ag-space-05) var(--ag-pad-room); background: var(--ag-paper); }
+:root body .allowlist > .ag-tool-room:first-child:not(#ag) { padding-top: 0; }
+:root body .allowlist-tools > .allowlist-line:not(#ag):not(#ag) { min-height: var(--ag-control); padding: 0; }
 /* Six rows show; the rest scroll inside the list. */
-:root body .allowlist-items:not(#ag) { display: grid; gap: 1px; max-height: calc(var(--ag-band) * 6.5 + 6px); margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; background: var(--ag-rule); }
+:root body .allowlist-items:not(#ag) { display: grid; gap: 1px; max-height: calc(var(--ag-band) * 6.5 + 6px); margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; background: var(--ag-wall); }
 .allowlist-items > li { display: grid; grid-template-columns: minmax(0, 1fr) var(--ag-band) var(--ag-band); gap: 1px; }
 .allowlist-items > li > * { background: var(--ag-paper); }
-.allowlist-items label { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: var(--ag-band); padding: 4px calc(var(--ag-u) * 1.5); cursor: pointer; }
-.allowlist-name { min-width: 0; font-size: var(--ag-type-body); line-height: 20px; overflow-wrap: anywhere; }
-.allowlist-items label:has(input:checked) > .allowlist-name { font-weight: 700; }
+.allowlist-items label { display: flex; align-items: center; gap: var(--ag-space-04); min-width: 0; min-height: var(--ag-band); padding: var(--ag-space-02) var(--ag-pad-room); cursor: pointer; }
+.allowlist-name { min-width: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+.allowlist-items label:has(input:checked) > .allowlist-name { font-weight: 600; }
 .allowlist-tag { flex: none; font-size: var(--ag-type-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
 .allowlist-items button { display: grid; place-items: center; }
-:root body .allowlist-items button:not(:disabled):is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body .allowlist-items button:not(:disabled):hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .allowlist-items button:focus-visible:not(#ag) { outline-offset: -4px; }
 :root body .allowlist-items button:disabled:not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
-/* No mark stands in this field, so its words get the whole room. */
-:root body .allowlist-entry > .input:not(#ag):not(#ag) { padding-inline: 12px; }
-@media (max-width: 767px) { .allowlist-items label { padding-inline: var(--ag-u); } }
+/* A name of one's own and, in the last quarter, the button that takes it in: as in an account's model list. */
+:root body .allowlist-entry.ag-tool-room:not(#ag) { grid-template-columns: minmax(0, 1fr) calc(25% - var(--ag-gap-set) / 2); }
 </style>

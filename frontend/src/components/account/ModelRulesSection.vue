@@ -6,15 +6,17 @@
     <template v-if="!closed" #default>
       <p v-if="disabledByPassthrough" class="model-rules-note" role="status">{{ t('admin.accounts.openai.modelRestrictionDisabledByPassthrough') }}</p>
       <div v-else class="ag-sections">
-        <div
-          v-if="!mappingOnly"
-          class="ag-choice-grid ag-rooms"
-          role="group"
-          :aria-label="title || t('admin.accounts.modelRestriction')"
-          :data-testid="testId && `${testId}-mode-tabs`"
-        >
-          <ChoiceButton :label="t('admin.accounts.modelWhitelist')" :selected="mode === 'whitelist'" @click="mode = 'whitelist'" />
-          <ChoiceButton :label="t('admin.accounts.modelMapping')" :selected="mode === 'mapping'" @click="mode = 'mapping'" />
+        <!-- A choice like the others of the form: framed once, inside the section's room. -->
+        <div v-if="!mappingOnly" class="ag-form model-mode">
+          <div
+            class="ag-choice-grid ag-rooms ag-wide"
+            role="group"
+            :aria-label="title || t('admin.accounts.modelRestriction')"
+            :data-testid="testId && `${testId}-mode-tabs`"
+          >
+            <ChoiceButton :label="t('admin.accounts.modelWhitelist')" :selected="mode === 'whitelist'" @click="mode = 'whitelist'" />
+            <ChoiceButton :label="t('admin.accounts.modelMapping')" :selected="mode === 'mapping'" @click="mode = 'mapping'" />
+          </div>
         </div>
 
         <slot />
@@ -104,5 +106,6 @@ defineExpose({ whitelist })
 </script>
 
 <style scoped>
-.model-rules-note { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+.model-mode { padding-bottom: var(--ag-space-05); }
+.model-rules-note { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
 </style>

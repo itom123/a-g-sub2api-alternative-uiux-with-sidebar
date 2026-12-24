@@ -341,12 +341,12 @@ const handleSync = async () => {
 /* One account on one line: its name at the left wall, its platform and type at the right. */
 .crs-accounts { max-height: 288px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .crs-accounts li { display: grid; }
-.crs-accounts li + li { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); }
-.crs-accounts li:not(:has(label)), .crs-accounts label { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: var(--ag-band); padding: 8px calc(var(--ag-u) * 1.5); }
+.crs-accounts li + li { border-top: 1px solid var(--ag-wall) !important; }
+.crs-accounts li:not(:has(label)), .crs-accounts label { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ag-space-04); min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-pad-room); }
 .crs-accounts label { grid-template-columns: auto minmax(0, 1fr) auto; cursor: pointer; }
+.crs-accounts label:hover { background: var(--ag-hover); }
 .crs-accounts span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crs-accounts span:last-child { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: right; }
-.crs-note { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; background: var(--ag-paper); }
-.crs-note-ruled { border-top: 1px solid var(--ag-rule); }
-@media (max-width: 767px) { .crs-accounts li:not(:has(label)), .crs-accounts label { padding-inline: var(--ag-u); } }
+.crs-note { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; background: var(--ag-paper); }
+.crs-note-ruled { border-top: 1px solid var(--ag-wall) !important; }
 </style>

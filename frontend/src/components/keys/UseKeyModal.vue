@@ -61,7 +61,7 @@
               {{ copiedIndex === index ? t('keys.useKeyModal.copied') : t('keys.useKeyModal.copy') }}
             </button>
           </template>
-          <div class="ag-sections">
+          <div>
             <p v-if="file.how" class="ag-guide-how">{{ file.how }}</p>
             <pre class="ag-guide-code" tabindex="0"><code v-if="file.highlighted" v-html="file.highlighted"></code><code v-else v-text="file.content"></code></pre>
           </div>
@@ -78,7 +78,10 @@
               :aria-label="t('keys.useKeyModal.codexModelCatalog.mode')"
               :data-value="codexModelCatalogMode"
               data-testid="codex-model-catalog-mode"
-            />
+            >
+              <!-- The list says for which clients each source is; the closed field names the source. -->
+              <template #selected="{ option }">{{ option?.name }}</template>
+            </Select>
           </template>
           <template #right>
             <button v-if="codexModelManifestState === 'ready'" type="button" class="btn btn-secondary" @click="downloadCodexModelManifest">
@@ -356,8 +359,8 @@ const authModes = computed(() => [
 ])
 
 const catalogSources = computed(() => [
-  { value: 'remote', label: t('keys.useKeyModal.codexModelCatalog.remote'), disabled: codexModelCatalogOversized.value },
-  { value: 'file', label: t('keys.useKeyModal.codexModelCatalog.local') }
+  { value: 'remote', name: t('keys.useKeyModal.codexModelCatalog.remoteName'), label: t('keys.useKeyModal.codexModelCatalog.remote'), disabled: codexModelCatalogOversized.value },
+  { value: 'file', name: t('keys.useKeyModal.codexModelCatalog.localName'), label: t('keys.useKeyModal.codexModelCatalog.local') }
 ])
 
 const currentTabs = computed(() => {
@@ -1931,19 +1934,23 @@ const copyContent = async (content: string, index: number) => {
 
 <style scoped>
 /* The guide's own geometry: the band of choices, the code, the notes. Rooms, title cards and tabs are the shared parts. */
+/* Without systems beside it the route keeps its place at the left wall. */
 .ag-guide-wide { grid-column: 1 / -1; }
-:root body .ag-guide-how:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 8px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+:root body .ag-guide-wide :deep(.select-trigger):not(#ag):not(#ag):not(#ag) { justify-content: flex-start; }
+/* A file, what it needs before and its code are one thing: no wall between them, only a title's space. */
+:root body .ag-guide-how:not(#ag) { margin: 0; padding: 0 var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+:root body .ag-guide-how + .ag-guide-code:not(#ag):not(#ag) { --top: var(--ag-gap-group); }
 :root:lang(zh) body .ag-guide-how:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
-/* Two bands of choices of different widths: each keeps its lower wall. */
-:root body .ag-sections:not(#ag):not(#ag) :deep(.ag-view-tab)::after { content: none; }
-.ag-guide-systems { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
-:root body .ag-guide-client:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
-/* A step's code is shown whole up to twenty-five lines; a longer one scrolls in its own room and is cut between two lines. */
-:root body .ag-guide-code:not(#ag) { --pad: calc(var(--ag-u) * 1.5); contain: inline-size; max-height: calc(var(--pad) + 25 * 20px); margin: 0; padding: var(--pad); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--ag-ink) transparent; font-size: var(--ag-type-caption); line-height: 20px; tab-size: 2; }
+/* The systems are tabs of the same shared kind as the clients', on the axis of the band; three of them need their sides. */
+.ag-guide-systems { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+:root body .ag-guide-systems > .ag-view-tab:not(#ag):not(#ag) { padding-inline: var(--ag-space-03); }
+:root body .ag-guide-client:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+/* A step's code is shown whole up to thirty lines; a longer one scrolls in its own room and is cut between two lines. */
+:root body .ag-guide-code:not(#ag) { --top: var(--ag-space-03); contain: inline-size; max-height: calc(var(--top) + 30 * var(--ag-lead-caption)); margin: 0; padding: var(--top) var(--ag-pad-room) var(--ag-pad-room); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--ag-ink) transparent; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); tab-size: 2; }
 /* Every character as it has to be typed: no ligature joins two of them into one sign. */
 :root body .ag-guide-code:not(#ag) > code { font-size: inherit; line-height: inherit; overflow-wrap: normal; font-variant-ligatures: none; }
-:root body .ag-guide-code:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
-.ag-guide-catalog { display: grid; justify-items: center; gap: 4px; padding: var(--ag-u) calc(var(--ag-u) * 1.5); text-align: center; }
+:root body .ag-guide-code:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -4px; }
+.ag-guide-catalog { display: grid; justify-items: center; gap: var(--ag-space-02); padding: 0 var(--ag-pad-room) var(--ag-pad-room); text-align: center; }
 :root body .ag-guide-catalog > *:not(#ag), :root body .ag-guide-catalog code:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .ag-guide-catalog code { display: inline-block; max-width: 100%; }
 :root body .ag-guide-caution:not(#ag) { color: var(--ag-warn-ink) !important; }
@@ -1953,14 +1960,16 @@ const copyContent = async (content: string, index: number) => {
 :root body .ag-guide-notes > summary:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); list-style: none; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 .ag-guide-notes > summary::-webkit-details-marker { display: none; }
 :root body .ag-guide-notes > summary:not(#ag)::before { content: none; }
-.ag-guide-notes > ul { display: grid; gap: 12px; max-width: 88ch; margin: 0 auto; padding: 0 calc(var(--ag-u) * 1.5) calc(var(--ag-u) * 1.5); list-style: none; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
+/* A text to be read: body type, on the left line of the code above it. */
+.ag-guide-notes > ul { display: grid; gap: var(--ag-space-04); max-width: calc(var(--ag-measure) + 2 * var(--ag-pad-room)); margin: 0; padding: 0 var(--ag-pad-room) var(--ag-pad-room); list-style: none; overflow-wrap: anywhere; }
 @media (max-width: 767px) {
   /* The system keeps the first line; the route and the mode share the next. */
   :root body .ag-guide-scope:not(#ag) { display: flex; flex-wrap: wrap; }
-  .ag-guide-systems { order: -1; flex: 1 0 100%; }
+  .ag-guide-systems { order: -1; flex: 1 0 100%; border-bottom: 1px solid var(--ag-wall) !important; }
   .ag-guide-scope > .ag-title-side { flex: 1 1 40%; }
-  :root body .ag-guide-systems[data-count='3'] > .ag-view-tab:not(#ag) { padding: 0 4px; font-size: var(--ag-type-caption); }
-  :root body .ag-guide-code:not(#ag) { --pad: var(--ag-u); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .ag-guide-notes > ul { padding-inline: var(--ag-u); }
+  :root body .ag-guide-systems[data-count='3'] > .ag-view-tab:not(#ag):not(#ag) { padding-inline: var(--ag-space-02); font-size: var(--ag-type-caption); }
+  :root body .ag-guide-code:not(#ag) { white-space: pre-wrap; overflow-wrap: anywhere; }
+  /* On a phone a sentence is read, not a caption (owner, 10 December 2026). */
+  :root body .ag-guide-how:not(#ag), :root body .ag-guide-catalog > *:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 }
 </style>

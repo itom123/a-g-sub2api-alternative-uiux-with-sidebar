@@ -117,11 +117,17 @@ const requestLines = computed<LedgerLine[]>(() => {
 
 <style scoped>
 /* The log mirrors like every list: what at the left wall, when at the right, who on the axis; the detail under them. */
-.order-log { margin: 0; padding: 0; list-style: none; }
-.order-log > li { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 4px 8px; min-height: var(--ag-band); padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; overflow-wrap: anywhere; }
+.order-log { margin: 0; padding: 0; border-top: var(--ag-line) solid var(--ag-wall) !important; list-style: none; }
+.order-log > li { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: var(--ag-space-02) var(--ag-space-03); min-height: var(--ag-band); padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
 .order-log > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
 .order-log > li > span { text-align: center; }
 .order-log > li > time { text-align: right; }
 :root body .order-log > li > p:not(#ag) { grid-column: 1 / -1; margin: 0; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-@media (max-width: 767px) { .order-log > li { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: var(--ag-u); } .order-log > li > strong { grid-column: 1 / -1; } .order-log > li > span { text-align: left; } }
+/* On a phone the entries have the size of the lines above them, and a time stands on one line. */
+@media (max-width: 767px) {
+  :root body .order-log > li:not(#ag), :root body .order-log > li > p:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+  .order-log > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .order-log > li > strong { grid-column: 1 / -1; }
+  .order-log > li > span { text-align: left; }
+}
 </style>

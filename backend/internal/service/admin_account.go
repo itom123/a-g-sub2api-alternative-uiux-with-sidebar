@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1178,6 +1179,30 @@ func (s *adminServiceImpl) UpdateAccountExtra(ctx context.Context, id int64, upd
 	return nil
 }
 
+// How a bulk update treats the groups it is given.
+const (
+	GroupIDsModeAdd    = "add"
+	GroupIDsModeRemove = "remove"
+)
+
+func missingGroupIDs(current, wanted []int64) []int64 {
+	missing := make([]int64, 0, len(wanted))
+	for _, id := range wanted {
+		if !slices.Contains(current, id) && !slices.Contains(missing, id) {
+			missing = append(missing, id)
+		}
+	}
+	return missing
+}
+
+// mergeAccountGroupIDs keeps the order of the groups that stay, because it is their priority.
+func mergeAccountGroupIDs(current, changed []int64, mode string) []int64 {
+	if mode == GroupIDsModeRemove {
+		return missingGroupIDs(changed, current)
+	}
+	return append(slices.Clone(current), missingGroupIDs(current, changed)...)
+}
+
 // BulkUpdateAccounts updates multiple accounts in one request.
 // It merges credentials/extra keys instead of overwriting the whole object.
 func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUpdateAccountsInput) (*BulkUpdateAccountsResult, error) {
@@ -1211,12 +1236,19 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 	if len(input.AccountIDs) == 0 {
 		return result, nil
 	}
+	mergesGroups := input.GroupIDs != nil && (input.GroupIDsMode == GroupIDsModeAdd || input.GroupIDsMode == GroupIDsModeRemove)
 	if input.GroupIDs != nil {
-		if err := s.validateGroupIDsExist(ctx, *input.GroupIDs); err != nil {
-			return nil, err
+		if mergesGroups && len(*input.GroupIDs) == 0 {
+			return nil, infraerrors.BadRequest("GROUP_IDS_REQUIRED", "group_ids cannot be empty when groups are added or removed")
 		}
-		if err := s.ValidateAccountGroupBindings(ctx, *input.GroupIDs); err != nil {
-			return nil, err
+		// Taking an account out of a group needs no check of that group: it may be the very reason to do so.
+		if input.GroupIDsMode != GroupIDsModeRemove {
+			if err := s.validateGroupIDsExist(ctx, *input.GroupIDs); err != nil {
+				return nil, err
+			}
+			if err := s.ValidateAccountGroupBindings(ctx, *input.GroupIDs); err != nil {
+				return nil, err
+			}
 		}
 	}
 	openAISettings, err := normalizeBulkOpenAISettings(input)
@@ -1224,13 +1256,13 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 		return nil, err
 	}
 
-	needMixedChannelCheck := input.GroupIDs != nil && !input.SkipMixedChannelCheck
+	needMixedChannelCheck := input.GroupIDs != nil && input.GroupIDsMode != GroupIDsModeRemove && !input.SkipMixedChannelCheck
 
 	// 预取所有目标账号，供凭据守卫/代理守卫/混合渠道检查/ollama_cloud 保存期门禁共用，
 	// 避免多次 DB 查询。ollama_cloud 门禁需要读到「变更后状态」（credentials/extra 合并、
 	// status/schedulable 切换），所以携带这些输入时也必须预取。
 	var cachedTargets []*Account
-	if len(input.Credentials) > 0 || input.ProxyID != nil || needMixedChannelCheck || openAISettings.any() || input.ProbeEnabled != nil || input.RateMultiplier != nil || input.Schedulable != nil || input.Status != "" || len(input.Extra) > 0 {
+	if len(input.Credentials) > 0 || input.ProxyID != nil || needMixedChannelCheck || mergesGroups || openAISettings.any() || input.ProbeEnabled != nil || input.RateMultiplier != nil || input.Schedulable != nil || input.Status != "" || len(input.Extra) > 0 {
 		loaded, err := s.accountRepo.GetByIDs(ctx, input.AccountIDs)
 		if err != nil {
 			return nil, err
@@ -1301,7 +1333,12 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 			if platform == "" {
 				continue
 			}
-			if err := s.checkMixedChannelRisk(ctx, accountID, platform, *input.GroupIDs); err != nil {
+			// Groups the account is already in were accepted before; only the new ones are a new risk.
+			added := *input.GroupIDs
+			if mergesGroups {
+				added = missingGroupIDs(targetsByID[accountID].GroupIDs, added)
+			}
+			if err := s.checkMixedChannelRisk(ctx, accountID, platform, added); err != nil {
 				return nil, err
 			}
 		}
@@ -1437,7 +1474,20 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 		entry := BulkUpdateAccountResult{AccountID: accountID}
 
 		if input.GroupIDs != nil {
-			if err := s.accountRepo.BindGroups(ctx, accountID, *input.GroupIDs); err != nil {
+			groupIDs := *input.GroupIDs
+			var bindErr error
+			if mergesGroups {
+				if account := targetsByID[accountID]; account == nil {
+					bindErr = ErrAccountNotFound
+				} else {
+					groupIDs = mergeAccountGroupIDs(account.GroupIDs, *input.GroupIDs, input.GroupIDsMode)
+				}
+			}
+			// An account whose groups stay as they are keeps its bindings untouched.
+			if bindErr == nil && (!mergesGroups || !slices.Equal(groupIDs, targetsByID[accountID].GroupIDs)) {
+				bindErr = s.accountRepo.BindGroups(ctx, accountID, groupIDs)
+			}
+			if err := bindErr; err != nil {
 				entry.Success = false
 				entry.Error = err.Error()
 				result.Failed++

@@ -389,7 +389,8 @@ export default {
       rateLimitCleared: '速率限制已清除',
       setupToken: 'Setup Token',
       apiKey: 'API Key',
-      deleteConfirm: '确定要删除账号「{name}」吗？此操作无法撤销。',
+      // \u2060 (word joiner): the line breaks after the question, not between 」 and 吗
+      deleteConfirm: '确定要删除账号「{name}」\u2060吗？此操作无法撤销。',
       failedToClearRateLimit: '清除速率限制失败',
       platforms: {
         claude: 'Claude',
@@ -514,7 +515,7 @@ export default {
         upstream: '对接上游',
         upstreamDesc: '通过 Base URL + API Key 连接上游'
       },
-      antigravityProjectIdLabel: 'GCP Project ID（可选）',
+      antigravityProjectIdLabel: 'GCP Project ID',
       antigravityProjectIdPlaceholder: 'your-gcp-project-id',
       antigravityProjectIdHint:
         'standard-tier 且未自动返回 project_id 的 Antigravity 账号需要填写用户自带 GCP project。',
@@ -575,7 +576,7 @@ export default {
         scopeAccountDesc: '暂停整个账号的调度',
         scopeHint: '如果无法识别请求的模型，规则会暂停整个账号的调度。',
         description: '描述',
-        descriptionPlaceholder: '可选，便于记忆规则用途',
+        descriptionPlaceholder: '便于记忆规则用途',
         rulesInvalid: '请至少填写一条包含错误码、关键词和时长的规则。',
         viewDetails: '查看临时不可调度详情',
         accountName: '账号',
@@ -757,7 +758,7 @@ export default {
           failed: '自动重置失败'
         },
         confirmTitle: '确认消耗重置次数',
-        confirmMessage: '当前可用 {count} 次。确认后将消耗 1 次重置次数，恢复上游允许重置的用量窗口。此操作不可撤销，确定继续吗？'
+        confirmMessage: '当前可用 {count}\u00a0次。确认后将消耗 1\u00a0次重置次数，恢复上游允许重置的用量窗口。此操作不可撤销，确定继续吗？'
       },
       tier: {
         free: 'Free',
@@ -788,14 +789,14 @@ export default {
       bulkSchedulablePartial: '部分调度更新成功：成功 {success} 个，失败 {failed} 个',
       bulkSchedulableResultUnknown: '批量调度结果不完整，请稍后重试或刷新列表',
       bulkActions: {
-        selected: '已选择 {count} 个账号',
-        selectedAll: '已选择全部 {count} 个账号',
+        selected: '已选择 {count}\u00a0个账号',
+        selectedAll: '已选择全部 {count}\u00a0个账号',
         selectCurrentPage: '本页全选',
         selectAllResults: '全选所有结果（{count}）',
         selectAllCompact: '全选（{count}）',
         selectingAll: '正在选择全部结果…',
         selectAllFailed: '获取全部账号失败，原有选择未改变',
-        clear: '清除选择',
+        clear: '取消选择',
         edit: '编辑所选',
         editResults: '编辑全部结果',
         delete: '删除',
@@ -845,6 +846,7 @@ export default {
       fallbackActive: '已回退',
       fallbackActiveTip: '原代理 {origin} 已到期，当前使用备用代理',
       revertProxy: '切回原代理',
+      revertShort: '切回',
       revertProxySuccess: '已成功切回原代理',
       revertProxyFailed: '切回原代理失败',
       createSparkShadow: '创建 Spark 影子账号',
@@ -892,7 +894,7 @@ export default {
       vertexAuthModeApiKey: 'API Key',
       vertexApiKeyHint: '在 Google Cloud 控制台 Agent Platform 的 API Keys 页面创建。Google 显式缓存接口不接受 API Key，此类账号不参与显式缓存与批量生图；隐式缓存正常生效。',
       vertexApiKeyRequired: '请输入 API Key',
-      vertexApiKeyProjectIdPlaceholder: '可选',
+      vertexApiKeyProjectIdPlaceholder: 'your-gcp-project-id',
       vertexApiKeyProjectIdHint: '留空时使用 Express 模式的全局端点。如使用绑定服务账号的标准 API Key，可填写项目 ID 并选择位置。',
       vertexSaJsonLabel: '服务账号 JSON',
       vertexSaJsonLoaded: '已读取服务账号 JSON',
@@ -1099,13 +1101,13 @@ export default {
         sendingSTTRequest: '正在发送独立 /stt 请求…',
         sendingRealtimeRequest: '正在拨号独立 /realtime WebSocket…',
         selectedTestMode: '测试模式：{mode}',
-        imageUploadLabel: '源图片（可选，图生图/编辑）',
-        videoFirstFrameLabel: '首帧 / 参考图（可选）',
+        imageUploadLabel: '源图片',
+        videoFirstFrameLabel: '首帧 / 参考图',
         imageUploadHint:
           '建议 PNG/JPEG，宽高均 ≥ 8 像素，编辑建议小于约 4MB。上传源图会走 /images/edits（图生图）；不上传则走 /images/generations 文生图。',
         videoFirstFrameHint:
-          '可选首帧/参考图用于图生视频。建议 PNG/JPEG，宽高均 ≥ 8 像素。',
-        audioUploadLabel: '音频文件（STT 可选）',
+          '用于图生视频。建议 PNG/JPEG，宽高均 ≥ 8 像素。',
+        audioUploadLabel: '音频文件',
         audioUploadHint: '上传真实音频做转写；不上传则用静音 WAV 仅测连通。',
         mediaTooLarge: '文件过大（管理端测试上传上限约 6MB）。',
         chooseImageFile: '选择图片',
@@ -1160,7 +1162,7 @@ export default {
       clearAllModels: '清除所有模型',
       customModelName: '自定义模型名称',
       enterCustomModelName: '输入自定义模型名称',
-      addModel: '填入',
+      addModel: '添加',
       modelExists: '该模型已存在',
       modelWildcardNotSupported: '模型白名单不支持通配符，请输入完整的模型名称。',
       modelMappingConflict: '该模型已配置映射 {from} → {to}，请在模型映射中修改或删除后再添加白名单模型',
@@ -1341,6 +1343,7 @@ export default {
         }
       },
       autoPauseOnExpired: '过期自动暂停调度',
+      pausesThen: '到期后暂停',
       autoPauseOnExpiredDesc: '启用后，账号过期将自动暂停调度',
 	  autoPause5hThreshold: '5h 用量阈值（%）',
 	  autoPause7dThreshold: '7d 用量阈值（%）',
@@ -1366,7 +1369,7 @@ export default {
 	    resetTooltipNone: '当前没有可立即使用的重置',
 	    resetTooltipReady: '消耗 1 次重置，清除限额窗口（需确认）',
 	    confirmTitle: '确认使用 Claude 重置',
-	    confirmMessage: '将消耗 1 次重置次数，立即恢复 {windows} 窗口，剩余 {count} 次。此操作不可撤销，确定继续吗？',
+	    confirmMessage: '将消耗 1\u00a0次重置次数，立即恢复 {windows} 窗口，剩余 {count}\u00a0次。此操作不可撤销，确定继续吗？',
 	    windows: {
 	      fiveHour: '5h',
 	      sevenDay: '7d',
@@ -1592,7 +1595,7 @@ export default {
       bedrockAccessKeyIdRequired: '请输入 AWS Access Key ID',
       bedrockSecretAccessKeyRequired: '请输入 AWS Secret Access Key',
       bedrockRegionRequired: '请选择 AWS 区域',
-      bedrockSessionTokenHint: '可选，用于临时凭证',
+      bedrockSessionTokenHint: '用于临时凭证',
       bedrockSecretKeyLeaveEmpty: '留空以保持当前密钥',
       bedrockAuthMode: '认证方式',
       bedrockAuthModeSigv4: 'SigV4 签名',
@@ -1795,7 +1798,7 @@ export default {
           followSteps: '请按照以下步骤完成 Gemini 账户的授权：',
           step1GenerateUrl: '生成授权链接',
           generateAuthUrl: '生成授权链接',
-          projectIdLabel: 'Project ID（可选）',
+          projectIdLabel: 'Project ID',
           projectIdPlaceholder: '例如：my-gcp-project 或 cloud-ai-companion-xxxxx',
           projectIdHint:
             '留空则在兑换授权码后自动探测；若自动探测失败，可填写后重新生成授权链接再授权。',

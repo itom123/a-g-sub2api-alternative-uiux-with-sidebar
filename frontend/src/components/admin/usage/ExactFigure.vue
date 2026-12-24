@@ -17,8 +17,8 @@ defineProps<{ lines?: Array<{ label: string; value: string }> }>()
 
 <style scoped>
 .exact-figure { display: flex; justify-content: center; }
-.exact-figure-lines { display: grid; gap: 4px; margin: 0; }
-.exact-figure-lines > div { display: flex; justify-content: space-between; gap: 24px; }
+.exact-figure-lines { display: grid; gap: var(--ag-space-02); margin: 0; }
+.exact-figure-lines > div { display: flex; justify-content: space-between; gap: var(--ag-space-06); }
 .exact-figure-lines :is(dt, dd) { margin: 0; font-variant-numeric: tabular-nums; }
 .exact-figure-lines dd { font-weight: 600; }
 </style>

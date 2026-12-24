@@ -255,12 +255,16 @@ const handleTempUnschedClick = () => {
 /* In the corner of a card the reason leaves the name its room; the whole of it is in the hint. */
 .data-card .ag-account-state-lines { justify-items: end; max-width: 112px; }
 @media (min-width: 640px) { .data-card .ag-account-state-lines { max-width: 320px; } }
-:root body .ag-account-state-lines > .badge:not(#ag) { min-height: 0; padding: 0; border: 0 !important; background: transparent !important; text-decoration: underline dotted; text-underline-offset: 4px; }
-:root body .ag-account-state-lines > button.badge:not(#ag) { display: inline-flex; align-items: center; gap: 8px; font-size: var(--ag-type-caption); font-weight: 600; line-height: 20px; text-decoration-style: solid; cursor: pointer; }
-:root body .ag-account-state-when:not(#ag) { overflow: hidden; max-width: 100%; font-size: var(--ag-type-caption); line-height: 20px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
-:root body .ag-account-state-when[data-tone='warn']:not(#ag):not(#ag) { font-weight: 600; color: var(--ag-warn-ink) !important; }
+/* The state stands on the line of the account's name. */
+:root body .data-card .ag-account-state-lines > .badge:first-child:not(#ag):not(#ag) { min-height: var(--ag-lead-body); }
+/* The state is one line in the row's type; why, or until when, is a caption under it, as under every name of the list. */
+:root body .ag-account-state-lines > .badge:not(#ag) { min-height: 0; padding: 0; border: 0 !important; background: transparent !important; white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 4px; }
+:root body .ag-account-state-lines > button.badge:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-space-03); font-weight: 600; text-decoration-style: solid; cursor: pointer; }
+:root body .ag-account-state-when:not(#ag):not(#ag):not(#ag) { overflow: hidden; max-width: 100%; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-account-state-when > span:not(#ag):not(#ag):not(#ag) { font-size: inherit; line-height: inherit; }
+:root body .ag-account-state-when[data-tone='warn']:not(#ag):not(#ag):not(#ag) { font-weight: 600; color: var(--ag-warn-ink) !important; }
 .ag-account-state-when > span + span::before { content: ' · '; }
-.ag-account-state-when svg { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; vertical-align: -2px; }
+.ag-account-state-when svg { display: inline-block; width: 12px; height: 12px; margin-inline-end: var(--ag-space-02); vertical-align: -2px; }
 .ag-account-state-hint { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ag-account-state-hint + .ag-account-state-hint { margin-top: 4px; }
+.ag-account-state-hint + .ag-account-state-hint { margin-top: var(--ag-space-02); }
 </style>

@@ -20,13 +20,16 @@ const stats = (over: Partial<DashboardStats> = {}): DashboardStats => ({
 })
 const render = (value: DashboardStats, days = 30) => mount(OrderStatsCards, { props: { stats: value, days }, global: { plugins: [i18n] } })
 
+// A card's rows: its label, its figure (StatFigure draws a figure, not a paragraph) and its caption.
+const ROWS = ':scope > p, :scope > .ag-stat-figure'
+
 describe('OrderStatsCards', () => {
   it('uses consistent text labels, figures and captions without decorative heading icons', () => {
     const wrapper = render(stats())
     const cards = wrapper.findAll('.ag-pay-stat')
     expect(cards).toHaveLength(4)
     for (const card of cards) {
-      const rows = card.findAll(':scope > p')
+      const rows = card.findAll(ROWS)
       expect(rows).toHaveLength(3)
       expect(rows[0].findAll('svg')).toHaveLength(0)
       expect(rows[0].text()).not.toBe('')
@@ -40,9 +43,9 @@ describe('OrderStatsCards', () => {
   it('never leaves a card blank: no income today reads as zero in the window currency', () => {
     const wrapper = render(stats())
     const today = wrapper.get('[data-testid="payment-stat-today-revenue"]')
-    expect(today.findAll(':scope > p')[1].text()).toMatch(/0\.00/)
+    expect(today.findAll(ROWS)[1].text()).toMatch(/0\.00/)
     const nothing = render(stats({ total_amount: {}, avg_amount: {}, total_count: 0 }))
-    expect(nothing.get('[data-testid="payment-stat-average"]').findAll(':scope > p')[1].text()).toMatch(/0\.00/)
+    expect(nothing.get('[data-testid="payment-stat-average"]').findAll(ROWS)[1].text()).toMatch(/0\.00/)
   })
 
   it('says the totals cover the chosen window and shows orders awaiting payment', () => {

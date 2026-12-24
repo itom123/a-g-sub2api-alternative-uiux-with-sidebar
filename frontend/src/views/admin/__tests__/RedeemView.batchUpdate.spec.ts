@@ -174,7 +174,7 @@ describe('admin RedeemView batch update', () => {
 
     await flushPromises()
     await wrapper.findAll('[data-test="select-row"]')[0].setValue(true)
-    await wrapper.get('[data-test="batch-update-open"]').trigger('click')
+    await wrapper.get('[data-test="bulk-edit"]').trigger('click')
     await flushPromises()
 
     // Every field keeps its place and is locked until its switch is on.

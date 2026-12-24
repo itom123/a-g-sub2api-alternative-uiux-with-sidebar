@@ -10,7 +10,7 @@ export default {
   firstWallet: 'Starting group',
   otherWallets: 'Also allow on this device',
   walletCount: '{count} groups in total',
-  primaryOnly: 'Starting group only',
+  primaryOnly: 'Deselect all',
   selectAll: 'Select all',
   maxWallets: 'You can include up to 64 groups.',
   allowWallets: 'Authorize {count} groups on this device',

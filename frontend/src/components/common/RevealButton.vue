@@ -32,18 +32,22 @@ const action = computed(() => props.field
   inset-inline-end: 0;
   display: grid;
   place-items: center;
-  width: 40px;
+  width: var(--ag-control);
   height: 100%;
   padding: 0;
+  /* A clear edge of its own, so the hover surface stays inside the field's line. */
+  border: var(--ag-line) solid transparent !important;
+  background-clip: padding-box !important;
   color: color-mix(in srgb, var(--ag-ink) 72%, var(--ag-paper)) !important;
 }
 :root body .ag-reveal.ag-reveal-inline:not(#ag) {
   position: static;
   flex: none;
-  height: 40px;
+  height: var(--ag-control);
 }
 :root body .ag-reveal:enabled:is(:hover, :focus-visible):not(#ag) {
   color: var(--ag-ink) !important;
   outline-offset: -4px;
 }
+:root body .ag-reveal:enabled:hover:not(#ag) { background-color: var(--ag-hover) !important; }
 </style>

@@ -1,17 +1,17 @@
 <template>
   <AppLayout>
-    <div class="ag-set">
+    <div class="ag-sheet pay-card">
       <PaymentState v-if="expired" mark="late" :title="t('payment.qr.expired')" />
       <PaymentState v-else mark="wait" :title="waitingTitle">
         <template v-if="qrUrl" #code><PaymentQrCode :value="qrUrl" :method="paymentType" /></template>
         <span class="sr-only">{{ t('payment.qr.waitingPayment') }}</span>
       </PaymentState>
       <PaymentFacts v-if="!expired" :facts="[{ key: 'left', label: t('payment.qr.expiresIn'), value: countdownDisplay }]" />
-      <div v-if="expired" class="ag-floor">
+      <div v-if="expired" class="ag-floor" data-bleed>
         <button class="btn btn-primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
       </div>
       <!-- Cancel left, the provider's page right. -->
-      <div v-else-if="orderId || (payUrl && !qrUrl)" class="ag-floor">
+      <div v-else-if="orderId || (payUrl && !qrUrl)" class="ag-floor" data-bleed>
         <button v-if="orderId" class="btn btn-secondary" :disabled="cancelling" @click="handleCancel">
           {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
         </button>

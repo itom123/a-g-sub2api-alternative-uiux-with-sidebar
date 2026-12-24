@@ -12,31 +12,34 @@
       </template>
     </p>
 
-    <div v-if="showPageSizeSelector && !fitsSmallestPage" class="ag-pagination-size hidden items-center gap-2 sm:flex">
-      <span aria-hidden="true">{{ t('pagination.perPage') }}</span>
-      <div class="page-size-select w-20">
-        <Select
-          :aria-label="t('pagination.perPage')"
-          :model-value="pageSize"
-          :options="pageSizeSelectOptions"
-          @update:model-value="handlePageSizeChange"
-        />
+    <!-- The far end: the page size, and in long lists a jump to a page. -->
+    <div v-if="showsSize || showsJump" class="ag-pagination-size hidden items-center gap-4 sm:flex">
+      <div v-if="showsSize" class="flex items-center gap-2">
+        <span aria-hidden="true">{{ t('pagination.perPage') }}</span>
+        <div class="page-size-select w-20">
+          <Select
+            :aria-label="t('pagination.perPage')"
+            :model-value="pageSize"
+            :options="pageSizeSelectOptions"
+            @update:model-value="handlePageSizeChange"
+          />
+        </div>
       </div>
-    </div>
 
-    <div v-if="showJump && !singlePage" class="hidden items-center gap-2 sm:flex">
-      <span>{{ t('pagination.jumpTo') }}</span>
-      <input
-        :aria-label="t('pagination.jumpTo')"
-        v-model="jumpPage"
-        type="number"
-        min="1"
-        :max="totalPages"
-        class="input w-20 text-sm"
-        :placeholder="t('pagination.jumpPlaceholder')"
-        @keyup.enter="submitJump"
-      />
-      <button type="button" class="btn btn-ghost btn-sm" @click="submitJump">{{ t('pagination.jumpAction') }}</button>
+      <div v-if="showsJump" class="flex items-center gap-2">
+        <span>{{ t('pagination.jumpTo') }}</span>
+        <input
+          :aria-label="t('pagination.jumpTo')"
+          v-model="jumpPage"
+          type="number"
+          min="1"
+          :max="totalPages"
+          class="input w-20 text-sm"
+          :placeholder="t('pagination.jumpPlaceholder')"
+          @keyup.enter="submitJump"
+        />
+        <button type="button" class="btn btn-ghost btn-sm" @click="submitJump">{{ t('pagination.jumpAction') }}</button>
+      </div>
     </div>
 
     <nav v-if="!singlePage" class="ag-pagination-pages" :aria-label="t('pagination.navigation')">
@@ -118,6 +121,8 @@ const totalPages = computed(() => Math.ceil(props.total / props.pageSize))
 const singlePage = computed(() => !props.totalIsLowerBound && props.page === 1 && totalPages.value <= 1)
 /** Even the smallest page size shows every row, so choosing one would change nothing. */
 const fitsSmallestPage = computed(() => singlePage.value && props.total <= Math.min(...pageSizeSelectOptions.value.map((option) => option.value)))
+const showsSize = computed(() => props.showPageSizeSelector && !fitsSmallestPage.value)
+const showsJump = computed(() => props.showJump && !singlePage.value)
 
 const fromItem = computed(() => {
   if (props.total === 0) return 0

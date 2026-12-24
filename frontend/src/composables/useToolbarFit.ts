@@ -27,7 +27,7 @@ const COMPACT = 'data-ag-fit-compact'
 /** Wrapping rows of controls that fill mode turns into balanced grids. */
 const GROUPS = ":is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap'])"
 const GRID = 'data-ag-fit-grid'
-/** Gap between boxes in a balanced grid (--ag-g-12). */
+/** Gap between boxes in a balanced grid (--ag-space-04). */
 const GRID_GAP = 12
 const TITLE_SET = 'data-ag-fit-title'
 

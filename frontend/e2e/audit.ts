@@ -11,7 +11,9 @@ export async function audit(page: Page, info: TestInfo, name = 'page') {
     const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
     await frame()
     await frame()
+    // What lies in a closed fold is not drawn, so a transition in there never ends; nothing of it is measured either.
     await Promise.all(document.getAnimations()
+      .filter(animation => (animation.effect as KeyframeEffect | null)?.target?.checkVisibility() ?? true)
       .filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity && Number(animation.effect?.getTiming().duration) < 1000)
       .map(animation => animation.finished.catch(() => {})))
   })

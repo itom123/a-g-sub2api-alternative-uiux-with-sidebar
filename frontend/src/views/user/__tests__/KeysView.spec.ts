@@ -448,7 +448,7 @@ describe('user KeysView column settings', () => {
     expect(table.props('selectable')).toBe(true)
     table.vm.$emit('update:selectedKeys', [1, 99])
     await nextTick()
-    await wrapper.get('[data-test="bulk-edit-keys"]').trigger('click')
+    await wrapper.get('[data-test="bulk-edit"]').trigger('click')
     const modal = wrapper.findComponent({ name: 'BulkEditKeysModal' })
     expect(modal.props('show')).toBe(true)
     expect(modal.props('selectedKeys').map((key: ApiKey) => key.id)).toEqual([1])
@@ -469,7 +469,7 @@ describe('user KeysView column settings', () => {
     }
     await flushPromises()
     expect(table.props('selectedKeys')).toEqual([])
-    expect(wrapper.find('[data-test="bulk-edit-keys"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="bulk-edit"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -482,7 +482,7 @@ describe('user KeysView column settings', () => {
     const table = wrapper.findComponent({ name: 'DataTable' })
     table.vm.$emit('update:selectedKeys', [1, 2])
     await nextTick()
-    await wrapper.get('[data-test="bulk-edit-keys"]').trigger('click')
+    await wrapper.get('[data-test="bulk-edit"]').trigger('click')
     wrapper.findComponent({ name: 'BulkEditKeysModal' }).vm.$emit('updated', [1])
     await flushPromises()
     expect(listKeys).toHaveBeenCalledTimes(2)

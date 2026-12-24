@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import AddressText from '@/components/keys/AddressText.vue'
 import ActionDialog from '@/components/common/ActionDialog.vue'
+import ListFrame from '@/components/admin/dashboard/ListFrame.vue'
+import Icon from '@/components/icons/Icon.vue'
 import { useActionDialog } from '@/composables/useActionDialog'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
@@ -460,144 +462,159 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="ops-logs" data-testid="ops-logs">
-    <RecordToolbar>
-      <template #search>
-        <Select v-model="filters.time_range" :aria-label="t('admin.ops.systemLogs.timeRange')" :options="timeRangeOptions" />
-        <input v-model="filters.q" type="search" class="input" :aria-label="t('admin.ops.systemLogs.keyword')" :placeholder="t('admin.ops.systemLogs.keywordPlaceholder')" @keydown.enter.prevent="applyFilters" />
-      </template>
-      <template #primary><button type="button" class="btn btn-primary" @click="applyFilters">{{ t('admin.ops.systemLogs.search') }}</button></template>
-      <template #tools>
-        <button type="button" class="btn btn-secondary" :aria-expanded="fold === 'filters'" :aria-controls="`${fieldId}-filters`" data-testid="ops-logs-filters" @click="toggleFold('filters')">
-          {{ activeFilters ? `${t('common.filtersToggle')} ${activeFilters}` : t('common.filtersToggle') }}
-        </button>
-        <button type="button" class="btn btn-secondary" :aria-expanded="fold === 'config'" :aria-controls="`${fieldId}-config`" data-testid="ops-logs-config" @click="toggleFold('config')">{{ t('admin.ops.systemLogs.recording') }}</button>
-      </template>
-    </RecordToolbar>
-
-    <div v-show="fold === 'filters'" :id="`${fieldId}-filters`" class="ag-section ops-fold">
-      <div class="ag-form ops-filters">
-        <div v-for="field in filterFields" :key="field.key" :class="{ 'ops-date': field.type === 'datetime-local' }">
-          <label class="input-label" :for="`${fieldId}-${field.key}`">{{ field.label }}</label>
-          <Select v-if="field.key === 'level'" :id="`${fieldId}-level`" v-model="filters.level" :options="filterLevelOptions" />
-          <input v-else :id="`${fieldId}-${field.key}`" v-model="filters[field.key]" :type="field.type ?? 'text'" class="input" :placeholder="field.placeholder" @keydown.enter.prevent="applyFilters" />
+  <!-- First the writer behind the list, whose losses the tab's mark counts; then the lines, their controls straight over
+       them. -->
+  <section class="ag-set ops-logs" data-testid="ops-logs">
+    <!-- What waits, what is stored, what is lost. -->
+    <div class="ag-rooms" style="--ag-rooms: 1">
+      <dl class="ag-rooms ag-figures ops-sink" data-pair style="--ag-rooms: 4" data-testid="ops-log-health">
+        <div v-for="figure in sinkFigures" :key="figure.key" :data-figure="figure.key">
+          <dt>{{ figure.label }}</dt>
+          <dd><span v-if="figure.tone" class="badge" :class="figure.tone === 'crit' ? 'badge-danger' : 'badge-warning'">{{ figure.value }}</span><template v-else>{{ figure.value }}</template></dd>
         </div>
-      </div>
-      <div class="ag-floor">
-        <button type="button" class="btn btn-secondary" @click="resetFilters">{{ t('common.reset') }}</button>
-        <button type="button" class="btn btn-secondary ops-danger" @click="cleanupCurrentFilter">{{ t('admin.ops.systemLogs.cleanCurrentFilters') }}</button>
-      </div>
+      </dl>
+      <p v-if="health.last_error" class="ops-sink-error" role="alert">{{ t('admin.ops.systemLogs.latestWriteError') }} {{ health.last_error }}</p>
     </div>
 
-    <div v-show="fold === 'config'" :id="`${fieldId}-config`" class="ag-section ops-fold" :aria-busy="runtimeLoading">
-      <div class="ag-form">
-        <div>
-          <label class="input-label" :for="`${fieldId}-runtime-level`">{{ t('admin.ops.systemLogs.level') }}</label>
-          <Select :id="`${fieldId}-runtime-level`" v-model="runtimeConfig.level" :options="runtimeLevelOptions" />
-        </div>
-        <div>
-          <label class="input-label" :for="`${fieldId}-runtime-stack`">{{ t('admin.ops.systemLogs.stacktraceThreshold') }}</label>
-          <Select :id="`${fieldId}-runtime-stack`" v-model="runtimeConfig.stacktrace_level" :options="stacktraceLevelOptions" />
-        </div>
-        <div>
-          <span class="input-label">{{ t('admin.ops.systemLogs.retentionDays') }}</span>
-          <LogRetentionSelect v-model="runtimeConfig.retention_days" :label="t('admin.ops.systemLogs.retentionDays')" />
-          <p class="input-hint">{{ t('admin.ops.systemLogs.retentionDaysHint') }}</p>
-        </div>
-        <div>
-          <span class="input-label">{{ t('admin.ops.systemLogs.requestRetentionDays') }}</span>
-          <LogRetentionSelect v-model="runtimeConfig.request_retention_days" :label="t('admin.ops.systemLogs.requestRetentionDays')" allow-forever />
-          <p class="input-hint">{{ t('admin.ops.systemLogs.requestRetentionDaysHint') }}</p>
-        </div>
-        <SettingRow :label="t('admin.ops.systemLogs.caller')"><Toggle v-model="runtimeConfig.caller" compact :aria-label="t('admin.ops.systemLogs.caller')" /></SettingRow>
-        <SettingRow :label="t('admin.ops.systemLogs.sampling')"><Toggle v-model="runtimeConfig.enable_sampling" compact :aria-label="t('admin.ops.systemLogs.sampling')" /></SettingRow>
-        <template v-if="runtimeConfig.enable_sampling">
-          <div>
-            <label class="input-label" :for="`${fieldId}-sampling-initial`">{{ t('admin.ops.systemLogs.samplingInitial') }}</label>
-            <input :id="`${fieldId}-sampling-initial`" v-model.number="runtimeConfig.sampling_initial" type="number" min="1" class="input" />
-          </div>
-          <div>
-            <label class="input-label" :for="`${fieldId}-sampling-thereafter`">{{ t('admin.ops.systemLogs.samplingThereafter') }}</label>
-            <input :id="`${fieldId}-sampling-thereafter`" v-model.number="runtimeConfig.sampling_thereafter" type="number" min="1" class="input" />
-          </div>
-        </template>
-        <SettingRow class="ag-wide" :label="t('admin.ops.systemLogs.persistAccessLogs')" :hint="t('admin.ops.systemLogs.persistAccessLogsHint')" keep>
-          <Toggle v-model="runtimeConfig.persist_access_logs" compact :aria-label="t('admin.ops.systemLogs.persistAccessLogs')" />
-        </SettingRow>
-      </div>
-      <div class="ag-floor">
-        <button type="button" class="btn btn-secondary" :disabled="runtimeSaving" @click="resetRuntimeConfig">{{ t('admin.ops.systemLogs.resetDefaults') }}</button>
-        <button type="button" class="btn btn-primary" :disabled="runtimeSaving || runtimeLoading || !runtimeConfigLoaded || !runtimeConfigChanged" @click="saveRuntimeConfig">
-          {{ runtimeSaving ? t('common.saving') : t('admin.ops.systemLogs.saveAndApply') }}
-        </button>
-      </div>
-    </div>
+    <div class="ag-frameless">
+      <div class="ag-part">
+        <RecordToolbar>
+          <template #search>
+            <Select v-model="filters.time_range" :aria-label="t('admin.ops.systemLogs.timeRange')" :options="timeRangeOptions" />
+            <div class="ops-find">
+              <Icon name="search" size="sm" class="ag-fill-mark" aria-hidden="true" />
+              <input v-model="filters.q" type="search" class="input" :aria-label="t('admin.ops.systemLogs.keyword')" :placeholder="t('admin.ops.systemLogs.keywordPlaceholder')" @keydown.enter.prevent="applyFilters" />
+            </div>
+          </template>
+          <template #primary><button type="button" class="btn btn-primary" @click="applyFilters">{{ t('admin.ops.systemLogs.search') }}</button></template>
+          <template #tools>
+            <button type="button" class="btn btn-secondary" :aria-expanded="fold === 'filters'" :aria-controls="`${fieldId}-filters`" data-testid="ops-logs-filters" @click="toggleFold('filters')">
+              {{ activeFilters ? `${t('common.filtersToggle')} ${activeFilters}` : t('common.filtersToggle') }}
+            </button>
+            <button type="button" class="btn btn-secondary" :aria-expanded="fold === 'config'" :aria-controls="`${fieldId}-config`" data-testid="ops-logs-config" @click="toggleFold('config')">{{ t('admin.ops.systemLogs.recording') }}</button>
+          </template>
+        </RecordToolbar>
 
-    <!-- The writer behind the list: what waits, what is stored, what is lost. -->
-    <dl class="ag-rooms ag-figures ops-sink" data-pair style="--ag-rooms: 4" data-testid="ops-log-health">
-      <div v-for="figure in sinkFigures" :key="figure.key" :data-figure="figure.key">
-        <dt>{{ figure.label }}</dt>
-        <dd><span v-if="figure.tone" class="badge" :class="figure.tone === 'crit' ? 'badge-danger' : 'badge-warning'">{{ figure.value }}</span><template v-else>{{ figure.value }}</template></dd>
-      </div>
-    </dl>
-    <p v-if="health.last_error" class="ops-sink-error" role="alert">{{ t('admin.ops.systemLogs.latestWriteError') }} {{ health.last_error }}</p>
+        <div v-show="fold === 'filters'" :id="`${fieldId}-filters`" class="ag-section ops-fold">
+          <div class="ag-form ops-filters">
+            <div v-for="field in filterFields" :key="field.key" :class="{ 'ops-date': field.type === 'datetime-local' }">
+              <label class="input-label" :for="`${fieldId}-${field.key}`">{{ field.label }}</label>
+              <Select v-if="field.key === 'level'" :id="`${fieldId}-level`" v-model="filters.level" :options="filterLevelOptions" />
+              <input v-else :id="`${fieldId}-${field.key}`" v-model="filters[field.key]" :type="field.type ?? 'text'" class="input" :placeholder="field.placeholder" @keydown.enter.prevent="applyFilters" />
+            </div>
+          </div>
+          <div class="ag-floor">
+            <button type="button" class="btn btn-secondary" @click="resetFilters">{{ t('common.reset') }}</button>
+            <button type="button" class="btn btn-secondary" data-tone="crit" @click="cleanupCurrentFilter">{{ t('admin.ops.systemLogs.cleanCurrentFilters') }}</button>
+          </div>
+        </div>
 
-    <DataTable :columns="columns" :data="logs" :loading="loading" row-key="id">
-      <template #cell-message="{ row, mobile }">
-        <button type="button" class="ops-log" :data-open="mobile || openLogs.has(row.id) || undefined" :aria-expanded="mobile ? undefined : openLogs.has(row.id)" :title="mobile || openLogs.has(row.id) ? undefined : formatSystemLogDetail(row)" @click="toggleLog(row.id)">
-          <strong>{{ row.message || '—' }}</strong>
-          <small>{{ systemLogContext(row) || row.component }}</small>
-        </button>
-      </template>
-      <template #cell-level="{ row }"><span class="badge" :class="levelBadge(row.level)">{{ row.level }}</span></template>
-      <template #cell-host="{ row, mobile }"><span class="ops-host" :title="row.host || undefined"><AddressText v-if="mobile && row.host" :value="row.host" /><template v-else>{{ row.host || '—' }}</template></span></template>
-      <template #cell-created_at="{ row }"><span :title="formatTime(row.created_at)">{{ formatDateTime(row.created_at) || '—' }}</span></template>
-      <template #empty><EmptyState :title="t(failed ? 'admin.ops.systemLogs.loadFailed' : 'admin.ops.systemLogs.empty')" /></template>
-    </DataTable>
-    <div v-if="total > 0 || page > 1" class="ops-list-foot">
-      <Pagination
-        :total="total"
-        :page="page"
-        :page-size="pageSize"
-        @update:page="onPageChange"
-        @update:page-size="onPageSizeChange"
-      />
+        <div v-show="fold === 'config'" :id="`${fieldId}-config`" class="ag-section ops-fold" :aria-busy="runtimeLoading">
+          <div class="ag-form">
+            <div>
+              <label class="input-label" :for="`${fieldId}-runtime-level`">{{ t('admin.ops.systemLogs.level') }}</label>
+              <Select :id="`${fieldId}-runtime-level`" v-model="runtimeConfig.level" :options="runtimeLevelOptions" />
+            </div>
+            <div>
+              <label class="input-label" :for="`${fieldId}-runtime-stack`">{{ t('admin.ops.systemLogs.stacktraceThreshold') }}</label>
+              <Select :id="`${fieldId}-runtime-stack`" v-model="runtimeConfig.stacktrace_level" :options="stacktraceLevelOptions" />
+            </div>
+            <div>
+              <span class="input-label">{{ t('admin.ops.systemLogs.retentionDays') }}</span>
+              <LogRetentionSelect v-model="runtimeConfig.retention_days" :label="t('admin.ops.systemLogs.retentionDays')" />
+              <p class="input-hint">{{ t('admin.ops.systemLogs.retentionDaysHint') }}</p>
+            </div>
+            <div>
+              <span class="input-label">{{ t('admin.ops.systemLogs.requestRetentionDays') }}</span>
+              <LogRetentionSelect v-model="runtimeConfig.request_retention_days" :label="t('admin.ops.systemLogs.requestRetentionDays')" allow-forever />
+              <p class="input-hint">{{ t('admin.ops.systemLogs.requestRetentionDaysHint') }}</p>
+            </div>
+            <SettingRow :label="t('admin.ops.systemLogs.caller')"><Toggle v-model="runtimeConfig.caller" compact :aria-label="t('admin.ops.systemLogs.caller')" /></SettingRow>
+            <SettingRow :label="t('admin.ops.systemLogs.sampling')"><Toggle v-model="runtimeConfig.enable_sampling" compact :aria-label="t('admin.ops.systemLogs.sampling')" /></SettingRow>
+            <template v-if="runtimeConfig.enable_sampling">
+              <div>
+                <label class="input-label" :for="`${fieldId}-sampling-initial`">{{ t('admin.ops.systemLogs.samplingInitial') }}</label>
+                <input :id="`${fieldId}-sampling-initial`" v-model.number="runtimeConfig.sampling_initial" type="number" min="1" class="input" />
+              </div>
+              <div>
+                <label class="input-label" :for="`${fieldId}-sampling-thereafter`">{{ t('admin.ops.systemLogs.samplingThereafter') }}</label>
+                <input :id="`${fieldId}-sampling-thereafter`" v-model.number="runtimeConfig.sampling_thereafter" type="number" min="1" class="input" />
+              </div>
+            </template>
+            <SettingRow class="ag-wide" :label="t('admin.ops.systemLogs.persistAccessLogs')" :hint="t('admin.ops.systemLogs.persistAccessLogsHint')" keep>
+              <Toggle v-model="runtimeConfig.persist_access_logs" compact :aria-label="t('admin.ops.systemLogs.persistAccessLogs')" />
+            </SettingRow>
+          </div>
+          <div class="ag-floor">
+            <button type="button" class="btn btn-secondary" :disabled="runtimeSaving" @click="resetRuntimeConfig">{{ t('admin.ops.systemLogs.resetDefaults') }}</button>
+            <button type="button" class="btn btn-primary" :disabled="runtimeSaving || runtimeLoading || !runtimeConfigLoaded || !runtimeConfigChanged" @click="saveRuntimeConfig">
+              {{ runtimeSaving ? t('common.saving') : t('admin.ops.systemLogs.saveAndApply') }}
+            </button>
+          </div>
+        </div>
+
+        <ListFrame>
+          <DataTable :columns="columns" :data="logs" :loading="loading" row-key="id" :error="failed && !logs.length ? t('admin.ops.systemLogs.loadFailed') : undefined" @retry="fetchLogs">
+            <template #cell-message="{ row, mobile }">
+              <button type="button" class="ops-log" :data-open="mobile || openLogs.has(row.id) || undefined" :aria-expanded="mobile ? undefined : openLogs.has(row.id)" :title="mobile || openLogs.has(row.id) ? undefined : formatSystemLogDetail(row)" @click="toggleLog(row.id)">
+                <strong>{{ row.message || '—' }}</strong>
+                <small>{{ systemLogContext(row) || row.component }}</small>
+              </button>
+            </template>
+            <template #cell-level="{ row }"><span class="badge" :class="levelBadge(row.level)">{{ row.level }}</span></template>
+            <template #cell-host="{ row, mobile }"><span class="ops-host" :title="row.host || undefined"><AddressText v-if="mobile && row.host" :value="row.host" /><template v-else>{{ row.host || '—' }}</template></span></template>
+            <template #cell-created_at="{ row }"><span :title="formatTime(row.created_at)">{{ formatDateTime(row.created_at) || '—' }}</span></template>
+            <template #empty><EmptyState :title="t('admin.ops.systemLogs.empty')" /></template>
+          </DataTable>
+          <div v-if="total > 0 || page > 1">
+            <Pagination
+              :total="total"
+              :page="page"
+              :page-size="pageSize"
+              @update:page="onPageChange"
+              @update:page-size="onPageSizeChange"
+            />
+          </div>
+        </ListFrame>
+      </div>
     </div>
     <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </section>
 </template>
 
 <style scoped>
-.ops-logs { background: var(--ag-paper); }
-.ops-fold { padding-top: 1px; }
-.ops-list-foot { border-top: 1px solid var(--ag-rule); }
+.ops-find { position: relative; }
 /* A name of two lines lifts itself, not its field: the fields of a row stand level. */
 .ops-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; }
-:root body .ops-danger:not(#ag):not(#ag) { color: var(--ag-crit-ink) !important; }
-.ops-sink { border-block: 1px solid var(--ag-rule); }
-:root body .ops-sink dd:not(#ag) { display: flex; align-items: center; justify-content: center; height: 32px; }
+:root body .ops-sink dd:not(#ag) { display: flex; align-items: center; justify-content: center; height: var(--ag-control-sm); }
 :root body .ops-sink dd > .badge:not(#ag):not(#ag) { font-size: inherit; font-weight: inherit; line-height: inherit; }
-:root body .ops-sink-error:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); border-bottom: 1px solid var(--ag-rule) !important; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; color: var(--ag-crit-ink) !important; }
+:root body .ops-sink-error:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-06); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; overflow-wrap: anywhere; color: var(--ag-crit-ink) !important; }
 /* One record is two lines: what happened, and where. Pressing it opens the whole of the second. */
 :root body .ops-log:not(#ag) { display: grid; width: 100%; min-width: 0; padding: 0; border: 0 !important; background: transparent !important; text-align: left; }
 :root body .ops-host:not(#ag) { overflow-wrap: anywhere; }
-:root body .ops-logs :deep(.table-wrapper .ops-host):not(#ag) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long host name takes the row's two lines. */
+:root body .ops-logs :deep(.table-wrapper .ops-host):not(#ag) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 :root body .ops-log > :is(strong, small):not(#ag) { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root body .ops-log > strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; }
-:root body .ops-log > small:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ops-log > strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+:root body .ops-log > small:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 :root body .ops-log[data-open] > :is(strong, small):not(#ag) { white-space: normal; overflow-wrap: anywhere; }
-:root body .ops-log:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: 4px; }
-:root body .ops-logs :deep(.table-wrapper tr > [data-column='message']):not(#ag):not(#ag) { width: 58%; }
-:root body .ops-logs :deep(.table-wrapper tr > [data-column='created_at']):not(#ag):not(#ag) { padding-inline-end: calc(var(--ag-u) * 1.5) !important; text-align: right; }
+:root body .ops-log:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: var(--ag-focus); }
+/* A level and a time keep the width of their words; what happened has the rest. */
+:root body .ops-logs :deep(.table-wrapper tr > [data-column='message']):not(#ag):not(#ag) { width: auto; }
+:root body .ops-logs :deep(.table-wrapper tr > [data-column='level']):not(#ag):not(#ag) { width: 96px; }
+:root body .ops-logs :deep(.table-wrapper tr > [data-column='host']):not(#ag):not(#ag) { width: 16%; }
+:root body .ops-logs :deep(.table-wrapper tr > [data-column='created_at']):not(#ag):not(#ag) { width: 152px; padding-inline-end: var(--ag-space-06) !important; text-align: right; }
 /* On a card the second line runs from wall to wall, under the mark of the first. */
 .ops-logs :deep(.data-card-roles) { position: relative; }
 :root body .ops-logs :deep(.data-card-roles > [data-mobile-role='title']):not(#ag):not(#ag) { flex: 1 1 100%; }
 :root body .ops-logs :deep(.data-card-roles > [data-mobile-role='corner']):not(#ag):not(#ag) { position: absolute; top: 0; right: 0; }
-:root body .ops-logs :deep(.data-card-roles .ops-log > strong):not(#ag) { padding-inline-end: 80px; }
+:root body .ops-logs :deep(.data-card-roles .ops-log > strong):not(#ag) { padding-inline-end: var(--ag-space-11); }
 @media (max-width: 1023px) { .ops-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767px) {
   .ops-filters > .ops-date { grid-column: 1 / -1; }
   /* The range and the words to find each need a whole line. */
   :root body .ops-logs :deep(.ag-record-search):not(#ag):not(#ag) { grid-auto-flow: row; }
 }
+/* A search is read in its order: the range, the words, then the button that looks for them. */
+@media (max-width: 1023px) { .ops-logs :deep(.ag-record-primary) { order: 0; } }
 </style>

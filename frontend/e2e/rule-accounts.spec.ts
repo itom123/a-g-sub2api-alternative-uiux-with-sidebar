@@ -25,12 +25,12 @@ for (const locale of ['en', 'zh'] as const) {
       if (channel) {
         await dialog.getByRole('checkbox', { name: /OpenAI/i }).check()
         await dialog.getByRole('tab', { name: /OpenAI/i }).click()
-        await dialog.getByRole('button', { name: /Add Rule|添加规则/ }).click()
+        await dialog.getByRole('button', { name: /Add rule|添加规则/ }).click()
       } else {
         await dialog.getByRole('tab', { name: /Models|模型/ }).click()
         const routing = dialog.locator('[id$="-switch-create-form-model-routing-enabled"]')
         if (await routing.getAttribute('aria-checked') !== 'true') await routing.click()
-        await dialog.getByRole('button', { name: /Add Routing Rule|添加路由规则/ }).click()
+        await dialog.getByRole('button', { name: /Add routing rule|添加路由规则/ }).click()
       }
       const field = dialog.locator('.rule-account-search:visible').first()
       const input = field.getByRole('combobox')

@@ -1,6 +1,8 @@
 <template>
-  <!-- A ledger of headers: number, name, value, cross. Then what adds to it, then the four values the gateway can fill in itself. -->
+  <!-- A ledger of headers: number, name, value, cross, as free fields 8px apart. Then what adds to it, then the four values the gateway can
+       fill in itself. -->
   <div class="ag-sections">
+    <div v-if="rows.length" class="header-list">
     <div v-for="(row, index) in rows" :key="getHeaderOverrideRowKey(row)" class="header-row">
       <div class="ag-tool-room header-rooms">
         <span class="header-mark" aria-hidden="true">{{ index + 1 }}</span>
@@ -51,6 +53,7 @@
       </p>
       <p v-if="!allowVariables" class="input-hint">{{ t('admin.accounts.headerOverride.emptyValueHint') }}</p>
     </div>
+    </div>
 
     <HeaderOverrideJsonTools :rows="rows" @update:rows="emit('update:rows', $event)">
       <button type="button" class="btn btn-secondary" @click="addRow">
@@ -60,8 +63,8 @@
     </HeaderOverrideJsonTools>
 
     <!-- 身份上报变量 -->
-    <SetSection v-if="allowVariables" bare :level="4" :title="t('admin.accounts.headerOverride.variablesTitle')" data-testid="header-override-variables">
-      <div class="header-variables ag-rooms" data-full="4">
+    <SetSection v-if="allowVariables" :level="4" :title="t('admin.accounts.headerOverride.variablesTitle')" data-testid="header-override-variables">
+      <div class="header-variables ag-rooms ag-frame ag-wide" data-full="4">
         <button
           v-for="variable in HEADER_OVERRIDE_VARIABLES"
           :key="variable"
@@ -219,20 +222,25 @@ const removeRow = (index: number) => {
 </script>
 
 <style scoped>
-.header-row { container: header-row / inline-size; }
-:root body .header-rooms.ag-tool-room:not(#ag) { grid-template-columns: var(--ag-band) minmax(0, 1fr) minmax(0, 1fr) var(--ag-band); background: var(--ag-rule); }
+.header-list { container: header-list / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-set); padding: var(--ag-space-05) var(--ag-pad-room); }
+/* Straight under the section's title the title gives the air. */
+.ag-title-card + .ag-form-bare > .ag-sections > .header-list:first-child { padding-top: 0; }
+/* On a narrow list a header takes two lines: the headers then stand 16px apart. */
+@container header-list (max-width: 30rem) { .header-row + .header-row { padding-top: var(--ag-space-03); } }
+.header-row { container: header-row / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-help); }
+:root body .header-rooms.ag-tool-room:not(#ag) { grid-template-columns: var(--ag-control) minmax(0, 1fr) minmax(0, 1fr) var(--ag-control); }
 .header-mark { display: flex; align-items: center; justify-content: center; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
-:root body .header-rooms > .input:not(#ag):not(#ag) { padding: 0 12px; font-size: var(--ag-type-caption) !important; text-overflow: ellipsis; }
-:root body .header-rooms > .input[aria-invalid='true']:not(#ag):not(#ag) { outline: 1px solid var(--ag-crit); outline-offset: -5px; }
-.header-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; min-height: 32px; margin: 0; padding: 4px 12px; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; overflow-wrap: anywhere; }
-.ag-sections > .header-line { padding: 12px calc(var(--ag-u) * 1.5); border: 0; text-wrap: balance; }
-.header-variable { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; padding: 8px; font-size: var(--ag-type-caption); line-height: 16px; text-align: center; }
-.header-variable > code { font-weight: 700; }
-.header-variable:is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+:root body .header-rooms > .input:not(#ag):not(#ag) { text-overflow: ellipsis; }
+.header-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--ag-space-03); margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; overflow-wrap: anywhere; }
+.ag-sections > .header-line { padding: var(--ag-space-04) var(--ag-pad-room); text-wrap: balance; }
+.header-variable { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; padding: var(--ag-space-03); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+.header-variable > code { font-weight: 600; }
+.header-variable:hover { background: var(--ag-hover) !important; }
+.header-variable:focus-visible { outline-offset: -4px; }
 .header-notes > p { margin: 0; }
-.header-notes > p + p { margin-top: 8px; }
+.header-notes > p + p { margin-top: var(--ag-space-03); }
 @container header-row (max-width: 30rem) {
-  :root body .header-rooms.ag-tool-room:not(#ag) { grid-auto-flow: row; grid-template-columns: var(--ag-band) minmax(0, 1fr) var(--ag-band); }
+  :root body .header-rooms.ag-tool-room:not(#ag) { grid-auto-flow: row; grid-template-columns: var(--ag-control) minmax(0, 1fr) var(--ag-control); }
   :root body .header-rooms > .header-mark:not(#ag):not(#ag) { grid-area: 1 / 1 / 3 / 2 !important; }
   :root body .header-rooms > .btn:not(#ag):not(#ag) { grid-area: 1 / 3 / 3 / 4 !important; height: 100% !important; }
 }

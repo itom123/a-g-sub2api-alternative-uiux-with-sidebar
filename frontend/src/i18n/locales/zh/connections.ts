@@ -88,7 +88,7 @@ export default {
     siteBotHint: '在 Telegram 查询余额和用量，请用侧边栏的「Telegram」。',
     gwsSetup: '在 Google 的页面上授权，再把重定向页面里的代码粘贴回来。',
     gwsOpenLogin: '打开 Google 授权',
-    gwsCodeHint: '重定向页面打不开时，粘贴浏览器地址栏里的完整地址。',
+    gwsCodeHint: '页面打不开时，粘贴地址栏里的完整地址。',
     gwsCode: 'Google 授权码或重定向地址',
     gwsStart: '开始 Google 授权',
     gwsComplete: '完成授权',

@@ -15,7 +15,7 @@
     </div>
     <p v-if="error" class="ag-usage-band" role="alert" data-tone="crit" :title="error">{{ truncatedError }}</p>
     <!-- A verb: the earlier noun ("5h/weekly") read as a caption and nobody found the refresh. -->
-    <div class="ag-floor">
+    <div class="ag-floor" data-bleed>
       <button
         type="button"
         class="btn btn-secondary"

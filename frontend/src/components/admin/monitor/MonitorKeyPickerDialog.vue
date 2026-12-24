@@ -7,7 +7,7 @@
   >
     <!-- One key is one row and the whole row is its button. -->
     <div class="ag-sections">
-      <div class="ag-tool-room"><SearchInput v-model="search" :placeholder="t('keys.searchPlaceholder')" /></div>
+      <div class="ag-form"><SearchInput v-model="search" class="ag-wide" :placeholder="t('keys.searchPlaceholder')" /></div>
       <div v-if="loading" class="ag-room-state" role="status"><LoadingSpinner /><span class="sr-only">{{ t('common.loading') }}</span></div>
       <div v-else-if="filteredKeys.length === 0" class="ag-room-state monitor-key-none">
         <p>{{ t('admin.channelMonitor.form.noActiveKey') }}</p>
@@ -92,16 +92,17 @@ const filteredKeys = computed<ApiKey[]>(() => {
 /* The soft line lies in the gap, so every row keeps its height. */
 .monitor-keys > li + li::before { content: ''; position: absolute; inset: -1px 0 auto; height: 1px; background: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
 .monitor-keys > li { position: relative; }
-:root body .monitor-keys button:not(#ag) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 5fr); align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 8px 24px; text-align: center; font-size: var(--ag-type-caption); line-height: 20px; }
-:root body .monitor-keys button:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
-.monitor-keys strong { overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+:root body .monitor-keys button:not(#ag) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 5fr); align-items: center; gap: var(--ag-space-05); width: 100%; min-height: var(--ag-row-list); padding: var(--ag-space-03) var(--ag-space-06); text-align: center; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .monitor-keys button:hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .monitor-keys button:focus-visible:not(#ag) { outline-offset: calc(-2 * var(--ag-focus)); }
+.monitor-keys strong { overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-align: start; text-overflow: ellipsis; white-space: nowrap; }
 .monitor-keys button > span:last-child { justify-self: end; min-width: 0; max-width: 100%; }
-.monitor-key-none { flex-direction: column; gap: 4px; }
-.monitor-key-none > p { margin: 0; font-size: var(--ag-type-body); line-height: 24px; }
-.monitor-key-none > small { font-size: var(--ag-type-caption); line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+.monitor-key-none { flex-direction: column; gap: var(--ag-space-02); }
+.monitor-key-none > p { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.monitor-key-none > small { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
 @media (max-width: 767px) {
   /* Name and key share the first line, the group takes the second. */
-  :root body .monitor-keys button:not(#ag) { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; min-height: 80px; padding-inline: 16px; }
+  :root body .monitor-keys button:not(#ag) { grid-template-columns: minmax(0, 1fr) auto; gap: var(--ag-space-02) var(--ag-space-05); min-height: var(--ag-row-list-tall); padding-inline: var(--ag-space-05); }
   .monitor-keys button > span:last-child { grid-column: 1 / -1; justify-self: start; }
 }
 </style>

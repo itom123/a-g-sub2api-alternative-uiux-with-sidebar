@@ -1,7 +1,7 @@
 <template>
   <BaseDialog :show="Boolean(apiKey)" :title="t('ccSwitchImport.title')" width="wide" @close="emit('close')">
     <!-- Import into CC Switch. PR 52's flow and checks are unchanged; this is their composition: the key being imported on
-         the axis, then two halves of one width. On the left the three choices in the order they decide each other (app,
+         the axis, then one form in twin columns: on the left the three choices in the order they decide each other (app,
          route, model), on the right exactly what they hand over. What is optional waits in a drawer below, what must be
          done afterwards is said once under it, and a failure stands in the foot, right above the button it disables.
          Choices stay native selects, like every form. -->
@@ -11,13 +11,13 @@
       <ol class="ccs-steps">
         <li class="ccs-step" data-step="client">
           <h4 class="ccs-name">1 · <label :for="`ccs-client-${apiKey?.id}`">{{ t('ccSwitchImport.client') }}</label></h4>
-          <NativeSelect :id="`ccs-client-${apiKey?.id}`" v-model="chosenClient" fill data-testid="ccs-client" :disabled="busy">
+          <NativeSelect :id="`ccs-client-${apiKey?.id}`" v-model="chosenClient" data-testid="ccs-client" :disabled="busy">
             <option v-for="option in clients" :key="option" :value="option">{{ t(`ccSwitchImport.clients.${option}`) }}</option>
           </NativeSelect>
         </li>
         <li class="ccs-step" data-step="route">
           <h4 class="ccs-name">2 · <label :for="`ccs-route-${apiKey?.id}`">{{ t('ccSwitchImport.route') }}</label></h4>
-          <NativeSelect :id="`ccs-route-${apiKey?.id}`" v-model="route" fill data-testid="ccs-route" :disabled="busy">
+          <NativeSelect :id="`ccs-route-${apiKey?.id}`" v-model="route" data-testid="ccs-route" :disabled="busy">
             <option v-for="option in routes" :key="option.endpoint" :value="option.endpoint">{{ option.name }} · {{ option.endpoint.replace(/^https?:\/\//, '') }}</option>
           </NativeSelect>
           <p v-if="selectedRoute?.description" class="input-hint">{{ selectedRoute.description }}</p>
@@ -27,7 +27,7 @@
             <h4>3 · <label :for="`ccs-model-${apiKey?.id}`">{{ t('ccSwitchImport.model') }}</label></h4>
             <RefreshButton :label="t('ccSwitchImport.refresh')" :loading="loading" :disabled="busy" data-testid="ccs-reload" @refresh="loadModels" />
           </div>
-          <NativeSelect :id="`ccs-model-${apiKey?.id}`" v-model="model" fill data-testid="ccs-model" :disabled="busy">
+          <NativeSelect :id="`ccs-model-${apiKey?.id}`" v-model="model" data-testid="ccs-model" :disabled="busy">
             <option value="" disabled>{{ t(loading ? 'ccSwitchImport.loading' : eligibleModels.length || error ? 'ccSwitchImport.chooseModel' : 'ccSwitchImport.noModels') }}</option>
             <option v-for="option in eligibleModels" :key="option" :value="option">{{ option }}</option>
           </NativeSelect>
@@ -55,21 +55,23 @@
 
       <details v-if="client === 'claude' || client === 'codex'" :key="client" class="ccs-options">
         <summary>{{ t(client === 'claude' ? 'ccSwitchImport.roles' : 'ccSwitchImport.codexTransport') }}</summary>
-        <div v-if="client === 'claude'" class="ag-rooms ccs-choices" style="--ag-rooms: 3" data-stack>
+        <div v-if="client === 'claude'" class="ccs-choices">
           <div v-for="role in CLAUDE_MODEL_ROLES" :key="role" class="ccs-step">
             <h4 class="ccs-name"><label :for="`ccs-role-${role}-${apiKey?.id}`">{{ role }}</label></h4>
-            <NativeSelect :id="`ccs-role-${role}-${apiKey?.id}`" v-model="roleModels[role]" fill :data-testid="`ccs-role-${role}`" :disabled="busy">
+            <NativeSelect :id="`ccs-role-${role}-${apiKey?.id}`" v-model="roleModels[role]" :data-testid="`ccs-role-${role}`" :disabled="busy">
               <option value="">{{ t('ccSwitchImport.inheritModel') }}</option>
               <option v-for="option in eligibleModels" :key="option" :value="option">{{ option }}</option>
             </NativeSelect>
             <p class="input-hint">{{ t('ccSwitchImport.rolesNote') }}</p>
           </div>
         </div>
-        <NativeSelect v-else v-model="chosenTransport" fill :aria-label="t('ccSwitchImport.codexTransport')" data-testid="ccs-transport" :disabled="busy">
-          <option value="">{{ t('ccSwitchImport.codexTransportDefault') }}</option>
-          <option value="http">{{ t('ccSwitchImport.codexTransportHttp') }}</option>
-          <option v-if="verifiedKey?.group?.platform !== 'composite'" value="websocket">{{ t('ccSwitchImport.codexTransportWebSocket') }}</option>
-        </NativeSelect>
+        <div v-else class="ccs-choices">
+          <NativeSelect v-model="chosenTransport" :aria-label="t('ccSwitchImport.codexTransport')" data-testid="ccs-transport" :disabled="busy">
+            <option value="">{{ t('ccSwitchImport.codexTransportDefault') }}</option>
+            <option value="http">{{ t('ccSwitchImport.codexTransportHttp') }}</option>
+            <option v-if="verifiedKey?.group?.platform !== 'composite'" value="websocket">{{ t('ccSwitchImport.codexTransportWebSocket') }}</option>
+          </NativeSelect>
+        </div>
       </details>
 
       <!-- What the choice asks for or cannot do -->
@@ -224,36 +226,46 @@ onBeforeUnmount(() => { ++generation; controller?.abort() })
 </script>
 
 <style scoped>
-:root body .ccs-key:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 12px; min-height: var(--ag-band); margin: 0; padding: 12px calc(var(--ag-u) * 1.5); background: var(--ag-paper) !important; text-align: center; }
-/* Two halves: the choices stand one under the other, the preview is exactly as tall as the three of them. */
-.ccs-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--ag-rule); }
-.ccs-step { position: relative; display: grid; grid-column: 1; grid-template-rows: var(--ag-band) auto; gap: 1px; min-width: 0; background: var(--ag-rule); }
-.ccs-step[data-step='preview'] { grid-column: 2; grid-row: 1 / span 3; grid-template-rows: var(--ag-band) minmax(0, 1fr); }
-:root body .ccs-name:not(#ag) { position: relative; display: flex; align-items: center; justify-content: center; gap: 1ch; margin: 0; padding: 0 56px; background: var(--ag-paper); font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); text-align: center; }
-:root body .ccs-name > h4:not(#ag) { display: flex; gap: 1ch; margin: 0; font: inherit; }
-:root body .ccs-name > .ag-refresh:not(#ag) { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); }
-.ccs-preview { display: grid; grid-auto-rows: minmax(28px, 1fr); margin: 0; background: var(--ag-paper); }
-.ccs-preview > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px calc(var(--ag-u) * 1.5); }
-.ccs-preview > div + div { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-.ccs-preview dt { flex: none; }
+:root body .ccs-key:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 var(--ag-space-04); min-height: var(--ag-band); margin: 0; padding: var(--ag-space-04) var(--ag-space-06); background: var(--ag-paper) !important; text-align: center; }
+/* One form in twin columns: the three choices one under the other, each name over its field, and beside them what they hand
+   over. A preview longer than the choices leaves their spaces as they are. */
+.ccs-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; gap: var(--ag-gap-field) var(--ag-gap-column); margin: 0; padding: var(--ag-pad-room); list-style: none; background: var(--ag-paper); }
+.ccs-step { position: relative; grid-column: 1; min-width: 0; }
+.ccs-step[data-step='preview'] { grid-column: 2; grid-row: 1 / span 3; }
+:root body .ccs-name:not(#ag) { position: relative; margin: 0 0 var(--ag-gap-label); font-size: var(--ag-type-reading); font-weight: 400; line-height: var(--ag-lead-reading); }
+:root body .ccs-name > h4:not(#ag) { margin: 0; font: inherit; }
+/* The mark that reads the models again ends on the right edge of its field. */
+:root body .ccs-name > .ag-refresh:not(#ag) { position: absolute; top: calc(var(--ag-lead-reading) / 2); right: calc(var(--ag-space-03) * -1); transform: translateY(-50%); }
+/* What is handed over reads like every list of facts (FactList.vue): the name at the left, the value at the right. */
+.ccs-preview { margin: 0; }
+:root body .ccs-preview:not(#ag) { border-block: 1px solid var(--ag-wall) !important; }
+.ccs-preview > div { display: grid; grid-template-columns: fit-content(50%) minmax(min-content, 1fr); align-items: center; column-gap: var(--ag-gap-group); min-height: var(--ag-control); padding-block: var(--ag-space-03); }
+:root body .ccs-preview > div + div:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
 :root body .ccs-preview dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-:root body .ccs-preview dd:not(#ag) { min-width: 0; margin: 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); text-align: right; font-variant-ligatures: none; overflow-wrap: anywhere; }
-:root body .ccs-pending:not(#ag) { display: flex; align-items: center; justify-content: center; margin: 0; padding: var(--ag-u); min-height: calc(var(--ag-u) * 6); background: var(--ag-paper); font-size: var(--ag-type-caption); text-align: center; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
-/* What is optional waits in a drawer; its name stands on the axis. */
+/* A role is written as it is over its field: Haiku, Sonnet, Opus. */
+.ccs-preview dt::first-letter { text-transform: uppercase; }
+:root body .ccs-preview dd:not(.input-hint):not(#ag) { min-width: 0; margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-align: right; font-variant-ligatures: none; overflow-wrap: anywhere; }
+:root body .ccs-pending:not(#ag) { margin: 0; padding-block: var(--ag-space-03); border-block: 1px solid var(--ag-wall) !important; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+/* What is optional waits in a drawer; its name stands on the axis, its fields under it like the form above. */
 .ccs-options { background: var(--ag-paper); }
 :root body .ccs-options > summary:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); list-style: none; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 .ccs-options > summary::-webkit-details-marker { display: none; }
 :root body .ccs-options > summary:not(#ag)::before { content: none; }
-.ccs-choices, .ccs-options > .native-select { border-top: 1px solid var(--ag-rule); }
-.ccs-choices > .ccs-step { grid-column: auto; }
+.ccs-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-gap-field) var(--ag-gap-column); padding: var(--ag-space-03) var(--ag-pad-room) var(--ag-pad-room); }
+.ccs-choices > * { grid-column: auto; }
+.ccs-choices > .native-select { grid-column: 1 / -1; }
 .ccs-choices label { text-transform: capitalize; }
-.ccs-notes { display: grid; gap: 4px; padding: var(--ag-u) calc(var(--ag-u) * 1.5); background: var(--ag-paper); text-align: center; text-wrap: balance; }
+.ccs-notes { display: grid; gap: var(--ag-space-02); padding: var(--ag-space-05) var(--ag-space-06); background: var(--ag-paper); text-align: center; text-wrap: balance; }
 :root body .ccs-notes > p:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 :root body .ccs-error:not(#ag) { margin: 0; color: var(--ag-crit-ink) !important; }
 @media (max-width: 767px) {
-  .ccs-steps { grid-template-columns: minmax(0, 1fr); }
+  .ccs-steps, .ccs-choices { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .ccs-step[data-step='preview'] { grid-column: 1; grid-row: auto; }
+  .ccs-notes { padding-inline: var(--ag-space-05); }
+  /* On a phone a sentence is read, not a caption (owner, 10 December 2026). */
+  :root body .ccs-notes > p:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 }
 /* Chinese lines break after a mark, never inside a word. */
 :root:lang(zh) body .ccs-notes > p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+@media (min-width: 768px) { :root:lang(zh) body .ccs-preview dd:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 </style>

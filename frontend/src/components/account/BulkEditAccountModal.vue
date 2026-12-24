@@ -13,36 +13,32 @@
         <p v-if="isMixedPlatform"><span class="badge badge-warning">{{ platformsSpanned }}</span> {{ t('admin.accounts.bulkEdit.mixedPlatformWarning') }}</p>
       </div>
 
-      <SetSection bare :title="t('common.status')" data-testid="bulk-status">
+      <SetSection :title="t('common.status')" data-testid="bulk-status">
         <template #left><BulkCheck v-model="enableStatus" quarter name="status" :label="t('common.status')" controls="bulk-edit-status" /></template>
         <template v-if="enableStatus" #default>
-          <div id="bulk-edit-status" class="ag-choice-grid ag-rooms" data-pair style="--ag-rooms: 2" role="group" aria-labelledby="bulk-edit-status-label">
-            <ChoiceButton v-for="option in statusOptions" :key="option.value" :label="option.label" :selected="status === option.value" @click="status = option.value" />
+          <div id="bulk-edit-status" class="ag-segmented ag-wide w-full" role="group" aria-labelledby="bulk-edit-status-label">
+            <button v-for="option in statusOptions" :key="option.value" type="button" :aria-pressed="status === option.value" @click="status = option.value">{{ option.label }}</button>
           </div>
         </template>
       </SetSection>
 
-      <SetSection bare :title="t('admin.accounts.sections.credentials')">
-        <div class="ag-sections">
-          <GrokBaseUrlPresets v-if="allTargetsGrok" :current-url="enableBaseUrl ? baseUrl : ''" @select="baseUrl = $event; enableBaseUrl = true" />
-          <div class="ag-form" data-run>
-            <BulkField v-model="enableBaseUrl" name="base-url" :label="t('admin.accounts.baseUrl')" :hint="t('admin.accounts.bulkEdit.baseUrlNotice')">
-              <input
-                v-model="baseUrl"
-                id="bulk-edit-base-url"
-                type="text"
-                :disabled="!enableBaseUrl"
-                class="input"
-                :placeholder="t('admin.accounts.bulkEdit.baseUrlPlaceholder')"
-                aria-labelledby="bulk-edit-base-url-label"
-              />
-            </BulkField>
-            <!-- Upstream billing auto probe (any API-key platform) -->
-            <BulkField v-if="allBillingProbeCapable" v-model="enableUpstreamBillingAutoProbe" name="upstream-billing-auto-probe" :label="t('admin.accounts.upstreamBilling.autoProbe')" body="bulk-edit-upstream-billing-auto-probe" :hint="t('admin.accounts.upstreamBilling.autoProbeHint')">
-              <Select v-model="upstreamBillingAutoProbeMode" :disabled="!enableUpstreamBillingAutoProbe" data-testid="bulk-edit-upstream-billing-auto-probe-select" :options="upstreamBillingAutoProbeOptions" aria-labelledby="bulk-edit-upstream-billing-auto-probe-label" />
-            </BulkField>
-          </div>
-        </div>
+      <SetSection :title="t('admin.accounts.sections.credentials')">
+        <GrokBaseUrlPresets v-if="allTargetsGrok" class="ag-wide" :current-url="enableBaseUrl ? baseUrl : ''" @select="baseUrl = $event; enableBaseUrl = true" />
+        <BulkField v-model="enableBaseUrl" :class="{ 'ag-wide': !allBillingProbeCapable }" name="base-url" :label="t('admin.accounts.baseUrl')" :hint="t('admin.accounts.bulkEdit.baseUrlNotice')">
+          <input
+            v-model="baseUrl"
+            id="bulk-edit-base-url"
+            type="text"
+            :disabled="!enableBaseUrl"
+            class="input"
+            :placeholder="t('admin.accounts.bulkEdit.baseUrlPlaceholder')"
+            aria-labelledby="bulk-edit-base-url-label"
+          />
+        </BulkField>
+        <!-- Upstream billing auto probe (any API-key platform) -->
+        <BulkField v-if="allBillingProbeCapable" v-model="enableUpstreamBillingAutoProbe" name="upstream-billing-auto-probe" :label="t('admin.accounts.upstreamBilling.autoProbe')" body="bulk-edit-upstream-billing-auto-probe" :hint="t('admin.accounts.upstreamBilling.autoProbeHint')">
+          <Select v-model="upstreamBillingAutoProbeMode" :disabled="!enableUpstreamBillingAutoProbe" data-testid="bulk-edit-upstream-billing-auto-probe-select" :options="upstreamBillingAutoProbeOptions" aria-labelledby="bulk-edit-upstream-billing-auto-probe-label" />
+        </BulkField>
       </SetSection>
 
       <ModelRulesSection
@@ -63,6 +59,10 @@
 
       <SetSection :title="t('admin.accounts.sections.routing')">
         <BulkField v-model="enableGroups" class="ag-wide" name="groups" :label="t('nav.groups')" :note="t('common.selectedCount', { count: groupIds.length })" body="bulk-edit-groups">
+          <!-- Replace, or leave what each account has and only add or take away -->
+          <div class="ag-segmented w-full bulk-group-modes" role="group" aria-labelledby="bulk-edit-groups-label">
+            <button v-for="mode in groupModes" :key="mode" type="button" :aria-pressed="groupMode === mode" :data-testid="`bulk-groups-${mode}`" @click="groupMode = mode">{{ t(`bulk.modes.${mode}`) }}</button>
+          </div>
           <GroupSelector v-model="groupIds" :groups="groups" hide-label aria-labelledby="bulk-edit-groups-label" />
         </BulkField>
         <BulkField v-model="enableProxy" class="ag-wide" name="proxy" :label="t('admin.accounts.proxy')" body="bulk-edit-proxy-body">
@@ -88,73 +88,71 @@
 
       <!-- RPM Limit (仅全部为 Anthropic OAuth/SetupToken 时显示) -->
       <template v-if="allAnthropicOAuthOrSetupToken">
-        <SetSection bare :title="t('admin.accounts.quotaControl.rpmLimit.label')">
+        <SetSection :title="t('admin.accounts.quotaControl.rpmLimit.label')">
           <template #left><BulkCheck v-model="enableRpmLimit" quarter name="rpm-limit" :label="t('admin.accounts.quotaControl.rpmLimit.label')" /></template>
           <template v-if="enableRpmLimit" #right>
             <Toggle v-model="rpmLimitEnabled" compact :aria-label="t('admin.accounts.quotaControl.rpmLimit.label')" />
             <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.hint') }}</p>
           </template>
           <template v-if="enableRpmLimit && rpmLimitEnabled" #default>
-            <div class="ag-sections">
-              <div class="ag-choice-grid ag-rooms" role="group" :aria-label="t('admin.accounts.quotaControl.rpmLimit.strategy')">
-                <ChoiceButton
-                  :label="t('admin.accounts.quotaControl.rpmLimit.strategyTiered')"
-                  :detail="t('admin.accounts.quotaControl.rpmLimit.strategyTieredHint')"
-                  :selected="bulkRpmStrategy === 'tiered'"
-                  @click="bulkRpmStrategy = 'tiered'"
-                />
-                <ChoiceButton
-                  :label="t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt')"
-                  :detail="t('admin.accounts.quotaControl.rpmLimit.strategyStickyExemptHint')"
-                  :selected="bulkRpmStrategy === 'sticky_exempt'"
-                  @click="bulkRpmStrategy = 'sticky_exempt'"
-                />
-              </div>
-              <div class="ag-form" data-run>
-                <div>
-                  <label :for="`${fieldId}-bulk-base-rpm`" class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpm') }}</label>
-                  <input
-                    :id="`${fieldId}-bulk-base-rpm`"
-                    v-model.number="bulkBaseRpm"
-                    type="number"
-                    min="1"
-                    max="1000"
-                    step="1"
-                    class="input"
-                    :placeholder="t('admin.accounts.quotaControl.rpmLimit.baseRpmPlaceholder')"
-                  />
-                  <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpmHint') }}</p>
-                </div>
-                <div v-if="bulkRpmStrategy === 'tiered'">
-                  <label :for="`${fieldId}-bulk-rpm-sticky-buffer`" class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBuffer') }}</label>
-                  <input
-                    :id="`${fieldId}-bulk-rpm-sticky-buffer`"
-                    v-model.number="bulkRpmStickyBuffer"
-                    type="number"
-                    min="1"
-                    step="1"
-                    class="input"
-                    :placeholder="t('admin.accounts.quotaControl.rpmLimit.stickyBufferPlaceholder')"
-                  />
-                  <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBufferHint') }}</p>
-                </div>
-              </div>
+            <div class="ag-choice-grid ag-rooms ag-wide" role="group" :aria-label="t('admin.accounts.quotaControl.rpmLimit.strategy')">
+              <ChoiceButton
+                :label="t('admin.accounts.quotaControl.rpmLimit.strategyTiered')"
+                :detail="t('admin.accounts.quotaControl.rpmLimit.strategyTieredHint')"
+                :selected="bulkRpmStrategy === 'tiered'"
+                @click="bulkRpmStrategy = 'tiered'"
+              />
+              <ChoiceButton
+                :label="t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt')"
+                :detail="t('admin.accounts.quotaControl.rpmLimit.strategyStickyExemptHint')"
+                :selected="bulkRpmStrategy === 'sticky_exempt'"
+                @click="bulkRpmStrategy = 'sticky_exempt'"
+              />
+            </div>
+            <div :class="{ 'ag-wide': bulkRpmStrategy !== 'tiered' }">
+              <label :for="`${fieldId}-bulk-base-rpm`" class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpm') }}</label>
+              <input
+                :id="`${fieldId}-bulk-base-rpm`"
+                v-model.number="bulkBaseRpm"
+                type="number"
+                min="1"
+                max="1000"
+                step="1"
+                class="input"
+                :placeholder="t('admin.accounts.quotaControl.rpmLimit.baseRpmPlaceholder')"
+              />
+              <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpmHint') }}</p>
+            </div>
+            <div v-if="bulkRpmStrategy === 'tiered'">
+              <label :for="`${fieldId}-bulk-rpm-sticky-buffer`" class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBuffer') }}</label>
+              <input
+                :id="`${fieldId}-bulk-rpm-sticky-buffer`"
+                v-model.number="bulkRpmStickyBuffer"
+                type="number"
+                min="1"
+                step="1"
+                class="input"
+                :placeholder="t('admin.accounts.quotaControl.rpmLimit.stickyBufferPlaceholder')"
+              />
+              <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBufferHint') }}</p>
             </div>
           </template>
         </SetSection>
 
         <!-- 用户消息限速模式（独立于 RPM 开关，始终可见）: no choice leaves it as it is, a second click takes the choice back -->
-        <SetSection bare :title="t('admin.accounts.quotaControl.rpmLimit.userMsgQueue')">
-          <div class="ag-choice-grid ag-rooms" style="--ag-rooms: 3" role="group" :aria-label="t('admin.accounts.quotaControl.rpmLimit.userMsgQueue')">
-            <ChoiceButton
-              v-for="option in umqModeOptions"
-              :key="option.value"
-              :label="option.label"
-              :selected="userMsgQueueMode === option.value"
-              @click="userMsgQueueMode = userMsgQueueMode === option.value ? null : option.value"
-            />
+        <SetSection :title="t('admin.accounts.quotaControl.rpmLimit.userMsgQueue')">
+          <div class="ag-wide">
+            <div class="ag-segmented w-full" role="group" :aria-label="t('admin.accounts.quotaControl.rpmLimit.userMsgQueue')">
+              <button
+                v-for="option in umqModeOptions"
+                :key="option.value"
+                type="button"
+                :aria-pressed="userMsgQueueMode === option.value"
+                @click="userMsgQueueMode = userMsgQueueMode === option.value ? null : option.value"
+              >{{ option.label }}</button>
+            </div>
+            <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.userMsgQueueHint') }}</p>
           </div>
-          <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.userMsgQueueHint') }}</p>
         </SetSection>
       </template>
 
@@ -241,7 +239,7 @@
           <SetSection v-if="allOpenAIPassthroughCapable" bare :level="4" :title="t('admin.accounts.openai.compactModelMapping')">
             <template #left><BulkCheck v-model="enableOpenAICompactModelMapping" quarter name="openai-compact-model-mapping" :label="t('admin.accounts.openai.compactModelMapping')" /></template>
             <template v-if="enableOpenAICompactModelMapping" #default>
-              <div id="bulk-edit-openai-compact-model-mapping">
+              <div id="bulk-edit-openai-compact-model-mapping" class="ag-sections">
                 <ModelMappingList :rows="openAICompactModelMappings" short-labels add-test-id="bulk-edit-openai-compact-model-mapping-add" @add="addOpenAICompactModelMapping" @remove="removeOpenAICompactModelMapping" />
                 <p class="input-hint">{{ t('admin.accounts.openai.compactModelMappingDesc') }}</p>
               </div>
@@ -288,7 +286,7 @@
     :show="showMixedChannelWarning"
     :title="t('admin.accounts.mixedChannelWarningTitle')"
     :message="mixedChannelWarningMessage"
-    :confirm-text="t('common.confirm')"
+    :confirm-text="t('admin.accounts.bulkEdit.submit')"
     :cancel-text="t('common.cancel')"
     :danger="true"
     @confirm="handleMixedChannelConfirm"
@@ -557,6 +555,8 @@ const priority = ref(1)
 const rateMultiplier = ref(1)
 const status = ref<'active' | 'inactive'>('active')
 const groupIds = ref<number[]>([])
+const groupModes = ['add', 'remove', 'replace'] as const
+const groupMode = ref<(typeof groupModes)[number]>('replace')
 const openaiPassthroughEnabled = ref(false)
 const openaiPassthroughModelFilterEnabled = ref(false)
 // Codex namespace 工具摊平兼容开关（仅 OAuth），缺省关闭即原样保留
@@ -801,6 +801,7 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
 
   if (enableGroups.value) {
     updates.group_ids = groupIds.value
+    if (groupMode.value !== 'replace') updates.group_ids_mode = groupMode.value
   }
 
   if (enableBaseUrl.value) {
@@ -1060,6 +1061,7 @@ const mixedChannelConfirmed = ref(false)
 // 多平台混合的情况由 submitBulkUpdate 的 409 catch 兜底
 const canPreCheck = () =>
   enableGroups.value &&
+  groupMode.value !== 'remove' &&
   groupIds.value.length > 0 &&
   targetSelectedPlatforms.value.length === 1 &&
   (targetSelectedPlatforms.value[0] === 'antigravity' || targetSelectedPlatforms.value[0] === 'anthropic')
@@ -1135,6 +1137,12 @@ const handleSubmit = async () => {
 
   if (!hasAnyFieldEnabled) {
     appStore.showError(t('admin.accounts.bulkEdit.noFieldsSelected'))
+    return
+  }
+
+  // Replacing with nothing takes an account out of every group; adding or removing nothing is a slip.
+  if (enableGroups.value && groupMode.value !== 'replace' && groupIds.value.length === 0) {
+    appStore.showError(t('bulk.problems.groups', { field: t('nav.groups') }))
     return
   }
 
@@ -1316,6 +1324,7 @@ watch(
       rateMultiplier.value = 1
       status.value = 'active'
       groupIds.value = []
+      groupMode.value = 'replace'
       openaiOAuthResponsesWebSocketV2Mode.value = OPENAI_WS_MODE_OFF
       openaiAPIKeyResponsesWebSocketV2Mode.value = OPENAI_WS_MODE_OFF
       upstreamBillingAutoProbeMode.value = 'enabled'
@@ -1340,8 +1349,9 @@ watch(
 </script>
 
 <style scoped>
-.bulk-notes { display: grid; gap: 4px; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; }
+.bulk-notes { display: grid; gap: var(--ag-space-02); padding: var(--ag-space-04) var(--ag-pad-room); text-align: center; }
 .bulk-notes > p { margin: 0; text-wrap: balance; }
 .bulk-notes > p + p, .bulk-line { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-.bulk-line { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
+.bulk-line { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); text-align: center; text-wrap: balance; }
+.bulk-group-modes { margin-bottom: var(--ag-gap-set); }
 </style>

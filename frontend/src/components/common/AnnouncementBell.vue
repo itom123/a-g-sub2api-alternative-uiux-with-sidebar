@@ -7,15 +7,14 @@
       :aria-expanded="isModalOpen"
       :aria-describedby="unreadCount > 0 ? unreadId : undefined"
       @click="openModal"
-      class="ag-header-control relative flex h-9 w-9 items-center justify-center"
-      :class="{ 'text-blue-600 dark:text-blue-400': unreadCount > 0 }"
+      class="ag-header-control relative flex h-10 w-10 items-center justify-center"
       :aria-label="t('announcements.title')"
     >
       <Icon name="bell" size="md" />
       <span
         v-if="unreadCount > 0"
         aria-hidden="true"
-        class="absolute right-1 top-1 h-2 w-2 bg-red-500"
+        class="notice-dot"
       ></span>
       <span v-if="unreadCount > 0" :id="unreadId" class="sr-only">{{ t('announcements.newCount', { count: unreadCount }) }}</span>
     </button>
@@ -154,14 +153,20 @@ async function markAllAsRead() {
 </script>
 
 <style scoped>
-/* One notice, one line: its mark on the left wall, its title, its age on the right wall. */
-.notice-list { margin: calc(var(--ag-margin) * -1); }
-.notice-entry { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 8px 24px; text-align: start; overflow-wrap: anywhere; }
-.notice-entry + .notice-entry { border-top: 1px solid var(--ag-rule); }
-.notice-entry:is(:hover, :focus-visible) { background: var(--ag-paper-2); }
-.notice-entry:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+/* A new notice: a red square at the bell's corner (signals alert). */
+.notice-dot { position: absolute; top: var(--ag-space-03); right: var(--ag-space-03); width: 8px; height: 8px; background: var(--ag-crit); }
+/* One notice, one row of 48px (contract: lists): its mark on the left wall, its title, its age on the right wall. The list
+   runs from wall to wall of the dialog. */
+.notice-list { margin: calc(var(--ag-pad-room) * -1); }
+.notice-entry { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; column-gap: var(--ag-gap-icon); width: 100%; min-height: var(--ag-row-list); padding: var(--ag-space-03) var(--ag-pad-room); text-align: start; overflow-wrap: anywhere; cursor: pointer; transition: background-color var(--ag-fast-01) var(--ag-ease); }
+.notice-entry + .notice-entry { border-top: 1px solid var(--ag-wall) !important; }
+.notice-entry:is(:hover, :focus-visible) { background: var(--ag-hover); }
+.notice-entry:active { background: var(--ag-active); }
+.notice-entry:focus-visible { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -4px; }
 .notice-mark { width: 8px; height: 8px; border: 1px solid currentColor; }
 .notice-mark[data-unread] { background: currentColor; }
-.notice-entry > time, .notice-date { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-.notice-date { margin: 0 0 24px; text-align: center; }
+.notice-entry > strong { font-weight: 600; }
+.notice-entry > time { padding-inline-start: var(--ag-space-03); }
+.notice-entry > time, .notice-date { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
+.notice-date { margin: 0 0 var(--ag-space-05); text-align: center; }
 </style>

@@ -1,6 +1,7 @@
 <template>
   <!-- Find on the left, tools on the right, the facets under them in equal rooms. A facet with one choice would change
-       nothing, so it is not drawn. -->
+       nothing, so it is not drawn. Until the prices are read (`waiting`) all three stand and wait: the list below keeps its
+       place when they arrive. -->
   <RecordToolbar class="pricing-filters" role="search" :aria-label="t('catalog.filters')">
     <template #search><SearchInput :model-value="search" :placeholder="t('modelPlaza.filters.searchPlaceholder')" @update:model-value="$emit('update:search', $event)" /></template>
     <template #tools><slot name="tools" /></template>
@@ -11,6 +12,8 @@
           :key="facet.key"
           :model-value="facet.value"
           :options="facet.options"
+          :disabled="waiting"
+          :placeholder="facet.label"
           :aria-label="facet.label"
           :data-facet="facet.key"
           @update:model-value="facet.choose($event as string | number)"
@@ -36,6 +39,7 @@ const props = defineProps<{
   groupId: number | 'all'
   rate: number | 'all'
   search: string
+  waiting?: boolean
 }>()
 const emit = defineEmits<{
   'update:platform': [value: string]
@@ -64,7 +68,7 @@ const facets = computed<Facet[]>(() => [
     choose: (value: string | number) => emit('update:rate', value === 'all' ? 'all' : Number(value)),
   },
   // One choice beside "all" narrows nothing, unless it is the one already set (a link may arrive with a group).
-].filter(facet => facet.options.length > 2 || facet.value !== 'all'))
+].filter(facet => props.waiting || facet.options.length > 2 || facet.value !== 'all'))
 const active = computed(() => [props.platform, props.groupId, props.rate].filter(value => value !== 'all').length)
 
 function platformEnabled(provider: string): boolean {

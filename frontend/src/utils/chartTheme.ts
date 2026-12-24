@@ -125,19 +125,24 @@ export function applyChartTheme(chart: Chart) {
   const ink = styles.getPropertyValue('--ag-ink').trim() || '#000000'
   const paper = styles.getPropertyValue('--ag-paper').trim() || '#ffffff'
   const family = styles.getPropertyValue('--ag-font').trim() || 'Arial, sans-serif'
+  // Type and space from the tokens (styles/ag-tokens.css): ticks and keys are captions, a title is body type, a tick
+  // label stands 8px off its plot.
+  const token = (name: string, fallback: number) => parseFloat(styles.getPropertyValue(name)) || fallback
+  const caption = token('--ag-type-caption', 12)
   const palette = readAgChartPalette()
   const type = 'type' in chart.config ? chart.config.type : undefined
   const options = chart.config.options ||= {}
   options.color = ink
-  options.font = { ...options.font, family, size: 12 }
+  options.font = { ...options.font, family, size: caption }
   // Recessive grid (owner, 5 December): a faint line for the value axis only; the category axis draws no lines
-  // across the plot, so reading runs along the values rather than through a mesh.
+  // across the plot, so reading runs along the values rather than through a mesh. The baseline (the category axis) is
+  // ink; the value axis is as soft as its grid, and neither draws tick stubs.
   const valueAxis = (options as { indexAxis?: string }).indexAxis === 'y' ? 'x' : 'y'
   for (const [id, scale] of Object.entries(options.scales || {})) {
     if (!scale) continue
     const axis = axisOf(id, scale as { axis?: string; position?: unknown })
-    scale.ticks = { ...scale.ticks, color: ink, font: { family, size: 12 } }
-    scale.grid = { ...scale.grid, color: palette.grid, lineWidth: 1, ...(axis !== 'r' && axis !== valueAxis ? { drawOnChartArea: false } : {}) }
+    scale.ticks = { ...scale.ticks, color: ink, font: { family, size: caption }, ...(axis !== 'r' ? { padding: token('--ag-space-03', 8) } : {}) }
+    scale.grid = { ...scale.grid, color: palette.grid, lineWidth: 1, ...(axis !== 'r' ? { drawTicks: false } : {}), ...(axis !== 'r' && axis !== valueAxis ? { drawOnChartArea: false } : {}) }
     // Narrow charts read fewer, shorter ticks (chartCompactAxes.ts).
     if (axis !== 'r' && scale.type !== 'radialLinear') applyCompactAxes(chart, scale as unknown as Record<string, unknown>, axis)
     if (scale.type !== 'radialLinear') {
@@ -152,13 +157,13 @@ export function applyChartTheme(chart: Chart) {
       const cartesian = scale as unknown as CartesianScaleOptions
       // No axis titles (owner, 5 December: "轴标题 ... taking too much space"): a rotated title costs the plot a
       // column at every width. The unit rides on the tick labels (¥, %, ms) or in the chart's heading and legend.
-      Object.assign(scale, { border: { ...cartesian.border, color: ink, dash: [] }, title: { ...cartesian.title, display: false } })
+      Object.assign(scale, { border: { ...cartesian.border, color: axis === valueAxis ? palette.grid : ink, dash: [] }, title: { ...cartesian.title, display: false } })
     }
   }
   const plugins = options.plugins ||= {}
   {
     const legend = plugins.legend ||= {}
-    legend.labels = { ...legend.labels, color: ink, font: { family, size: 12 }, boxWidth: 20, boxHeight: 8 }
+    legend.labels = { ...legend.labels, color: ink, font: { family, size: caption }, boxWidth: 20, boxHeight: 8 }
     if (type === 'line') Object.assign(legend.labels, { usePointStyle: true, pointStyle: 'line', pointStyleWidth: 64 })
     // No key is drawn on a canvas (owner, 7 December 2026: every diagram keeps the admin dashboard's separate array of
     // keys and values): a chart's key is components/charts/ChartKey.vue beside, above or below it, or its own table.
@@ -167,9 +172,9 @@ export function applyChartTheme(chart: Chart) {
   {
     plugins.tooltip = { ...plugins.tooltip, enabled: false, external: externalTooltip, backgroundColor: ink, titleColor: paper, bodyColor: paper,
       footerColor: paper, borderColor: paper, borderWidth: 1, cornerRadius: 0,
-      titleFont: { family, size: 12 }, bodyFont: { family, size: 12 }, footerFont: { family, size: 12 } }
+      titleFont: { family, size: caption }, bodyFont: { family, size: caption }, footerFont: { family, size: caption } }
   }
-  if (plugins.title) plugins.title = { ...plugins.title, color: ink, font: { family, size: 14 } }
+  if (plugins.title) plugins.title = { ...plugins.title, color: ink, font: { family, size: token('--ag-type-body', 14) } }
   const datasets = chart.data.datasets
   const single = datasets.length === 1
   const series = agSeriesColors(palette, Math.max(datasets.length, 4))

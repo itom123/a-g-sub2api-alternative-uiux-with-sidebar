@@ -3,110 +3,223 @@
  * (ag-composition.css): one axis, equal rooms with shared walls, twins left and right, a 4px module.
  */
 
-/* ===================================================================== 1. Dialogs */
-:root body .modal-content:not(#ag) { padding: 0; border: 1px solid var(--ag-rule) !important; }
+/* ===================================================================== 1. Dialogs
+   Atlassian's modal: 400 a question, 600 a form (the default), 800 wide, 968 tables and charts, full a screen of records;
+   the whole window below 480px, 16px beside it below 1024px (the grid's margin), 60px from there (Atlassian's modal; on a
+   window under 900px high it takes 16px above and below, so it scrolls only when the window has no room). Title card 48px,
+   24px inside, the floor from wall to wall. The title and the floor keep their place; only the body scrolls. */
+:root body .modal-overlay:not(#ag) { padding: 0; }
+/* Content that takes back the page's margin to reach the walls takes back the dialog's padding. */
+:root body .modal-content:not(#ag) { --ag-margin: var(--ag-pad-room); padding: 0; border: 1px solid var(--ag-rule) !important; }
+.modal-overlay { --ag-dialog-side: var(--ag-space-05); }
+:root body .modal-content[data-width]:not(#ag) { width: min(var(--ag-dialog-normal), 100vw - 2 * var(--ag-dialog-side)); max-width: none; max-height: calc(100dvh - 2 * var(--ag-space-05)); }
+:root body .modal-content[data-width='narrow']:not(#ag) { width: min(var(--ag-dialog-narrow), 100vw - 2 * var(--ag-dialog-side)); }
+:root body .modal-content[data-width='wide']:not(#ag) { width: min(var(--ag-dialog-wide), 100vw - 2 * var(--ag-dialog-side)); }
+:root body .modal-content[data-width='extra-wide']:not(#ag) { width: min(var(--ag-dialog-extra), 100vw - 2 * var(--ag-dialog-side)); }
+:root body .modal-content[data-width='full']:not(#ag) { width: min(var(--ag-dialog-full), 100vw - 2 * var(--ag-dialog-side)); }
+@media (min-width: 1024px) { .modal-overlay { --ag-dialog-side: 60px; } }
+@media (min-width: 1024px) and (min-height: 900px) { :root body .modal-content[data-width]:not(#ag) { max-height: calc(100dvh - 119px); } }
+/* The frames that draw themselves (sign-in code, two-step setup) ask for Atlassian's small width too. */
+:root body .modal-content.max-w-md:not(#ag) { max-width: 400px; }
+@media (max-width: 479px) {
+  :root body .modal-content[data-width]:not(#ag):not(#ag) { width: 100%; height: 100%; max-height: none; padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px); border: 0 !important; }
+}
 /* The title card: the close button is a square room on the right, answered by an empty square on the left. */
-:root body .modal-header:not(#ag) { box-sizing: content-box; display: grid; grid-template-columns: var(--ag-band) minmax(0, 1fr) var(--ag-band); align-items: stretch; gap: 0; min-height: var(--ag-band); padding: 0; border-bottom: 1px solid var(--ag-rule) !important; }
+:root body .modal-header:not(#ag) { box-sizing: content-box; display: grid; grid-template-columns: var(--ag-band) minmax(0, 1fr) var(--ag-band); align-items: stretch; gap: 0; min-height: var(--ag-band); padding: 0; border-bottom: 1px solid var(--ag-wall) !important; }
 .modal-header::before { content: ''; }
-:root body .modal-title:not(#ag) { display: flex; align-items: center; justify-content: center; margin: 0; padding: 8px; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); text-align: center; text-wrap: balance; }
-:root body .modal-header > button:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: var(--ag-band); margin: 0; padding: 0; border: 0 !important; }
-:root body .modal-header > button:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
-:root body .modal-body:not(#ag) { padding: var(--ag-margin); }
+:root body .modal-title:not(#ag) { display: flex; align-items: center; justify-content: center; margin: 0; padding: var(--ag-space-03); font-size: var(--ag-type-title); font-weight: 600; line-height: var(--ag-lead-title); text-align: center; text-wrap: balance; }
+:root body .modal-header > button:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: var(--ag-band); margin: 0; padding: 0; border: 0 !important; background: transparent; color: var(--ag-ink); cursor: pointer; }
+:root body .modal-header > button:hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .modal-header > button:active:not(#ag) { background: var(--ag-active) !important; }
+:root body .modal-header > button:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -4px; }
+:root body .modal-body:not(#ag) { padding: var(--ag-pad-room); }
+/* Words and fields keep a section's air under the title, 16px (ag-composition.css §12), and 48px over the floor (Carbon,
+   Modal). Rooms that reach the walls take the full padding back with their negative margin. */
+:root body .modal-body:not(:has(> .ag-sections, > form > .ag-sections, > .dialog-views, > form > .dialog-views, > .monitor-settings, > .ag-guide, > .notice-list, > .ag-hang-rows)):not(#ag) { padding-top: var(--ag-space-05); }
+:root body .modal-content:has(.modal-footer) .modal-body:not(:has(> .ag-sections, > form > .ag-sections, > .dialog-views, > form > .dialog-views, > .monitor-settings, > .ag-guide, > .notice-list, > .ag-hang-rows)):not(#ag) { padding-bottom: var(--ag-space-09); }
+/* The same in rooms: the first field of a room without a title card, and the last field over the floor. */
+:root body .modal-body > .ag-sections > .ag-section:first-child > .ag-form:first-child:not(.ag-form-bare):not(#ag), :root body .modal-body > form > .ag-sections > .ag-section:first-child > .ag-form:first-child:not(.ag-form-bare):not(#ag), :root body .modal-body > .ag-sections > .ag-form:first-child:not(.ag-form-bare):not(#ag), :root body .modal-body > form > .ag-sections > .ag-form:first-child:not(.ag-form-bare):not(#ag) { padding-top: var(--ag-space-05); }
+:root body .modal-content:has(.modal-footer) .modal-body > .ag-sections > .ag-section:last-child > .ag-form:last-child:not(.ag-form-bare):not(#ag), :root body .modal-content:has(.modal-footer) .modal-body > form > .ag-sections > .ag-section:last-child > .ag-form:last-child:not(.ag-form-bare):not(#ag), :root body .modal-content:has(.modal-footer) .modal-body > .ag-sections > form:last-child > .ag-sections > .ag-section:last-child > .ag-form:last-child:not(.ag-form-bare):not(#ag), :root body .modal-content:has(.modal-footer) .modal-body > .ag-sections > .ag-form:last-child:not(.ag-form-bare):not(#ag), :root body .modal-content:has(.modal-footer) .modal-body > form > .ag-sections > .ag-form:last-child:not(.ag-form-bare):not(#ag) { padding-bottom: var(--ag-space-09); }
+/* A dialog's tabs under its title reach its walls: the wall is their outer edge, as in a room. */
+:root body .modal-content :is(.dialog-views-head, .ag-sections) > .ag-view-tabs > .ag-view-tab:first-child:not(#ag):not(#ag) { border-left: 0 !important; }
+:root body .modal-content :is(.dialog-views-head, .ag-sections) > .ag-view-tabs > .ag-view-tab:last-child:not(#ag):not(#ag) { border-right: 0 !important; }
 /* The foot is a row of equal rooms, each one a button. A note above them takes the whole row, on the axis. */
-:root body .modal-footer:not(#ag) { display: flex; flex-wrap: wrap; gap: 1px; padding: 0; border-top: 1px solid var(--ag-rule) !important; background: var(--ag-rule) !important; }
+:root body .modal-footer:not(#ag) { display: flex; flex-wrap: wrap; gap: 1px; padding: 0; border-top: 1px solid var(--ag-wall) !important; background: var(--ag-wall) !important; }
 :root body .modal-footer > div:has(> :is(.btn, button, a), > div > :is(.btn, button, a)):not(#ag), :root body .modal-footer > div > div:has(> :is(.btn, button, a)):not(#ag) { display: contents; }
-:root body .modal-footer :is(.btn, button:not([role='switch']), a.btn):not(#ag):not(#ag) { flex: 1 1 0; justify-content: center; min-width: 30%; height: auto; min-height: var(--ag-band); margin: 0; padding: 8px 12px; border: 0 !important; text-align: center; white-space: normal; }
+:root body .modal-footer :is(.btn, button:not([role='switch']), a.btn):not(#ag):not(#ag) { flex: 1 1 0; justify-content: center; min-width: 30%; height: auto; min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-space-04); border: 0 !important; text-align: center; white-space: normal; }
 :root body .modal-footer .btn-secondary:not(#ag) { background: var(--ag-paper) !important; }
-:root body .modal-footer .btn:not(:disabled):hover:not(#ag) { outline: 1px solid currentColor; outline-offset: -5px; }
-:root body .modal-footer .btn:disabled:not(#ag) { opacity: 1; background: var(--ag-paper) !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
-:root body .modal-footer > :is(p, span, label), :root body .modal-footer > div:not(:has(:is(.btn, button, a))), :root body .modal-footer > div > :is(p, span, label) { flex: 1 0 100%; padding: 12px var(--ag-u); background: var(--ag-paper); text-align: center; }
+:root body .modal-footer .btn-secondary:not(:disabled):hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .modal-footer .btn:disabled:not(#ag):not(#ag):not(#ag) { border: 0 !important; }
+:root body .modal-footer > :is(p, span, label), :root body .modal-footer > div:not(:has(:is(.btn, button, a))), :root body .modal-footer > div > :is(p, span, label) { flex: 1 0 100%; padding: var(--ag-space-04) var(--ag-space-05); background: var(--ag-paper); text-align: center; }
 :root body .modal-footer:not(#ag):not(#ag) { align-items: stretch; gap: 1px; }
 :root body .modal-footer p:not(#ag) { text-wrap: balance; }
-/* A question is asked on the axis. */
-.ag-ask { display: grid; justify-items: center; gap: var(--ag-u); text-align: center; text-wrap: balance; }
+/* A question is asked on the axis. A field asked for with it takes the whole width, its label over its left edge. */
+.ag-ask { display: grid; justify-items: center; gap: var(--ag-space-05); text-align: center; text-wrap: balance; }
+.ag-ask > div:has(> .input, > .input-label) { justify-self: stretch; text-align: start; }
+/* A notice's date and state stand on the axis under its title, as in its detail (AnnouncementBell.vue). */
+:root body .ag-announcement-meta:not(#ag) { justify-content: center; align-items: center; gap: var(--ag-gap-icon); margin-bottom: var(--ag-space-05); }
 
 /* ===================================================================== 2. Menus and lists */
 :root body :is(.ag-floating-menu, .select-dropdown-portal, .date-picker-dropdown, .ag-hang-panel):not(#ag) { padding: 0; border: 1px solid var(--ag-rule) !important; border-radius: 0 !important; background: var(--ag-paper) !important; box-shadow: none !important; }
 :root body .ag-floating-menu .ag-floating-menu-body > .p-2:not(#ag) { padding: 0; }
-:root body .ag-floating-menu-body :is(button, a, label):not(.btn):not(#ag), :root body .ag-hang-menu .dropdown-item:not(#ag) { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--ag-control); padding: 8px var(--ag-u); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: left; }
+:root body .ag-floating-menu-body :is(button, a, label):not(.btn):not(#ag), :root body .ag-hang-menu .dropdown-item:not(#ag) { display: flex; align-items: center; gap: var(--ag-gap-icon); width: 100%; min-height: var(--ag-control); padding: var(--ag-space-03) var(--ag-space-05); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: left; }
 :root body .ag-floating-menu-body [role='menuitemcheckbox']:not(#ag), :root body .ag-floating-menu-body [role='menuitemradio']:not(#ag) { justify-content: space-between; }
-:root body .ag-floating-menu-body :is(button, a, label):is(:hover, :focus-visible):not(:disabled):not(#ag), :root body .ag-hang-menu .dropdown-item:is(:hover, :focus-visible):not(#ag) { outline: 0; background: var(--ag-paper-2) !important; }
-:root body .ag-floating-menu-body :is(button, a, label):focus-visible:not(#ag):not(#ag), :root body .ag-hang-menu .dropdown-item:focus-visible:not(#ag):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
-:root body .ag-floating-menu-body :is(.my-1, .my-2):is(.border-t, [class~='border-t']):not(#ag) { margin: 0; border-color: var(--ag-rule) !important; }
+:root body .ag-floating-menu-body :is(button, a, label):is(:hover, :focus-visible):not(:disabled):not(#ag), :root body .ag-hang-menu .dropdown-item:is(:hover, :focus-visible):not(#ag) { outline: 0; background: var(--ag-hover) !important; }
+:root body .ag-floating-menu-body :is(button, a, label):active:not(:disabled):not(#ag), :root body .ag-hang-menu .dropdown-item:active:not(#ag) { background: var(--ag-active) !important; }
+/* The keyboard's ring lies inside the row, 4px of paper inside the menu's line. */
+:root body .ag-floating-menu-body :is(button, a, label):focus-visible:not(#ag):not(#ag), :root body .ag-hang-menu .dropdown-item:focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -6px; }
+:root body .ag-floating-menu-body :is(.my-1, .my-2):is(.border-t, [class~='border-t']):not(#ag) { margin: 0; border-color: var(--ag-wall) !important; }
+/* A menu and its list fade in (motion fast-02). */
+@media (prefers-reduced-motion: no-preference) { .ag-floating-menu { animation: ag-fade-in var(--ag-fast-02) var(--ag-ease-in); } }
+/* A row's note stands under its word, past the mark. */
+:root body .ag-floating-menu-body .ag-row-menu-note:not(#ag) { padding-left: calc(var(--ag-icon-control) + var(--ag-gap-icon)); }
 
-/* A list of choices hangs from its field like the next rooms down: same width, same centre. */
+/* A list of choices hangs from its field like the next rooms down: same width, same centre. Words start 16px in, the tick
+   stands 16px from the right wall. */
 :root body .select-dropdown-portal .select-options:not(#ag) { padding: 0; }
-:root body .select-option:not(#ag) { position: relative; min-height: var(--ag-control); padding: 8px 40px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-:root body .select-option:has(> .select-option-label):not(#ag) { justify-content: center; text-align: center; }
-:root body .select-dropdown-portal:not([data-room]) .select-option:has(> .select-option-label):not(#ag) { justify-content: flex-start; padding-inline: 16px 40px; text-align: left; }
-:root body .select-dropdown-portal:not([data-room]) .select-search-input:not(#ag) { text-align: left; }
-:root body .select-dropdown-portal:not([data-room]) .select-option:has(> .ag-group-option):not(#ag) { padding: 8px 16px; }
+:root body .select-option:not(#ag) { position: relative; gap: var(--ag-gap-icon); min-height: var(--ag-control); padding: var(--ag-space-03) var(--ag-space-05); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .select-option:has(> .select-option-label):not(#ag) { justify-content: flex-start; padding-inline: var(--ag-space-05) var(--ag-space-08); text-align: left; }
 :root body .select-option > .select-option-label:not(#ag) { flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere; }
-:root body .select-option > .select-option-label + svg:not(#ag) { position: absolute; top: 50%; right: 12px; margin: 0; transform: translateY(-50%); }
-/* The row Enter takes has a line, not only a tint (1.1:1): a keyboard has to see it. */
-:root body .select-option.select-option-focused:not(.select-option-selected):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; background: var(--ag-paper-2) !important; }
-:root body .select-search:not(#ag) { position: relative; display: block; height: var(--ag-band); margin: 0; padding: 0; border: 0 !important; border-bottom: 1px solid var(--ag-rule) !important; }
-:root body .select-search > svg:not(#ag) { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); }
-:root body .select-search-input:not(#ag) { width: 100%; height: 100%; padding: 0 40px; border: 0 !important; text-align: center; }
-:root body .select-empty:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); padding: 8px var(--ag-u); text-align: center; }
+/* Two lines in a row: 64px (contract: tables, lists). */
+:root body .select-option:has(.ag-group-option-description):not(#ag) { min-height: var(--ag-row-list-tall); align-items: center; }
+:root body .select-option > .select-option-label + svg:not(#ag) { position: absolute; top: 50%; right: var(--ag-space-05); margin: 0; transform: translateY(-50%); }
+/* Chosen by the tick (Carbon, Dropdown; Atlassian, Select) and its weight; a list that draws no tick shows the chosen
+   surface. The row keeps its paper, so hover and the keyboard still show. */
+:root body :is(.select-option, .ag-key-group-option).select-option-selected:not(#ag):not(#ag) { --ag-select-fill: var(--ag-ink); --ag-select-text: var(--ag-paper); background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-weight: 600; }
+:root body :is(.select-option, .ag-key-group-option).select-option-selected:not(:has(.ag-icon)):not(#ag):not(#ag) { background: var(--ag-selected) !important; }
+:root body :is(.select-option, .ag-key-group-option).select-option-selected:is(:hover, .select-option-focused):not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body .select-option-selected *:not(#ag):not(#ag) { border-color: var(--ag-wall) !important; }
+/* The row Enter takes has a ring, not only a tint (1.1:1): a keyboard has to see it. A pointer needs only the tint. */
+:root body .select-option.select-option-focused:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -6px; }
+:root body .select-dropdown-portal[data-pointer] .select-option.select-option-focused:not(#ag):not(#ag) { outline: 0 !important; }
+:root body .select-option.select-option-focused:not(.select-option-selected):not(#ag) { background: var(--ag-hover) !important; }
+:root body .select-option:active:not(.select-option-disabled):not(#ag):not(#ag):not(#ag) { background: var(--ag-active) !important; }
+:root body .select-search:not(#ag) { position: relative; display: block; height: var(--ag-band); margin: 0; padding: 0; border: 0 !important; border-bottom: 1px solid var(--ag-wall) !important; }
+:root body .select-search > svg:not(#ag) { position: absolute; top: 50%; left: var(--ag-space-05); width: var(--ag-icon-control); height: var(--ag-icon-control); transform: translateY(-50%); }
+:root body .select-search-input:not(#ag) { width: 100%; height: 100%; padding: 0 var(--ag-space-05) 0 var(--ag-space-08); border: 0 !important; text-align: start; }
+/* The list opens with the caret in its search: the caret is its focus. */
+:root body .select-search-input:focus-visible:not(#ag) { outline: 0 !important; }
+:root body .select-empty:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-05); text-align: center; }
+/* A group's name is a caption over its rows, one soft line under the group before it (Atlassian, Select). */
+:root body .select-option.select-option-group:not(#ag) { justify-content: flex-start; min-height: var(--ag-control-sm); padding: var(--ag-space-03) var(--ag-space-05); font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); letter-spacing: 0; text-transform: none; cursor: default; }
+:root body .select-option.select-option-group:not(:first-child):not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
+/* What cannot be chosen loses the weight of its words (contract: states). */
+:root body .select-option.select-option-disabled:not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent) !important; cursor: not-allowed; }
+:root body .select-option.select-option-disabled *:not(#ag) { color: inherit !important; }
 
 /* ===================================================================== 3. Date range: two columns of rooms, two dates, one way out */
 :root body .date-picker-dropdown:not(#ag) { width: min(384px, calc(100vw - 32px)); overflow: hidden auto; }
-:root body .date-picker-presets:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; padding: 0; background: var(--ag-rule); }
-:root body .date-picker-preset:not(#ag) { min-height: var(--ag-control); margin: 0; padding: 0 8px; border: 0 !important; background: var(--ag-paper); font-size: var(--ag-type-body); text-align: center; }
+:root body .date-picker-presets:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; padding: 0; background: var(--ag-wall); }
+:root body .date-picker-preset:not(#ag) { min-height: var(--ag-control); margin: 0; padding: 0 var(--ag-space-03); border: 0 !important; background: var(--ag-paper); font-size: var(--ag-type-body); text-align: center; }
 :root body .date-picker-preset:last-child:nth-child(odd):not(#ag) { grid-column: 1 / -1; }
-:root body .date-picker-preset:not(.date-picker-preset-active):is(:hover, :focus-visible):not(#ag) { background: var(--ag-paper-2) !important; }
-:root body .date-picker-preset:focus-visible:not(#ag):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
-:root body .date-picker-divider:not(#ag) { height: 1px; margin: 0; background: var(--ag-rule) !important; }
-:root body .date-picker-custom:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; padding: 0; background: var(--ag-rule); }
+:root body .date-picker-preset:not(.date-picker-preset-active):is(:hover, :focus-visible):not(#ag) { background: var(--ag-hover) !important; }
+:root body .date-picker-preset:focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -6px; }
+:root body .date-picker-preset-active:focus-visible:not(#ag):not(#ag) { outline-color: var(--ag-paper) !important; }
+:root body .date-picker-divider:not(#ag) { height: 1px; margin: 0; background: var(--ag-wall) !important; }
+:root body .date-picker-custom:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; padding: 0; background: var(--ag-wall); }
 :root body .date-picker-label:not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :root body .date-picker-field:not(#ag) { position: relative; background: var(--ag-paper); }
-:root body .date-picker-input:not(#ag) { width: 100%; height: var(--ag-band); padding: 0 12px; border: 0 !important; text-align: center; font-size: var(--ag-type-body); }
-:root body .date-picker-actions:not(#ag) { margin: 0; padding: 0; border-top: 1px solid var(--ag-rule); }
+:root body .date-picker-input:not(#ag) { width: 100%; height: var(--ag-band); padding: 0 var(--ag-space-05); border: 0 !important; text-align: center; font-size: var(--ag-type-body); font-variant-numeric: tabular-nums; }
+:root body .date-picker-input:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -6px; }
+:root body .date-picker-actions:not(#ag) { margin: 0; padding: 0; border-top: 1px solid var(--ag-wall) !important; }
 :root body .date-picker-apply:not(#ag):not(#ag) { font-size: var(--ag-type-body); width: 100%; height: var(--ag-band); border: 0 !important; }
 
 /* ===================================================================== 4. Panels under the header */
 :root body .ag-hang-rows:not(#ag) { gap: 0; }
+/* The panel opens like any small part (motion moderate-01); its name is a row over its rows, a warning a row under them. */
+:root body .ag-hang-panel:not(#ag) { animation-duration: var(--ag-moderate-01); animation-timing-function: var(--ag-ease-in); }
+:root body .ag-hang-panel > .ag-hang-head:not(#ag) { align-items: center; justify-content: center; min-height: var(--ag-control); margin: 0; padding: var(--ag-space-03) var(--ag-space-05); border-bottom: 1px solid var(--ag-wall) !important; }
+:root body :is(.ag-hang-panel, .ag-hang-menu-rate) > .ag-hang-note:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-05); border-top: 1px solid var(--ag-wall) !important; text-align: center; }
 :root body .ag-hang-rows dd:not(#ag) { margin-inline-start: auto; }
-:root body .ag-hang-rows > div:not(#ag) { align-items: center; min-height: var(--ag-control); padding: 8px var(--ag-u) !important; border: 0 !important; }
+:root body .ag-hang-rows > div:not(#ag) { align-items: center; min-height: var(--ag-control); padding: var(--ag-space-03) var(--ag-space-05) !important; border: 0 !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-hang-foot:hover:not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body .ag-hang-foot:focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -6px; }
 :root body .ag-hang-rows > div + div:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
-:root body .ag-hang-foot:not(#ag):not(#ag) { justify-content: center; min-height: var(--ag-band); margin: 0; padding: 0 var(--ag-u); border-top: 1px solid var(--ag-rule) !important; }
-:root body .ag-hang-menu .ag-hang-menu-user:not(#ag) { padding: 12px var(--ag-u); border-color: var(--ag-rule) !important; text-align: center; }
-:root body .ag-hang-menu .ag-hang-menu-section:not(#ag) { padding: 0; border-color: var(--ag-rule) !important; }
-:root body .ag-hang-menu .ag-hang-menu-tools:not(#ag) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; padding: 0; background: var(--ag-rule); border-color: var(--ag-rule) !important; }
+:root body .ag-hang-foot:not(#ag):not(#ag) { justify-content: center; min-height: var(--ag-band); margin: 0; padding: 0 var(--ag-space-05); border-top: 1px solid var(--ag-wall) !important; }
+:root body .ag-hang-menu .ag-hang-menu-user:not(#ag) { padding: var(--ag-space-04) var(--ag-space-05); border-color: var(--ag-wall) !important; text-align: center; }
+:root body .ag-hang-menu .ag-hang-menu-section:not(#ag) { padding: 0; border-color: var(--ag-wall) !important; }
+:root body .ag-hang-menu .ag-hang-menu-tools:not(#ag) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; padding: 0; background: var(--ag-wall); border-color: var(--ag-wall) !important; }
 :root body .ag-hang-menu .ag-hang-menu-tools > *:not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--ag-band); background: var(--ag-paper) !important; }
 /* The bell is in the header from 640px; here it is for phones only. */
 @media (min-width: 640px) { :root body .ag-hang-menu .ag-hang-menu-tools > .sm\:hidden:not(#ag):not(#ag) { display: none; } }
-:root body .ag-hang-menu .ag-hang-menu-rate:not(#ag) { border-bottom: 1px solid var(--ag-rule); }
+:root body .ag-hang-menu .ag-hang-menu-rate:not(#ag) { border-bottom: 1px solid var(--ag-wall) !important; }
 :root body :is(.ag-hang-panel, .ag-floating-menu, .modal-content) .text-sm:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 
 /* ===================================================================== 5. Hints and notices */
-/* A hint hangs on its mark's centre and reads from its own. A table of figures inside one keeps its two edges. */
-:root body .ag-help-tooltip:not(#ag) { padding: 12px var(--ag-u); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* A hint hangs on its mark's centre and reads from its own. A table of figures inside one keeps its two edges. Caption
+   type, 12px and 16px (Atlassian 12/16; Carbon's definition padding). A pointer's hint waits 150ms; each one fades in. */
+:root body .ag-help-tooltip:not(#ag) { padding: var(--ag-space-04) var(--ag-space-05); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 :root body .ag-help-tooltip:not(:has(:is(dl, table, ul, ol, .flex, .grid))):not(#ag) { text-align: center; text-wrap: balance; }
-/* Notices drop on the axis: tag and close are twins of one width, the message is between them. */
-:root body .ag-toast-region:not(#ag) { right: auto; left: 50%; width: min(26rem, calc(100% - 2rem)); transform: translateX(-50%); }
-:root body .ag-toast:not(#ag) { grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; column-gap: 8px; min-height: var(--ag-band); padding: 12px; text-align: center; }
-:root body .ag-toast-tag:not(#ag) { justify-self: start; }
+.ag-help-tooltip { animation: ag-fade-in var(--ag-fast-02) var(--ag-ease-in) both; }
+/* A hint hugs its words up to its caller's width (goblin.css caps every hint at the window alone). */
+:root body .ag-help-tooltip.max-w-72:not(#ag) { max-width: min(288px, 100vw - 16px); }
+:root body .ag-help-tooltip:is(.max-w-80, .max-w-\[320px\]):not(#ag) { max-width: min(320px, 100vw - 16px); }
+:root body .ag-help-tooltip.max-w-\[384px\]:not(#ag) { max-width: min(384px, 100vw - 16px); }
+.ag-help-tooltip[data-rest] { animation-delay: var(--ag-moderate-01); }
+@keyframes ag-fade-in { from { opacity: 0; } }
+/* The close mark of a pressed hint: a 24px square at its corner. */
+:root body .ag-help-tooltip > button:not(#ag) { display: grid; place-items: center; width: var(--ag-space-06); height: var(--ag-space-06); border: 0; cursor: pointer; }
+:root body .ag-help-tooltip > button:hover:not(#ag) { outline: 1px solid var(--ag-paper); outline-offset: -1px; }
+:root body .ag-help-tooltip > button:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-paper) !important; outline-offset: -2px; }
+/* A mark is 16px; its target is 24px, on phones 40px (contract: targets). */
+.ag-help-icon-trigger::after { content: ''; position: absolute; inset: calc(var(--ag-space-02) * -1); }
+@media (max-width: 767px) { .ag-help-icon-trigger::after { inset: calc(var(--ag-space-04) * -1); } }
+/* Notices drop on the axis, 8px apart: tag, words and close; tag and close are twins of one width. 400px (Atlassian, Flag). */
+:root body .ag-toast-region:not(#ag) { top: var(--ag-space-05); right: auto; left: 50%; width: min(400px, calc(100% - var(--ag-space-07))); transform: translateX(-50%); }
+:root body .ag-toast:not(#ag) { grid-template-columns: var(--ag-space-08) minmax(0, 1fr) var(--ag-space-08); align-items: center; column-gap: var(--ag-space-03); min-height: var(--ag-band); padding: var(--ag-space-04); text-align: center; }
+:root body .ag-toast-tag:not(#ag) { justify-self: start; font-weight: 600; }
 :root body .ag-toast-close:not(#ag) { justify-self: end; margin: 0; }
+@media (max-width: 767px) { :root body .ag-toast-close:not(#ag):not(#ag) { width: var(--ag-space-08); height: var(--ag-space-08); } }
+/* It tears in over a panel's time and folds away quicker (Carbon, Toast: moderate-02). */
+:root body .ag-toast-close:not(#ag) { cursor: pointer; }
+:root body .ag-toast-close:hover:not(#ag):not(#ag) { border-color: transparent !important; background: color-mix(in srgb, currentColor 16%, transparent) !important; }
+.ag-toast-enter { animation-duration: var(--ag-moderate-02); }
+.ag-toast-leave { animation-duration: var(--ag-moderate-01); }
+/* A band inside a page says one thing: mark and words on the axis, 12px and 16px, its way out a link at the end. */
+:root body :is(.ag-set, .ag-sections, .modal-body) > :is(div, p):is([role='alert'], [role='status'], .ag-error):not(.ag-title-card, .ag-rooms, .ag-room-state, .sr-only):not(#ag) { padding: var(--ag-space-04) var(--ag-space-05); text-align: center; text-wrap: balance; }
+:root body :is(.ag-set, .ag-sections, .modal-body) > :is(div, p):is([role='alert'], [role='status'], .ag-error) > a:not(.btn):not(#ag) { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 
-/* ===================================================================== 6. Go to a page (Ctrl K) */
-:root body .ag-palette-search:not(#ag) { display: grid; flex: none; grid-template-columns: var(--ag-band) minmax(0, 1fr) var(--ag-band); gap: 0; box-sizing: content-box; height: var(--ag-band); padding: 0; }
+/* ===================================================================== 6. Go to a page (Ctrl K)
+   A dialog of one field and one list: 600 wide (Atlassian medium), a fifth down the window, the whole window below
+   480px. Its search is the title card, its rows are the menu's (40px, 16px sides, mark and word 8px apart). */
+.ag-palette-scrim { position: fixed; inset: 0; z-index: 120; display: flex; align-items: flex-start; justify-content: center; padding: 15vh var(--ag-space-05) var(--ag-space-05); }
+:root body .ag-palette-scrim:not(#ag) { background: rgb(var(--ag-paper-rgb) / 0.8) !important; }
+:root body .ag-palette:not(#ag) { display: flex; flex-direction: column; width: min(600px, 100%); max-height: min(560px, calc(100dvh - 15vh - 32px)); background: var(--ag-paper) !important; border: 1px solid var(--ag-rule) !important; }
+.ag-palette-scrim, .ag-palette { animation: ag-fade-in var(--ag-fast-02) var(--ag-ease-in); }
+:root body .ag-palette-search:not(#ag) { display: grid; flex: none; grid-template-columns: var(--ag-band) minmax(0, 1fr) var(--ag-band); box-sizing: content-box; height: var(--ag-band); border-bottom: 1px solid var(--ag-wall) !important; }
 .ag-palette-search > :is(svg, kbd) { place-self: center; }
-:root body .ag-palette-input:not(#ag) { height: 100%; font-size: var(--ag-type-body); text-align: center; }
+.ag-palette-search > svg { width: var(--ag-icon-control); height: var(--ag-icon-control); }
+:root body .ag-palette-input:not(#ag) { width: 100%; min-width: 0; height: 100%; padding: 0; border: 0 !important; outline: 0 !important; background: transparent !important; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; }
 :root body .ag-palette .ag-kbd:not(#ag) { padding: 0; border: 0 !important; font-size: var(--ag-type-caption); }
-:root body .ag-palette-list:not(#ag) { padding: 0; scroll-snap-type: y mandatory; }
+.ag-palette-close { display: none; place-items: center; width: 100%; height: 100%; border: 0; background: transparent; cursor: pointer; }
+.ag-palette-close:hover { background: var(--ag-hover); }
+.ag-palette-close:focus-visible { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: -4px; }
+.ag-palette-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; }
 .ag-palette-list > * { scroll-snap-align: start; }
-:root body .ag-palette-group:not(#ag) { justify-content: center; gap: 12px; height: var(--ag-control); padding: 0; border-top: 1px solid var(--ag-rule); }
-:root body .ag-palette-group:first-child:not(#ag) { border-top: 0; }
+:root body .ag-palette-group:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-gap-icon); height: var(--ag-control); margin: 0; border-top: 1px solid var(--ag-wall) !important; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); }
+:root body .ag-palette-group:first-child:not(#ag) { border-top: 0 !important; }
 .ag-palette-group::after { content: ''; width: 8px; height: 8px; background: var(--ag-zone); }
-:root body .ag-palette-item:not(#ag) { font-size: var(--ag-type-body); height: var(--ag-control); min-height: var(--ag-control); padding: 0 var(--ag-u); }
+:root body .ag-palette-item:not(#ag) { position: relative; display: flex; align-items: center; gap: var(--ag-gap-icon); width: 100%; height: var(--ag-control); min-height: var(--ag-control); padding: 0 var(--ag-space-05); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: left; cursor: pointer; }
+:root body .ag-palette-item > svg:not(#ag) { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); }
+/* The row Enter takes: its zone's tint and bar, as the current page in the index. */
+:root body .ag-palette-item[aria-selected='true']:not(#ag) { background: var(--ag-zone-tint) !important; font-weight: 600; }
+:root body .ag-palette-item[aria-selected='true']:not(#ag)::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--ag-line-selected); background: var(--ag-zone); }
+:root body .ag-palette-empty:not(#ag) { padding: var(--ag-space-07) var(--ag-space-05); font-size: var(--ag-type-body); text-align: center; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+@media (max-width: 479px) {
+  .ag-palette-scrim { padding: 0; }
+  :root body .ag-palette:not(#ag):not(#ag) { width: 100%; height: 100%; max-height: none; border: 0 !important; padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px); }
+}
+/* A finger has no Escape key: the close mark takes the square. */
+@media (pointer: coarse), (max-width: 479px) {
+  .ag-palette-close { display: grid; }
+  .ag-palette-search > kbd { display: none; }
+}
 
 /* ===================================================================== 7. Field hints: said when asked */
 /* A hint under every field is a second page of text. It hangs over the space below its field while the field is touched or
    focused, and takes no room of its own; screen readers read it in place as before. A hint that warns stays on the page. */
 :has(> .input-hint):not(#ag) { position: relative; }
-:root body .input-hint:not([class*='text-red'], [class*='text-amber'], [class*='text-yellow'], [data-keep], [role='alert']):not(#ag) { position: absolute; z-index: 30; top: 0; left: 0; right: 0; max-height: 100%; overflow: hidden; margin: 0; padding: 8px 12px; background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); opacity: 0; outline: 1px solid var(--ag-paper); pointer-events: none; }
+:root body .input-hint:not([class*='text-red'], [class*='text-amber'], [class*='text-yellow'], [data-keep], [role='alert']):not(#ag) { position: absolute; z-index: 30; top: 0; left: 0; right: 0; max-height: 100%; overflow: hidden; margin: 0; padding: var(--ag-space-03) var(--ag-space-04); background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); opacity: 0; outline: 1px solid var(--ag-paper); pointer-events: none; }
 :root body .input-hint:not([class*='text-red'], [class*='text-amber'], [class*='text-yellow'], [data-keep], [role='alert']):not(#ag) * { color: inherit !important; background: transparent !important; }
 /* At rest a hint lies inside its field, so it adds nothing to scroll to; shown, it hangs under it. */
 :root body :has(> .input-hint):is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag) { top: calc(100% + 4px); max-height: none; opacity: 1; }
@@ -115,24 +228,28 @@
 .ag-setting > .ag-setting-name { grid-area: 1 / 1; }
 .ag-setting > .ag-setting-control { grid-area: 1 / -2; }
 @media (min-width: 768px) { .ag-setting:has(> .input-hint:not([data-keep], [role='alert'])) { grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto; } }
-:root body .ag-setting:is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag) { position: static; grid-area: 1 / 2; place-self: center end; max-height: none; margin-block: -4px; padding: 0; overflow-wrap: anywhere; outline: 0; background: transparent !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; line-height: 16px; text-align: right; }
-@media (max-width: 767px) { :root body .ag-setting:is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag) { grid-area: 2 / 1 / auto / -1; place-self: start; margin-block: 0; padding-bottom: 8px; line-height: 20px; text-align: left; } }
+:root body .ag-setting:is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag) { position: static; grid-area: 1 / 2; place-self: center end; max-height: none; margin-block: calc(var(--ag-space-02) * -1); padding: 0; overflow-wrap: anywhere; outline: 0; background: transparent !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; line-height: var(--ag-lead-caption); text-align: right; }
+@media (max-width: 767px) { :root body .ag-setting:is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag) { grid-area: 2 / 1 / auto / -1; place-self: start; margin-block: 0; padding-bottom: var(--ag-space-03); line-height: var(--ag-lead-body); text-align: left; } }
 @media (min-width: 768px) {
   :root body .ag-setting[data-tight]:is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag) { grid-area: 1 / 1 / auto / 3; place-self: center start; text-align: left; }
   :root body .ag-setting[data-tight]:is(:has(:focus-visible), :hover) > .ag-setting-name:not(#ag) { opacity: 0; }
   :root body .ag-setting[data-tight]:hover:not(:has(:focus-visible)) > .ag-setting-name:not(#ag) { transition: opacity 0s 400ms; }
 }
 /* Phones: the hint of the field in use opens a line of its own under it, as the switches do (B7). It covers nothing. */
-@media (max-width: 767px) { :root body :has(> .input-hint):not(.ag-title-side, .ag-tool-room, .ag-floor):is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [data-beside], [role='alert']):not(#ag):not(#ag):not(#ag) { position: static; max-height: none; padding: 4px 0 0; outline: 0; background: transparent !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; line-height: 20px; } }
+@media (max-width: 767px) { :root body :has(> .input-hint):not(.ag-title-side, .ag-tool-room, .ag-floor):is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [data-beside], [role='alert']):not(#ag):not(#ag):not(#ag) { position: static; max-height: none; padding: var(--ag-space-02) 0 0; outline: 0; background: transparent !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; line-height: var(--ag-lead-body); } }
+/* That line closes only once the finger is up: closed at once, the next control slips away under it and the tap is lost. It is no
+   motion, so it also holds where motion is reduced (goblin.css takes every transition away there). */
+@media (max-width: 767px) { :root body :not(.ag-title-side, .ag-tool-room, .ag-floor) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag):not(#ag) { transition: all 0s 300ms allow-discrete !important; } }
 /* A hint that fits in the line of the name stands at its right end (utils/fieldHints.ts) and covers nothing either. */
-:root body .input-hint[data-beside]:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag) { top: 0; right: 0; bottom: auto; left: auto; width: max-content; max-height: none; padding: 0; outline: 0; background: transparent !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; line-height: 24px; white-space: nowrap; }
+:root body .input-hint[data-beside]:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag) { top: 0; right: 0; bottom: auto; left: auto; width: max-content; max-height: none; padding: 0; outline: 0; background: transparent !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; line-height: var(--ag-lead-body); white-space: nowrap; }
 /* What the switch of a title card does takes the title's place in the middle room while the switch is in use; it covers nothing else (B7). */
 @media (min-width: 768px) {
-  :root body .ag-title-card > .ag-title-side:is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag) { top: 0; right: calc(var(--ag-quarter) + 1px); left: calc(var(--ag-quarter) + 1px); display: grid; align-content: center; box-sizing: border-box; min-height: 100%; padding: 0 var(--ag-u); outline: 0; background: var(--ag-paper) !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; line-height: 16px; text-wrap: balance; }
+  :root body .ag-title-card > .ag-title-side:is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag) { top: 0; right: 25%; left: 25%; display: grid; align-content: center; box-sizing: border-box; min-height: 100%; padding: 0 var(--ag-space-05); outline: 0; background: var(--ag-paper) !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; line-height: var(--ag-lead-caption); text-wrap: balance; }
   :root body .ag-title-card > .ag-title-side:hover:not(:has(:focus-visible)) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag) { transition: opacity 0s 400ms; }
 }
 /* In the last row of a dialog it opens upwards: under it is the floor. */
 :root body .modal-body .ag-sections > :last-child:not(:first-child) :is(.ag-form > :nth-last-child(-n + 2)):has(> .input-hint):is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag) { top: auto; bottom: calc(100% + 4px); }
+@media (min-width: 768px) { :root body .modal-body .ag-sections > .ag-section:last-child > .ag-form-bare > .ag-rooms:last-child > :nth-last-child(-n + 2) :has(> .input-hint):is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag) { top: auto; bottom: calc(100% + 4px); } }
 /* A field whose own list is open has no room for its hint. */
 :root body :has(> .input-hint):has([aria-haspopup][aria-expanded='true']) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag) { opacity: 0; }
 /* The pointer rests a moment before a hint covers anything; focus shows it at once. */
@@ -141,34 +258,40 @@
 :root body .input-hint:has(a, button):not(#ag) { pointer-events: auto; }
 
 /* ===================================================================== 8. A control that cannot act now */
-/* It keeps its room and its line and loses only the weight of its word: never a grey block. */
-:root body :is(.ag-tool-room, .ag-floor, .modal-footer, .ag-title-side) .btn:disabled:not(#ag):not(#ag) { opacity: 1 !important; border-style: solid; background: var(--ag-paper) !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
-:root body .ag-card-sort > :disabled:not(#ag):not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+/* It keeps its room and its line and loses the weight of its word: never a grey block. */
+:root body .ag-card-sort > :disabled:not(#ag):not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent) !important; }
 
 /* ===================================================================== 9. A list of facts in a dialog */
 /* It runs from wall to wall like the same list in a header panel, and its link is the dialog's floor. */
 :root body .modal-body:has(> .ag-hang-rows):not(#ag) { padding: 0; }
-:root body .modal-body > .ag-hang-rows > div:not(#ag) { min-height: var(--ag-band); padding: 8px calc(var(--ag-u) * 1.5) !important; }
-:root body .modal-body > .ag-hang-note:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); border-top: 1px solid var(--ag-rule); text-align: center; }
-@media (max-width: 639px) { :root body .modal-body > .ag-hang-rows > div:not(#ag) { flex-wrap: wrap; padding-inline: var(--ag-u) !important; } }
+:root body .modal-body > .ag-hang-rows > div:not(#ag) { min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-06) !important; }
+:root body .modal-body > .ag-hang-note:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-06); border-top: 1px solid var(--ag-wall) !important; text-align: center; }
+@media (max-width: 639px) { :root body .modal-body > .ag-hang-rows > div:not(#ag) { flex-wrap: wrap; padding-inline: var(--ag-space-05) !important; } }
 
 /* ===================================================================== 10. A choice with a test beside it (ProxySelector.vue) */
-/* Name over address at the left wall, the count, and the test marks in one 40px column. */
-:root body .select-option:has(> .proxy-choice):not(#ag):not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px; gap: 16px; min-height: 56px; padding: 8px 8px 8px 16px; }
+/* Name over address at the left wall, the count, the test mark in a 40px column and the tick in its own. */
+:root body .select-option:has(> .proxy-choice):not(#ag):not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px var(--ag-icon-control); gap: var(--ag-space-05); min-height: var(--ag-row-list-tall); padding: var(--ag-space-03) var(--ag-space-05); }
+:root body .select-option:has(> .proxy-choice:focus-visible):not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -6px; }
+:root body .ag-floating-menu .select-option:hover:not(#ag) { background: var(--ag-hover) !important; }
 :root body .select-option > .proxy-choice:not(#ag):not(#ag) { display: grid; justify-items: start; gap: 0; width: auto; height: auto; min-height: 0; padding: 0; text-align: left; }
+:root body .select-option > .proxy-choice:focus-visible:not(#ag):not(#ag) { outline: 0 !important; }
 :root body .select-option > .proxy-choice > span:not(#ag) { max-width: 100%; justify-content: flex-start; }
 :root body .select-option > .proxy-choice > span:last-child:not(#ag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root body .select-option > .test-btn:not(#ag):not(#ag) { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; }
-:root body .select-option > .proxy-choice ~ svg:not(#ag) { display: none; }
-:root body .select-dropdown .select-options > .select-option:has(> .select-option-label):not(#ag):not(#ag) { justify-content: flex-start; padding: 8px 40px 8px 16px; text-align: left; }
+:root body .select-option > .proxy-choice ~ svg:not(#ag) { grid-column: 4; justify-self: end; }
+:root body .proxy-choice .proxy-result[data-state='ok'] > .ag-icon:not(#ag) { color: var(--ag-good-ink) !important; }
+:root body .proxy-choice .proxy-result[data-state='bad']:not(#ag):not(#ag), :root body .proxy-choice .proxy-result[data-state='bad'] *:not(#ag):not(#ag) { color: var(--ag-crit-ink) !important; }
+:root body .select-dropdown .select-options > .select-option:has(> .select-option-label):not(#ag):not(#ag) { justify-content: flex-start; padding: var(--ag-space-03) var(--ag-space-08) var(--ag-space-03) var(--ag-space-05); text-align: left; }
 :root body .select-dropdown .select-options:not(#ag) { padding: 0; }
-:root body .select-header:not(#ag):not(#ag) { border-bottom: 0 !important; gap: 0; padding: 0 8px 0 16px; }
-:root body .select-header .select-search:not(#ag):not(#ag) { min-height: 48px; padding: 0; border: 0 !important; }
+:root body .select-header:not(#ag):not(#ag) { border-bottom: 0 !important; gap: 0; padding: 0 var(--ag-space-03) 0 0; }
+:root body .select-header .select-search:not(#ag):not(#ag) { min-height: var(--ag-band); padding: 0; border: 0 !important; }
 :root body .select-header > .batch-test-btn:not(#ag):not(#ag) { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; }
-:root body .select-header .select-search-input:not(#ag):not(#ag) { text-align: left; }
-:root body .select-dropdown .select-options:not(#ag) { border-top: 1px solid var(--ag-rule); }
+:root body .select-header .select-search-input:not(#ag):not(#ag) { text-align: left; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
+:root body .select-dropdown .select-options:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
 /* A field near the fold of a scrolled dialog comes into view together with its hint. */
 :root body .modal-body :has(> .input-hint:not([data-keep])) > :is(input, select, textarea):not(#ag) { scroll-margin-block-end: 72px; }
 /* Balanced lines must not cut a Chinese word: they break after a mark or beside a foreign word. */
-:root:lang(zh) body :is(.ag-ask p, .modal-footer p, .ag-help-tooltip, .input-hint, .ag-room-state):not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+/* On a phone the browser's own rules hold: a line never begins with a stop. */
+@media (min-width: 768px) { :root:lang(zh) body :is(.modal-body p, .modal-footer p, .ag-help-tooltip, .input-hint, .ag-room-state, .ag-nodata-title):not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
+:root:lang(zh) body .ag-toast-message:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
 :root body .input-hint:not([data-keep], [role='alert']):not(#ag) { text-wrap: balance; }

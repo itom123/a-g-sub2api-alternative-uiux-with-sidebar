@@ -1,5 +1,5 @@
 <template>
-  <DataTable class="order-list" :data-buyers="showUser || undefined" :cards="cards" :columns="columns" :data="orders" :loading="loading">
+  <DataTable class="order-list" :data-buyers="showUser || undefined" :cards="cards" :columns="columns" :data="orders" :loading="loading" :error="failed && !orders.length ? t('payment.orders.loadFailed') : undefined" @retry="emit('retry')">
     <!-- The time stands under the number, on a card as in a row: two lines hold every cell, so every row has one height -->
     <template #cell-out_trade_no="{ value, row }">
       <div class="ag-cell-lines">
@@ -37,7 +37,7 @@
     <template #cell-actions="{ row, mobile }">
       <slot name="actions" :row="row" :mobile="mobile" />
     </template>
-    <template v-if="failed" #empty><EmptyState :title="t('payment.orders.loadFailed')" :action-text="t('subscriptionProgress.retry')" :action-icon="false" @action="emit('retry')" /></template>
+    <template #empty><EmptyState :title="t('payment.orders.empty')" /></template>
   </DataTable>
 </template>
 
@@ -75,8 +75,8 @@ const columns = computed((): Column[] => {
     cols.push({ key: 'user_email', label: t('payment.admin.colUser'), mobileRole: 'lead' })
   }
   cols.push(
-    { key: 'pay_amount', label: t('payment.orders.payAmount'), mobileRole: 'pair' },
-    { key: 'amount', label: t('payment.orders.creditedAmount'), mobileRole: 'pair' },
+    { key: 'pay_amount', label: t('payment.orders.payAmount'), mobileRole: 'pair', numeric: true },
+    { key: 'amount', label: t('payment.orders.creditedAmount'), mobileRole: 'pair', numeric: true },
     { key: 'status', label: t('payment.orders.status'), mobileRole: 'corner' },
     { key: 'actions', label: t('common.actions') },
   )
@@ -85,14 +85,18 @@ const columns = computed((): Column[] => {
 </script>
 
 <style scoped>
-/* The number stands on one line, and so does the longest word of every other column. The middle one of a customer's five
-   columns stands on the axis; with the buyer among them there are six, and the room goes where the long words are. */
+/* The number stands on one line, and so does the longest word of every other column, in both languages at 1280. The
+   middle one of a customer's five columns stands on the axis; with the buyer among them there are six: the sums, the
+   states and the two acts of a row take the room they need, and the buyer all that is left, because an address is long.
+   Chinese says a state in less room. */
 .order-list { --order-number: 24%; }
-.order-list[data-buyers] { --order-number: 24.5%; }
-:root body .order-list.order-list :deep(tr > th[data-column='out_trade_no']:first-child):not(#ag):not(#ag) { width: var(--order-number); }
+.order-list[data-buyers] { --order-number: calc(var(--ag-space-13) + var(--ag-space-09) + var(--ag-space-03)); --order-paid: calc(var(--ag-space-13) - var(--ag-space-03)); --order-credit: calc(var(--ag-space-13) + var(--ag-space-03)); --order-state: calc(var(--ag-space-13) + var(--ag-space-05)); }
+@media (min-width: 1440px) { .order-list[data-buyers] { --order-state: calc(var(--ag-space-13) + var(--ag-space-06)); } }
+.order-list[data-buyers]:lang(zh) { --order-paid: calc(var(--ag-space-13) + var(--ag-space-03)); --order-credit: var(--ag-space-13); --order-state: calc(var(--ag-space-12) + var(--ag-space-07)); }
+:root body .order-list.order-list :deep(tr > th[data-column='out_trade_no']):not(#ag):not(#ag) { width: var(--order-number); }
 .order-list:not([data-buyers]) :deep(th[data-column='actions']) { width: 24%; }
-.order-list[data-buyers] :deep(th[data-column='user_email']) { width: 14.5%; }
-.order-list[data-buyers] :deep(th[data-column='pay_amount']) { width: 15.5%; }
-.order-list[data-buyers] :deep(th[data-column='amount']) { width: 16.5%; }
-.order-list[data-buyers] :deep(th[data-column='status']) { width: 17%; }
+:root body .order-list.order-list[data-buyers] :deep(tr > [data-column='actions']):not(#ag):not(#ag) { width: calc(var(--ag-space-12) + var(--ag-space-03)); }
+.order-list[data-buyers] :deep(th[data-column='pay_amount']) { width: var(--order-paid); }
+.order-list[data-buyers] :deep(th[data-column='amount']) { width: var(--order-credit); }
+.order-list[data-buyers] :deep(th[data-column='status']) { width: var(--order-state); }
 </style>

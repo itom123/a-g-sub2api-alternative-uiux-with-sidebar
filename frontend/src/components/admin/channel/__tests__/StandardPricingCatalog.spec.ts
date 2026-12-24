@@ -110,6 +110,23 @@ describe('StandardPricingCatalog', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
+  it('says that prices are for reference with a date and without one, and blames no filter where there is none', async () => {
+    currencyRate.value = fx(7)
+    listStandardPricing.mockResolvedValue({ ...response(), source_updated_at: '2026-12-23T12:00:00Z' })
+    const dated = mountCatalog()
+    // Before the first answer nothing is said about the rate or the date.
+    expect(dated.text()).not.toContain('admin.channels.catalog.updated')
+    await flushPromises()
+    const hints = (wrapper: ReturnType<typeof mountCatalog>) => wrapper.findAll('.standard-pricing-basis [title]').map(part => part.attributes('title'))
+    expect(hints(dated)).toEqual(['ECB', 'admin.channels.catalog.multiplierHint', 'admin.channels.catalog.referenceOnly'])
+    listStandardPricing.mockResolvedValue({ ...response(), items: [], total: 0 })
+    const bare = mountCatalog()
+    await flushPromises()
+    expect(hints(bare)).toEqual(['ECB', 'admin.channels.catalog.multiplierHint · admin.channels.catalog.referenceOnly'])
+    expect(bare.text()).toContain('admin.channels.catalog.none')
+    expect(bare.text()).not.toContain('admin.channels.catalog.empty')
+  })
+
   it('debounces searches and sends only the current query', async () => {
     vi.useFakeTimers()
     const wrapper = mountCatalog()

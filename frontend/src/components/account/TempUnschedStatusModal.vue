@@ -169,8 +169,8 @@ watch(
 </script>
 
 <style scoped>
-.ag-pause-state { display: grid; place-items: center; min-height: 192px; margin: 0; padding: calc(var(--ag-u) * 1.5); text-align: center; }
-:root body .ag-figures dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: 24px; }
-.ag-pause-why { display: grid; gap: 8px; padding: var(--ag-u) calc(var(--ag-u) * 1.5); border-top: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; overflow-wrap: anywhere; }
+.ag-pause-state { display: grid; place-items: center; min-height: 192px; margin: 0; padding: var(--ag-pad-room); text-align: center; }
+:root body .ag-figures dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.ag-pause-why { display: grid; gap: var(--ag-space-03); padding: var(--ag-space-05) var(--ag-pad-room); border-top: 1px solid var(--ag-wall) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; overflow-wrap: anywhere; }
 .ag-pause-why > p { margin: 0; }
 </style>

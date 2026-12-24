@@ -91,6 +91,21 @@ describe('device enrollment confirmation', () => {
     expect(mac.text()).not.toContain('nativeOnlyHint')
   })
 
+  it('counts no time for a pairing that was cancelled, and offers the next one in the same place', async () => {
+    vi.mocked(createOpenClawGatewayEnrollment).mockResolvedValueOnce({ ...request(60000), state: 'created', device: undefined })
+    const wrapper = mountView()
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    const names = () => wrapper.findAll('.ag-floor').map(floor => floor.findAll('button').map(button => button.text().split('.').pop()))
+    expect(wrapper.text()).toContain('gatewayEnrollment.countdown')
+    expect(names()).toEqual([['cancel']])
+    await wrapper.get('.ag-floor button').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('gatewayEnrollment.state.cancelled')
+    expect(wrapper.text()).not.toContain('gatewayEnrollment.countdown')
+    expect(names()).toEqual([['iphone', 'macos']])
+  })
+
   it('runs no clock at rest and starts no poll if a new request finishes after navigation', async () => {
     let resolve!: (value: OpenClawGatewayEnrollment) => void
     vi.mocked(createOpenClawGatewayEnrollment).mockReturnValueOnce(new Promise(r => { resolve = r }))

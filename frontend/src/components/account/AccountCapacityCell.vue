@@ -156,5 +156,14 @@ const folded = computed(() => limits.value.slice(2).flatMap((limit) => [
 <style scoped>
 .ag-account-capacity { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; min-width: 0; }
 td .ag-account-capacity > [data-rest] { display: none; }
+/* The nearest limit is the second line of its cell: a caption, as high as the second lines beside it. */
+:root body td .ag-account-capacity > :nth-child(2):not(#ag):not(#ag):not(#ag), :root body td .ag-account-capacity > :nth-child(2) :deep(*:not(#ag):not(#ag):not(#ag)) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body td .ag-account-capacity > :nth-child(2):not([data-tone]):not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+.ag-account-capacity :deep(.capacity-detail:not(#ag)) { min-height: 0; }
+/* A mark that is a word stands a step from its sum. Sums wider than the column stay on its axis. */
+.ag-account-capacity > :is([data-capacity='daily'], [data-capacity='weekly']) { column-gap: var(--ag-space-02); }
+td .ag-account-capacity > * { max-width: none; }
+/* On a card the readings have the size of every other value and stand on one pitch, those with a hint and those without. */
 .data-card .ag-account-capacity { justify-items: start; }
+:root body .data-card .ag-account-capacity > *:not(#ag) { min-height: 24px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 </style>

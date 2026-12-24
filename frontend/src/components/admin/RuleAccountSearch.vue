@@ -86,9 +86,10 @@ async function remove(id: number) {
 .rule-account-search { min-width: 0; }
 /* A row for each: its name at the left, its number and the way out at the right, all as wide as the field they came from. */
 .selected-accounts { display: grid; margin: 0; padding: 0; list-style: none; }
-.selected-accounts li { display: flex; align-items: center; gap: 12px; min-width: 0; height: var(--ag-control); padding-left: 12px; border: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); border-bottom: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.selected-accounts li { display: flex; align-items: center; gap: var(--ag-space-04); min-width: 0; height: var(--ag-control); padding-left: var(--ag-space-05); border: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); border-bottom: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 .selected-accounts span { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
 .selected-accounts small { flex: none; margin-left: auto; font-size: var(--ag-type-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
 .selected-accounts button { flex: none; display: grid; place-items: center; width: var(--ag-control); height: calc(100% + 1px); margin-top: -1px; }
-.selected-accounts button:is(:hover, :focus-visible) { outline: 1px solid currentColor; outline-offset: -5px; }
+.selected-accounts button:hover { background: var(--ag-hover); }
+:root body .selected-accounts button:focus-visible:not(#ag) { outline-offset: calc(var(--ag-focus) * -2); }
 </style>

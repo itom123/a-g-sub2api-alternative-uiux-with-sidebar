@@ -239,11 +239,14 @@ describe('RedeemView refresh after redemption', () => {
   it('says why a code was refused, and keeps the general advice for the rest', async () => {
     redeem.mockRejectedValueOnce({ status: 409, code: 409, reason: 'REDEEM_CODE_USED', message: 'redeem code already used' })
     const used = await submitCode()
-    expect(used.get('#code-note').text()).toBe('redeem.errors.REDEEM_CODE_USED')
+    expect(used.get('#code-error').text()).toBe('redeem.errors.REDEEM_CODE_USED')
+    // The field points at both its hint and the reason, and says that it is wrong.
+    expect(used.get('input#code').attributes()).toMatchObject({ 'aria-describedby': 'code-note code-error', 'aria-invalid': 'true' })
+    expect(used.get('#code-note').text()).toBe('redeem.redeemCodeHint')
     used.unmount()
     redeem.mockRejectedValueOnce({ status: 500, code: 500, message: 'internal error' })
     const other = await submitCode()
-    expect(other.get('#code-note').text()).toBe('redeem.failedToRedeem')
+    expect(other.get('#code-error').text()).toBe('redeem.failedToRedeem')
     other.unmount()
   })
 
@@ -253,7 +256,7 @@ describe('RedeemView refresh after redemption', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('redeem.historyLoadFailed')
     expect(wrapper.text()).not.toContain('redeem.historyWillAppear')
-    await wrapper.findAll('button').find(button => button.text() === 'subscriptionProgress.retry')!.trigger('click')
+    await wrapper.get('[data-testid="empty-retry"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('redeem.historyWillAppear')
     wrapper.unmount()

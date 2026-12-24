@@ -2,8 +2,8 @@
   <!-- How an account signs in: the way, then what that way needs. Pasted secrets ask for one field; the manual way has three
        steps. What acts stands on the floor here, or in the footer of a host that sets `:floor="false"` and draws `action`. -->
   <div class="ag-sections">
-    <SetSection v-if="showMethodSelection" bare :title="methodLabel || t('admin.accounts.inputMethod')">
-      <fieldset class="flow-methods">
+    <SetSection v-if="showMethodSelection" :title="methodLabel || t('admin.accounts.inputMethod')">
+      <fieldset class="flow-methods ag-wide">
         <legend class="sr-only">{{ methodLabel || t('admin.accounts.inputMethod') }}</legend>
         <div class="ag-radio-options ag-rooms" :data-full="methods.length > 2 ? 3 : undefined" :style="{ '--ag-rooms': 2 }">
           <label v-for="method in methods" :key="method.value">
@@ -44,40 +44,36 @@
     </template>
 
     <template v-if="inputMethod === 'manual'">
-      <SetSection bare :title="`1 ${t('admin.accounts.authorizationUrl')}`">
-        <div class="ag-sections">
-          <div v-if="showProjectId && platform === 'gemini'" class="ag-form">
-            <div class="ag-wide">
-              <div class="flow-label">
-                <label :for="`${fieldId}-project-id`" class="input-label">{{ t('admin.accounts.oauth.gemini.projectIdLabel') }}</label>
-                <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">{{ t('admin.accounts.oauth.gemini.howToGetProjectId') }}</a>
-              </div>
-              <input
-                :id="`${fieldId}-project-id`"
-                v-model="projectId"
-                type="text"
-                class="input"
-                :placeholder="t('admin.accounts.oauth.gemini.projectIdPlaceholder')"
-              />
-              <p class="input-hint">{{ t('admin.accounts.oauth.gemini.projectIdHint') }}</p>
+      <SetSection :title="`1 ${t('admin.accounts.authorizationUrl')}`">
+        <template v-if="authUrl || (showProjectId && platform === 'gemini')" #default>
+          <div v-if="showProjectId && platform === 'gemini'" class="ag-wide">
+            <div class="flow-label">
+              <label :for="`${fieldId}-project-id`" class="input-label">{{ t('admin.accounts.oauth.gemini.projectIdLabel') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
+              <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">{{ t('admin.accounts.oauth.gemini.howToGetProjectId') }}</a>
             </div>
+            <input
+              :id="`${fieldId}-project-id`"
+              v-model="projectId"
+              type="text"
+              class="input"
+              :placeholder="t('admin.accounts.oauth.gemini.projectIdPlaceholder')"
+            />
+            <p class="input-hint">{{ t('admin.accounts.oauth.gemini.projectIdHint') }}</p>
           </div>
-          <div v-if="authUrl" class="ag-tool-room">
-            <input :value="authUrl" :aria-label="t('admin.accounts.authorizationUrl')" :title="authUrl" readonly type="text" class="input flow-url" />
-          </div>
-          <div class="ag-floor">
-            <button v-if="!authUrl" type="button" class="btn btn-primary" :disabled="loading" @click="handleGenerateUrl">
-              <Icon v-if="loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-              {{ loading ? t('admin.accounts.oauth.generating') : oauthGenerateAuthUrl }}
-            </button>
-            <template v-else>
-              <button type="button" class="btn btn-secondary" @click="handleCopyUrl">{{ copied ? t('common.copied') : t('common.copyUrl') }}</button>
-              <button type="button" class="btn btn-secondary" @click="handleRegenerate">{{ t('admin.accounts.oauth.regenerate') }}</button>
-            </template>
-          </div>
-          <p v-if="error && !authUrl" class="flow-error" role="alert"><span class="badge badge-danger">{{ t('admin.accounts.oauth.authFailed') }}</span>{{ error }}</p>
-        </div>
+          <input v-if="authUrl" :value="authUrl" :aria-label="t('admin.accounts.authorizationUrl')" :title="authUrl" readonly type="text" class="input ag-wide flow-url" />
+        </template>
+        <template #foot>
+          <button v-if="!authUrl" type="button" class="btn btn-primary" :disabled="loading" @click="handleGenerateUrl">
+            <Icon v-if="loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+            {{ loading ? t('admin.accounts.oauth.generating') : oauthGenerateAuthUrl }}
+          </button>
+          <template v-else>
+            <button type="button" class="btn btn-secondary" @click="handleCopyUrl">{{ copied ? t('common.copied') : t('common.copyUrl') }}</button>
+            <button type="button" class="btn btn-secondary" @click="handleRegenerate">{{ t('admin.accounts.oauth.regenerate') }}</button>
+          </template>
+        </template>
       </SetSection>
+      <p v-if="error && !authUrl" class="flow-error" role="alert"><span class="badge badge-danger">{{ t('admin.accounts.oauth.authFailed') }}</span>{{ error }}</p>
 
       <SetSection :title="`2 ${oauthStep2OpenUrl}`">
         <template v-if="browserNotes.length" #default><p v-for="note in browserNotes" :key="note" class="ag-wide flow-note">{{ note }}</p></template>
@@ -554,15 +550,18 @@ defineExpose({
 
 <style scoped>
 .flow-methods { margin: 0; padding: 0; border: 0; }
+.flow-methods > .ag-rooms { grid-auto-rows: 1fr; }
+/* On a phone a name of three words needs the whole line. */
+@media (max-width: 767px) { :root body .flow-methods > .ag-rooms[data-full] > label:not(#ag):not(#ag) { grid-column: span 12; } }
 /* What is said about a field stands at the end of its label's line. */
-.flow-label { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.flow-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-space-05); }
 .flow-label > :is(span, a) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: right; }
 .flow-label > a { text-decoration: underline; text-underline-offset: 4px; }
 /* As tall as its rows, and as what stands in it: a placeholder of two ways is read whole on a phone too. */
 :root body .flow-secret.input:not(#ag) { min-height: calc(var(--rows, 3) * var(--ag-lead-body) + 16px); max-height: 50vh; field-sizing: content; resize: vertical; }
-:root body .flow-url.input:not(#ag):not(#ag) { padding-inline: 24px; font-size: var(--ag-type-caption) !important; text-overflow: ellipsis; }
+:root body .flow-url.input:not(#ag):not(#ag) { font-size: var(--ag-type-caption) !important; text-overflow: ellipsis; }
 .flow-note, .flow-error { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
-.flow-error { display: grid; justify-items: center; gap: 4px; padding: 12px calc(var(--ag-u) * 1.5); white-space: pre-line; overflow-wrap: anywhere; }
+.flow-error { display: grid; justify-items: center; gap: var(--ag-space-02); padding: var(--ag-space-04) var(--ag-space-05); white-space: pre-line; overflow-wrap: anywhere; }
 .flow-help { margin: 0; padding: 0; list-style: none; }
-.flow-help > li { display: grid; place-content: center; min-height: var(--ag-band); padding: 8px 12px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+.flow-help > li { display: grid; place-content: center; min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-04); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
 </style>

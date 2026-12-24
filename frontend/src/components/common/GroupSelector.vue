@@ -7,7 +7,7 @@
     <div class="ag-group-picker">
       <label v-if="isSearchable" class="ag-group-search">
         <Icon name="search" size="sm" aria-hidden="true" />
-        <input v-model="searchText" type="text" :placeholder="t('common.searchPlaceholder')" :aria-label="t('keys.searchGroup')" />
+        <input v-model="searchText" type="text" :placeholder="t('common.searchPlaceholder')" :aria-label="t('keys.searchGroup')" @keydown.enter.prevent />
       </label>
       <div class="ag-group-list">
         <label
@@ -116,14 +116,15 @@ const handleChange = (groupId: number, checked: boolean) => {
 <style scoped>
 /* One field: the search on its first line, the groups in equal columns under it, all inside one wall. */
 .ag-group-picker { border: 1px solid var(--ag-rule); background: var(--ag-paper); }
-.ag-group-search { display: flex; align-items: center; gap: 12px; height: var(--ag-control); padding: 0 12px; border-bottom: 1px solid var(--ag-rule); }
+.ag-group-search { display: flex; align-items: center; gap: var(--ag-gap-icon); height: var(--ag-control); padding: 0 var(--ag-space-05); border-bottom: 1px solid var(--ag-wall) !important; }
 :root body .ag-group-search > input:not(#ag) { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; font-size: var(--ag-type-body); }
 .ag-group-search:focus-within { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
-.ag-group-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); max-height: 200px; overflow-y: auto; }
-.ag-group-list > label { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: var(--ag-control); padding: 0 12px; cursor: pointer; }
+/* Five rows and a half: the half says there are more (Carbon, Dropdown). */
+.ag-group-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); max-height: 220px; overflow-y: auto; }
+.ag-group-list > label { display: flex; align-items: center; gap: var(--ag-gap-icon); min-width: 0; min-height: var(--ag-control); padding: 0 var(--ag-space-05); cursor: pointer; }
 .ag-group-list > label > input { flex: none; }
-.ag-group-list > label:is(:hover, :focus-within) { background: var(--ag-paper-2); }
-.ag-group-list > p { grid-column: 1 / -1; margin: 0; padding: 12px; text-align: center; }
+.ag-group-list > label:is(:hover, :focus-within) { background: var(--ag-hover); }
+.ag-group-list > p { grid-column: 1 / -1; margin: 0; padding: var(--ag-space-05); text-align: center; }
 /* One line a group: a long name ends in an ellipsis, its title says it whole; the rates share the right edge. */
 .ag-group-list :deep(.ag-group-badge) { display: flex; flex: 1; flex-wrap: nowrap; justify-content: space-between; min-width: 0; overflow: hidden; }
 .ag-group-list :deep(.ag-group-name) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

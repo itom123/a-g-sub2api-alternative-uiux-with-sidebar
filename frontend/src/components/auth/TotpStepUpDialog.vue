@@ -63,4 +63,6 @@ function handleCancel() {
 <style scoped>
 .step-up-line { display: grid; }
 .step-up-line > span { grid-area: 1 / 1; align-self: center; }
+/* Chinese lines break after a mark, never inside a word, on a phone too. */
+:root:lang(zh) body .step-up-line:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
 </style>

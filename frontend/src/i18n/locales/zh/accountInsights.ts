@@ -3,7 +3,7 @@ export default {
   subtitle: '仅展示你的用量、消费、密钥和限额。',
   scope: '仅显示你的账户',
   updatedAt: '更新于 {time}',
-  lastGoodAt: '上次成功快照：{time}',
+  lastGoodAt: '更新于 {time}',
   refresh: '刷新',
   refreshing: '刷新中…',
   refreshFailed: '刷新失败',

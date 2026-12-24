@@ -3,10 +3,8 @@
     <!-- A team: four views, each saying how much is in it, and one list. Nobody yet: the one thing to do is the page's star, and
          the three steps after it are its rooms. -->
     <div class="harness-page ag-set" data-testid="harness-page" data-zone="apps" :data-mode="model?.mode" :aria-busy="loading">
-      <div v-if="!model" class="ag-sections">
-        <div class="ag-room-state"><p :role="loadError ? 'alert' : 'status'">{{ loadError ? t('harness.loadFailed') : t('common.loading') }}</p></div>
-        <div v-if="loadError" class="ag-floor"><button type="button" class="btn btn-primary" :disabled="loading || busy" @click="refresh">{{ t('harness.reload') }}</button></div>
-      </div>
+      <PageLoading v-if="!model && !loadError"><span class="sr-only">{{ t('common.loading') }}</span></PageLoading>
+      <EmptyState v-else-if="!model" role="alert" :title="t('harness.loadFailed')" retry @retry="busy || loading || refresh()" />
       <p v-else-if="loadError" role="alert">{{ t('harness.stale') }}</p>
       <p v-if="error && !employeeDialog" role="alert">{{ error }}</p>
       <p v-if="inbox.failed" role="alert">{{ t('harness.syncFailed') }}</p>
@@ -22,14 +20,19 @@
           <ol class="ag-rooms harness-steps" data-stack style="--ag-rooms: 3">
             <li v-for="step in steps" :key="step.title" class="ag-room"><strong>{{ step.title }}</strong><p>{{ step.text }}</p></li>
           </ol>
-          <div class="ag-floor harness-ways">
-            <RouterLink v-if="model.mode === 'personal'" class="btn btn-secondary" to="/dashboard">{{ t('dashboard.title') }}</RouterLink>
-            <RouterLink v-if="!deviceKeys" class="btn btn-secondary" to="/keys" target="_blank" rel="noopener noreferrer">{{ t('harness.manageKeys') }}</RouterLink>
-            <button v-if="pending.length" type="button" class="btn btn-secondary" data-testid="harness-pending" @click="directory?.showRequests()">{{ t('harness.pending') }} {{ pending.length }}</button>
-            <span v-else data-testid="harness-pending">{{ t('harness.pending') }} {{ pending.length }}</span>
-            <div v-if="!hasDirectory"><RefreshButton size="md" :loading="loading" :disabled="loading || busy" @refresh="refresh" /></div>
+          <!-- The other ways on, in equal shares like the tools of the list that will stand here; with nothing waiting, the way to
+               the approvals is off. -->
+          <div class="ag-controls">
+            <div class="ag-tool-room harness-ways">
+              <RouterLink v-if="model.mode === 'personal'" class="btn btn-secondary" to="/dashboard">{{ t('dashboard.title') }}</RouterLink>
+              <RouterLink v-if="!deviceKeys" class="btn btn-secondary" to="/keys" target="_blank" rel="noopener noreferrer">{{ t('harness.manageKeys') }}</RouterLink>
+              <button type="button" class="btn btn-secondary" data-testid="harness-pending" :disabled="!pending.length" @click="directory?.showRequests()">{{ t('harness.pending') }} {{ pending.length }}</button>
+              <button v-if="!hasDirectory" type="button" class="btn btn-secondary" data-testid="refresh-button" :title="t('common.refresh')" :aria-busy="loading || undefined" :disabled="loading || busy" @click="refresh">
+                <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" /><span class="ag-tool-label">{{ t('common.refresh') }}</span>
+              </button>
+            </div>
           </div>
-          <p class="harness-foot">{{ t('harness.privacy') }}</p>
+          <p class="ag-frameless harness-foot"><HarnessSentences :text="t('harness.privacy')" /></p>
         </template>
         <p v-if="createdId && !model.people.some(e => e.id === createdId)" role="status">{{ t('harness.createdSync') }}</p>
 
@@ -80,7 +83,7 @@
       <form id="harness-device-form" class="harness-dialog" @submit.prevent="saveDevice">
         <div>
           <label for="harness-device-alias" class="input-label">{{ t('harness.deviceAlias') }}</label>
-          <input id="harness-device-alias" v-model.trim="deviceAlias" maxlength="80" class="input" />
+          <input id="harness-device-alias" v-model.trim="deviceAlias" maxlength="80" :placeholder="deviceDraft?.hostname" class="input" />
         </div>
         <p v-if="error" class="harness-problem" role="alert">{{ error }}</p>
       </form>
@@ -94,7 +97,7 @@
     <BaseDialog :show="!!invitation" :title="t('harness.invitation')" width="normal" @close="invitation = undefined">
       <div v-if="invitation" class="harness-dialog ag-ask">
         <strong>{{ invitation.name }}</strong>
-        <input :value="invitation.invitation" readonly autocomplete="off" class="input harness-code" :aria-label="t('harness.invitation')" @focus="($event.target as HTMLInputElement).select()" />
+        <textarea :value="invitation.invitation" readonly autocomplete="off" rows="1" class="input harness-code" :aria-label="t('harness.invitation')" @focus="($event.target as HTMLTextAreaElement).select()"></textarea>
         <p class="account-caption">{{ t('harness.expires') }} {{ date(invitation.expires_at) }}</p>
         <p v-if="invitation.target">{{ t('harness.rotateHint', { device: invitation.target }) }}</p>
         <p v-if="deviceKeys">{{ t('harness.newPair') }}</p>
@@ -162,12 +165,14 @@ import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import RefreshButton from '@/components/common/RefreshButton.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import PageLoading from '@/components/common/PageLoading.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import Icon from '@/components/icons/Icon.vue'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import HarnessDirectory from '@/components/harness/HarnessDirectory.vue'
 import HarnessEmployeeForm from '@/components/harness/HarnessEmployeeForm.vue'
+import HarnessSentences from '@/components/harness/HarnessSentences.vue'
 import { date as formatDate, mergeRequests, supportsOwnerWorkspace, verificationHint, workspaceOf } from '@/components/harness/workspace'
 import { useAuthStore } from '@/stores/auth'
 import { useHarnessStore } from '@/stores/harness'
@@ -531,29 +536,34 @@ async function copyInvitation() {
 </script>
 
 <style scoped>
-:root body .harness-star > h2:not(#ag) { margin: 0; font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); }
+:root body .harness-star > h2:not(#ag) { margin: 0; font-size: var(--ag-type-heading); font-weight: 600; line-height: var(--ag-lead-heading); }
 .harness-star > p { text-wrap: balance; }
 :root body .harness-star > .btn:not(#ag) { justify-content: center; height: var(--ag-band); }
 /* The one thing to do stands on the walls of the middle step under it. */
 @media (min-width: 768px) { :root body .harness-star > .btn:not(#ag):not(#ag) { grid-column: 1 / -1; width: calc((100% - 2px) / 3); } }
 /* Three steps, three rooms: the number is the figure. */
 .harness-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
-.harness-steps > li { justify-content: start; gap: 4px; text-wrap: balance; }
+.harness-steps > li { justify-content: start; gap: var(--ag-space-02); text-wrap: balance; }
 /* Balanced lines must not cut a Chinese word. */
-:root:lang(zh) body :is(.harness-steps, .harness-star) p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
-.harness-steps > li::before { counter-increment: step; content: counter(step); font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); }
+@media (min-width: 360px) { :root:lang(zh) body :is(.harness-steps, .harness-star, .ag-ask) p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
+.harness-steps > li::before { counter-increment: step; content: counter(step); font-size: var(--ag-type-heading); font-weight: 600; line-height: var(--ag-lead-heading); }
 :root body .harness-steps p:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-.harness-ways > :is(span, div) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); padding: 4px 8px; background: var(--ag-paper); line-height: 20px; text-align: center; text-wrap: balance; }
-.harness-foot { padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
-.harness-dialog { display: grid; gap: calc(var(--ag-u) * 1.5); }
-.harness-whose { padding: calc(var(--ag-u) * 1.5); }
-.harness-switch { padding: 4px calc(var(--ag-u) * 1.5); }
+.harness-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--ag-space-03); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+.harness-dialog { display: grid; gap: var(--ag-space-06); }
+.harness-whose { padding: var(--ag-space-06); }
+.harness-switch { padding: var(--ag-space-02) var(--ag-space-06); }
 .harness-rule { text-align: center; }
-@media (max-width: 767px) { .harness-switch { padding-inline: var(--ag-u); } }
-.harness-code { text-align: center; font-size: var(--ag-type-title); font-weight: 700; }
+@media (max-width: 767px) { .harness-switch { padding-inline: var(--ag-space-05); } }
+/* The code is one line, on a phone two: it is never cut. */
+:root body .harness-code:not(#ag):not(#ag) { display: block; width: 100%; height: var(--ag-control); min-height: 0; padding-block: calc((var(--ag-control) - 2 * var(--ag-line) - 1lh) / 2); overflow: hidden; resize: none; font-weight: 600; text-align: center; word-break: break-all; }
+@media (max-width: 639px) { :root body .harness-code:not(#ag):not(#ag) { height: calc(2lh + 2 * var(--ag-space-03) + 2 * var(--ag-line)); padding-block: var(--ag-space-03); } }
 :root body .harness-problem:not(#ag) { color: var(--ag-crit-ink) !important; font-weight: 600; text-align: center; }
 .harness-recheck { display: grid; place-items: center; min-height: 100dvh; padding: var(--ag-margin); }
 .harness-recheck > .ag-set { width: 100%; max-width: 672px; }
-@media (max-width: 639px) { :root body .harness-steps p:not(#ag), :root body .harness-foot:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
-@media (max-width: 639px) { :root body .harness-ways:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* On a phone a sentence is read, not a caption. */
+@media (max-width: 767px) { :root body .harness-steps p:not(#ag), :root body .harness-foot:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
+@media (max-width: 639px) {
+  :root body .harness-ways:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root body .harness-ways > :last-child:nth-child(odd):not(#ag):not(#ag) { grid-column: 1 / -1 !important; }
+}
 </style>

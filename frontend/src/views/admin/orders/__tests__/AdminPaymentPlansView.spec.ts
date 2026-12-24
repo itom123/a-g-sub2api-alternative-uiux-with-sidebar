@@ -52,6 +52,7 @@ const DataTableStub = {
 
 describe('AdminPaymentPlansView', () => {
   beforeEach(() => {
+    getConfig.mockClear()
     getUsers.mockResolvedValue({ items: [] })
     updateConfig.mockResolvedValue({ data: {} })
     getGroups.mockResolvedValue([])
@@ -134,4 +135,24 @@ describe('AdminPaymentPlansView', () => {
     wrapper.unmount()
   })
 
+  it('says that the accounts could not be read, not that nobody fits, and reads them again', async () => {
+    getUsers.mockReset().mockRejectedValueOnce(new Error('users offline')).mockResolvedValue({ items: [{ id: 4, username: 'Campus', email: 'campus@example.com' }] })
+    const wrapper = mount(AdminPaymentPlansView, { global: {
+      plugins: [createPinia()],
+      stubs: { AppLayout: { template: '<div><slot /></div>' }, DataTable: DataTableStub,
+        ConfirmDialog: true, GroupBadge: true, Icon: true, PlanEditDialog: true },
+    } })
+    expect(wrapper.text()).not.toContain('admin.users.noMatches')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('users offline')
+    expect(wrapper.text()).not.toContain('admin.users.noMatches')
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    // Once they are there the line goes, and what was read before is not read again.
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(1)
+    expect(getUsers).toHaveBeenCalledTimes(2)
+    expect(getConfig).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
 })

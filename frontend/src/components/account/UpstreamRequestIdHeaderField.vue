@@ -79,12 +79,12 @@ const examples = computed<HeaderExample[]>(() => {
 </template>
 
 <style scoped>
-/* The mark stands on the middle of the word's own line. */
-.request-id-head { display: flex; align-items: center; height: 24px; margin-bottom: 8px; }
-:root body .request-id-head > .input-label:not(#ag) { margin: 0; }
-.request-id-title { margin-top: 12px; font-weight: 700; }
-.request-id-examples { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
-.request-id-examples > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+/* The mark stands on the middle of the word's own line, and the line is as high as every label: the field meets its neighbour's. */
+.request-id-head { display: flex; align-items: center; height: var(--ag-lead-reading); margin-bottom: var(--ag-gap-label); }
+:root body .request-id-head > .input-label:not(#ag):not(#ag) { margin: 0; }
+.request-id-title { margin-top: var(--ag-space-04); font-weight: 600; }
+.request-id-examples { display: grid; gap: var(--ag-space-03); margin: var(--ag-space-03) 0 0; padding: 0; list-style: none; }
+.request-id-examples > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ag-space-04); }
 .request-id-examples small { display: block; font-size: inherit; opacity: 0.7; }
 .request-id-examples code { font-size: inherit; text-align: right; user-select: all; }
 </style>

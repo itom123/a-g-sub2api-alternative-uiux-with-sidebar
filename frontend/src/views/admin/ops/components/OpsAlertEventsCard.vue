@@ -9,9 +9,11 @@ import DataTable from '@/components/common/DataTable.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
 import SetSection from '@/components/common/SetSection.vue'
+import ListFrame from '@/components/admin/dashboard/ListFrame.vue'
 import type { Column } from '@/components/common/types'
 import { opsAPI, type AlertEventsQuery } from '@/api/admin/ops'
 import type { AlertEvent } from '../types'
+import { useCompactCards } from '@/composables/useCompactCards'
 import { formatDateTime } from '../utils/opsFormatters'
 
 const { t } = useI18n()
@@ -22,6 +24,9 @@ const props = withDefaults(defineProps<{ refreshToken?: number }>(), { refreshTo
 const emit = defineEmits<{ firing: [count: number] }>()
 
 const PAGE_SIZE = 10
+
+const frame = ref<HTMLElement | null>(null)
+const compactCards = useCompactCards(frame)
 
 const loading = ref(false)
 /** The list could not be read: not the same as no alerts. */
@@ -359,42 +364,52 @@ const columns = computed<Column[]>(() => [
   { key: 'status', label: t('admin.ops.alertEvents.table.status'), mobileRole: 'corner' },
   { key: 'severity', label: t('admin.ops.alertEvents.table.severity'), mobileRole: 'pair' },
   { key: 'fired_at', label: t('admin.ops.alertEvents.table.time'), mobileRole: 'pair' },
-  { key: 'duration', label: t('admin.ops.alertEvents.table.duration'), mobileRole: 'pair' },
+  { key: 'duration', label: t('admin.ops.alertEvents.table.duration'), mobileRole: 'pair', numeric: true },
   { key: 'dimensions', label: t('admin.ops.alertEvents.table.dimensions'), mobileRole: 'block' },
   { key: 'email', label: t('admin.ops.alertEvents.table.emailShort'), mobileRole: 'pair' }
+])
+const historyColumns = computed<Column[]>(() => [
+  { key: 'fired_at', label: t('admin.ops.alertEvents.table.time'), mobileRole: 'title' },
+  { key: 'status', label: t('admin.ops.alertEvents.table.status'), mobileRole: 'corner' },
+  { key: 'metric', label: t('admin.ops.alertEvents.table.metric'), mobileRole: 'pair' }
 ])
 </script>
 
 <template>
-  <div class="ag-section ops-alerts" data-testid="ops-alerts">
-    <div class="ag-tool-room ag-record-filters">
-      <PhoneFilterDisclosure :active-count="[timeRange !== '24h', severity, status, emailSent].filter(Boolean).length">
-        <Select :aria-label="t('admin.ops.systemLogs.timeRange')" :model-value="timeRange" :options="timeRangeOptions" :searchable="false" @change="timeRange = String($event || '24h')" />
-        <Select :aria-label="t('admin.ops.alertEvents.table.severity')" :model-value="severity" :options="severityOptions" @change="severity = String($event || '')" />
-        <Select :aria-label="t('admin.ops.alertEvents.table.status')" :model-value="status" :options="statusOptions" @change="status = String($event || '')" />
-        <Select :aria-label="t('admin.ops.alertEvents.table.email')" :model-value="emailSent" :options="emailSentOptions" @change="emailSent = String($event || '')" />
-      </PhoneFilterDisclosure>
+  <!-- The conditions stand free over the list they narrow; the list and its foot are one frame. -->
+  <div ref="frame" class="ag-part ops-alerts" data-testid="ops-alerts">
+    <div class="ag-controls">
+      <div class="ag-tool-room ag-record-filters">
+        <PhoneFilterDisclosure :active-count="[timeRange !== '24h', severity, status, emailSent].filter(Boolean).length">
+          <Select :aria-label="t('admin.ops.systemLogs.timeRange')" :model-value="timeRange" :options="timeRangeOptions" :searchable="false" @change="timeRange = String($event || '24h')" />
+          <Select :aria-label="t('admin.ops.alertEvents.table.severity')" :model-value="severity" :options="severityOptions" @change="severity = String($event || '')" />
+          <Select :aria-label="t('admin.ops.alertEvents.table.status')" :model-value="status" :options="statusOptions" @change="status = String($event || '')" />
+          <Select :aria-label="t('admin.ops.alertEvents.table.email')" :model-value="emailSent" :options="emailSentOptions" @change="emailSent = String($event || '')" />
+        </PhoneFilterDisclosure>
+      </div>
     </div>
 
-    <!-- An alert about the whole system has no line for what it is about. -->
-    <DataTable class="ops-alert-rows" :columns="columns" :data="events" :loading="loading" row-key="id" clickable-rows :show-mobile-field="(key: string, row: AlertEvent) => key !== 'dimensions' || formatDimensionsSummary(row) !== '—'" @row-click="openDetail">
-      <template #cell-title="{ row, mobile }">
-        <span class="ops-line" :data-wrap="mobile || undefined" :title="row.title || undefined">{{ row.title || '—' }}</span>
-        <small class="ops-line" :data-wrap="mobile || undefined" :title="row.description || undefined">#{{ row.rule_id }}<template v-if="row.description"> · {{ row.description }}</template></small>
-      </template>
-      <template #cell-severity="{ row }">{{ row.severity || '—' }}</template>
-      <template #cell-status="{ row }"><span class="badge" :class="statusBadge(row.status)">{{ formatStatusLabel(row.status) }}</span></template>
-      <template #cell-fired_at="{ row }">{{ formatDateTime(row.fired_at || row.created_at) || '—' }}</template>
-      <template #cell-duration="{ row }">{{ formatDuration(row) }}</template>
-      <template #cell-dimensions="{ row }"><span class="ops-dimensions" :title="formatDimensionsSummary(row)">{{ formatDimensionsSummary(row) }}</span></template>
-      <template #cell-email="{ row }">{{ row.email_sent ? t('admin.ops.alertEvents.table.emailSent') : t('admin.ops.alertEvents.table.emailIgnored') }}</template>
-      <template #empty><EmptyState :title="t(failed ? 'admin.ops.alertEvents.loadFailed' : 'admin.ops.alertEvents.empty')" /></template>
-    </DataTable>
+    <ListFrame :cards="compactCards">
+      <!-- An alert about the whole system has no line for what it is about. -->
+      <DataTable class="ops-alert-rows" :cards="compactCards" :columns="columns" :data="events" :loading="loading" row-key="id" :error="failed && !events.length ? t('admin.ops.alertEvents.loadFailed') : undefined" @retry="loadFirstPage()" clickable-rows :show-mobile-field="(key: string, row: AlertEvent) => key !== 'dimensions' || formatDimensionsSummary(row) !== '—'" @row-click="openDetail">
+        <template #cell-title="{ row, mobile }">
+          <span class="ops-line" :data-wrap="mobile || undefined" :title="row.title || undefined">{{ row.title || '—' }}</span>
+          <small class="ops-line" :data-wrap="mobile || undefined" :title="row.description || undefined">#{{ row.rule_id }}<template v-if="row.description"> · {{ row.description }}</template></small>
+        </template>
+        <template #cell-severity="{ row }">{{ row.severity || '—' }}</template>
+        <template #cell-status="{ row }"><span class="badge" :class="statusBadge(row.status)">{{ formatStatusLabel(row.status) }}</span></template>
+        <template #cell-fired_at="{ row }">{{ formatDateTime(row.fired_at || row.created_at) || '—' }}</template>
+        <template #cell-duration="{ row }">{{ formatDuration(row) }}</template>
+        <template #cell-dimensions="{ row }"><span class="ops-dimensions" :title="formatDimensionsSummary(row)">{{ formatDimensionsSummary(row) }}</span></template>
+        <template #cell-email="{ row }">{{ row.email_sent ? t('admin.ops.alertEvents.table.emailSent') : t('admin.ops.alertEvents.table.emailIgnored') }}</template>
+        <template #empty><EmptyState :title="t('admin.ops.alertEvents.empty')" /></template>
+      </DataTable>
 
-    <div v-if="events.length && hasMore" class="ag-floor">
-      <button type="button" class="btn btn-secondary" :disabled="loadingMore" data-testid="ops-alerts-more" @click="loadMore">{{ loadingMore ? t('admin.ops.alertEvents.loading') : t('admin.ops.alertEvents.loadMore') }}</button>
-    </div>
-    <p v-else-if="events.length" class="ops-alert-foot">{{ events.length }} {{ t('pagination.results', events.length) }}</p>
+      <div v-if="events.length && hasMore" class="ag-floor">
+        <button type="button" class="btn btn-secondary" :disabled="loadingMore" data-testid="ops-alerts-more" @click="loadMore">{{ loadingMore ? t('admin.ops.alertEvents.loading') : t('admin.ops.alertEvents.loadMore') }}</button>
+      </div>
+      <p v-else-if="events.length" class="ops-alert-foot">{{ events.length }} {{ t('pagination.results', events.length) }}</p>
+    </ListFrame>
 
     <BaseDialog
       :show="showDetail"
@@ -418,71 +433,59 @@ const columns = computed<Column[]>(() => [
           <div><dt>{{ t('admin.ops.alertEvents.detail.resolvedAt') }}</dt><dd>{{ selected.resolved_at ? formatDateTime(selected.resolved_at) : '—' }}</dd></div>
           <div><dt>{{ t('admin.ops.alertEvents.detail.dimensions') }}</dt><dd>{{ formatDimensionsSummary(selected) }}</dd></div>
         </dl>
-        <div class="ag-section"><div class="ag-floor">
-          <a class="btn btn-secondary" :href="`/admin/ops?open_alert_rules=1&alert_rule_id=${selected.rule_id}`">{{ t('admin.ops.alertEvents.detail.viewRule') }} #{{ selected.rule_id }}</a>
-          <a class="btn btn-secondary" :href="`/admin/ops?platform=${encodeURIComponent(getDimensionString(selected,'platform')||'')}&group_id=${selected.dimensions?.group_id || ''}&error_type=request&open_error_details=1`">{{ t('admin.ops.alertEvents.detail.viewLogs') }}</a>
-        </div></div>
-        <!-- For how long, beside the button it belongs to. -->
-        <div class="ag-tool-room">
+        <!-- For how long, beside the button it belongs to: one set, two equal halves on the axis. -->
+        <div class="ag-section"><div class="ag-tool-room ops-silence">
           <Select :aria-label="t('admin.ops.alertEvents.detail.silencePeriod')" :model-value="silenceDuration" :options="silenceDurationOptions" @change="silenceDuration = String($event || '1h')" />
           <button type="button" class="btn btn-secondary" :disabled="detailActionLoading" @click="silenceAlert">{{ t('admin.ops.alertEvents.detail.silence') }}</button>
-        </div>
+        </div></div>
         <SetSection :title="t('admin.ops.alertEvents.detail.historyTitle')" bare>
           <template #right>
             <Select class="ag-fill" :aria-label="t('admin.ops.alertEvents.detail.historyTitle') + ' · ' + t('admin.ops.systemLogs.timeRange')" :model-value="historyRange" :options="historyRangeOptions" :searchable="false" @change="historyRange = String($event || '7d')" />
           </template>
-          <div v-if="historyLoading" class="ag-room-state"><LoadingSpinner size="md" /></div>
-          <EmptyState v-else-if="history.length === 0" compact :title="t('admin.ops.alertEvents.detail.historyEmpty')" />
-          <table v-else class="ops-history">
-            <thead><tr>
-              <th scope="col">{{ t('admin.ops.alertEvents.table.time') }}</th>
-              <th scope="col">{{ t('admin.ops.alertEvents.table.status') }}</th>
-              <th scope="col">{{ t('admin.ops.alertEvents.table.metric') }}</th>
-            </tr></thead>
-            <tbody>
-              <tr v-for="it in history" :key="it.id">
-                <td>{{ formatDateTime(it.fired_at || it.created_at) }}</td>
-                <td><span class="badge" :class="statusBadge(it.status)">{{ formatStatusLabel(it.status) }}</span></td>
-                <td>{{ typeof it.metric_value === 'number' && typeof it.threshold_value === 'number' ? `${it.metric_value.toFixed(2)} / ${it.threshold_value.toFixed(2)}` : '—' }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <DataTable class="ops-history" :columns="historyColumns" :data="history" :loading="historyLoading" :lines="1" row-key="id">
+            <template #cell-fired_at="{ row }">{{ formatDateTime(row.fired_at || row.created_at) }}</template>
+            <template #cell-status="{ row }"><span class="badge" :class="statusBadge(row.status)">{{ formatStatusLabel(row.status) }}</span></template>
+            <template #cell-metric="{ row }">{{ typeof row.metric_value === 'number' && typeof row.threshold_value === 'number' ? `${row.metric_value.toFixed(2)} / ${row.threshold_value.toFixed(2)}` : '—' }}</template>
+            <template #empty><EmptyState compact :title="t('admin.ops.alertEvents.detail.historyEmpty')" /></template>
+          </DataTable>
         </SetSection>
       </div>
-      <template v-if="selected && !detailLoading && isFiring(selected.status)" #footer>
-        <button type="button" class="btn btn-primary" :disabled="detailActionLoading" @click="manualResolve">{{ t('admin.ops.alertEvents.detail.manualResolve') }}</button>
+      <!-- The ways to what caused it, then the one act on the alert itself. -->
+      <template v-if="selected && !detailLoading" #footer>
+        <a class="btn btn-secondary" :href="`/admin/ops?open_alert_rules=1&alert_rule_id=${selected.rule_id}`">{{ t('admin.ops.alertEvents.detail.viewRule') }} #{{ selected.rule_id }}</a>
+        <a class="btn btn-secondary" :href="`/admin/ops?platform=${encodeURIComponent(getDimensionString(selected,'platform')||'')}&group_id=${selected.dimensions?.group_id || ''}&error_type=request&open_error_details=1`">{{ t('admin.ops.alertEvents.detail.viewLogs') }}</a>
+        <button v-if="isFiring(selected.status)" type="button" class="btn btn-primary" :disabled="detailActionLoading" @click="manualResolve">{{ t('admin.ops.alertEvents.detail.manualResolve') }}</button>
       </template>
     </BaseDialog>
   </div>
 </template>
 
 <style scoped>
-@media (min-width: 768px) and (max-width: 1151px) { :root body .ops-alerts > .ag-record-filters:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 768px) and (max-width: 1151px) { :root body .ops-alerts .ag-record-filters:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 :root body .ops-line:not(#ag) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A card has the room for the words themselves. */
 :root body .ops-line[data-wrap]:not(#ag) { white-space: normal; overflow-wrap: anywhere; }
-:root body small.ops-line:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .ops-alerts :deep(.table-wrapper tr > [data-column='title']):not(#ag):not(#ag) { width: 32%; }
-:root body .ops-alerts :deep(.table-wrapper tr > [data-column='dimensions']):not(#ag):not(#ag) { width: 16%; }
-:root body .ops-alerts :deep(.table-wrapper tr > :is([data-column='severity'], [data-column='duration'])):not(#ag):not(#ag) { width: 9%; }
+:root body small.ops-line:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+/* A state, a time and a condition keep the width of their longest word in either language; the title has the rest. */
+:root body .ops-alerts :deep(.table-wrapper tr > [data-column='title']):not(#ag):not(#ag) { width: auto; }
+:root body .ops-alerts :deep(.table-wrapper tr > [data-column='status']):not(#ag):not(#ag) { width: 168px; }
+:root body .ops-alerts :deep(.table-wrapper tr > [data-column='severity']):not(#ag):not(#ag) { width: 80px; }
+:root body .ops-alerts :deep(.table-wrapper tr > [data-column='fired_at']):not(#ag):not(#ag) { width: 136px; }
+:root body .ops-alerts :deep(.table-wrapper tr > [data-column='duration']):not(#ag):not(#ag) { width: 80px; }
+:root body .ops-alerts :deep(.table-wrapper tr > [data-column='dimensions']):not(#ag):not(#ag) { width: 168px; }
+:root body .ops-alerts :deep(.table-wrapper tr > [data-column='email']):not(#ag):not(#ag) { width: 92px; }
 .ops-dimensions { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 :root body .ops-alert-foot:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; font-size: var(--ag-type-caption); }
-.ops-alert-head { display: grid; justify-items: center; gap: 4px; padding: calc(var(--ag-u) * 1.5); text-align: center; }
-:root body .ops-alert-title:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 700; line-height: 24px; text-wrap: balance; }
-:root body .ops-alert-text:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ops-alert-head { display: grid; justify-items: center; gap: var(--ag-space-02); padding: var(--ag-space-06); text-align: center; }
+:root body .ops-alert-title:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 600; line-height: var(--ag-lead-title); text-wrap: balance; }
+:root body .ops-alert-text:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ops-facts { margin: 0; }
-:root body .ops-facts > div:not(#ag) { display: grid; align-content: center; justify-items: center; gap: 4px; min-height: 72px; padding: 12px var(--ag-u); text-align: center; }
-:root body .ops-facts dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .ops-facts dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; overflow-wrap: anywhere; }
+:root body .ops-facts > div:not(#ag) { display: grid; align-content: center; justify-items: center; gap: var(--ag-space-02); min-height: var(--ag-space-11); padding: var(--ag-space-04) var(--ag-space-05); text-align: center; }
+:root body .ops-facts dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ops-facts dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
 :root body .ops-facts dd > .badge:not(#ag):not(#ag) { font-size: inherit; font-weight: inherit; line-height: inherit; }
-.ops-history { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--ag-type-caption); line-height: 20px; font-variant-numeric: tabular-nums; }
-:root body .ops-history :is(th, td):not(#ag) { height: 48px; padding: 4px 8px; border: 0 !important; background: transparent !important; font-weight: 400; text-align: center; }
-:root body .ops-history tr > :first-child:not(#ag) { padding-inline-start: 24px; text-align: left; }
-:root body .ops-history tr > :last-child:not(#ag) { padding-inline-end: 24px; text-align: right; }
-:root body .ops-history tr:not(#ag) { border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .ops-history tbody > tr:last-child:not(#ag) { border-bottom: 0 !important; }
-@media (max-width: 767px) {
-  :root body .ops-history tr > :first-child:not(#ag) { width: 36%; padding-inline-start: 16px; }
-  :root body .ops-history tr > :last-child:not(#ag) { width: 30%; padding-inline-end: 16px; }
-}
+/* Three equal columns: the state stands on the dialog's axis. */
+:root body .ops-history :deep(tr > [data-column='fired_at']):not(#ag):not(#ag):not(#ag) { width: 33.33%; }
+.ops-silence { box-sizing: border-box; width: 50%; margin-inline: auto; padding-block: var(--ag-space-06); }
+@media (max-width: 767px) { .ops-silence { width: 100%; padding: var(--ag-space-05); } }
 </style>

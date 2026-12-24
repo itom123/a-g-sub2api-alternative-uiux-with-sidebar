@@ -1,10 +1,10 @@
 <template>
   <AppLayout>
-    <div class="ag-set">
+    <div class="ag-sheet pay-card">
       <PaymentState v-if="loading" mark="wait" :title="t('common.loading')" />
       <PaymentState v-else-if="errorMessage" mark="fail" :title="t('payment.airwallexLoadFailed')"><p>{{ errorMessage }}</p></PaymentState>
       <PaymentState v-else mark="wait" :title="t('payment.qr.payInNewWindow')" />
-      <div class="ag-floor">
+      <div class="ag-floor" data-bleed>
         <button type="button" data-testid="exit-airwallex-payment" class="btn btn-secondary" @click="leavePayment">{{ t('payment.dismissWaiting') }}</button>
         <button v-if="!loading && errorMessage" class="btn btn-primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
       </div>

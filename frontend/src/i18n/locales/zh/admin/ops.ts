@@ -353,6 +353,8 @@ export default {
       errorDetails: {
         upstreamErrors: '上游错误',
         requestErrors: '请求错误',
+        requestShort: '请求错误',
+        upstreamShort: '上游错误',
         unresolved: '未解决',
         resolved: '已解决',
         all: { status: '全部状态码', phase: '全部阶段', owner: '全部归属', view: '错误与排除项' },
@@ -404,7 +406,7 @@ export default {
         upstreamEvent: {
           account: '账号',
           status: '状态码',
-          requestId: '请求ID'
+          requestId: '请求 ID'
         },
         responsePreview: {
           expand: '响应内容（点击展开）',
@@ -478,13 +480,10 @@ export default {
       requestDetails: {
         title: '请求明细',
         details: '明细',
-        rangeLabel: '近 {range}',
-        rangeMinutes: '{n} 分钟',
-        rangeHours: '{n} 小时',
         empty: '暂无请求',
         emptyHint: '可尝试调整时间范围或取消部分筛选。',
         failedToLoad: '加载请求明细失败',
-        requestIdCopied: '请求ID已复制',
+        requestIdCopied: '请求 ID 已复制',
         copyFailed: '复制失败',
         copy: '复制',
         viewError: '查看错误',
@@ -500,7 +499,7 @@ export default {
           account: '账号',
           duration: '耗时',
           status: '状态码',
-          requestId: '请求ID',
+          requestId: '请求 ID',
           actions: '操作'
         }
       },
@@ -546,7 +545,7 @@ export default {
           status: '状态',
           severity: '级别',
           platform: '平台',
-          ruleId: '规则ID',
+          ruleId: '规则 ID',
           title: '标题',
           duration: '持续时间',
           metric: '指标 / 阈值',
@@ -575,7 +574,7 @@ export default {
         manage: '告警规则',
         metricGroups: {
           system: '系统指标',
-          group: '分组级别指标（需 group_id）',
+          group: '分组级别指标（需选择分组）',
           account: '账号级别指标'
         },
         metrics: {
@@ -605,9 +604,9 @@ export default {
           cpu: '当前实例 CPU 使用率（0~100）。',
           memory: '当前实例内存使用率（0~100）。',
           queueDepth: '统计窗口内并发队列排队深度（等待中的请求数）。',
-          groupAvailableAccounts: '指定分组中当前可用账号数量（需要 group_id 过滤）。',
-          groupAvailableRatio: '指定分组中可用账号占比（0~100，需要 group_id 过滤）。',
-          groupRateLimitRatio: '指定分组中账号被限流的比例（0~100，需要 group_id 过滤）。',
+          groupAvailableAccounts: '所选分组中当前可用的账号数量。',
+          groupAvailableRatio: '所选分组中可用账号的占比（0~100）。',
+          groupRateLimitRatio: '所选分组中账号被限流的比例（0~100）。',
           accountRateLimitedCount: '统计窗口内被限流的账号数量。',
           accountErrorCount: '统计窗口内产生错误的账号数量（不含临时不可调度）。',
           accountErrorRatio: '统计窗口内错误账号占比（0~100）。',
@@ -634,7 +633,7 @@ export default {
           description: '描述',
           metric: '指标',
           operator: '运算符',
-          groupId: '分组（group_id）',
+          groupId: '分组',
           groupPlaceholder: '请选择分组',
           allGroups: '全部分组',
           threshold: '阈值',
@@ -650,7 +649,7 @@ export default {
           invalid: '规则不合法',
           nameRequired: '名称不能为空',
           metricRequired: '指标不能为空',
-          groupIdRequired: '分组级别指标必须指定 group_id',
+          groupIdRequired: '该指标按分组统计，请选择分组',
           operatorRequired: '运算符不能为空',
           thresholdRequired: '阈值必须为数字',
           windowRange: '统计窗口必须为 1 / 5 / 60 分钟之一',

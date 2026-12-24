@@ -1,26 +1,29 @@
 <template>
   <AppLayout>
     <div class="ag-set">
-      <!-- One line to write the code on, one button. What it may bring waits under a word; the balance stands in the header. -->
+      <!-- One line to write the code on, one button. Why it was refused stands under the line; what a code may bring waits
+           under a word; the balance stands in the header. -->
       <form id="redeem-form" class="ag-star redeem-star" @submit.prevent="handleRedeem">
         <label for="code" class="sr-only">{{ t('redeem.redeemCodeLabel') }}</label>
-        <p v-if="errorMessage" id="code-note" role="alert" class="redeem-error">{{ errorMessage }}</p>
-        <p v-else id="code-note" class="account-caption">{{ t('redeem.redeemCodeHint') }}</p>
-        <input
-          id="code"
-          v-model="redeemCode"
-          type="text"
-          required
-          autocomplete="off"
-          spellcheck="false"
-          aria-describedby="code-note"
-          data-span="half"
-          :placeholder="t('redeem.redeemCodePlaceholder')"
-          :disabled="submitting"
-        />
+        <p id="code-note" class="account-caption redeem-words">{{ t('redeem.redeemCodeHint') }}</p>
+        <div class="redeem-field" data-span="half">
+          <input
+            id="code"
+            v-model="redeemCode"
+            type="text"
+            required
+            autocomplete="off"
+            spellcheck="false"
+            :aria-describedby="errorMessage ? 'code-note code-error' : 'code-note'"
+            :aria-invalid="errorMessage ? true : undefined"
+            :placeholder="t('redeem.redeemCodePlaceholder')"
+            :disabled="submitting"
+          />
+          <p v-if="errorMessage" id="code-error" role="alert" class="input-error-text redeem-error">{{ errorMessage }}</p>
+        </div>
         <details class="account-runway-how">
           <summary>{{ t('redeem.aboutCodes') }}</summary>
-          <ul class="redeem-rules">
+          <ul class="redeem-rules redeem-words">
             <li>{{ t('redeem.codeRule1') }}</li>
             <li>{{ t('redeem.codeRule2') }}</li>
             <li>{{ t('redeem.codeRule3') }}<template v-if="contactInfo"> <strong>{{ contactInfo }}</strong></template></li>
@@ -32,14 +35,15 @@
         <button type="submit" form="redeem-form" :disabled="!redeemCode || submitting" class="btn btn-primary">{{ submitting ? t('redeem.redeeming') : t('redeem.redeemButton') }}</button>
       </div>
 
-      <!-- What the code brought -->
-      <template v-if="redeemResult">
+      <!-- What the code brought: its word and its figures in one frame -->
+      <div v-if="redeemResult" class="redeem-result">
         <p role="status" class="redeem-done">{{ redeemResult.message || t('redeem.redeemSuccess') }}</p>
         <PaymentFacts :facts="resultFacts" />
-      </template>
+      </div>
 
-      <SetSection :title="t('redeem.recentActivity')" bare>
-        <DataTable :columns="columns" :data="history" :loading="loadingHistory && history.length === 0" :show-mobile-field="key => key !== 'used_at'">
+      <!-- The list and its foot, one frame; on a phone the records are its rows -->
+      <SetSection class="redeem-list" :title="t('redeem.recentActivity')" bare>
+        <DataTable :columns="columns" :data="history" :loading="loadingHistory && history.length === 0" :lines="rowLines" :show-mobile-field="key => key !== 'used_at'">
           <!-- On a phone the time stands under the name, and the subscription goes with its code -->
           <template #cell-type="{ row, mobile }">
             <div class="ag-cell-lines">
@@ -58,14 +62,14 @@
           <template #cell-value="{ row }"><strong>{{ formatHistoryValue(row) }}</strong></template>
           <!-- A list that did not load is not an empty one -->
           <template #empty>
-            <EmptyState v-if="historyFailed" :title="t('redeem.historyLoadFailed')" :action-text="t('subscriptionProgress.retry')" :action-icon="false" @action="fetchHistory(1)" />
+            <EmptyState v-if="historyFailed" role="alert" :title="t('redeem.historyLoadFailed')" retry @retry="fetchHistory(1)" />
             <EmptyState v-else :title="t('redeem.historyWillAppear')" />
           </template>
         </DataTable>
+        <div v-if="historyTotal > 0" class="redeem-foot">
+          <Pagination :page="historyPage" :total="historyTotal" :page-size="historyPageSize" @update:page="turnPage" @update:page-size="changePageSize" />
+        </div>
       </SetSection>
-      <div v-if="historyTotal > 0">
-        <Pagination :page="historyPage" :total="historyTotal" :page-size="historyPageSize" @update:page="turnPage" @update:page-size="changePageSize" />
-      </div>
     </div>
   </AppLayout>
 </template>
@@ -149,6 +153,8 @@ const isSubscriptionType = (type: string) => {
   return type === 'subscription'
 }
 const subscriptionName = (item: RedeemHistoryItem) => (isSubscriptionType(item.type) && item.group?.name) || ''
+/** Records of one line stand 48 high; a page with a second line anywhere keeps them all at 64. */
+const rowLines = computed(() => history.value.some(item => subscriptionName(item) || item.notes) ? 2 : 1)
 
 const isAdminAdjustment = (type: string) => {
   return type === 'admin_balance' || type === 'admin_concurrency'
@@ -174,7 +180,7 @@ const formatHistoryValue = (item: RedeemHistoryItem) => {
     return `${item.value >= 0 ? '+' : '-'}${groupReading(`¥${cnyNumber(Math.abs(item.value), 2)}`)}`
   } else if (isSubscriptionType(item.type)) {
     // 订阅类型显示有效天数；分组名称写在标题下
-    return `+${item.validity_days || Math.round(item.value)}${t('redeem.days')}`
+    return `+${t('redeem.subscriptionDays', { days: item.validity_days || Math.round(item.value) })}`
   } else {
     const sign = item.value >= 0 ? '+' : ''
     return `${sign}${item.value} ${t('redeem.requests')}`
@@ -278,13 +284,30 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-:root body .redeem-error:not(#ag) { margin: 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: 16px; color: var(--ag-crit-ink) !important; }
-:root body .redeem-star > input:not(#ag) { height: calc(var(--ag-u) * 4); padding: 0; border: 0 !important; border-bottom: 1px solid var(--ag-rule) !important; outline: 0 !important; background: transparent !important; font-size: var(--ag-type-heading); font-weight: 700; line-height: calc(var(--ag-u) * 4); text-align: center; }
-:root body .redeem-star > input:focus:not(#ag) { box-shadow: inset 0 -3px 0 var(--ag-ink) !important; }
-:root body .redeem-star > input:not(#ag)::placeholder { font-weight: 400; opacity: 1; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+/* The message stands 4px under the field, in the air before the word below: its first line takes no height, so nothing
+   moves. */
+.redeem-field { --message: var(--ag-lead-caption); margin-bottom: var(--ag-space-05); }
+:root body .redeem-error:not(#ag) { margin: var(--ag-gap-help) 0 calc((var(--ag-gap-help) + var(--message)) * -1); text-wrap: balance; }
+:root body .redeem-field > input:not(#ag) { width: 100%; height: var(--ag-space-10); padding: 0; border: 0 !important; border-bottom: 1px solid var(--ag-rule) !important; outline: 0 !important; background: transparent !important; font-size: var(--ag-type-heading); font-weight: 600; line-height: var(--ag-lead-heading); text-align: center; }
+/* Written on, the line is twice as strong; under a refused code it is red either way. */
+:root body .redeem-field > input:focus:not(#ag) { box-shadow: inset 0 calc(var(--ag-line) * -1) 0 var(--ag-ink) !important; }
+:root body .redeem-field > input[aria-invalid='true']:not(#ag):not(#ag) { border-bottom-color: var(--ag-crit) !important; outline: 0 !important; }
+:root body .redeem-field > input[aria-invalid='true']:focus:not(#ag):not(#ag) { box-shadow: inset 0 calc(var(--ag-line) * -1) 0 var(--ag-crit) !important; }
+:root body .redeem-field > input:not(#ag)::placeholder { font-weight: 400; opacity: 1; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+/* What came in and what it changed stand at the walls, equally wide: when and by which code mirror each other. */
+:root body .redeem-list :deep(tr > :is([data-column='type']:first-child, [data-column='value'])):not(#ag):not(#ag) { width: 28%; }
 /* A long note keeps its row's height; the pointer reads the rest. A phone card shows it whole. */
 @media (min-width: 1024px) { .redeem-note { max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-.redeem-rules { display: grid; gap: 8px; max-width: 72ch; margin: 0 auto; padding: 0; list-style: none; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; }
-:root body .redeem-done:not(#ag) { font-weight: 700; }
-@media (max-width: 767px) { :root body .redeem-star > input:not(#ag) { font-size: var(--ag-type-title); } }
+.redeem-rules { display: grid; gap: var(--ag-space-03); max-width: 72ch; margin: 0 auto; padding: 0; list-style: none; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; overflow-wrap: anywhere; }
+/* Chinese breaks after a mark, not inside a word; on a phone the browser's own rules hold. */
+@media (min-width: 768px) { .redeem-rules { word-break: keep-all; } }
+:root body .redeem-done:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-06); font-weight: 600; line-height: var(--ag-lead-body); text-align: center; }
+.redeem-result > :last-child { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+.redeem-foot { border-top: var(--ag-line) solid var(--ag-wall) !important; }
+@media (max-width: 767px) {
+  .redeem-field { --message: var(--ag-lead-body); }
+  :root body .redeem-field > input:not(#ag) { font-size: var(--ag-type-title); }
+  /* A caption is a word beside a figure; a sentence has the reading size. */
+  :root body .redeem-words:not(#ag):not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
+}
 </style>

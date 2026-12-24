@@ -165,9 +165,9 @@ vi.mock("vue-i18n", async () => {
     "admin.settings.wechatConnect.appIdLabel": "AppID",
     "admin.settings.wechatConnect.appIdPlaceholder": "微信开放平台 AppID",
     "admin.settings.wechatConnect.appSecretLabel": "AppSecret",
-    "admin.settings.wechatConnect.appSecretConfiguredPlaceholder": "密钥已配置，留空以保留当前值。",
+    "admin.settings.wechatConnect.appSecretConfiguredPlaceholder": "已配置，留空保持不变",
     "admin.settings.wechatConnect.appSecretPlaceholder": "微信开放平台 AppSecret",
-    "admin.settings.wechatConnect.appSecretConfiguredHint": "密钥已配置，留空以保留当前值。",
+    "admin.settings.wechatConnect.appSecretConfiguredHint": "已配置，留空保持不变",
     "admin.settings.wechatConnect.appSecretHint": "填写后会覆盖当前微信密钥。",
     "admin.settings.wechatConnect.modeLabel": "模式",
     "admin.settings.wechatConnect.openModeLabel": "非微信环境使用开放平台",
@@ -2072,7 +2072,7 @@ describe("admin SettingsView wechat connect controls", () => {
       wrapper
         .get('[data-testid="wechat-connect-mp-app-secret"]')
         .attributes("placeholder"),
-    ).toContain("密钥已配置");
+    ).toBe("已配置，留空保持不变");
     expect(
       (
         wrapper.get('[data-testid="wechat-connect-frontend-redirect-url"]')
@@ -2150,7 +2150,7 @@ describe("admin SettingsView wechat connect controls", () => {
       wrapper
         .get('[data-testid="wechat-connect-mp-app-secret"]')
         .attributes("placeholder"),
-    ).toContain("密钥已配置");
+    ).toBe("已配置，留空保持不变");
   });
 
   it("collapses auth source defaults until the source is enabled", async () => {

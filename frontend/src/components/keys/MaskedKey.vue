@@ -8,7 +8,7 @@
       :title="action"
       @click="$emit('copy')"
     >
-      <Icon :name="copied ? 'check' : 'clipboard'" size="sm" />
+      <Icon :name="copied ? 'check' : 'copy'" size="sm" />
     </button>
   </div>
 </template>
@@ -26,7 +26,10 @@ const action = computed(() => t(props.copied ? 'keys.copied' : 'keys.copyToClipb
 </script>
 
 <style scoped>
-.masked-key { display: flex; align-items: center; gap: 4px; height: 24px; }
-.masked-key > .ag-row-action { flex: none; margin-block: -4px; }
-:root body .masked-key > code:not(#ag):not(#ag) { padding: 0; background: transparent !important; font-size: var(--ag-type-caption); font-weight: 400; line-height: 24px; white-space: nowrap; }
+/* The 32px button keeps 8px around its 16px mark: that is the space between the word and the mark. */
+.masked-key { display: flex; align-items: center; height: var(--ag-size-xs); }
+.masked-key > .ag-row-action { flex: none; margin-block: calc(var(--ag-space-02) * -1); }
+/* A finger needs 40px; the row keeps its 24px. */
+@media (max-width: 767px) { :root body .masked-key > .ag-row-action:not(#ag):not(#ag) { width: var(--ag-control); height: var(--ag-control); margin-block: calc(var(--ag-space-03) * -1); } }
+:root body .masked-key > code:not(#ag):not(#ag) { padding: 0; background: transparent !important; font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); white-space: nowrap; }
 </style>

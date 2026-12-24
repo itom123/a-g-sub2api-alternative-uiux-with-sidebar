@@ -2,127 +2,153 @@
    figures and fields are the shared ones. */
 
 /* Before membership: one star of one size, whatever it says. */
-.glaud-access { align-content: center; min-height: calc(var(--ag-u) * 22); }
-:root body .glaud-access > h2:not(#ag) { margin: 0; font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); }
-.glaud-access > p { text-wrap: balance; }
-:root body .glaud-access .btn:not(#ag) { justify-content: center; height: var(--ag-band); }
-.glaud-access > form { display: grid; gap: var(--ag-u); margin-top: 8px; text-align: left; }
+.glaud-access { align-content: center; min-height: calc(var(--ag-space-05) * 22); }
+:root body .glaud-access > h2:not(#ag) { margin: 0; font-size: var(--ag-type-heading); font-weight: 600; line-height: var(--ag-lead-heading); }
+.glaud-access > p { max-width: min(60ch, 100% - 4 * var(--ag-space-05)); text-wrap: balance; }
+:root body .glaud-access .btn:not(#ag) { justify-content: center; }
+.glaud-waiting { display: grid; gap: var(--ag-space-06); width: 100%; max-width: calc(3 * var(--ag-space-13)); justify-self: center; }
+/* From the field to its button, 48px. */
+.glaud-access > form { display: grid; gap: var(--ag-space-09); margin-top: var(--ag-space-03); text-align: left; }
 .glaud-access > form > .btn { justify-self: center; width: 50%; }
-.glaud-access > form > [role='alert'] { text-align: center; }
 @media (max-width: 767px) { .glaud-access > form > .btn { width: 100%; } }
 
 /* A sentence that has to be read: a band of the frame, on the axis. */
-.glaud-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; min-height: var(--ag-band); padding: 12px calc(var(--ag-u) * 1.5); background: var(--ag-paper); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.glaud-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--ag-space-04); min-height: var(--ag-band); padding: var(--ag-space-04) var(--ag-space-06); background: var(--ag-paper); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 :root body .glaud-note[role='alert']:not(#ag) { color: var(--ag-crit-ink) !important; font-weight: 600; }
 /* Balanced lines must not cut a Chinese word (the page has its own language, whatever the portal's is). */
-.glaud-page:lang(zh) :is(.glaud-note, .glaud-access > p, .ag-room-state) { word-break: keep-all; overflow-wrap: anywhere; }
+.glaud-page:lang(zh) :is(.glaud-note, .glaud-caption, .glaud-access > p, .ag-room-state) { word-break: keep-all; overflow-wrap: anywhere; }
 
-/* The file and the button that sends it. The file's own room is its picker; what has been sent runs along its floor. */
-.glaud-file { position: relative; display: grid; }
-:root body .glaud-file > .btn:not(#ag):not(#ag) { justify-content: center; gap: 12px; height: 100%; min-height: var(--ag-band) !important; padding: 4px var(--ag-u) !important; border: 0 !important; line-height: 20px; text-align: center; text-wrap: balance; cursor: pointer; }
-.glaud-file > .btn > span { min-width: 0; overflow-wrap: anywhere; }
-/* The field itself lies over its room, unseen: the whole room takes a click and a dropped file. */
+/* The upload: two equal controls on the axis, a quarter of the frame each but never under their words, and their line under
+   them. The file's control is its picker: the field lies over it unseen, so the whole control takes a click and a dropped file. */
+.glaud-upload { display: grid; justify-items: center; gap: var(--ag-gap-help); }
+:root body .glaud-upload > .ag-tool-room:not(#ag) { width: 50%; min-width: calc(3 * var(--ag-space-13) + var(--ag-space-09) + var(--ag-space-03)); }
+.glaud-file { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+.glaud-file > .btn { cursor: pointer; }
+.glaud-file > .btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glaud-file > .btn > strong { flex: none; font-variant-numeric: tabular-nums; }
 :root body .glaud-file .glaud-picker:not(#ag):not(#ag) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0 !important; outline: 0; opacity: 0 !important; cursor: pointer; }
 .glaud-picker::file-selector-button { cursor: pointer; }
 :root body .glaud-file .glaud-picker:disabled:not(#ag):not(#ag) { cursor: default; }
-.glaud-file > .btn > strong { flex: none; font-variant-numeric: tabular-nums; }
-:root body .glaud-file > .btn[data-disabled]:not(#ag) { outline: 0; cursor: default; }
-:root body .glaud-file > .btn:has(:focus-visible):not(#ag) { outline: 2px solid currentColor; outline-offset: -5px; }
-.glaud-file > progress { position: absolute; inset: auto 0 0; display: block; width: 100%; height: 4px; border: 0; background: transparent; appearance: none; }
+:root body .glaud-file > .btn[data-disabled]:not(#ag) { cursor: default; }
+:root body .glaud-file > .btn:has(:focus-visible):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: var(--ag-focus); }
+.glaud-file > progress { position: absolute; inset: auto 0 0; display: block; width: 100%; height: var(--ag-space-02); border: 0; background: transparent; appearance: none; }
 .glaud-file > progress::-webkit-progress-bar { background: transparent; }
 .glaud-file > progress::-webkit-progress-value { background: var(--ag-zone); }
 .glaud-file > progress::-moz-progress-bar { background: var(--ag-zone); }
-:root body .glaud-upload > .ag-floor:not(#ag):not(#ag) { margin: 0; padding: 0; }
-:root body .glaud-upload > .ag-floor > .btn:not(#ag) { height: 100%; min-height: var(--ag-band) !important; }
+:root body .glaud-caption:not(#ag) { max-width: var(--ag-measure); margin: 0; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; overflow-wrap: break-word; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .glaud-caption[data-tone='crit']:not(#ag) { font-weight: 600; color: var(--ag-crit-ink) !important; }
+@media (max-width: 1023px) { :root body .glaud-upload > .ag-tool-room:not(#ag) { width: 100%; min-width: 0; } }
+@media (max-width: 639px) { :root body .glaud-upload > .ag-tool-room:not(#ag) { grid-auto-flow: row; } }
 
 /* The list: the name in one line and its day under it, the state at the right wall. In a narrow room the name has the whole
    first line and the state stands at the end of the second. */
 .glaud-list { container-type: inline-size; }
+:root body .glaud-library-pane > .ag-sections + .glaud-list:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
 /* The list and the reader are cut by the same lines: name, find, content, floor. */
 @media (min-width: 768px) {
-  .glaud-bench { grid-template-rows: auto auto minmax(calc(var(--ag-u) * 16), 1fr) auto; }
+  .glaud-bench { grid-template-rows: auto auto minmax(calc(var(--ag-space-05) * 16), 1fr) auto; }
   :root body .glaud-bench > .ag-section:not(#ag) { grid-row: 1 / -1; grid-template-rows: subgrid; }
   .glaud-bench > .ag-section > .glaud-list { grid-row: 3 / -1; }
   .glaud-bench > .glaud-reader-placeholder { grid-row: 1 / -1; }
   .glaud-reader > .ag-title-card + .glaud-reader-body { grid-row: 2 / -1; }
   /* The day the words are deleted keeps the last line to itself, whatever stands above it. */
   .glaud-reader > .ag-title-card + .glaud-reader-body:has(+ .glaud-expiry) { grid-row: 2 / -2; }
-  /* Two lines of a long name fit into the band, so nothing moves when a recording is opened. */
-  :root body .glaud-reader > .ag-title-card > h2:not(#ag):not(#ag) { padding: 4px var(--ag-u); line-height: 20px; }
+  /* The two marks take their 80px and the name the rest. Two lines of a long one fit into the band, so nothing moves when a
+     recording is opened. */
+  :root body .glaud-reader > .ag-title-card > h2:not(#ag):not(#ag) { padding: var(--ag-space-02) var(--ag-space-05); line-height: var(--ag-lead-body); }
   .glaud-reader > .ag-title-card > h2 > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }
 .glaud-record-list { margin: 0; padding: 0; list-style: none; }
+.glaud-record-waiting { display: grid; align-content: center; gap: var(--ag-space-04); height: var(--ag-space-10); padding-inline: var(--ag-space-06); }
+:root body .glaud-record-waiting + .glaud-record-waiting:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
+.glaud-record-waiting > .ag-waiting { margin-inline: 0 auto; }
 :root body .glaud-record-list > li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .glaud-record:not(#ag) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ag-u); width: 100%; height: var(--ag-g-64); padding: 12px calc(var(--ag-u) * 1.5); background: var(--ag-paper) !important; color: var(--ag-ink) !important; text-align: left; }
-:root body .glaud-record > strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; color: var(--ag-ink) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root body .glaud-record:not(#ag) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ag-space-05); width: 100%; height: var(--ag-space-10); padding: var(--ag-space-04) var(--ag-space-06); background: var(--ag-paper) !important; color: var(--ag-ink) !important; text-align: left; }
+:root body .glaud-record > strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); color: var(--ag-ink) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .glaud-record > .badge { grid-area: 1 / 2 / 3; }
-:root body .glaud-record > time:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .glaud-record[aria-pressed='true']:not(#ag) { background: var(--ag-paper-2) !important; }
-.glaud-record[aria-pressed='true']::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ag-zone); }
-:root body .glaud-record:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+:root body .glaud-record > time:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .glaud-record:hover:not(#ag) { background: var(--ag-hover) !important; }
+:root body .glaud-record[aria-pressed='true']:not(#ag) { background: var(--ag-selected) !important; }
+.glaud-record[aria-pressed='true']::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--ag-line-selected); background: var(--ag-zone); }
 
 /* The reader. */
-.glaud-reader { scroll-margin-top: calc(var(--ag-header-height, 64px) + var(--ag-u)); }
-:root body .glaud-reader > .ag-title-card > h2:not(#ag) { padding: 8px; text-align: center; overflow-wrap: anywhere; }
+.glaud-reader { scroll-margin-top: calc(var(--ag-header-height, 64px) + var(--ag-space-05)); }
+:root body .glaud-reader > .ag-title-card:not(#ag) { grid-template-columns: var(--ag-size-2xl) minmax(0, 1fr) var(--ag-size-2xl); }
+:root body .glaud-reader > .ag-title-card > h2:not(#ag) { padding: var(--ag-space-03); text-align: center; overflow-wrap: anywhere; }
 :root body .glaud-reader > .ag-title-card > h2:focus-visible:not(#ag) { outline-offset: -5px; }
 .glaud-reader-body { display: flex; flex-direction: column; }
-:root body .glaud-reader-tools:not(#ag) { background: var(--ag-rule); border-bottom: 1px solid var(--ag-rule) !important; }
-:root body .glaud-reader-tools > .btn:not(#ag) { padding: 4px !important; line-height: 20px; white-space: normal; }
-.glaud-reader-body > .glaud-note, .glaud-reader-body > .ag-sections { border-bottom: 1px solid var(--ag-rule); }
-:root body .glaud-reader-body .ag-sections > .ag-floor:not(#ag):not(#ag) { margin: 0; padding: 0; }
-.glaud-speakers { border-bottom: 1px solid var(--ag-rule); }
-.glaud-passages { margin: 0; padding: 8px calc(var(--ag-u) * 1.5); list-style: none; }
-.glaud-passages > li { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: var(--ag-u); padding-block: 12px; }
+/* The reader's tools stand under its search, on the same inset: equal shares, wider only for a word that needs it. Where three
+   do not fit, the two that prepare stand side by side and the one that takes the file away has the line under them. */
+.glaud-reader-bar { container-type: inline-size; }
+:root body .glaud-reader-tools:not(#ag) { padding: 0 var(--ag-pad-room) var(--ag-space-05); border-bottom: 1px solid var(--ag-wall) !important; }
+:root body .glaud-reader-tools > .btn:not(#ag) { white-space: nowrap; }
+@container (min-width: 28rem) { :root body .glaud-reader-tools:has(> :nth-child(3)):not(#ag):not(#ag) { grid-template-columns: minmax(max-content, 1fr) minmax(var(--ag-space-12), 1fr) minmax(max-content, 1fr); } }
+@container (max-width: 27.99rem) {
+  :root body .glaud-reader-tools:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root body .glaud-reader-tools > :last-child:nth-child(odd):not(#ag):not(#ag) { grid-column: 1 / -1 !important; }
+}
+:root body .glaud-reader-body > :is(.glaud-note, .ag-sections, .glaud-speakers):not(#ag) { border-bottom: 1px solid var(--ag-wall) !important; }
+.glaud-passages { margin: 0; padding: var(--ag-space-03) var(--ag-space-06); list-style: none; }
+.glaud-passages > li { display: grid; grid-template-columns: var(--ag-size-lg) minmax(0, 1fr); column-gap: var(--ag-space-05); padding-block: var(--ag-space-04); }
 .glaud-passages strong { display: block; }
 :root body :is(.glaud-timestamp, .glaud-passages strong):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .glaud-timestamp { font-variant-numeric: tabular-nums; opacity: .72; }
-.glaud-passages p { max-width: 66ch; overflow-wrap: anywhere; }
+.glaud-passages p { max-width: var(--ag-measure); overflow-wrap: anywhere; }
+.glaud-passages .ag-waiting { margin-inline: 0 auto; }
+.glaud-passages[aria-hidden] > li > div { display: grid; gap: var(--ag-space-04); }
 @media (min-width: 768px) { .glaud-record-list, .glaud-passages { max-height: 65vh; overflow-y: auto; } .glaud-reader-state { display: none !important; } }
 :root body .glaud-expiry:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 
 /* A part that waits behind its name: the band is a title card, the mark stands at the right wall. */
 .glaud-fold { background: var(--ag-paper); }
-:root body .glaud-fold > summary:not(#ag):not(#ag) { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--ag-band); padding: 0 calc(var(--ag-u) * 3); font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); text-align: center; cursor: pointer; }
-:root body .glaud-fold > summary:not(#ag):not(#ag)::before { position: absolute; right: calc(var(--ag-u) * 1.5); margin: 0; }
-:root body .glaud-fold > summary:is(:hover, :focus-visible):not(#ag):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
-.glaud-fold[open] > summary { border-bottom: 1px solid var(--ag-rule); }
+:root body .glaud-fold > summary:not(#ag):not(#ag) { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--ag-band); padding: 0 var(--ag-space-09); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-align: center; cursor: pointer; }
+:root body .glaud-fold > summary:not(#ag):not(#ag)::before { position: absolute; right: var(--ag-space-06); margin: 0; }
+:root body .glaud-fold > summary:hover:not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body .glaud-fold > summary:focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -4px; }
+:root body .glaud-fold[open] > summary:not(#ag):not(#ag) { border-bottom: 1px solid var(--ag-wall) !important; }
 
+.glaud-admin-list { display: grid; grid-template-columns: minmax(0, 1fr); }
+.glaud-admin-list.ag-frameless { gap: var(--ag-gap-group); }
+:root body .glaud-admin-list:not(.ag-frameless) > .glaud-admin-foot:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
 /* Admin: on a card, where nothing hovers, the whole address is read. */
 :root body .glaud-admin .data-card .truncate:not(#ag) { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 /* Thirds, and the last third cut in two for the day and the decision: both views stand on the same lines. */
 :root body .glaud-admin tr > :is([data-column='email'], [data-column='reason'], [data-column='delivery']):not(#ag):not(#ag) { width: 33.333%; }
 :root body .glaud-admin [data-view='members'] tr > [data-column='actions']:not(#ag):not(#ag) { width: 33.333%; }
 :root body .glaud-admin [data-view='requests'] tr > :is([data-column='requested_at'], [data-column='actions']):not(#ag):not(#ag) { width: 16.667%; }
+/* A day is not broken: where the hour does not fit beside it, it stands under it. */
+:root body .glaud-admin td[data-column='requested_at']:not(#ag):not(#ag) { padding-inline: var(--ag-space-03) !important; overflow-wrap: normal; }
 :root body .glaud-admin .ag-record-name:not(#ag) { max-width: 100%; }
-:root body .glaud-admin td .ag-record-name > summary:not(#ag):not(#ag) { justify-content: center; font-size: var(--ag-type-caption); line-height: 20px; }
-:root body .glaud-admin td .ag-record-name:not(#ag):not(#ag), :root body .glaud-admin td .ag-record-name > summary:not(#ag):not(#ag) { font-weight: 400; }
-:root body .glaud-health dd:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-.glaud-page .ag-sections > .ag-floor { margin: 0; padding: 0; }
-.glaud-limits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; background: var(--ag-rule); }
-.glaud-limits > div { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-u); min-height: var(--ag-band); padding: 8px calc(var(--ag-u) * 1.5); background: var(--ag-paper); }
+:root body .glaud-admin td .ag-record-name > summary:not(#ag):not(#ag) { justify-content: center; }
+/* What somebody writes is a sentence, not a name: one size and one weight, long or short, in the table and on a card. */
+:root body .glaud-admin .ag-record-name:not(#ag):not(#ag), :root body .glaud-admin .ag-record-name > summary:not(#ag):not(#ag) { font-weight: 400; }
+:root body .glaud-health dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.glaud-limits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; background: var(--ag-wall); }
+.glaud-limits > div { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-05); min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-06); background: var(--ag-paper); }
 .glaud-limits dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 767px) {
   .glaud-limits { grid-template-columns: minmax(0, 1fr); }
-  .glaud-limits > div, .glaud-passages { padding-inline: var(--ag-u); }
-  :root body .glaud-record:not(#ag) { padding-inline: var(--ag-u); }
-  :root body .glaud-reader > .ag-title-card:not(#ag) { grid-template-columns: 80px minmax(0, 1fr) 80px; }
+  .glaud-limits > div, .glaud-passages, .glaud-record-waiting { padding-inline: var(--ag-space-05); }
+  :root body .glaud-record:not(#ag) { padding-inline: var(--ag-space-05); }
   :root body .glaud-reader > .ag-title-card > *:not(#ag) { display: flex; grid-row: 1; grid-column: auto; }
-  .has-selection > :is(.glaud-upload-panel, .glaud-figures), .has-selection .glaud-library-pane, .glaud-reader-placeholder { display: none; }
+  .has-selection > .glaud-upload-panel, .has-selection :is(.glaud-figures, .glaud-library-pane), .glaud-reader-placeholder { display: none; }
+  /* What is put away leaves no space behind. */
+  :root body .ag-part.has-selection > .glaud-upload-panel ~ *:not(.sr-only):not(#ag):not(#ag) { margin-top: 0; }
 }
 @container (max-width: 26rem) {
   .glaud-record > strong { grid-column: 1 / -1; }
   .glaud-record > .badge { grid-area: 2 / 2; }
 }
 /* A figure with its limit and unit stays on one line, over the bar of what is taken. */
-.glaud-figures dd { display: grid; justify-items: center; gap: 8px; container-type: inline-size; width: 100%; white-space: nowrap; }
+.glaud-figures dd { display: grid; justify-items: center; gap: var(--ag-space-03); container-type: inline-size; width: 100%; white-space: nowrap; }
 .glaud-figures dd > span { position: relative; }
 /* The mark hangs beside the figure, which stays on the axis. */
-:root body .glaud-figures dd > span > .badge:not(#ag) { position: absolute; top: 50%; right: calc(100% + 8px); transform: translateY(-50%); }
-:root body .glaud-figures .ag-usage-meter:not(#ag) { width: 100%; max-width: 277px; margin: 0; }
+:root body .glaud-figures dd > span > .badge:not(#ag) { position: absolute; top: 50%; right: calc(100% + var(--ag-gap-icon)); transform: translateY(-50%); }
+:root body .glaud-figures .ag-usage-meter:not(#ag) { width: 100%; max-width: calc(2 * var(--ag-space-13)); margin: 0; }
 @container (max-width: 11rem) { :root body .glaud-figures dd > span:not(#ag) { font-size: var(--ag-type-title); } }
 /* On a card the two decisions are named in full, on two lines if they must be. */
 :root body .glaud-admin .ag-row-actions[data-phone] .ag-row-action:not(#ag) { height: auto; min-height: var(--ag-band); white-space: normal; }
-:root body .glaud-admin .ag-row-actions[data-phone] .ag-row-action-label:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; text-align: left; }
-/* A sentence of this length is read at body size on a phone. */
-@media (max-width: 639px) { :root body .glaud-invited:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
+:root body .glaud-admin .ag-row-actions[data-phone] .ag-row-action-label:not(#ag) { text-align: left; }
+/* What happens after the request is a sentence, not a note. */
+:root body .glaud-invited:not(#ag):not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }

@@ -284,14 +284,14 @@ const bodyPlaceholder = computed(() => {
 
 <style scoped>
 /* A header is a row on the title card's own lines: name, value, delete. */
-.monitor-header-row { display: grid; grid-template-columns: calc((100% - 3px) / 4) minmax(0, 1fr) calc((100% - 3px) / 4); gap: 1px; background: var(--ag-rule) !important; }
+.monitor-header-row { display: grid; grid-template-columns: calc((100% - 3px) / 4) minmax(0, 1fr) calc((100% - 3px) / 4); gap: var(--ag-gap-wall); background: var(--ag-wall) !important; }
 .monitor-header-row > * { min-width: 0; background: var(--ag-paper); }
-:root body .monitor-header-row > .input:not(#ag):not(#ag) { width: 100%; height: var(--ag-band); margin: 0; padding: 0 16px; border: 0 !important; text-align: center; }
-:root body .monitor-header-row > .input:focus:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+:root body .monitor-header-row > .input:not(#ag):not(#ag) { width: 100%; height: var(--ag-band); margin: 0; padding: 0 var(--ag-pad-x); border: 0 !important; }
+:root body .monitor-header-row > .input:focus:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(-2 * var(--ag-focus)); }
 :root body .monitor-header-row > .btn:not(#ag) { justify-content: center; width: 100%; height: var(--ag-band); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); }
-:root body .monitor-config-line:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); margin: 0; padding: 8px 24px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
-:root body .monitor-config-body > textarea:not(#ag):not(#ag) { display: block; width: 100%; height: 240px; margin: 0; padding: 12px 24px; border: 0 !important; font-size: var(--ag-type-caption); line-height: 20px; white-space: pre; overflow: auto; overflow-wrap: normal; resize: vertical; }
-:root body .monitor-config-body > textarea:focus:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+:root body .monitor-config-line:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-space-06); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+:root body .monitor-config-body > textarea:not(#ag):not(#ag) { display: block; width: 100%; height: calc(var(--ag-size-xl) * 4); margin: 0; padding: var(--ag-space-04) var(--ag-space-06); border: 0 !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: pre; overflow: auto; overflow-wrap: normal; resize: vertical; }
+:root body .monitor-config-body > textarea:focus:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(-2 * var(--ag-focus)); }
 @media (max-width: 767px) {
   /* Name and its delete share a line, the value takes the next. */
   .monitor-header-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }

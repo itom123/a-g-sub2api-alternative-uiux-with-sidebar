@@ -77,16 +77,19 @@ const hazardLine = computed(() => {
 </script>
 
 <style scoped>
-.engagement-model { background: var(--ag-rule); }
+.engagement-model { background: var(--ag-wall); }
 .engagement-model > :not(summary) { margin-top: 1px; }
-.engagement-model > .ag-floor { padding: 0; margin-inline: 0; margin-bottom: 0; }
 /* The fold's own chevron turns beside its name, so the name stays on the axis; the list's marker would push the grid. */
 :root body .engagement-model > summary:not(#ag):not(#ag) { display: grid; align-items: stretch; gap: 1px; min-height: var(--ag-band); padding: 0; font-weight: 400; cursor: pointer; }
 :root body .engagement-model > summary:not(#ag):not(#ag)::before { content: none; }
-.engagement-model > summary > h2 { gap: 8px; }
+.engagement-model > summary > h2 { gap: var(--ag-space-03); }
 .engagement-model[open] > summary > h2 > svg { transform: rotate(180deg); }
 :root body .engagement-worse:not(#ag) { color: var(--ag-warn-ink) !important; }
-.engagement-worse::before { content: '▲'; margin-inline-end: 8px; }
-.engagement-method { display: grid; gap: var(--ag-u); margin: 0; padding: calc(var(--ag-u) * 1.5); list-style: none; font-size: var(--ag-type-caption); line-height: 20px; }
-@media (max-width: 767px) { .engagement-method { padding: var(--ag-u); } }
+.engagement-worse::before { content: '▲'; margin-inline-end: var(--ag-space-03); }
+.engagement-method { display: grid; gap: var(--ag-space-05); margin: 0; padding: var(--ag-space-05) var(--ag-pad-room) var(--ag-pad-room); list-style: none; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+/* On a phone the version name takes the width it needs and stays one word; what the model is worth stands at the other wall. */
+@media (max-width: 767px) {
+  :root body .engagement-model > summary:not(#ag):not(#ag):not(#ag) { grid-template-columns: max-content minmax(0, 1fr); }
+  .engagement-model > summary .ag-title-word { white-space: nowrap; }
+}
 </style>

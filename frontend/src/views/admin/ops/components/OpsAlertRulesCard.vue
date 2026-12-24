@@ -5,14 +5,18 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import RefreshButton from '@/components/common/RefreshButton.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import ListFrame from '@/components/admin/dashboard/ListFrame.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
+import Icon from '@/components/icons/Icon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import type { Column } from '@/components/common/types'
+import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
+import { useBulkList } from '@/composables/useBulkList'
 import { adminAPI } from '@/api'
 import { opsAPI } from '@/api/admin/ops'
 import type { AlertRule, MetricType, Operator } from '../types'
@@ -345,37 +349,44 @@ function openEdit(rule: AlertRule) {
   openEditor()
 }
 
-const editorValidation = computed(() => {
-  const errors: string[] = []
+type DraftField = 'name' | 'metric' | 'group' | 'operator' | 'threshold' | 'window' | 'sustained' | 'cooldown'
+/** What keeps the draft from being saved, by field, in the order of the form. */
+const problems = computed(() => {
+  const found = new Map<DraftField, string>()
   const r = draft.value
-  if (!r) return { valid: true, errors }
-  if (!r.name || !r.name.trim()) errors.push(t('admin.ops.alertRules.validation.nameRequired'))
-  if (!r.metric_type) errors.push(t('admin.ops.alertRules.validation.metricRequired'))
+  if (!r) return found
+  if (!r.name || !r.name.trim()) found.set('name', t('admin.ops.alertRules.validation.nameRequired'))
+  if (!r.metric_type) found.set('metric', t('admin.ops.alertRules.validation.metricRequired'))
   if (groupMetricTypes.has(r.metric_type) && !parsePositiveInt(r.filters?.group_id)) {
-    errors.push(t('admin.ops.alertRules.validation.groupIdRequired'))
+    found.set('group', t('admin.ops.alertRules.validation.groupIdRequired'))
   }
-  if (!r.operator) errors.push(t('admin.ops.alertRules.validation.operatorRequired'))
+  if (!r.operator) found.set('operator', t('admin.ops.alertRules.validation.operatorRequired'))
   if (!(typeof r.threshold === 'number' && Number.isFinite(r.threshold)))
-    errors.push(t('admin.ops.alertRules.validation.thresholdRequired'))
+    found.set('threshold', t('admin.ops.alertRules.validation.thresholdRequired'))
   if (!(typeof r.window_minutes === 'number' && Number.isFinite(r.window_minutes) && [1, 5, 60].includes(r.window_minutes))) {
-    errors.push(t('admin.ops.alertRules.validation.windowRange'))
+    found.set('window', t('admin.ops.alertRules.validation.windowRange'))
   }
   if (!(typeof r.sustained_minutes === 'number' && Number.isInteger(r.sustained_minutes) && r.sustained_minutes >= 1 && r.sustained_minutes <= 1440)) {
-    errors.push(t('admin.ops.alertRules.validation.sustainedRange'))
+    found.set('sustained', t('admin.ops.alertRules.validation.sustainedRange'))
   }
   if (!(typeof r.cooldown_minutes === 'number' && Number.isInteger(r.cooldown_minutes) && r.cooldown_minutes >= 0 && r.cooldown_minutes <= 1440)) {
-    errors.push(t('admin.ops.alertRules.validation.cooldownRange'))
+    found.set('cooldown', t('admin.ops.alertRules.validation.cooldownRange'))
   }
-  return { valid: errors.length === 0, errors }
+  return found
 })
 
-const showMissing = computed(() => !editorValidation.value.valid && (saveTried.value || JSON.stringify(draft.value) !== openedDraft.value))
+/** The faults the form shows, each under its field. */
+const shown = computed(() => (saveTried.value || JSON.stringify(draft.value) !== openedDraft.value ? problems.value : new Map<DraftField, string>()))
+/** What a text field is told about its fault: the red line, and the words under it. */
+const invalid = (field: DraftField) => (shown.value.has(field) ? { class: 'input-error', 'aria-invalid': true, 'aria-describedby': `${fieldId}-${field}-error` } : {})
 
 async function save() {
   if (!draft.value) return
   saveTried.value = true
-  if (!editorValidation.value.valid) {
-    appStore.showError(editorValidation.value.errors[0] || t('admin.ops.alertRules.validation.invalid'))
+  if (problems.value.size) {
+    // Each fault is said under its field; the first one comes into view and takes the cursor.
+    const [first] = problems.value.keys()
+    document.getElementById(`${fieldId}-${first === 'group' ? 'draft-group-id' : first}`)?.focus()
     return
   }
   saving.value = true
@@ -397,6 +408,26 @@ async function save() {
     saving.value = false
   }
 }
+
+const bulk = useBulkList<AlertRule>({
+  rows: sortedRules,
+  getId: (rule) => rule.id ?? 0,
+  getName: (rule) => rule.name,
+  reload: () => load(),
+  scope: () => props.show,
+  dropMissing: true
+})
+// The server replaces a rule as a whole, so the rest of it is sent along.
+const turn = (rows: AlertRule[], enabled: boolean) => bulk.run(rows, (rule) => opsAPI.updateAlertRule(rule.id!, { ...rule, enabled })).then(bulk.report)
+const bulkActs = computed<BulkActItem[]>(() => {
+  const on = bulk.rows.filter((rule) => rule.enabled)
+  const off = bulk.rows.filter((rule) => !rule.enabled)
+  return [
+    { key: 'enable', label: t('bulk.enable'), count: off.length, onSelect: () => void turn(off, true) },
+    { key: 'disable', label: t('bulk.disable'), count: on.length, onSelect: () => void turn(on, false) },
+    { key: 'delete', label: t('common.delete'), danger: true, onSelect: () => void bulk.act({ verb: t('common.delete'), title: t('common.delete'), message: t('bulk.cannotUndo'), rows: bulk.rows, danger: true }, (rule) => opsAPI.deleteAlertRule(rule.id!)) }
+  ]
+})
 
 const showDeleteConfirm = ref(false)
 const pendingDelete = ref<AlertRule | null>(null)
@@ -429,33 +460,39 @@ function cancelDelete() {
 <template>
   <BaseDialog :show="show" :title="t('admin.ops.alertRules.title')" width="extra-wide" @close="emit('close')">
     <div class="ag-sections" data-testid="ops-alert-rules">
-      <!-- Refresh in the left quarter, the one thing to make on the axis, the right quarter its empty answer (as on admin/orders/plans) -->
-      <header class="ag-title-card">
-        <div class="ag-title-side"><RefreshButton :loading="loading" :disabled="loading" @refresh="load" /></div>
-        <div class="ag-tool-room rules-make"><button type="button" class="btn btn-primary" :disabled="loading" @click="openCreate">{{ t('admin.ops.alertRules.create') }}</button></div>
-        <div class="ag-title-side"></div>
-      </header>
-      <DataTable :columns="columns" :data="sortedRules" :loading="loading" row-key="id">
-        <template #cell-name="{ row, mobile }">
-          <span class="ops-line" :data-wrap="mobile || undefined" :title="row.name">{{ row.name }}</span>
-          <small v-if="row.description" class="ops-line" :data-wrap="mobile || undefined" :title="row.description">{{ row.description }}</small>
+      <!-- As over every list without a search: the one thing to make on the axis, refresh a square at the right wall. -->
+      <RecordToolbar>
+        <template #primary><button type="button" class="btn btn-primary" :disabled="loading" @click="openCreate">{{ t('admin.ops.alertRules.create') }}</button></template>
+        <template #tools>
+          <button type="button" class="btn btn-secondary" data-ag-icon-only :disabled="loading" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="load">
+            <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
+          </button>
         </template>
-        <template #cell-metric="{ row }"><span class="ops-condition" :title="row.metric_type">{{ metricLabel(row.metric_type) }} {{ row.operator }} {{ row.threshold }}</span></template>
-        <template #cell-severity="{ row }">{{ row.severity }}</template>
-        <template #cell-enabled="{ row }"><span class="badge" :class="row.enabled ? 'badge-success' : 'badge-gray'">{{ row.enabled ? t('common.enabled') : t('common.disabled') }}</span></template>
-        <template #cell-updated_at="{ row }">{{ row.updated_at ? formatDateTime(row.updated_at) : '—' }}</template>
-        <template #cell-actions="{ row, mobile }">
-          <RowActions
-            :mobile="mobile"
-            :label="row.name"
-            :actions="[
-              { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => openEdit(row) },
-              { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => requestDelete(row) }
-            ]"
-          />
-        </template>
-        <template #empty><EmptyState :title="t(failed ? 'admin.ops.alertRules.loadFailed' : 'admin.ops.alertRules.empty')" /></template>
-      </DataTable>
+      </RecordToolbar>
+      <ListFrame>
+        <DataTable :columns="columns" :data="sortedRules" :loading="loading" row-key="id" selectable :selected-keys="bulk.ids" :selection-label="(rule: AlertRule) => t('common.selectRow', { name: rule.name })" @update:selected-keys="bulk.setIds" :error="failed && !rules.length ? t('admin.ops.alertRules.loadFailed') : undefined" @retry="load">
+          <template #cell-name="{ row, mobile }">
+            <span class="ops-line" :data-wrap="mobile || undefined" :title="row.name">{{ row.name }}</span>
+            <small v-if="row.description" class="ops-line" :data-wrap="mobile || undefined" :title="row.description">{{ row.description }}</small>
+          </template>
+          <template #cell-metric="{ row }"><span class="ops-condition" :title="row.metric_type">{{ metricLabel(row.metric_type) }} <span class="ops-line-kept">{{ row.operator }} {{ row.threshold }}</span></span></template>
+          <template #cell-severity="{ row }">{{ row.severity }}</template>
+          <template #cell-enabled="{ row }"><span class="badge" :class="row.enabled ? 'badge-success' : 'badge-gray'">{{ row.enabled ? t('common.enabled') : t('common.disabled') }}</span></template>
+          <template #cell-updated_at="{ row }">{{ row.updated_at ? formatDateTime(row.updated_at) : '—' }}</template>
+          <template #cell-actions="{ row, mobile }">
+            <RowActions
+              :mobile="mobile"
+              :label="row.name"
+              :actions="[
+                { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => openEdit(row) },
+                { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => requestDelete(row) }
+              ]"
+            />
+          </template>
+          <template #empty><EmptyState :title="t('admin.ops.alertRules.empty')" /></template>
+        </DataTable>
+        <BulkBand :list="bulk" :acts="bulkActs" />
+      </ListFrame>
     </div>
   </BaseDialog>
 
@@ -470,18 +507,20 @@ function cancelDelete() {
       <div class="ag-form">
         <div>
           <label class="input-label" :for="`${fieldId}-name`">{{ t('admin.ops.alertRules.form.name') }}</label>
-          <input :id="`${fieldId}-name`" v-model="draft.name" class="input" type="text" />
+          <input :id="`${fieldId}-name`" v-model="draft.name" class="input" type="text" v-bind="invalid('name')" />
+          <p v-if="shown.has('name')" :id="`${fieldId}-name-error`" class="input-error-text">{{ shown.get('name') }}</p>
         </div>
         <div>
-          <label class="input-label" :for="`${fieldId}-description`">{{ t('admin.ops.alertRules.form.description') }}</label>
+          <label class="input-label" :for="`${fieldId}-description`">{{ t('admin.ops.alertRules.form.description') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
           <input :id="`${fieldId}-description`" v-model="draft.description" class="input" type="text" />
         </div>
       </div>
       <SetSection :title="t('admin.ops.alertRules.sections.condition')">
         <div>
           <label class="input-label" :for="`${fieldId}-metric`">{{ t('admin.ops.alertRules.form.metric') }}</label>
-          <Select :id="`${fieldId}-metric`" v-model="draft.metric_type" :options="metricOptions" />
-          <p v-if="selectedMetricDefinition" class="input-hint">
+          <Select :id="`${fieldId}-metric`" v-model="draft.metric_type" :options="metricOptions" :error="shown.has('metric')" />
+          <p v-if="shown.has('metric')" :id="`${fieldId}-metric-error`" class="input-error-text">{{ shown.get('metric') }}</p>
+          <p v-else-if="selectedMetricDefinition" class="input-hint">
             {{ selectedMetricDefinition.description }}
             {{
               t('admin.ops.alertRules.hints.recommended', {
@@ -494,31 +533,36 @@ function cancelDelete() {
         </div>
         <div>
           <label :for="`${fieldId}-draft-group-id`" class="input-label">
-            {{ t('admin.ops.alertRules.form.groupId') }}<span v-if="isGroupMetricSelected" aria-hidden="true"> *</span>
+            {{ t('admin.ops.alertRules.form.groupId') }} <span v-if="!isGroupMetricSelected" class="ag-label-mark">{{ t('common.optional') }}</span>
           </label>
           <Select :id="`${fieldId}-draft-group-id`"
             v-model="draftGroupId"
             :options="groupOptions"
             searchable
             :placeholder="t('admin.ops.alertRules.form.groupPlaceholder')"
-            :error="isGroupMetricSelected && !draftGroupId"
+            :error="shown.has('group')"
           />
+          <p v-if="shown.has('group')" :id="`${fieldId}-group-error`" class="input-error-text">{{ shown.get('group') }}</p>
         </div>
         <div>
           <label class="input-label" :for="`${fieldId}-operator`">{{ t('admin.ops.alertRules.form.operator') }}</label>
-          <Select :id="`${fieldId}-operator`" v-model="draft.operator" :options="operatorOptions" :searchable="false" />
+          <Select :id="`${fieldId}-operator`" v-model="draft.operator" :options="operatorOptions" :searchable="false" :error="shown.has('operator')" />
+          <p v-if="shown.has('operator')" :id="`${fieldId}-operator-error`" class="input-error-text">{{ shown.get('operator') }}</p>
         </div>
         <div>
           <label class="input-label" :for="`${fieldId}-threshold`">{{ t('admin.ops.alertRules.form.threshold') }}</label>
-          <input :id="`${fieldId}-threshold`" v-model.number="draft.threshold" class="input" type="number" step="any" />
+          <input :id="`${fieldId}-threshold`" v-model.number="draft.threshold" class="input" type="number" step="any" v-bind="invalid('threshold')" />
+          <p v-if="shown.has('threshold')" :id="`${fieldId}-threshold-error`" class="input-error-text">{{ shown.get('threshold') }}</p>
         </div>
         <div>
           <label class="input-label" :for="`${fieldId}-window`">{{ t('admin.ops.alertRules.form.window') }}</label>
-          <Select :id="`${fieldId}-window`" v-model="draft.window_minutes" :options="windowOptions" />
+          <Select :id="`${fieldId}-window`" v-model="draft.window_minutes" :options="windowOptions" :error="shown.has('window')" />
+          <p v-if="shown.has('window')" :id="`${fieldId}-window-error`" class="input-error-text">{{ shown.get('window') }}</p>
         </div>
         <div>
           <label class="input-label" :for="`${fieldId}-sustained`">{{ t('admin.ops.alertRules.form.sustained') }}</label>
-          <input :id="`${fieldId}-sustained`" v-model.number="draft.sustained_minutes" class="input" type="number" min="1" max="1440" />
+          <input :id="`${fieldId}-sustained`" v-model.number="draft.sustained_minutes" class="input" type="number" min="1" max="1440" v-bind="invalid('sustained')" />
+          <p v-if="shown.has('sustained')" :id="`${fieldId}-sustained-error`" class="input-error-text">{{ shown.get('sustained') }}</p>
         </div>
       </SetSection>
       <SetSection :title="t('admin.ops.alertRules.sections.notice')">
@@ -528,7 +572,8 @@ function cancelDelete() {
         </div>
         <div>
           <label class="input-label" :for="`${fieldId}-cooldown`">{{ t('admin.ops.alertRules.form.cooldown') }}</label>
-          <input :id="`${fieldId}-cooldown`" v-model.number="draft.cooldown_minutes" class="input" type="number" min="0" max="1440" />
+          <input :id="`${fieldId}-cooldown`" v-model.number="draft.cooldown_minutes" class="input" type="number" min="0" max="1440" v-bind="invalid('cooldown')" />
+          <p v-if="shown.has('cooldown')" :id="`${fieldId}-cooldown-error`" class="input-error-text">{{ shown.get('cooldown') }}</p>
         </div>
         <SettingRow :label="t('admin.ops.alertRules.form.notifyEmail')"><Toggle v-model="draft.notify_email" compact :aria-label="t('admin.ops.alertRules.form.notifyEmail')" /></SettingRow>
         <SettingRow :label="t('admin.ops.alertRules.form.enabled')"><Toggle v-model="draft.enabled" compact :aria-label="t('admin.ops.alertRules.form.enabled')" /></SettingRow>
@@ -536,7 +581,6 @@ function cancelDelete() {
     </div>
 
     <template #footer>
-      <p v-if="showMissing" class="ops-invalid" role="status">{{ editorValidation.errors.join(' · ') }}</p>
       <button type="button" class="btn btn-secondary" :disabled="saving" @click="showEditor = false">{{ t('common.cancel') }}</button>
       <button type="button" class="btn btn-primary" :disabled="saving" @click="save">{{ saving ? t('common.saving') : t('common.save') }}</button>
     </template>
@@ -556,12 +600,18 @@ function cancelDelete() {
 </template>
 
 <style scoped>
-.rules-make { grid-area: 1 / 2; }
 :root body .ops-line:not(#ag) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A card has the room for the words themselves. */
 :root body .ops-line[data-wrap]:not(#ag) { white-space: normal; overflow-wrap: anywhere; }
-:root body small.ops-line:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body small.ops-line:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+/* A name may take two lines; the sign and its number stay together. */
 .ops-condition { overflow-wrap: anywhere; }
-:root body [data-testid='ops-alert-rules'] :deep(.table-wrapper tr > [data-column='name']):not(#ag):not(#ag) { width: 34%; }
-:root body .ops-invalid:not(#ag) { font-size: var(--ag-type-caption); line-height: 20px; color: var(--ag-crit-ink) !important; }
+.ops-line-kept { white-space: nowrap; }
+/* Two marks need little, so a rule's name has more. */
+:root body [data-testid='ops-alert-rules'] :deep(.table-wrapper tr > [data-column='actions']):not(#ag):not(#ag) { width: 104px; }
+:root body [data-testid='ops-alert-rules'] :deep(.table-wrapper tr > [data-column='name']):not(#ag):not(#ag) { width: auto; }
+:root body [data-testid='ops-alert-rules'] :deep(.table-wrapper tr > [data-column='metric']):not(#ag):not(#ag) { width: 26%; }
+:root body [data-testid='ops-alert-rules'] :deep(.table-wrapper tr > [data-column='severity']):not(#ag):not(#ag) { width: 80px; }
+:root body [data-testid='ops-alert-rules'] :deep(.table-wrapper tr > [data-column='enabled']):not(#ag):not(#ag) { width: 112px; }
+:root body [data-testid='ops-alert-rules'] :deep(.table-wrapper tr > [data-column='updated_at']):not(#ag):not(#ag) { width: 140px; }
 </style>

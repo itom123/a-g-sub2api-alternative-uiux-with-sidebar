@@ -264,20 +264,20 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* The height of the tallest step, the picture with its key. */
-.totp-body { display: grid; align-content: center; justify-items: center; gap: calc(var(--ag-u) * 1.5); text-align: center; }
-:root body .totp-body:not(#ag):not(#ag) { min-height: calc(var(--ag-u) * 25); }
+/* The height of the tallest step, the picture with its key, also where its sentence takes two lines. */
+.totp-body { display: grid; align-content: center; justify-items: center; gap: var(--ag-space-06); text-align: center; }
+:root body .totp-body:not(#ag):not(#ag) { min-height: calc(var(--ag-space-05) * 26); }
 .totp-body > :deep(.otp-digits) { width: 100%; }
 .totp-field { width: 100%; text-align: left; }
 .totp-qr { width: 200px; max-width: 100%; height: auto; }
-.totp-secret { display: grid; justify-items: center; gap: 4px; }
+.totp-secret { display: grid; justify-items: center; gap: var(--ag-space-02); }
 /* The key stands on the axis; the copy mark at its right is answered by an empty square at its left. */
 .totp-key { display: grid; grid-template-columns: var(--ag-control) auto var(--ag-control); align-items: center; }
 .totp-key > code { grid-column: 2; font-weight: 600; overflow-wrap: anywhere; user-select: all; }
 .totp-key > button { display: grid; place-items: center; width: var(--ag-control); height: var(--ag-control); }
 /* The step's words take focus so that they are read out; they are not a control, so no ring. */
 :root body .totp-body > p:focus-visible:not(#ag) { outline: 0 !important; }
-/* The code and its button are one control cut in two equal halves. */
-.code-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-:root body .code-pair > .btn:not(#ag) { justify-content: center; height: var(--ag-control); border-left: 0 !important; }
+/* The code and the button that sends it: two free controls in equal halves. */
+.code-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-gap-set); }
+:root body .code-pair > .btn:not(#ag) { justify-content: center; height: var(--ag-control); }
 </style>

@@ -1,12 +1,13 @@
 <template>
   <!-- Errors, cache and first token over the range. The key's three rooms read the range's average, or the time under the
        pointer; the wheel narrows the range, and only then is there a way back to the whole of it. -->
-  <section class="card ag-plot-room monitor-trend" :aria-busy="loading">
+  <section class="ag-plot-room monitor-trend" :aria-busy="loading">
     <TitleCard :title="t('channelMonitorV2.chart.title')">
-      <template #left><span class="ag-title-word">{{ bucketLabel }}</span></template>
+      <template #left><span v-if="coverage" class="ag-title-word">{{ bucketLabel }}</span><span v-else-if="loading" class="ag-title-word" aria-hidden="true"><span class="ag-waiting" /></span></template>
       <template #right><button v-if="zoomed" type="button" class="btn btn-secondary" @click="resetChartZoom">{{ t('channelMonitorV2.chart.resetZoom') }}</button></template>
     </TitleCard>
-    <div v-if="loading" class="ag-room-state monitor-trend-state" role="status"><LoadingSpinner /></div>
+    <!-- On its way: the plot's own lines, pale, in the height the drawing will take. -->
+    <div v-if="loading" class="ag-room-state monitor-trend-state monitor-trend-waiting" role="status"><span class="sr-only">{{ t('common.loading') }}</span><span v-for="line in 4" :key="line" class="ag-waiting" aria-hidden="true" /></div>
     <template v-else-if="chartData">
       <!-- One key (ChartKey, §26) for the error and cache rates and first-token time: the range's average or the hovered
            time's, in each line's drawn ink and dash. It replaces the coloured dots and the canvas legend (two keys). -->
@@ -39,7 +40,6 @@ import {
 } from 'chart.js'
 import { Line } from '@/components/charts/runtime'
 import EmptyState from '@/components/common/EmptyState.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import TitleCard from '@/components/common/TitleCard.vue'
 import ChartKey from '@/components/charts/ChartKey.vue'
 import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'
@@ -264,8 +264,12 @@ const chartOptions = computed(() => {
 </script>
 
 <style scoped>
-/* The room keeps its height whether it waits, is empty or is drawn. */
-.monitor-trend-state { min-height: 448px; }
+/* The room keeps its height whether it waits, is empty or is drawn: the key's 102px and the plot's 352. */
+.monitor-trend-state { min-height: 454px; }
+/* On a phone the title's second line comes with the figures; the wait holds its 12px. */
+@media (max-width: 767px) { .monitor-trend-state { min-height: 374px; } .monitor-trend-waiting { min-height: 386px; } }
+.monitor-trend-waiting { flex-direction: column; gap: var(--ag-space-11); --ag-wait: 80%; }
+.ag-title-word > .ag-waiting { width: var(--ag-size-2xl); margin-inline: 0; }
 :root body .monitor-trend .ag-monitor-key:not(#ag) { margin: 0; }
-:root body .monitor-trend .ag-plot-key:not(#ag) { border-bottom: 1px solid var(--ag-rule); }
+:root body .monitor-trend .ag-plot-key:not(#ag) { border-bottom: 1px solid var(--ag-wall) !important; }
 </style>

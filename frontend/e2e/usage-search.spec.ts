@@ -81,16 +81,22 @@ for (const locale of ['zh', 'en'] as const) {
         return controls.length > 0 && controls.every(label => label.scrollWidth <= label.clientWidth + 1)
           && el.scrollWidth <= el.clientWidth + 1
       })).toBe(true)
-      // Ten conditions: four to a row and the last two as halves, pairs, or one by one; the way back closes them with a row.
+      // Ten conditions: four to a row and the last two as halves, pairs, or one by one; the way back closes them with a row
+      // of its own, on the axis where it does not take the whole of it (no bar from wall to wall on a page). The longer
+      // English words go over to pairs, and to one by one, sooner.
+      const [four, pairs] = locale === 'zh' ? [1024, 375] : [1280, 640]
       await expect.poll(() => form.locator('.usage-filters').evaluate(el => {
-        const rows = new Map<number, number>()
+        const box = el.getBoundingClientRect()
+        const gap = parseFloat(getComputedStyle(el).columnGap) || 0
+        const rows = new Map<number, DOMRect[]>()
         for (const room of el.children) {
           const rect = room.getBoundingClientRect()
-          rows.set(Math.round(rect.top), (rows.get(Math.round(rect.top)) ?? 0) + rect.width)
+          rows.set(Math.round(rect.top), [...(rows.get(Math.round(rect.top)) ?? []), rect])
         }
-        const full = el.getBoundingClientRect().width
-        return { rows: rows.size, even: [...rows.values()].every(width => full - width <= 5) }
-      })).toEqual({ rows: width >= 1024 ? 4 : width >= 375 ? 6 : 11, even: true })
+        const even = [...rows.values()].every(row => box.width - row.reduce((sum, rect) => sum + rect.width, 0) - gap * (row.length - 1) <= 1
+          || (row.length === 1 && Math.abs((row[0].left + row[0].right) / 2 - (box.left + box.right) / 2) <= 1))
+        return { rows: rows.size, even }
+      })).toEqual({ rows: width >= four ? 4 : width >= pairs ? 6 : 11, even: true })
     }
     if (phone) await page.setViewportSize(small)
     await page.locator('#usage-tab-usage').click()

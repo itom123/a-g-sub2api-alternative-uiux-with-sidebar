@@ -22,14 +22,14 @@ const long = computed(() => (props.name || '').replace(/[\u0100-\u{10ffff}]/gu, 
   display: block;
   max-width: min(100%, 24ch);
   min-width: 0;
-  font-weight: 500;
+  font-weight: 400;
   white-space: normal;
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 td .ag-record-name { max-width: 24ch; }
 .ag-account-name .ag-record-name, .ag-key-name .ag-record-name { max-width: 100%; }
-summary { display: flex; align-items: center; gap: var(--ag-g-4); min-height: var(--ag-g-31); cursor: pointer; list-style: none; }
+summary { display: flex; align-items: center; gap: var(--ag-space-02); min-height: var(--ag-space-07); cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary:is(:hover, :focus-visible) > span { text-decoration: underline; text-underline-offset: 3px; }
 summary > span { min-width: 0; }

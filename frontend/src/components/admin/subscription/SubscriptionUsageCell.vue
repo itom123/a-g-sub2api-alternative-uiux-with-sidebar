@@ -49,12 +49,15 @@ const percentText = computed(() => {
 </script>
 
 <style scoped>
-.subscription-usage-cell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 20px 8px 20px; width: 100%; min-width: 0; font-size: var(--ag-type-caption, 12px); line-height: 20px; font-variant-numeric: tabular-nums; }
-.subscription-usage-cell__amount { display: flex; grid-row: 1; align-items: baseline; gap: 4px; font-weight: 600; white-space: nowrap; }
-.subscription-usage-cell__percent { margin-inline-start: auto; padding-inline-start: 8px; }
+/* The block of a meter speaks in captions, on a card and in a row alike (a table cell would hand it its body size). */
+.subscription-usage-cell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--ag-lead-caption) 8px var(--ag-lead-caption); row-gap: var(--ag-space-01); width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
+:root body .subscription-usage-cell:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* One line: when two long sums need all of it the share leaves (it wraps out of sight), the bar under it says it already. */
+.subscription-usage-cell__amount { display: flex; flex-wrap: wrap; grid-row: 1; align-items: baseline; column-gap: var(--ag-space-02); height: var(--ag-lead-caption); overflow: hidden; font-weight: 600; white-space: nowrap; }
+.subscription-usage-cell__percent { margin-inline-start: auto; padding-inline-start: var(--ag-space-03); }
 .subscription-usage-cell > :is(.ag-meter, .subscription-quota-progress) { grid-row: 2; }
-.subscription-usage-cell__window { grid-row: 3; min-height: 20px; text-align: center; white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-2-share, 72%), transparent); }
+.subscription-usage-cell__window { grid-row: 3; min-height: var(--ag-lead-caption); text-align: center; white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-2-share, 72%), transparent); }
 /* A row keeps the line of the reset, so that every row is as high as the next; a card without one ends at its bar. */
-.data-card .subscription-usage-cell { grid-template-rows: 20px 8px auto; }
+.data-card .subscription-usage-cell { grid-template-rows: var(--ag-lead-caption) 8px auto; }
 .data-card .subscription-usage-cell__window:empty { min-height: 0; }
 </style>

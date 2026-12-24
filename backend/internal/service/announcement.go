@@ -23,15 +23,22 @@ const (
 const (
 	AnnouncementConditionTypeSubscription = domain.AnnouncementConditionTypeSubscription
 	AnnouncementConditionTypeBalance      = domain.AnnouncementConditionTypeBalance
+	AnnouncementConditionTypeUser         = domain.AnnouncementConditionTypeUser
+	AnnouncementConditionTypeRecharged    = domain.AnnouncementConditionTypeRecharged
+	AnnouncementConditionTypeRegistered   = domain.AnnouncementConditionTypeRegistered
+	AnnouncementConditionTypeLastUsed     = domain.AnnouncementConditionTypeLastUsed
+	AnnouncementConditionTypeEmailDomain  = domain.AnnouncementConditionTypeEmailDomain
+	AnnouncementConditionTypeRole         = domain.AnnouncementConditionTypeRole
 )
 
 const (
-	AnnouncementOperatorIn  = domain.AnnouncementOperatorIn
-	AnnouncementOperatorGT  = domain.AnnouncementOperatorGT
-	AnnouncementOperatorGTE = domain.AnnouncementOperatorGTE
-	AnnouncementOperatorLT  = domain.AnnouncementOperatorLT
-	AnnouncementOperatorLTE = domain.AnnouncementOperatorLTE
-	AnnouncementOperatorEQ  = domain.AnnouncementOperatorEQ
+	AnnouncementOperatorIn    = domain.AnnouncementOperatorIn
+	AnnouncementOperatorNotIn = domain.AnnouncementOperatorNotIn
+	AnnouncementOperatorGT    = domain.AnnouncementOperatorGT
+	AnnouncementOperatorGTE   = domain.AnnouncementOperatorGTE
+	AnnouncementOperatorLT    = domain.AnnouncementOperatorLT
+	AnnouncementOperatorLTE   = domain.AnnouncementOperatorLTE
+	AnnouncementOperatorEQ    = domain.AnnouncementOperatorEQ
 )
 
 var (
@@ -59,6 +66,8 @@ type AnnouncementTargeting = domain.AnnouncementTargeting
 type AnnouncementConditionGroup = domain.AnnouncementConditionGroup
 
 type AnnouncementCondition = domain.AnnouncementCondition
+
+type AnnouncementAudience = domain.AnnouncementAudience
 
 type Announcement = domain.Announcement
 

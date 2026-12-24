@@ -543,28 +543,10 @@ export default {
       passwordUnchanged: '不修改',
       bulkDelete: {
         title: '批量删除用户',
-        confirm: '删除后无法恢复。管理员账号不会被删除。',
-        success: '已删除 {count} 个用户',
-        failed: '{count} 个用户删除失败，已保留选中，可重试。'
+        confirm: '删除后无法恢复。管理员账号不会被删除。'
       },
       bulkLimits: {
-        title: '批量修改限制',
-        act: '修改限制',
-        selectedCount: '已选择 {count} 个用户',
-        selectionLimit: '一次最多选择 {max} 个用户。',
-        selectUser: '选择 {email}',
-        enableConcurrency: '修改并发数',
-        enableRPMLimit: '修改 RPM 限制',
-        unlimited: '不限制',
-        nonNegativeInteger: '请输入非负整数。',
-        apply: '修改',
-        applying: '修改中…',
-        concurrencyValue: '并发数：{value}',
-        rpmValue: 'RPM：{value}',
-        rpmUnlimitedValue: 'RPM：不限制',
-        confirm: '{count} 个用户现有的限制会被覆盖。',
-        success: '已更新 {count} 个用户的限制',
-        failed: '批量更新用户限制失败'
+        selectUser: '选择 {email}'
       },
       editUser: '编辑用户',
       deleteUser: '删除用户',
@@ -673,13 +655,14 @@ export default {
         review: '检查更改',
         back: '返回修改',
         success: '已更新设备权限',
+        loadFailed: '设备权限加载失败',
         failure: '无法读取或保存设备权限，请重新加载后再试。',
         conflict: '他人已更改权限。请重新加载，再核对分配。',
         waiting: '加载中…',
         dirty: '请先保存当前设备的更改，或重新加载以放弃更改。',
         discard: '放弃未保存的更改'
       },
-      noApiKeys: '此用户暂无 API 密钥',
+      noApiKeys: '暂无 API 密钥',
       group: '分组',
       none: '无',
       groupChangedSuccess: '分组修改成功',
@@ -697,7 +680,7 @@ export default {
       failedToUpdate: '更新用户失败',
       failedToDelete: '删除用户失败',
       failedToToggle: '更新用户状态失败',
-      failedToLoadApiKeys: '加载用户 API 密钥失败',
+      failedToLoadApiKeys: 'API 密钥加载失败',
       roles: {
         admin: '管理员',
         user: '用户'
@@ -753,8 +736,8 @@ export default {
       allowAllGroups: '允许全部分组',
       allowAllGroupsHint: '用户可以使用任何非专属分组',
       allowedGroupsUpdated: '允许分组更新成功',
-      failedToLoadGroups: '加载分组列表失败',
-      failedToUpdateAllowedGroups: '更新允许分组失败',
+      failedToLoadGroups: '分组加载失败',
+      failedToUpdateAllowedGroups: '分组保存失败',
       // 用户分组配置
       exclusiveGroups: '专属分组',
       publicGroups: '公开分组（默认可用）',
@@ -810,7 +793,7 @@ export default {
       typeConcurrency: '并发（兑换码）',
       typeAdminConcurrency: '并发（管理员调整）',
       typeSubscription: '订阅',
-      failedToLoadBalanceHistory: '加载余额记录失败',
+      failedToLoadBalanceHistory: '变动记录加载失败',
       createdAt: '创建于',
       totalRecharged: '累计充值',
       // Settings Dropdowns
@@ -894,7 +877,7 @@ export default {
         },
         updateSuccess: '平台限额已更新',
         updateFailed: '保存失败',
-        loadFailed: '加载失败',
+        loadFailed: '平台限额加载失败',
         windowDaily: '日',
         windowWeekly: '周',
         windowMonthly: '月',
@@ -932,9 +915,9 @@ export default {
       },
       sortOrderUpdated: '排序已更新',
       failedToUpdateSortOrder: '更新排序失败',
-      deleteConfirm: '确定要删除分组「{name}」吗？关联的 API 密钥将不再属于任何分组。',
+      deleteConfirm: '确定要删除分组「{name}」\u2060吗？关联的 API 密钥将不再属于任何分组。',
       deleteConfirmSubscription:
-        '确定要删除订阅分组「{name}」吗？绑定此订阅的所有 API 密钥会失效，相关的订阅记录会一并删除。此操作无法撤销。',
+        '确定要删除订阅分组「{name}」\u2060吗？绑定此订阅的所有 API 密钥会失效，相关的订阅记录会一并删除。此操作无法撤销。',
       columns: {
         name: '名称',
         id: 'ID',
@@ -1006,7 +989,7 @@ export default {
         reasoningEffortMatchPrefix: '前缀',
         reasoningEffortMatchSuffix: '后缀',
         reasoningEffortMatchTypePlaceholder: '全匹配',
-        reasoningEffortModelPlaceholder: '留空则全部 / gpt / gpt-5.4',
+        reasoningEffortModelPlaceholder: '全部',
         reasoningEffortFrom: '请求值',
         reasoningEffortTo: '转发值',
         reasoningEffortToDeny: '拒绝',
@@ -1089,7 +1072,6 @@ export default {
         placeholder: '{language} 版，留空则显示默认内容'
       },
       enterGroupName: '请输入分组名称',
-      optionalDescription: '可选描述',
       platformHint: '选择此分组关联的平台',
       platformNotEditable: '创建后不可更改平台',
       noGroupsYet: '暂无分组',
@@ -1270,6 +1252,7 @@ export default {
         priority: '优先级',
         addRoute: '添加路由',
         editRoute: '编辑路由',
+        deleteRoute: '删除路由',
         matchType: '匹配方式',
         endpoint: '端点',
         targetPlatform: '目标平台',
@@ -1321,7 +1304,7 @@ export default {
         noFallback: '不降级（直接拒绝）'
       },
       openaiMessages: {
-        title: 'OpenAI Messages 调度配置',
+        title: 'OpenAI Messages 调度',
         allowDispatch: '允许 /v1/messages 调度',
         allowDispatchHint: '启用后，此 OpenAI 分组的 API Key 可以通过 /v1/messages 端点调度请求',
         familyModel: '{family} 转发到',
@@ -1367,7 +1350,7 @@ export default {
         replaceWarning: '保存后会替换当前分组的所有账号绑定'
       },
       modelRouting: {
-        title: '模型路由配置',
+        title: '模型路由',
         tooltip:
           '配置特定模型请求优先路由到指定账号。支持通配符匹配，如 claude-opus-* 匹配所有 opus 模型。',
         addRule: '添加路由规则',

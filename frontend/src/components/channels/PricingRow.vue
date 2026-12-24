@@ -26,7 +26,7 @@ const price = computed(() => (props.value == null ? '' : formatScaled(props.valu
 </script>
 
 <style scoped>
-.pricing-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.pricing-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-space-05); }
 .pricing-row > dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pricing-row > dd > span:last-child:not(:first-child) { font-weight: 400; }
 </style>

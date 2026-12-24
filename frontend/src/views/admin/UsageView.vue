@@ -1,31 +1,38 @@
 <template>
   <AppLayout>
     <div class="ag-set">
+      <!-- A dash or an empty plot must not pass for "nothing used" when the read failed. -->
+      <ReadFailed v-if="figuresFailed" :message="t('admin.usage.figuresFailed')" :busy="busy" @retry="refreshData" />
       <UsageScope v-model:start-date="startDate" v-model:end-date="endDate" :active="filterCount" @change="onDateRangeChange">
         <UsageFilters ref="usageFiltersRef" v-model="filters" :mode="filterMode" :start-date="startDate" :end-date="endDate" :model-options="modelNameOptions" @change="applyFilters" @reset="resetFilters" />
       </UsageScope>
       <UsageStatsCards :stats="usageStats" />
       <ViewTabs :model-value="activeTab" id-base="usage" :tabs="detailTabs" :label="t('admin.usage.title')" @update:model-value="switchTab" />
 
-      <div :id="`usage-panel-${activeTab}`" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" :aria-labelledby="`usage-tab-${activeTab}`">
-        <UsageTools :busy="busy" :data-card="activeTab === 'charts' || undefined" @refresh="refreshData">
-          <template v-if="activeTab === 'charts'">
-            <Select :aria-label="t('admin.dashboard.modelSource')" :title="t('admin.dashboard.modelSource')" v-model="modelDistributionSource" :options="modelSourceOptions" :searchable="false" data-testid="usage-model-source" />
-            <Select :aria-label="t('dashboard.granularity')" :title="t('dashboard.granularity')" v-model="granularity" :options="granularityOptions" :searchable="false" @change="loadChartData" />
-          </template>
-          <Select v-else-if="activeTab === 'ranking'" :aria-label="t('admin.usage.study.users')" v-model="rankingLimit" :options="rankingLimits" :searchable="false" />
-          <UsageColumnMenu v-else-if="activeTab === 'errors'" :columns="errToggleableColumns" :hidden="errHiddenColumns" @toggle="toggleErrColumn" />
-          <template v-else>
-            <UsageColumnMenu :columns="toggleableColumns" :hidden="hiddenColumns" @toggle="toggleColumn" />
-            <button type="button" class="btn btn-secondary" :disabled="exporting" @click="exportToExcel">{{ t('usage.exportExcel') }}</button>
-            <button type="button" class="btn btn-secondary" data-tone="crit" @click="openCleanupDialog">{{ t('admin.usage.cleanup.button') }}</button>
-          </template>
-        </UsageTools>
+      <!-- What can be done with the view stands free under the tabs; each list or chart below it has its own frame. -->
+      <div :id="`usage-panel-${activeTab}`" class="ag-part" role="tabpanel" :aria-labelledby="`usage-tab-${activeTab}`">
+        <div class="ag-controls">
+          <UsageTools :busy="busy" @refresh="refreshData">
+            <template v-if="activeTab === 'charts'">
+              <Select :aria-label="t('admin.dashboard.modelSource')" :title="t('admin.dashboard.modelSource')" v-model="modelDistributionSource" :options="modelSourceOptions" :searchable="false" data-testid="usage-model-source" />
+              <Select :aria-label="t('dashboard.granularity')" :title="t('dashboard.granularity')" v-model="granularity" :options="granularityOptions" :searchable="false" @change="loadChartData" />
+            </template>
+            <Select v-else-if="activeTab === 'ranking'" :aria-label="t('admin.usage.study.users')" v-model="rankingLimit" :options="rankingLimits" :searchable="false" />
+            <UsageColumnMenu v-else-if="activeTab === 'errors'" :columns="errToggleableColumns" :hidden="errHiddenColumns" @toggle="toggleErrColumn" />
+            <template v-else>
+              <UsageColumnMenu :columns="toggleableColumns" :hidden="hiddenColumns" @toggle="toggleColumn" />
+              <button type="button" class="btn btn-secondary" :disabled="exporting" @click="exportToExcel">{{ t('usage.exportExcel') }}</button>
+              <button type="button" class="btn btn-secondary" data-tone="crit" @click="openCleanupDialog">{{ t('admin.usage.cleanup.button') }}</button>
+            </template>
+          </UsageTools>
+        </div>
 
-        <div v-show="activeTab === 'usage'" class="ag-rooms" style="--ag-rooms: 1">
+        <ListFrame v-show="activeTab === 'usage'" :cards="usageTable?.cards">
           <UsageTable
+            ref="usageTable"
             :data="usageLogs"
             :loading="loading"
+            :error="logsError"
             :columns="visibleColumns"
             :server-side-sort="true"
             :default-sort-key="'created_at'"
@@ -33,8 +40,9 @@
             @sort="handleSort"
             @userClick="handleUserClick"
             @ipGeoBatchFailed="handleIpGeoBatchFailed"
+            @retry="loadLogs"
           />
-          <div v-if="pagination.total > 0">
+          <div v-if="pagination.total > 0 && !logsError">
             <Pagination
               :page="pagination.page"
               :total="pagination.total"
@@ -44,11 +52,11 @@
               @update:pageSize="handlePageSizeChange"
             />
           </div>
-        </div>
+        </ListFrame>
 
         <!-- What the page opens on: which model, by whom and how fast (owner, 7 December), then the tokens and the shares. One
              time axis runs down the left, so an hour stands at the same place in both plots and a hover marks it in both. -->
-        <div v-if="activeTab === 'charts'" class="ag-rooms" style="--ag-rooms: 1" data-ag-time-group="usage-trends" data-ag-time-gutter="56">
+        <div v-if="activeTab === 'charts'" class="ag-sections" data-ag-time-group="usage-trends" data-ag-time-gutter="56">
           <UsageStudy
             :start-date="startDate"
             :end-date="endDate"
@@ -99,10 +107,11 @@
           </ChartTwins>
         </div>
 
-        <div v-show="activeTab === 'errors'" class="ag-band">
+        <ListFrame v-show="activeTab === 'errors'" :cards="errorTable?.cards">
           <OpsErrorLogTable
+            ref="errorTable"
             flat
-            :rows="errRows" :total="errTotal" :loading="errLoading"
+            :rows="errRows" :total="errTotal" :loading="errLoading" :failed="errFailed" @retry="loadAdminErrors"
             :page="errPage" :page-size="errPageSize"
             :visible-column-keys="errVisibleColumnKeys"
             user-clickable
@@ -112,20 +121,20 @@
             @update:page="onErrPage"
             @update:pageSize="onErrPageSize"
             @ipGeoBatchFailed="handleIpGeoBatchFailed" />
-        </div>
+        </ListFrame>
 
         <!-- 懒挂载：首次切到该 tab 才请求排行数据，之后随筛选自动刷新 -->
-        <div v-if="rankingMounted" v-show="activeTab === 'ranking'" class="ag-band">
-          <UserTokenRanking
-            ref="rankingRef"
-            v-model:limit="rankingLimit"
-            :start-date="startDate"
-            :end-date="endDate"
-            :filters="breakdownFilters"
-            :model="filters.model"
-            @select-user="handleRankingSelectUser"
-          />
-        </div>
+        <UserTokenRanking
+          v-if="rankingMounted"
+          v-show="activeTab === 'ranking'"
+          ref="rankingRef"
+          v-model:limit="rankingLimit"
+          :start-date="startDate"
+          :end-date="endDate"
+          :filters="breakdownFilters"
+          :model="filters.model"
+          @select-user="handleRankingSelectUser"
+        />
       </div>
       <OpsErrorDetailModal v-model:show="showErrorModal" :error-id="selectedErrorId" :error-type="'request'" />
     </div>
@@ -162,6 +171,8 @@ import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usag
 import AppLayout from '@/components/layout/AppLayout.vue'; import Pagination from '@/components/common/Pagination.vue'; import Select from '@/components/common/Select.vue'
 import UsageScope from '@/components/admin/usage/UsageScope.vue'
 import UsageTools from '@/components/admin/usage/UsageTools.vue'
+import ListFrame from '@/components/admin/dashboard/ListFrame.vue'
+import ReadFailed from '@/components/admin/dashboard/ReadFailed.vue'
 import UsageColumnMenu from '@/components/admin/usage/UsageColumnMenu.vue'
 import { countUsageFilters } from '@/components/admin/usage/usageFilterFields'
 import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'; import UsageStudy from '@/components/admin/usage/UsageStudy.vue'; import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
@@ -185,6 +196,9 @@ type EndpointSource = 'inbound' | 'upstream' | 'path'
 type ModelDistributionSource = 'requested' | 'upstream' | 'mapping'
 const route = useRoute()
 const usageStats = ref<AdminUsageStatsResponse | null>(null); const usageLogs = ref<AdminUsageLog[]>([]); const loading = ref(false); const exporting = ref(false)
+const logsError = ref(''); const errFailed = ref(false)
+const statsFailed = ref(false); const chartsFailed = ref(false); const modelsFailed = ref(false)
+const figuresFailed = computed(() => statsFailed.value || (activeTab.value === 'charts' && (chartsFailed.value || modelsFailed.value)))
 const trendData = ref<TrendDataPoint[]>([]); const requestedModelStats = ref<ModelStat[]>([]); const upstreamModelStats = ref<ModelStat[]>([]); const mappingModelStats = ref<ModelStat[]>([]); const groupStats = ref<GroupStat[]>([]); const chartsLoading = ref(true); const modelStatsLoading = ref(false); const granularity = ref<'day' | 'hour'>('hour')
 const modelDistributionMetric = ref<DistributionMetric>('tokens')
 const modelDistributionSource = ref<ModelDistributionSource>('requested')
@@ -209,6 +223,9 @@ const cleanupDialogVisible = ref(false)
 // Balance history modal state
 const showBalanceHistoryModal = ref(false)
 const balanceHistoryUser = ref<AdminUser | null>(null)
+// A list that shows cards asks its frame to draw none.
+const usageTable = ref<InstanceType<typeof UsageTable> | null>(null)
+const errorTable = ref<InstanceType<typeof OpsErrorLogTable> | null>(null)
 
 const breakdownFilters = computed(() => {
   const f: Record<string, any> = {}
@@ -377,7 +394,7 @@ const buildUsageListParams = (
 }
 
 const loadLogs = async () => {
-  abortController?.abort(); const c = new AbortController(); abortController = c; loading.value = true
+  abortController?.abort(); const c = new AbortController(); abortController = c; loading.value = true; logsError.value = ''
   try {
     const res = await adminAPI.usage.list(
       buildUsageListParams(pagination.page, pagination.page_size, false),
@@ -388,7 +405,9 @@ const loadLogs = async () => {
       pagination.total = res.total
       pagination.totalIsLowerBound = res.total_is_lower_bound === true
     }
-  } catch (error: any) { if(error?.name !== 'AbortError') console.error('Failed to load usage logs:', error) } finally { if(abortController === c) loading.value = false }
+  } catch (error: any) {
+    if (!c.signal.aborted && error?.name !== 'AbortError') { console.error('Failed to load usage logs:', error); logsError.value = t('admin.usage.failedToLoad') }
+  } finally { if(abortController === c) loading.value = false }
 }
 const loadStats = async (force = false) => {
   const seq = ++statsReqSeq
@@ -402,6 +421,7 @@ const loadStats = async (force = false) => {
       ...(force ? { nocache: 1 } : {}),
     })
     if (seq !== statsReqSeq) return
+    statsFailed.value = false
     usageStats.value = s
     inboundEndpointStats.value = s.endpoints || []
     upstreamEndpointStats.value = s.upstream_endpoints || []
@@ -409,6 +429,7 @@ const loadStats = async (force = false) => {
   } catch (error) {
     if (seq !== statsReqSeq) return
     console.error('Failed to load usage stats:', error)
+    statsFailed.value = true
     inboundEndpointStats.value = []
     upstreamEndpointStats.value = []
     endpointPathStats.value = []
@@ -462,9 +483,11 @@ const loadModelStats = async (source: ModelDistributionSource, force = false) =>
       mappingModelStats.value = models
     }
     loadedModelSources[source] = true
+    modelsFailed.value = false
   } catch (error) {
     if (seq !== modelStatsReqSeq) return
     console.error('Failed to load model stats:', error)
+    modelsFailed.value = true
     if (source === 'requested') {
       requestedModelStats.value = []
     } else if (source === 'upstream') {
@@ -507,7 +530,8 @@ const loadChartData = async () => {
     if (seq !== chartReqSeq) return
     trendData.value = snapshot.trend || []
     groupStats.value = snapshot.groups || []
-  } catch (error) { console.error('Failed to load chart data:', error) } finally { if (seq === chartReqSeq) chartsLoading.value = false }
+    chartsFailed.value = false
+  } catch (error) { console.error('Failed to load chart data:', error); if (seq === chartReqSeq) chartsFailed.value = true } finally { if (seq === chartReqSeq) chartsLoading.value = false }
 }
 const applyFilters = () => {
   studyReloadToken.value += 1
@@ -649,9 +673,9 @@ const allColumns = computed(() => [
   { key: 'group', label: t('admin.usage.group'), sortable: false, mobileRole: 'more' as const },
   { key: 'stream', label: t('usage.type'), sortable: false, mobileRole: 'more' as const },
   { key: 'billing_mode', label: t('admin.usage.billingMode'), sortable: false, mobileRole: 'more' as const },
-  { key: 'tokens', label: t('usage.tokens'), sortable: false, mobileRole: 'pair' as const },
-  { key: 'cost', label: t('usage.cost'), sortable: false, mobileRole: 'corner' as const },
-  { key: 'latency', label: t('usage.latency'), sortable: false, mobileRole: 'pair' as const },
+  { key: 'tokens', label: t('usage.tokens'), sortable: false, mobileRole: 'pair' as const, numeric: true },
+  { key: 'cost', label: t('usage.cost'), sortable: false, mobileRole: 'corner' as const, numeric: true },
+  { key: 'latency', label: t('usage.latency'), sortable: false, mobileRole: 'pair' as const, numeric: true },
   { key: 'created_at', label: t('usage.time'), sortable: true, mobileRole: 'lead' as const },
   { key: 'request_id', label: t('admin.usage.requestId'), sortable: false, mobileRole: 'more' as const },
   { key: 'upstream_request_id', label: t('admin.usage.upstreamRequestId'), sortable: false, mobileRole: 'more' as const },
@@ -829,7 +853,9 @@ const loadAdminErrors = async () => {
     })
     errRows.value = resp.items
     errTotal.value = resp.total
+    errFailed.value = false
   } catch (error) {
+    errFailed.value = true
     console.error('Failed to load admin errors:', error)
     appStore.showError(t('usage.errors.failedToLoad'))
   } finally {

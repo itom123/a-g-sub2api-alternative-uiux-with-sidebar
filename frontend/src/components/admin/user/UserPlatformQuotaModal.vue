@@ -2,14 +2,22 @@
   <BaseDialog
     :show="show"
     :title="t('admin.users.platformQuota.title')"
-    width="wide"
+    width="extra-wide"
     @close="$emit('close')"
   >
     <div v-if="user" class="ag-sections">
       <SetSection :title="user.email" :level="4" bare>
         <p v-if="hasActiveSubscription" class="ag-quota-warning"><span class="badge badge-warning">{{ t('admin.users.platformQuota.subscriptionWarning') }}</span></p>
-        <div v-if="loading" class="ag-room-state" role="status">{{ t('common.loading') }}</div>
-        <DataTable v-else :columns="columns" :data="shownQuotas" row-key="platform" class="ag-quota-rows">
+        <DataTable
+          class="ag-quota-rows"
+          :lines="1"
+          :columns="columns"
+          :data="shownQuotas"
+          :loading="loading"
+          :error="loadFailed ? t('admin.users.platformQuota.loadFailed') : undefined"
+          row-key="platform"
+          @retry="load"
+        >
           <template #cell-platform="{ value }">{{ platformDisplayName(value) }}</template>
           <template v-for="quotaWindow in WINDOWS" :key="quotaWindow" #[`cell-${quotaWindow}`]="{ row }">
             <!-- The window starts again from inside its field, and only where a saved limit gives it something to count. -->
@@ -37,15 +45,15 @@
             </div>
           </template>
           <template #cell-usage="{ row }">
-            <span class="tabular-nums">{{ savedConfigured.has(row.platform) || row.daily_usage_usd || row.weekly_usage_usd || row.monthly_usage_usd
+            <span class="tabular-nums whitespace-nowrap">{{ savedConfigured.has(row.platform) || row.daily_usage_usd || row.weekly_usage_usd || row.monthly_usage_usd
               ? [row.daily_usage_usd, row.weekly_usage_usd, row.monthly_usage_usd].map(formatUsage).join(' / ')
               : '—' }}</span>
           </template>
           <template #empty><EmptyState :title="t('admin.users.platformQuota.cellNotConfigured')" /></template>
         </DataTable>
         <!-- Fourteen platforms are a wall of empty fields: the ones that hold something stand open, the rest behind their count. -->
-        <template v-if="!loading && restCount > 0" #foot>
-          <button type="button" class="btn btn-secondary" :aria-expanded="showAll" data-testid="quota-all-platforms" @click="showAll = !showAll">
+        <template v-if="loaded && restCount > 0" #foot>
+          <button type="button" class="btn btn-secondary ag-quota-fold" :aria-expanded="showAll" data-testid="quota-all-platforms" @click="showAll = !showAll">
             {{ t('admin.users.platformQuota.withoutLimits', { count: restCount }) }}
             <Icon :name="showAll ? 'chevronUp' : 'chevronDown'" size="sm" aria-hidden="true" />
           </button>
@@ -57,10 +65,10 @@
         <button type="button" class="btn btn-secondary" @click="$emit('close')">
           {{ t('admin.users.platformQuota.cancel') }}
         </button>
-        <button type="button" class="btn btn-secondary" :disabled="submitting || loading || !hasLimits" @click="onClearAll">
+        <button type="button" class="btn btn-secondary" :disabled="submitting || !loaded || !hasLimits" @click="onClearAll">
           {{ t('admin.users.platformQuota.clearAll') }}
         </button>
-        <button type="button" class="btn btn-primary" :disabled="submitting || loading" @click="onSave">
+        <button type="button" class="btn btn-primary" :disabled="submitting || !loaded" @click="onSave">
           {{ submitting ? t('admin.users.platformQuota.saving') : t('admin.users.platformQuota.save') }}
         </button>
       </div>
@@ -128,6 +136,9 @@ const hasActiveSubscription = computed(() =>
 )
 
 const loading = ref(false)
+const loadFailed = ref(false)
+/** Saving replaces every platform at once, so nothing can be saved or cleared before a read has succeeded. */
+const loaded = ref(false)
 const submitting = ref(false)
 const resetting = reactive<Record<string, boolean>>({})
 const quotas = ref<QuotaRow[]>([])
@@ -197,20 +208,30 @@ function formatUsage(n: number): string {
   return formatCny(n, 0)
 }
 
+/** The answer for one user must never land in the dialog of the next. */
+let requestVersion = 0
+
 async function load() {
   if (!props.user) return
+  const version = ++requestVersion
   loading.value = true
+  loadFailed.value = false
+  loaded.value = false
   showAll.value = false
+  quotas.value = []
+  savedConfigured.value = new Set()
   try {
     const data = await adminAPI.users.getPlatformQuotas(props.user.id)
+    if (version !== requestVersion) return
     quotas.value = normalize(data.platform_quotas || [])
     savedConfigured.value = configuredPlatforms(data.platform_quotas || [])
+    loaded.value = true
   } catch {
+    if (version !== requestVersion) return
     appStore.showError(t('admin.users.platformQuota.loadFailed'))
-    quotas.value = platformQuotaPlatforms().map(emptyRow)
-    savedConfigured.value = new Set()
+    loadFailed.value = true
   } finally {
-    loading.value = false
+    if (version === requestVersion) loading.value = false
   }
 }
 
@@ -238,7 +259,7 @@ async function onClearAll() {
 }
 
 async function onSave() {
-  if (!props.user) return
+  if (!props.user || !loaded.value) return
   // 拒绝非法数值，避免 normalizeLimit 将其静默转换为 null（无限额）。
   const invalid: string[] = []
   for (const row of quotas.value) {
@@ -308,18 +329,29 @@ async function onReset(platform: PlatformQuotaPlatform, quotaWindow: PlatformQuo
 </script>
 
 <style scoped>
-.ag-quota-warning { margin: 0; padding: 12px var(--ag-u); border-bottom: 1px solid var(--ag-rule); text-align: center; text-wrap: balance; }
+/* The count and what it counts stay on one line. */
+:root body .ag-floor > .ag-quota-fold.btn:not(#ag):not(#ag) { min-width: max-content; }
+.ag-quota-warning { margin: 0; padding: var(--ag-space-04) var(--ag-space-05); border-bottom: 1px solid var(--ag-wall) !important; text-align: center; text-wrap: balance; }
 /* The mark belongs to the first word of a sentence, not to the middle of its lines. */
 :root body .ag-quota-warning > .badge:not(#ag):not(#ag) { display: inline; white-space: normal; }
-.ag-quota-warning > .badge::before { display: inline-block; margin-inline-end: 8px; }
+.ag-quota-warning > .badge::before { display: inline-block; margin-inline-end: var(--ag-space-03); }
+/* The longest name and three sums of five figures stay on one line; the three fields share the rest evenly. */
+:root body .ag-sections .ag-quota-rows :deep(tr > [data-column='platform']):not(#ag):not(#ag) { width: 160px; white-space: nowrap; }
+:root body .ag-sections .ag-quota-rows :deep(tr > [data-column='usage']):not(#ag):not(#ag) { width: 240px; }
 .ag-quota-field { position: relative; width: 100%; max-width: 176px; margin-inline: auto; }
-:root body .ag-quota-field > .input:not(#ag) { width: 100%; padding-inline: var(--ag-control); text-align: center; appearance: textfield; }
+:root body .ag-quota-field > .input:not(#ag) { width: 100%; padding-inline: var(--ag-space-07); text-align: center; appearance: textfield; }
+/* A platform is one line: dense fields, their mark in a square of the field's height. A card keeps 40px. */
+:root body .table-wrapper .ag-quota-field > .input.input:not(#ag):not(#ag) { height: var(--ag-control-sm); min-height: var(--ag-control-sm); }
+:root body .table-wrapper .ag-quota-field > button:not(#ag) { height: var(--ag-control-sm); }
 .ag-quota-field > .input::-webkit-outer-spin-button, .ag-quota-field > .input::-webkit-inner-spin-button { margin: 0; appearance: none; }
 /* On a card the three fields stand in one row of thirds. */
 :root body .ag-sections :deep(.ag-quota-rows .data-card-roles > [data-mobile-role='pair']):not(#ag):not(#ag) { flex: 1 1 0; min-width: 0; }
-:root body .data-card .ag-quota-field > .input:not(#ag):not(#ag) { padding-inline: 8px; }
+:root body .data-card .ag-quota-field > .input:not(#ag):not(#ag) { padding-inline: var(--ag-space-03); }
+/* The mark is the field's last square: its surface answers, its ring lies inside the field's line. */
 .ag-quota-field > button { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--ag-control); height: var(--ag-control); }
+:root body .ag-quota-field > button:not(#ag) { border: var(--ag-line) solid transparent !important; background-clip: padding-box; }
+:root body .ag-quota-field > button:hover:enabled:not(#ag) { background-color: var(--ag-hover); }
+:root body .ag-quota-field > button:focus-visible:not(#ag) { outline-offset: calc(var(--ag-focus) * -2); }
 /* On a card the mark stands on the label's line, at the field's right edge, and the field keeps its width. */
 .data-card .ag-quota-field > button { top: -34px; right: -12px; }
-.ag-quota-field > button:not(:disabled):is(:hover, :focus-visible) { outline: 1px solid currentColor; outline-offset: -5px; }
 </style>

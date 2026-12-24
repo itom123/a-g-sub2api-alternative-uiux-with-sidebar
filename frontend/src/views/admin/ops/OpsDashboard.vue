@@ -1,10 +1,7 @@
 <template>
   <component :is="isFullscreen ? 'main' : AppLayout" v-bind="isFullscreen ? { class: 'ops-wall', 'data-zone': zoneForPath('/admin/ops') } : {}">
     <div v-if="opsEnabled" class="ag-set" data-testid="ops-page" :aria-busy="loading">
-      <p v-if="errorMessage || loadFailed" class="ops-failed" role="alert">
-        <span class="badge badge-danger">{{ errorMessage || t('admin.ops.failedToLoadData') }}</span>
-        <RefreshButton :loading="loading" @refresh="refreshNow" />
-      </p>
+      <ReadFailed v-if="errorMessage || loadFailed" class="ops-failed" :message="errorMessage || t('admin.ops.failedToLoadData')" :busy="loading" @retry="refreshNow" />
       <OpsDashboardHeader
         :overview="overview"
         :platform="platform"
@@ -38,7 +35,7 @@
       <!-- Time runs down the left half, by whom down the right: the two trends share one time axis and stand one above the
            other, so a moment is read straight down (owner, 5 December: "keep everything vertically comparable";
            utils/chartTheme.ts). -->
-      <div v-if="view === 'overview'" id="ops-panel-overview" class="ag-sections" role="tabpanel" aria-labelledby="ops-tab-overview">
+      <div v-if="view === 'overview'" id="ops-panel-overview" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" aria-labelledby="ops-tab-overview">
         <OpsTrafficFigures
           ref="trafficFigures"
           :overview="overview"
@@ -50,7 +47,7 @@
           :auto-refresh-countdown="autoRefreshCountdown"
           :fullscreen="isFullscreen"
         />
-        <div class="ag-rooms ops-trends" data-stack data-ag-time-group="ops-trends" data-ag-time-gutter="48" data-ag-time-gutter-right="48">
+        <div class="ag-rooms ops-trends" style="--ag-rooms: 2" data-stack data-ag-time-group="ops-trends" data-ag-time-gutter="48" data-ag-time-gutter-right="48">
           <OpsThroughputTrendChart
             :points="throughputTrend?.points ?? []"
             :loading="loading || loadingTrend"
@@ -81,42 +78,44 @@
         </div>
       </div>
 
-      <div v-show="view === 'performance'" id="ops-panel-performance" class="ag-sections" role="tabpanel" aria-labelledby="ops-tab-performance">
-        <OpsPerformancePanel
-          v-if="view === 'performance'"
-          :overview="overview"
-          :thresholds="metricThresholds"
-          :latency-data="latencyHistogram"
-          :loading-latency="loading || loadingLatency"
-          :failed="missing(latencyHistogram)"
-          :fullscreen="isFullscreen"
-          @open-request-details="handleOpenRequestDetails"
-        />
-        <div class="ag-rooms" data-stack>
-          <OpsConcurrencyCard :platform-filter="platform" :group-id-filter="groupId" :refresh-token="dashboardRefreshToken" />
-          <OpsSwitchRateTrendChart
+      <!-- One part for the other three, so whichever is on screen stands right under the tabs. Alerts and logs are mounted from
+           the start, so their tabs can say what they hold. -->
+      <div v-show="view !== 'overview'" class="ag-part">
+        <div v-show="view === 'performance'" id="ops-panel-performance" class="ag-sections" role="tabpanel" aria-labelledby="ops-tab-performance">
+          <OpsPerformancePanel
             v-if="view === 'performance'"
-            :points="switchTrend?.points ?? []"
-            :loading="loading || loadingSwitchTrend"
-            :failed="missing(switchTrend)"
-            :time-range="switchTrendTimeRange"
+            :overview="overview"
+            :thresholds="metricThresholds"
+            :latency-data="latencyHistogram"
+            :loading-latency="loading || loadingLatency"
+            :failed="missing(latencyHistogram)"
             :fullscreen="isFullscreen"
+            @open-request-details="handleOpenRequestDetails"
+          />
+          <div class="ag-rooms" data-stack>
+            <OpsConcurrencyCard :platform-filter="platform" :group-id-filter="groupId" :refresh-token="dashboardRefreshToken" />
+            <OpsSwitchRateTrendChart
+              v-if="view === 'performance'"
+              :points="switchTrend?.points ?? []"
+              :loading="loading || loadingSwitchTrend"
+              :failed="missing(switchTrend)"
+              :time-range="switchTrendTimeRange"
+              :fullscreen="isFullscreen"
+            />
+          </div>
+          <OpsOpenAITokenStatsCard
+            v-if="showOpenAITokenStats && hasLoadedOnce"
+            :platform-filter="platform"
+            :group-id-filter="groupId"
+            :refresh-token="dashboardRefreshToken"
           />
         </div>
-        <OpsOpenAITokenStatsCard
-          v-if="showOpenAITokenStats && hasLoadedOnce"
-          :platform-filter="platform"
-          :group-id-filter="groupId"
-          :refresh-token="dashboardRefreshToken"
-        />
-      </div>
-
-      <!-- Mounted from the start, so their tabs can say what they hold. -->
-      <div v-if="showAlertEvents" v-show="view === 'alerts'" id="ops-panel-alerts" role="tabpanel" aria-labelledby="ops-tab-alerts">
-        <OpsAlertEventsCard v-if="hasLoadedOnce" :refresh-token="dashboardRefreshToken" @firing="firingAlerts = $event" />
-      </div>
-      <div v-show="view === 'logs'" id="ops-panel-logs" role="tabpanel" aria-labelledby="ops-tab-logs">
-        <OpsSystemLogTable v-if="hasLoadedOnce" :platform-filter="platform" :refresh-token="dashboardRefreshToken" @health="logHealth = $event" />
+        <div v-if="showAlertEvents" v-show="view === 'alerts'" id="ops-panel-alerts" class="ag-frameless" role="tabpanel" aria-labelledby="ops-tab-alerts">
+          <OpsAlertEventsCard v-if="hasLoadedOnce" :refresh-token="dashboardRefreshToken" @firing="firingAlerts = $event" />
+        </div>
+        <div v-show="view === 'logs'" id="ops-panel-logs" class="ag-frameless" role="tabpanel" aria-labelledby="ops-tab-logs">
+          <OpsSystemLogTable v-if="hasLoadedOnce" :platform-filter="platform" :refresh-token="dashboardRefreshToken" @health="logHealth = $event" />
+        </div>
       </div>
     </div>
 
@@ -162,7 +161,7 @@ import { useDebounceFn, useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import RefreshButton from '@/components/common/RefreshButton.vue'
+import ReadFailed from '@/components/admin/dashboard/ReadFailed.vue'
 import ViewTabs from '@/components/common/ViewTabs.vue'
 import { zoneForPath } from '@/navigation/zones'
 import {
@@ -948,8 +947,11 @@ watch(showSettingsDialog, async (show) => {
 .ops-wall { --ag-page-inset: var(--ag-margin); box-sizing: border-box; max-width: calc(var(--ag-set-limit) + 2 * var(--ag-margin)); min-height: 100vh; margin-inline: auto; padding: var(--ag-margin); background: var(--ag-paper); }
 /* Beside a long list the plot keeps its key on the floor and takes the room itself. */
 .ops-trends :deep(.ag-plot-body) { flex: 1; }
+/* On its way, or with nothing to show, a plot keeps the height it has with its data, so nothing below it moves. */
+@media (min-width: 768px) {
+  .ops-trends :deep(.ag-room-state) { min-height: calc(var(--ag-space-13) * 2 + var(--ag-space-10)); }
+  #ops-panel-performance :deep(.ag-plot-room:not([data-testid='ops-histogram']) > .ag-room-state) { min-height: calc(var(--ag-space-13) * 2); }
+}
 /* Two names side by side stand in bands of one height, on one line or on two. */
-@media (min-width: 768px) and (max-width: 1199px) { :root body .ops-trends :deep(.ag-title-card):not(#ag):not(#ag) { min-height: calc(var(--ag-u) * 3.5 + 1px); } }
-:root body .ops-failed:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-u); min-height: var(--ag-band); margin: 0; padding: 0 var(--ag-u); font-size: var(--ag-type-body); }
-:root body .ops-failed > .badge:not(#ag):not(#ag) { font-size: var(--ag-type-body); }
+@media (min-width: 768px) and (max-width: 1199px) { :root body .ops-trends :deep(.ag-title-card):not(#ag):not(#ag) { min-height: calc(var(--ag-space-05) * 3.5 + 1px); } }
 </style>

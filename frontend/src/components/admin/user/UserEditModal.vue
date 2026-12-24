@@ -20,8 +20,8 @@
             </div>
           </div>
           <div>
-            <label :for="`${fieldId}-username`" class="input-label">{{ t('admin.users.username') }}</label>
-            <input :id="`${fieldId}-username`" v-model="form.username" type="text" class="input" :placeholder="t('common.optional')" />
+            <label :for="`${fieldId}-username`" class="input-label">{{ t('admin.users.username') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
+            <input :id="`${fieldId}-username`" v-model="form.username" type="text" class="input" />
           </div>
           <div>
             <label :for="`${fieldId}-role`" class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
@@ -32,8 +32,8 @@
             />
           </div>
           <div class="ag-wide">
-            <label :for="`${fieldId}-notes`" class="input-label">{{ t('admin.users.notes') }}</label>
-            <textarea :id="`${fieldId}-notes`" v-model="form.notes" rows="2" class="input" :placeholder="t('common.optional')"></textarea>
+            <label :for="`${fieldId}-notes`" class="input-label">{{ t('admin.users.notes') }} <span class="ag-label-mark">{{ t('common.optional') }}</span></label>
+            <textarea :id="`${fieldId}-notes`" v-model="form.notes" rows="2" class="input"></textarea>
           </div>
         </SetSection>
         <SetSection :title="t('admin.users.sections.limits')" :level="4">
@@ -191,8 +191,11 @@ const handleUpdateUser = async () => {
 <style scoped>
 /* A mark that acts on the field stands inside it, as the last square of its room. */
 .ag-field-mark { position: relative; }
-:root body .ag-field-mark > .input:not(#ag) { padding-inline-end: calc(var(--ag-control) * var(--marks, 1) + 4px); }
+:root body .ag-field-mark > .input:not(#ag) { padding-inline-end: calc(var(--ag-control) * var(--marks, 1) + var(--ag-space-03)); }
 .ag-field-mark > button { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--ag-control); height: var(--ag-control); }
 .ag-field-mark > button + button { right: var(--ag-control); }
-.ag-field-mark > button:is(:hover, :focus-visible) { outline: 1px solid currentColor; outline-offset: -5px; }
+/* Its surface answers and its ring lies inside the field's line. */
+:root body .ag-field-mark > button:not(#ag) { border: var(--ag-line) solid transparent !important; background-clip: padding-box; }
+:root body .ag-field-mark > button:hover:enabled:not(#ag) { background-color: var(--ag-hover); }
+:root body .ag-field-mark > button:focus-visible:not(#ag) { outline-offset: calc(var(--ag-focus) * -2); }
 </style>

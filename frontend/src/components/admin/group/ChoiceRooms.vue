@@ -1,6 +1,6 @@
 <template>
   <!-- Choices as equal rooms: the box at the left wall, the name, and what tells it from the others at the right wall. -->
-  <div class="ag-rooms choice-rooms" role="group" :aria-label="label" :data-odd="options.length > columns && options.length % columns === 1 || undefined" :data-scroll="scroll || undefined" :style="{ '--ag-rooms': columns }">
+  <div class="ag-rooms choice-rooms" role="group" :aria-label="label" :data-odd="options.length > columns && options.length % columns === 1 || undefined" :data-scroll="scroll || undefined" :data-columns="columns" :style="{ '--ag-rooms': columns }">
     <label v-for="option in options" :key="option.value" class="choice-room" :title="option.title || option.label" :data-disabled="option.disabled || undefined">
       <input type="checkbox" :value="option.value" :checked="selected.includes(option.value)" :disabled="option.disabled" @change="emit('toggle', option.value)" />
       <PlatformIcon v-if="option.platform" :platform="option.platform" size="sm" aria-hidden="true" />
@@ -36,16 +36,22 @@ const columns = computed(() => {
 </script>
 
 <style scoped>
-.choice-room { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: var(--ag-band); padding: 4px calc(var(--ag-u) * 1.5); cursor: pointer; }
+.choice-room { display: flex; align-items: center; gap: var(--ag-gap-icon); min-width: 0; min-height: var(--ag-band); padding: var(--ag-space-02) var(--ag-pad-room); cursor: pointer; }
 .choice-room > input { flex: none; }
-.choice-room > svg { flex: none; width: 20px; }
-.choice-room-name { flex: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; font-size: var(--ag-type-body); line-height: 20px; overflow-wrap: anywhere; }
-.choice-room:has(input:checked) > .choice-room-name { font-weight: 700; }
-.choice-room-note { flex: none; max-width: 45%; font-size: var(--ag-type-caption); line-height: 16px; text-align: right; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+.choice-room > svg { flex: none; width: 16px; }
+.choice-room-name { flex: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+.choice-room:has(input:checked) > .choice-room-name { font-weight: 600; }
+.choice-room-note { flex: none; max-width: 70%; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: right; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
 .choice-room[data-disabled] { cursor: not-allowed; }
 .choice-room[data-disabled] > .choice-room-name { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
-.choice-room:not([data-disabled]):is(:hover, :has(:focus-visible)) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.choice-room:not([data-disabled]):hover { background: var(--ag-hover); }
+.choice-room:has(:focus-visible) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: -4px; }
+/* Two in a row stand on the two columns of the fields, 32px apart with the wall between. */
+@media (min-width: 768px) {
+  .choice-rooms[data-columns='2'] > :nth-child(odd):not(:last-child) { padding-inline-end: var(--ag-space-05); }
+  .choice-rooms[data-columns='2'] > :nth-child(even) { padding-inline-start: var(--ag-space-05); }
+}
 .choice-rooms[data-odd] > :last-child { grid-column: 1 / -1; }
 .choice-rooms[data-scroll] { max-height: calc(var(--ag-band) * 6.5 + 6px); overflow-y: auto; overscroll-behavior: contain; }
-@media (max-width: 767px) { :root body .choice-rooms:not(#ag) { grid-template-columns: minmax(0, 1fr); } .choice-room { padding-inline: var(--ag-u); } }
+@media (max-width: 767px) { :root body .choice-rooms:not(#ag) { grid-template-columns: minmax(0, 1fr); } }
 </style>

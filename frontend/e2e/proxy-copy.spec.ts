@@ -45,7 +45,7 @@ for (const locale of ['en', 'zh'] as const) {
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width)
     await page.keyboard.press('Escape')
     await expect(formats).toBeFocused()
-    const copy = page.getByRole('button', { name: /Copy Proxy URL|复制代理 URL/ })
+    const copy = page.getByRole('button', { name: /Copy proxy URL|复制代理 URL/ })
     await copy.click()
     await expect(page.locator('html')).toHaveAttribute('data-test-copy', 'http://example:synthetic-only@proxy.example.test:8080')
     if (phone) await formats.tap()

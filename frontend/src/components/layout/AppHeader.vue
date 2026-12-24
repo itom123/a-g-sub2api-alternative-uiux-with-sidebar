@@ -1,20 +1,11 @@
 <template>
-  <header class="ag-app-header glass sticky top-0 z-30 border-y border-gray-200/50 dark:border-dark-700/50">
+  <header
+    class="ag-app-header glass sticky top-0 z-30 border-y border-gray-200/50 dark:border-dark-700/50"
+    :class="{ 'ag-header-cornered': appStore.sidebarCollapsed }"
+  >
     <div class="ag-header-content flex items-center justify-between gap-3 px-4 md:px-6">
-      <!-- Left: open the index, find a page, read the notices. -->
+      <!-- Left: find a page, read the notices. The AG mark in the corner is AppSidebar's; its place is kept free here. -->
       <div class="ag-header-actions ag-header-lead">
-        <!-- Menu toggle -->
-        <button
-          type="button"
-          @click="toggleMobileSidebar"
-          class="ag-sidebar-toggle flex h-9 w-9 shrink-0 items-center justify-center"
-          :class="{ 'lg:hidden': !appStore.sidebarCollapsed, 'ag-glitch-in': glitchingIn }"
-          :aria-label="t('common.toggleMenu')"
-          :aria-expanded="isDesktop ? !appStore.sidebarCollapsed : appStore.mobileOpen"
-          aria-controls="app-sidebar"
-        >
-          <AgGlitchMark :size="36" decorative />
-        </button>
         <div class="ag-header-tools">
           <!-- Command palette (Ctrl/⌘ K); phones navigate through the drawer -->
           <button
@@ -172,12 +163,9 @@
 </template>
 
 <script setup lang="ts">
-import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
-import { useMediaQuery } from '@vueuse/core'
 import { formatCompactBalance, formatSubscriptionMoney as formatHeaderMoney } from '@/utils/subscriptionQuota'
 
-import { ref, computed, onBeforeUnmount, watch } from 'vue'
-import { glitchNow } from '@/components/brand/glitchClock'
+import { ref, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore, useAuthStore } from '@/stores'
@@ -204,7 +192,6 @@ const authStore = useAuthStore()
 const adminSettingsStore = useAdminSettingsStore()
 
 const user = computed(() => authStore.user)
-const isDesktop = useMediaQuery('(min-width: 1024px)')
 const dropdownRef = ref<HTMLElement | null>(null)
 const cashRef = ref<HTMLElement | null>(null)
 const accountPanel = useHeaderPanel(dropdownRef)
@@ -284,22 +271,6 @@ const pageDescription = computed(() => {
   return (route.meta.description as string) || ''
 })
 
-// Closing the sidebar: the mark appears here in its place and tears in with the glitch (the open case is AppSidebar's).
-const glitchingIn = ref(false)
-let glitchTimer: ReturnType<typeof setTimeout> | undefined
-watch(() => appStore.sidebarCollapsed, (collapsed) => {
-  if (!collapsed || !isDesktop.value) return
-  glitchingIn.value = true
-  glitchNow()
-  if (glitchTimer) clearTimeout(glitchTimer)
-  glitchTimer = setTimeout(() => { glitchingIn.value = false }, 360)
-})
-
-function toggleMobileSidebar() {
-  if (isDesktop.value) appStore.toggleSidebar()
-  else appStore.toggleMobileSidebar()
-}
-
 function closeDropdown() {
   accountPanel.close()
 }
@@ -314,10 +285,6 @@ async function handleLogout() {
   }
   await router.push('/login')
 }
-
-onBeforeUnmount(() => {
-  if (glitchTimer) clearTimeout(glitchTimer)
-})
 </script>
 
 <style scoped>
@@ -326,7 +293,7 @@ onBeforeUnmount(() => {
 .ag-header-account-role { color: color-mix(in srgb, currentColor 72%, transparent) !important; }
 .ag-hang-frozen { color: var(--ag-warn-ink, currentColor) !important; }
 @media (max-width: 639px) {
-  .ag-header-actions { gap: 0.25rem; }
+  .ag-header-actions { gap: var(--ag-space-02); }
   .ag-header-cash { max-width: 7rem; line-height: 1.3; }
 }
 </style>

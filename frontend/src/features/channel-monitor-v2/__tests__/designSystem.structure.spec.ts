@@ -24,7 +24,8 @@ describe('channel-monitor-v2 design system structure', () => {
     expect(src).not.toContain('page-title')
     expect(src).toContain('<RecordToolbar>')
     expect(src).toContain('btn btn-secondary')
-    expect(src).toContain('var(--ag-rule)')
+    // Walls inside the frame are soft (--ag-wall); ink is for words and marks.
+    expect(src).toContain('var(--ag-wall)')
     expect(src).toContain('var(--ag-ink)')
     expect(src).toContain('var(--ag-crit-ink)')
     expect(src).toContain('--ag-rule-soft-share')
@@ -74,7 +75,7 @@ describe('channel-monitor-v2 design system structure', () => {
     expect(src).toContain('<TitleCard')
     expect(src).toContain('<ChartKey')
     expect(src).toContain('EmptyState')
-    expect(src).toContain('.monitor-trend-state { min-height: 448px; }')
+    expect(src).toContain('.monitor-trend-state { min-height: 454px; }')
     // The way back to the whole range exists only once the range was narrowed.
     expect(src).toContain('v-if="zoomed"')
     expect(src).not.toContain('rounded-3xl')

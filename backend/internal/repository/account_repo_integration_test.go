@@ -728,6 +728,15 @@ func (s *AccountRepoSuite) TestBindGroups_EmptyList() {
 
 	s.Require().NoError(s.repo.BindGroups(s.ctx, account.ID, []int64{}), "BindGroups empty")
 
+	// The scheduler has to hear it, or the account keeps serving the group until the next full rebuild.
+	var events int
+	rows, err := s.repo.sql.QueryContext(s.ctx, "SELECT COUNT(*) FROM scheduler_outbox WHERE account_id = $1 AND event_type = $2", account.ID, service.SchedulerOutboxEventAccountGroupsChanged)
+	s.Require().NoError(err)
+	s.Require().True(rows.Next())
+	s.Require().NoError(rows.Scan(&events))
+	s.Require().NoError(rows.Close())
+	s.Require().Equal(1, events)
+
 	groups, err := s.repo.GetGroups(s.ctx, account.ID)
 	s.Require().NoError(err)
 	s.Require().Empty(groups, "expected 0 groups after binding empty list")

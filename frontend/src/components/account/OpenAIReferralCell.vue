@@ -224,11 +224,11 @@ watch(() => props.account.id, () => {
 </script>
 
 <style scoped>
-:root body .ag-refer-facts dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: 24px; }
-.ag-refer-terms { display: grid; gap: 4px; padding: var(--ag-u) calc(var(--ag-u) * 1.5); border-top: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
+:root body .ag-refer-facts dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.ag-refer-terms { display: grid; gap: var(--ag-space-02); padding: var(--ag-space-05) var(--ag-pad-room); border-top: 1px solid var(--ag-wall) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
 .ag-refer-terms > p, .ag-refer-word { margin: 0; }
-.ag-refer-word { font-size: var(--ag-type-caption); line-height: 20px; text-align: center; }
+.ag-refer-word { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
 /* A short message stands on the axis; a long one keeps its mark beside its first word. */
 :root body .ag-refer-word > .badge:not(#ag):not(#ag) { align-items: baseline; text-align: left; white-space: normal; }
-.ag-refer-consent { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: var(--ag-control); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.ag-refer-consent { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: var(--ag-space-04); min-height: var(--ag-control); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 </style>

@@ -68,6 +68,9 @@ describe('OpsPerformancePanel gateway time', () => {
     expect(rows(overview)).toEqual([6])
     expect(rows({ ...overview, gateway_overhead: gateway })).toEqual([4, 3])
     expect(rows({ ...overview, gateway_overhead: { ...gateway, upload_p90_ms: 5 } })).toEqual([8])
+    // A quiet hour has no uploads to measure: the room stays and says so.
+    expect(rows({ ...overview, gateway_overhead: { ...gateway, upload_p90_ms: null } })).toEqual([8])
+    expect(mountPanel({ ...overview, gateway_overhead: { ...gateway, upload_p90_ms: null } }).get('[data-testid="gateway-upload-p90"]').text()).toBe('—')
   })
 })
 
@@ -115,7 +118,7 @@ describe('OpsPerformancePanel system readings', () => {
       db_ok: false, redis_ok: true, redis_conn_total: 14, redis_conn_idle: 9, redis_pool_size: 50, goroutine_count: 1240
     },
     job_heartbeats: [
-      { job_name: 'a', last_success_at: '2026-11-01T11:00:00Z', updated_at: '2026-11-01T11:00:00Z' },
+      { job_name: 'a', last_success_at: '2026-11-01T11:00:00Z', last_result: 'window=2026-11-01T10:00:00Z..2026-11-01T11:00:00Z', updated_at: '2026-11-01T11:00:00Z' },
       { job_name: 'b', last_success_at: '2026-11-01T10:00:00Z', last_error_at: '2026-11-01T11:00:00Z', last_error: 'statement timeout', updated_at: '2026-11-01T11:00:00Z' }
     ]
   } as OpsDashboardOverview
@@ -143,5 +146,9 @@ describe('OpsPerformancePanel system readings', () => {
     await wrapper.get('[data-system="jobs"] button').trigger('click')
     expect(wrapper.findAll('.dialog [data-job]').map((row) => row.attributes('data-job'))).toEqual(['a', 'b'])
     expect(wrapper.get('.dialog').text()).toContain('statement timeout')
+    // The server's words about the last run stand under the job, the error in red.
+    expect(wrapper.findAll('.dialog .ops-jobs-words').map((row) => [row.text(), row.attributes('data-tone')])).toEqual([
+      ['admin.ops.result: window=2026-11-01T10:00:00Z..2026-11-01T11:00:00Z', undefined], ['statement timeout', 'crit']
+    ])
   })
 })

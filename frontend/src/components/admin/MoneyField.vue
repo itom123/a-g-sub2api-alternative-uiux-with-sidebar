@@ -18,10 +18,13 @@ const emit = defineEmits<{ 'update:modelValue': [value: any] }>()
 
 <style scoped>
 .ag-money { position: relative; }
-.ag-money > span { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: var(--ag-control); height: var(--ag-control); pointer-events: none; }
-:root body .ag-money > .input:not(#ag):not(#ag) { padding-inline-start: var(--ag-control); }
-:root body .ag-money-act > .input:not(#ag):not(#ag) { padding-inline-end: 80px; }
-.ag-money > :slotted(button) { position: absolute; top: 0; right: 0; width: 64px; height: var(--ag-control); border-left: 1px solid var(--ag-rule); }
-.ag-money > :slotted(button:is(:hover, :focus-visible):enabled) { outline: 1px solid currentColor; outline-offset: -5px; }
-.ag-money > :slotted(button:disabled) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
+/* The sign starts where every value starts, 16px in, and its amount stands 8px after it (¥ is 8px wide). */
+.ag-money > span { position: absolute; top: 0; left: calc(var(--ag-line) + var(--ag-pad-x)); display: flex; align-items: center; height: var(--ag-control); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); pointer-events: none; }
+:root body .ag-money > .input:not(#ag):not(#ag) { width: 100%; padding-inline-start: var(--ag-space-07); }
+:root body .ag-money-act > .input:not(#ag):not(#ag) { padding-inline-end: var(--ag-space-11); }
+/* What acts on the whole amount is a room of the field: its surface answers, its ring lies inside the field's line. */
+:root body .ag-money > :slotted(button) { position: absolute; top: 0; right: 0; width: var(--ag-space-10); height: var(--ag-control); border: 1px solid transparent !important; border-left-color: var(--ag-wall) !important; background-clip: padding-box; }
+:root body .ag-money > :slotted(button:hover:enabled) { background-color: var(--ag-hover); }
+:root body .ag-money > :slotted(button:focus-visible) { outline-offset: calc(var(--ag-focus) * -1); }
+.ag-money > :slotted(button:disabled) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent); }
 </style>

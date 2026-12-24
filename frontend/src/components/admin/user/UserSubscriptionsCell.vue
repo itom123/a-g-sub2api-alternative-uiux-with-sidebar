@@ -49,10 +49,10 @@ const left = (item: Subscription) => {
 </script>
 
 <style scoped>
-.ag-user-subscriptions { display: grid; gap: 4px; }
-.ag-user-subscriptions > div { display: flex; justify-content: space-between; gap: 12px; }
+.ag-user-subscriptions { display: grid; gap: var(--ag-space-02); }
+.ag-user-subscriptions > div { display: flex; justify-content: space-between; gap: var(--ag-space-04); }
 .ag-subscription-name :deep(.ag-group-name) { -webkit-line-clamp: 1; }
 .ag-user-subscription-list { display: grid; margin: 0; }
-.ag-user-subscription-list > div { display: flex; justify-content: space-between; gap: 24px; }
+.ag-user-subscription-list > div { display: flex; justify-content: space-between; gap: var(--ag-space-06); }
 .ag-user-subscription-list dd { margin: 0; font-variant-numeric: tabular-nums; }
 </style>

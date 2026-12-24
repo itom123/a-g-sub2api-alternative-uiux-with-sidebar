@@ -595,3 +595,76 @@ func TestAdminServiceBulkUpdateAccounts_ValidatesFilterResolvedOpenAITargets(t *
 	require.Equal(t, []int64{7}, repo.getByIDsIDs)
 	require.Zero(t, repo.bulkUpdateCalls)
 }
+
+func bulkGroupService(accounts ...*Account) (*adminServiceImpl, *accountRepoStubForBulkUpdate) {
+	repo := &accountRepoStubForBulkUpdate{getByIDsAccounts: accounts}
+	return &adminServiceImpl{accountRepo: repo, groupRepo: &groupRepoStubForAdmin{getByID: &Group{ID: 10, Name: "target"}}}, repo
+}
+
+func TestAdminService_BulkUpdateAccounts_AddsAndRemovesGroups(t *testing.T) {
+	for _, tt := range []struct {
+		mode string
+		want map[int64][]int64
+	}{
+		// Account 2 already has what is asked for, so its bindings are not written again.
+		{mode: "add", want: map[int64][]int64{1: {30, 20, 10}}},
+		{mode: "remove", want: map[int64][]int64{2: {40}}},
+		{mode: "replace", want: map[int64][]int64{1: {10}, 2: {10}}},
+		{mode: "", want: map[int64][]int64{1: {10}, 2: {10}}},
+	} {
+		t.Run("mode "+tt.mode, func(t *testing.T) {
+			svc, repo := bulkGroupService(
+				&Account{ID: 1, Platform: PlatformOpenAI, GroupIDs: []int64{30, 20}},
+				&Account{ID: 2, Platform: PlatformOpenAI, GroupIDs: []int64{10, 40}},
+			)
+			groupIDs := []int64{10}
+			result, err := svc.BulkUpdateAccounts(context.Background(), &BulkUpdateAccountsInput{
+				AccountIDs: []int64{1, 2}, GroupIDs: &groupIDs, GroupIDsMode: tt.mode,
+			})
+			require.NoError(t, err)
+			require.Equal(t, 2, result.Success)
+			require.Equal(t, tt.want, repo.bindGroupsByAccount)
+		})
+	}
+}
+
+func TestAdminService_BulkUpdateAccounts_GroupMergeEdges(t *testing.T) {
+	groupIDs := []int64{10}
+
+	t.Run("a missing account fails alone", func(t *testing.T) {
+		svc, repo := bulkGroupService(&Account{ID: 1, Platform: PlatformOpenAI})
+		result, err := svc.BulkUpdateAccounts(context.Background(), &BulkUpdateAccountsInput{
+			AccountIDs: []int64{1, 2}, GroupIDs: &groupIDs, GroupIDsMode: GroupIDsModeAdd,
+		})
+		require.NoError(t, err)
+		require.Equal(t, []int64{1}, result.SuccessIDs)
+		require.Equal(t, []int64{2}, result.FailedIDs)
+		require.Equal(t, map[int64][]int64{1: {10}}, repo.bindGroupsByAccount)
+	})
+
+	t.Run("nothing to add is refused", func(t *testing.T) {
+		svc, repo := bulkGroupService(&Account{ID: 1})
+		none := []int64{}
+		_, err := svc.BulkUpdateAccounts(context.Background(), &BulkUpdateAccountsInput{
+			AccountIDs: []int64{1}, GroupIDs: &none, GroupIDsMode: GroupIDsModeAdd,
+		})
+		requireApplicationErrorReason(t, err, "GROUP_IDS_REQUIRED")
+		require.Zero(t, repo.bulkUpdateCalls)
+	})
+
+	t.Run("only a new group is a mixed channel risk", func(t *testing.T) {
+		svc, repo := bulkGroupService(&Account{ID: 1, Platform: PlatformAntigravity, GroupIDs: []int64{10}})
+		repo.listByGroupData = map[int64][]Account{10: {{ID: 99, Platform: PlatformAnthropic}}}
+		input := &BulkUpdateAccountsInput{AccountIDs: []int64{1}, GroupIDs: &groupIDs, GroupIDsMode: GroupIDsModeAdd}
+		_, err := svc.BulkUpdateAccounts(context.Background(), input)
+		require.NoError(t, err)
+
+		repo.getByIDsAccounts[0].GroupIDs = nil
+		_, err = svc.BulkUpdateAccounts(context.Background(), input)
+		require.ErrorContains(t, err, "mixed channel")
+
+		input.GroupIDsMode = GroupIDsModeRemove
+		_, err = svc.BulkUpdateAccounts(context.Background(), input)
+		require.NoError(t, err)
+	})
+}

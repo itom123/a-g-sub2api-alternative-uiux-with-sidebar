@@ -1,10 +1,10 @@
 <template>
-  <!-- One plan to buy. What any plan of the list has is a row in all of them. -->
+  <!-- One plan to buy. A limit that any plan of the list has is a row in all of them, so they can be compared. -->
   <PlanRoom :name="plan.name" :facts="facts" :features="features">
     <p>{{ pLabel }}</p>
     <strong :style="{ '--ag-digits': Math.max(...peers.map(peer => priceOf(peer).length)) }">{{ priceOf(plan) }}</strong>
     <p>CNY / {{ validitySuffix }}</p>
-    <p v-if="peers.some(hasOriginalPrice)" data-testid="plan-original-price"><template v-if="hasOriginalPrice(plan)"><s>{{ groupReading(`¥${cnyNumber(plan.original_price ?? 0)}`) }} CNY</s> <b>{{ discountText }}</b></template></p>
+    <p v-if="beside.some(hasOriginalPrice)" data-testid="plan-original-price"><template v-if="hasOriginalPrice(plan)"><s>{{ groupReading(`¥${cnyNumber(plan.original_price ?? 0)}`) }} CNY</s> <b>{{ discountText }}</b></template></p>
     <p v-if="description" data-note>{{ description }}</p>
     <template #floor>
       <button type="button" class="btn btn-secondary" :disabled="hasPlatformSubscription" :title="hasPlatformSubscription ? t('payment.platformSubscriptionActive') : undefined" @click="!hasPlatformSubscription && emit('select', plan)">
@@ -33,6 +33,8 @@ const props = defineProps<{
   plan: SubscriptionPlan
   /** Every plan of the list this one stands in, itself included: they decide which rows there are. */
   siblings?: SubscriptionPlan[]
+  /** The plans of its row, itself included, when the list has several: a blank line keeps level with these alone. */
+  row?: SubscriptionPlan[]
   activeSubscriptions?: UserSubscription[]
 }>()
 const emit = defineEmits<{ select: [plan: SubscriptionPlan] }>()
@@ -40,12 +42,13 @@ const { t } = useI18n()
 const appStore = useAppStore()
 
 const peers = computed(() => props.siblings?.length ? props.siblings : [props.plan])
+const beside = computed(() => props.row?.length ? props.row : peers.value)
 const priceOf = (plan: SubscriptionPlan) => groupReading(`¥${plan.fixed_price_cny != null ? Number(plan.fixed_price_cny).toFixed(2) : cnyNumber(plan.price)}`)
 const featuresOf = (plan: SubscriptionPlan) => (plan.features ?? []).map(subscriptionWeeklyCopy).filter(Boolean)
-/** As many rows as the plan with the most features has; the missing ones stay blank. */
+/** As many rows as the plan beside it with the most features has; the missing ones stay blank. */
 const features = computed(() => {
   const own = featuresOf(props.plan)
-  return Array.from({ length: Math.max(...peers.value.map(plan => featuresOf(plan).length)) }, (_, index) => own[index])
+  return Array.from({ length: Math.max(...beside.value.map(plan => featuresOf(plan).length)) }, (_, index) => own[index])
 })
 const description = computed(() => subscriptionWeeklyCopy(props.plan.description))
 const hasPlatformSubscription = computed(() => hasActivePlatformSubscription(props.plan, props.activeSubscriptions ?? []))

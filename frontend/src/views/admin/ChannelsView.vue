@@ -19,7 +19,7 @@
               <Icon
                 name="search"
                 size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
+                class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
               />
               <input
                 v-model="searchQuery"
@@ -66,6 +66,11 @@
           :columns="columns"
           :data="channels"
           :loading="loading"
+          row-key="id"
+          selectable
+          :selected-keys="bulk.ids"
+          :selection-label="(channel: Channel) => t('common.selectRow', { name: channel.name })"
+          @update:selected-keys="bulk.setIds"
           :server-side-sort="true"
           default-sort-key="created_at"
           default-sort-order="desc"
@@ -73,7 +78,7 @@
           @sort="handleSort"
         >
           <template #cell-name="{ value, mobile }">
-            <span :class="mobile ? 'channel-card-name' : 'block truncate'" :title="value">{{ value }}</span>
+            <span :class="mobile ? 'channel-card-name' : 'line-clamp-2 break-words'" :title="value">{{ value }}</span>
           </template>
 
           <template #cell-description="{ value, mobile }">
@@ -116,10 +121,12 @@
           </template>
 
           <template #empty>
-            <EmptyState v-if="loadFailed" :title="t('admin.channels.loadError', 'Failed to load channels')" :action-text="t('admin.channels.catalog.retry')" :action-icon="false" @action="loadChannels" />
-            <EmptyState v-else :title="t('admin.channels.noChannelsYet', 'No Channels Yet')" />
+            <EmptyState v-if="loadFailed" :title="t('admin.channels.loadError', 'Failed to load channels')" retry @retry="loadChannels" />
+            <EmptyState v-else-if="searchQuery || filters.status" :title="t('catalog.noChannelsMatch')"><template #action><button type="button" class="btn btn-secondary" @click="clearListFilters">{{ t('catalog.clearFilters') }}</button></template></EmptyState>
+            <EmptyState v-else :title="t('admin.channels.noChannelsYet', 'No Channels Yet')" :action-text="t('admin.channels.createChannel', 'Create Channel')" @action="openCreateDialog" />
           </template>
         </DataTable>
+        <ChannelBulk :list="bulk" :billing-options="billingModelSourceOptions" />
       </template>
 
       <template #pagination>
@@ -211,13 +218,13 @@
 
             <!-- One search for the two lists below, once they are long enough to need it. -->
             <div v-if="modelSearch || Object.keys(section.model_mapping).length + section.model_pricing.length > 6" class="ag-tool-room channel-search">
-              <div class="relative">
-                <Icon name="search" size="md" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+              <div class="ag-record-search relative">
+                <Icon name="search" size="md" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
                 <input :id="`model-search-${section.platform}`" v-model="modelSearch" type="search" class="input" :aria-label="t('admin.channels.form.searchConfiguredModels')" :placeholder="t('admin.channels.form.searchConfiguredModels')" />
               </div>
             </div>
 
-            <SetSection :title="t('admin.channels.form.modelMapping', 'Model Mapping')" :bare="true">
+            <SetSection class="channel-lists" :title="t('admin.channels.form.modelMapping', 'Model Mapping')" :bare="true">
               <template v-if="Object.keys(section.model_mapping).length" #default><div class="channel-mapping-list" :data-long="filteredMappingKeys(section).length > 6 || undefined">
                 <FieldBand v-for="(srcModel, mIdx) in filteredMappingKeys(section)" :key="srcModel" :rooms="2" stack :index="mIdx + 1" :headed="mIdx > 0" :remove-label="t('admin.channels.form.removeMapping', { model: srcModel })" @remove="removeMappingEntry(sIdx, srcModel)">
                   <FieldRoom :label="t('admin.channels.form.mappingSource')">
@@ -233,7 +240,7 @@
               </template>
             </SetSection>
 
-            <SetSection :title="t('admin.channels.form.modelPricing', 'Model Pricing')" :bare="true">
+            <SetSection class="channel-lists" :title="t('admin.channels.form.modelPricing', 'Model Pricing')" :bare="true">
               <template v-if="section.model_pricing.length || modelPicker?.sectionIdx === sIdx" #default><div class="channel-prices">
                 <PricingEntryCard
                   v-for="{ entry, idx } in filteredPricingEntries(section)"
@@ -251,8 +258,8 @@
                     <template #right><button v-if="modelPicker.selected.length" type="button" class="btn btn-secondary" @click="modelPicker.selected = []">{{ t('admin.channels.form.clearSelection') }}</button></template>
                   </TitleCard>
                   <div class="ag-tool-room channel-search">
-                    <div class="relative">
-                      <Icon name="search" size="md" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+                    <div class="ag-record-search relative">
+                      <Icon name="search" size="md" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
                       <input :id="`catalog-search-${section.platform}`" v-model="modelPicker.query" type="search" class="input" :aria-label="t('admin.channels.form.searchModels')" :placeholder="t('admin.channels.form.searchModels')" />
                     </div>
                     <p class="channel-line" role="status">{{ t('admin.channels.form.modelSelectionCount', { selected: modelPicker.selected.length, total: modelPicker.models.length }) }}</p>
@@ -275,7 +282,7 @@
               </template>
             </SetSection>
 
-            <SetSection :title="t('admin.channels.form.accountStatsPricingRules')" :bare="true">
+            <SetSection class="channel-lists" :title="t('admin.channels.form.accountStatsPricingRules')" :bare="true">
               <template v-if="section.account_stats_pricing_rules.length" #default><div class="channel-prices">
                 <section v-for="(rule, ruleIndex) in section.account_stats_pricing_rules" :key="getRuleKey(rule)" class="channel-prices channel-rule" :aria-label="rule.name || `${t('admin.channels.form.ruleName')} ${ruleIndex + 1}`">
                   <FieldBand :rooms="1" :index="ruleIndex + 1" :remove-label="t('common.delete')" @remove="removeAccountStatsRule(sIdx, ruleIndex)">
@@ -397,6 +404,8 @@ import { useRoute } from 'vue-router'
 import PricingVisibilityPanel from '@/features/pricing-controls/PricingVisibilityPanel.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import RuleAccountSearch from '@/components/admin/RuleAccountSearch.vue'
+import ChannelBulk from '@/components/bulk/ChannelBulk.vue'
+import { useBulkList } from '@/composables/useBulkList'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
 
 const fieldId = useId()
@@ -468,9 +477,9 @@ const columns = computed<Column[]>(() => [
   { key: 'name', label: t('admin.channels.columns.name', 'Name'), sortable: true, mobileRole: 'title' },
   { key: 'description', label: t('admin.channels.columns.description', 'Description'), sortable: false, mobileRole: 'lead' },
   { key: 'status', label: t('admin.channels.columns.status', 'Status'), sortable: true, mobileRole: 'corner' },
-  { key: 'group_count', label: t('admin.channels.columns.groups', 'Groups'), sortable: false, mobileRole: 'pair' },
-  { key: 'pricing_count', label: t('admin.channels.columns.pricing', 'Pricing'), sortable: false, mobileRole: 'pair' },
-  { key: 'created_at', label: t('admin.channels.columns.createdAt', 'Created'), sortable: true, mobileRole: 'block' },
+  { key: 'group_count', label: t('admin.channels.columns.groups', 'Groups'), sortable: false, mobileRole: 'pair', numeric: true },
+  { key: 'pricing_count', label: t('admin.channels.columns.pricing', 'Pricing'), sortable: false, mobileRole: 'pair', numeric: true },
+  { key: 'created_at', label: t('admin.channels.columns.createdAt', 'Created'), sortable: true, mobileRole: 'pair' },
   { key: 'actions', label: t('admin.channels.columns.actions', 'Actions'), sortable: false }
 ])
 
@@ -575,7 +584,7 @@ function openView(view: string) {
 function groupChoices(section: PlatformSection) {
   return getGroupsForPlatform(section.platform).map(group => ({
     value: group.id, label: group.name, disabled: isGroupInOtherChannel(group.id, section.platform),
-    note: isGroupInOtherChannel(group.id, section.platform) ? getGroupInOtherChannelLabel(group.id) : `${group.rate_multiplier}x`,
+    note: isGroupInOtherChannel(group.id, section.platform) ? getGroupInOtherChannelLabel(group.id) : `${group.rate_multiplier}×`,
     title: t('admin.groups.rateAndAccounts', { rate: group.rate_multiplier, count: group.account_count || 0 }),
   }))
 }
@@ -1102,6 +1111,18 @@ const compactCards = computed(() => desktop.value && listWidth.value > 0 && list
 
 // An empty frame says why it is empty: no channels, or no answer.
 const loadFailed = ref(false)
+const listFilters = () => ({ status: filters.status || undefined, search: searchQuery.value || undefined })
+const bulk = useBulkList<Channel>({
+  rows: channels,
+  getId: (channel) => channel.id,
+  getName: (channel) => channel.name,
+  reload: () => loadChannels(),
+  scope: listFilters,
+  fetchPage: (page, size) => adminAPI.channels.list(page, size, { ...listFilters(), sort_by: 'created_at', sort_order: 'desc' }),
+  total: () => pagination.total,
+  pagination
+})
+
 async function loadChannels() {
   if (abortController) abortController.abort()
   const ctrl = new AbortController()
@@ -1110,8 +1131,7 @@ async function loadChannels() {
 
   try {
     const response = await adminAPI.channels.list(pagination.page, pagination.page_size, {
-      status: filters.status || undefined,
-      search: searchQuery.value || undefined,
+      ...listFilters(),
       sort_by: sortState.sort_by,
       sort_order: sortState.sort_order
     }, { signal: ctrl.signal })
@@ -1161,6 +1181,14 @@ function handleSearch() {
     pagination.page = 1
     loadChannels()
   }, 300)
+}
+
+function clearListFilters() {
+  clearTimeout(searchTimeout)
+  searchQuery.value = ''
+  filters.status = ''
+  pagination.page = 1
+  loadChannels()
 }
 
 function handlePageChange(page: number) {
@@ -1525,6 +1553,7 @@ async function confirmDelete() {
 
   try {
     await adminAPI.channels.remove(deletingChannel.value.id)
+    bulk.remove([deletingChannel.value.id])
     appStore.showSuccess(t('admin.channels.deleteSuccess', 'Channel deleted'))
     showDeleteDialog.value = false
     deletingChannel.value = null
@@ -1558,18 +1587,24 @@ onUnmounted(() => {
 /* On a card the name and its switch share one centre line. */
 .channel-card-name { display: flex; align-items: center; min-height: var(--ag-control); overflow-wrap: anywhere; }
 .channel-switch { display: inline-flex; vertical-align: top; }
-.channel-prices, .channel-model-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
+/* The words get the room the counts do not need. */
+:root body .channel-list :deep(.table-wrapper tr > [data-column='description']):not(#ag) { width: 24%; }
+.channel-prices, .channel-model-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-wall); background: var(--ag-wall); }
 .channel-prices > .ag-form { background: var(--ag-paper); }
-:root body :is(.channel-prices, .channel-model-picker) > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+/* A list begins with a line, like every section's rooms: its walls never hang in the air. */
+.channel-lists :deep(> .ag-form-bare > :first-child) { border-top: var(--ag-line) solid var(--ag-wall) !important; }
 /* Six records stand open. More scroll by themselves, so that the prices under them stay near; the cut through the last
    one says that there is more. */
-.channel-mapping-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; overflow-y: auto; overscroll-behavior: contain; background: var(--ag-rule); }
-:root body .channel-line:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 8px var(--ag-u); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
-.channel-mapping-list[data-long] { max-height: 334px; }
-@media (max-width: 767px) { .channel-mapping-list[data-long] { max-height: 622px; } }
-.channel-search { background: var(--ag-rule); }
-:root body .channel-platform :deep(.select-value):not(#ag) { font-weight: 700; }
+.channel-mapping-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-wall); overflow-y: auto; overscroll-behavior: contain; background: var(--ag-wall); }
+:root body .channel-line:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-space-05); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+.channel-mapping-list[data-long] { max-height: calc(var(--ag-band) * 7); }
+@media (max-width: 767px) { .channel-mapping-list[data-long] { max-height: calc(var(--ag-band) * 13); } }
+/* A search over the lists of a dialog is a field in a room of its own. */
+:root body .channel-search:not(#ag) { align-items: center; padding: var(--ag-space-05) var(--ag-pad-room); background: var(--ag-paper); }
+:root body .channel-search > .channel-line:not(#ag) { justify-content: flex-end; min-height: 0; padding: 0; }
+:root body .channel-platform:not(#ag) { padding: var(--ag-space-03) var(--ag-pad-room); }
+:root body .channel-platform :deep(.select-value):not(#ag) { font-weight: 600; }
 /* A choice in a setting reads like a switch: its word at the right wall, no box of its own. */
 :root body .channel-bridge-mode :deep(.select-trigger):not(#ag):not(#ag) { min-width: 0; padding: 0; border: 0 !important; background: transparent !important; }
-:root body .channel-bridge-mode :deep(.select-trigger):is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: 3px; }
+:root body .channel-bridge-mode :deep(.select-trigger):hover:not(#ag):not(#ag) { background: var(--ag-hover) !important; }
 </style>

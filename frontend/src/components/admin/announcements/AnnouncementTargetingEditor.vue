@@ -1,7 +1,7 @@
 <template>
   <!-- Who sees it: everyone, or whoever meets one of the groups. Inside a group every line has to hold. -->
-  <SetSection :title="t('admin.announcements.form.targetingMode')">
-    <div class="ag-segmented ag-wide w-full" role="group" :aria-label="t('admin.announcements.form.targetingMode')">
+  <component :is="untitled ? 'div' : SetSection" :class="{ 'targeting-mode': untitled }" :title="untitled ? undefined : t('admin.announcements.form.targetingMode')">
+    <div ref="modeRow" class="ag-segmented ag-wide w-full" role="group" :aria-label="t('admin.announcements.form.targetingMode')">
       <button type="button" data-targeting-mode="all" :aria-pressed="mode === 'all'" @click="setMode('all')">
         {{ t('admin.announcements.form.targetingAll') }}
       </button>
@@ -9,86 +9,120 @@
         {{ t('admin.announcements.form.targetingCustom') }}
       </button>
     </div>
-  </SetSection>
+  </component>
 
   <template v-if="mode === 'custom'">
     <SetSection
       v-for="(group, groupIndex) in anyOf"
       :key="groupIndex"
-      bare
       :title="t('admin.announcements.form.conditionGroup', { index: groupIndex + 1 })"
     >
-      <template #right>
+      <!-- The only group cannot be taken away: without rules the announcement would go to everyone. That is its own choice. -->
+      <template v-if="anyOf.length > 1" #right>
         <button
           type="button"
-          class="btn btn-secondary"
+          class="btn btn-secondary ag-title-mark targeting-remove"
           :aria-label="`${t('common.delete')} ${t('admin.announcements.form.conditionGroup', { index: groupIndex + 1 })}`"
+          :title="t('common.delete')"
           @click="removeOrGroup(groupIndex)"
         >
-          {{ t('common.delete') }}
+          <Icon name="trash" size="md" aria-hidden="true" />
         </button>
       </template>
-      <div class="ag-sections">
-        <template v-for="(cond, condIndex) in (group.all_of || [])" :key="condIndex">
-          <!-- One condition is one band on the quarter lines: what, how, how much, away with it. -->
-          <div class="ag-tool-band targeting-line" :data-type="cond.type" role="group" :aria-label="t('admin.announcements.form.conditionLine', { index: condIndex + 1 })">
-            <div class="ag-tool-room">
-              <Select
-                :aria-label="t('admin.announcements.form.conditionType')"
-                :model-value="cond.type"
-                :options="conditionTypeOptions"
-                @update:model-value="(v) => setConditionType(groupIndex, condIndex, v as any)"
-              />
-              <Select
-                v-if="cond.type !== 'subscription'"
-                :aria-label="t('admin.announcements.form.operator')"
-                :model-value="cond.operator"
-                :options="balanceOperatorOptions"
-                @update:model-value="(v) => setOperator(groupIndex, condIndex, v as any)"
-              />
-            </div>
-            <p v-if="cond.type === 'subscription'" class="targeting-count">
-              {{ t('admin.announcements.form.selectedPackages', { count: chosenPackages(groupIndex, condIndex) }, chosenPackages(groupIndex, condIndex)) }}
-            </p>
-            <div class="ag-tool-room">
-              <div v-if="cond.type !== 'subscription'" class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">¥</span>
-                <CurrencyInput
-                  :aria-label="t('admin.announcements.form.balanceValue')"
-                  :title="t('admin.announcements.form.balanceValue')"
-                  :model-value="String(cond.value ?? '')"
-                  type="number"
-                  step="any"
-                  class="input"
-                  @update:model-value="(v) => setBalanceValue(groupIndex, condIndex, String(v))"
-                />
-              </div>
-              <button
-                type="button"
-                class="btn btn-secondary"
-                :aria-label="`${t('common.delete')} ${t('admin.announcements.form.conditionLine', { index: condIndex + 1 })}`"
-                @click="removeAndCondition(groupIndex, condIndex)"
-              >
-                {{ t('common.delete') }}
-              </button>
-            </div>
-          </div>
-          <div v-if="cond.type === 'subscription'" class="ag-form">
-            <GroupSelector
-              v-model="subscriptionSelections[groupIndex][condIndex]"
-              class="ag-wide"
-              role="group"
-              :aria-label="t('admin.announcements.form.conditionSubscription')"
-              hide-label
-              :groups="groups"
-            />
-          </div>
-        </template>
+      <!-- One condition is one line of free fields: what, how, how much, away with it. The accounts and the packages to
+           choose hang under their line. -->
+      <div
+        v-for="(cond, condIndex) in (group.all_of || [])"
+        :key="condIndex"
+        class="ag-wide targeting-line"
+        :data-type="cond.type"
+        role="group"
+        :aria-label="t('admin.announcements.form.conditionLine', { index: condIndex + 1 })"
+      >
+        <Select
+          :aria-label="t('admin.announcements.form.conditionType')"
+          :model-value="cond.type"
+          :options="conditionTypeOptions"
+          :searchable="false"
+          data-test="condition-type"
+          @update:model-value="(v) => setConditionType(groupIndex, condIndex, v as AnnouncementConditionType)"
+        />
+        <Select
+          :aria-label="t('admin.announcements.form.operator')"
+          :model-value="cond.operator"
+          :options="operatorOptions(cond.type)"
+          :searchable="false"
+          @update:model-value="(v) => patchCondition(groupIndex, condIndex, { operator: v as AnnouncementOperator })"
+        />
+        <MoneyField
+          v-if="kindOf(cond) === 'money'"
+          :aria-label="conditionName(cond.type)"
+          :model-value="String(cond.value ?? '')"
+          step="any"
+          @update:model-value="(v) => setNumber(groupIndex, condIndex, v)"
+        />
+        <input
+          v-else-if="kindOf(cond) === 'days'"
+          type="number"
+          min="0"
+          max="36500"
+          step="1"
+          class="input"
+          :aria-label="conditionName(cond.type)"
+          :value="cond.value ?? 0"
+          @input="setNumber(groupIndex, condIndex, ($event.target as HTMLInputElement).value)"
+        />
+        <DomainField
+          v-else-if="kindOf(cond) === 'domains'"
+          :aria-label="conditionName(cond.type)"
+          :model-value="cond.values ?? []"
+          @update:model-value="(values) => patchCondition(groupIndex, condIndex, { values })"
+        />
+        <Select
+          v-else-if="kindOf(cond) === 'role'"
+          :aria-label="conditionName(cond.type)"
+          :model-value="cond.values?.[0] ?? 'user'"
+          :options="roleOptions"
+          :searchable="false"
+          @update:model-value="(v) => patchCondition(groupIndex, condIndex, { values: [String(v)] })"
+        />
+        <p v-else class="targeting-count">
+          {{ kindOf(cond) === 'users'
+            ? t('bulk.audience.chosenUsers', { count: cond.user_ids?.length ?? 0 }, cond.user_ids?.length ?? 0)
+            : t('admin.announcements.form.selectedPackages', { count: cond.group_ids?.length ?? 0 }, cond.group_ids?.length ?? 0) }}
+        </p>
+        <button
+          type="button"
+          class="btn btn-secondary targeting-remove"
+          :aria-label="`${t('common.delete')} ${t('admin.announcements.form.conditionLine', { index: condIndex + 1 })}`"
+          :title="t('common.delete')"
+          @click="removeAndCondition(groupIndex, condIndex)"
+        >
+          <Icon name="trash" size="md" aria-hidden="true" />
+        </button>
+        <UserPicker
+          v-if="kindOf(cond) === 'users'"
+          class="targeting-packages"
+          role="group"
+          :aria-label="conditionName(cond.type)"
+          :model-value="cond.user_ids ?? []"
+          @update:model-value="(ids) => patchCondition(groupIndex, condIndex, { user_ids: ids })"
+        />
+        <GroupSelector
+          v-else-if="kindOf(cond) === 'groups'"
+          class="targeting-packages"
+          role="group"
+          :aria-label="t('admin.announcements.form.conditionSubscription')"
+          hide-label
+          :groups="groups"
+          :model-value="cond.group_ids ?? []"
+          @update:model-value="(ids) => patchCondition(groupIndex, condIndex, { group_ids: ids })"
+        />
       </div>
       <template #foot>
         <button
           type="button"
-          class="btn btn-secondary"
+          class="btn btn-secondary targeting-add"
           :disabled="(group.all_of?.length || 0) >= 50"
           @click="addAndCondition(groupIndex)"
         >
@@ -97,20 +131,26 @@
       </template>
     </SetSection>
 
-    <div v-if="validationError" class="ag-bulk-count" role="alert">
-      <span class="badge badge-warning">{{ validationError }}</span>
-    </div>
-    <div class="ag-tool-room">
-      <button type="button" class="btn btn-secondary" :disabled="anyOf.length >= 50" @click="addOrGroup">
+    <!-- Another group, like another line in a group: a free button on the axis. -->
+    <div class="ag-floor">
+      <button type="button" class="btn btn-secondary targeting-add" :disabled="anyOf.length >= 50" @click="addOrGroup">
         {{ t('admin.announcements.form.addOrGroup') }}
       </button>
+    </div>
+    <!-- What is still missing, or whom the rules reach now. -->
+    <div class="ag-bulk-count" role="status" data-test="targeting-reach">
+      <!-- Plain until the reader tries to save: nothing is wrong with rules that are still being written. -->
+      <span v-if="problem" :class="tried ? 'badge badge-warning' : 'targeting-missing'">{{ t(`bulk.audience.problems.${problem}`) }}</span>
+      <template v-else-if="reach">{{ t('bulk.audience.reach', { matched: reach.matched, total: reach.total }) }}</template>
+      <template v-else>{{ t(reachFailed ? 'bulk.audience.reachFailed' : 'common.loading') }}</template>
     </div>
   </template>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useDebounceFn } from '@vueuse/core'
 import type {
   AdminGroup,
   AnnouncementTargeting,
@@ -120,39 +160,54 @@ import type {
   AnnouncementOperator
 } from '@/types'
 
+import { adminAPI } from '@/api/admin'
+import type { AnnouncementReach } from '@/api/admin/announcements'
 import Select from '@/components/common/Select.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import GroupSelector from '@/components/common/GroupSelector.vue'
-import CurrencyInput from '@/components/common/CurrencyInput.vue'
+import MoneyField from '@/components/admin/MoneyField.vue'
+import Icon from '@/components/icons/Icon.vue'
+import DomainField from './DomainField.vue'
+import UserPicker from './UserPicker.vue'
+import { CONDITION_KINDS, CONDITION_TYPES, newCondition, operatorsOf, targetingProblem } from './targeting'
 
 const { t } = useI18n()
 
 const props = defineProps<{
-  modelValue: AnnouncementTargeting
+  /** Nothing: neither everyone nor conditions is chosen yet. */
+  modelValue?: AnnouncementTargeting
   groups: AdminGroup[]
+  /** The field's name already stands over it. */
+  untitled?: boolean
+  /** The reader tried to save, so what is missing is said as a warning. */
+  tried?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: AnnouncementTargeting): void
 }>()
 
+const modeRow = ref<HTMLElement | null>(null)
 const anyOf = computed(() => props.modelValue?.any_of ?? [])
 
 type Mode = 'all' | 'custom'
-const mode = computed<Mode>(() => (anyOf.value.length === 0 ? 'all' : 'custom'))
+const mode = computed<Mode | undefined>(() => props.modelValue && (anyOf.value.length === 0 ? 'all' : 'custom'))
 
-const conditionTypeOptions = computed(() => [
-  { value: 'subscription', label: t('admin.announcements.form.conditionSubscription') },
-  { value: 'balance', label: t('admin.announcements.form.conditionBalance') }
+const kindOf = (cond: AnnouncementCondition) => CONDITION_KINDS[cond.type]
+const conditionName = (type: AnnouncementConditionType) => t(`bulk.audience.types.${type}`)
+const conditionTypeOptions = computed(() => CONDITION_TYPES.map((value) => ({ value, label: conditionName(value) })))
+const roleOptions = computed(() => [
+  { value: 'user', label: t('admin.users.roles.user') },
+  { value: 'admin', label: t('admin.users.roles.admin') }
 ])
 
-const balanceOperatorOptions = computed(() => [
-  { value: 'gt', label: t('admin.announcements.operators.gt') },
-  { value: 'gte', label: t('admin.announcements.operators.gte') },
-  { value: 'lt', label: t('admin.announcements.operators.lt') },
-  { value: 'lte', label: t('admin.announcements.operators.lte') },
-  { value: 'eq', label: t('admin.announcements.operators.eq') }
-])
+function operatorOptions(type: AnnouncementConditionType) {
+  const kind = CONDITION_KINDS[type]
+  return operatorsOf(type).map((value) => ({
+    value,
+    label: t(kind === 'money' ? `admin.announcements.operators.${value}` : kind === 'days' ? `bulk.audience.days.${value}` : `bulk.audience.members.${value}`)
+  }))
+}
 
 function setMode(next: Mode) {
   if (next === 'all') {
@@ -160,23 +215,8 @@ function setMode(next: Mode) {
     return
   }
   if (anyOf.value.length === 0) {
-    emit('update:modelValue', { any_of: [{ all_of: [defaultSubscriptionCondition()] }] })
-  }
-}
-
-function defaultSubscriptionCondition(): AnnouncementCondition {
-  return {
-    type: 'subscription' as AnnouncementConditionType,
-    operator: 'in' as AnnouncementOperator,
-    group_ids: []
-  }
-}
-
-function defaultBalanceCondition(): AnnouncementCondition {
-  return {
-    type: 'balance' as AnnouncementConditionType,
-    operator: 'gte' as AnnouncementOperator,
-    value: 0
+    emit('update:modelValue', { any_of: [{ all_of: [newCondition('user')] }] })
+    void nextTick(() => modeRow.value?.scrollIntoView?.({ block: 'start' }))
   }
 }
 
@@ -194,11 +234,12 @@ function updateTargeting(mutator: (draft: TargetingDraft) => void) {
 function addOrGroup() {
   updateTargeting((draft) => {
     if (draft.any_of.length >= 50) return
-    draft.any_of.push({ all_of: [defaultSubscriptionCondition()] })
+    draft.any_of.push({ all_of: [newCondition('user')] })
   })
 }
 
 function removeOrGroup(groupIndex: number) {
+  if (anyOf.value.length < 2) return
   updateTargeting((draft) => {
     draft.any_of.splice(groupIndex, 1)
   })
@@ -209,163 +250,82 @@ function addAndCondition(groupIndex: number) {
     const group = draft.any_of[groupIndex]
     if (!group.all_of) group.all_of = []
     if (group.all_of.length >= 50) return
-    group.all_of.push(defaultSubscriptionCondition())
+    group.all_of.push(newCondition('balance'))
   })
 }
 
 function removeAndCondition(groupIndex: number, condIndex: number) {
   updateTargeting((draft) => {
-    const group = draft.any_of[groupIndex]
-    if (!group?.all_of) return
-    group.all_of.splice(condIndex, 1)
+    draft.any_of[groupIndex]?.all_of?.splice(condIndex, 1)
   })
 }
 
-function setConditionType(groupIndex: number, condIndex: number, nextType: AnnouncementConditionType) {
+function setConditionType(groupIndex: number, condIndex: number, type: AnnouncementConditionType) {
   updateTargeting((draft) => {
-    const group = draft.any_of[groupIndex]
-    if (!group?.all_of) return
-
-    if (nextType === 'subscription') {
-      group.all_of[condIndex] = defaultSubscriptionCondition()
-    } else {
-      group.all_of[condIndex] = defaultBalanceCondition()
-    }
+    const conditions = draft.any_of[groupIndex]?.all_of
+    if (conditions?.[condIndex]) conditions[condIndex] = newCondition(type)
   })
 }
 
-function setOperator(groupIndex: number, condIndex: number, op: AnnouncementOperator) {
+function patchCondition(groupIndex: number, condIndex: number, patch: Partial<AnnouncementCondition>) {
   updateTargeting((draft) => {
-    const group = draft.any_of[groupIndex]
-    if (!group?.all_of) return
-
-    const cond = group.all_of[condIndex]
-    if (!cond) return
-
-    cond.operator = op
+    const condition = draft.any_of[groupIndex]?.all_of?.[condIndex]
+    if (condition) Object.assign(condition, patch)
   })
 }
 
-function setBalanceValue(groupIndex: number, condIndex: number, raw: string) {
-  const n = raw === '' ? 0 : Number(raw)
-  updateTargeting((draft) => {
-    const group = draft.any_of[groupIndex]
-    if (!group?.all_of) return
-
-    const cond = group.all_of[condIndex]
-    if (!cond) return
-
-    cond.value = Number.isFinite(n) ? n : 0
-  })
+function setNumber(groupIndex: number, condIndex: number, raw: unknown) {
+  const value = raw === '' ? 0 : Number(raw)
+  patchCondition(groupIndex, condIndex, { value: Number.isFinite(value) ? value : 0 })
 }
 
-// We keep group_ids selection in a parallel reactive map because GroupSelector is numeric list.
-// Then we mirror it back to targeting.group_ids via a watcher.
-const subscriptionSelections = reactive<Record<number, Record<number, number[]>>>({})
+const problem = computed(() => (mode.value === 'custom' ? targetingProblem(props.modelValue) : ''))
 
-function chosenPackages(groupIndex: number, condIndex: number) {
-  return subscriptionSelections[groupIndex]?.[condIndex]?.length ?? 0
-}
-
-function ensureSelectionPath(groupIndex: number, condIndex: number) {
-  if (!subscriptionSelections[groupIndex]) subscriptionSelections[groupIndex] = {}
-  if (!subscriptionSelections[groupIndex][condIndex]) subscriptionSelections[groupIndex][condIndex] = []
-}
-
-// Sync from modelValue to subscriptionSelections (one-way: model -> local state)
-watch(
-  () => props.modelValue,
-  (v) => {
-    const groups = v?.any_of ?? []
-    for (let gi = 0; gi < groups.length; gi++) {
-      const allOf = groups[gi]?.all_of ?? []
-      for (let ci = 0; ci < allOf.length; ci++) {
-        const c = allOf[ci]
-        if (c?.type === 'subscription') {
-          ensureSelectionPath(gi, ci)
-          // Only update if different to avoid triggering unnecessary updates
-          const newIds = (c.group_ids ?? []).slice()
-          const currentIds = subscriptionSelections[gi]?.[ci] ?? []
-          if (JSON.stringify(newIds.sort()) !== JSON.stringify(currentIds.sort())) {
-            subscriptionSelections[gi][ci] = newIds
-          }
-        }
-      }
-    }
-  },
-  { immediate: true }
-)
-
-// Sync from subscriptionSelections to modelValue (one-way: local state -> model)
-// Use a debounced approach to avoid infinite loops
-let syncTimeout: ReturnType<typeof setTimeout> | null = null
-watch(
-  () => subscriptionSelections,
-  () => {
-    // Debounce the sync to avoid rapid fire updates
-    if (syncTimeout) clearTimeout(syncTimeout)
-
-    syncTimeout = setTimeout(() => {
-      // Build the new targeting state
-      const newTargeting: TargetingDraft = JSON.parse(JSON.stringify(props.modelValue ?? { any_of: [] }))
-      if (!newTargeting.any_of) newTargeting.any_of = []
-
-      const groups = newTargeting.any_of ?? []
-      for (let gi = 0; gi < groups.length; gi++) {
-        const allOf = groups[gi]?.all_of ?? []
-        for (let ci = 0; ci < allOf.length; ci++) {
-          const c = allOf[ci]
-          if (c?.type === 'subscription') {
-            ensureSelectionPath(gi, ci)
-            c.operator = 'in' as AnnouncementOperator
-            c.group_ids = (subscriptionSelections[gi]?.[ci] ?? []).slice()
-          }
-        }
-      }
-
-      // Only emit if there's an actual change (deep comparison)
-      if (JSON.stringify(props.modelValue) !== JSON.stringify(newTargeting)) {
-        emit('update:modelValue', newTargeting)
-      }
-    }, 0)
-  },
-  { deep: true }
-)
-
-const validationError = computed(() => {
-  if (mode.value !== 'custom') return ''
-
-  const groups = anyOf.value
-  if (groups.length === 0) return t('admin.announcements.form.addOrGroup')
-
-  if (groups.length > 50) return 'any_of > 50'
-
-  for (const g of groups) {
-    const allOf = g?.all_of ?? []
-    if (allOf.length === 0) return t('admin.announcements.form.addAndCondition')
-    if (allOf.length > 50) return 'all_of > 50'
-
-    for (const c of allOf) {
-      if (c.type === 'subscription') {
-        if (!c.group_ids || c.group_ids.length === 0) return t('admin.announcements.form.selectPackages')
-      }
-    }
+const reach = ref<AnnouncementReach | null>(null)
+const reachFailed = ref(false)
+let reachRequest: AbortController | undefined
+const countReach = useDebounceFn(async () => {
+  if (mode.value !== 'custom' || problem.value || !props.modelValue) return
+  reachRequest?.abort()
+  const request = new AbortController()
+  reachRequest = request
+  try {
+    const counted = await adminAPI.announcements.previewReach(props.modelValue, { signal: request.signal })
+    if (reachRequest === request) reach.value = counted
+  } catch {
+    if (reachRequest === request) reachFailed.value = true
   }
-
-  return ''
+}, 400)
+watch(() => JSON.stringify(props.modelValue ?? {}), () => {
+  reachRequest?.abort()
+  reachRequest = undefined
+  reach.value = null
+  reachFailed.value = false
+  void countReach()
+}, { immediate: true })
+onUnmounted(() => {
+  reachRequest?.abort()
+  reachRequest = undefined
 })
 </script>
 
 <style scoped>
-/* Quarters, like the group's own title above: what stands in the first, away with it in the last, whatever is asked between.
-   A dialog keeps its halves where a page's toolbar already stacks; on a phone a line stands in halves and the ticks below
-   say how many. */
-.targeting-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.targeting-line[data-type='subscription'] { grid-template-columns: calc((100% - 3px) / 4) minmax(0, 1fr) calc((100% - 3px) / 4); }
-.targeting-count { display: grid; place-items: center; min-height: var(--ag-band); margin: 0; background: var(--ag-paper); }
+.targeting-missing { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+.targeting-mode { padding: 0 var(--ag-pad-room) var(--ag-pad-room); }
+/* Three fields and the square that takes the line away; 8px inside a line, a field's 24px to the next. */
+.targeting-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) var(--ag-control); align-items: center; gap: var(--ag-gap-set); }
+.targeting-count { margin: 0; padding-inline: var(--ag-pad-x); }
+.targeting-packages { grid-column: 1 / -1; min-width: 0; }
+/* The group's own mark stands over the marks of its lines. */
+:root body .targeting-remove.btn:not(#ag):not(#ag) { flex: none; width: var(--ag-control); min-width: 0; padding: 0 !important; }
+:root body .ag-title-side > .targeting-remove.btn:not(#ag):not(#ag) { margin-inline: 0 var(--ag-pad-room); }
+/* "Add condition (and)" is one line. */
+:root body .ag-floor > .targeting-add.btn:not(#ag):not(#ag) { min-width: max-content; }
+/* On a phone a line takes two: what and how, then how much and its mark. */
 @media (max-width: 639px) {
-  .targeting-line[data-type='balance'] { grid-template-columns: minmax(0, 1fr); }
-  .targeting-line[data-type='subscription'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .targeting-count { display: none; }
+  .targeting-line { grid-template-columns: calc(50% - var(--ag-gap-set) / 2) minmax(0, 1fr) var(--ag-control); }
+  .targeting-line > :nth-child(2) { grid-column: 2 / 4; }
+  .targeting-line > :nth-child(3) { grid-column: 1 / 3; }
+  :root body .ag-title-side > .targeting-remove.btn:not(#ag):not(#ag) { margin-inline: auto; }
 }
 </style>

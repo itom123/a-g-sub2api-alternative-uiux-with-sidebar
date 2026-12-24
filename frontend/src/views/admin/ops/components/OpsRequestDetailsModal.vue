@@ -5,10 +5,11 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
-import RefreshButton from '@/components/common/RefreshButton.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import type { Column } from '@/components/common/types'
 import Pagination from '@/components/common/Pagination.vue'
+import ListFrame from '@/components/admin/dashboard/ListFrame.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { useAppStore } from '@/stores'
 import { opsAPI, type OpsRequestDetailsParams, type OpsRequestDetail } from '@/api/admin/ops'
@@ -76,7 +77,7 @@ const columns = computed<Column[]>(() => [
   { key: 'kind', label: t('admin.ops.requestDetails.table.status'), mobileRole: 'corner' },
   { key: 'model', label: t('admin.ops.requestDetails.table.model'), mobileRole: 'block' },
   { key: 'account', label: t('admin.ops.requestDetails.table.account'), mobileRole: 'pair' },
-  { key: 'latency', label: latencyLabel.value, mobileRole: 'pair' },
+  { key: 'latency', label: latencyLabel.value, mobileRole: 'pair', numeric: true },
   { key: 'request_id', label: t('admin.ops.requestDetails.table.requestId'), mobileRole: 'block' },
   // Only a failure has something to open.
   ...(props.preset.kind === 'success' ? [] : [{ key: 'actions', label: t('admin.ops.requestDetails.table.actions') }])
@@ -91,9 +92,8 @@ const customRange = computed(() =>
 
 const rangeText = computed(() => {
   if (customRange.value) return formatTimeSpan(customRange.value.start_time, customRange.value.end_time)
-  const minutes = parseTimeRangeMinutes(props.timeRange)
-  const range = minutes >= 60 ? t('admin.ops.requestDetails.rangeHours', { n: Math.round(minutes / 60) }) : t('admin.ops.requestDetails.rangeMinutes', { n: minutes })
-  return t('admin.ops.requestDetails.rangeLabel', { range })
+  // The page's own words for its range; a custom range without its two ends reads the last hour.
+  return t(`admin.ops.timeRange.${props.timeRange === 'custom' ? '1h' : props.timeRange}`)
 })
 
 function buildTimeParams(): Pick<OpsRequestDetailsParams, 'start_time' | 'end_time'> {
@@ -216,55 +216,73 @@ function accountLabel(row: OpsRequestDetail): string {
 <template>
   <BaseDialog :show="modelValue" :title="title" width="full" @close="close">
     <div class="ag-sections">
-      <div class="ag-rooms ops-range" style="--ag-rooms: 2">
-        <p data-testid="ops-requests-range">{{ rangeText }}</p>
-        <div><RefreshButton :loading="loading" @refresh="fetchData" /></div>
-      </div>
-      <DataTable class="ops-requests" :columns="columns" :data="items" :loading="loading">
-        <template #cell-created_at="{ row }">{{ formatDateTime(row.created_at) }}</template>
-        <template #cell-kind="{ row }">
-          <span class="badge" :class="row.kind === 'error' ? 'badge-danger' : 'badge-success'">{{ row.kind === 'error' ? t('admin.ops.requestDetails.kind.error') : t('admin.ops.requestDetails.kind.success') }} {{ row.status_code ?? '—' }}</span>
-        </template>
-        <template #cell-model="{ row }">
-          <span class="ag-cell-lines">
-            <span class="ops-one-line" :title="row.model || undefined">{{ row.model || '—' }}</span>
-            <span>{{ (row.platform || 'unknown').toUpperCase() }}</span>
-          </span>
-        </template>
-        <template #cell-account="{ row }"><span class="ops-one-line" :title="accountLabel(row)">{{ accountLabel(row) }}</span></template>
-        <template #cell-latency="{ row }">{{ formatLatency(row) }}</template>
-        <template #cell-request_id="{ row }">
-          <button v-if="row.request_id" type="button" class="ops-copy" :title="row.request_id" :aria-label="`${t('admin.ops.requestDetails.copy')} ${row.request_id}`" @click="handleCopyRequestId(row.request_id)">
-            <span class="ops-one-line">{{ row.request_id }}</span><Icon name="copy" size="sm" aria-hidden="true" />
+      <!-- What the list covers on the axis, refresh a square at the right wall, as over every list without a search. -->
+      <RecordToolbar>
+        <template #primary><h4 class="ops-range" data-testid="ops-requests-range">{{ rangeText }}</h4></template>
+        <template #tools>
+          <button type="button" class="btn btn-secondary" data-ag-icon-only :disabled="loading" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="fetchData">
+            <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
           </button>
-          <template v-else>—</template>
         </template>
-        <template #cell-actions="{ row, mobile }">
-          <RowActions
-            v-if="row.kind === 'error' && row.error_id"
-            :mobile="mobile"
-            :actions="[{ key: 'error', icon: 'chevronRight', label: t('admin.ops.requestDetails.viewError'), onSelect: () => openErrorDetail(row.error_id) }]"
+      </RecordToolbar>
+      <ListFrame>
+        <DataTable class="ops-requests" :columns="columns" :data="items" :loading="loading" :error="failed && !items.length ? t('admin.ops.requestDetails.failedToLoad') : undefined" @retry="fetchData">
+          <template #cell-created_at="{ row }">{{ formatDateTime(row.created_at) }}</template>
+          <template #cell-kind="{ row }">
+            <span class="badge" :class="row.kind === 'error' ? 'badge-danger' : 'badge-success'">{{ row.kind === 'error' ? t('admin.ops.requestDetails.kind.error') : t('admin.ops.requestDetails.kind.success') }} {{ row.status_code ?? '—' }}</span>
+          </template>
+          <template #cell-model="{ row }">
+            <span class="ag-cell-lines">
+              <span class="ops-one-line" :title="row.model || undefined">{{ row.model || '—' }}</span>
+              <span class="ag-cell-note">{{ (row.platform || 'unknown').toUpperCase() }}</span>
+            </span>
+          </template>
+          <template #cell-account="{ row }"><span class="ops-one-line" :title="accountLabel(row)">{{ accountLabel(row) }}</span></template>
+          <template #cell-latency="{ row }">{{ formatLatency(row) }}</template>
+          <template #cell-request_id="{ row }">
+            <button v-if="row.request_id" type="button" class="ops-copy" :title="row.request_id" :aria-label="`${t('admin.ops.requestDetails.copy')} ${row.request_id}`" @click="handleCopyRequestId(row.request_id)">
+              <span class="ops-one-line">{{ row.request_id }}</span><Icon name="copy" size="sm" aria-hidden="true" />
+            </button>
+            <template v-else>—</template>
+          </template>
+          <template #cell-actions="{ row, mobile }">
+            <RowActions
+              v-if="row.kind === 'error' && row.error_id"
+              :mobile="mobile"
+              :actions="[{ key: 'error', icon: 'chevronRight', label: t('admin.ops.requestDetails.viewError'), onSelect: () => openErrorDetail(row.error_id) }]"
+            />
+          </template>
+          <template #empty><EmptyState :title="t('admin.ops.requestDetails.empty')" /></template>
+        </DataTable>
+        <!-- The foot in a room of its own: the pager draws no paper over the frame's wall. -->
+        <div v-if="total > 0">
+          <Pagination
+            :total="total"
+            :page="page"
+            :page-size="pageSize"
+            @update:page="handlePageChange"
+            @update:pageSize="handlePageSizeChange"
           />
-        </template>
-        <template #empty><EmptyState :title="t(failed ? 'admin.ops.requestDetails.failedToLoad' : 'admin.ops.requestDetails.empty')" /></template>
-      </DataTable>
-      <Pagination
-        v-if="total > 0"
-        :total="total"
-        :page="page"
-        :page-size="pageSize"
-        @update:page="handlePageChange"
-        @update:pageSize="handlePageSizeChange"
-      />
+        </div>
+      </ListFrame>
     </div>
   </BaseDialog>
 </template>
 
 <style scoped>
-.ops-range > * { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); }
-:root body .ops-range > p:not(#ag) { margin: 0; font-size: var(--ag-type-caption); }
+:root body .ops-range:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-control); margin: 0; font-size: var(--ag-type-subtitle); font-weight: 600; line-height: var(--ag-lead-subtitle); text-align: center; }
+/* A time, a state, a duration and an identifier keep the width of their words; the model and the account share the rest. */
+:root body .ops-requests :deep(tr > [data-column='created_at']):not(#ag):not(#ag):not(#ag) { width: 156px; }
+:root body .ops-requests :deep(tr > [data-column='kind']):not(#ag):not(#ag):not(#ag) { width: 152px; }
+:root body .ops-requests :deep(tr > [data-column='latency']):not(#ag):not(#ag):not(#ag) { width: 120px; }
+:root body .ops-requests :deep(tr > [data-column='request_id']):not(#ag):not(#ag):not(#ag) { width: 200px; }
+/* One mark needs little; what it opens is the row itself. */
+:root body .ops-requests :deep(tr > [data-column='actions']):not(#ag):not(#ag) { width: calc(var(--ag-space-11) + var(--ag-space-03)); }
 :root body .ops-one-line:not(#ag) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A name alone in its cell may take the row's two lines; a card shows its names whole. */
+:root body td > .ops-one-line:only-child:not(#ag):not(#ag) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; white-space: normal; }
+:root body .data-card .ops-one-line:not(#ag):not(#ag) { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .ag-cell-lines { min-width: 0; grid-template-columns: minmax(0, 1fr); }
-:root body .ops-copy:not(#ag) { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: var(--ag-control-sm); padding: 0; border: 0 !important; background: transparent !important; font-variant-numeric: tabular-nums; }
+:root body .ops-copy:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-space-03); max-width: 100%; min-height: var(--ag-control-sm); padding: 0; border: 0 !important; background: transparent !important; font-variant-numeric: tabular-nums; }
 .ops-copy > svg { flex: none; }
 </style>

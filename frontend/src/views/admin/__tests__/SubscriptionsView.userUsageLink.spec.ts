@@ -41,13 +41,14 @@ vi.mock('vue-i18n', async () => {
 })
 
 const DataTableStub = {
-  props: ['data'],
+  props: ['data', 'error'],
   template: `
     <div>
       <div v-for="row in data" :key="row.id">
         <slot name="cell-user" :row="row" />
       </div>
-      <slot v-if="!data.length" name="empty" />
+      <p v-if="error" data-test="failed">{{ error }}</p>
+      <slot v-else-if="!data.length" name="empty" />
     </div>
   `
 }
@@ -254,7 +255,8 @@ describe('admin subscription users', () => {
     const wrapper = mountView()
     await flushPromises()
     const empty = () => wrapper.getComponent({ name: 'EmptyState' })
-    expect(empty().attributes('title')).toBe('admin.subscriptions.failedToLoad')
+    // A list that could not be read is the table's own state (`error`), with its retry.
+    expect(wrapper.get('[data-test="failed"]').text()).toBe('admin.subscriptions.failedToLoad')
     listSubscriptions.mockResolvedValue({ items: [], total: 0, pages: 0 })
     await wrapper.get('button[title="common.refresh"]').trigger('click')
     await flushPromises()

@@ -1,0 +1,5 @@
+/* A payment that stands alone (waiting, paid, failed, a code to scan) is a sheet on the axis, as wide as the sign-in
+   sheet. Inside a page's stack its walls stay soft: the stack paints paper on what it frames. */
+:root body .ag-sheet.pay-card:not(#ag):not(#ag) { width: 100%; max-width: 640px; margin-inline: auto; background: var(--ag-wall); }
+/* The sheet's own wall already stands over its floor. */
+:root body .pay-card > .ag-floor[data-bleed]:not(#ag):not(#ag) { border: 0 !important; }

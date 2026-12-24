@@ -32,9 +32,9 @@ const hintId = useId()
 /* While the switch is in use, what it does takes the title's place in the middle room and covers nothing (owner, 6 December: "模型白名单 is blocking
    texts"); the same as every title card (ag-overlays.css §7). */
 @media (min-width: 768px) {
-  :root body .switch-section > .ag-title-card > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag) { top: 0; right: calc(var(--ag-quarter) + 1px); left: calc(var(--ag-quarter) + 1px); display: grid; align-content: center; box-sizing: border-box; min-height: 100%; padding: 0 var(--ag-u); outline: 0; background: var(--ag-paper) !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; line-height: 16px; }
+  :root body .switch-section > .ag-title-card > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag) { top: 0; right: calc(var(--ag-quarter) + 1px); left: calc(var(--ag-quarter) + 1px); display: grid; align-content: center; box-sizing: border-box; min-height: 100%; padding: 0 var(--ag-space-05); outline: 0; background: var(--ag-paper) !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; line-height: var(--ag-lead-caption); }
   :root body .switch-section > .ag-title-card:not(:has(> .ag-title-side:last-of-type:hover, > .ag-title-side:last-of-type :focus-visible)) > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag) { opacity: 0; }
 }
 /* Phones open it as a line of its own under the band (ag-overlays.css §7): the whole width, on paper. */
-@media (max-width: 767px) { :root body .switch-section > .ag-title-card:is(:hover, :has(:focus-visible)) > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag)[class] { grid-column: 1 / -1; padding: 8px var(--ag-u); background: var(--ag-paper) !important; } }
+@media (max-width: 767px) { :root body .switch-section > .ag-title-card:is(:hover, :has(:focus-visible)) > .input-hint:not(#ag):not(#ag):not(#ag):not(#ag)[class] { grid-column: 1 / -1; padding: var(--ag-space-03) var(--ag-space-05); background: var(--ag-paper) !important; } }
 </style>

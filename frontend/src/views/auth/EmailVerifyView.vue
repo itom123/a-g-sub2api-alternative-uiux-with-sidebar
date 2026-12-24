@@ -1,8 +1,11 @@
 <template>
-  <AuthLayout :title="hasRegisterData ? t('auth.verifyYourEmail') : t('auth.sessionExpired')">
+  <AuthLayout
+    :title="hasRegisterData ? t('auth.verifyYourEmail') : t('auth.sessionExpired')"
+    :class="{ 'ag-auth-checked': turnstileEnabled && turnstileSiteKey }"
+  >
     <div v-if="!hasRegisterData" class="ag-auth-step">
       <div class="ag-auth-body ag-auth-say"><p role="alert"><Sentences :text="t('auth.sessionExpiredDesc')" /></p></div>
-      <div class="ag-floor">
+      <div class="ag-floor" data-bleed>
         <button type="button" class="btn btn-primary" @click="handleBack">{{ t('auth.backToRegistration') }}</button>
       </div>
     </div>
@@ -10,42 +13,48 @@
     <form v-else class="ag-auth-step" @submit.prevent="handleVerify">
       <div class="ag-auth-step ag-auth-stage">
         <div class="ag-form ag-auth-body">
-          <div>
-            <label for="code" class="input-label">{{ t('auth.verificationCode') }}</label>
-            <input
-              id="code"
-              v-model="verifyCode"
-              type="text"
-              required
-              autocomplete="one-time-code"
-              inputmode="numeric"
-              maxlength="6"
-              :disabled="isLoading"
-              class="input ag-auth-code"
-              :class="{ 'input-error': errors.code }"
-            />
-            <p class="input-hint">{{ t('auth.verificationCodeHint') }}</p>
+          <div class="ag-auth-pair">
+            <div>
+              <label for="code" class="input-label">{{ t('auth.verificationCode') }}</label>
+              <input
+                id="code"
+                v-model="verifyCode"
+                type="text"
+                required
+                autofocus
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                maxlength="6"
+                :disabled="isLoading"
+                class="input ag-auth-code"
+                :class="{ 'input-error': errors.code }"
+                :aria-invalid="errors.code ? true : undefined"
+                :aria-describedby="errors.code ? 'code-error' : 'code-rule'"
+              />
+              <p v-if="errors.code" id="code-error" class="input-error-text">{{ errors.code }}</p>
+              <p v-else id="code-rule" class="ag-auth-aside">{{ t('auth.verificationCodeHint') }}</p>
+            </div>
+            <button v-if="countdown > 0" type="button" disabled class="btn btn-secondary ag-auth-twin">
+              {{ t('auth.resendCountdown', { countdown }) }}
+            </button>
+            <button
+              v-else
+              type="button"
+              :disabled="isSendingCode || (turnstileEnabled && showResendTurnstile && !resendTurnstileToken)"
+              class="btn btn-secondary ag-auth-twin"
+              @click="handleResendCode"
+            >
+              {{
+                isSendingCode
+                  ? t('auth.sendingCode')
+                  : captchaEnabled && !showResendTurnstile
+                    ? t('auth.clickToResend')
+                    : t('auth.resendCode')
+              }}
+            </button>
           </div>
-          <button v-if="countdown > 0" type="button" disabled class="btn btn-secondary ag-auth-twin">
-            {{ t('auth.resendCountdown', { countdown }) }}
-          </button>
-          <button
-            v-else
-            type="button"
-            :disabled="isSendingCode || (turnstileEnabled && showResendTurnstile && !resendTurnstileToken)"
-            class="btn btn-secondary ag-auth-twin"
-            @click="handleResendCode"
-          >
-            {{
-              isSendingCode
-                ? t('auth.sendingCode')
-                : captchaEnabled && !showResendTurnstile
-                  ? t('auth.clickToResend')
-                  : t('auth.resendCode')
-            }}
-          </button>
           <p class="ag-auth-line" role="status">
-            {{ codeSent ? t('auth.codeSentTo') : t('auth.sendCodeDesc') }} <strong>{{ email }}</strong>
+            {{ codeSent ? t('auth.codeSentTo') : t('auth.sendCodeDesc') }} <strong><BreakingText :text="email" /></strong>
           </p>
         </div>
 
@@ -87,7 +96,7 @@
           />
         </div>
 
-        <div class="ag-floor">
+        <div class="ag-floor" data-bleed>
           <button type="button" class="btn btn-secondary" @click="handleBack">{{ t('auth.backToRegistration') }}</button>
           <button
             type="submit"
@@ -100,17 +109,19 @@
         </div>
       </div>
 
-      <!-- Why the last attempt failed; stays until the next attempt. -->
-      <p v-if="errorMessage" role="alert" data-testid="email-verify-error" class="ag-auth-error">{{ errorMessage }}</p>
+      <!-- Why the last attempt failed, or what the check before it still needs; stays until the next attempt. -->
+      <p v-if="errors.turnstile || errorMessage" role="alert" data-testid="email-verify-error" class="ag-auth-error">{{ errors.turnstile || errorMessage }}</p>
     </form>
   </AuthLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
+import { focusFirstFault } from '@/components/auth/fieldFaults'
+import BreakingText from '@/components/common/BreakingText.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Sentences from '@/components/auth/Sentences.vue'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
@@ -193,8 +204,9 @@ const pendingAdoptionDecision = ref<{
 const hasRegisterData = ref<boolean>(false)
 
 // Public settings
-const turnstileEnabled = ref<boolean>(false)
-const turnstileSiteKey = ref<string>('')
+// The server injects them into the page, so the first frame already has its final size.
+const turnstileEnabled = ref<boolean>(appStore.cachedPublicSettings?.turnstile_enabled === true)
+const turnstileSiteKey = ref<string>(appStore.cachedPublicSettings?.turnstile_site_key || '')
 const tencentCaptchaEnabled = ref<boolean>(false)
 const tencentCaptchaAppId = ref<string>('')
 const tencentCaptchaRegion = ref<string>('cn')
@@ -237,21 +249,12 @@ const errors = ref({
   turnstile: ''
 })
 
-const validationToastMessage = computed(
-  () => errors.value.code || errors.value.turnstile || ''
-)
 const pendingOAuthCreateTurnstileRequired = computed(
   () => isPendingOAuthFlow() && turnstileEnabled.value
 )
 const pendingOAuthCreateCaptchaEnabled = computed(
   () => isPendingOAuthFlow() && captchaEnabled.value
 )
-
-watch(validationToastMessage, (value, previousValue) => {
-  if (value && value !== previousValue) {
-    appStore.showError(value)
-  }
-})
 
 // ==================== Lifecycle ====================
 
@@ -346,10 +349,10 @@ function onTurnstileVerify(token: string, randstr = ''): void {
   errors.value.turnstile = ''
 }
 
-function onTurnstileExpire(): void {
+function onTurnstileExpire(renewed = false): void {
   resendTurnstileToken.value = ''
   resendTencentCaptchaRandstr.value = ''
-  errors.value.turnstile = t('auth.turnstileExpired')
+  errors.value.turnstile = renewed ? '' : t('auth.turnstileExpired')
 }
 
 function onTurnstileError(): void {
@@ -364,10 +367,10 @@ function onCreateAccountTurnstileVerify(token: string, randstr = ''): void {
   errors.value.turnstile = ''
 }
 
-function onCreateAccountTurnstileExpire(): void {
+function onCreateAccountTurnstileExpire(renewed = false): void {
   createAccountTurnstileToken.value = ''
   createAccountTencentCaptchaRandstr.value = ''
-  errors.value.turnstile = t('auth.turnstileExpired')
+  errors.value.turnstile = renewed ? '' : t('auth.turnstileExpired')
 }
 
 function onCreateAccountTurnstileError(): void {
@@ -576,11 +579,11 @@ function validateForm(): boolean {
   return true
 }
 
-async function handleVerify(): Promise<void> {
+async function handleVerify(event: Event): Promise<void> {
   errorMessage.value = ''
 
   if (!validateForm()) {
-    errorMessage.value = errors.value.code
+    focusFirstFault(event)
     return
   }
 

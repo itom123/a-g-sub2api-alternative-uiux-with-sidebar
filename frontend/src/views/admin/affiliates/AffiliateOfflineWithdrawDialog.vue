@@ -30,11 +30,7 @@
           </SettingRow>
 
           <div class="ag-wide">
-            <!-- What is wrong with the amount stands on the line of its name, so the dialog keeps its size. -->
-            <div class="withdraw-amount-line">
-              <label :for="`${fieldId}-amount`" class="input-label">{{ t('admin.affiliates.withdraw.amount') }}</label>
-              <p v-if="amountError" class="input-error-text" role="alert" data-test="withdraw-amount-error">{{ amountError }}</p>
-            </div>
+            <label :for="`${fieldId}-amount`" class="input-label">{{ t('admin.affiliates.withdraw.amount') }}</label>
             <MoneyField
               :id="`${fieldId}-amount`"
               v-model="amount"
@@ -42,6 +38,8 @@
               step="any"
               inputmode="decimal"
               :disabled="!selectedUser || overviewLoading || submitting || outcomeUncertain"
+              :aria-invalid="amountError ? true : undefined"
+              :aria-describedby="amountError ? `${fieldId}-amount-error` : undefined"
               data-test="withdraw-amount"
             >
               <button
@@ -53,6 +51,7 @@
                 {{ t('admin.affiliates.withdraw.fillAll') }}
               </button>
             </MoneyField>
+            <p v-if="amountError" :id="`${fieldId}-amount-error`" class="input-error-text" role="alert" data-test="withdraw-amount-error">{{ amountError }}</p>
           </div>
         </div>
       </div>
@@ -274,6 +273,4 @@ watch(
 <style scoped>
 /* A sentence is a line, and a long one breaks in its middle. */
 .withdraw-line { display: block; text-wrap: balance; }
-.withdraw-amount-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-u); }
-:root body .withdraw-amount-line > .input-error-text:not(#ag) { margin: 0; text-align: right; }
 </style>

@@ -3,6 +3,8 @@
     <div class="ag-sections">
       <p v-if="loading" class="ag-room-state" aria-busy="true" role="status">{{ t('common.loading') }}</p>
       <template v-else-if="event">
+        <!-- The tabs stand on their own line over the view: one room, so no wall doubles it. -->
+        <div>
         <ViewTabs v-model="activeTab" :tabs="views" :label="t('admin.promptAudit.events.detailTitle')" :id-base="panelId" />
 
         <!-- Fixed panel height so switching tabs does not resize the dialog -->
@@ -43,6 +45,7 @@
           </div>
 
           <div v-if="activeTab === 'technical'" role="tabpanel" :id="`${panelId}-panel-technical`" :aria-labelledby="`${panelId}-tab-technical`" tabindex="0"><FactList :facts="technicalFacts" /></div>
+        </div>
         </div>
         <p class="event-warning">{{ t('admin.promptAudit.events.promptFullHint') }}</p>
       </template>
@@ -188,23 +191,26 @@ function issueAction(issue: PromptIssueSummary): string {
 .event-content { container-type: inline-size; scroll-padding-block: 8px; overflow-wrap: anywhere; }
 .event-pair { min-height: 100%; }
 /* What was said stands as it was said; it scrolls in its own room. */
-:root body .event-text:not(#ag) { height: 100%; min-height: 240px; max-height: min(54vh, 32rem); margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); overflow: auto; border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.event-facts { margin: 0; padding: 8px calc(var(--ag-u) * 1.5); }
-:root body .event-facts > div:not(#ag) { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); align-items: center; column-gap: var(--ag-u); min-height: 48px; }
+/* Its first line stands on the line of the first fact beside it. */
+:root body .event-text:not(#ag) { height: 100%; min-height: 240px; max-height: min(54vh, 32rem); margin: 0; padding: calc((var(--ag-row-list) - var(--ag-lead-reading)) / 2) var(--ag-pad-room) var(--ag-pad-room); overflow: auto; border: 0 !important; background: transparent !important; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); white-space: pre-wrap; overflow-wrap: anywhere; }
+.event-facts { margin: 0; padding: 0 var(--ag-pad-room) var(--ag-space-03); }
+:root body .event-facts > div:not(#ag) { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); align-items: center; column-gap: var(--ag-space-05); min-height: var(--ag-row-list); }
 :root body .event-facts > div + div:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .event-facts dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 24px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .event-facts dd:not(#ag) { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; margin: 0; font-weight: 600; text-align: right; }
+:root body .event-facts dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .event-facts dd:not(#ag) { display: flex; align-items: center; justify-content: flex-end; gap: var(--ag-space-03); min-width: 0; margin: 0; font-weight: 600; text-align: right; }
 .event-facts dd > span { min-width: 0; overflow-wrap: anywhere; }
 .event-facts dd > button { flex: none; }
 /* The copy mark ends on the wall of the values under it: its cell, not the mark, reaches past the wall. */
-:root body .event-facts dd:has(> button):not(#ag) { margin-inline-end: -8px; }
+:root body .event-facts dd:has(> button):not(#ag) { margin-inline-end: calc(var(--ag-space-03) * -1); }
 /* The verdict wears the mark and the ink it has in the list. */
 :root body .event-verdict[data-tone='warn'] :deep(h4):not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .event-verdict[data-tone='crit'] :deep(h4):not(#ag) { color: var(--ag-crit-ink) !important; }
-.event-verdict[data-tone] :deep(h4)::before { content: '▲'; margin-inline-end: -8px; }
-@media (max-width: 767px) { :root body .event-text:not(#ag):not(#ag) { padding-inline: var(--ag-u); } .event-facts { padding-inline: var(--ag-u); } }
+.event-verdict[data-tone] :deep(h4)::before { content: '▲'; margin-inline-end: calc(var(--ag-space-03) * -1); }
 :root body .event-severity[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 :root body .event-severity[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
-.event-severity[data-tone]::before { content: '▲'; margin-inline-end: 8px; }
-:root body .event-warning:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
+.event-severity[data-tone]::before { content: '▲'; margin-inline-end: var(--ag-space-03); }
+:root body .event-warning:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+@media (max-width: 767px) { :root body .event-warning:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
+/* Balanced lines must not cut a Chinese word. */
+@media (min-width: 768px) { :root:lang(zh) body .event-warning:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; } }
 </style>

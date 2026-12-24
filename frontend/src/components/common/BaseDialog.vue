@@ -13,18 +13,18 @@
         @click.self="handleClose"
       >
         <!-- Modal panel -->
-        <div ref="dialogRef" tabindex="-1" :class="['modal-content', widthClasses]" @click.stop>
-          <!-- Header -->
+        <div ref="dialogRef" tabindex="-1" class="modal-content" :data-width="width" @click.stop>
+          <!-- Header: the title card, its close mark in a square at the right (ag-overlays.css §1) -->
           <div class="modal-header">
             <h3 :id="dialogId" class="modal-title">
               {{ title }}
             </h3>
             <button
               v-if="showCloseButton"
-              @click="emit('close')"
-              class="-mr-2 rounded-xl p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-offset-2 dark:text-dark-500 dark:hover:bg-dark-700 dark:hover:text-dark-300 dark:focus-visible:ring-offset-dark-900"
               type="button"
+              class="modal-close"
               :aria-label="translate?.('common.closeModal') ?? 'Close modal'"
+              @click="emit('close')"
             >
               <Icon name="x" size="md" />
             </button>
@@ -68,6 +68,8 @@ const dialogRef = ref<HTMLElement | null>(null)
 const modalBodyRef = ref<HTMLElement | null>(null)
 let previousActiveElement: HTMLElement | null = null
 
+// Atlassian's sizes: narrow 400 (a question), normal 600 (a form), wide 800, extra-wide 968 (tables, charts);
+// full is a screen of records. The numbers are in ag-overlays.css §1.
 type DialogWidth = 'narrow' | 'normal' | 'wide' | 'extra-wide' | 'full'
 
 interface Props {
@@ -98,20 +100,6 @@ const emit = defineEmits<Emits>()
 // Custom z-index style (overrides the default z-50 from CSS)
 const zIndexStyle = computed(() => {
   return props.zIndex !== 50 ? { zIndex: props.zIndex } : undefined
-})
-
-const widthClasses = computed(() => {
-  // Width guidance: narrow=confirm/short prompts, normal=standard forms,
-  // wide=multi-section forms or rich content, extra-wide=analytics/tables,
-  // full=full-screen or very dense layouts.
-  const widths: Record<DialogWidth, string> = {
-    narrow: 'max-w-md',
-    normal: 'max-w-lg',
-    wide: 'w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl',
-    'extra-wide': 'w-full sm:max-w-3xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl',
-    full: 'w-full sm:max-w-4xl md:max-w-5xl lg:max-w-6xl xl:max-w-7xl'
-  }
-  return widths[props.width]
 })
 
 const handleClose = () => {

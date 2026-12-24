@@ -45,6 +45,7 @@ const tone = computed(() => {
 </script>
 
 <style scoped>
+/* A meter's block reads in captions, in a table cell too (the cell's own type does not reach into it). */
 .ag-quota-reading {
   font-size: var(--ag-type-caption);
   line-height: var(--ag-lead-caption);
@@ -54,10 +55,10 @@ const tone = computed(() => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--ag-g-4);
+  gap: var(--ag-space-02);
 }
 .ag-quota-values { justify-content: space-between; }
-.ag-quota-amounts { justify-content: flex-end; margin-inline-start: auto; font-weight: 600; }
+.ag-quota-amounts { column-gap: var(--ag-gap-icon); justify-content: flex-end; margin-inline-start: auto; font-weight: 600; }
 .ag-quota-amounts > span { white-space: nowrap; }
 [data-tone='warn'] > .ag-quota-values > .ag-quota-amounts { color: var(--ag-warn-ink); }
 [data-tone='crit'] > .ag-quota-values > .ag-quota-amounts { color: var(--ag-crit-ink); }

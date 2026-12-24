@@ -1,11 +1,11 @@
 <template>
-  <!-- What can be done with the view on screen, in equal rooms: reload it first, then its own tools. -->
+  <!-- What can be done with the view on screen, as free controls. The tools share the row; reload says itself with its mark
+       alone, so it is the square at the right wall, as over every other list. -->
   <div class="ag-tool-room usage-tools" data-testid="usage-tools">
-    <button type="button" class="btn btn-secondary" :disabled="busy" :title="t('common.refresh')" @click="emit('refresh')">
-      <Icon name="refresh" size="sm" :class="busy ? 'animate-spin' : ''" aria-hidden="true" />
-      <span class="ag-tool-label">{{ t('common.refresh') }}</span>
-    </button>
     <slot />
+    <button type="button" class="btn btn-secondary usage-reload" data-ag-icon-only :disabled="busy" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="emit('refresh')">
+      <Icon name="refresh" size="sm" :class="busy ? 'animate-spin' : ''" aria-hidden="true" />
+    </button>
   </div>
 </template>
 
@@ -19,15 +19,15 @@ const { t } = useI18n()
 </script>
 
 <style scoped>
-/* Three tools stand as a title card does: a quarter on either side of the half between them. */
-@media (min-width: 768px) {
-  :root body .usage-tools[data-card]:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: calc((100% - 3px) / 4) minmax(0, 1fr) calc((100% - 3px) / 4); }
-}
-/* On a phone the tools stand in pairs. An odd last one takes the whole line; of a card's three it is the middle, which
-   has the longest word. */
+/* Equal shares for the tools, a square for the mark. */
+:root body .usage-tools:not(#ag):not(#ag) { --tools: 1; grid-auto-flow: row; grid-template-columns: repeat(var(--tools), minmax(0, 1fr)) var(--ag-control); }
+:root body .usage-tools:has(> :nth-child(3)):not(#ag):not(#ag) { --tools: 2; }
+:root body .usage-tools:has(> :nth-child(4)):not(#ag):not(#ag) { --tools: 3; }
+/* On a phone the last tool stands beside the square; the ones before it take a row, alone or as two halves. */
 @media (max-width: 767px) {
-  :root body .usage-tools:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--ag-rule); }
-  :root body .usage-tools:not([data-card]) > :slotted(:last-child:nth-child(odd)):not(#ag):not(#ag) { grid-column: 1 / -1 !important; }
-  :root body .usage-tools[data-card] > :slotted(:nth-child(2)):not(#ag):not(#ag) { grid-row: 2; grid-column: 1 / -1 !important; }
+  :root body .usage-tools:not(#ag):not(#ag) { grid-template-columns: minmax(0, 1fr) calc(50% - var(--ag-control) - var(--ag-gap-set) * 3 / 2) var(--ag-control); }
+  :root body .usage-tools > :slotted(:nth-last-child(2)):not(#ag) { grid-column: 1 / 3 !important; }
+  :root body .usage-tools > :slotted(:nth-last-child(3)):not(#ag) { grid-column: 1 / -1 !important; }
+  :root body .usage-tools > :slotted(:nth-last-child(3):nth-child(2)):not(#ag):not(#ag) { grid-column: 2 / -1 !important; }
 }
 </style>

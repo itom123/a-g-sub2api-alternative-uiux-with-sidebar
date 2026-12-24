@@ -1,6 +1,6 @@
 <template>
-  <!-- The account page is one frame cut into equal rooms (DESIGN.md, Composition). From the top: what you have, on the
-       axis; your plans, side by side; what you used, in quarters; when and where, in halves; then four views of the
+  <!-- The account page is a stack of frames (DESIGN.md, Composition). From the top: what you have, on the axis; your plans,
+       side by side; what the two ask for; what you used, in quarters; when and where, in halves; then four views of the
        detail. Every wall falls on the same quarter lines, and each figure is shown once. -->
   <div class="account-layout ag-set" data-testid="account-insights-stats">
     <slot name="alert" />
@@ -29,10 +29,13 @@
       <router-link v-if="canTopUp" to="/purchase" class="btn btn-primary" data-span="quarter" data-testid="account-top-up">{{ t('accountInsights.warning.topUp') }}</router-link>
       <p v-if="!hasRate" class="account-caption">{{ t('accountInsights.warning.currencyHint') }}</p>
     </section>
-
-    <!-- One 充值 on the page (owner, 6 December): the star's, or the notice's where no purchase page is offered. -->
-    <UserDashboardBalanceWarning v-if="profile" :profile="profile" :top-up="!canTopUp" />
     <slot name="plans" />
+
+    <!-- What the balance and the plans ask for stands under both of them: it is read out of the records after they are drawn,
+         and it never pushes them down. One 充值 on the page (owner, 6 December): the star's, or the notice's where no purchase
+         page is offered. -->
+    <UserDashboardBalanceWarning v-if="profile" :profile="profile" :top-up="!canTopUp" />
+    <slot name="stale" />
 
     <header class="ag-title-card" data-testid="account-controls">
       <div class="ag-title-side"><Icon name="calendar" size="sm" class="ag-fill-mark" aria-hidden="true" /><slot name="date-control" /></div>
@@ -319,36 +322,37 @@ const QuotaBar = defineComponent({
 </script>
 
 <style scoped>
-/* What the runway takes: its bar (12px), its words (24px, twice that in English on a phone) and the way to its method (45px),
-   16px apart. */
-.account-runway-wait { display: grid; grid-template-rows: 12px 24px; align-content: start; align-items: center; row-gap: var(--ag-u); height: 113px; }
-@media (max-width: 767px) { :root:lang(en) body .account-runway-wait:not(#ag) { height: 137px; } }
+/* What the runway takes: its bar (12px), its words (20px, two lines in English on a phone) and the way to its method (43px),
+   16px apart. The star keeps its height when the figures come. */
+.account-runway-wait { display: grid; grid-template-rows: 12px var(--ag-lead-body); align-content: start; align-items: center; row-gap: var(--ag-space-05); height: 107px; }
+@media (max-width: 767px) { :root:lang(en) body .account-runway-wait:not(#ag) { height: 127px; } }
 .account-runway-wait::before { content: ''; box-sizing: border-box; height: 12px; border: 1px solid var(--ag-rule); }
-.account-awaiting { min-height: 329px; }
+/* As high as the twins it waits for, also when they do not come. */
+:root body .account-awaiting:not(#ag) { min-height: 322px; }
 /* A share of a whole: its name at the left wall, its figure at the right, the bar between the walls under them. The same
    room in every tab. */
-:root body .account-panel :deep(:is(.account-quota, .account-bars > li)):not(#ag) { background: var(--ag-paper); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: 4px var(--ag-u); min-width: 0; min-height: 96px; margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); }
+:root body .account-panel :deep(:is(.account-quota, .account-bars > li)):not(#ag) { background: var(--ag-paper); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: var(--ag-space-02) var(--ag-space-05); min-width: 0; min-height: 96px; margin: 0; padding: var(--ag-space-05) var(--ag-space-06); }
 .account-panel :deep(.account-bars) { margin: 0; padding: 0; list-style: none; }
 .account-panel :deep(.account-bars > li:last-child:nth-child(odd)) { grid-column: 1 / -1; }
 .account-panel :deep(.account-quota-head) { display: contents; }
-:root body .account-panel :deep(:is(.account-quota-head > span, .account-bar-name)):not(#ag) { overflow: hidden; font-size: var(--ag-type-caption); line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
-:root body .account-panel :deep(:is(.account-quota-head > strong, .account-bar-value)):not(#ag) { font-size: var(--ag-type-body); font-weight: 700; line-height: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .account-panel :deep(:is(.account-quota-head > span, .account-bar-name)):not(#ag) { overflow: hidden; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-overflow: ellipsis; white-space: nowrap; }
+:root body .account-panel :deep(:is(.account-quota-head > strong, .account-bar-value)):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
 :root body .account-panel :deep(.account-quota-head > strong[data-tone='warn']):not(#ag)::before { content: '▲ '; }
 :root body .account-panel :deep(.account-quota-head > strong[data-tone='crit']):not(#ag)::before { content: '✕ '; }
 :root body .account-panel :deep(.account-quota-head > strong[data-tone='warn']):not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .account-panel :deep(.account-quota-head > strong[data-tone='crit']):not(#ag) { color: var(--ag-crit-ink) !important; }
 :root body .account-panel :deep(:is(.ag-usage-meter, .account-quota-unlimited, .ag-share-meter)):not(#ag):not(#ag) { display: block; grid-column: 1 / -1; box-sizing: border-box; width: 100%; height: 12px; margin: 0; }
-:root body .account-panel :deep(.account-quota-note):not(#ag) { grid-column: 1 / -1; margin: 0; font-size: var(--ag-type-caption); line-height: 16px; }
+:root body .account-panel :deep(.account-quota-note):not(#ag) { grid-column: 1 / -1; margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 @media (max-width: 767px) {
-  :root body .account-panel :deep(:is(.account-quota, .account-bars > li)):not(#ag) { min-height: 80px; padding: 12px var(--ag-u); }
-  :root body .account-exact-grid > .account-exact-row:not(#ag):not(#ag) { padding-inline: var(--ag-u); }
+  :root body .account-panel :deep(:is(.account-quota, .account-bars > li)):not(#ag) { min-height: 80px; padding: var(--ag-space-04) var(--ag-space-05); }
+  :root body .account-exact-grid > .account-exact-row:not(#ag):not(#ag) { padding-inline: var(--ag-space-05); }
 }
 /* The windows of one platform are rooms beside its share, and hang from one line, whether or not they say when they start
-   again. */
-:root body .account-panel .account-meters[role='group'] > :deep(.account-quota):not(#ag):not(#ag) { align-content: start; }
+   again. Under each other, on a phone, each stands in the middle of its room. */
+@media (min-width: 768px) { :root body .account-panel .account-meters[role='group'] > :deep(.account-quota):not(#ag):not(#ag) { align-content: start; } }
 
 /* Exact values: two to a row, each from wall to wall; the last room says what the amounts are in. */
 :root body .account-exact-grid:not(#ag) { gap: 1px; margin: 0; }
-:root body .account-exact-grid > .account-exact-row:not(#ag) { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--ag-u); min-height: var(--ag-band); margin: 0; padding: 0 calc(var(--ag-u) * 1.5); border: 0 !important; }
+:root body .account-exact-grid > .account-exact-row:not(#ag) { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--ag-space-05); min-height: var(--ag-band); margin: 0; padding: 0 var(--ag-space-06); border: 0 !important; }
 :root body .account-exact-grid > .account-exact-note:not(#ag) { justify-content: center; }
 </style>

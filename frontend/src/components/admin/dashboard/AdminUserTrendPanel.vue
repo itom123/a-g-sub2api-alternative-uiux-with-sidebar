@@ -263,10 +263,15 @@ const chartOptions = computed(() => ({
 <style scoped>
 /* The states keep the plot's own height, so the rooms below never move. */
 .user-trend-state { min-height: 368px; }
+/* Beside its list the plot is as tall as the list, so the air over it and under it is that of the plot above. */
+@media (min-width: 768px) {
+  .ag-plot-body > .ag-user-trend-plot { flex: 1; max-height: none; aspect-ratio: auto; }
+  .ag-user-trend-plot > :deep(canvas) { position: absolute; }
+}
 /* One line a user at every width: seven rows of 40px fill the list to its foot, and the name in full is the row's hint. */
-:root body .ag-user-trend-list .ag-user-trend-row:not(#ag):not(#ag) { box-sizing: border-box; --share: 60px; grid-template-columns: 20px 20px minmax(0, 1fr) auto var(--share); column-gap: 8px; height: var(--ag-control); min-height: var(--ag-control); padding-block: 0; }
+:root body .ag-user-trend-list .ag-user-trend-row:not(#ag):not(#ag) { box-sizing: border-box; --share: 60px; grid-template-columns: 20px 20px minmax(0, 1fr) auto var(--share); column-gap: var(--ag-space-03); height: var(--ag-control); min-height: var(--ag-control); padding-block: 0; }
 @media (max-width: 1279px) { :root body .ag-user-trend-list .ag-user-trend-row:not(#ag):not(#ag) { --share: 44px; } }
-@media (max-width: 389px) { :root body .ag-user-trend-list .ag-user-trend-row:not(#ag):not(#ag) { padding-inline: 16px; } }
+@media (max-width: 389px) { :root body .ag-user-trend-list .ag-user-trend-row:not(#ag):not(#ag) { padding-inline: var(--ag-space-05); } }
 :root body .ag-user-trend-list .ag-user-trend-row > :is(.ag-user-trend-name, .ag-user-trend-value):not(#ag) { grid-column: auto; }
 .ag-user-trend-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1023px) { .ag-user-trend-list .ag-user-trend-rows { max-height: 280px; } }

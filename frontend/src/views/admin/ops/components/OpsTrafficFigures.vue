@@ -169,7 +169,7 @@ const figures = computed(() => {
 
 <style scoped>
 /* Names stand on one line and figures on the next, whether or not a note follows. */
-:root body .ops-traffic > div:not(#ag) { justify-content: flex-start; min-height: 0; padding-block: calc(var(--ag-u) * 1.5); }
-:root body .ops-traffic .ag-figure-note:not(#ag) { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; min-height: 16px; }
+:root body .ops-traffic > div:not(#ag) { justify-content: flex-start; min-height: 0; padding-block: var(--ag-space-06); }
+:root body .ops-traffic .ag-figure-note:not(#ag) { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--ag-space-04); min-height: var(--ag-lead-caption); }
 .ops-traffic .ag-figure-note > span { white-space: nowrap; }
 </style>

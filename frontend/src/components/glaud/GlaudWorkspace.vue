@@ -1,12 +1,16 @@
 <template>
   <!-- Members get the workspace. Everyone else gets one star of one size: where their request stands and what to do now. -->
   <div class="ag-set glaud-page" :lang="locale">
-    <template v-if="state?.enabled && state.access === 'approved'">
-      <GlaudRecordings :preferences="state.preferences" @denied="clearAccess" />
+    <GlaudRecordings v-if="state?.enabled && state.access === 'approved'" :preferences="state.preferences" @denied="clearAccess">
       <GlaudPreferences :value="state.preferences" @saved="savePreferences" @denied="clearAccess" />
-    </template>
+    </GlaudRecordings>
     <section v-else class="ag-star glaud-access">
-      <p v-if="!state && !error" role="status">{{ t('glaud.loading') }}</p>
+      <!-- The answer on its way: pale lines where its title and its sentence will stand. -->
+      <div v-if="!state && !error" class="glaud-waiting" role="status">
+        <span class="sr-only">{{ t('glaud.loading') }}</span>
+        <span class="ag-waiting" aria-hidden="true" style="--ag-wait: 32%"></span>
+        <span class="ag-waiting" aria-hidden="true" style="--ag-wait: 64%"></span>
+      </div>
       <template v-else-if="!state">
         <p role="alert">{{ error }}</p>
         <button type="button" class="btn btn-primary" data-span="quarter" @click="refresh">{{ t('glaud.retry') }}</button>
@@ -16,13 +20,13 @@
         <h2>{{ t('glaud.requestTitle') }}</h2>
         <p v-if="state.access !== 'none'" role="status">{{ t('glaud.' + state.access) }}</p>
         <template v-if="canApply.includes(state.access)">
-          <p class="account-caption glaud-invited">{{ t('glaud.invited') }}</p>
+          <p class="glaud-invited">{{ t('glaud.invited') }}</p>
           <form data-span="half" @submit.prevent="submit">
             <div>
               <label for="glaud-reason" class="input-label">{{ t('glaud.reason') }}</label>
               <textarea id="glaud-reason" v-model="reason" class="input" maxlength="500" rows="3" />
+              <p v-if="error" class="input-error-text" role="alert">{{ error }}</p>
             </div>
-            <p v-if="error" role="alert">{{ error }}</p>
             <button class="btn btn-primary" :disabled="busy">{{ t('glaud.sendRequest') }}</button>
           </form>
         </template>

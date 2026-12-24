@@ -12,7 +12,7 @@
         />
       </div>
     </div>
-    <div class="ag-floor">
+    <div class="ag-floor" data-bleed>
       <button type="submit" :disabled="loading || username === initialUsername" class="btn btn-primary">
         {{ loading ? t('profile.updating') : t('profile.updateProfile') }}
       </button>

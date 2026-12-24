@@ -99,9 +99,10 @@ const options = computed(() => {
 </template>
 
 <style scoped>
-/* The bars fill the room their twin sets. */
+/* The bars fill the room their twin sets: four percentiles, 224px with the air around them. The words of a quiet hour too. */
 .ops-histogram { flex: 1; }
-.ops-histogram > div { position: relative; flex: 1; min-height: 208px; }
+.ops-histogram > div { position: relative; flex: 1; min-height: calc(var(--ag-space-13) + var(--ag-space-07)); }
+.ag-room-state { min-height: calc(var(--ag-space-13) + var(--ag-space-10)); }
 .ops-histogram canvas { position: absolute; inset: 0; }
-:root body .ops-foot:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 0 var(--ag-u); border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; }
+:root body .ops-foot:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 0 var(--ag-space-05); border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
 </style>

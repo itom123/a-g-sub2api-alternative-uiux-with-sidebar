@@ -251,6 +251,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.usage-line { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; overflow-wrap: anywhere; }
+.usage-line { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; overflow-wrap: anywhere; }
 .usage-value { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 </style>

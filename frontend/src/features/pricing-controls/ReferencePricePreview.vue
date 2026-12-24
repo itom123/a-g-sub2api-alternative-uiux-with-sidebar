@@ -12,13 +12,18 @@
     <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" aria-hidden="true" />
   </button>
   <section v-if="opened" class="reference-preview" data-testid="reference-price-preview" :aria-label="zh ? '参考价更新预览' : 'Reference price preview'">
-    <p v-if="loading" role="status">{{ zh ? '读取中…' : 'Loading…' }}</p>
+    <!-- On their way: a pale line in the height of the row of prices. -->
+    <p v-if="loading" class="reference-waiting" role="status"><span class="sr-only">{{ zh ? '读取中…' : 'Loading…' }}</span><span class="ag-waiting" aria-hidden="true" /></p>
     <p v-else-if="error" role="alert">{{ zh ? '未能读取参考价，请重试。草稿未更改。' : 'Could not load reference prices. The draft is unchanged.' }}</p>
     <p v-else-if="!changes.length">{{ zh ? '没有可应用的新基础价格。' : 'No updated base prices to apply.' }}</p>
     <dl v-else class="reference-changes" :style="{ '--rooms': changes.length > 7 ? 4 : changes.length }">
       <div v-for="change in changes" :key="change.key"><dt>{{ names[change.key] ?? change.key }}</dt><dd>{{ shown(entry[change.key]) }} <span aria-hidden="true">→</span> <strong>{{ shown(change.value) }}</strong></dd></div>
     </dl>
-    <p v-if="reference && !loading && !error" class="reference-note">{{ currencyRate ? '¥' : 'USD' }}/{{ entry.billing_mode === 'token' ? 'MTok' : zh ? '张' : 'image' }}<template v-if="reference.source_updated_at"> · {{ zh ? '目录更新于' : 'Catalog updated' }} {{ new Date(reference.source_updated_at).toLocaleString(locale) }}</template> · {{ zh ? '应用后成为固定价，不再跟随目录；未列出的价格、阶梯、时段与倍率不变' : 'Applied prices stay fixed and stop following the catalog. Prices not listed, tiers, schedules and multipliers stay' }}</p>
+    <p v-if="reference && !loading && !error" class="reference-note">
+      <span>{{ currencyRate ? '¥' : 'USD' }}/{{ entry.billing_mode === 'token' ? 'MTok' : zh ? '张' : 'image' }}</span>
+      <span v-if="reference.source_updated_at">{{ zh ? '目录更新于' : 'Catalog updated' }} {{ new Date(reference.source_updated_at).toLocaleString(locale) }}</span>
+      <span>{{ zh ? '应用后成为固定价，不再跟随目录；未列出的价格、阶梯、时段与倍率不变' : 'Applied prices stay fixed and stop following the catalog. Prices not listed, tiers, schedules and multipliers do not change' }}</span>
+    </p>
     <div class="ag-floor">
       <button type="button" class="btn btn-secondary" @click="opened = false">{{ zh ? '关闭预览' : 'Close preview' }}</button>
       <button v-if="changes.length" type="button" class="btn btn-primary" :disabled="error" @click="apply">{{ zh ? '应用到草稿' : 'Apply to draft' }}</button>
@@ -62,18 +67,22 @@ function apply() {
 }
 </script>
 <style scoped>
-:root body .reference-button:is(:hover, :focus-visible):not(:disabled):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
-:root body .reference-button:disabled:not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .reference-button:hover:not(:disabled):not(#ag) { background: var(--ag-hover) !important; }
+:root body .reference-button:focus-visible:not(#ag) { outline-offset: calc(-2 * var(--ag-focus)); }
+:root body .reference-button:disabled:not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent) !important; }
 /* Right under the band, before the card's own body. */
 .reference-preview, .reference-applied { order: 1; grid-column: 1 / -1; }
-.reference-preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
-:root body .reference-preview > p:not(#ag), :root body .reference-applied:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); background: var(--ag-paper); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+.reference-preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-gap-wall); background: var(--ag-wall); }
+:root body .reference-preview > p:not(#ag), :root body .reference-applied:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-06); background: var(--ag-paper); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+:root body .reference-preview > .reference-waiting:not(#ag) { display: grid; align-items: center; min-height: var(--ag-row-list-tall); }
 :root body .reference-preview > .reference-note:not(#ag), :root body .reference-applied:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* Each part breaks as a whole; the dot ends the part it closes. */
+:root body .reference-preview > .reference-note:not(#ag) { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1ch; }
+.reference-note > span:not(:last-child)::after { content: ' ·'; }
 :root body .reference-preview > [role='alert']:not(#ag) { color: var(--ag-crit-ink) !important; }
-.reference-changes { display: grid; grid-template-columns: repeat(var(--rooms), minmax(0, 1fr)); gap: 1px; margin: 0; }
-.reference-changes > div { display: grid; align-content: center; justify-items: center; gap: 4px; min-height: 64px; padding: 8px; background: var(--ag-paper); text-align: center; }
-:root body .reference-changes dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .reference-changes dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: 20px; font-variant-numeric: tabular-nums; }
-:root body .reference-preview > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+.reference-changes { display: grid; grid-template-columns: repeat(var(--rooms), minmax(0, 1fr)); gap: var(--ag-gap-wall); margin: 0; }
+.reference-changes > div { display: grid; align-content: center; justify-items: center; gap: var(--ag-space-02); min-height: var(--ag-row-list-tall); padding: var(--ag-space-03); background: var(--ag-paper); text-align: center; }
+:root body .reference-changes dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .reference-changes dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
 @media (max-width: 767px) { .reference-changes { display: flex; flex-wrap: wrap; } .reference-changes > div { flex: 1 1 calc(50% - 1px); } }
 </style>

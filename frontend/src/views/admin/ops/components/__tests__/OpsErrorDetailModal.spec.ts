@@ -150,4 +150,22 @@ describe('OpsErrorDetailModal', () => {
     expect(wrapper.text()).toContain('test-provider-account')
     expect(wrapper.text()).toContain('requester@example.test')
   })
+
+  it('says that the error could not be read, never that none is chosen, and reads it again', async () => {
+    mocks.getRequestErrorDetail.mockRejectedValueOnce(new Error('unreachable')).mockResolvedValue({ id: 3, created_at: '2026-11-20T00:00:00Z', platform: 'openai', status_code: 502, message: 'read at last' })
+    const wrapper = mount(OpsErrorDetailModal, {
+      props: { show: true, errorId: 3, errorType: 'request' },
+      global: { stubs: { BaseDialog: { template: '<div><slot /></div>' }, Icon: true } }
+    })
+    await flushPromises()
+    const state = wrapper.get('[role="alert"]')
+    expect(state.text()).toContain('admin.ops.failedToLoadErrorDetail')
+    expect(wrapper.text()).not.toContain('admin.ops.errorDetail.noErrorSelected')
+    await state.get('button').trigger('click')
+    await flushPromises()
+    expect(mocks.getRequestErrorDetail).toHaveBeenCalledTimes(2)
+    expect(mocks.listRequestErrorUpstreamErrors).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="error-detail-cause"]').text()).toBe('read at last')
+  })
 })

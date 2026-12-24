@@ -27,7 +27,7 @@
         <button type="button" class="btn btn-secondary" :disabled="!selectedUser || newRate == null || newRate <= 0" @click="handleAddLocal">{{ t('common.add') }}</button>
       </div>
       <!-- One factor for every row, shown beside each before it is applied. -->
-      <div v-if="localEntries.length > 0" class="ag-tool-room">
+      <div v-if="localEntries.length > 0" class="ag-tool-room override-all">
         <input v-model.number="batchFactor" type="number" step="0.1" min="0" autocomplete="off" class="input" :aria-label="t('admin.groups.batchAdjust')" :placeholder="t('admin.groups.batchPlaceholder')" />
         <button type="button" class="btn btn-secondary" :disabled="!batchFactor || batchFactor <= 0" @click="applyBatchFactor">{{ t('admin.groups.applyMultiplier') }}</button>
       </div>
@@ -75,8 +75,8 @@
         @update:page="currentPage = $event"
         @update:pageSize="handlePageSizeChange"
       />
-      <div v-if="!loading && localEntries.length" class="ag-tool-room">
-        <button type="button" class="btn btn-danger" @click="clearAllLocal">{{ t('admin.groups.clearAll') }}</button>
+      <div v-if="!loading && localEntries.length" class="ag-floor">
+        <button type="button" class="btn btn-secondary" data-tone="crit" @click="clearAllLocal">{{ t('admin.groups.clearAll') }}</button>
       </div>
     </div>
 
@@ -373,18 +373,25 @@ onUnmounted(() => {
 
 <style scoped>
 .override-user { position: relative; }
-.override-mark { position: absolute; z-index: 1; top: 50%; left: 12px; transform: translateY(-50%); pointer-events: none; }
+.override-mark { position: absolute; z-index: 1; top: 50%; left: var(--ag-space-05); transform: translateY(-50%); pointer-events: none; }
+/* The words start after the mark, as in every search. */
+:root body .override-user > .input:not(#ag):not(#ag) { padding-inline-start: var(--ag-space-08); }
 /* The people found hang from the field, as wide as it is. */
 .override-results { position: absolute; z-index: 20; top: 100%; left: -1px; right: -1px; max-height: 240px; overflow-y: auto; border: 1px solid var(--ag-rule); background: var(--ag-paper); }
-.override-results > button { display: grid; align-content: center; width: 100%; height: 56px; padding: 0 12px; font-size: var(--ag-type-body); line-height: 20px; text-align: left; }
+.override-results > button { display: grid; align-content: center; width: 100%; height: 56px; padding: 0 var(--ag-space-04); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: left; }
 .override-results > button > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .override-results small { font-size: var(--ag-type-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
 :root body .override-results > button:is(:hover, :focus-visible):not(#ag) { outline: 0 !important; background: var(--ag-paper-2) !important; }
-:root body .override-line:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: calc(var(--ag-u) * 12); margin: 0; padding: var(--ag-u); background: var(--ag-paper); font-size: var(--ag-type-body); text-align: center; }
-:root body .override-value:not(#ag) { width: 96px; height: var(--ag-control); margin-inline: auto; padding: 0 8px; text-align: center; font-size: var(--ag-type-body); }
+:root body .override-line:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: calc(var(--ag-space-05) * 12); margin: 0; padding: var(--ag-space-05); background: var(--ag-paper); font-size: var(--ag-type-body); text-align: center; }
+:root body .override-value:not(#ag) { width: 96px; height: var(--ag-control); margin-inline: auto; padding: 0 var(--ag-space-03); text-align: center; font-size: var(--ag-type-body); }
+/* One factor takes the two thirds over it: its button stands under "add". */
+:root body .override-all:not(#ag) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:root body .override-all > :first-child:not(#ag) { grid-column: span 2 !important; }
 /* On a phone the three rooms of a band stand on two lines: the field, then its two halves. */
 @media (max-width: 767px) {
   :root body .override-add:not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root body .override-add > :first-child:not(#ag) { grid-column: 1 / -1 !important; }
+  :root body .override-all:not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root body .override-all > :first-child:not(#ag) { grid-column: auto !important; }
 }
 </style>

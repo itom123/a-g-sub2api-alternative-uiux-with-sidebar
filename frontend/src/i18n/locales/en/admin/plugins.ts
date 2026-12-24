@@ -1,11 +1,12 @@
 export default {
   plugins: {
-    title: 'Plugin Management',
+    title: 'Plugin management',
     description: 'Install and manage isolated OAuth outbound transport plugins. API Key flows are unchanged.',
     upload: 'Install plugin',
     uploadHint: 'Only .s2plugin packages are accepted; trusted publisher signatures are required by default.',
     runtimeNotice: 'Plugin installation, enable/disable, and configuration are handled dynamically by the AG_> host and normally do not require a host restart. Restart only when the host version or host configuration changes according to your deployment process.',
     menuNotice: 'The Plugin Management switch in System Settings controls only sidebar visibility; it does not stop loaded or running plugins.',
+    loadFailed: 'Failed to load plugins',
     empty: 'No plugins installed',
     emptyHint: 'Select a local .s2plugin package. AG_> never downloads third-party plugins automatically.',
     details: 'Details',
@@ -45,6 +46,7 @@ export default {
     disableSuccess: 'Plugin disabled',
     uninstallSuccess: 'Plugin uninstalled',
     testSuccess: 'Plugin test passed',
+    testFailed: 'Plugin test failed',
     confirmDisable: 'Disable this plugin? New OAuth requests immediately return to the built-in AG_> path.',
     confirmUninstall: 'Uninstall this plugin? It must be disabled first. Installed files and configuration will be removed.',
     confirmUntested: 'This plugin is compatible but has not declared the current AG_> version as tested. Enable it anyway?',

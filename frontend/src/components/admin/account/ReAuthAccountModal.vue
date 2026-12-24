@@ -2,10 +2,10 @@
   <!-- Whose sign-in it is; which kind, where there is a choice; then the sign-in itself. -->
   <BaseDialog :show="show" :title="t('admin.accounts.reAuthorizeAccount')" width="normal" @close="handleClose">
     <div v-if="account" class="ag-sections">
-      <SetSection :title="account.name" bare>
+      <SetSection :title="account.name" :bare="isGemini">
         <!-- Add Method Selection (Claude only) -->
         <template v-if="isAnthropic || isGemini" #default>
-        <fieldset v-if="isAnthropic">
+        <fieldset v-if="isAnthropic" class="ag-wide">
           <legend class="sr-only">{{ t('admin.accounts.oauth.authMethod') }}</legend>
           <div class="ag-rooms ag-radio-options" style="--ag-rooms: 2">
             <label>
@@ -636,5 +636,5 @@ const handleGrokValidateRefreshToken = async (refreshTokenInput: string) => {
 
 <style scoped>
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-:root body .ag-reauth-facts dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: 24px; }
+:root body .ag-reauth-facts dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 </style>

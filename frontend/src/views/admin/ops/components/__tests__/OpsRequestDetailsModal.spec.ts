@@ -123,7 +123,7 @@ describe('Ops request latency details', () => {
     await flushPromises()
     const { start_time: start, end_time: end } = listRequestDetails.mock.lastCall![0]
     expect(Date.parse(end) - Date.parse(start)).toBe(60 * 60 * 1000)
-    expect(wrapper.get('[data-testid="ops-requests-range"]').text()).toBe('admin.ops.requestDetails.rangeLabel')
+    expect(wrapper.get('[data-testid="ops-requests-range"]').text()).toBe('admin.ops.timeRange.1h')
     wrapper.unmount()
   })
 

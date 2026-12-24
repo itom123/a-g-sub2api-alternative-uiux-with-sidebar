@@ -57,5 +57,5 @@ const groups = computed(() => [props.builtIn, props.own].filter(group => group.l
 </script>
 
 <style scoped>
-.chooser-rule { height: 1px; margin: 0; border: 0; background: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
+.chooser-rule { height: 1px; margin: 0; border: 0; background: var(--ag-wall); }
 </style>

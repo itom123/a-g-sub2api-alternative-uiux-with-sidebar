@@ -1,5 +1,5 @@
 <template>
-  <div class="ag-group-option flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
+  <div class="ag-group-option flex min-w-0 flex-1 flex-wrap items-start justify-between gap-4">
     <!-- Left: name + description -->
     <div
       class="ag-group-option-copy flex min-w-0 flex-1 flex-col items-start"
@@ -27,7 +27,7 @@
     <div class="ag-group-option-rates flex shrink-0 items-center gap-2">
       <div class="flex shrink-0 flex-col items-end">
         <!-- A rate is a fact: caption words on one right edge, no fill. -->
-        <span v-if="rateMultiplier !== undefined" class="ag-group-rate inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold">
+        <span v-if="rateMultiplier !== undefined" class="ag-group-rate inline-flex items-center gap-2 whitespace-nowrap text-xs font-semibold">
           <template v-if="hasCustomRate">
             <span class="line-through opacity-50">{{ rateMultiplier }}x</span>
             <span class="font-bold">{{ userRateMultiplier }}x {{ t('admin.groups.rateLabel') }}</span>
@@ -45,7 +45,7 @@
         </span>
       </div>
       <!-- The check's room is there on every row, so the rates keep one edge. -->
-      <span v-if="showCheckmark" class="inline-flex w-5 shrink-0"><Icon v-if="selected" name="check" size="sm" /></span>
+      <span v-if="showCheckmark" class="inline-flex w-4 shrink-0"><Icon v-if="selected" name="check" size="sm" /></span>
     </div>
   </div>
 </template>
@@ -121,8 +121,8 @@ const peakRateTitle = computed(() => {
 /* Selection identities are body copy; compact badges elsewhere keep their size. */
 .groupOptionItemBadge { align-items: flex-start; border: 0 !important; padding: 0; }
 .groupOptionItemBadge :deep(.ag-group-name) {
-  font-size: var(--ag-type-body);
-  line-height: var(--ag-lead-body);
+  font-size: var(--ag-type-reading);
+  line-height: var(--ag-lead-reading);
   font-weight: 600;
   white-space: normal;
   overflow: visible;
@@ -130,9 +130,12 @@ const peakRateTitle = computed(() => {
   overflow-wrap: anywhere;
 }
 .ag-group-option-copy { flex-basis: 8rem; }
-.ag-group-rate { line-height: var(--ag-lead-body); }
+.ag-group-rate { line-height: var(--ag-lead-reading); }
 .ag-group-option-rates { min-width: 0; max-width: 100%; }
 .ag-group-option-rates > div { min-width: 0; max-width: 100%; }
 .ag-group-option-rates span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.ag-group-option-description { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+/* Peak hours in a narrow list take two lines under the rate, which keeps its edge. */
+:root body .select-option .ag-group-option-rates > div > span:nth-child(2):not(#ag) { justify-content: flex-end; max-width: 17ch; text-align: right; }
+@media (max-width: 767px) { :root body .ag-group-option-rates > div > span:nth-child(2):not(#ag) { justify-content: flex-end; max-width: 17ch; text-align: right; } }
+.ag-group-option-description { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
 </style>

@@ -229,8 +229,14 @@ describe('管理员插件页二次验证', () => {
     listPlugins.mockRejectedValueOnce(new Error('offline'))
     const wrapper = mountView()
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toBe('offline')
+    const alert = wrapper.get('[role="alert"]')
+    expect(alert.get('.ag-nodata-title').text()).toBe('admin.plugins.loadFailed')
+    expect(alert.get('.ag-nodata-note').text()).toBe('offline')
     expect(wrapper.text()).not.toContain('admin.plugins.empty')
+    await alert.get('[data-testid="empty-retry"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="plugin"]')).toHaveLength(1)
   })
 
   it('上传插件通过 step-up 控制器执行', async () => {

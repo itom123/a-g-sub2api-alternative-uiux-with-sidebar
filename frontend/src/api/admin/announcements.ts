@@ -5,6 +5,7 @@
 import { apiClient } from '../client'
 import type {
   Announcement,
+  AnnouncementTargeting,
   AnnouncementUserReadStatus,
   BasePaginationResponse,
   CreateAnnouncementRequest,
@@ -51,6 +52,14 @@ export async function deleteAnnouncement(id: number): Promise<{ message: string 
   return data
 }
 
+export interface AnnouncementReach { matched: number; total: number }
+
+/** How many active accounts these rules reach now. Nothing is saved. */
+export async function previewReach(targeting: AnnouncementTargeting, options?: { signal?: AbortSignal }): Promise<AnnouncementReach> {
+  const { data } = await apiClient.post<AnnouncementReach>('/admin/announcements/reach', { targeting }, { signal: options?.signal })
+  return data
+}
+
 export async function getReadStatus(
   id: number,
   page: number = 1,
@@ -80,6 +89,7 @@ const announcementsAPI = {
   create,
   update,
   delete: deleteAnnouncement,
+  previewReach,
   getReadStatus
 }
 

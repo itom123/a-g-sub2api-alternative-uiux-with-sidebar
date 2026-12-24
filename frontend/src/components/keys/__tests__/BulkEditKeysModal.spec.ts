@@ -77,6 +77,37 @@ describe('BulkEditKeysModal', () => {
     expect(wrapper.get('[data-test="submit"]').attributes('disabled')).toBeDefined()
   })
 
+  it('says under each ticked field what it needs, and in the same place what is wrong with it', async () => {
+    const wrapper = mountModal()
+    const said = (field: string) => wrapper.get(`[data-field="${field}"]`).findAll('p').map(line => [line.classes()[0], line.text().split(' ')[0]])
+    expect(wrapper.findAll('fieldset p')).toHaveLength(0)
+    for (const field of ['group', 'quota', 'rate_limit_7d', 'expiration', 'ip_whitelist']) await wrapper.get(`[data-test="enable-${field}"]`).setValue(true)
+    expect(said('group_id')).toEqual([['sr-only', 'keys.groupRequired']])
+    expect(said('quota')).toEqual([['input-hint', 'keys.bulkEdit.limitHint']])
+    expect(said('rate_limit_7d')).toEqual([['input-hint', 'keys.bulkEdit.limitHint']])
+    expect(said('expires_at')).toEqual([['input-hint', 'keys.bulkEdit.invalidExpiration']])
+    expect(said('ip_whitelist')).toEqual([['input-hint', 'keys.bulkEdit.ipHint']])
+    const quota = wrapper.get('[data-test="quota-input"]')
+    const line = () => wrapper.get(`#${quota.attributes('aria-describedby')}`)
+    expect(quota.attributes('aria-invalid')).toBeUndefined()
+    expect(line().text()).toContain('keys.bulkEdit.limitHint')
+
+    await quota.setValue('-1')
+    expect(said('quota')).toEqual([['input-error-text', 'keys.bulkEdit.invalidLimit']])
+    expect(quota.attributes('aria-invalid')).toBe('true')
+    expect(line().attributes('role')).toBe('alert')
+
+    await quota.setValue('5')
+    expect(said('quota')).toEqual([['input-hint', 'keys.bulkEdit.limitHint']])
+    await wrapper.get('[data-test="rate_limit_7d-input"]').setValue('0')
+    await wrapper.get('[data-test="never-expires"]').setValue(true)
+    expect(said('expires_at')).toEqual([])
+    expect(wrapper.get('[data-test="submit"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-test="group-input"]').setValue('7')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="submit"]').attributes('disabled')).toBeUndefined()
+  })
+
   it('requires an available group when changing group', async () => {
     const wrapper = mountModal()
     await wrapper.get('[data-test="enable-group"]').setValue(true)

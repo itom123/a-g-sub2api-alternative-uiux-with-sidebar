@@ -24,9 +24,11 @@ describe('site_logo sanitization', () => {
     expect(surfaces.AuthLayout).toContain('<AgGlitchMark')
   })
 
-  it.each(Object.entries(surfaces))('%s draws the AG mark and renders no site_logo URL', (_, source) => {
-    // The mark itself, or the public sheet that carries it (AuthLayout is a surface of this list).
-    expect(source).toMatch(/<AgGlitchMark|<AuthLayout/)
+  it.each(Object.entries(surfaces))('%s draws its AG mark and renders no site_logo URL', (name, source) => {
+    // The mark itself, or the public sheet that carries it (AuthLayout is a surface of this list). The header keeps the
+    // corner free for the one mark of the shell, which is AppSidebar's (owner, 24 December 2026).
+    if (name === 'AppHeader') expect(source).not.toContain('<AgGlitchMark')
+    else expect(source).toMatch(/<AgGlitchMark|<AuthLayout/)
     expect(source).not.toMatch(/:src="[^"]*(siteLogo|site_logo)/)
   })
 

@@ -77,6 +77,6 @@ const PLATFORM_LABELS: Record<string, string> = {
 .ag-cost-lines { display: grid; font-variant-numeric: tabular-nums; }
 .ag-cost-lines > span { white-space: nowrap; }
 .ag-breakdown { border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.ag-breakdown :is(th, td) { padding: 0 0 0 24px; font-weight: 400; line-height: 20px; text-align: right; white-space: nowrap; }
+.ag-breakdown :is(th, td) { padding: 0 0 0 var(--ag-space-06); font-weight: 400; line-height: var(--ag-lead-body); text-align: right; white-space: nowrap; }
 .ag-breakdown tr > :first-child { padding-inline-start: 0; text-align: left; }
 </style>

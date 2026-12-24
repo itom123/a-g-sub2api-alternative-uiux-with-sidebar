@@ -170,13 +170,13 @@ const options = computed(() => {
     <!-- Each side opens the list of its own kind of error. -->
     <TitleCard :title="t('admin.ops.errorTrend')">
       <template #left>
-        <button v-if="!props.fullscreen" type="button" class="btn" aria-haspopup="dialog" :disabled="!hasRequestErrors" @click="emit('openRequestErrors')">
-          {{ t('admin.ops.errorDetails.requestErrors') }}
+        <button v-if="!props.fullscreen" type="button" class="btn whitespace-nowrap" aria-haspopup="dialog" :disabled="!hasRequestErrors" :aria-label="t('admin.ops.errorDetails.requestErrors')" @click="emit('openRequestErrors')">
+          {{ t('admin.ops.errorDetails.requestShort') }}
         </button>
       </template>
       <template #right>
-        <button v-if="!props.fullscreen" type="button" class="btn" aria-haspopup="dialog" :disabled="!hasUpstreamErrors" @click="emit('openUpstreamErrors')">
-          {{ t('admin.ops.errorDetails.upstreamErrors') }}
+        <button v-if="!props.fullscreen" type="button" class="btn whitespace-nowrap" aria-haspopup="dialog" :disabled="!hasUpstreamErrors" :aria-label="t('admin.ops.errorDetails.upstreamErrors')" @click="emit('openUpstreamErrors')">
+          {{ t('admin.ops.errorDetails.upstreamShort') }}
         </button>
       </template>
     </TitleCard>

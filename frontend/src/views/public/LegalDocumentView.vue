@@ -7,7 +7,7 @@
         <p v-if="updatedAt" class="ag-auth-note">{{ t('legal.updatedAt', { date: updatedAt }) }}</p>
         <article class="ag-auth-body legal-document-content" v-html="renderedHtml"></article>
       </template>
-      <div class="ag-floor">
+      <div class="ag-floor" data-bleed>
         <RouterLink to="/home" class="btn btn-secondary">{{ t('nav.palette.home') }}</RouterLink>
         <RouterLink to="/login" class="btn btn-secondary">{{ t('home.login') }}</RouterLink>
       </div>
@@ -97,22 +97,25 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* A document is read, not answered: its lines keep the left margin, its blocks keep the frame's. */
-.legal-document-content { align-content: start !important; padding: calc(var(--ag-u) * 1.5); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+/* A document is read, not answered: its lines keep the left margin, its blocks keep the frame's. A short one stands in the middle of its room. */
+.legal-document-content { padding: var(--ag-space-06); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); overflow-wrap: anywhere; }
 .legal-document-content :deep(> :first-child) { margin-top: 0 !important; }
 .legal-document-content :deep(> :last-child) { margin-bottom: 0 !important; }
-:root body .legal-document-content :deep(:is(h1, h2, h3, h4, h5, h6):not(#ag)) { margin: calc(var(--ag-u) * 2) 0 var(--ag-u); font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
-:root body .legal-document-content :deep(:is(h1, h2):not(#ag)) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
-.legal-document-content :deep(:is(p, ul, ol, blockquote, pre, table, img)) { margin: 0 0 var(--ag-u); }
-.legal-document-content :deep(ul) { padding-left: 24px; list-style: square; }
-.legal-document-content :deep(ol) { padding-left: 32px; list-style: decimal; }
-.legal-document-content :deep(li) { margin-bottom: 8px; }
+:root body .legal-document-content :deep(:is(h1, h2, h3, h4, h5, h6):not(#ag)) { margin: var(--ag-space-07) 0 var(--ag-space-05); font-size: var(--ag-type-reading); font-weight: 600; line-height: var(--ag-lead-reading); }
+/* The frame's head has the document's name; its chapters are section titles. */
+:root body .legal-document-content :deep(h1:not(#ag)) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
+:root body .legal-document-content :deep(h2:not(#ag)) { font-size: var(--ag-type-subtitle); line-height: var(--ag-lead-subtitle); }
+.legal-document-content :deep(:is(p, ul, ol, blockquote, pre, table, img)) { margin: 0 0 var(--ag-space-05); }
+.legal-document-content :deep(ul) { padding-left: var(--ag-space-06); list-style: square; }
+.legal-document-content :deep(ol) { padding-left: var(--ag-space-07); list-style: decimal; }
+.legal-document-content :deep(li) { margin-bottom: var(--ag-space-03); }
 .legal-document-content :deep(a) { text-decoration: underline; text-underline-offset: 4px; }
-.legal-document-content :deep(blockquote) { padding-left: var(--ag-u); border-left: 1px solid var(--ag-rule); }
-.legal-document-content :deep(pre) { overflow-x: auto; padding: var(--ag-u); border: 1px solid var(--ag-rule); }
+/* Inside the frame nothing draws a second ink box: a quotation, code and a table have soft lines. */
+:root body .legal-document-content :deep(blockquote:not(#ag)) { padding-left: var(--ag-space-05); border-left: 1px solid var(--ag-wall) !important; }
+:root body .legal-document-content :deep(pre:not(#ag)) { overflow-x: auto; padding: var(--ag-space-05); border: 1px solid var(--ag-wall) !important; }
 .legal-document-content :deep(table) { display: block; overflow-x: auto; border-collapse: collapse; }
-.legal-document-content :deep(:is(th, td)) { padding: 8px 12px; border: 1px solid var(--ag-rule); text-align: left; }
+:root body .legal-document-content :deep(:is(th, td):not(#ag):not(#ag)) { padding: var(--ag-space-03) var(--ag-space-05); border: 1px solid var(--ag-wall) !important; text-align: left; }
 .legal-document-content :deep(img) { height: auto; max-width: 100%; }
-.legal-document-content :deep(hr) { margin: calc(var(--ag-u) * 2) 0; border: 0; border-top: 1px solid var(--ag-rule); }
-@media (max-width: 767px) { .legal-document-content { padding: var(--ag-u); } }
+.legal-document-content :deep(hr) { margin: var(--ag-space-07) 0; border: 0; border-top: 1px solid var(--ag-wall) !important; }
+@media (max-width: 767px) { .legal-document-content { padding: var(--ag-space-05); } }
 </style>

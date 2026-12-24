@@ -16,7 +16,7 @@ const { t } = useI18n()
 </script>
 
 <style scoped>
-.team-help-title { font-weight: 700; }
-.team-help-steps { display: grid; gap: 8px; margin: 8px 0; padding-left: 24px; list-style: decimal; }
+.team-help-title { font-weight: 600; }
+.team-help-steps { display: grid; gap: var(--ag-space-03); margin: var(--ag-space-03) 0; padding-left: var(--ag-space-06); list-style: decimal; }
 .team-help-example { overflow-wrap: anywhere; }
 </style>

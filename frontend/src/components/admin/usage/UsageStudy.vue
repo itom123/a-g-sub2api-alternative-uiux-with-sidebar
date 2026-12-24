@@ -5,7 +5,7 @@
   <section class="ag-rooms usage-study" style="--ag-rooms: 1" data-testid="usage-study" :aria-label="t('admin.usage.study.title')" :aria-busy="loading">
     <div v-if="error || !snapshot || !snapshot.models.length" class="ag-plot-room">
       <TitleCard :title="t('admin.usage.study.title')" />
-      <p v-if="error" class="ag-room-state usage-study-state" role="status">{{ t('admin.usage.study.failed') }}</p>
+      <div v-if="error" class="ag-room-state usage-study-state"><EmptyState role="alert" shape="plot" compact retry :title="t('admin.usage.study.failed')" @retry="load" /></div>
       <div v-else-if="!snapshot" class="ag-room-state usage-study-state" role="status"><LoadingSpinner /><span class="sr-only">{{ t('common.loading') }}</span></div>
       <div v-else class="ag-room-state usage-study-state"><EmptyState shape="plot" compact :title="t('admin.dashboard.noDataAvailable')" /></div>
     </div>
@@ -332,33 +332,40 @@ defineExpose({ reload: load, groupKey })
 .usage-study-state { min-height: 368px; }
 /* The name and its median, then the bar from wall to wall on the axis they all share. The room holds five rows, whoever is
    chosen above, so nothing below moves; the rest scroll. */
-.usage-study-axis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; box-sizing: border-box; height: 40px; padding: 0 calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+.usage-study-axis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; box-sizing: border-box; height: var(--ag-control); padding: 0 var(--ag-space-06); font-size: var(--ag-type-caption); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
 :root body .usage-study-axis:not(#ag) { border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
 .usage-study-axis > :first-child { text-align: left; }
 .usage-study-axis > :last-child { text-align: right; }
-.usage-study-list { height: 320px; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
-:root body .usage-study-row:not(#ag) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 4px var(--ag-u); box-sizing: border-box; width: 100%; height: 64px; padding: 0 calc(var(--ag-u) * 1.5); border: 0 !important; background: transparent !important; color: var(--ag-ink) !important; font-size: var(--ag-type-body); line-height: 24px; text-align: left; }
+.usage-study-list { height: calc(var(--ag-row-list-tall) * 5); margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+:root body .usage-study-row:not(#ag) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: var(--ag-space-02) var(--ag-space-05); box-sizing: border-box; width: 100%; height: var(--ag-row-list-tall); padding: 0 var(--ag-space-06); border: 0 !important; background: transparent !important; color: var(--ag-ink) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: left; }
 :root body .usage-study-row *:not(#ag) { color: inherit !important; }
 .usage-study-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.usage-study-value { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-:root body .usage-study-none:not(#ag) { grid-column: 1 / -1; font-size: var(--ag-type-caption); line-height: 12px; }
-.usage-study-track { position: relative; grid-column: 1 / -1; display: block; box-sizing: border-box; height: 12px; border: 1px solid var(--ag-rule); overflow: hidden; }
+.usage-study-value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .usage-study-none:not(#ag) { grid-column: 1 / -1; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+.usage-study-track { position: relative; grid-column: 1 / -1; display: block; box-sizing: border-box; height: var(--ag-space-04); border: var(--ag-line) solid var(--ag-rule); overflow: hidden; }
 :root body .usage-study-track > i:not(#ag) { position: absolute; inset-block: 0; min-width: 2px; background: var(--ag-series-1) !important; }
 /* The chosen row carries the zone's bar at the wall, as in the list above it. */
-:root body .usage-study-row[aria-pressed='true']:not(#ag)::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ag-zone); }
-:root body .usage-study-row[aria-pressed='true'] > .usage-study-name:not(#ag) { font-weight: 700; }
+:root body .usage-study-row[aria-pressed='true']:not(#ag)::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--ag-line-current); background: var(--ag-zone); }
+:root body .usage-study-row[aria-pressed='true'] > .usage-study-name:not(#ag) { font-weight: 600; }
 :root body .usage-study-row:hover > .usage-study-name:not(#ag) { text-decoration: underline; text-underline-offset: 4px; }
 :root body .usage-study-row:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -4px; }
-:root body .usage-study-note:not(#ag) { margin: 0; padding: 12px var(--ag-u); border-top: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
-:root body .usage-study-floor:not(#ag) { flex: none; margin: 0; padding: 0; border-top: 1px solid var(--ag-rule); }
+:root body .usage-study-note:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-05); border-top: 1px solid var(--ag-wall) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+:root body .usage-study-floor:not(#ag) { flex: none; border-top: 1px solid var(--ag-wall) !important; }
+/* The words keep one line: the button is as wide as they are. */
+:root body .usage-study-floor > .btn:not(#ag) { flex-basis: auto; white-space: nowrap; }
 /* Beside the plot the key has the plot's height and scrolls inside it; under the plot it ends with its last row. */
 .usage-study-key { position: relative; flex: 1; min-height: 368px; background: var(--ag-paper); }
 .usage-study-key > div { position: absolute; inset: 0; display: flex; overflow-y: auto; overscroll-behavior: contain; }
 .usage-study-key :deep(.ag-chart-key) { min-width: 0; }
+@container chart-twins (min-width: 56rem) {
+  .ag-plot-body, .ag-plot-body > .ag-user-trend-plot { flex: 1; }
+  .ag-plot-body > .ag-user-trend-plot { max-height: none; aspect-ratio: auto; }
+  .ag-user-trend-plot > :deep(canvas) { position: absolute; }
+}
 @container chart-twins (max-width: 55.99rem) {
-  .usage-study-list { height: auto; max-height: 320px; }
+  .usage-study-list { height: auto; max-height: calc(var(--ag-row-list-tall) * 5); }
   .usage-study-key { min-height: 0; }
   .usage-study-key > div { position: static; }
 }
-@media (max-width: 767px) { :root body .usage-study-row:not(#ag), :root body .usage-study-axis:not(#ag) { padding-inline: var(--ag-u); } }
+@media (max-width: 767px) { :root body .usage-study-row:not(#ag), :root body .usage-study-axis:not(#ag) { padding-inline: var(--ag-space-05); } }
 </style>

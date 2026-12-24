@@ -2,7 +2,7 @@
   <!-- A long dialog in views: its tabs stay on top while the view under them scrolls. Every view stays mounted, so what is
        typed in one is checked and sent whichever is open; a field the browser rejects opens the view that holds it, and
        every view with such a field says so on its tab until the field is right. -->
-  <div ref="root" class="dialog-views" :style="tabs.length > 1 && height ? { minHeight: `min(${height}px, 90dvh - 100px)` } : undefined" @invalid.capture="reveal" @input="recheck" @change="recheck">
+  <div ref="root" class="dialog-views" :style="tabs.length > 1 && height ? { minHeight: height } : undefined" @invalid.capture="reveal" @input="recheck" @change="recheck">
     <div v-if="tabs.length > 1" class="dialog-views-head">
       <ViewTabs :model-value="tabOf(view)" :id-base="idBase" :tabs="marked" :label="label" @update:model-value="view = $event" />
       <slot name="band" />
@@ -41,10 +41,10 @@ const tabOf = (panel: string) => props.tabs.some(tab => tab.value === panel) ? p
 
 // The dialog is as tall as its tallest view, up to the window: changing views never moves the tabs or the foot. Under a
 // shorter view at least one empty band is left; a narrower rest would read as a slip, so the dialog grows, or, where the
-// window ends, the last room of that view takes the rest.
+// window ends, the last room of that view takes the rest. On a phone the dialog is the window, so the views fill its body.
 const BAND = 48
 const root = ref<HTMLElement | null>(null)
-const height = ref(0)
+const height = ref('')
 const near = ref<string[]>([])
 let observer: ResizeObserver | undefined
 let frame = 0
@@ -63,15 +63,16 @@ function measure() {
     element.style.cssText = 'display: none'
     return tall
   })
-  const room = Math.floor(window.innerHeight * 0.9) - 100
+  const body = window.matchMedia?.('(max-width: 767px)').matches ? root.value.closest('.modal-body')?.clientHeight ?? 0 : 0
+  const room = body || Math.floor(window.innerHeight * 0.9) - 100
   const slip = (tall: number) => next - tall > 0 && next - tall < BAND
-  let next = Math.min(Math.max(...heights), room)
+  let next = body || Math.min(Math.max(...heights), room)
   for (let turn = 0; turn < heights.length; turn++) {
     const rest = heights.find(slip)
     if (rest == null || rest + BAND > room) break
     next = rest + BAND
   }
-  height.value = next
+  height.value = body ? `${next}px` : `min(${next}px, 90dvh - 100px)`
   near.value = shown.value.filter((_, index) => heights[index] != null && slip(heights[index]))
 }
 const views = () => [...root.value?.querySelectorAll<HTMLElement>(':scope > [data-view]') ?? []]
@@ -117,21 +118,22 @@ async function reveal(event: Event) {
 
 <style scoped>
 /* The outline closes a short view with a last wall; under a long one it falls behind the foot's own line. */
-.dialog-views { position: relative; display: flex; flex-direction: column; margin: calc(var(--ag-margin) * -1); }
+.dialog-views { position: relative; display: flex; flex-direction: column; margin: calc(var(--ag-pad-room) * -1); }
 /* A form around it reaches the walls itself, so nothing in the form is wider than the form. */
-:global(.modal-body > form:has(> .dialog-views)) { margin: calc(var(--ag-margin) * -1); }
+:global(.modal-body > form:has(> .dialog-views)) { margin: calc(var(--ag-pad-room) * -1); }
 :global(.modal-body > form > .dialog-views) { margin: 0; }
-.dialog-views > .ag-sections { flex: none; outline: 1px solid var(--ag-rule); }
+.dialog-views > .ag-sections { flex: none; outline: 1px solid var(--ag-wall); }
 .dialog-views > .ag-sections[data-near] { display: flex; flex: 1 0 auto; flex-direction: column; outline: 0; }
 .dialog-views > .ag-sections[data-near] > :deep(:last-child) { flex: 1 0 auto; }
 /* The rest goes down to the last room of that section; anywhere else it would be bare ink. */
 .dialog-views > .ag-sections[data-near] :deep(.ag-section:last-child > .ag-form.ag-form-bare) { display: flex; flex-direction: column; }
 .dialog-views > .ag-sections[data-near] :deep(.ag-section:last-child > .ag-form.ag-form-bare > :nth-last-child(1 of :not(.input-hint))) { flex: 1 0 auto; }
 :global(:root body .modal-content:has(.dialog-views-head):not(#ag)) { max-height: 90dvh; }
-/* The line under the tabs is their own, so it stays with them; the chosen tab still opens into the room below. */
-.dialog-views-head { position: sticky; z-index: 5; top: calc(var(--ag-margin) * -1); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; border-bottom: 1px solid var(--ag-rule); background: var(--ag-rule); }
+/* The line under the tabs is their own (second-level tabs are lines), so it stays with them. */
+.dialog-views-head { position: sticky; z-index: 5; top: calc(var(--ag-pad-room) * -1); display: grid; grid-template-columns: minmax(0, 1fr); background: var(--ag-paper); }
 .dialog-views > .ag-sections { container-type: inline-size; }
 .dialog-views-head > :slotted(*) { background: var(--ag-paper); }
 /* Rooms stacked in one section share walls too. */
-.dialog-views :deep(.ag-form.ag-form-bare) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
+.dialog-views :deep(.ag-form.ag-form-bare) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-wall); }
+.dialog-views :deep(.ag-form-bare .ag-form:not(.ag-form-bare)) { background: var(--ag-paper); }
 </style>

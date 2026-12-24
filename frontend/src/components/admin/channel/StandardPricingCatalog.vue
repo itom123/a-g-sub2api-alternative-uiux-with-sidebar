@@ -5,7 +5,7 @@
       <RecordToolbar>
         <template #search>
           <div class="relative w-full">
-            <Icon name="search" size="md" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+            <Icon name="search" size="md" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
             <input
               v-model="search"
               type="search"
@@ -24,22 +24,21 @@
           </button>
         </template>
       </RecordToolbar>
-      <!-- What every figure below rests on: the rate, the unit, the catalogue's date. -->
-      <div class="ag-rooms standard-pricing-basis" data-stack style="--ag-rooms: 3">
-        <p v-if="hasExchangeRate" :title="currencyRate!.source">$1 = ¥{{ formatAmount(currencyRate!.cnyPerUsd) }} · {{ currencyRate!.rateDate }}</p>
-        <p v-else role="status">{{ t('admin.channels.catalog.exchangeUnavailable') }}</p>
-        <p :title="t('admin.channels.catalog.multiplierHint')">{{ t('admin.channels.catalog.basis') }}</p>
-        <p :title="t('admin.channels.catalog.referenceOnly')">{{ sourceUpdatedAt ? t('admin.channels.catalog.updated', { date: new Date(sourceUpdatedAt).toLocaleDateString(locale) }) : '—' }}</p>
-      </div>
-      <div v-if="error && items.length" role="alert" class="ag-title-card standard-pricing-alert">
-        <div class="ag-title-side" />
-        <p><strong>{{ t('admin.channels.catalog.loadFailed') }}</strong> {{ t('admin.channels.catalog.showingPrevious') }}</p>
-        <div class="ag-title-side"><button type="button" class="btn btn-secondary" :disabled="loading" @click="refresh">{{ t('admin.channels.catalog.retry') }}</button></div>
-      </div>
     </template>
 
     <template #table>
-      <DataTable :cards="compactCards" :columns="columns" :data="items" :loading="loading && !items.length" :row-key="(item: StandardPricingCatalogItem) => `${item.platform}:${item.model}`">
+      <!-- What every figure in this list rests on: the rate, the unit, the catalogue's date. It is the list's own head. -->
+      <div class="standard-pricing-basis">
+        <span v-if="hasExchangeRate" :title="currencyRate!.source">$1 = ¥{{ formatAmount(currencyRate!.cnyPerUsd) }} · {{ currencyRate!.rateDate }}</span>
+        <span v-else-if="rateAsked" role="status">{{ t('admin.channels.catalog.exchangeUnavailable') }}</span>
+        <span v-else class="standard-pricing-waiting" aria-hidden="true"><span class="ag-waiting" /></span>
+        <!-- Without a date the word that these prices are for reference hangs on the unit. -->
+        <span :title="[t('admin.channels.catalog.multiplierHint'), ...(sourceUpdatedAt || reading ? [] : [t('admin.channels.catalog.referenceOnly')])].join(' · ')">{{ t('admin.channels.catalog.basis') }}</span>
+        <span v-if="sourceUpdatedAt" :title="t('admin.channels.catalog.referenceOnly')">{{ t('admin.channels.catalog.updated', { date: day(sourceUpdatedAt) }) }}</span>
+        <span v-else-if="reading" class="standard-pricing-waiting" aria-hidden="true"><span class="ag-waiting" /></span>
+      </div>
+      <div v-if="error && items.length" role="alert" class="standard-pricing-alert"><StatusMark state="warn" /><span><strong>{{ t('admin.channels.catalog.loadFailed') }}</strong> {{ t('admin.channels.catalog.showingPrevious') }}</span> <button type="button" :disabled="loading" @click="refresh">{{ t('admin.channels.catalog.retry') }}</button></div>
+      <DataTable :cards="compactCards" :columns="columns" :data="items" :loading="reading" :row-key="(item: StandardPricingCatalogItem) => `${item.platform}:${item.model}`">
         <template #cell-model="{ row }">
           <span class="standard-pricing-model" data-testid="standard-pricing-row" :data-model="row.model">
             <PlatformIcon :platform="row.platform" size="sm" :title="platformDisplayName(row.platform)" aria-hidden="true" />
@@ -70,8 +69,11 @@
           </HelpTooltip>
         </template>
         <template #empty>
-          <div v-if="error" role="alert"><EmptyState :title="t('admin.channels.catalog.loadFailed')" :action-text="t('admin.channels.catalog.retry')" :action-icon="false" @action="refresh" /></div>
-          <EmptyState v-else :title="t('admin.channels.catalog.empty')" />
+          <div v-if="error" role="alert"><EmptyState :title="t('admin.channels.catalog.loadFailed')" retry @retry="refresh" /></div>
+          <EmptyState v-else-if="search.trim() || platform !== 'all'" :title="t('admin.channels.catalog.empty')">
+            <template #action><button type="button" class="btn btn-secondary" @click="clearFilters">{{ t('catalog.clearFilters') }}</button></template>
+          </EmptyState>
+          <EmptyState v-else :title="t('admin.channels.catalog.none')" />
         </template>
       </DataTable>
     </template>
@@ -99,6 +101,7 @@ import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import Select from '@/components/common/Select.vue'
+import StatusMark from '@/components/user/monitor/StatusMark.vue'
 import { useCompactCards } from '@/composables/useCompactCards'
 
 const { t, locale } = useI18n()
@@ -113,6 +116,9 @@ const platform = ref('all')
 const search = ref('')
 const loading = ref(false)
 const error = ref(false)
+const reading = computed(() => loading.value && !items.value.length)
+/** Until the rate was asked for once, nobody knows that there is none. */
+const rateAsked = ref(false)
 const fetchedAt = ref('')
 const sourceUpdatedAt = ref('')
 let request: AbortController | undefined
@@ -154,13 +160,18 @@ const platformOptions = computed(() => [
 ])
 const columns = computed<Column[]>(() => [
   { key: 'model', label: t('admin.channels.catalog.model'), mobileRole: 'title' },
-  ...priceColumns.map(column => ({ key: column.key, label: t(column.short ?? column.label), fullLabel: t(column.label), mobileRole: 'pair' as const })),
+  ...priceColumns.map(column => ({ key: column.key, label: t(column.short ?? column.label), fullLabel: t(column.label), mobileRole: 'pair' as const, numeric: true })),
   { key: 'extra', label: t('common.more'), mobileRole: 'corner' }
 ])
 // The catalogue refreshes itself every minute; the button says when it last did.
 const refreshTitle = computed(() => fetchedAt.value ? `${t('common.refresh')} · ${t('admin.channels.catalog.fetchedAt')} ${fetchedAt.value}` : t('common.refresh'))
 const hasExchangeRate = computed(() => !!currencyRate.value && Number.isFinite(currencyRate.value.cnyPerUsd) && currencyRate.value.cnyPerUsd > 0)
 
+/** The catalogue's day, written like the day of the rate beside it. */
+function day(value: string): string {
+  const date = new Date(value)
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0')).join('-')
+}
 function validPrice(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
@@ -213,8 +224,16 @@ async function loadCatalog() {
     if (!disposed && current === generation) loading.value = false
   }
 }
+async function readRate() {
+  await loadCurrencyRate()
+  rateAsked.value = true
+}
 async function refresh() {
-  await Promise.all([loadCatalog(), loadCurrencyRate()])
+  await Promise.all([loadCatalog(), readRate()])
+}
+function clearFilters() {
+  search.value = ''
+  platform.value = 'all'
 }
 function changePage(value: number) {
   page.value = value
@@ -246,29 +265,42 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* Three facts in one band: they are read once, so they are captions, not figures. */
-:root body .standard-pricing-basis:not(#ag) { border-top: 1px solid var(--ag-rule); }
-:root body .standard-pricing-basis > p:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 8px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; font-variant-numeric: tabular-nums; }
-:root body .standard-pricing-alert:not(#ag) { border-top: 1px solid var(--ag-rule); }
-:root body .standard-pricing-alert > p:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; margin: 0; padding: 8px var(--ag-u); font-size: var(--ag-type-body); text-align: center; color: var(--ag-crit-ink) !important; }
+/* One line of captions on the axis, over the head it explains: read once, so never three boxes. */
+.standard-pricing-basis { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--ag-space-02) var(--ag-space-07); min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-05); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; font-variant-numeric: tabular-nums; }
+.standard-pricing:not(.mobile-mode) :is(.standard-pricing-basis, .standard-pricing-alert) { border-bottom: var(--ag-line) solid var(--ag-wall) !important; }
+/* Over records in frames of their own the line stands free, a title's distance above them; a failed refresh keeps its frame. */
+.standard-pricing.mobile-mode :is(.standard-pricing-basis, .standard-pricing-alert) { margin-bottom: var(--ag-space-05); }
+.standard-pricing.mobile-mode .standard-pricing-alert { border: var(--ag-line) solid var(--ag-rule) !important; background: var(--ag-paper); }
+.standard-pricing-waiting { display: grid; align-items: center; width: 20ch; height: var(--ag-lead-caption); }
+/* What is wrong, then the way to try again at its end, like every notice of these pages. */
+.standard-pricing-alert { display: flex; flex: none; align-items: center; justify-content: center; gap: var(--ag-space-04); min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-05); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; text-wrap: balance; }
+:root body .standard-pricing-alert > button:not(#ag) { min-height: var(--ag-size-xs); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 767px) {
+  .standard-pricing-alert { display: block; }
+  .standard-pricing-alert > .status-mark { margin-inline-end: var(--ag-gap-icon); }
+  :root body .standard-pricing-alert > button:not(#ag) { min-height: var(--ag-control); }
+}
 /* The provider is its mark at the left wall; every name starts on one line beside it. */
-.standard-pricing-model { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 12px; }
-:root body .standard-pricing-name:not(#ag) { overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+.standard-pricing-model { display: grid; grid-template-columns: var(--ag-icon-header) minmax(0, 1fr); align-items: center; gap: var(--ag-space-04); }
+/* A long name takes a second line inside the row's 64px. */
+:root body .standard-pricing-name:not(#ag) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
 /* A model's name is what a row is found by: it gets the room, the seven figures share the rest. */
 :root body .standard-pricing :deep(.table-wrapper tr > [data-column='model']):not(#ag):not(#ag) { width: 28%; }
-.standard-pricing-more { display: grid; place-items: center; width: 40px; height: 40px; margin-inline-end: -12px; }
-:root body .standard-pricing :deep(.table-wrapper tr > [data-column='extra']):not(#ag) { padding-inline-end: calc(var(--ag-u) * 1.5) !important; text-align: right; }
+/* An amount with its unit is one word: it uses the cell's own margins rather than break. */
+.standard-pricing [data-price='image_price'] { white-space: nowrap; }
+.standard-pricing-more { display: grid; place-items: center; width: var(--ag-control); height: var(--ag-control); margin-inline-end: calc(var(--ag-space-04) * -1); }
+:root body .standard-pricing :deep(.table-wrapper tr > [data-column='extra']):not(#ag) { padding-inline-end: var(--ag-space-06) !important; text-align: right; }
 :root body .standard-pricing :deep(.table-wrapper tr > [data-column='extra'] > .flex):not(#ag) { margin-inline: auto 0; }
 /* On a phone card the name and its mark have a line of their own, the prices stand in pairs below. */
-:root body .standard-pricing :deep(.data-card-roles > [data-mobile-role='title']):not(#ag) { flex-basis: calc(100% - 56px); min-height: 40px; }
-:root body .standard-pricing :deep(.data-card .standard-pricing-name):not(#ag) { white-space: normal; overflow-wrap: anywhere; }
+:root body .standard-pricing :deep(.data-card-roles > [data-mobile-role='title']):not(#ag) { flex-basis: calc(100% - var(--ag-size-xl) + var(--ag-space-03)); min-height: var(--ag-control); }
+:root body .standard-pricing :deep(.data-card .standard-pricing-name):not(#ag) { display: block; }
 /* Six prices stand in two rows of three, on a phone in three pairs. */
-@media (min-width: 640px) { :root body .standard-pricing :deep(.data-card-roles > [data-mobile-role='pair']):not(#ag) { flex-basis: calc(33.33% - 16px); } }
+@media (min-width: 640px) { :root body .standard-pricing :deep(.data-card-roles > [data-mobile-role='pair']):not(#ag) { flex-basis: calc(33.33% - var(--ag-space-05)); } }
 /* Beside the open sidebar of a small laptop the band is cut in thirds, so that the platform keeps its words. */
 @media (min-width: 1024px) {
   :root body .standard-pricing.mobile-mode :deep(.ag-tool-band):not(#ag) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   :root body .standard-pricing.mobile-mode :deep(.ag-record-tools):not(#ag) { grid-column: span 2; }
 }
-.standard-pricing-extra { display: grid; grid-template-columns: auto auto; gap: 4px var(--ag-u); margin: 0; font-variant-numeric: tabular-nums; }
+.standard-pricing-extra { display: grid; grid-template-columns: auto auto; gap: var(--ag-space-02) var(--ag-space-05); margin: 0; font-variant-numeric: tabular-nums; }
 .standard-pricing-extra > dd { margin: 0; text-align: right; }
 </style>

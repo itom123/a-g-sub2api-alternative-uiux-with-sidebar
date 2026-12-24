@@ -153,6 +153,8 @@ const pulseLabel = computed(() => t(`accountInsights.runway.pulse.${model.value.
 /* The four paces stand between the walls of the bar they change. */
 :root body .account-runway-basis:not(#ag):not(#ag) { width: 100%; }
 .account-runway-note > span { display: block; }
+/* On a phone the answer is read like the statement that explains it (owner, 10 December 2026). */
+@media (max-width: 639px) { :root body .account-runway-figure:not(#ag):not(#ag), :root body .account-runway-figure > strong:not(#ag):not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }
 /* Opened, it keeps the air it has when it is closed between its last line and the button. */
-.account-runway-how[open] { padding-bottom: 12px; }
+.account-runway-how[open] { padding-bottom: var(--ag-space-04); }
 </style>

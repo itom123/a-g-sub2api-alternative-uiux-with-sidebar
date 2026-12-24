@@ -53,6 +53,147 @@
     </div>
     <Toast />
   </main>
+  <!-- The board: every shared control in every state and size, drawn with the tokens. Specimens only, hidden from the
+       reading order, so the fixtures above stay the one of each that the browser checks name. Hover and focus are read by
+       pointing at a specimen or pressing Tab. -->
+  <div class="ag-shell" data-zone="observe" data-testid="gallery-board" aria-hidden="true">
+    <main class="ag-workspace">
+      <div class="ag-set">
+        <SetSection title="Buttons: 48, 40 and 32px">
+          <div class="ag-wide gallery-row">
+            <button type="button" class="btn btn-primary btn-lg">Save</button>
+            <button type="button" class="btn btn-secondary btn-lg">Cancel</button>
+            <button type="button" class="btn btn-danger btn-lg">Delete</button>
+            <button type="button" class="btn btn-secondary btn-lg" disabled>Unavailable</button>
+          </div>
+          <div class="ag-wide gallery-row">
+            <button type="button" class="btn btn-primary">Save</button>
+            <button type="button" class="btn btn-secondary"><Icon name="plus" size="sm" />Add key</button>
+            <button type="button" class="btn btn-ghost">Cancel</button>
+            <button type="button" class="btn btn-danger">Delete</button>
+            <button type="button" class="btn btn-secondary" disabled>Unavailable</button>
+            <button type="button" class="btn btn-primary" disabled aria-busy="true"><Icon name="loading" size="sm" class="animate-spin" />Saving</button>
+          </div>
+          <div class="ag-wide gallery-row">
+            <button type="button" class="btn btn-primary btn-sm">Save</button>
+            <button type="button" class="btn btn-secondary btn-sm"><Icon name="download" size="sm" />Export</button>
+            <button type="button" class="btn btn-secondary btn-sm" disabled>Unavailable</button>
+            <button type="button" class="btn btn-secondary btn-icon btn-sm" aria-label="Edit"><Icon name="edit" size="sm" /></button>
+            <RefreshButton />
+            <RefreshButton loading />
+          </div>
+          <div class="ag-wide gallery-row">
+            <button type="button" class="btn btn-secondary btn-icon" aria-label="Add"><Icon name="plus" /></button>
+            <button type="button" class="btn btn-primary btn-icon" aria-label="Add"><Icon name="plus" /></button>
+            <button type="button" class="btn btn-secondary btn-icon" aria-label="Delete" disabled><Icon name="trash" /></button>
+            <RefreshButton size="md" />
+            <ThemeToggle />
+          </div>
+          <template #foot>
+            <button type="button" class="btn btn-secondary">Cancel</button>
+            <button type="button" class="btn btn-primary">Save changes</button>
+          </template>
+        </SetSection>
+
+        <SetSection title="Fields">
+          <Input id="g-value" model-value="Studio key" label="Name" />
+          <Input id="g-empty" model-value="" label="Nickname" optional placeholder="Shown to your team" />
+          <Input id="g-error" model-value="12" label="Monthly limit" error="Enter a limit of 20 or more." />
+          <Input id="g-disabled" model-value="Unavailable" label="Organisation" disabled />
+          <Input id="g-readonly" model-value="ag-key-7f3a91" label="Key id" readonly />
+          <Input id="g-prefix" model-value="2500" label="Budget" type="number">
+            <template #prefix>¥</template>
+          </Input>
+          <div>
+            <label class="input-label" for="g-password">Password</label>
+            <div class="relative">
+              <input id="g-password" :type="reveal ? 'text' : 'password'" class="input pr-12" value="correct horse" autocomplete="off" />
+              <RevealButton v-model="reveal" />
+            </div>
+          </div>
+          <div>
+            <label class="input-label" for="g-native">Region</label>
+            <select id="g-native" class="input"><option>Singapore</option><option>London</option></select>
+          </div>
+          <div>
+            <span class="input-label">Choice</span>
+            <Select v-model="choice" :options="options" aria-label="Sample choice" />
+          </div>
+          <div>
+            <span id="g-choice-off" class="input-label">Choice that is off</span>
+            <Select model-value="one" :options="options" disabled aria-labelledby="g-choice-off" />
+          </div>
+          <div>
+            <span class="input-label">Search</span>
+            <SearchInput v-model="query" placeholder="Search keys" />
+          </div>
+          <div>
+            <span class="input-label">Logo</span>
+            <ImageUpload v-model="picture" />
+          </div>
+          <TextArea id="g-notes" model-value="Notes keep their own lines." label="Notes" />
+          <TextArea id="g-notes-off" model-value="" label="Comment" placeholder="Off until the order is paid" disabled />
+        </SetSection>
+
+        <SetSection title="Switches, radios and segments">
+          <SettingRow label="Email notices"><Toggle :model-value="true" /></SettingRow>
+          <SettingRow label="Weekly summary" hint="Sent every Monday."><Toggle :model-value="false" /></SettingRow>
+          <SettingRow label="Locked on"><Toggle :model-value="true" disabled /></SettingRow>
+          <SettingRow label="Locked off"><Toggle :model-value="false" disabled /></SettingRow>
+          <div class="ag-wide gallery-row">
+            <label class="gallery-choice"><input type="radio" name="g-radio" checked /> Balance first</label>
+            <label class="gallery-choice"><input type="radio" name="g-radio" /> Subscription first</label>
+            <label class="gallery-choice"><input type="radio" name="g-radio-off" checked disabled /> Locked choice</label>
+            <label class="gallery-choice"><input type="radio" name="g-radio-off" disabled /> Unavailable</label>
+          </div>
+          <div class="ag-wide gallery-row">
+            <div class="ag-segmented" role="group" aria-label="Range">
+              <button type="button" aria-pressed="false">Today</button>
+              <button type="button" aria-pressed="true">7 days</button>
+              <button type="button" aria-pressed="false">30 days</button>
+              <button type="button" aria-pressed="false" disabled>Year</button>
+            </div>
+            <div class="ag-segmented ag-segmented-sm" role="group" aria-label="Unit">
+              <button type="button" aria-pressed="true">Tokens</button>
+              <button type="button" aria-pressed="false">Cost</button>
+            </div>
+          </div>
+          <div class="ag-wide ag-rooms ag-choice-grid" style="--ag-rooms: 3">
+            <ChoiceButton :selected="true" label="OpenAI" platform="openai" />
+            <ChoiceButton :selected="false" label="Anthropic" platform="anthropic" />
+            <ChoiceButton :selected="false" label="Gemini" platform="gemini" disabled />
+          </div>
+        </SetSection>
+
+        <SetSection title="Tabs" bare>
+          <ViewTabs v-model="view" id-base="gallery" :tabs="views" label="Gallery views" />
+          <div class="gallery-pane">The frame under the tabs.</div>
+        </SetSection>
+
+        <SetSection v-model:open="open" title="Filters and folding" bare>
+          <div class="gallery-pane gallery-row">
+            <PhoneFilterDisclosure :active-count="1">
+              <Select v-model="choice" :options="options" aria-label="Platform filter" />
+              <Select v-model="choice" :options="options" aria-label="Status filter" />
+            </PhoneFilterDisclosure>
+          </div>
+        </SetSection>
+
+        <SetSection title="Keys beside a plot" bare>
+          <ChartKey caption="Range total" :sections="keySections" toggle />
+        </SetSection>
+
+        <div class="ag-floor">
+          <button type="button" class="btn btn-secondary">Cancel</button>
+          <button type="button" class="btn btn-secondary">Save draft</button>
+          <button type="button" class="btn btn-primary">Publish</button>
+        </div>
+        <div class="ag-floor" data-sticky>
+          <button type="button" class="btn btn-primary">Save settings</button>
+        </div>
+      </div>
+    </main>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -67,6 +208,16 @@ import GroupOptionItem from '../src/components/common/GroupOptionItem.vue'
 import DateRangePicker from '../src/components/common/DateRangePicker.vue'
 import BaseDialog from '../src/components/common/BaseDialog.vue'
 import HelpTooltip from '../src/components/common/HelpTooltip.vue'
+import SetSection from '../src/components/common/SetSection.vue'
+import SettingRow from '../src/components/common/SettingRow.vue'
+import ViewTabs from '../src/components/common/ViewTabs.vue'
+import ChoiceButton from '../src/components/common/ChoiceButton.vue'
+import SearchInput from '../src/components/common/SearchInput.vue'
+import ImageUpload from '../src/components/common/ImageUpload.vue'
+import RevealButton from '../src/components/common/RevealButton.vue'
+import RefreshButton from '../src/components/common/RefreshButton.vue'
+import ThemeToggle from '../src/components/common/ThemeToggle.vue'
+import PhoneFilterDisclosure from '../src/components/common/PhoneFilterDisclosure.vue'
 import Icon from '../src/components/icons/Icon.vue'
 import Toast from '../src/components/common/Toast.vue'
 import { useAppStore } from '../src/stores/app'
@@ -93,4 +244,21 @@ const groupOptions = [
   { value: 1, label: 'Primary group', rate: 0.25, description: 'Selected group description.' },
   { value: 2, label: 'Secondary group', rate: 0.2, description: 'Another group description.' },
 ]
+const reveal = ref(false)
+const query = ref('studio')
+const picture = ref('')
+const open = ref(true)
+const view = ref<'keys' | 'tokens' | 'platform'>('keys')
+const views = [
+  { value: 'keys' as const, label: 'Keys', count: 3 },
+  { value: 'tokens' as const, label: 'Tokens' },
+  { value: 'platform' as const, label: 'Platforms', alert: { tone: 'warn' as const, text: '85%' } },
+]
 </script>
+
+<style scoped>
+/* Specimens side by side, at their own widths. */
+.gallery-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-gap-group); }
+.gallery-choice { display: inline-flex; align-items: center; gap: var(--ag-gap-icon); min-height: var(--ag-control); }
+.gallery-pane { padding: var(--ag-pad-room); }
+</style>

@@ -1,7 +1,10 @@
 <template>
   <BaseDialog :show="show" :title="title" width="extra-wide" :close-on-click-outside="true" @close="close">
     <div v-if="loading" class="ag-room-state"><LoadingSpinner size="md" /></div>
-    <EmptyState v-else-if="!detail" compact :title="emptyText" />
+    <div v-else-if="!detail" class="ag-room-state">
+      <EmptyState v-if="errorId" role="alert" compact retry :title="t('admin.ops.failedToLoadErrorDetail')" @retry="load(errorId)" />
+      <EmptyState v-else compact :title="t('admin.ops.errorDetail.noErrorSelected')" />
+    </div>
     <div v-else class="ag-sections">
       <!-- What went wrong, in the words nearest the cause; then where it happened. -->
       <p v-if="rootCauseMessage" class="ops-cause" data-testid="error-detail-cause">{{ readable(rootCauseMessage) }}</p>
@@ -187,8 +190,6 @@ const title = computed(() => {
   return t('admin.ops.errorDetail.titleWithId', { id: String(props.errorId) })
 })
 
-const emptyText = computed(() => t('admin.ops.errorDetail.noErrorSelected'))
-
 function isUpstreamError(d: OpsErrorDetail | null): boolean {
   if (!d) return false
   const phase = String(d.phase || '').toLowerCase()
@@ -276,6 +277,16 @@ function prettyJSON(raw?: string): string {
   }
 }
 
+function load(id: number) {
+  expandedUpstreamDetailIds.value = new Set()
+  fetchDetail(id)
+  if (props.errorType === 'request') {
+    fetchCorrelatedUpstreamErrors(id)
+  } else {
+    correlatedUpstream.value = []
+  }
+}
+
 async function fetchDetail(id: number) {
   loading.value = true
   try {
@@ -297,43 +308,37 @@ watch(
       detail.value = null
       return
     }
-    if (typeof id === 'number' && id > 0) {
-      expandedUpstreamDetailIds.value = new Set()
-      fetchDetail(id)
-      if (props.errorType === 'request') {
-        fetchCorrelatedUpstreamErrors(id)
-      } else {
-        correlatedUpstream.value = []
-      }
-    }
+    if (typeof id === 'number' && id > 0) load(id)
   },
   { immediate: true }
 )
 </script>
 
 <style scoped>
-:root body .ops-cause:not(#ag) { margin: 0; padding: calc(var(--ag-u) * 1.5); font-size: var(--ag-type-title); font-weight: 700; line-height: 24px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+:root body .ops-cause:not(#ag) { margin: 0; padding: var(--ag-space-06); font-size: var(--ag-type-title); font-weight: 600; line-height: var(--ag-lead-title); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 .ops-facts { margin: 0; }
-:root body .ops-facts > div:not(#ag) { display: grid; align-content: center; justify-items: center; min-width: 0; min-height: 84px; padding: 12px var(--ag-u); text-align: center; }
-:root body .ops-facts dt:not(#ag), :root body .ops-headers dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .ops-facts dd:not(#ag) { max-width: 100%; margin: 4px 0 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
-:root body .ops-kept:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-:root body .ops-facts dd + dd:not(#ag) { margin: 0; font-weight: 400; }
+:root body .ops-facts > div:not(#ag) { display: grid; align-content: center; justify-items: center; min-width: 0; min-height: var(--ag-space-11); padding: var(--ag-space-04) var(--ag-space-05); text-align: center; }
+:root body .ops-facts dt:not(#ag), :root body .ops-headers dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ops-facts dd:not(#ag) { max-width: 100%; margin: var(--ag-space-02) 0 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+:root body .ops-kept:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-06); border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ops-facts dd + dd:not(#ag) { margin: 0; font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 .ops-headers { margin: 0; }
 .ops-headers + .ops-headers { border-top: 1px solid var(--ag-rule); }
-.ops-headers > div { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-u); min-height: var(--ag-band); padding: 0 calc(var(--ag-u) * 1.5); }
+.ops-headers > div { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-05); min-height: var(--ag-band); padding: 0 var(--ag-space-06); }
 :root body .ops-headers > div + div:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .ops-headers dd:not(#ag) { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--ag-type-caption); line-height: 20px; overflow-wrap: anywhere; }
+:root body .ops-headers dd:not(#ag) { display: flex; align-items: center; gap: var(--ag-space-03); margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
 :root body .ops-headers dd > span:not(#ag) { min-width: 0; text-align: right; }
-:root body .ops-payload:not(#ag) { max-height: 360px; margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); overflow: auto; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The mark, not the edge of its square, ends on the line of the values above it. */
+:root body .ops-headers .ag-row-action:not(#ag) { flex: none; margin-inline-end: calc(var(--ag-space-03) * -1); }
+:root body .ops-payload:not(#ag) { max-height: 360px; margin: 0; padding: var(--ag-space-05) var(--ag-space-06); overflow: auto; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ops-attempts { margin: 0; padding: 0; list-style: none; }
 :root body .ops-attempts > li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .ops-attempt:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: var(--ag-u); width: 100%; min-height: 64px; padding: 8px calc(var(--ag-u) * 1.5); border: 0 !important; background: transparent !important; text-align: left; font-variant-numeric: tabular-nums; }
+:root body .ops-attempt:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto var(--ag-icon-control); align-items: center; gap: var(--ag-space-05); width: 100%; min-height: var(--ag-row-list-tall); padding: var(--ag-space-03) var(--ag-space-06); border: 0 !important; background: transparent !important; text-align: left; font-variant-numeric: tabular-nums; }
 .ops-attempt-what { display: grid; min-width: 0; }
-:root body .ops-attempt strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; overflow-wrap: anywhere; }
-:root body .ops-attempt small:not(#ag) { font-size: var(--ag-type-caption); line-height: 20px; overflow-wrap: anywhere; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ops-attempt strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+:root body .ops-attempt small:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 @media (max-width: 767px) {
-  .ops-headers > div { padding-inline: var(--ag-u); }
-  :root body .ops-payload:not(#ag), :root body .ops-attempt:not(#ag), :root body .ops-kept:not(#ag), :root body .ops-cause:not(#ag) { padding-inline: var(--ag-u); }
+  .ops-headers > div { padding-inline: var(--ag-space-05); }
+  :root body .ops-payload:not(#ag), :root body .ops-attempt:not(#ag), :root body .ops-kept:not(#ag), :root body .ops-cause:not(#ag) { padding-inline: var(--ag-space-05); }
 }
 </style>

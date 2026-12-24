@@ -27,6 +27,28 @@ for (const locale of ['en', 'zh'] as const) {
   })
 }
 
+test('the keyboard starts in the first field and comes back to the control that asked, not on a touch screen', async ({ page }) => {
+  await prepare(page, 'light', false)
+  await page.route('**/api/v1/auth/login', route => route.fulfill({ status: 400, json: { code: 400, message: 'fixture refusal' } }))
+  await page.goto('/login')
+  const email = page.locator('#email')
+  const password = page.locator('#password')
+  await expect(email).toBeEnabled()
+  const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+  // The field is off until the settings are there, so the browser's own autofocus never reaches it.
+  await (touch ? expect(email).not.toBeFocused() : expect(email).toBeFocused())
+  await email.fill('fixture@example.invalid')
+  await password.fill('fixture-password')
+  for (const asked of [password, page.locator('form button[type=submit]')]) {
+    const answer = page.waitForResponse('**/api/v1/auth/login')
+    await asked.press('Enter')
+    await answer
+    await expect(page.getByRole('alert').filter({ hasText: 'fixture refusal' }).first()).toBeVisible()
+    await expect(asked).toBeEnabled()
+    await (touch ? expect(asked).not.toBeFocused() : expect(asked).toBeFocused())
+  }
+})
+
 for (const role of ['user','admin'] as const) {
   for (const mfa of [false,true]) {
     test('ordinary AG sign-in '+role+(mfa ? ' with MFA' : ''),async({page})=>{
@@ -52,7 +74,7 @@ for (const role of ['user','admin'] as const) {
       await page.locator('#password').fill('fixture-password')
       await page.locator('form button[type=submit]').click()
       if(mfa) {
-        const dialog=page.getByRole('dialog',{name:'Two-Factor Authentication'})
+        const dialog=page.getByRole('dialog',{name:'Two-factor check',exact:true})
         await expect(dialog).toBeVisible()
         const digits=dialog.locator('input[maxlength="1"]')
         for(let i=0;i<6;i++) await digits.nth(i).fill('654321'[i])

@@ -10,5 +10,5 @@ defineProps<{ src?: string; name: string }>()
 
 <style scoped>
 .profile-portrait { display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; object-fit: cover; }
-:root body span.profile-portrait:not(#ag) { background: var(--ag-ink); color: var(--ag-paper) !important; font-size: var(--ag-type-hero); font-weight: 700; line-height: 48px; }
+:root body span.profile-portrait:not(#ag) { background: var(--ag-ink); color: var(--ag-paper) !important; font-size: var(--ag-type-hero); font-weight: 600; line-height: var(--ag-lead-hero); }
 </style>

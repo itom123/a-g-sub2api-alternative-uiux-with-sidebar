@@ -40,6 +40,7 @@ vi.mock('@/api/payment', () => ({
 
 vi.mock('qrcode', () => ({
   default: {
+    create: () => ({ modules: { size: 29 } }),
     toCanvas,
   },
 }))

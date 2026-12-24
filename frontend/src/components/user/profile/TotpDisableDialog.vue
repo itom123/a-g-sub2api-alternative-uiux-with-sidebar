@@ -161,9 +161,9 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.totp-body { display: grid; gap: calc(var(--ag-u) * 1.5); }
-.totp-wait { display: grid; place-items: center; min-height: calc(var(--ag-u) * 10); }
-/* The code and its button are one control cut in two equal halves. */
-.code-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-:root body .code-pair > .btn:not(#ag) { justify-content: center; height: var(--ag-control); border-left: 0 !important; }
+.totp-body { display: grid; gap: var(--ag-space-06); }
+.totp-wait { display: grid; place-items: center; min-height: var(--ag-space-13); }
+/* The code and the button that sends it: two free controls in equal halves. */
+.code-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-gap-set); }
+:root body .code-pair > .btn:not(#ag) { justify-content: center; height: var(--ag-control); }
 </style>

@@ -46,21 +46,21 @@ const { statusLabel, formatLatency, formatMonitorModel } = useChannelMonitorForm
 </script>
 
 <style scoped>
-.monitor-results { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.monitor-results { display: grid; gap: var(--ag-gap-wall); margin: 0; padding: 0; list-style: none; }
 /* The soft line lies in the gap, so every row keeps its height. */
 .monitor-results > li + li::before { content: ''; position: absolute; inset: -1px 0 auto; height: 1px; background: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
-.monitor-results > li { position: relative; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; align-content: center; gap: 4px 16px; min-height: 64px; padding: 12px 24px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
-.monitor-results strong { overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
-.monitor-result-state { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; font-weight: 600; white-space: nowrap; }
+.monitor-results > li { position: relative; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; align-content: center; gap: var(--ag-space-02) var(--ag-space-05); min-height: var(--ag-row-list-tall); padding: var(--ag-space-04) var(--ag-space-06); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; font-variant-numeric: tabular-nums; }
+.monitor-results strong { overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+.monitor-result-state { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--ag-space-03); font-weight: 600; white-space: nowrap; }
 :root body .monitor-result-state[data-state='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .monitor-result-state:is([data-state='bad'], [data-state='issue']):not(#ag) { color: var(--ag-crit-ink) !important; }
 .monitor-results > li > :nth-child(n + 4) { grid-column: 1 / -1; min-width: 0; text-align: start; }
-:root body .monitor-results > li > p:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: 20px; overflow-wrap: anywhere; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .monitor-results > li > p:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 /* A quota begins at the row's own edge: window, bar, share and what is left of its time stand one even step apart. */
-:root body .monitor-results :deep(.gap-1):not(#ag) { gap: 8px; }
+:root body .monitor-results :deep(.gap-1):not(#ag) { gap: var(--ag-space-03); }
 :root body .monitor-results :deep(.gap-1 > span):not(#ag) { width: auto; padding-inline: 0; }
 @media (max-width: 767px) {
-  .monitor-results > li { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 16px; }
+  .monitor-results > li { grid-template-columns: minmax(0, 1fr) auto; padding-inline: var(--ag-space-05); }
   .monitor-results strong { grid-column: 1 / -1; }
   .monitor-results > li > span:first-of-type { text-align: start; }
 }

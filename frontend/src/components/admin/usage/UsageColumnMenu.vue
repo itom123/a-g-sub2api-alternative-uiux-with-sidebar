@@ -45,6 +45,6 @@ const anchor = ref<HTMLElement | null>(null)
 </script>
 
 <style scoped>
-/* Four tools beside the open index: the words stay on one line, as those beside them do, and the mark goes. */
-@media (min-width: 1024px) and (max-width: 1151px) { :root body .usage-tools:has(> :nth-child(4)) > .usage-columns > .btn > svg:not(#ag) { display: none; } }
+/* On a phone the button has the width for its word; the mark alone would not say what it opens. */
+@media (max-width: 639px) { .usage-columns .ag-tool-label { display: inline; } }
 </style>

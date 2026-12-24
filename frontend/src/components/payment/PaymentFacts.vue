@@ -1,6 +1,6 @@
 <template>
   <!-- The facts of one payment in equal rooms under its state. -->
-  <dl class="ag-rooms ag-figures pay-facts" data-pair :style="{ '--ag-rooms': columns, '--pay-lines': noted ? 3 : 2 }">
+  <dl class="ag-rooms ag-figures pay-facts" data-pair :style="{ '--ag-rooms': columns }">
     <div v-for="(fact, index) in facts" :key="fact.key" :style="lastRoom(index, facts.length, columns)">
       <dt>{{ fact.label }}</dt>
       <dd :data-testid="fact.testid" :data-words="fact.words ? '' : undefined" :title="fact.title"><OrderNumber v-if="fact.key === 'number'" :value="fact.value" /><template v-else>{{ fact.value }}</template></dd>
@@ -31,16 +31,8 @@ const noted = computed(() => props.facts.some(fact => fact.note))
 </script>
 
 <style scoped>
-/* Names, figures and notes of a row share its lines (subgrid), however long each of them is. */
-:root body .pay-facts > div:not(#ag) { display: grid; grid-template-rows: subgrid; grid-row: span var(--pay-lines); align-items: center; justify-items: center; row-gap: 4px; padding-block: 22px; }
-:root body .pay-facts > div:has(> .ag-figure-note):not(#ag) { padding-block: 16px; }
-:root body .pay-facts > div > dt:not(#ag) { align-self: end; }
-:root body .pay-facts > div > .ag-figure-note:not(#ag) { align-self: start; text-wrap: balance; }
-:root body .pay-facts dd[data-words]:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-/* Pairs on a phone; the odd one at the end takes its row, and keeps no line for a neighbour's note. */
-@media (max-width: 767px) {
-  .pay-facts > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  :root body .pay-facts > div:last-child:nth-child(odd):not(#ag) { grid-template-rows: none; grid-row: auto; }
-  :root body .pay-facts > div:last-child:nth-child(odd) > .ag-figure-note[aria-hidden]:not(#ag) { display: none; }
-}
+/* A word or a number to copy is one step smaller; it stands level with the middle of the figures beside it. */
+:root body .pay-facts > div > dd[data-words]:not(#ag):not(#ag) { align-self: center; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+/* On a phone the odd one at the end takes its row, and keeps no line for a neighbour's note. */
+@media (max-width: 767px) { :root body .pay-facts > div:last-child:nth-child(odd) > .ag-figure-note[aria-hidden]:not(#ag) { display: none; } }
 </style>

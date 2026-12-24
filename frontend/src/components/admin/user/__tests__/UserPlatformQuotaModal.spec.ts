@@ -156,6 +156,35 @@ describe('UserPlatformQuotaModal', () => {
     expect(w.findAll('tbody tr').map(row => row.find('td').text())).toEqual(['Anthropic', 'OpenAI', 'Gemini'])
   })
 
+  it('says that the limits could not be read, saves nothing over them, and reads them again', async () => {
+    apiMocks.getPlatformQuotas.mockRejectedValueOnce(new Error('offline'))
+    const w = await mountAndOpen({ folded: true })
+    const save = () => w.findAll('button').find(b => b.text() === 'admin.users.platformQuota.save')!
+    expect(w.get('[role="alert"]').text()).toContain('admin.users.platformQuota.loadFailed')
+    expect(w.find('[data-testid="quota-all-platforms"]').exists()).toBe(false)
+    expect(save().attributes('disabled')).toBeDefined()
+    await save().trigger('click')
+    expect(apiMocks.updatePlatformQuotas).not.toHaveBeenCalled()
+    await w.get('[data-testid="empty-retry"]').trigger('click')
+    await flushPromises()
+    expect(apiMocks.getPlatformQuotas).toHaveBeenCalledTimes(2)
+    expect(w.find('[role="alert"]').exists()).toBe(false)
+    expect(save().attributes('disabled')).toBeUndefined()
+  })
+
+  it('never shows the limits of one user under the name of the next', async () => {
+    let answer!: (value: unknown) => void
+    const limit = (daily: number) => ({ platform_quotas: [{ platform: 'openai', daily_limit_usd: daily, weekly_limit_usd: null, monthly_limit_usd: null }] })
+    apiMocks.getPlatformQuotas.mockReturnValueOnce(new Promise(resolve => { answer = resolve })).mockResolvedValueOnce(limit(2))
+    const w = await mountAndOpen({ folded: true })
+    await w.setProps({ show: false })
+    await w.setProps({ show: true, user: { ...makeUser(), id: 100 } })
+    await flushPromises()
+    answer(limit(1))
+    await flushPromises()
+    expect(w.findAll('input[type=number]')[0].element).toHaveProperty('value', '2')
+  })
+
   it.each(['kimi', 'zhipu', 'deepseek', 'minimax', 'opencode_go', 'typesafe', 'command_code', 'cline'] as const)(
     'saves edits to %s without erasing existing platform limits', async (platform) => {
       const existing: PlatformQuotaUpdateItem[] = [

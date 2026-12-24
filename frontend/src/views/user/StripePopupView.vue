@@ -1,11 +1,11 @@
 <template>
   <PaymentSheet>
-    <div class="ag-set">
+    <div class="ag-sheet pay-card">
       <PaymentState v-if="error" mark="fail" :title="error" />
       <PaymentState v-else-if="success" mark="done" :title="t('payment.result.success')" />
       <PaymentState v-else mark="wait" :title="hint" />
       <PaymentFacts v-if="amount" :facts="facts" />
-      <div v-if="error || success" class="ag-floor">
+      <div v-if="error || success" class="ag-floor" data-bleed>
         <button class="btn btn-primary" @click="closeWindow">{{ t('common.close') }}</button>
       </div>
     </div>

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AG_&gt; visual identity</title></head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import { createApp } from 'vue'
+      import { createPinia } from 'pinia'
+      import { createRouter, createMemoryHistory } from 'vue-router'
+      import { i18n, initI18n } from '/src/i18n/index.ts'
+      import Identity from './Identity.vue'
+      import '/src/style.css'
+      // Same stylesheets as src/main.ts: the sheets show the product's own parts and values, never a drawing of them.
+      import '/src/styles/ag-tokens.css'
+      import '/src/styles/goblin.css'
+      import '/src/styles/ag-system.css'
+      import '/src/styles/ag-composition.css'
+      import '/src/styles/ag-overlays.css'
+      await initI18n()
+      const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:all(.*)*', component: { template: '<i />' } }] })
+      createApp(Identity).use(createPinia()).use(i18n).use(router).mount('#app')
+    </script>
+  </body>
+</html>

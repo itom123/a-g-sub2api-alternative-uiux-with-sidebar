@@ -276,10 +276,12 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* The check is a room of the frame like any other button. */
+/* The check is a room of the frame like any other button: its surface answers, its ring lies inside. */
 .aliyun-captcha-wrapper { width: 100%; }
-:root body .aliyun-captcha-button:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: var(--ag-band); padding: 0 var(--ag-u); border: 0; background: var(--ag-paper); font-size: var(--ag-type-body); font-weight: 500; }
-:root body .aliyun-captcha-button:is(:hover, :focus-visible):not(:disabled):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body .aliyun-captcha-button:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); width: 100%; height: var(--ag-band); padding: 0 var(--ag-space-05); border: 0; background: var(--ag-paper); font-size: var(--ag-type-body); font-weight: 400; }
+:root body .aliyun-captcha-button:hover:not(:disabled):not(#ag) { background: var(--ag-hover); }
+:root body .aliyun-captcha-button:active:not(:disabled):not(#ag) { background: var(--ag-active); }
+:root body .aliyun-captcha-button:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -2); }
 :root body .aliyun-captcha-button:disabled:not(#ag) { opacity: 1 !important; }
-.aliyun-captcha-icon { flex: none; width: 20px; height: 20px; }
+.aliyun-captcha-icon { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); }
 </style>

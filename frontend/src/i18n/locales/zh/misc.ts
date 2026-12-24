@@ -86,7 +86,7 @@ export default {
   purchase: {
     title: '充值/订阅',
     bill: {
-      loadFailed: '暂时无法读取已保存的账单。为核实已有付款，本次支付已暂停，请重试。',
+      loadFailed: '暂时无法读取已保存的账单。为核实已有付款，本次支付已暂停。',
       back: '返回套餐列表',
       "title": "订阅账单",
       "next": "下一笔应付：{amount}",
@@ -172,7 +172,7 @@ export default {
       adminDisabled: '管理员已关闭此功能，如需开启请联系管理员。',
       saved: '设置已保存'
     },
-    failedToLoad: '加载订阅失败',
+    failedToLoad: '订阅加载失败',
     status: {
       active: '有效',
       expired: '已过期',
@@ -257,6 +257,7 @@ export default {
       cancelled: '订单已取消',
       cancelledDesc: '您已取消本次支付',
       waitingPayment: '等待支付…',
+      done: '完成',
       cancelOrder: '取消订单',
       alipayOpening: '正在打开支付宝',
       alipayContinueInApp: '请在支付宝中完成支付',
@@ -309,7 +310,9 @@ export default {
     tabSubscribe: '订阅',
     noPlans: '暂无可用订阅套餐',
     notAvailable: '充值功能暂未开放',
-    billingUnavailable: '充值与订阅均暂未开放，请联系管理员。',
+    billingUnavailable: '充值与订阅均暂未开放',
+    billingUnavailableHint: '请联系管理员。',
+    loadFailed: '支付信息加载失败',
     confirmSubscription: '确认订阅',
     cancellationChecking: '正在确认网关订单关闭，尚未完成取消。您可以重试取消，或先返回正常页面；请勿重复付款。',
     oneTimeSubscription: '订阅一次性全额支付，不再使用分次支付。',
@@ -324,7 +327,7 @@ export default {
     refundReason: '退款原因',
     refundReasonPlaceholder: '请描述您的退款原因',
     stripeLoadFailed: '支付组件加载失败，请刷新页面重试',
-    stripeMissingParams: '缺少订单ID或支付密钥',
+    stripeMissingParams: '缺少订单 ID 或支付密钥',
     stripeNotConfigured: 'Stripe 未配置',
     airwallexLoadFailed: 'Airwallex 支付组件加载失败，请刷新页面重试',
     airwallexMissingParams: '缺少 Airwallex 支付参数',
@@ -426,7 +429,7 @@ export default {
       installmentScheduleHint: "可选，用逗号分隔，例如 8, 5。各笔合计必须等于人民币固定总价；留空则自动按每笔不超过 1000 元计算。",
       installmentScheduleInvalid: "每笔须为正数且不超过 1000 元，各笔合计须恰好等于人民币固定总价。",
       fixedCnyPrice: '人民币固定收款总额',
-      fixedCnyPriceHint: '可选：包含手续费、不经汇率换算的精确收款总额。填 0 沿用原套餐价格。',
+      fixedCnyPriceHint: '包含手续费、不经汇率换算的精确收款总额。填\u00a00\u00a0沿用原套餐价格。',
       subscriptionAccess: {
         title: '订阅入口访问名单',
         description: '勾选可使用订阅入口的校区账号后保存；管理员始终可见。',

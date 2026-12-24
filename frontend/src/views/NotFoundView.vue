@@ -8,7 +8,7 @@
       <p v-if="app.contactInfo" class="ag-auth-note ag-missing-contact">
         <strong>{{ t('common.contactSupport') }}</strong> {{ app.contactInfo }}
       </p>
-      <div class="ag-floor">
+      <div class="ag-floor" data-bleed>
         <button type="button" class="btn btn-secondary" @click="goBack">{{ t('common.back') }}</button>
         <RouterLink to="/dashboard" class="btn btn-primary">{{ t('common.goToDashboard') }}</RouterLink>
       </div>
@@ -33,6 +33,6 @@ function goBack() {
 </script>
 
 <style scoped>
-:root body .ag-missing-code:not(#ag):not(#ag-size) { font-size: var(--ag-type-display); font-weight: 700; line-height: var(--ag-lead-display); }
+:root body .ag-missing-code:not(#ag):not(#ag-size) { font-size: var(--ag-type-display); font-weight: 600; line-height: var(--ag-lead-display); }
 .ag-missing-contact { overflow-wrap: anywhere; }
 </style>

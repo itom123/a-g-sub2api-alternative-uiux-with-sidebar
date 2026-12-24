@@ -15,5 +15,5 @@ const displayValue = computed(() => (props.value === null || Number.isNaN(props.
 </script>
 
 <style scoped>
-:root body .monitor-availability:not(#ag) { font-size: var(--ag-type-body); font-weight: 700; line-height: 24px; font-variant-numeric: tabular-nums; }
+:root body .monitor-availability:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
 </style>

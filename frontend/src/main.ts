@@ -9,6 +9,7 @@ import { isIOSDevice } from '@/utils/device'
 import './style.css'
 // Chinese in one sharp face for every visitor: Noto Sans SC, self-hosted in unicode-range slices (OFL-1.1).
 import '@fontsource-variable/noto-sans-sc'
+import './styles/ag-tokens.css'
 import './styles/goblin.css'
 import './styles/ag-system.css'
 import './styles/ag-composition.css'

@@ -22,7 +22,19 @@ describe('balance operation error feedback', () => {
     await w.get('input[type="number"]').setValue('140')
     await w.get('form').trigger('submit'); await flushPromises()
     expect(mocks.updateBalance).toHaveBeenCalledWith(1, 20, 'add', '')
+    expect(mocks.showSuccess).toHaveBeenCalledWith('admin.users.depositSuccess')
     expect(user.balance).toBe(5)
+  })
+  it('says that money went back after a refund, never that it was a deposit', async () => {
+    currencyRate.value = { ...currencyRate.value!, cnyPerUsd: 7 }
+    mocks.updateBalance.mockResolvedValueOnce({})
+    const w = mount(UserBalanceModal, { props: { show: true, operation: 'subtract', user: { id: 1, email: 'a@example.com', balance: 5 } as AdminUser },
+      global: { stubs: { BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' } } } })
+    await w.get('input[type="number"]').setValue('14')
+    await w.get('form').trigger('submit'); await flushPromises()
+    expect(mocks.updateBalance).toHaveBeenCalledWith(1, 2, 'subtract', '')
+    expect(mocks.showSuccess).toHaveBeenCalledOnce()
+    expect(mocks.showSuccess).toHaveBeenCalledWith('admin.users.withdrawSuccess')
   })
   it.each([
     [{ message: 'User balance changed; retry' }, 'User balance changed; retry'],

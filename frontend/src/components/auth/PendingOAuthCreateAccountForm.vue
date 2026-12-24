@@ -4,6 +4,7 @@
       <OAuthField
         v-model="email"
         kind="email"
+        autofocus
         :data-testid="`${testIdPrefix}-create-account-email`"
         :disabled="isSubmitting || isSendingCode"
       />
@@ -19,37 +20,38 @@
         全局 email_verify_enabled 开关，防止把他人邮箱绑进新账号），发码端点同样不看该开关。
         因此这里不能按全局开关隐藏发码入口，否则关闭邮箱验证后用户无法完成建号。
       -->
-      <OAuthField
-        v-model="verifyCode"
-        kind="code"
-        :hint="t('auth.verificationCodeHint')"
-        :data-testid="`${testIdPrefix}-create-account-verify-code`"
-        :disabled="isSubmitting"
-      />
-      <button
-        :data-testid="`${testIdPrefix}-create-account-send-code`"
-        type="button"
-        class="btn btn-secondary ag-auth-twin"
-        :disabled="isSubmitting || isSendingCode || countdown > 0 || !email.trim() || (turnstileEnabled && !turnstileToken)"
-        @click="handleSendCode"
-      >
-        {{
-          isSendingCode
-            ? t('auth.sendingCode')
-            : countdown > 0
-              ? t('auth.resendCountdown', { countdown })
-              : t('auth.sendCode')
-        }}
-      </button>
+      <div class="ag-auth-pair">
+        <OAuthField
+          v-model="verifyCode"
+          kind="code"
+          :hint="t('auth.verificationCodeHint')"
+          :data-testid="`${testIdPrefix}-create-account-verify-code`"
+          :disabled="isSubmitting"
+        />
+        <button
+          :data-testid="`${testIdPrefix}-create-account-send-code`"
+          type="button"
+          class="btn btn-secondary ag-auth-twin"
+          :disabled="isSubmitting || isSendingCode || countdown > 0 || !email.trim() || (turnstileEnabled && !turnstileToken)"
+          @click="handleSendCode"
+        >
+          {{
+            isSendingCode
+              ? t('auth.sendingCode')
+              : countdown > 0
+                ? t('auth.resendCountdown', { countdown })
+                : t('auth.sendCode')
+          }}
+        </button>
+      </div>
       <OAuthField
         v-if="invitationCodeEnabled"
         v-model="invitationCode"
-        class="ag-wide"
         kind="invitation"
         :data-testid="`${testIdPrefix}-create-account-invitation-code`"
         :disabled="isSubmitting"
       />
-      <p v-if="sendCodeSuccess" class="ag-auth-line" role="status">{{ t('auth.codeSentTo') }} <strong>{{ email.trim() }}</strong></p>
+      <p v-if="sendCodeSuccess" class="ag-auth-line" role="status">{{ t('auth.codeSentTo') }} <strong><BreakingText :text="email.trim()" /></strong></p>
     </div>
     <div v-if="captchaEnabled" class="ag-auth-captcha">
       <TurnstileWidget
@@ -69,7 +71,7 @@
         @error="onTurnstileError"
       />
     </div>
-    <div class="ag-floor">
+    <div class="ag-floor" data-bleed>
       <button type="button" class="btn btn-secondary" :disabled="isSubmitting" @click="emitSwitchToBind">
         {{ t('auth.oauthFlow.bindExistingAccount') }}
       </button>
@@ -89,6 +91,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import BreakingText from '@/components/common/BreakingText.vue'
 import OAuthField from './OAuthField.vue'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { getPublicSettings, sendPendingOAuthVerifyCode } from '@/api/auth'
@@ -230,10 +233,10 @@ function onTurnstileVerify(token: string, randstr = '') {
   sendCodeError.value = ''
 }
 
-function onTurnstileExpire() {
+function onTurnstileExpire(renewed = false) {
   turnstileToken.value = ''
   tencentCaptchaRandstr.value = ''
-  sendCodeError.value = t('auth.turnstileExpired')
+  sendCodeError.value = renewed ? '' : t('auth.turnstileExpired')
 }
 
 function onTurnstileError() {
