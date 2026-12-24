@@ -121,3 +121,54 @@ test('the AG mark never moves while it opens and closes the sidebar', async ({ p
     }
   }
 })
+
+// Owner, 24 December 2026: with the sidebar closed, a mouse near the left edge shows it over the page.
+test('the closed sidebar visits at the left edge and stays only when the mark is pressed', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'A mouse belongs to the web view.')
+  await prepare(page, 'light', true, 'admin', 'zh', subscriptionFixtures)
+  await page.goto('/keys', { waitUntil: 'domcontentloaded' })
+  const mark = page.locator('.ag-sidebar-toggle'), sidebar = page.locator('#app-sidebar'), main = page.locator('main.ag-workspace')
+  await mark.click()
+  await expect(sidebar).toBeHidden()
+  const wide = await main.boundingBox()
+  // The mouse still stands on the mark that closed it: the sidebar does not come back by itself.
+  await page.mouse.move(24, 40)
+  await page.waitForTimeout(400)
+  await expect(sidebar).toBeHidden()
+
+  await page.mouse.move(700, 400)
+  await page.mouse.move(6, 400)
+  await expect(sidebar).toBeVisible()
+  await expect.poll(async () => (await sidebar.boundingBox())!.x).toBe(0)
+  expect(await main.boundingBox()).toEqual(wide) // it lies over the page; nothing moves
+  await expect(mark).toHaveAttribute('aria-expanded', 'false')
+  await page.mouse.move(200, 400)
+  await page.waitForTimeout(400)
+  await expect(sidebar).toBeVisible()
+  await page.mouse.move(700, 400)
+  await expect(sidebar).toBeHidden()
+
+  // Escape sends it away too.
+  await page.mouse.move(6, 400)
+  await expect(sidebar).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(sidebar).toBeHidden()
+
+  // A row opens its page, and the visit is over.
+  await page.mouse.move(700, 400)
+  await page.mouse.move(6, 400)
+  await sidebar.locator('a[href="/usage"]').click()
+  await expect(page).toHaveURL(/\/usage/)
+  await expect(sidebar).toBeHidden()
+
+  // The mark keeps it: the page makes room, and the sidebar stays where it is.
+  await page.mouse.move(700, 400)
+  await page.mouse.move(6, 400)
+  await expect(sidebar).toBeVisible()
+  await mark.click()
+  await expect(mark).toHaveAttribute('aria-expanded', 'true')
+  await page.mouse.move(700, 400)
+  await page.waitForTimeout(400)
+  await expect(sidebar).toBeVisible()
+  expect((await main.boundingBox())!.x).toBeGreaterThanOrEqual(256)
+})

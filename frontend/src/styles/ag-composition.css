@@ -242,6 +242,12 @@
 }
 :root body .ag-sidebar-toggle:hover:not(#ag) { filter: var(--ag-halo); }
 :root body .ag-sidebar-toggle:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -1px; }
+/* The closed index stands outside the window. A mouse that rests at the left edge brings it in over the page (owner,
+   24 December 2026); the page does not move, and the index leaves with the mouse. */
+@media (min-width: 1024px) {
+  :root body .sidebar.ag-sidebar-hidden:not(#ag) { visibility: hidden; transform: translateX(-100%); transition: transform var(--ag-fast-02) var(--ag-ease), visibility 0s var(--ag-fast-02); }
+  :root body .sidebar.ag-sidebar-hidden.ag-sidebar-peek:not(#ag) { visibility: visible; transform: none; transition: transform var(--ag-moderate-01) var(--ag-ease), visibility 0s; }
+}
 :root body .sidebar .sidebar-header:not(#ag) { padding-inline: calc(var(--ag-side) + var(--ag-space-09)) 0; }
 :root body .sidebar .sidebar-header .sidebar-brand:not(#ag) { flex: none; width: auto; }
 /* Where the page's own edge is already past the mark (a wide window), the tools stay on that edge. */
