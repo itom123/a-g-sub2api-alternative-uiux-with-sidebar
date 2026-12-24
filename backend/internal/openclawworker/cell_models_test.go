@@ -99,7 +99,10 @@ func applyMergePatch(target, patch map[string]any) {
 func (c *modelsCell) at(path ...string) any {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	var node any = c.config
+	return valueAt(c.config, path...)
+}
+
+func valueAt(node any, path ...string) any {
 	for _, key := range path {
 		object, _ := node.(map[string]any)
 		node = object[key]
@@ -198,13 +201,13 @@ func TestModelsReportsWhatTheCellReallyUses(t *testing.T) {
 
 func TestApplyModelsAddsAModelAndKeepsEveryChoice(t *testing.T) {
 	cell := newModelsCell(t, liveCell)
-	before := cloneJSON(cell.config).(map[string]any)
+	before := cloneJSON(cell.config)
 	got := applyTo(t, cell, mappingOf(false, "gpt-5.6-terra", append([]string{"gpt-6.3-astra"}, liveIDs...)...))
 	if got.Default != "gpt-5.6-sol" || !slices.Equal(got.Models, append(slices.Clone(liveIDs), "gpt-6.3-astra")) {
 		t.Fatalf("after adding a model: %+v", got)
 	}
 	// The new model can be picked: OpenClaw refuses a model its policy does not allow.
-	if allow := cell.at("agents", "defaults", "modelPolicy", "allow").([]any); !slices.Contains(allow, any("sub2api/gpt-6.3-astra")) || !slices.Contains(allow, any("other/private")) {
+	if allow, _ := cell.at("agents", "defaults", "modelPolicy", "allow").([]any); !slices.Contains(allow, any("sub2api/gpt-6.3-astra")) || !slices.Contains(allow, any("other/private")) {
 		t.Fatalf("allow = %v", allow)
 	}
 	if _, ok := cell.at("agents", "defaults", "models", "sub2api/gpt-6.3-astra").(map[string]any); !ok {
@@ -214,15 +217,12 @@ func TestApplyModelsAddsAModelAndKeepsEveryChoice(t *testing.T) {
 		{"agents", "entries"}, {"agents", "defaults", "model"}, {"agents", "defaults", "imageModel"}, {"agents", "defaults", "thinkingDefault"},
 		{"agents", "defaults", "models", "sub2api/gpt-5.6-sol"}, {"channels"}, {"gateway"}, {"models", "providers", "other"}, {"models", "providers", "sub2api", "apiKey"},
 	} {
-		var want any = before
-		for _, key := range path {
-			want = want.(map[string]any)[key]
-		}
-		if !reflect.DeepEqual(cell.at(path...), want) {
+		if !reflect.DeepEqual(cell.at(path...), valueAt(before, path...)) {
 			t.Fatalf("%v changed to %v", path, cell.at(path...))
 		}
 	}
-	tuned := cell.at("models", "providers", "sub2api", "models").([]any)[0].(map[string]any)
+	models, _ := cell.at("models", "providers", "sub2api", "models").([]any)
+	tuned, _ := models[0].(map[string]any)
 	if tuned["maxTokens"] != float64(32000) || tuned["reasoning"] != true || tuned["cost"] == nil {
 		t.Fatalf("an operator's settings were lost: %v", tuned)
 	}

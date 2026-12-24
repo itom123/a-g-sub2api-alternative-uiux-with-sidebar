@@ -53,17 +53,22 @@ func (c *modelConn) Rollback() error {
 	return nil
 }
 
+func textArg(args []driver.NamedValue, index int) string {
+	text, _ := args[index].Value.(string)
+	return text
+}
+
 func (c *modelConn) ExecContext(_ context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
 	c.store.mu.Lock()
 	defer c.store.mu.Unlock()
-	key := args[0].Value.(string)
+	key := textArg(args, 0)
 	if strings.HasPrefix(query, "INSERT INTO settings") {
 		if _, ok := c.store.settings[key]; !ok {
 			c.store.settings[key] = ""
 		}
 		return driver.RowsAffected(1), nil
 	}
-	c.store.settings[key] = args[1].Value.(string)
+	c.store.settings[key] = textArg(args, 1)
 	c.store.writes++
 	return driver.RowsAffected(1), nil
 }
@@ -73,7 +78,7 @@ func (c *modelConn) QueryContext(_ context.Context, query string, args []driver.
 	defer c.store.mu.Unlock()
 	switch {
 	case strings.HasPrefix(query, "SELECT value FROM settings"):
-		if value, ok := c.store.settings[args[0].Value.(string)]; ok {
+		if value, ok := c.store.settings[textArg(args, 0)]; ok {
 			return &modelRows{columns: 1, rows: [][]driver.Value{{value}}}, nil
 		}
 		return &modelRows{columns: 1}, nil
@@ -82,7 +87,7 @@ func (c *modelConn) QueryContext(_ context.Context, query string, args []driver.
 	}
 	rows := &modelRows{columns: 3}
 	for i, cell := range c.store.cells {
-		if len(args) == 0 || args[0].Value.(int64) == int64(i+1) {
+		if len(args) == 0 || args[0].Value == int64(i+1) {
 			rows.rows = append(rows.rows, []driver.Value{cell.tenant, cell.apiKeyID, map[bool]string{true: "running", false: "stopped"}[cell.live]})
 		}
 	}
