@@ -7,7 +7,7 @@ import type { PricingFormEntry } from '@/components/admin/channel/types'
 const mocks = vi.hoisted(() => ({ get:vi.fn(),set:vi.fn(),reference:vi.fn() }))
 vi.mock('../api', () => ({getPricingVisibility:mocks.get,setPricingVisibility:mocks.set}))
 vi.mock('@/api/admin/channels', () => ({getModelDefaultPricing:mocks.reference}))
-vi.mock('vue-i18n', () => ({useI18n:()=>({locale:ref('zh-CN')})}))
+vi.mock('vue-i18n', () => ({useI18n:()=>({t:(key:string)=>key,locale:ref('zh-CN')})}))
 beforeEach(() => {
  vi.clearAllMocks()
  mocks.get.mockResolvedValue({policy:{hidden_providers:[]},providers:[{id:'openai',visible:true},{id:'anthropic',visible:true}]})

@@ -3,18 +3,19 @@
     :show="show"
     :title="title"
     width="narrow"
-    :description-id="subject ? `${messageId} ${subjectId}` : messageId"
+    :description-id="subject ? `${subjectId} ${messageId}` : messageId"
     :show-close-button="showCloseButton"
     @close="handleCancel"
   >
-    <div class="space-y-4">
-      <p :id="messageId" class="whitespace-pre-line text-sm text-gray-600 [overflow-wrap:anywhere] dark:text-gray-400">{{ message }}</p>
-      <p v-if="subject" :id="subjectId" class="text-sm font-medium [overflow-wrap:anywhere]">{{ subject }}</p>
+    <div class="ag-ask">
+      <!-- Who or what first, then what follows. -->
+      <p v-if="subject" :id="subjectId" class="text-sm font-medium [overflow-wrap:anywhere]"><BreakingText :text="subject" /></p>
+      <p :id="messageId" class="whitespace-pre-line text-sm [overflow-wrap:anywhere]" :class="{ 'text-gray-600 dark:text-gray-400': subject }">{{ message }}</p>
       <slot></slot>
     </div>
 
     <template #footer>
-      <div class="flex min-w-0 flex-wrap justify-end gap-3">
+      <div>
         <button v-if="!hideCancel" type="button" class="btn btn-secondary" @click="handleCancel">
           {{ cancelText }}
         </button>
@@ -36,6 +37,7 @@
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from './BaseDialog.vue'
+import BreakingText from './BreakingText.vue'
 
 const { t } = useI18n()
 const messageId = useId()

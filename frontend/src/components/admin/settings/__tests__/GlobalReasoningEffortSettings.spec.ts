@@ -5,6 +5,8 @@ import ReasoningEffortPolicyFields from '@/components/admin/group/ReasoningEffor
 
 const api = vi.hoisted(() => ({ getGlobalReasoningEffortSettings: vi.fn(), updateGlobalReasoningEffortSettings: vi.fn() }));
 vi.mock('@/api/admin/reasoningEffort', () => api);
+const toast = vi.hoisted(() => ({ showSuccess: vi.fn(), showError: vi.fn() }));
+vi.mock('@/stores', () => ({ useAppStore: () => toast }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 
 const rules = [
@@ -33,7 +35,7 @@ describe('global reasoning effort settings', () => {
     await wrapper.findAll('button').find((button) => button.text() === 'common.save')!.trigger('click');
     await flushPromises();
     expect(api.updateGlobalReasoningEffortSettings).toHaveBeenCalledWith({ enabled: true, mappings: [rules[1], rules[0], rules[2]] });
-    expect(wrapper.get('[role="status"]').text()).toBe('admin.settings.globalReasoning.saved');
+    expect(toast.showSuccess).toHaveBeenCalledWith('admin.settings.globalReasoning.saved');
   });
 
   it('blocks saves until loading succeeds and exposes retry', async () => {
@@ -41,9 +43,10 @@ describe('global reasoning effort settings', () => {
     const wrapper = mountSettings();
     await flushPromises();
     expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined();
-    expect(wrapper.get('[role="alert"]').text()).toBe('admin.settings.globalReasoning.loadError');
+    expect(wrapper.get('[role="alert"]').text()).toBe('admin.settings.failedToLoad');
+    expect(wrapper.findAll('button').some((button) => button.text() === 'common.save')).toBe(false);
     expect(api.updateGlobalReasoningEffortSettings).not.toHaveBeenCalled();
-    await wrapper.findAll('button').find((button) => button.text() === 'admin.settings.globalReasoning.retry')!.trigger('click');
+    await wrapper.findAll('button').find((button) => button.text() === 'admin.settings.retry')!.trigger('click');
     await flushPromises();
     expect(wrapper.get('fieldset').attributes('disabled')).toBeUndefined();
   });
@@ -57,13 +60,33 @@ describe('global reasoning effort settings', () => {
     await flushPromises();
     await wrapper.findAll('button').find((button) => button.text() === 'common.save')!.trigger('click');
     expect(api.updateGlobalReasoningEffortSettings).not.toHaveBeenCalled();
+    // Back to what is stored there is nothing to save; the button stays in its place, disabled.
+    const save = () => wrapper.findAll('button').find((button) => button.text() === 'common.save')!;
     editor.vm.$emit('update:mappings', rows);
     await flushPromises();
-    api.updateGlobalReasoningEffortSettings.mockRejectedValueOnce(new Error('offline'));
-    await wrapper.findAll('button').find((button) => button.text() === 'common.save')!.trigger('click');
+    expect(save().attributes('disabled')).toBeDefined();
+    editor.vm.$emit('update:mappings', [{ ...rows[0], pairs: [{ ...rows[0].pairs[0], to: 'medium' }] }, ...rows.slice(1)]);
     await flushPromises();
+    api.updateGlobalReasoningEffortSettings.mockRejectedValueOnce(new Error('offline'));
+    await save().trigger('click');
+    await flushPromises();
+    expect(api.updateGlobalReasoningEffortSettings).toHaveBeenCalledOnce();
     expect(editor.props('mappings')).toHaveLength(3);
-    expect(wrapper.get('[role="alert"]').text()).toBe('admin.settings.globalReasoning.saveError');
+    expect(editor.props('mappings')[0].pairs[0].to).toBe('medium');
+    expect(toast.showError).toHaveBeenCalledWith('admin.settings.globalReasoning.saveError');
+  });
+
+  it('shows the rule that stands in the way when it is saved switched off', async () => {
+    const wrapper = mountSettings();
+    await flushPromises();
+    const editor = wrapper.getComponent(ReasoningEffortPolicyFields);
+    const rows = editor.props('mappings');
+    editor.vm.$emit('update:mappings', [{ ...rows[0], pairs: [{ ...rows[0].pairs[0], to: '' }] }]);
+    await wrapper.get('[role="switch"]').trigger('click');
+    expect(wrapper.get('fieldset').attributes('style')).toContain('display: none');
+    await wrapper.findAll('button').find((button) => button.text() === 'common.save')!.trigger('click');
+    expect(api.updateGlobalReasoningEffortSettings).not.toHaveBeenCalled();
+    expect(wrapper.get('fieldset').attributes('style') ?? '').not.toContain('display: none');
   });
 
   it('does not turn an invalid response into a saveable empty policy', async () => {
@@ -71,7 +94,8 @@ describe('global reasoning effort settings', () => {
     const wrapper = mountSettings();
     await flushPromises();
     expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined();
-    expect(wrapper.get('[role="alert"]').text()).toBe('admin.settings.globalReasoning.loadError');
+    expect(wrapper.get('[role="alert"]').text()).toBe('admin.settings.failedToLoad');
+    expect(wrapper.findAll('button').some((button) => button.text() === 'common.save')).toBe(false);
     expect(api.updateGlobalReasoningEffortSettings).not.toHaveBeenCalled();
   });
 });

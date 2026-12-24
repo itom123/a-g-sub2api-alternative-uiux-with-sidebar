@@ -51,25 +51,24 @@ const examples = computed<HeaderExample[]>(() => {
 
 <template>
   <div>
-    <div class="flex items-center">
+    <div class="request-id-head">
       <label :for="`${fieldId}-model`" class="input-label">{{ t('admin.accounts.upstreamRequestIdHeader') }}</label>
       <HelpTooltip width-class="w-80">
         <p>{{ t('admin.accounts.upstreamRequestIdHeaderHelp.intro') }}</p>
         <template v-if="examples.length">
-          <p class="mt-2 font-medium">{{ t('admin.accounts.upstreamRequestIdHeaderHelp.examplesTitle') }}</p>
-          <ul class="mt-1 space-y-1.5">
+          <p class="request-id-title">{{ t('admin.accounts.upstreamRequestIdHeaderHelp.examplesTitle') }}</p>
+          <!-- Whose header at the left wall, its name at the right. -->
+          <ul class="request-id-examples">
             <li v-for="item in examples" :key="item.label">
-              <div class="flex items-center justify-between gap-3">
-                <span class="text-gray-300">{{ item.label }}</span>
-                <code class="select-all rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-white">{{ item.header }}</code>
-              </div>
-              <p v-if="item.note" class="mt-0.5 text-gray-400">{{ item.note }}</p>
+              <span>{{ item.label }}<small v-if="item.note">{{ item.note }}</small></span>
+              <code>{{ item.header }}</code>
             </li>
           </ul>
         </template>
       </HelpTooltip>
     </div>
-    <input :id="`${fieldId}-model`"
+    <input
+      :id="`${fieldId}-model`"
       v-model="model"
       data-testid="upstream-request-id-header"
       type="text"
@@ -78,3 +77,14 @@ const examples = computed<HeaderExample[]>(() => {
     />
   </div>
 </template>
+
+<style scoped>
+/* The mark stands on the middle of the word's own line. */
+.request-id-head { display: flex; align-items: center; height: 24px; margin-bottom: 8px; }
+:root body .request-id-head > .input-label:not(#ag) { margin: 0; }
+.request-id-title { margin-top: 12px; font-weight: 700; }
+.request-id-examples { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.request-id-examples > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+.request-id-examples small { display: block; font-size: inherit; opacity: 0.7; }
+.request-id-examples code { font-size: inherit; text-align: right; user-select: all; }
+</style>

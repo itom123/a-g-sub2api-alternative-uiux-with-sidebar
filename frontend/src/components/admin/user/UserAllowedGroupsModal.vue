@@ -1,188 +1,87 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.users.groupConfig')" width="wide" @close="$emit('close')">
-    <div v-if="user" class="space-y-6">
-      <!-- 用户信息头部 -->
-      <div class="flex items-center gap-4 rounded-2xl bg-gradient-to-r from-primary-50 to-primary-100 p-5 dark:from-primary-900/30 dark:to-primary-800/20">
-        <div class="flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm dark:bg-dark-700">
-          <span class="text-2xl font-semibold text-primary-600 dark:text-primary-400">{{ user.email.charAt(0).toUpperCase() }}</span>
-        </div>
-        <div class="flex-1">
-          <p class="text-lg font-semibold text-gray-900 dark:text-white">{{ user.email }}</p>
-          <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ t('admin.users.groupConfigHint', { email: user.email }) }}</p>
-        </div>
-      </div>
-
-      <!-- 加载状态 -->
-      <div v-if="loading" class="flex justify-center py-12">
-        <Icon name="loading" size="2xl" class="animate-spin" aria-hidden="true" />
-      </div>
-
-      <div v-else class="space-y-6">
-        <!-- 专属分组区域 -->
-        <div v-if="exclusiveGroups.length > 0">
-          <div class="mb-3 flex items-center gap-2">
-            <div class="h-1.5 w-1.5 rounded-full bg-purple-500"></div>
-            <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.users.exclusiveGroups') }}</h4>
-            <span class="text-xs text-gray-400">({{ exclusiveGroupConfigs.filter(c => c.isSelected).length }}/{{ exclusiveGroupConfigs.length }})</span>
-          </div>
-          <div class="grid gap-3">
-            <div
-              v-for="config in exclusiveGroupConfigs"
-              :key="config.groupId"
-              class="group relative overflow-hidden rounded-xl border-2 p-4 transition-all duration-200"
-              :class="config.isSelected
-                ? 'border-primary-400 bg-primary-50/50 shadow-sm dark:border-primary-500 dark:bg-primary-900/20'
-                : 'border-gray-200 bg-white hover:border-gray-300 dark:border-dark-600 dark:bg-dark-800 dark:hover:border-dark-500'"
-            >
-              <div class="flex items-center gap-4">
-                <!-- 复选框 -->
-                <div class="flex-shrink-0">
-                  <label class="relative flex h-6 w-6 cursor-pointer items-center justify-center">
-                    <input
-                      type="checkbox"
-                      :aria-label="config.groupName"
-                      :checked="config.isSelected"
-                      @change="toggleExclusiveGroup(config.groupId)"
-                      class="peer sr-only"
-                    />
-                    <div class="h-5 w-5 rounded-md border-2 border-gray-300 transition-all peer-checked:border-primary-500 peer-checked:bg-primary-500 dark:border-dark-500 peer-checked:dark:border-primary-500">
-                      <Icon v-if="config.isSelected" name="check" size="sm" class="h-full w-full text-white" />
-                    </div>
-                  </label>
-                </div>
-
-                <!-- 分组信息 -->
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-2">
-                    <span class="text-base font-semibold text-gray-900 dark:text-white">{{ config.groupName }}</span>
-                    <span class="inline-flex items-center rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
-                      {{ t('admin.groups.exclusive') }}
-                    </span>
-                  </div>
-                  <div class="mt-1.5 flex items-center gap-3 text-sm">
-                    <span class="inline-flex items-center gap-1 text-gray-500 dark:text-gray-400">
-                      <PlatformIcon :platform="config.platform" size="xs" />
-                      <span>{{ config.platform }}</span>
-                    </span>
-                    <span class="text-gray-300 dark:text-dark-500">•</span>
-                    <span class="text-gray-500 dark:text-gray-400">
-                      {{ t('admin.users.defaultRate') }}: <span class="font-medium text-gray-700 dark:text-gray-300">{{ config.defaultRate }}x</span>
-                    </span>
-                  </div>
-                </div>
-
-                <!-- 专属倍率输入 -->
-                <div class="flex flex-shrink-0 items-center gap-3">
-                  <label :for="`${fieldId}-config-custom-rate-${config.groupId}`" class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
-                  <input :id="`${fieldId}-config-custom-rate-${config.groupId}`"
-                    type="number"
-                    step="0.001"
-                    min="0.001"
-                    :value="config.customRate ?? ''"
-                    @input="updateCustomRate(config.groupId, ($event.target as HTMLInputElement).value)"
-                    :placeholder="String(config.defaultRate)"
-                    class="hide-spinner w-24 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium transition-colors focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:border-dark-500 dark:bg-dark-700 dark:focus:border-primary-500"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 公开分组区域 -->
-        <div v-if="publicGroups.length > 0">
-          <div class="mb-3 flex flex-wrap items-center gap-2">
-            <div class="h-1.5 w-1.5 rounded-full bg-green-500"></div>
-            <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300">
-              {{ restrictPublicGroups ? t('admin.users.publicGroupsRestricted') : t('admin.users.publicGroups') }}
-            </h4>
-            <span class="text-xs text-gray-400">({{ publicGroupConfigs.length }})</span>
-            <label class="ml-auto flex cursor-pointer items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+  <BaseDialog :show="show" :title="t('admin.users.groups')" width="wide" @close="$emit('close')">
+    <div v-if="user" class="ag-sections">
+      <SetSection :title="user.email" :level="4">
+        <template v-if="!loading && publicGroupConfigs.length > 0" #default>
+          <SettingRow class="ag-wide" :label="t('admin.users.restrictPublicGroups')" :hint="t('admin.users.restrictPublicGroupsHint')" :control-id="`${fieldId}-restrict`">
+            <Toggle
+              :id="`${fieldId}-restrict`"
+              :model-value="restrictPublicGroups"
+              compact
+              :aria-label="t('admin.users.restrictPublicGroups')"
+              data-testid="restrict-public-groups"
+              @update:model-value="toggleRestrictPublicGroups"
+            />
+          </SettingRow>
+        </template>
+      </SetSection>
+      <div v-if="loading" class="ag-room-state"><LoadingSpinner size="xl" /></div>
+      <EmptyState v-else-if="loaded && groupConfigs.length === 0" :title="t('common.noGroupsAvailable')" />
+      <template v-else>
+        <!-- An exclusive group is granted row by row; an empty rate is the group's own. -->
+        <SetSection v-if="exclusiveGroupConfigs.length > 0" :title="t('admin.users.exclusiveGroups')" :level="4" bare>
+          <DataTable
+            class="ag-group-rows"
+            :columns="columns"
+            :data="exclusiveGroupConfigs"
+            row-key="groupId"
+            selectable
+            :selected-keys="selectedKeys(exclusiveGroupConfigs)"
+            :selection-label="(config: GroupRateConfig) => config.groupName"
+            @update:selected-keys="select(exclusiveGroupConfigs, $event)"
+          >
+            <template #cell-groupName="{ row }"><GroupBadge :name="row.groupName" :platform="row.platform" :show-rate="false" /></template>
+            <template #cell-defaultRate="{ value }">{{ value }}x</template>
+            <template #cell-customRate="{ row }">
               <input
-                type="checkbox"
-                :checked="restrictPublicGroups"
-                @change="toggleRestrictPublicGroups"
-                class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-500"
+                type="number"
+                step="0.001"
+                min="0.001"
+                class="input ag-rate"
+                :aria-label="`${t('admin.users.customRate')} · ${row.groupName}`"
+                :value="row.customRate ?? ''"
+                :placeholder="String(row.defaultRate)"
+                @input="updateCustomRate(row.groupId, ($event.target as HTMLInputElement).value)"
               />
-              {{ t('admin.users.restrictPublicGroups') }}
-            </label>
-          </div>
-          <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.users.restrictPublicGroupsHint') }}</p>
-          <div class="grid gap-3">
-            <div
-              v-for="config in publicGroupConfigs"
-              :key="config.groupId"
-              class="relative overflow-hidden rounded-xl border-2 border-green-200 bg-green-50/50 p-4 dark:border-green-800/50 dark:bg-green-900/10"
-            >
-              <div class="flex items-center gap-4">
-                <!-- 未开启限制时公开分组恒可用，此处仅作展示；开启后才是真实开关 -->
-                <div class="flex-shrink-0">
-                  <input
-                    :aria-label="config.groupName"
-                    v-if="restrictPublicGroups"
-                    type="checkbox"
-                    :checked="config.isSelected"
-                    @change="togglePublicGroup(config.groupId)"
-                    class="h-5 w-5 cursor-pointer rounded-md border-2 border-green-400 text-green-600 focus:ring-green-500 dark:border-green-600"
-                  />
-                  <div
-                    v-else
-                    class="flex h-5 w-5 items-center justify-center rounded-md border-2 border-green-400 bg-green-500 dark:border-green-600 dark:bg-green-600"
-                  >
-                    <Icon name="check" size="sm" class="h-full w-full text-white" />
-                  </div>
-                </div>
+            </template>
+          </DataTable>
+        </SetSection>
 
-                <!-- 分组信息 -->
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-2">
-                    <span class="text-base font-semibold text-gray-900 dark:text-white">{{ config.groupName }}</span>
-                  </div>
-                  <div class="mt-1.5 flex items-center gap-3 text-sm">
-                    <span class="inline-flex items-center gap-1 text-gray-500 dark:text-gray-400">
-                      <PlatformIcon :platform="config.platform" size="xs" />
-                      <span>{{ config.platform }}</span>
-                    </span>
-                    <span class="text-gray-300 dark:text-dark-500">•</span>
-                    <span class="text-gray-500 dark:text-gray-400">
-                      {{ t('admin.users.defaultRate') }}: <span class="font-medium text-gray-700 dark:text-gray-300">{{ config.defaultRate }}x</span>
-                    </span>
-                  </div>
-                </div>
-
-                <!-- 专属倍率输入 -->
-                <div class="flex flex-shrink-0 items-center gap-3">
-                  <label :for="`${fieldId}-config-custom-rate-2-${config.groupId}`" class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
-                  <input :id="`${fieldId}-config-custom-rate-2-${config.groupId}`"
-                    type="number"
-                    step="0.001"
-                    min="0.001"
-                    :value="config.customRate ?? ''"
-                    @input="updateCustomRate(config.groupId, ($event.target as HTMLInputElement).value)"
-                    :placeholder="String(config.defaultRate)"
-                    class="hide-spinner w-24 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium transition-colors focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:border-dark-500 dark:bg-dark-700 dark:focus:border-primary-500"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 无分组提示 -->
-        <div v-if="groups.length === 0" class="flex flex-col items-center justify-center py-12 text-center">
-          <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-dark-700">
-            <Icon name="folder" size="xl" class="text-gray-400" />
-          </div>
-          <p class="text-gray-500 dark:text-gray-400">{{ t('common.noGroupsAvailable') }}</p>
-        </div>
-      </div>
+        <!-- Public groups are open to everybody; only a restriction puts check marks in front of them. -->
+        <SetSection v-if="publicGroupConfigs.length > 0" :title="restrictPublicGroups ? t('admin.users.publicGroupsRestricted') : t('admin.users.publicGroups')" :level="4" bare>
+          <DataTable
+            class="ag-group-rows"
+            :columns="columns"
+            :data="publicGroupConfigs"
+            row-key="groupId"
+            :selectable="restrictPublicGroups"
+            :selected-keys="selectedKeys(publicGroupConfigs)"
+            :selection-label="(config: GroupRateConfig) => config.groupName"
+            @update:selected-keys="select(publicGroupConfigs, $event)"
+          >
+            <template #cell-groupName="{ row }"><GroupBadge :name="row.groupName" :platform="row.platform" :show-rate="false" /></template>
+            <template #cell-defaultRate="{ value }">{{ value }}x</template>
+            <template #cell-customRate="{ row }">
+              <input
+                type="number"
+                step="0.001"
+                min="0.001"
+                class="input ag-rate"
+                :aria-label="`${t('admin.users.customRate')} · ${row.groupName}`"
+                :value="row.customRate ?? ''"
+                :placeholder="String(row.defaultRate)"
+                @input="updateCustomRate(row.groupId, ($event.target as HTMLInputElement).value)"
+              />
+            </template>
+          </DataTable>
+        </SetSection>
+      </template>
     </div>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button @click="$emit('close')" class="btn btn-secondary px-5">{{ t('common.cancel') }}</button>
-        <button @click="handleSave" :disabled="submitting || !loaded" class="btn btn-primary px-6">
-          <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
+      <div>
+        <button type="button" class="btn btn-secondary" @click="$emit('close')">{{ t('common.cancel') }}</button>
+        <button type="button" class="btn btn-primary" :disabled="submitting || !loaded" @click="handleSave">
           {{ submitting ? t('common.saving') : t('common.save') }}
         </button>
       </div>
@@ -191,15 +90,21 @@
 </template>
 
 <script setup lang="ts">
-import Icon from '@/components/icons/Icon.vue'
 import { isManagedOpenClawGroup } from '@/utils/openclaw'
 import { useId, ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import type { AdminUser, Group, GroupPlatform } from '@/types'
+import type { Column } from '@/components/common/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import PlatformIcon from '@/components/common/PlatformIcon.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import GroupBadge from '@/components/common/GroupBadge.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
+import Toggle from '@/components/common/Toggle.vue'
 
 const fieldId = useId()
 
@@ -226,9 +131,11 @@ const loaded = ref(false)
 const submitting = ref(false)
 const restrictPublicGroups = ref(false)
 
-// 分离专属分组和公开分组
-const exclusiveGroups = computed(() => groups.value.filter((g) => g.is_exclusive))
-const publicGroups = computed(() => groups.value.filter((g) => !g.is_exclusive))
+const columns = computed<Column[]>(() => [
+  { key: 'groupName', label: t('admin.users.group'), mobileRole: 'title' },
+  { key: 'defaultRate', label: t('admin.users.defaultRate'), mobileRole: 'pair' },
+  { key: 'customRate', label: t('admin.users.customRate'), mobileRole: 'pair' }
+])
 
 const exclusiveGroupConfigs = computed(() => groupConfigs.value.filter((c) => c.isExclusive))
 const publicGroupConfigs = computed(() => groupConfigs.value.filter((c) => !c.isExclusive))
@@ -278,18 +185,9 @@ const load = async () => {
   }
 }
 
-const toggleExclusiveGroup = (groupId: number) => {
-  const config = groupConfigs.value.find((c) => c.groupId === groupId)
-  if (config && config.isExclusive) {
-    config.isSelected = !config.isSelected
-  }
-}
-
-const togglePublicGroup = (groupId: number) => {
-  const config = groupConfigs.value.find((c) => c.groupId === groupId)
-  if (config && !config.isExclusive) {
-    config.isSelected = !config.isSelected
-  }
+const selectedKeys = (configs: GroupRateConfig[]) => configs.filter((c) => c.isSelected).map((c) => c.groupId)
+const select = (configs: GroupRateConfig[], keys: Array<string | number>) => {
+  for (const config of configs) config.isSelected = keys.includes(config.groupId)
 }
 
 // 关闭限制时把公开分组全部勾回，避免保存出一份"限制已关但只勾了两个"的误导状态。
@@ -359,13 +257,14 @@ const handleSave = async () => {
 </script>
 
 <style scoped>
-/* 隐藏数字输入框的箭头按钮 */
-.hide-spinner::-webkit-outer-spin-button,
-.hide-spinner::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-.hide-spinner {
-  -moz-appearance: textfield;
-}
+/* The rates stand on the same two lines in both lists, with check marks in front of the names or without. */
+:root body .ag-sections .ag-group-rows :deep(tr > [data-column='groupName']):not(#ag):not(#ag) { width: auto; }
+:root body .ag-sections .ag-group-rows :deep(tr > :is([data-column='defaultRate'], [data-column='customRate'])):not(#ag):not(#ag) { width: 25%; }
+:root body .ag-rate:not(#ag) { width: 100%; max-width: 144px; text-align: center; appearance: textfield; }
+:root body .data-card .ag-rate:not(#ag) { max-width: none; }
+/* On a card the default stands level with the field beside it. */
+.ag-group-rows :deep(.data-card [data-field='defaultRate'] .data-card-value) { display: flex; align-items: center; min-height: var(--ag-control); }
+.ag-group-rows :deep(td .ag-group-name) { -webkit-line-clamp: 1; word-break: break-all; }
+:root body .ag-sections :deep(.ag-group-rows .data-card .ag-group-name):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; }
+.ag-rate::-webkit-outer-spin-button, .ag-rate::-webkit-inner-spin-button { margin: 0; appearance: none; }
 </style>

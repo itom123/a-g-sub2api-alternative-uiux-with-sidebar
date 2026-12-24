@@ -1,8 +1,9 @@
 <template>
-  <label class="flex flex-col items-center gap-0.5 cursor-pointer">
-    <span class="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ label }}</span>
-    <Toggle :model-value="checked" @update:model-value="emit('toggle')" :aria-label="label" compact />
-  </label>
+  <!-- One switch of a record: the list's head names it on a wide frame, its own word does on a narrow one. -->
+  <div class="record-switch">
+    <span class="record-switch-name" aria-hidden="true">{{ label }}</span>
+    <Toggle :model-value="checked" :aria-label="label" compact @update:model-value="emit('toggle')" />
+  </div>
 </template>
 
 <script setup lang="ts">

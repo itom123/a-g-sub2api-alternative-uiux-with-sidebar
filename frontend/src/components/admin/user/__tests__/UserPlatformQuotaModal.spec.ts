@@ -53,23 +53,27 @@ vi.mock('@/components/common/BaseDialog.vue', () => ({
 
 import UserPlatformQuotaModal from '../UserPlatformQuotaModal.vue'
 import { platformQuotaPlatforms } from '@/api/admin/users'
+import { platformDisplayName } from '@/constants/platformCatalog'
 
 import type { PlatformQuotaUpdateItem, UserSubscription } from '@/types'
 
 // 与后端 AllowedQuotaPlatforms 同源：平台清单中的全部具体平台。
 const QUOTA_PLATFORMS = platformQuotaPlatforms()
+const RESET = '[data-testid="quota-reset"]'
 
 function makeUser(overrides: { subscriptions?: UserSubscription[] } = {}) {
   return { id: 99, email: 'u@example.com', ...overrides } as any
 }
 
-/** 挂载并触发 show：false → true，确保 watch 被激活 */
-async function mountAndOpen(extraProps: Record<string, unknown> = {}) {
+/** 挂载并触发 show：false → true，确保 watch 被激活；默认展开没有限额的平台 */
+async function mountAndOpen({ folded = false } = {}) {
   const w = mount(UserPlatformQuotaModal, {
-    props: { show: false, user: makeUser(), ...extraProps },
+    props: { show: false, user: makeUser() },
   })
   await w.setProps({ show: true })
   await flushPromises()
+  const rest = w.find('[data-testid="quota-all-platforms"]')
+  if (!folded && rest.exists()) await rest.trigger('click')
   return w
 }
 
@@ -117,15 +121,39 @@ describe('UserPlatformQuotaModal', () => {
       expect(html).toContain(p)
     }
     const rows = w.findAll('tbody tr')
+    // A reader sees the platform's own name; the order is the backend's.
     expect(rows.map(row => row.find('td').text())).toEqual([
       'anthropic', 'openai', 'gemini', 'antigravity', 'grok',
       'kimi', 'zhipu', 'deepseek', 'minimax', 'opencode_go', 'typesafe', 'command_code', 'cline', 'ollama_cloud',
-    ])
+    ].map(platformDisplayName))
     for (const row of rows) {
       const inputs = row.findAll('input[type=number]')
       expect(inputs).toHaveLength(3)
       expect(inputs.map(input => input.element.value)).toEqual(['', '', ''])
     }
+  })
+
+  it('folds platforms without a limit behind their count and still submits all of them', async () => {
+    apiMocks.getPlatformQuotas.mockResolvedValueOnce({
+      platform_quotas: [
+        { platform: 'openai', daily_limit_usd: 10, weekly_limit_usd: null, monthly_limit_usd: null, daily_usage_usd: 1, weekly_usage_usd: 0, monthly_usage_usd: 0 },
+        { platform: 'gemini', daily_limit_usd: null, weekly_limit_usd: null, monthly_limit_usd: null, daily_usage_usd: 0, weekly_usage_usd: 0, monthly_usage_usd: 4 },
+      ],
+    })
+    const w = await mountAndOpen({ folded: true })
+    // What holds a limit or a reading is never folded away.
+    expect(w.findAll('tbody tr').map(row => row.find('td').text())).toEqual(['OpenAI', 'Gemini'])
+    const rest = w.get('[data-testid="quota-all-platforms"]')
+    expect(rest.attributes('aria-expanded')).toBe('false')
+    await w.findAll('button').find(b => b.text() === 'admin.users.platformQuota.save')!.trigger('click')
+    await flushPromises()
+    expect(apiMocks.updatePlatformQuotas.mock.calls[0][1]).toHaveLength(QUOTA_PLATFORMS.length)
+    await rest.trigger('click')
+    expect(w.findAll('tbody tr')).toHaveLength(QUOTA_PLATFORMS.length)
+    // A limit typed into an opened row keeps the row when the rest folds again.
+    await w.findAll('input[type=number]')[0].setValue('5')
+    await rest.trigger('click')
+    expect(w.findAll('tbody tr').map(row => row.find('td').text())).toEqual(['Anthropic', 'OpenAI', 'Gemini'])
   })
 
   it.each(['kimi', 'zhipu', 'deepseek', 'minimax', 'opencode_go', 'typesafe', 'command_code', 'cline'] as const)(
@@ -138,7 +166,7 @@ describe('UserPlatformQuotaModal', () => {
       ]
       apiMocks.getPlatformQuotas.mockResolvedValueOnce({ platform_quotas: existing })
       const w = await mountAndOpen()
-      const row = w.findAll('tbody tr').find(r => r.find('td').text() === platform)!
+      const row = w.findAll('tbody tr').find(r => r.find('td').text() === platformDisplayName(platform))!
       const inputs = row.findAll('input[type=number]')
       expect(inputs.map(input => input.element.value)).toEqual(['0', '', '50'])
       await inputs[1].setValue('12')
@@ -315,29 +343,31 @@ describe('UserPlatformQuotaModal', () => {
     ],
   }
 
-  it('未配置限额的平台重置按钮禁用并提示不可用', async () => {
+  it('未配置限额的平台没有重置按钮（没有可重置的窗口）', async () => {
     const w = await mountAndOpen()
-    const resetBtns = w.findAll('button').filter((b) => b.text() === '↻')
-    expect(resetBtns.length).toBe(QUOTA_PLATFORMS.length * 3) // 全平台 × 3 窗口
-    for (const b of resetBtns) {
-      expect((b.element as HTMLButtonElement).disabled).toBe(true)
-      expect(b.attributes('title')).toBe('admin.users.platformQuota.reset.unavailable')
-    }
+    expect(w.findAll('tbody tr')).toHaveLength(QUOTA_PLATFORMS.length)
+    expect(w.findAll(RESET)).toHaveLength(0)
   })
 
-  it('已保存限额的平台重置按钮可用，其余仍禁用', async () => {
+  it('填写但尚未保存的限额不会出现重置按钮', async () => {
+    const w = await mountAndOpen()
+    await w.findAll('input[type=number]')[0].setValue('5')
+    expect(w.findAll(RESET)).toHaveLength(0)
+  })
+
+  it('已保存限额的平台重置按钮可用，其余没有', async () => {
     apiMocks.getPlatformQuotas.mockResolvedValue(anthropicConfigured)
     const w = await mountAndOpen()
-    const resetBtns = w.findAll('button').filter((b) => b.text() === '↻')
-    const enabled = resetBtns.filter((b) => !(b.element as HTMLButtonElement).disabled)
+    const enabled = w.findAll(RESET).filter((b) => !(b.element as HTMLButtonElement).disabled)
     expect(enabled.length).toBe(3) // anthropic 的 daily/weekly/monthly
+    expect(enabled.every((b) => b.attributes('aria-label')!.includes('Anthropic'))).toBe(true)
     expect(enabled[0].attributes('title')).toBe('admin.users.platformQuota.reset.button')
   })
 
   it('重置按钮 confirm 取消则不调用 API', async () => {
     apiMocks.getPlatformQuotas.mockResolvedValue(anthropicConfigured)
     const w = await mountAndOpen()
-    const resetBtns = w.findAll('button').filter((b) => b.text() === '↻')
+    const resetBtns = w.findAll(RESET)
     expect(resetBtns.length).toBeGreaterThan(0)
     await resetBtns[0].trigger('click')
     await answerAction(w, false)
@@ -348,7 +378,7 @@ describe('UserPlatformQuotaModal', () => {
   it('重置按钮 confirm 确认则调用 API', async () => {
     apiMocks.getPlatformQuotas.mockResolvedValue(anthropicConfigured)
     const w = await mountAndOpen()
-    const resetBtns = w.findAll('button').filter((b) => b.text() === '↻')
+    const resetBtns = w.findAll(RESET)
     await resetBtns[0].trigger('click') // 第一个是 anthropic.daily
     await answerAction(w)
     await flushPromises()

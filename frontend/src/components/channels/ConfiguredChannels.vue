@@ -1,45 +1,66 @@
 <template>
-  <div data-testid="configured-channels" class="configured-channel-list">
-    <p class="mb-4 leading-relaxed">{{ t('catalog.configured') }}</p>
-    <EmptyState v-if="error" role="alert" :title="t('catalog.configFailed')" :description="t('catalog.retry')" />
-    <p v-else-if="loading && !channels.length">{{ t('catalog.loadingConfig') }}</p>
-    <EmptyState v-else-if="!filtered.length" :title="channels.length ? t('catalog.noChannelsMatch') : t('catalog.noChannels')" />
-    <section v-for="channel in filtered" :key="channel.id" class="configured-channel">
-      <header class="flex flex-wrap items-baseline justify-between gap-3 border-b pb-4">
-        <h2 class="text-2xl font-bold">{{ channel.name }}</h2>
-        <span class="ag-status">{{ channel.status === 'active' ? t('catalog.active') : t('catalog.inactive') }}</span>
-      </header>
-      <p class="my-4 leading-relaxed">{{ channel.description || t('catalog.noDescription') }}</p>
-      <div class="flex flex-wrap gap-3">
-        <div v-for="group in groups.filter(g => channel.group_ids.includes(g.id))" :key="group.id" class="flex flex-wrap items-baseline gap-3 border p-3">
-          <strong>{{ groupDisplayName(group.name, group.platform) }}</strong>
-          <span>{{ group.platform }} · {{ group.rate_multiplier }}× · {{ group.status === 'active' ? t('catalog.enabled') : t('catalog.disabled') }}</span>
+  <!-- What the server has configured, for administrators. A channel is a title card with its state and the way to edit it;
+       its groups are rows on the quarter lines; its mappings wait behind their count. -->
+  <div data-testid="configured-channels" class="ag-sections configured-channel-list">
+    <p v-if="error && channels.length" class="configured-line" role="alert">{{ t('catalog.refreshError') }}</p>
+    <EmptyState v-else-if="error && !loading" role="alert" :title="t('catalog.configFailed')"><template #action><button type="button" class="btn btn-secondary" @click="refresh">{{ t('catalog.reload') }}</button></template></EmptyState>
+    <div v-if="loading && !channels.length" class="ag-room-state" role="status"><LoadingSpinner /><span class="sr-only">{{ t('catalog.loadingConfig') }}</span></div>
+    <EmptyState v-else-if="!filtered.length && !error" :title="channels.length ? t('catalog.noChannelsMatch') : t('catalog.noChannels')" />
+    <SetSection v-for="channel in filtered" :key="channel.id" :title="channel.name" :level="2" bare class="configured-channel">
+      <!-- Whether it runs and whether it restricts its models: who may call what is not a detail to be opened. -->
+      <template #left><span class="configured-state"><span class="badge" :class="channel.status === 'active' ? 'badge-success' : 'badge-gray'">{{ channel.status === 'active' ? t('catalog.active') : t('catalog.inactive') }}</span><span v-if="channel.restrict_models" class="configured-restricted" :title="t('catalog.restricted')">{{ t('catalog.restrictedShort') }}</span></span></template>
+      <template #right><RouterLink to="/admin/channels/pricing?view=custom" class="btn btn-secondary" :aria-label="`${t('catalog.editMapping')} · ${channel.name}`">{{ t('catalog.editMapping') }}</RouterLink></template>
+      <div class="ag-sections">
+        <p v-if="channel.description" class="configured-line">{{ channel.description }}</p>
+        <ul v-if="groupsOf(channel).length" class="configured-rows">
+          <li v-for="group in groupsOf(channel)" :key="group.id">
+            <!-- A channel's only group carries its name: it is not said twice. -->
+            <span v-if="named(channel)" class="configured-name"><strong :title="groupDisplayName(group.name, group.platform)">{{ groupDisplayName(group.name, group.platform) }}</strong><small>{{ platformLabel(group.platform) }}</small></span>
+            <span v-else class="configured-name"><strong>{{ platformLabel(group.platform) }}</strong></span>
+            <span>{{ group.rate_multiplier }}×</span>
+            <span class="badge" :class="group.status === 'active' ? 'badge-success' : 'badge-gray'">{{ group.status === 'active' ? t('catalog.active') : t('catalog.inactive') }}</span>
+          </li>
+        </ul>
+        <button v-if="mappingsOf(channel).length" type="button" class="configured-fold" :aria-expanded="opened.has(channel.id)" :aria-controls="`${uid}-${channel.id}`" @click="toggle(channel.id)">
+          {{ t('catalog.mappings') }}<span>{{ mappingsOf(channel).length }}</span><Icon :name="opened.has(channel.id) ? 'chevronUp' : 'chevronDown'" size="xs" aria-hidden="true" />
+        </button>
+        <div v-show="opened.has(channel.id)" :id="`${uid}-${channel.id}`" class="configured-mappings">
+          <ul class="configured-rows" data-mapping>
+            <li v-for="row in mappingsOf(channel)" :key="`${row.platform}:${row.source}`">
+              <span class="ag-model-id" :title="row.source">{{ row.source }}</span>
+              <span>{{ platformLabel(row.platform) }}</span>
+              <span v-if="row.source === row.target">→ {{ t('catalog.sameName') }}</span>
+              <span v-else class="ag-model-id" :title="row.target">→ {{ row.target }}</span>
+            </li>
+          </ul>
+          <p class="configured-note"><span>{{ channel.restrict_models ? t('catalog.restricted') : t('catalog.routing') }}</span><span>{{ t('catalog.accessDepends') }}</span></p>
         </div>
       </div>
-      <details class="configured-model-mappings"><summary>{{ t('catalog.mappings') }} · {{ Object.values(channel.model_mapping).reduce((count, mapping) => count + Object.keys(mapping).length, 0) }}</summary>
-      <ul class="grid gap-2 sm:grid-cols-2">
-        <template v-for="(mapping, platform) in channel.model_mapping" :key="platform">
-          <li v-for="(target, source) in mapping" :key="source" class="min-w-0 border p-3 text-sm">
-            <span class="ag-model-id">{{ source }}</span><span v-if="source !== target"> → {{ target }}</span>
-            <span class="ml-2">{{ platform }}</span>
-          </li>
-        </template>
-      </ul>
-      </details>
-      <p class="my-3 text-sm">{{ channel.restrict_models ? t('catalog.restricted') : t('catalog.routing') }} {{ t('catalog.accessDepends') }}</p>
-      <RouterLink to="/admin/channels/pricing?view=custom" class="btn btn-secondary">{{ t('catalog.editMapping') }}</RouterLink>
-    </section>
+    </SetSection>
+    <p class="configured-note">{{ t('catalog.configured') }}</p>
   </div>
 </template>
 <script setup lang="ts">
+import { computed, onMounted, reactive, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/components/common/EmptyState.vue'
-import { computed, onMounted, ref } from 'vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import Icon from '@/components/icons/Icon.vue'
 import { list, type Channel } from '@/api/admin/channels'
 import { getAllIncludingInactive } from '@/api/admin/groups'
 import type { AdminGroup } from '@/types'
 import { groupDisplayName } from '@/utils/groupDisplayName'
+import { platformLabel } from '@/utils/platformColors'
 const { t } = useI18n()
+const uid = useId()
+/** Channels whose mappings are open. */
+const opened = reactive(new Set<number>())
+const toggle = (id: number) => { if (!opened.delete(id)) opened.add(id) }
+const groupsOf = (channel: Channel) => groups.value.filter(group => channel.group_ids.includes(group.id))
+/** Whether the groups of a channel need their names: all of its rows read the same way. */
+const named = (channel: Channel) => groupsOf(channel).some(group => groupDisplayName(group.name, group.platform) !== channel.name)
+const mappingsOf = (channel: Channel) => Object.entries(channel.model_mapping).flatMap(([platform, mapping]) => Object.entries(mapping).map(([source, target]) => ({ platform, source, target })))
 const props = defineProps<{ search: string }>()
 const channels = ref<Channel[]>([])
 const groups = ref<AdminGroup[]>([])
@@ -70,14 +91,41 @@ onMounted(refresh)
 defineExpose({ refresh, loading })
 </script>
 <style scoped>
-.configured-channel-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; }
-.configured-channel-list > p, .configured-channel-list > :not(section) { grid-column: 1 / -1; }
-.configured-channel { min-width: 0; border: 1px solid var(--ag-rule); padding: 19px 24px; }
-.configured-channel h2 { font-size: 24px; line-height: 31px; }
-.configured-channel > p { font-size: 12px; line-height: 19px; opacity: .72; }
-.configured-model-mappings { margin-top: 19px; }
-.configured-model-mappings summary { cursor: pointer; padding-bottom: 12px; font-size: 13px; font-weight: 600; }
-.configured-channel .ag-status { font-size: 12px; border: 1px solid var(--ag-rule); padding: 4px 7px; }
-@media(max-width:900px) { .configured-channel-list { grid-template-columns: minmax(0,1fr); } }
-@media(max-width:640px) { .configured-channel { padding: 15px 12px; } .configured-channel h2 { font-size: 19px; line-height: 24px; } }
+.configured-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin: auto; padding: 4px 8px; font-size: var(--ag-type-caption); line-height: 20px; }
+.configured-restricted::before { content: '·'; margin-inline: 8px; }
+:root body .configured-line:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 12px 24px; font-size: var(--ag-type-body); line-height: 24px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+/* Rows mirror: name over platform on the left wall, the rate on the axis, the state on the right wall. */
+.configured-rows { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.configured-rows > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 16px; align-items: center; min-height: 64px; box-sizing: border-box; padding: 8px 24px; font-size: var(--ag-type-caption); line-height: 20px; font-variant-numeric: tabular-nums; text-align: center; }
+.configured-rows > li + li::before { content: ''; position: absolute; inset: -1px 0 auto; height: 1px; background: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
+/* Names take one line; the whole of a very long one is its hint. */
+.configured-rows > li > *, .configured-name > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.configured-rows > li > .badge { overflow: visible; }
+.configured-rows > li > :first-child { text-align: left; }
+.configured-name { display: grid; }
+.configured-name > strong { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; }
+.configured-name > small { font-size: var(--ag-type-caption); line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+.configured-rows > li > :last-child { justify-self: end; text-align: right; }
+.configured-rows[data-mapping] > li { min-height: var(--ag-band); }
+:root body .configured-fold:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: var(--ag-band); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); }
+:root body .configured-fold > span:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; font-variant-numeric: tabular-nums; }
+:root body .configured-fold:is(:hover, :focus-visible):not(#ag), :root body .configured-channel .ag-title-side .btn:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.configured-mappings > .configured-note { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
+:root body .configured-note:not(#ag) { margin: 0; padding: 16px 24px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
+.configured-note > span { display: block; }
+:root:lang(zh) body .configured-note:not(#ag), :root:lang(zh) body .configured-line:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  /* The state and the restriction are too long for one line of half a phone, in Chinese they are not. */
+  :root:not(:lang(zh)) body .configured-state:not(#ag) { flex-direction: column; }
+  :root:not(:lang(zh)) body .configured-restricted:not(#ag)::before { content: none; }
+  .configured-rows > li { grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 16px; padding: 8px 16px; }
+  .configured-name > strong { white-space: normal; overflow-wrap: anywhere; }
+  /* A mapping on two lines: from whom, then to what; long names are written out. */
+  .configured-rows[data-mapping] > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .configured-rows[data-mapping] > li > .ag-model-id { white-space: normal; overflow-wrap: anywhere; }
+  .configured-rows[data-mapping] > li > :last-child { grid-column: 1 / -1; justify-self: start; text-align: left; }
+}
+@media (max-width: 359px) {
+  :root body .configured-channel .ag-title-side > .btn:not(#ag):not(#ag) { font-size: var(--ag-type-caption); }
+}
 </style>

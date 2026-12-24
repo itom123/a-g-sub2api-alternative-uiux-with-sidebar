@@ -1,50 +1,25 @@
 <template>
-  <div>
-    <div class="mb-1.5 flex items-center justify-between gap-3">
-      <label :for="`${fieldId}-control-ref`" class="input-label mb-0">{{ label }}</label>
-      <div ref="menuRef" class="relative">
-        <button
-          type="button"
-          data-testid="group-i18n-menu"
-          class="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium transition-colors"
-          :class="
-            activeLocale
-              ? 'bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400'
-              : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-dark-400 dark:hover:bg-dark-700 dark:hover:text-gray-200'
-          "
-          :aria-expanded="menuOpen"
-          @click="menuOpen = !menuOpen"
-        >
-          <Icon name="globe" size="sm" />
+  <!-- One text in several languages: the field keeps its place, the menu at the end of its label says which version it holds. -->
+  <div class="i18n-field">
+    <div class="i18n-field-head">
+      <label :for="`${fieldId}-control-ref`" class="input-label">{{ label }}</label>
+      <div ref="menuRef" class="i18n-field-menu" @keydown.esc="closeOnEscape">
+        <button type="button" data-testid="group-i18n-menu" :data-active="activeLocale || undefined" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
+          <Icon name="globe" size="xs" aria-hidden="true" />
           <span>{{ activeLabel }}</span>
-          <Icon
-            name="chevronDown"
-            size="xs"
-            class="transition-transform duration-200"
-            :class="{ 'rotate-180': menuOpen }"
-          />
+          <Icon name="chevronDown" size="xs" aria-hidden="true" :class="{ 'rotate-180': menuOpen }" />
         </button>
-        <div v-if="menuOpen" class="dropdown right-0 mt-1 min-w-[10rem]">
-          <button
-            v-for="option in options"
-            :key="option.code"
-            type="button"
-            :data-locale="option.code || 'default'"
-            class="dropdown-item w-full whitespace-nowrap text-left"
-            :class="{
-              'bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400':
-                option.active
-            }"
-            @click="selectLocale(option.code)"
-          >
+        <div v-if="menuOpen" class="i18n-field-list">
+          <button v-for="option in options" :key="option.code" type="button" :data-locale="option.code || 'default'" :data-active="option.active || undefined" @click="selectLocale(option.code)">
             <span>{{ option.label }}</span>
-            <Icon v-if="option.active" name="check" size="sm" class="ml-auto text-primary-500" />
+            <Icon v-if="option.active" name="check" size="sm" aria-hidden="true" />
           </button>
         </div>
       </div>
     </div>
-    <textarea :id="`${fieldId}-control-ref`"
+    <textarea
       v-if="multiline"
+      :id="`${fieldId}-control-ref`"
       v-bind="$attrs"
       ref="controlRef"
       class="input"
@@ -55,6 +30,7 @@
     ></textarea>
     <input
       v-else
+      :id="`${fieldId}-control-ref`"
       v-bind="$attrs"
       ref="controlRef"
       type="text"
@@ -141,6 +117,15 @@ const currentPlaceholder = computed(() =>
     : props.placeholder
 )
 
+// Escape closes the menu, not the dialog around it.
+function closeOnEscape(event: KeyboardEvent) {
+  if (!menuOpen.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  menuOpen.value = false
+  menuRef.value?.querySelector('button')?.focus()
+}
+
 function onInput(event: Event) {
   const value = (event.target as HTMLInputElement | HTMLTextAreaElement).value
   if (!activeLocale.value) {
@@ -179,3 +164,16 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', handleClickOutside)
 })
 </script>
+
+<style scoped>
+/* The menu takes no height of its own: this label stands on the same line as its neighbour's. */
+.i18n-field-head { position: relative; }
+.i18n-field-menu { position: absolute; top: -4px; right: 0; }
+.i18n-field-menu > button { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0; font-size: var(--ag-type-caption); line-height: 16px; }
+.i18n-field-menu > button:hover > span { text-decoration: underline; text-underline-offset: 4px; }
+.i18n-field-menu > button[data-active] { font-weight: 700; }
+.i18n-field-list { position: absolute; z-index: 40; top: calc(100% + 4px); right: 0; width: max-content; min-width: 176px; border: 1px solid var(--ag-rule); background: var(--ag-paper); }
+.i18n-field-list > button { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-u); width: 100%; min-height: var(--ag-control); padding: 8px var(--ag-u); font-size: var(--ag-type-body); line-height: 20px; text-align: left; white-space: nowrap; }
+.i18n-field-list > button[data-active] { font-weight: 700; }
+:root body .i18n-field-list > button:is(:hover, :focus-visible):not(#ag) { outline: 0 !important; background: var(--ag-paper-2) !important; }
+</style>

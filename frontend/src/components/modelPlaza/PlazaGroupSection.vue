@@ -1,57 +1,21 @@
 <template>
-  <section
-    class="pricing-group"
-  >
-    <!-- 分组头部:名称/平台/倍率徽章/专属/订阅徽章 + 描述 -->
-    <header class="pricing-group-header">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-lg font-semibold">{{ groupDisplayName(group.name, group.platform) }}</h2>
-        <span class="pricing-group-model-count">{{ t('catalog.modelCount', group.models.length) }}</span>
+  <!-- One group: at which rate, under which conditions, its models and their prices. -->
+  <SetSection class="pricing-group" :title="groupDisplayName(group.name, group.platform)" :level="2" bare>
+    <template #left><span class="ag-title-word pricing-group-rate"><span>{{ hasPersonalRate ? t('catalog.personalRate') : t('catalog.groupRate') }}</span><s v-if="hasPersonalRate" :title="t('catalog.groupRate')">{{ group.rate_multiplier }}×</s><strong>{{ group.user_rate_multiplier ?? group.rate_multiplier }}×</strong></span></template>
+    <template #right>
+      <button v-if="hasReference" type="button" class="btn btn-secondary" :aria-expanded="reference" @click="reference = !reference">{{ reference ? t('catalog.hideReference') : t('catalog.showReference') }}</button>
+    </template>
+    <div class="ag-sections">
+      <div v-if="group.description || facts.length || peakNote || longContextNote" class="pricing-group-facts">
+        <p v-if="group.description" class="pricing-group-description">{{ group.description }}</p>
+        <ul v-if="facts.length"><li v-for="fact in facts" :key="fact">{{ fact }}</li></ul>
+        <div v-if="peakNote">{{ peakNote }}</div>
+        <div v-if="longContextNote">{{ longContextNote }}</div>
       </div>
-      <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-dark-400">
-        <span>{{ hasPersonalRate ? t('catalog.personalRate') : t('catalog.groupRate') }} ×{{ group.user_rate_multiplier ?? group.rate_multiplier }}</span>
-        <span
-          v-if="group.is_exclusive && group.subscription_type !== 'subscription'"
-          class="inline-flex items-center gap-1 rounded-md bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-600 dark:bg-purple-900/20 dark:text-purple-400"
-        >
-          <Icon name="shield" size="xs" class="h-3 w-3" />
-          {{ t('modelPlaza.badges.exclusive') }}
-        </span>
-        <span
-          v-if="group.subscription_type === 'subscription'"
-          class="inline-flex items-center rounded-md bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-600 dark:bg-violet-900/20 dark:text-violet-400"
-        >
-          {{ t('modelPlaza.badges.subscription') }}
-        </span>
-      </div>
-      <p v-if="group.description" class="mt-2 whitespace-pre-line text-sm leading-6 text-gray-500 dark:text-dark-400">
-        {{ group.description }}
-      </p>
-      <div v-if="quotaSummary || group.max_reasoning_effort || group.rpm_limit" class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-dark-400">
-        <span v-if="quotaSummary">{{ t('catalog.quota', { value: quotaSummary }) }}</span>
-        <span v-if="group.max_reasoning_effort">{{ t('catalog.reasoning', { level: reasoningLabel, policy: overLimitPolicy }) }}</span>
-        <span v-if="group.rpm_limit">{{ t('catalog.rpm', { value: group.rpm_limit }) }}</span>
-      </div>
-      <p
-        v-if="peakNote"
-        class="mt-1.5 inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400"
-      >
-        <Icon name="clock" size="xs" class="h-3 w-3" />
-        {{ peakNote }}
-      </p>
-      <p
-        v-if="longContextNote"
-        class="mt-1.5 flex items-center gap-1 text-xs text-gray-500 dark:text-dark-400"
-      >
-        <Icon name="infoCircle" size="xs" class="h-3 w-3" />
-        {{ longContextNote }}
-      </p>
-    </header>
-
-    <!-- 模型价格表:整行(含 hover 底色/分区底色)顶到卡片边缘,左右留白由表格首列/末列的 padding 提供 -->
-    <div>
       <PlazaModelPricingTable
         v-if="group.models.length > 0"
+        v-model:reference="reference"
+        class="plaza-pricing-table"
         :models="group.models"
         :group-id="group.id"
         :platform="group.platform"
@@ -64,18 +28,16 @@
         :peak-window="peakWindow"
         :peak-rate-multiplier="group.peak_rate_multiplier"
       />
-      <p v-else class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
-        {{ t('modelPlaza.detail.noModels') }}
-      </p>
+      <p v-else class="ag-room-state">{{ t('modelPlaza.detail.noModels') }}</p>
     </div>
-  </section>
+  </SetSection>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { groupDisplayName } from '@/utils/groupDisplayName'
 import { useI18n } from 'vue-i18n'
-import Icon from '@/components/icons/Icon.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import PlazaModelPricingTable from './PlazaModelPricingTable.vue'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
@@ -85,6 +47,15 @@ import { formatCny } from '@/utils/currency'
 const props = defineProps<{
   group: ModelPlazaGroup
 }>()
+const reference = ref(false)
+/** Without one official price the switch would only add empty columns. */
+const hasReference = computed(() => props.group.models.some(model => model.official_pricing && !model.pricing_hidden))
+const facts = computed(() => [
+  props.group.subscription_type === 'subscription' ? t('modelPlaza.badges.subscription') : props.group.is_exclusive ? t('modelPlaza.badges.exclusive') : '',
+  quotaSummary.value ? t('catalog.quota', { value: quotaSummary.value }) : '',
+  props.group.max_reasoning_effort ? t('catalog.reasoning', { level: reasoningLabel.value, policy: overLimitPolicy.value }) : '',
+  props.group.rpm_limit ? t('catalog.rpm', { value: props.group.rpm_limit }) : '',
+].filter(Boolean))
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -100,7 +71,7 @@ const quotaSummary = computed(() => {
   const group = props.group
   const limits = ([[t('catalog.day'), group.daily_limit_usd], [t('catalog.week'), group.weekly_limit_usd], [t('catalog.month'), group.monthly_limit_usd]] as const)
     .filter(([, value]) => value != null && value >= 0)
-    .map(([label, value]) => `${label} ${formatCny(value, 0)}`)
+    .map(([label, value]) => `${label} ${formatCny(value, 0).replace(/^-$/, '—')}`)
   return limits.join(t('catalog.separator'))
 })
 
@@ -114,11 +85,7 @@ const peakWindow = computed(() => {
 })
 
 const peakNote = computed(() => {
-  if (!peakWindow.value) return ''
-  return t('modelPlaza.detail.peakNote', {
-    window: peakWindow.value,
-    multiplier: props.group.peak_rate_multiplier
-  })
+  return peakWindow.value ? t('catalog.peakApart', { window: peakWindow.value }) : ''
 })
 
 /**
@@ -135,11 +102,13 @@ const longContextNote = computed(() => {
 </script>
 
 <style scoped>
-.pricing-group { overflow: hidden; border: 1px solid var(--ag-rule); scroll-margin-top: 24px; }
-.pricing-group-header { padding: 12px 15px; border-bottom: 1px solid var(--ag-rule); }
-.pricing-group-header p { overflow-wrap: anywhere; }
-.pricing-group-header h2 { font-size: 19px; line-height: 24px; letter-spacing: -.02em; }
-.pricing-group-header p { font-size: 12px; line-height: 19px; margin-top: 5px; }
-.pricing-group-model-count { font-size: 12px; opacity: .72; font-variant-numeric: tabular-nums; }
-@media (max-width: 900px) { .pricing-group-header { padding: 12px; } }
+.pricing-group-rate { flex-wrap: wrap; gap: 0 8px; line-height: 20px; }
+.pricing-group-rate > * { white-space: nowrap; }
+.pricing-group { scroll-margin-top: calc(var(--ag-header-height, 64px) + 1px); }
+:root body .pricing-group .ag-title-side > .btn:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+/* What the owner wrote about the group, then its conditions, one line each, on the axis. */
+.pricing-group-facts { display: grid; align-content: center; justify-items: center; gap: 4px; min-height: var(--ag-band); box-sizing: border-box; padding: 8px 24px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; font-variant-numeric: tabular-nums; }
+:root body .pricing-group-description:not(#ag) { max-width: 72ch; margin: 0; font-size: var(--ag-type-body); line-height: 24px; white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 359px) { :root body .pricing-group .ag-title-side > .btn:not(#ag):not(#ag) { font-size: var(--ag-type-caption); } }
+.pricing-group-facts > ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; margin: 0; padding: 0; list-style: none; }
 </style>

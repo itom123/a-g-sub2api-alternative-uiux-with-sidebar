@@ -21,30 +21,26 @@ vi.mock('vue-chartjs', () => ({
 }))
 
 describe('OpsThroughputTrendChart', () => {
-  it('allows the header controls to wrap on narrow screens', () => {
-    const wrapper = mount(OpsThroughputTrendChart, {
-      props: {
-        points: [],
-        loading: false,
-        timeRange: '1h',
-      },
-      global: {
-        stubs: {
-          EmptyState: true,
-          HelpTooltip: true,
-        },
-      },
-    })
+  const mountChart = (props: Record<string, unknown> = {}) => mount(OpsThroughputTrendChart, {
+    props: { points: [], loading: false, timeRange: '1h', ...props },
+    global: { stubs: { EmptyState: true, ChartKey: true } },
+  })
 
-    const header = wrapper.get('[data-testid="throughput-chart-header"]')
-    expect(header.classes()).toEqual(expect.arrayContaining(['flex-col', 'sm:flex-row']))
+  it('gives each control its own room of the title card, so nothing wraps on narrow screens', () => {
+    const header = mountChart().get('[data-testid="throughput-chart-header"]')
+    expect(header.classes()).toContain('ag-title-card')
+    expect(header.findAll('.ag-title-side').map((side) => side.findAll('button').map((button) => button.text()))).toEqual([
+      ['admin.ops.requestDetails.details'],
+      // No zoom plugin is installed, so there is no zoom to reset and no button that would do nothing.
+      ['admin.ops.charts.downloadChart'],
+    ])
+    expect(mountChart({ fullscreen: true }).findAll('button')).toHaveLength(0)
+  })
 
-    const toolbar = wrapper.get('[data-testid="throughput-chart-toolbar"]')
-    expect(toolbar.classes()).toEqual(expect.arrayContaining(['w-full', 'flex-wrap', 'sm:w-auto']))
-    expect(toolbar.findAll('button')).toHaveLength(3)
-    toolbar.findAll('button').forEach((button) => {
-      expect(button.classes()).toContain('shrink-0')
-      expect(button.classes()).not.toContain('ml-2')
-    })
+  it('does not call an unreadable range an empty one', () => {
+    expect(mountChart().findComponent({ name: 'EmptyState' }).exists()).toBe(true)
+    const failed = mountChart({ failed: true })
+    // The shape of a plot, and a dash in place of words that claim there was nothing.
+    expect(failed.getComponent({ name: 'EmptyState' }).props('title')).toBe('—')
   })
 })

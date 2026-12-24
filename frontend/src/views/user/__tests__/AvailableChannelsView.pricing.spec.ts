@@ -17,10 +17,11 @@ function render() {
   return mount(AvailableChannelsView, { global: { plugins: [catalogI18n()], stubs: { AppLayout: { template: '<main><slot /></main>' }, RouterLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path"><slot /></a>' }, ConfiguredChannels: true, SupportedModelChip: { props: ['model'], template: '<span>{{ model.name }}</span>' }, PricingCurrencyNote: true } } })
 }
 describe('Models & groups customer pricing surface', () => {
-  it('uses the canonical title and shows a zero personal rate without health widgets', () => {
+  it('leaves the title to the page header and shows a zero personal rate without health widgets', () => {
     const wrapper = render()
-    expect(wrapper.get('h1').text()).toBe('模型与分组')
-    expect(wrapper.get('.models-groups-rate').text()).toContain('个人适用倍率0×')
+    expect(wrapper.find('h1').exists()).toBe(false)
+    expect(wrapper.get('h2').text()).toBe('Channel')
+    expect(wrapper.get('.models-groups-rate').text()).toContain('个人倍率0×')
     expect(wrapper.text()).toContain('gpt-example')
     expect(wrapper.findAll('a[href^="/monitor"]')).toHaveLength(0)
     expect(wrapper.text()).not.toContain('待观测')

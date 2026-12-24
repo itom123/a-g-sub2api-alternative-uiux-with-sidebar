@@ -106,10 +106,14 @@ describe('admin AccountsView priority column preferences', () => {
     })
   })
 
-  it('shows priority as a sortable column for fresh preferences', async () => {
+  it('keeps priority out of a fresh list and shows it as a sortable column once chosen', async () => {
     const wrapper = mountView()
     await flushPromises()
 
+    expect(wrapper.find('[data-column="priority"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="accounts-column-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="accounts-column-menu"]').findAll('[role="menuitemcheckbox"]')
+      .find(item => item.text() === 'admin.accounts.columns.priority')!.trigger('click')
     expect(wrapper.get('[data-column="priority"]').text()).toBe('sortable')
 
     await wrapper.get('[data-test="sort-priority"]').trigger('click')
@@ -125,7 +129,7 @@ describe('admin AccountsView priority column preferences', () => {
 
   it('preserves an existing preference that explicitly hides priority', async () => {
     localStorage.setItem('account-hidden-columns', JSON.stringify(['priority', 'today_stats']))
-    localStorage.setItem('account-hidden-columns-version', 'scheduler-score-hidden-by-default')
+    localStorage.setItem('account-hidden-columns-version', 'five-columns-by-default')
 
     const wrapper = mountView()
     await flushPromises()
@@ -137,17 +141,26 @@ describe('admin AccountsView priority column preferences', () => {
     ])
   })
 
-  it('keeps priority visible while migrating older saved preferences', async () => {
+  it('folds priority away once for older saved preferences and keeps the choice made after that', async () => {
     localStorage.setItem('account-hidden-columns', JSON.stringify(['today_stats']))
 
     const wrapper = mountView()
     await flushPromises()
 
-    expect(wrapper.get('[data-column="priority"]').text()).toBe('sortable')
+    expect(wrapper.find('[data-column="priority"]').exists()).toBe(false)
     expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]')).toEqual(
-      expect.arrayContaining(['today_stats', 'scheduler_score'])
+      expect.arrayContaining(['today_stats', 'scheduler_score', 'priority', 'upstream_billing_rate'])
     )
-    expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]')).not.toContain('priority')
+
+    await wrapper.get('[data-testid="accounts-column-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="accounts-column-menu"]').findAll('[role="menuitemcheckbox"]')
+      .find(item => item.text() === 'admin.accounts.columns.priority')!.trigger('click')
+    wrapper.unmount()
+
+    const again = mountView()
+    await flushPromises()
+    expect(again.get('[data-column="priority"]').text()).toBe('sortable')
+    again.unmount()
   })
 
   it('keeps one refresh glyph in the toolbar: auto refresh uses a timer glyph', async () => {

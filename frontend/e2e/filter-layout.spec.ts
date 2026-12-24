@@ -41,18 +41,20 @@ for (const { path, filters } of pages) {
           }
           if (await disclosure.getAttribute('aria-expanded') === 'false') await disclosure.click()
           if (path !== '/admin/orders') {
-            const actions = toolbar.locator('.ag-record-tools')
-            await expect(actions).toBeVisible()
-            await expect.poll(() => actions.evaluate(group => {
-              const buttons = [...group.querySelectorAll<HTMLButtonElement>('button.btn')].filter(el => el.offsetWidth)
-              const primary = buttons.find(el => el.classList.contains('btn-primary'))
-              const row = group.getBoundingClientRect()
-              return !!primary?.innerText.trim() && buttons.length >= 3 && buttons.every(btn => {
+            // The main action has a band of its own; the tools share the next one, room beside room, from wall to wall.
+            await expect(toolbar.locator('.ag-record-tools')).toBeVisible()
+            await expect.poll(() => toolbar.evaluate(root => {
+              const rooms = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)].filter(el => el.offsetWidth)
+              const band = (selector: string) => root.querySelector(selector)!.getBoundingClientRect()
+              const primary = rooms('.ag-record-primary button.btn'), tools = rooms('.ag-record-tools button.btn')
+              const fits = (btn: HTMLElement, row: DOMRect) => {
                 const r = btn.getBoundingClientRect()
                 return Math.abs(r.y - row.y) <= 1 && r.left >= row.left - 1 && r.right <= row.right + 1
-                  && btn.scrollWidth <= btn.clientWidth + 1 && r.height >= 38 && r.height < 48
-              })
-            }), { message: 'The primary label and the tool icons share one row' }).toBe(true)
+                  && btn.scrollWidth <= btn.clientWidth + 1 && r.height >= 38 && r.height <= 48
+              }
+              return primary.length === 1 && !!primary[0]!.innerText.trim() && fits(primary[0]!, band('.ag-record-primary'))
+                && tools.length >= 2 && tools.every(btn => fits(btn, band('.ag-record-tools')))
+            }), { message: 'The main action fills its band and the tools share the next one' }).toBe(true)
           }
         } else {
           await expect(disclosure).toBeHidden()

@@ -2,6 +2,7 @@ import { gotoPortal } from './page-readiness'
 import { test, expect } from '@playwright/test'
 import { prepare, keyActivityFixture } from './fixtures'
 import { assertPairedGeometry } from './paired-trend-geometry'
+import { openView } from './account-page'
 import type { TrendDataPoint } from '../src/types'
 
 const shots = `${process.env.ART || 'test-results/dashboard-v2'}/shots`
@@ -21,54 +22,74 @@ for (const locale of ['en', 'zh'] as const) for (const theme of ['light', 'dark'
     await page.route('**/api/v1/usage/dashboard/stats**', route => route.fulfill({ json: { code: 0, data: { ...stats, total_api_keys: 7, active_api_keys: 7, today_actual_cost: 719.97 / 7, rpm: 2, tpm: 216293, by_platform: [] } } }))
     await page.route('**/api/v1/usage/dashboard/snapshot-v2**', route => route.fulfill({ json: { code: 0, data: { trend, models: [], groups: [], key_activity_status: 'available', key_activity: keyActivityFixture() } } }))
     await gotoPortal(page, '/dashboard')
-    await expect(page.getByTestId('account-stat-grid')).toContainText('6.89B')
-    await expect(page.getByTestId('account-stat-grid')).toContainText('13.21s')
-    await expect(page.getByTestId('account-stat-grid')).toContainText('2,122.42')
-    await expect(page.getByTestId('balance-card')).toContainText('719.97')
+    const figures = page.getByTestId('primary-metrics')
+    await expect(figures).toContainText('6.89B')
+    await expect(figures).toContainText('13.21s')
+    await expect(figures).toContainText('2,122.42')
+    // The spending chart stands on the page, the token chart and every exact value under the tab below it.
+    await openView(page, 'tokens')
     const exact = page.getByTestId('exact-values')
-    await exact.locator('summary').click()
+    const fold = exact.locator('button[data-fold]')
+    await expect(fold).toHaveAttribute('aria-expanded', 'false')
+    await fold.click()
+    await expect(fold).toHaveAttribute('aria-expanded', 'true')
     await expect(exact).toContainText('6,893,947,355')
     await expect(exact).toContainText('13,206.111')
     await expect(exact).toContainText('487,191,835')
-    await exact.locator('summary').click()
+    // Today's spend waits here in the ledger's own currency: 719.97 / 7.
+    await expect(exact).toContainText('102.852')
+    await fold.click()
     const geometry = await assertPairedGeometry(page)
     await info.attach('native-chart-geometry', { body: JSON.stringify(geometry, null, 2), contentType: 'application/json' })
-    const comparison = page.getByTestId('account-trends')
+    const spend = page.getByTestId('account-insights-charts').first()
+    const tokens = page.getByTestId('account-insights-charts').last()
+    const readout = page.getByTestId('account-trend-readout')
     // A stale observer delivery must not leave a chart collapsed inside its full-width container.
-    await comparison.locator('canvas').first().evaluate(canvas => {
+    await spend.locator('canvas').evaluate(canvas => {
       const chart = (canvas as HTMLCanvasElement & { accountTrendChart?: any }).accountTrendChart
       chart.resize(0, chart.height)
     })
     await assertPairedGeometry(page)
-    await comparison.focus(); await page.keyboard.press('Home')
-    await expect(page.getByTestId('account-trend-readout')).toContainText('2026-10-01')
+    // A day picked on one chart is marked on the other (owner, 5 December: "vertically comparable and … cross-referencing
+    // each other"), by the keys as by the pointer, whichever chart it is picked on. The pointer leaves the plots first.
+    await page.mouse.move(0, 0)
+    await spend.focus(); await page.keyboard.press('Home')
+    await expect(spend).toContainText('2026-10-01')
+    await expect(readout).toContainText('2026-10-01')
     await page.keyboard.press('ArrowRight')
-    await expect(page.getByTestId('account-trend-readout')).toContainText('2026-10-02')
+    await expect(readout).toContainText('2026-10-02')
     await page.keyboard.press('Escape')
-    const costCanvas = comparison.locator('canvas').first()
+    await expect(readout).not.toContainText('2026-10-0')
+    await tokens.focus(); await page.keyboard.press('End')
+    await expect(spend).toContainText('2026-10-07')
+    await page.keyboard.press('Escape')
+    await expect(spend).not.toContainText('2026-10-0')
+    const costCanvas = spend.locator('canvas')
     await costCanvas.scrollIntoViewIfNeeded()
     const point = await costCanvas.evaluate(canvas => {
       const chart = (canvas as HTMLCanvasElement & { accountTrendChart?: any }).accountTrendChart
       return { x: chart.scales.x.getPixelForValue(2), y: (chart.chartArea.top + chart.chartArea.bottom) / 2 }
     })
     await costCanvas.hover({ position: point })
-    await expect(page.getByTestId('account-trend-readout')).toContainText('2026-10-03')
-    await expect(page.getByTestId('account-trend-readout')).toContainText('¥504.00')
-    await comparison.getByRole('checkbox').first().click()
+    await expect(readout).toContainText('2026-10-03')
+    // What the day cost is said by the chart that draws the cost, beside its name.
+    await expect(spend.locator('.account-trend-pick')).toHaveText(['2026-10-03', '¥504.00'])
+    await readout.getByRole('checkbox').first().click()
+    await expect(readout.getByRole('checkbox').first()).toHaveAttribute('aria-checked', 'false')
     await assertPairedGeometry(page)
-    await comparison.getByRole('checkbox').first().click()
+    await readout.getByRole('checkbox').first().click()
     await page.evaluate(() => scrollTo(0, 0))
     await page.screenshot({ path: `${shots}/second-${info.project.name}-${locale}-${theme}-overview.png`, scale: 'css' })
-    await page.getByTestId('account-chart-columns').screenshot({ path: `${shots}/second-${info.project.name}-${locale}-${theme}-charts.png`, scale: 'css' })
-    const input = comparison.locator('canvas').first()
+    await spend.screenshot({ path: `${shots}/second-${info.project.name}-${locale}-${theme}-charts.png`, scale: 'css' })
+    const input = spend.locator('canvas')
     await input.scrollIntoViewIfNeeded()
     const cursor = await input.evaluate(canvas => {
       const chart = (canvas as HTMLCanvasElement & { accountTrendChart?: any }).accountTrendChart
       return { x: chart.scales.x.getPixelForValue(2), y: (chart.chartArea.top + chart.chartArea.bottom) / 2 }
     })
     await input.hover({ position: cursor })
-    await expect(page.getByTestId('account-trend-readout')).toContainText('2026-10-03')
-    await comparison.screenshot({ path: `${shots}/second-${info.project.name}-${locale}-${theme}-crossread.png`, scale: 'css' })
+    await expect(readout).toContainText('2026-10-03')
+    await tokens.screenshot({ path: `${shots}/second-${info.project.name}-${locale}-${theme}-crossread.png`, scale: 'css' })
     for (const next of [points(30), points(24, true), points(1), points(7).map(point => ({ ...point, actual_cost: 0, input_tokens: 0, output_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0, total_tokens: 0 }))]) {
       trend = next
       await page.getByRole('button', { name: locale === 'zh' ? '刷新' : 'Refresh', exact: true }).last().click()
@@ -85,16 +106,17 @@ for (const locale of ['en', 'zh'] as const) for (const theme of ['light', 'dark'
     }
     // A queued observer can report a positive size from before the viewport/sidebar changed.
     // Reproduce that delivery without changing the container: both plots must recover to its current size.
-    await comparison.locator('canvas').first().evaluate(canvas => {
+    await spend.locator('canvas').evaluate(canvas => {
       const chart = (canvas as HTMLCanvasElement & { accountTrendChart?: any }).accountTrendChart
       chart.resize(chart.width - 48, chart.height)
     })
     await assertPairedGeometry(page)
     trend = []
     await page.getByRole('button', { name: locale === 'zh' ? '刷新' : 'Refresh', exact: true }).last().click()
-    await expect(comparison.locator('canvas')).toHaveCount(0)
+    await expect(page.getByTestId('account-insights-charts').locator('canvas')).toHaveCount(0)
     trend = points(7)
     await gotoPortal(page, '/usage')
+    await page.locator('#usage-tab-charts').click()
     await expect(page.locator('canvas').first()).toBeVisible()
     expect(runtimeErrors).toEqual([])
   })

@@ -1,44 +1,23 @@
 <template>
-  <div v-if="visible" class="space-y-1">
-    <!-- Balance value row: static display (snapshot or probe result) -->
-    <div class="flex flex-wrap items-center gap-1.5">
-      <span
-        data-test="cn-provider-balance-value"
-        :class="['text-[10px] font-medium leading-4', platformTextClass(account.platform)]"
-        :title="t('admin.accounts.cnProviders.balanceProbeTooltip')"
-      >
-        {{ balanceLabel }}
-      </span>
-
-      <!-- Low balance badge (reactive 402/429 marker or probe-detected) -->
-      <span
-        v-if="balanceLow"
-        class="inline-flex items-center rounded bg-red-100 px-1 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-900/30 dark:text-red-300"
-      >
-        {{ t('admin.accounts.cnProviders.balanceLow') }}
-      </span>
-    </div>
-
-    <!-- Explicit refresh action (aligned with the OpenAI "Query" / Grok "Probe"
-         buttons): the old chip doubled as the data display and a hidden click
-         target, which users could not discover. The verb label makes the
-         affordance explicit. -->
-    <div class="ag-usage-provider-actions flex flex-wrap items-center gap-1.5">
+  <div v-if="visible" class="ag-usage-stack">
+    <!-- Balance (snapshot or probe result), its low mark (reactive 402/429 marker or probe-detected), then the query. -->
+    <p class="ag-usage-band" :data-tone="balanceLow ? 'warn' : undefined">
+      <span v-if="balanceLow">{{ t('admin.accounts.cnProviders.balanceLow') }}</span>
+      <strong data-test="cn-provider-balance-value" :title="t('admin.accounts.cnProviders.balanceProbeTooltip')">{{ balanceLabel }}</strong>
+    </p>
+    <p v-if="error" class="ag-usage-band" role="alert" data-tone="crit" :title="error">{{ truncatedError }}</p>
+    <div class="ag-floor">
       <button
         type="button"
+        class="btn btn-secondary"
         data-test="cn-provider-balance-probe"
-        class="inline-flex items-center gap-0.5 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-medium leading-4 text-blue-600 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
         :disabled="loading"
         :title="t('admin.accounts.cnProviders.balanceProbeTooltip')"
         @click="handleProbe"
       >
-        <Icon name="refresh" size="2xs" :class="{ 'animate-spin': loading }" />
+        <Icon v-if="loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
         {{ t('admin.accounts.cnProviders.probe') }}
       </button>
-    </div>
-
-    <div v-if="error" class="truncate text-[10px] text-red-600 dark:text-red-400" :title="error">
-      {{ truncatedError }}
     </div>
   </div>
 </template>
@@ -51,8 +30,8 @@ import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { CNProviderBalanceEntry, CNProviderBalanceResult } from '@/api/admin/cnProviders'
 import type { Account } from '@/types'
-import { platformTextClass } from '@/utils/platformColors'
 import { cnBalanceCellVisible } from './credentialsBuilder'
+import { useUsageNote } from './usageSummary'
 
 const props = defineProps<{
   account: Account
@@ -107,7 +86,7 @@ const currentEntries = computed<CNProviderBalanceEntry[]>(() => {
 const formatEntry = (entry: CNProviderBalanceEntry): string => {
   if (entry.currency === 'USD') return formatCny(entry.balance)
   const fixed = entry.balance >= 100 ? entry.balance.toFixed(0) : entry.balance.toFixed(2)
-  return `${entry.currency || '¥'} ${fixed}`
+  return !entry.currency || entry.currency === 'CNY' ? `¥${fixed}` : `${entry.currency} ${fixed}`
 }
 
 const balanceLabel = computed(() => {
@@ -118,6 +97,10 @@ const balanceLabel = computed(() => {
   }
   return currentEntries.value.map(formatEntry).join(' · ')
 })
+
+const reportedBalance = computed(() => (currentEntries.value.length > 0 ? balanceLabel.value : undefined))
+useUsageNote(() => visible.value && balanceLow.value && { text: t('admin.accounts.cnProviders.balanceLow'), value: reportedBalance.value, tone: 'warn' })
+useUsageNote(() => visible.value && !balanceLow.value && Boolean(reportedBalance.value) && { text: t('admin.accounts.ollamaCloud.balance'), value: reportedBalance.value })
 
 const extractErrorMessage = (e: unknown): string => {
   const err = e as {

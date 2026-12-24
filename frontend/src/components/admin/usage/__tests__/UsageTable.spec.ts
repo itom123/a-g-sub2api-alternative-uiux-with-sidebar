@@ -145,6 +145,43 @@ const baseImageRow = {
 }
 
 describe('admin UsageTable tooltip', () => {
+  it('waits for a resting pointer, but opens at once on focus and click', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(UsageTable, {
+      props: { data: [{ ...baseImageRow, image_count: 0, billing_mode: 'token', input_tokens: 12, output_tokens: 3 }], loading: false, columns: [] },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    const panel = () => wrapper.find('.fixed').exists()
+    try {
+      const [tokens, cost] = wrapper.findAll('button.usage-detail[data-breakdown]')
+      expect([tokens!.attributes('data-breakdown'), cost!.attributes('data-breakdown')]).toEqual(['tokens', 'cost'])
+      // A pointer that only crosses the figure opens nothing.
+      await tokens!.trigger('mouseenter')
+      await vi.advanceTimersByTimeAsync(120)
+      expect(panel()).toBe(false)
+      await tokens!.trigger('mouseleave')
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(panel()).toBe(false)
+      // One that rests on it does, and leaving closes it again.
+      await tokens!.trigger('mouseenter')
+      await vi.advanceTimersByTimeAsync(300)
+      expect(panel()).toBe(true)
+      await tokens!.trigger('mouseleave')
+      await vi.advanceTimersByTimeAsync(300)
+      expect(panel()).toBe(false)
+      // The keyboard and the finger do not wait; a second press folds it.
+      await cost!.trigger('focus')
+      expect(panel()).toBe(true)
+      await cost!.trigger('click')
+      expect(cost!.attributes('aria-expanded')).toBe('true')
+      await cost!.trigger('click')
+      expect(panel()).toBe(false)
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
   it('shows the two OpenAI cache-write buckets without Anthropic lifetime labels', async () => {
     const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', cache_creation_tokens: 2399, cache_creation_30m_tokens: 9, cache_creation_12h_tokens: 2390 }
     const wrapper = mount(UsageTable, {
@@ -152,7 +189,7 @@ describe('admin UsageTable tooltip', () => {
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
     try {
-      await wrapper.find('.group.relative').trigger('mouseenter')
+      await wrapper.find('.group.relative').trigger('focus')
       await nextTick()
       const text = wrapper.get('.fixed').text()
       expect(text).toContain('30m')
@@ -299,7 +336,7 @@ describe('admin UsageTable tooltip', () => {
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
     const triggers = wrapper.findAll('.group.relative')
-    await triggers[triggers.length - 1].trigger('mouseenter')
+    await triggers[triggers.length - 1].trigger('focus')
     const rateLabel = wrapper.get('.fixed').findAll('span').find(span => span.text() === 'Rate')!
     expect(rateLabel.element.parentElement?.textContent).toContain(expected)
     wrapper.unmount()
@@ -319,7 +356,7 @@ describe('admin UsageTable tooltip', () => {
     })
     try {
       const triggers = wrapper.findAll('.group.relative')
-      await triggers[triggers.length - 1].trigger('mouseenter')
+      await triggers[triggers.length - 1].trigger('focus')
       await nextTick()
       await nextTick()
       const style = wrapper.get('.fixed').attributes('style') ?? ''
@@ -369,7 +406,7 @@ describe('admin UsageTable tooltip', () => {
     })
 
     const tooltipTriggers = wrapper.findAll('.group.relative')
-    await tooltipTriggers[tooltipTriggers.length - 1].trigger('mouseenter')
+    await tooltipTriggers[tooltipTriggers.length - 1].trigger('focus')
     await nextTick()
 
     const text = wrapper.text()
@@ -407,7 +444,7 @@ describe('admin UsageTable tooltip', () => {
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
     const triggers = wrapper.findAll('.group.relative')
-    await triggers[triggers.length - 1].trigger('mouseenter')
+    await triggers[triggers.length - 1].trigger('focus')
     const amounts = wrapper.get('.fixed').findAll('span').map(span => span.text())
     expect(amounts).toEqual(expect.arrayContaining([
       '¥0.00000001', '¥0.00000002', '¥0.00000003', '¥0.00000004',
@@ -427,7 +464,7 @@ describe('admin UsageTable tooltip', () => {
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
     const triggers = wrapper.findAll('.group.relative')
-    await triggers[triggers.length - 1].trigger('mouseenter')
+    await triggers[triggers.length - 1].trigger('focus')
     const amounts = wrapper.get('.fixed').findAll('span').map(span => span.text()).filter(text => text.startsWith('¥'))
     expect(amounts).toEqual(['¥0.00000000', '¥0.00000000', '¥0.00000000', '¥0.00000000'])
     wrapper.unmount()
@@ -507,9 +544,10 @@ describe('admin UsageTable tooltip', () => {
       },
     })
 
+    // The arrow keeps to its step (a no-break space), wherever the line breaks.
     const text = wrapper.text()
     expect(text).toContain('gpt-5.5')
-    expect(text.includes('↳gpt-5.5-2026-01-01') || text.includes('↳ gpt-5.5-2026-01-01')).toBe(visible)
+    expect(text.includes('↳\u00a0gpt-5.5-2026-01-01')).toBe(visible)
   })
 
   it('shows requested and forwarded reasoning effort separately when they differ', () => {
@@ -734,7 +772,7 @@ describe('admin UsageTable tooltip', () => {
       },
     })
 
-    await wrapper.find('.group.relative').trigger('mouseenter')
+    await wrapper.find('.group.relative').trigger('focus')
     await nextTick()
 
     const text = wrapper.text()
@@ -778,7 +816,7 @@ describe('admin UsageTable tooltip', () => {
       },
     })
 
-    await wrapper.find('.group.relative').trigger('mouseenter')
+    await wrapper.find('.group.relative').trigger('focus')
     await nextTick()
 
     const text = wrapper.text()
@@ -1052,7 +1090,7 @@ describe('admin UsageTable username column', () => {
     `,
   }
 
-  it('renders trimmed username when present and falls back to "-" when empty or missing', () => {
+  it('renders trimmed username when present and falls back to a dash when empty or missing', () => {
     const wrapper = mount(UsageTable, {
       props: {
         data: [
@@ -1074,7 +1112,7 @@ describe('admin UsageTable username column', () => {
     })
 
     expect(wrapper.get('[data-request-id="req-with-username"]').text()).toBe('Alice')
-    expect(wrapper.get('[data-request-id="req-empty-username"]').text()).toBe('-')
-    expect(wrapper.get('[data-request-id="req-no-user"]').text()).toBe('-')
+    expect(wrapper.get('[data-request-id="req-empty-username"]').text()).toBe('—')
+    expect(wrapper.get('[data-request-id="req-no-user"]').text()).toBe('—')
   })
 })

@@ -133,7 +133,7 @@ require_text frontend/src/components/layout/AppSidebar.vue "@/navigation/zones" 
 require_text frontend/src/components/layout/AppHeader.vue 'data-testid="header-breadcrumb"' "the header shows the zone breadcrumb"
 require_text frontend/src/utils/chartTheme.ts "agSeriesColors(" "charts take the AG series inks"
 require_text frontend/src/main.ts "observeIconOnlyButtons()" "icon-only buttons are marked so they draw as squares"
-require_text frontend/src/styles/ag-system.css "--ag-control: 39px" "controls sit on the golden ladder"
+require_text frontend/src/styles/ag-system.css "--ag-control: 40px" "controls sit on the 16px module and its 4px steps (owner, 23 December: order)"
 require_text frontend/src/main.ts "@fontsource-variable/noto-sans-sc" "Chinese text uses the self-hosted Noto Sans SC"
 require_text frontend/src/components/common/Toggle.vue "ag-switch-track" "switches use the golden track and knob"
 require_text frontend/src/components/user/dashboard/UserDashboardStats.vue 'data-testid="account-controls"' "the account page keeps one control row"
@@ -159,12 +159,12 @@ require_text frontend/src/components/icons/iconPaths.ts "refresh: 'M18.5 12A6.5 
 require_text frontend/src/components/charts/GroupDistributionChart.vue "data-testid=\"group-share-bars\"" "group distribution on the usage pages: framed share bars over a full-width table, never a scroll box"
 require_text frontend/src/styles/ag-system.css "--ag-series-2-line: #c97704" "orange pattern lines take the darker step on white (3:1 as a line)"
 require_text frontend/src/components/layout/TablePageLayout.vue "useToolbarFit(" "every list page's toolbar fits itself onto one line before it ever wraps"
-require_text frontend/e2e/toolbar-fit.spec.ts "toHaveLength(1)" "the browser checks hold list toolbars to one line at 1280px and filled rows on a phone"
-require_text frontend/src/components/layout/RecordToolbar.vue "ag-table-actions ag-record-tools" "when a record toolbar wraps, actions lead and fill their row"
+require_text frontend/e2e/toolbar-fit.spec.ts "every band runs from wall to wall at every width" "the browser checks hold list controls to bands of equal rooms, two at most on a laptop"
+require_text frontend/src/components/layout/RecordToolbar.vue "ag-tool-room ag-record-tools" "the tools of a list are one room of its first band"
 require_text frontend/src/components/layout/RecordToolbar.vue '<slot name="tools"' "the shared action row renders its tools"
 require_text frontend/src/styles/ag-system.css "[data-ag-fit='fill'] .ag-table-actions:not(#ag) { order: -1;" "the action row precedes filters in narrow toolbars"
 require_text frontend/e2e/toolbar-fit.spec.ts "proxy tools remain clear of filters after widening" "proxy tools do not cover filters after a resize"
-for view in admin/Accounts admin/Announcements admin/Channels admin/Groups admin/PromoCodes admin/Proxies admin/Redeem admin/Subscriptions user/Keys; do
+for view in admin/Accounts admin/Announcements admin/Groups admin/PromoCodes admin/Proxies admin/Redeem admin/Subscriptions user/Keys; do
 	file="frontend/src/views/${view}View.vue"
 	require_text "$file" '<RecordToolbar' "$view uses the shared record toolbar"
 	require_text "$file" '<template #tools>' "$view fills the shared action row"
@@ -172,7 +172,7 @@ for view in admin/Accounts admin/Announcements admin/Channels admin/Groups admin
 done
 require_text frontend/src/components/common/SubscriptionQuotaProgress.vue "var(--ag-series-1" "the weekly quota bar is the design meter: reading colour, orange from 80%, coral when spent"
 require_text frontend/src/components/admin/subscription/SubscriptionUsageCell.vue "hide-label" "the admin usage cell reads amount and share, then the bar, then the reset, from the column edge"
-require_text frontend/src/views/admin/SubscriptionsView.vue "flex h-8 w-8 shrink-0" "a long address never squeezes the subscriber's initial"
+require_text frontend/src/views/admin/SubscriptionsView.vue "<UserIdentityCell" "a subscriber is drawn like a user everywhere: tile, address on one line, presence"
 require_text frontend/src/components/layout/AppSidebar.vue "extensionAccessCache" "a page change never flashes the sidebar's extension entries (申请使用 …) or hides 用量小镇"
 require_text frontend/src/components/common/NavigationProgress.vue "navigation-progress-run" "route changes show a thin top line, never a full-screen paper sheet"
 if grep -qE 'position: fixed' frontend/src/components/common/PageLoading.vue; then fail "a page loading its data never covers the screen with paper (owner, 6 December)"; else ok "a page loading its data shows its spinner in the content area"; fi
@@ -181,8 +181,8 @@ require_text frontend/index.html 'nonce="__CSP_NONCE_VALUE__"' "the boot script 
 require_text frontend/src/components/user/dashboard/UserDashboardStats.vue "data-testid=\"platform-share\"" "each platform row shows its share of spend beside its name"
 require_text frontend/src/components/account/UsageProgressBar.vue ':data-tone="tone"' "upstream account usage windows fill teal, orange or coral by their thresholds, so the ones needing action stand out"
 require_text frontend/src/styles/ag-system.css ".ag-usage-meter[data-tone='crit'] > span" "usage meters take the signal colours, never plain ink"
-require_text frontend/src/views/admin/GroupsView.vue 'data-testid="group-composite-routes"' "composite groups keep their 路由 action, last in the row so the shared five stay aligned"
-require_text frontend/src/views/admin/GroupsView.vue 'class="ag-group-action' "group actions are one row of labelled icon buttons"
+require_text frontend/src/views/admin/GroupsView.vue "testid: 'group-composite-routes'" "composite groups keep their 路由 action"
+require_text frontend/src/views/admin/GroupsView.vue "<RowActions" "group actions are the shared row actions: two, then More"
 require_text frontend/src/views/admin/GroupsView.vue 'data-testid="group-subscription-details"' "a subscription group's weekly allowance shows in its chip's hover, not inline"
 require_text frontend/src/views/admin/GroupsView.vue 'data-testid="group-platform"' "group platform and billing are bare icons named by their tooltip"
 require_text frontend/src/views/admin/GroupsView.vue ':data-tone="accountTone(row)"' "group accounts read available/total in the state's colour"
@@ -224,8 +224,8 @@ require_text frontend/src/components/common/PhoneFilterDisclosure.vue "phone-fil
 require_text frontend/src/components/common/DataTable.vue "data-card-roles" "tables with phone-card roles compose their cards"
 require_text frontend/src/views/admin/AccountsView.vue "mobileRole: 'title'" "account phone cards use composed roles"
 require_text frontend/src/views/user/KeysView.vue "data-testid=\"key-group-button\"" "a key's group is the control that changes it"
-require_text frontend/src/components/keys/EndpointPopover.vue "ag-endpoint-list" "endpoints read as rows of one shape"
-require_text frontend/src/components/admin/usage/UsageStatsCards.vue "ag-usage-summary" "usage figures read as one summary panel"
+require_text frontend/src/components/keys/EndpointPopover.vue "ep-room" "endpoints read as rooms of one shape"
+require_text frontend/src/components/admin/usage/UsageStatsCards.vue "ag-figures" "usage figures stand in equal rooms, one name and one figure each"
 # 21. Phone charts, presence markers and quick actions (docs/fork/CUSTOMIZATIONS.md, section 21).
 require_text frontend/src/utils/chartTheme.ts "applyCompactAxes(chart" "narrow charts draw compact axes"
 require_text frontend/src/utils/chartTheme.ts "remeasureCharts(" "charts lay out again once the self-hosted face loads"
@@ -235,7 +235,7 @@ require_text frontend/src/styles/goblin.css "--ag-font: 'JetBrains Mono'," "the 
 for font in frontend/public/fonts/jetbrains-mono-latin.woff2 frontend/public/fonts/jetbrains-mono-latin-ext.woff2 frontend/public/fonts/JetBrainsMono-LICENSE.txt; do if [[ -f "$font" ]]; then ok "present: $font"; else fail "the self-hosted monospace face is present ($font)"; fi; done
 require_text frontend/src/utils/iconOnlyButtons.ts "fitSegmentedControls(root)" "segmented controls lay out on columns of their widest label"
 if awk '/:root body :is\(.ag-segmented, .tabs\) > :is\(button, a\):not\(#ag\) \{/,/^\}/' frontend/src/styles/ag-system.css | grep -q "white-space: nowrap"; then ok "a segmented label never wraps"; else fail "a segmented label never wraps (owner, 6 December: THIS MONTH on two lines)"; fi
-require_text frontend/src/styles/ag-system.css "clamp(var(--ag-lead-figure), 61.8cqh, 78px)" "the live figures beside the balance keep content to row on the golden section"
+require_text frontend/src/styles/ag-composition.css ".ag-star" "the main figure of a page has the one frame inside the frame"
 # 19. The home page IP check and the non-public registration notice (docs/fork/CUSTOMIZATIONS.md, section 19).
 require_text backend/internal/server/router.go "routes.RegisterIPCheckRoutes(v1, redisClient, panelRateLimiter)" "the IP check endpoint is registered"
 require_text backend/internal/ipcheck/check.go "StateUnverified = \"unverified\"" "an IP check that could not be asked is unverified, never clean"
@@ -256,20 +256,21 @@ if grep -qF 'transition-[margin]' frontend/src/components/layout/AppLayout.vue; 
 # 15. Live figures and presence (docs/fork/CUSTOMIZATIONS.md, section 15).
 if [[ -f frontend/src/components/common/GlitchValue.vue ]]; then ok "present: frontend/src/components/common/GlitchValue.vue"; else fail "fork-owned file present: frontend/src/components/common/GlitchValue.vue"; fi
 if [[ -e frontend/src/components/common/FlipText.vue ]]; then fail "figures glitch instead of flipping (owner, 6 December: the split-flap moved text up and down)"; else ok "figures glitch instead of flipping"; fi
-require_text frontend/src/views/admin/DashboardView.vue '<GlitchValue :value="formatNumber(stats.today_requests)" />' "the formatted request count changes in place with the AG glitch"
+require_text frontend/src/views/admin/DashboardView.vue '<GlitchValue :value="item.value" />' "a dashboard figure changes in place with the AG glitch"
 require_text frontend/src/styles/ag-system.css "filter: var(--ag-halo);" "header controls hover with a halo along their edges, never a box"
 require_text frontend/src/views/admin/DashboardView.vue 'data-testid="dashboard-auto-refresh"' "the dashboard keeps itself current in the background behind a quiet clock"
 require_text frontend/src/views/user/DashboardView.vue "const firstLoad = !snapshot.value" "a customer dashboard refresh keeps every section on screen"
 require_text frontend/src/composables/useLiveChartMotion.ts "export function useLiveChartMotion(" "charts move to new data instead of redrawing"
 require_text frontend/src/components/admin/dashboard/AdminUserTrendPanel.vue 'data-testid="dashboard-user-live-marker"' "users calling now breathe at the end of their lines"
-require_text frontend/src/views/admin/UsersView.vue 'data-testid="user-live"' "the users list marks who is using AG_> now"
+require_text frontend/src/components/admin/user/UserIdentityCell.vue 'data-testid="user-live"' "the users list marks who is using AG_> now"
 require_text backend/internal/server/routes/admin.go 'dashboard.GET("/active-users", h.Admin.Dashboard.GetActiveUsers)' "the controller lists users with a call in the last five minutes"
 require_text frontend/src/views/user/DashboardView.vue "<RefreshButton" "the account page refreshes through the shared button"
 require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue "<RefreshButton" "the ops toolbar refreshes through the shared button"
 require_text frontend/src/views/admin/DashboardView.vue "<RefreshButton" "the admin chart toolbar refreshes through the shared button"
-require_text frontend/src/components/layout/AppHeader.vue "ag-header-divider" "the header has no boxes: one rule parts the tools from the account"
+require_text frontend/src/styles/ag-composition.css "grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr)" "the header is a title card: the name on the axis of the page, and a sum is never cut"
 require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue 'data-testid="ops-health-legend"' "the health bar colours only its reading and names its ranges in ink"
-require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue 'data-testid="ops-health-parts"' "the health score is broken down under its bar"
+require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue 'data-testid="ops-health-breakdown"' "the health score is broken down under its bar"
+require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue "breakdownOpen = ref(true)" "the breakdown is open at rest: no blank space under the health bar (owner, 5 December)"
 require_text frontend/src/components/user/dashboard/UserDashboardStats.vue "<UserDashboardRunway" "the balance card says how long the balance lasts"
 require_text frontend/src/views/user/DashboardView.vue "<UserDashboardSpendExplorer" "the account page shows where the money goes, by key, model or group"
 require_text frontend/src/components/keys/CcSwitchImportModal.vue 'class="ag-import-foot"' "an import failure stays in the dialog footer, above the button it disables"
@@ -280,13 +281,13 @@ if grep -qF '<VersionBadge' frontend/src/components/layout/AppSidebar.vue; then 
 require_text frontend/src/composables/useFloatingPanel.ts "readViewportBounds(" "floating panels are placed inside the visual viewport, safe areas included"
 require_text frontend/src/components/common/Select.vue "useFloatingPanel(" "selects open inside the screen and scroll within it on short screens"
 require_text frontend/src/components/common/DateRangePicker.vue "useFloatingPanel(" "the date picker opens inside the screen from the tablet up"
-for view in frontend/src/views/admin/UsersView.vue frontend/src/views/admin/GroupsView.vue frontend/src/views/admin/SubscriptionsView.vue frontend/src/views/admin/UsageView.vue frontend/src/views/admin/AccountsView.vue frontend/src/views/user/KeysView.vue frontend/src/views/user/UsageView.vue frontend/src/components/common/AutoRefreshButton.vue; do
+for view in frontend/src/views/admin/UsersView.vue frontend/src/views/admin/GroupsView.vue frontend/src/views/admin/SubscriptionsView.vue frontend/src/components/admin/usage/UsageColumnMenu.vue frontend/src/views/admin/AccountsView.vue frontend/src/views/user/KeysView.vue; do
 	require_text "$view" "<FloatingMenu" "$(basename "$view" .vue): its toolbar menu is a FloatingMenu, never an absolute panel the screen edge can cut"
 done
 clipped_menus=$(grep -rlE 'absolute right-0[^"]*[[:space:]]mt-[0-9][^"]*[[:space:]]w-48([[:space:]]|")' frontend/src/views frontend/src/components/common 2>/dev/null | tr '\n' ' ')
 if [[ -n "$clipped_menus" ]]; then fail "no toolbar menu is an absolute right-0 w-48 panel again (they opened past the left edge on phones): $clipped_menus"; else ok "no toolbar menu is an absolute right-0 w-48 panel"; fi
 require_text frontend/e2e/floating-menus.spec.ts "expectOverlayInView" "the browser checks measure every open menu, list and picker against the screen"
-require_text frontend/src/styles/ag-system.css "td .ag-user-email" "a long address never lets the frozen email column cover the users table"
+require_text frontend/src/components/admin/user/UserIdentityCell.vue ".ag-identity-lines > * { max-width: 100%; }" "a long address ends in dots inside its column and never covers the users table"
 # Usage Town retired: internal beta failed (owner, 10 December 2026; docs/fork/USAGE-TOWN-SUNSET.md). Its
 # engagement mathematics and permanent daily ledger live on in backend/internal/engagement.
 if [[ -e town || -e backend/internal/town || -e frontend/public/town-viewer || -e frontend/src/components/town || -e frontend/src/views/user/TownView.vue ]]; then fail "the Usage Town game stays retired (internal beta failed, 10 December 2026)"; else ok "the Usage Town game stays retired"; fi
@@ -304,7 +305,19 @@ if grep -rqE "legend: \{ display: true|legend: \{ position: 'top'" frontend/src 
 require_text frontend/src/views/user/KeysView.vue "\${t('keys.importToCcSwitch')} · \${row.name}" "the import entry names the key it imports"
 require_text frontend/src/components/user/dashboard/core/UserDashboardBalanceWarning.vue "serviceNotices.policyTitle" "every account notice row has a title"
 require_text frontend/src/views/admin/DashboardView.vue "<AdminUserTrendPanel" "the admin dashboard lists many users beside their chart"
-require_text frontend/src/components/admin/dashboard/AdminQuickActions.vue "pickQuickActions(paletteEntries.value)" "quick actions reuse the sidebar gates"
+require_text frontend/src/components/layout/CommandPalette.vue "paletteEntries.value" "the palette offers the pages of the sidebar, behind the same gates"
+
+# The composition of 23 December 2026 (owner: "less is more", order "as if you are Wes Anderson"; DESIGN.md, Composition;
+# docs/fork/AG-COMPOSITION.md; CUSTOMIZATIONS.md section 41).
+require_text AGENTS.md "AVOID UNNECESSARY SECONDARY LABELS AND DESCRIPTIONS. LET THE LAYOUT DO THE EXPLAINING." "the owner's rule for every frontend change stands in the agent instructions"
+require_text frontend/src/main.ts "./styles/ag-composition.css" "the composition loads after the system stylesheet"
+require_text frontend/src/main.ts "./styles/ag-overlays.css" "dialogs, menus, hints and notices follow the composition"
+require_text frontend/src/main.ts "observeFieldHints()" "a short hint stands beside the name of its field and covers nothing"
+require_text frontend/src/components/common/SettingRow.vue "data-tight" "the hint of a switch stays in its row (owner, 6 December: switches \"blocking texts\")"
+require_text frontend/e2e/field-hints.spec.ts "hints of switches stay in their rows" "the browser checks hold that rule in both languages"
+require_text frontend/e2e/long-lists.spec.ts "const ROWS = 24" "the browser checks open lists of many rows at 1280x700, so no frame cuts its rows or its pager"
+require_text frontend/src/components/layout/AppHeader.vue 'data-testid="account-rate"' "the exchange rate unfolds in the account panel, never a dialog (owner, 6 December)"
+require_text frontend/src/components/layout/AppSidebar.vue "<ApiStatus" "the API checks stand under the index for every signed-in account"
 
 # Fork-owned source files of the features restored on 2026-11-04 (docs/fork/CUSTOMIZATIONS.md, sections 2-6).
 for f in deploy/production/retention.py deploy/production/tests/test_retention.py; do
@@ -399,7 +412,7 @@ for pricing_surface in frontend/src/components/modelPlaza/PlazaModelPricingTable
 done
 
 # 29. Customer availability and provider quote disclosure.
-require_text frontend/src/features/model-availability/AvailabilityView.vue 'availability-filter' "phone model filters stay collapsible"
+require_text frontend/src/features/model-availability/AvailabilityView.vue '<ViewTabs' "the state filter of the model page is its tabs, with a count and a mark on each"
 require_text frontend/src/features/model-availability/state.ts "state: 'stale'" "expired observations never advertise availability"
 require_text backend/internal/service/pricing_visibility.go 'provider_pricing_visibility_v1' "provider quote disclosure is persisted independently of billing"
 require_text backend/internal/handler/model_plaza_handler.go 'redactPlazaProviderPricing' "customer plaza quote disclosure is enforced by backend"

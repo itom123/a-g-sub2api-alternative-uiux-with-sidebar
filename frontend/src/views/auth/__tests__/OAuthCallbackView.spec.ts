@@ -40,6 +40,7 @@ vi.mock('vue-router', () => ({
 }))
 
 vi.mock('vue-i18n', () => ({
+  createI18n: () => ({ global: { t: (key: string) => key } }),
   useI18n: () => ({
     t: (key: string) => key,
   }),
@@ -76,6 +77,10 @@ vi.mock('@/composables/useClipboard', () => ({
   }),
 }))
 
+// The sheet itself is AuthLayout's own subject; here it hands on the title it was given.
+const AuthLayout = { props: ['title'], template: '<main><h1>{{ title }}</h1><slot /></main>' }
+const mountView = () => mount(OAuthCallbackView, { global: { stubs: { AuthLayout } } })
+
 describe('OAuthCallbackView', () => {
   beforeEach(() => {
     routeState.path = '/auth/callback'
@@ -104,7 +109,7 @@ describe('OAuthCallbackView', () => {
       state: 'oauth-state',
     }
 
-    const wrapper = mount(OAuthCallbackView)
+    const wrapper = mountView()
 
     expect(wrapper.text()).toContain('auth.oauth.callbackTitle')
     expect(wrapper.text()).toContain('auth.oauth.callbackHint')
@@ -116,7 +121,7 @@ describe('OAuthCallbackView', () => {
   it.each(['query', 'fragment'])('localizes a declined authorization in the %s', source => {
     if (source === 'query') routeState.query = { error: 'access_denied' }
     else locationState.current.hash = '#error=access_denied'
-    mount(OAuthCallbackView)
+    mountView()
     expect(showErrorMock).toHaveBeenCalledWith('auth.oauth.denied')
   })
 
@@ -125,7 +130,7 @@ describe('OAuthCallbackView', () => {
       error: 'oauth failed',
     }
 
-    const wrapper = mount(OAuthCallbackView)
+    const wrapper = mountView()
 
     expect(showErrorMock).toHaveBeenCalledWith('oauth failed')
     expect(wrapper.text()).not.toContain('oauth failed')
@@ -136,7 +141,7 @@ describe('OAuthCallbackView', () => {
     routeState.path = '/auth/oauth/callback'
     exchangePendingOAuthCompletionMock.mockRejectedValue(new Error('pending session not found'))
 
-    const wrapper = mount(OAuthCallbackView)
+    const wrapper = mountView()
     await vi.dynamicImportSettled()
 
     expect(exchangePendingOAuthCompletionMock).toHaveBeenCalledTimes(1)
@@ -153,7 +158,7 @@ describe('OAuthCallbackView', () => {
     }
     window.sessionStorage.setItem('email_oauth_pending_provider', 'google')
 
-    mount(OAuthCallbackView)
+    mountView()
     await vi.dynamicImportSettled()
 
     expect(locationState.current.href).toBe(
@@ -178,14 +183,14 @@ describe('OAuthCallbackView', () => {
     })
     window.sessionStorage.setItem('oauth_aff_code', 'AFF456')
 
-    const wrapper = mount(OAuthCallbackView)
+    const wrapper = mountView()
     await vi.dynamicImportSettled()
     const passwordInputs = wrapper.findAll('input[type="password"]')
     await passwordInputs[0].setValue('secret-123')
     await passwordInputs[1].setValue('secret-123')
     const invitationInput = wrapper.find('input[type="text"]')
     await invitationInput.setValue('INVITE456')
-    await wrapper.findAll('button').at(0)?.trigger('click')
+    await wrapper.get('button.btn-primary').trigger('click')
 
     expect(apiPostMock).toHaveBeenCalledWith('/auth/oauth/google/complete-registration', {
       password: 'secret-123',
@@ -210,19 +215,20 @@ describe('OAuthCallbackView', () => {
       },
     })
 
-    const wrapper = mount(OAuthCallbackView)
+    const wrapper = mountView()
     await vi.dynamicImportSettled()
 
-    const emailInput = wrapper.find('input[type="email"]')
-    expect(emailInput.exists()).toBe(true)
-    expect((emailInput.element as HTMLInputElement).value).toBe('verified@example.com')
+    // The provider's address is shown as a line. The field that names it to the password manager cannot be reached or changed.
+    expect(wrapper.get('[data-testid="registration-email"]').text()).toContain('verified@example.com')
+    const emailInput = wrapper.get<HTMLInputElement>('input[type="email"]')
+    expect(emailInput.element.value).toBe('verified@example.com')
     expect(emailInput.attributes('readonly')).toBeDefined()
-    expect(emailInput.attributes('disabled')).toBeDefined()
+    expect(emailInput.attributes('tabindex')).toBe('-1')
 
     const passwordInputs = wrapper.findAll('input[type="password"]')
     await passwordInputs[0].setValue('secret-456')
     await passwordInputs[1].setValue('secret-456')
-    await wrapper.findAll('button').at(0)?.trigger('click')
+    await wrapper.get('button.btn-primary').trigger('click')
 
     expect(apiPostMock).toHaveBeenCalledWith('/auth/oauth/github/complete-registration', {
       password: 'secret-456',

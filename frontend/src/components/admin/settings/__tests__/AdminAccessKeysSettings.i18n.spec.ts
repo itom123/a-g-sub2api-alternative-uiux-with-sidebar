@@ -30,6 +30,13 @@ function setup(locale: 'en' | 'zh' = 'en') {
   return { wrapper, i18n }
 }
 
+type Mounted = ReturnType<typeof setup>['wrapper']
+const isOn = (wrapper: Mounted) => wrapper.get('[data-test="full-access"]').attributes('aria-checked') === 'true'
+const turnOn = async (wrapper: Mounted) => {
+  expect(isOn(wrapper)).toBe(false)
+  await wrapper.get('[data-test="full-access"]').trigger('click')
+}
+
 describe('管理员密钥英文体验', () => {
   it('各自后端目录的每个权限都有准确的中英文标签与分类', () => {
     expect(catalog.length).toBeGreaterThan(50)
@@ -57,22 +64,22 @@ describe('管理员密钥英文体验', () => {
     await flushPromises()
     await wrapper.get('[data-test="create"]').trigger('click')
     await wrapper.get('[data-test="name"]').setValue('Example key')
-    await wrapper.get('[data-test="full-access"]').setValue(true)
+    await turnOn(wrapper)
     await wrapper.get('[data-test="full-access-phrase"]').setValue('开启全权访问')
     i18n.global.locale.value = 'en'
     await flushPromises()
     expect(wrapper.find('[data-test="full-access-phrase"]').exists()).toBe(false)
-    expect(wrapper.get<HTMLInputElement>('[data-test="full-access"]').element.checked).toBe(false)
+    expect(isOn(wrapper)).toBe(false)
     expect(wrapper.text()).not.toMatch(/[\u3400-\u9fff]/u)
-    await wrapper.get('[data-test="full-access"]').setValue(true)
+    await turnOn(wrapper)
     expect(wrapper.get<HTMLInputElement>('[data-test="full-access-phrase"]').element.value).toBe('')
     await wrapper.get('[data-test="full-access-phrase"]').setValue('ENABLE FULL ACCESS')
     await wrapper.get('[data-test="full-access-confirm"]').trigger('click')
-    expect(wrapper.get<HTMLInputElement>('[data-test="full-access"]').element.checked).toBe(true)
+    expect(isOn(wrapper)).toBe(true)
     i18n.global.locale.value = 'zh'
     await flushPromises()
-    expect(wrapper.get<HTMLInputElement>('[data-test="full-access"]').element.checked).toBe(false)
-    await wrapper.get('[data-test="full-access"]').setValue(true)
+    expect(isOn(wrapper)).toBe(false)
+    await turnOn(wrapper)
     await wrapper.get('[data-test="full-access-phrase"]').setValue('ENABLE FULL ACCESS')
     expect(wrapper.get('[data-test="full-access-confirm"]').attributes('disabled')).toBeDefined()
     await wrapper.get('[data-test="full-access-phrase"]').setValue('开启全权访问')
@@ -86,12 +93,14 @@ describe('管理员密钥英文体验', () => {
     mocks.list.mockResolvedValueOnce({ items: [{ id: 'existing', name: 'Existing key', enabled: true, allowed_ips: [], policy: { full_access: true, rules: [{ permissions: ['accounts.read'], group_ids: [7], account_types: ['oauth'], platforms: ['openai'] }], global_permissions: [] } }], permissions: catalog })
     const { wrapper, i18n } = setup('zh')
     await flushPromises()
-    await wrapper.findAll('button').find(button => button.text() === '编辑权限')!.trigger('click')
+    await wrapper.findAll('button').find(button => button.attributes('aria-label') === '编辑权限')!.trigger('click')
     i18n.global.locale.value = 'en'
     await flushPromises()
-    expect(wrapper.get<HTMLInputElement>('[data-test="full-access"]').element.checked).toBe(true)
+    expect(isOn(wrapper)).toBe(true)
     expect(wrapper.text()).toContain('Full access')
-    expect(wrapper.text()).toContain('Example group')
+    // What the key may do hangs from the list's cell, rule by rule.
+    await wrapper.get('td[data-column="policy"] [tabindex="0"]').trigger('mouseenter')
+    expect(wrapper.get('[role="tooltip"]').text()).toContain('Example group')
     expect(wrapper.text()).not.toMatch(/[\u3400-\u9fff]/u)
   })
 
@@ -113,7 +122,7 @@ describe('管理员密钥英文体验', () => {
     const creation = wrapper.find('input[value="accounts.create"]')
     await creation.setValue(true)
     expect(wrapper.text()).not.toMatch(/[\u3400-\u9fff]/u)
-    await wrapper.get('[data-test="full-access"]').setValue(true)
+    await turnOn(wrapper)
     expect(wrapper.text()).toContain('ENABLE FULL ACCESS')
     expect(wrapper.text()).not.toMatch(/[\u3400-\u9fff]/u)
     await wrapper.get('[data-test="full-access-phrase"]').setValue('开启全权访问')

@@ -5,73 +5,67 @@
     width="normal"
     @close="emit('close')"
   >
-    <form id="bulk-edit-user-limits-form" class="space-y-5" @submit.prevent="handleSubmit">
-      <p class="text-sm font-medium text-gray-700 dark:text-gray-300">
-        {{ t('admin.users.bulkLimits.selectedCount', { count: selectedIds.length }) }}
-      </p>
-
-      <div class="divide-y divide-gray-200 border-y border-gray-200 dark:divide-dark-700 dark:border-dark-700">
-        <div class="space-y-3 py-4">
-          <div class="flex items-center justify-between gap-4">
-            <label for="bulk-concurrency-enabled" class="input-label mb-0">
-              {{ t('admin.users.columns.concurrency') }}
-            </label>
-            <Toggle id="bulk-concurrency-enabled"
+    <form id="bulk-edit-user-limits-form" @submit.prevent="handleSubmit">
+      <div class="ag-sections">
+        <!-- Twin rooms: a limit is touched only when its switch is on; its field keeps its place either way. -->
+        <SetSection :title="t('admin.users.bulkLimits.selectedCount', { count: selectedIds.length })" :level="4" bare>
+          <div class="ag-rooms" data-stack>
+            <BulkField
               v-model="enableConcurrency"
-              :aria-label="t('admin.users.bulkLimits.enableConcurrency')"
-              data-test="enable-concurrency"
-            />
-          </div>
-          <input
-            v-if="enableConcurrency"
-            id="bulk-concurrency" :aria-label="t('admin.users.columns.concurrency')"
-            v-model="concurrencyValue"
-            type="number"
-            min="0"
-            step="1"
-            class="input"
-            data-test="concurrency-input"
-          />
-        </div>
-
-        <div class="space-y-3 py-4">
-          <div class="flex items-center justify-between gap-4">
-            <label for="bulk-rpm-limit-enabled" class="input-label mb-0">
-              {{ t('admin.users.form.rpmLimit') }}
-            </label>
-            <Toggle id="bulk-rpm-limit-enabled"
+              :label="t('admin.users.columns.concurrency')"
+              :switch-label="t('admin.users.bulkLimits.enableConcurrency')"
+              control-id="bulk-concurrency-enabled"
+              test="enable-concurrency"
+            >
+              <input
+                id="bulk-concurrency" :aria-label="t('admin.users.columns.concurrency')"
+                v-model="concurrencyValue"
+                type="number"
+                min="0"
+                step="1"
+                class="input"
+                :disabled="!enableConcurrency"
+                :placeholder="enableConcurrency ? t('admin.users.form.concurrencyPlaceholder') : '—'"
+                data-test="concurrency-input"
+              />
+            </BulkField>
+            <BulkField
               v-model="enableRPMLimit"
-              :aria-label="t('admin.users.bulkLimits.enableRPMLimit')"
-              data-test="enable-rpm-limit"
-            />
+              :label="t('admin.users.form.rpmLimit')"
+              :switch-label="t('admin.users.bulkLimits.enableRPMLimit')"
+              control-id="bulk-rpm-limit-enabled"
+              test="enable-rpm-limit"
+            >
+              <div>
+                <input
+                  id="bulk-rpm-limit" :aria-label="t('admin.users.form.rpmLimit')"
+                  v-model="rpmLimitValue"
+                  type="number"
+                  min="0"
+                  step="1"
+                  class="input w-full"
+                  :disabled="!enableRPMLimit"
+                  :placeholder="enableRPMLimit ? t('admin.users.form.rpmLimitPlaceholder') : '—'"
+                  data-test="rpm-limit-input"
+                />
+                <p v-if="parsedRPMLimit === 0" class="input-hint">
+                  {{ t('admin.users.bulkLimits.unlimited') }}
+                </p>
+              </div>
+            </BulkField>
           </div>
-          <div v-if="enableRPMLimit">
-            <input
-              id="bulk-rpm-limit" :aria-label="t('admin.users.form.rpmLimit')"
-              v-model="rpmLimitValue"
-              type="number"
-              min="0"
-              step="1"
-              class="input"
-              data-test="rpm-limit-input"
-            />
-            <p v-if="parsedRPMLimit === 0" class="input-hint">
-              {{ t('admin.users.bulkLimits.unlimited') }}
-            </p>
-          </div>
-        </div>
+        </SetSection>
+        <p v-if="hasInvalidValue" role="alert" class="ag-form-alert text-red-600 dark:text-red-400">
+          {{ t('admin.users.bulkLimits.nonNegativeInteger') }}
+        </p>
+        <p v-if="selectionTooLarge" role="alert" class="ag-form-alert text-red-600 dark:text-red-400">
+          {{ t('admin.users.bulkLimits.selectionLimit', { max: MAX_BATCH_USER_IDS }) }}
+        </p>
       </div>
-
-      <p v-if="hasInvalidValue" class="text-sm text-red-600 dark:text-red-400">
-        {{ t('admin.users.bulkLimits.nonNegativeInteger') }}
-      </p>
-      <p v-if="selectionTooLarge" class="text-sm text-red-600 dark:text-red-400">
-        {{ t('admin.users.bulkLimits.selectionLimit', { max: MAX_BATCH_USER_IDS }) }}
-      </p>
     </form>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
+      <div>
         <button type="button" class="btn btn-secondary" @click="emit('close')">
           {{ t('common.cancel') }}
         </button>
@@ -100,7 +94,8 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import type { BatchUpdateUserLimitsRequest } from '@/api/admin/users'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Toggle from '@/components/common/Toggle.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import BulkField from '@/components/admin/BulkField.vue'
 
 const props = defineProps<{
   show: boolean
@@ -192,10 +187,8 @@ const handleSubmit = async () => {
 
   if (!await confirmAction({
     title: t('admin.users.bulkLimits.title'),
-    message: t('admin.users.bulkLimits.confirm', {
-      count: request.user_ids.length,
-      fields: fields.join(', ')
-    }),
+    subject: fields.join(' · '),
+    message: t('admin.users.bulkLimits.confirm', { count: request.user_ids.length }, request.user_ids.length),
     confirmText: t('admin.users.bulkLimits.apply')
   }) || !props.show) return
 
@@ -216,3 +209,7 @@ const handleSubmit = async () => {
   }
 }
 </script>
+
+<style scoped>
+.ag-form-alert { margin: 0; padding: 12px var(--ag-u); text-align: center; }
+</style>

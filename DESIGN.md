@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: AG-ink-and-zones
-status: "Implemented on branch design/ag-identity-navigation-20261204 (2026-12-04), golden-ratio scale added the same evening; awaiting owner review before merge. Reasoning and validation: docs/fork/AG-IDENTITY-NAVIGATION.md"
+status: "Composition of 23 December 2026 on branch design/ag-less-is-more-20261223. Colours, type and voice of 4 to 6 December stay. Reasons and checks: docs/fork/AG-COMPOSITION.md; earlier decisions: docs/fork/AG-IDENTITY-NAVIGATION.md"
 description: "AG_> is an ink-and-paper interface: black ink on white paper (white on black in dark mode), one monospace family (JetBrains Mono, with Noto Sans SC for Chinese), square corners, 1px rules and inverted panels, with its accents from the 1960s Showa palette (paletadecolores.org, 60年代：サイケデリック). Colour follows one rule — ink acts, zone inks guide, signals alert. The palette's four accents (purple, orange, teal, coral) say where you are; signals in the same orange, coral and teal say what needs attention; everything else stays ink."
 
 colors:
@@ -65,41 +65,45 @@ colors-dark:
 typography:
   family: "'JetBrains Mono', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
   family-note: "One family, monospace (owner, 6 December 2026: 'hacker vibe … hacker industry standard font'). Latin and numbers: JetBrains Mono, self-hosted (public/fonts, OFL-1.1, variable 100–800, Latin and Latin Extended). Chinese: Noto Sans SC, self-hosted in unicode-range slices (@fontsource-variable/noto-sans-sc, OFL-1.1); its full-width characters sit on the mono grid."
-  # Golden ladder: 15px × √φⁿ, rounded; text leads by φ, titles by √φ. Every size below sits on it.
-  hero:         { fontSize: 39px, fontWeight: 700, lineHeight: 50px }
-  figure:       { fontSize: 31px, fontWeight: 700, lineHeight: 39px, numeric: tabular }
-  heading:      { fontSize: 24px, fontWeight: 700, lineHeight: 31px }
+  # Seven sizes. Every line height is a multiple of 4px, so lines, controls and rooms share one module.
+  hero:         { fontSize: 39px, fontWeight: 700, lineHeight: 48px }
+  figure:       { fontSize: 31px, fontWeight: 700, lineHeight: 40px, numeric: tabular }
+  heading:      { fontSize: 24px, fontWeight: 700, lineHeight: 32px }
   title:        { fontSize: 19px, fontWeight: 650, lineHeight: 24px }
   body:         { fontSize: 15px, fontWeight: 400, lineHeight: 24px }
-  caption:      { fontSize: 12px, fontWeight: 400, lineHeight: 19px }
+  caption:      { fontSize: 12px, fontWeight: 400, lineHeight: 20px }
   zone-label:   { fontSize: 12px, fontWeight: 600, lineHeight: 16px }   # sidebar, unchanged
 
 rounded:
   none: 0px
 
 spacing:
-  ladder: [4px, 5px, 7px, 9px, 12px, 15px, 19px, 24px, 31px, 39px, 50px, 64px]   # 15 × √φⁿ, every second step ×1.618
+  module: 16px                   # with a 4px sub-module; every height, gap and padding is a multiple of 4px
+  ladder: [4px, 8px, 12px, 16px, 20px, 24px, 32px, 40px, 48px, 64px]
 
 layout:
   sidebar-width: 256px
-  header-height: 64px            # 15 × φ³
-  control-height: 39px           # body 15 × φ²
-  control-height-sm: 31px        # caption 12 × φ²
-  control-height-lg: 50px        # title 19 × φ²
-  control-height-header: 39px
-  page-gap: 24px
-  pad-x: 15px                    # side padding = text size
+  header-height: 64px
+  control-height: 40px
+  control-height-sm: 32px
+  control-height-lg: 48px
+  control-height-header: 40px
+  band: 48px                     # title cards, tabs, tool rooms, floors, table heads
+  row: 64px                      # table rows of one or two lines
+  page-margin: 32px              # on all four sides; 16px below 1024px
+  frame-limit: 1344px            # the frame is centred beyond it
+  room-padding: 24px             # 16px on phones
+  pad-x: 16px
   pad-x-sm: 12px
-  pad-x-lg: 19px
-  gap-icon: 9px                  # text × 0.618 (7 small, 12 large)
+  pad-x-lg: 20px
+  gap-icon: 8px
   gap-nav: 12px                  # sidebar and palette rows (unchanged)
   gap-group: 12px
-  gap-tight: 9px
-  icon-control: 19px             # text × √φ (15 small, 24 large)
-  icon-nav: 18px                 # sidebar and palette rows (unchanged)
-  icon-header: 19px
-  box: "15px × 24px (block = inline × 0.618); phones 12px × 19px"
-  golden-section: "61.8% / 38.2%"
+  gap-tight: 8px
+  icon-control: 20px             # 16 small, 24 large
+  icon-nav: 20px
+  icon-header: 20px
+  rooms: "halves, thirds or quarters of one frame; never two unequal columns"
 
 components:
   button-primary:        { background: "{colors.ink}", text: "{colors.paper}", border: "1px {colors.ink}", rounded: "{rounded.none}", height: "{layout.control-height}" }
@@ -107,26 +111,26 @@ components:
   button-danger:         { background: "{colors.signal-crit}", text: "{colors.signal-crit-on}", rounded: "{rounded.none}", use: "destructive confirmation only" }
   segmented-selected:    { background: "{colors.ink}", text: "{colors.paper}" }
   page-tab:              { background: "{colors.paper}", text: "{colors.ink-2}" }
-  page-tab-selected:     { text: "{colors.ink}", fontWeight: 700, underline: "3px {zone}" }
+  page-tab-selected:     { text: "{colors.ink}", fontWeight: 700, bar: "4px {zone} on top" }
   zone-label:            { text: "{colors.ink}", typography: "{typography.zone-label}", marker: "8px square {zone}" }
   sidebar-link:          { text: "{colors.ink}", typography: "{typography.body}", icon: "{colors.ink}" }
-  sidebar-link-active:   { background: "{tint}", text: "{colors.ink}", fontWeight: 700, icon: "{zone}", edge: "3px left bar {zone}" }
+  sidebar-link-active:   { background: "{tint}", text: "{colors.ink}", fontWeight: 700, icon: "{zone}", edge: "4px left bar {zone}" }
   console-switch:        { segments: "管理控制台 | 我的账户", selected: "{components.segmented-selected}" }
-  header-breadcrumb:     { text: "{colors.ink}", marker: "8px square {zone}", separator: "/", visible: "all widths" }
+  header-title:          { text: "{colors.ink}", typography: "{typography.title}", marker: "one 8px square {zone} on each side", position: "the axis of the page below" }
   header-rule:           { height: 1px, color: "{colors.rule}", position: "bottom edge of the header, continuous with the sidebar head" }
   wordmark-cursor:       { glyph: "_ in AG_>", color: "{zone}, ink on public pages" }
-  badge-ok:              { background: "{colors.paper}", text: "{colors.ink}", border: "1px {colors.ink}", icon: "✓" }
-  badge-warn:            { background: "{colors.signal-warn-soft}", text: "{colors.signal-warn-text}", border: "1px {colors.signal-warn}", icon: "▲" }
-  badge-crit:            { background: "{colors.signal-crit-soft}", text: "{colors.signal-crit-text}", border: "1px {colors.signal-crit}", icon: "✕" }
+  badge:                 { background: "none", text: "{colors.ink}", mark: "8px solid square = on, open square = off or past" }
+  badge-warn:            { background: "none", text: "{colors.signal-warn-text}", mark: "▲", use: "only when somebody must act" }
+  badge-crit:            { background: "none", text: "{colors.signal-crit-text}", mark: "✕", use: "only when somebody must act" }
   alert:                 { background: "{signal-soft}", text: "{colors.ink}", edge: "3px left bar {signal}", icon: "required" }
   status-dot:            { ok: "solid {colors.ink}", warn: "{colors.signal-warn}", crit: "{colors.signal-crit}", unknown: "dashed outline" }
-  meter:                 { track: "{colors.paper} + 1px {colors.rule}", fill: "{colors.ink}", fill-at-80: "{colors.signal-warn}", fill-at-95: "{colors.signal-crit}" }
+  meter:                 { track: "{colors.paper} + 1px {colors.rule}", fill: "{colors.zone-observe}", fill-at-80: "{colors.signal-warn}", fill-at-95: "{colors.signal-crit}" }
   chart-series:          { order: ["{colors.zone-observe}", "{colors.zone-connect}", "{colors.zone-apps}", "{colors.zone-money}"], fifth-and-more: "Other, {colors.ink}", secondary-encoding: "existing dash patterns and textures" }
 ---
 
 ## Overview
 
-AG_> is black ink on white paper (white on black in dark mode), one geometric sans, square corners and 1px rules. Its accents are the 60s palette from paletadecolores.org (60年代：サイケデリック), chosen by the owner on 5 December 2026: orange `#F9A03F`, coral `#E84A5F`, purple `#6A4C93`, teal `#2A9D8F`. The palette's cream `#FFF1D6` is not used. The background stays white or black (owner, 5 December: "the basic background color however should stay either black or white"). The black fill is the system's emphasis. Colour follows one rule:
+AG_> is black ink on white paper (white on black in dark mode), one monospace family, square corners and 1px rules. Its accents are the 60s palette from paletadecolores.org (60年代：サイケデリック), chosen by the owner on 5 December 2026: orange `#F9A03F`, coral `#E84A5F`, purple `#6A4C93`, teal `#2A9D8F`. The palette's cream `#FFF1D6` is not used. The background stays white or black (owner, 5 December: "the basic background color however should stay either black or white"). The black fill is the system's emphasis. Colour follows one rule:
 
 > **Ink acts. Zone inks guide. Signals alert.**
 
@@ -180,47 +184,60 @@ About 95% of any screen stays ink on paper.
 - **Measured gutters** (owner, 7 December: the Y digits of the top diagram were "cut, blocked"). A group's gutter is the widest tick label any of its charts measured in the face that is drawn, never less than `data-ag-time-gutter` / `data-ag-time-gutter-right` (now floors) and never more than 40% of a chart (`utils/chartGutters.ts`). A fixed 56px had cut `200.00M`, which needs about 71px. When fonts arrive, every chart measures again.
 - **Keys are separate arrays** (owner, 7 December: the customer's Token 使用趋势 and every similar diagram follow the admin's legend). No chart draws a key on its canvas (the chart theme turns every Chart.js legend off). `components/charts/ChartKey.vue` lists each series with the line or fill the chart actually drew (read back from the chart after the theme, so a swatch can never disagree with its line), its value for the range or the hovered bucket, and its share: as a table beside a plot (`layout="list"`, the admin token chart), or as an equal-width array of cells above or below one (`layout="cells"`: up to five in a row, fitting fewer columns from the measured labels when narrow, with a leftover cell spanning the row). Series the reader can hide are square checkboxes (`role="checkbox"`); a hidden series stays hidden through refreshes. One series takes no key: its heading names it and carries its figure (account switching). Doughnuts keep their tables.
 - Spend direction uses ↑/↓ in ink, never red or green (in China red reads as "up").
-- **Many series (the multi-user chart, up to 24 users):** never more than four hues. The four users with the largest totals take the series inks; everyone else is a 1px grey context line. A ranked list beside the chart (61.8 / 38.2) names every user with total and share, so no value depends on colour or hover; hovering or focusing a row draws that user's line in its ink at 3px and steps the rest back; clicking hides or shows it (`aria-pressed`), with "show all" to undo. The tooltip lists the eight largest values at the hovered time, value first, with a short line key, and folds the rest into "其他 N 位 · 合计". Colours are fixed when the data loads, so hiding a user never repaints the others. Datasets set `agStyled` so the global chart theme keeps these strokes. `components/admin/dashboard/AdminUserTrendPanel.vue`, rules in `userTrend.ts`.
+- **Many series (the multi-user chart, up to 24 users):** never more than four hues. The four users with the largest totals take the series inks; everyone else is a 1px grey context line. A ranked list in the room beside the chart names every user with total and share, so no value depends on colour or hover; hovering or focusing a row draws that user's line in its ink at 3px and steps the rest back; clicking hides or shows it (`aria-pressed`), with "show all" to undo. The tooltip lists the eight largest values at the hovered time, value first, with a short line key, and folds the rest into "其他 N 位 · 合计". Colours are fixed when the data loads, so hiding a user never repaints the others. Datasets set `agStyled` so the global chart theme keeps these strokes. `components/admin/dashboard/AdminUserTrendPanel.vue`, rules in `userTrend.ts`.
 
 ## Typography
 
 - One family for everything: `{typography.family}`, `font-variant-numeric: tabular-nums` globally. Sentence case; no all-caps tracking.
-- **Golden scale:** caption 12/19, body 15/24, title 19/24, heading 24/31, figure 31/39, hero 39/50 (size/line height). Each step is ×1.272 (√φ), every second step ×1.618 (φ), and every line height is itself on the ladder. Chinese text never goes below 12px.
+- One spelling for one thing: an ellipsis is one sign (…); a number and its unit have a space between them (近 7 天, 30 days); an amount has its thousands apart (¥8,753.85, `formatCny`).
+- **Seven sizes:** caption 12/20, body 15/24, title 19/24, heading 24/32, figure 31/40, hero 39/48, display 50/64 (size/line height). No other size is used. Chinese text never goes below 12px.
 - Upstream Tailwind sizes map to the nearest role inside the main interface and dialogs (`text-xs` → caption, `text-sm`/`text-base` → body, `text-lg` → title, `text-xl`/`text-2xl` → heading, `text-3xl` → figure, `text-4xl` → hero), with responsive variants at their breakpoints; component stylesheets written before the scale snap to it in `ag-system.css` §13. Section and card titles marked `text-sm` read as titles.
-- The sidebar keeps its 14px rows and 12px zone labels.
+- The sidebar uses the body size for its rows and the caption size for its zone labels.
 - **One family, everywhere, monospace** (owner, 4 December: one family; 6 December: "universally throughout the whole website … hacker vibe chinese or english fonts … hacker industry standard font"): JetBrains Mono for Latin and numbers, self-hosted, and Noto Sans SC for Chinese, self-hosted in unicode-range slices, so every visitor gets the same glyphs whatever fonts their computer has. The terminal voice (`--ag-font-mono`) is the same family. `tailwind.config.js` maps both `font-sans` and `font-mono` to it; charts read `--ag-font`.
 
-## Golden ratio
+## Composition
 
-The main interface takes every font size, line height, control size and gap from one ladder: **4 · 5 · 7 · 9 · 12 · 15 · 19 · 24 · 31 · 39 · 50 · 64** (15px × √φⁿ, rounded). The left bar keeps its own measures, which already sit beside the ladder (36px rows, 18px icons, 12px gaps).
+The owner asked on 23 December 2026 for a full redesign: "less is more", and order "as if you are Wes Anderson shooting his movies". An open, asymmetric draft (a 62% column beside a 38% column) was refused the same day. These rules replace the golden section and the golden ladder of 4 December. The styles are in `frontend/src/styles/ag-composition.css` and `frontend/src/styles/ag-overlays.css`.
 
-| Rule | Ratio | Result |
-|---|---|---|
-| Control height = its text × φ² | 2.618 | 39 default (15px text), 31 small (12px), 50 large (19px) |
-| Side padding = its text size | 1 | 15 / 12 / 19 |
-| Icon = its text × √φ | 1.272 | 19 / 15 / 24 |
-| Icon gap = its text × 0.618 | 0.618 | 9 / 7 / 12 |
-| Box padding: block = inline × 0.618 | 0.618 | cards, dialogs, toolbars 15 × 24; phones 12 × 19 |
-| Nested whitespace shrinks by 0.618 | 0.618 | card padding 24 → gap between items 15 → item padding 9 |
-| Header height = 15 × φ³ | 4.236 | 64 |
-| Content split | 61.8 / 38.2 | multi-user chart and its list (`.ag-golden-split`) |
-| Chart canvases | φ : 1 and φ² : 1 | split charts 1.618 : 1, full-width charts 2.618 : 1 (240–480px) |
-| Stat cards | ≈ φ² : 1 | 15 × 24 padding around caption, figure, caption |
+> **AVOID UNNECESSARY SECONDARY LABELS AND DESCRIPTIONS. LET THE LAYOUT DO THE EXPLAINING.** (owner, 23 December 2026)
 
-No partial rows: a grid of actions shows 8, 6 or 4 tiles, so the card never ends in a half-empty row.
+1. **One axis.** Everything is centred on the axis of the page, or stands left of it with a twin of the same width on the right. The page title in the header stands on the same axis as the page below it.
+2. **Equal rooms.** A page is one frame (`.ag-set`), cut into halves, thirds or quarters. There are no unequal columns. Rooms share their walls: the frame is ink, the rooms are paper laid on it 1px apart. Thus a quarter line and a half line are one line, and no line is drawn twice. A row that is not full is a fault: change the number of columns.
+3. **One module.** The module is 16px, with a 4px sub-module. Bands are 48px, the header 64px, table rows 64px, margins 32px on all four sides (16px below 1024px). The frame stops at 1344px and stays centred.
+4. **A section opens with a title card.** Its name is on the axis. A control of the whole section fills an outer quarter. The empty quarter opposite stays, as its twin. A section without a control has one plain band.
+5. **One star.** The main figure of a page can have a frame inside the frame (`.ag-star`). A page has one star or none.
+6. **Each fact once.** The header says the name of the page, so the page does not. One figure has one place.
+7. **Few words.** A consequence (money, deletion, access, security), a required format, an error and a state stay on the page. All other sentences go, or become a hint (`.input-hint`):
+   - The hint of a field shows while the field has focus or the pointer. It stands at the right end of the line of the field's name when it fits there (`utils/fieldHints.ts`). A longer one hangs under the field; on a phone it takes a line of its own.
+   - The hint of a switch stands in the row of the switch, between its name and its control, and covers nothing. It has three lines of 12px at most: about 64 Chinese or 108 Latin characters. Where the name leaves no room, the hint takes the place of the name while it shows (`SettingRow.vue`). On a phone the row opens for it.
+   - The hint of a section's switch takes the place of the title in its card while the switch is in use: three lines at most.
+   - A hint that must be read first has `keep` (`data-keep`) and always shows.
+8. **A control that would change nothing is not drawn.** One page of results has no page buttons. Advanced detail waits behind a named tab or a disclosure. A tab that hides a problem says so on the tab.
+9. **Rows mirror.** The first column is flush left, the last flush right, all others are centred. All rows have one height. A list shows at most seven data columns by default. A row shows two actions, then More.
+10. **Buttons are rooms.** The actions of a section, a dialog or a phone card are its floor: equal rooms from wall to wall, the main action in ink. Three actions on a phone are two twins, and the main action on a row of its own.
+11. **Neighbours share their lines.** The names of a row of figures stand on one line, their figures on one line, their notes on one line (`subgrid`). A room with one more line than its twin is a fault. A `container-type` on a room switches its `subgrid` off.
 
-**Golden fill** (owner, 4 December): content takes about 61.8% of the box it sits in, vertically or horizontally; the rest is breathing room. A box whose content cannot fill it gets larger content (the balance is a 50px figure in its card) or a smaller box, never a stretched gap. A row that would end in blank space carries a full-width element instead (an uncapped plan shows a hatched bar where a capped plan shows its meter).
+The parts, all in `components/common/`:
 
-**One column grid** (owner, 5 December: box widths must be consistent). Every split row puts its wide box (61.8%) on the left and its narrow box (38.2%) on the right, so the gutter falls at the same place in every row and each column line runs down the page. Peers share one width: the segments of a control, the cells of a metric strip, the windows of a quota row. Bars in one card share one length and start on one line. When peers wrap onto more rows, the rows keep one column grid; a leftover cell spans columns rather than stretching the row.
+| Part | Use |
+|---|---|
+| `.ag-set`, `.ag-rooms` (`--ag-rooms: 2, 3 or 4`), `.ag-room` | the frame and its rooms; `data-stack` gives one column on a phone, `data-pair` two |
+| `TitleCard.vue`, `SetSection.vue`, `.ag-sections` | a title card; a section with title card, fields and floor; a stack of sections (in a dialog it reaches the walls) |
+| `.ag-form`, `.ag-wide`, `SettingRow.vue` | twin columns of fields; a field across both; one setting (name left, control right) |
+| `.ag-floor` | buttons as equal rooms |
+| `.ag-figures`, `ReadingGrid.vue` | readings in equal rooms; `data-words` for readings that are words |
+| `ViewTabs.vue` | views of one page, with a count or a warning on the tab |
+| `RecordToolbar.vue`, `TablePageLayout.vue`, `DataTable.vue`, `RowActions.vue`, `Pagination.vue` | every list: search, main action and tools in one band, filters in the next, then the rows and their foot |
+| `charts/DistributionList.vue` | shares as rows with one bar scale |
 
 ## Toggles
 
 One family, everywhere (`ag-system.css` §15):
 
-- **Switch** (`Toggle.vue` and older upstream switches): a golden rectangle 39 × 24 with a 15px knob (24 × 0.618). Off is paper with the knob left; on is ink with the knob right; the state word follows in body text.
-- **Segmented control** (`.ag-segmented`, upstream `.tabs`, chart view toggles, time windows): flush segments with 1px separators; the choice takes the ink fill. 39px, or 31px (`ag-segmented-sm`) inside chart and card heads. Every segment in a control has one width: as wide as the longest label when the control sizes itself, or an equal share of the width it is given (a card slot, a phone row), where labels keep 5px sides. On phones it spans the row: up to five segments share one row, six sit in rows of three, seven or eight in rows of four (a seventh spans the last two columns). A head holding a title and a segmented control gives the control its own full-width line on phones.
-- **Disclosure** (`details > summary`): a 39px row with a chevron that turns when open.
-- Choices that used to be dropdowns become segmented controls when there are seven or fewer (the account page's date range and refresh interval).
+- **Switch** (`Toggle.vue` and older upstream switches): a rectangle 40 × 24 with a 16px knob. Off is paper with the knob left; on is ink with the knob right. The knob says the state, so no "enabled" or "disabled" stands beside it (`compact`); the word stays in the accessible name.
+- **Segmented control** (`.ag-segmented`, upstream `.tabs`, chart view toggles, time windows): flush segments with 1px separators; the choice takes the ink fill. 40px, or 32px (`ag-segmented-sm`) inside chart and card heads. Every segment in a control has one width: as wide as the longest label when the control sizes itself, or an equal share of the width it is given (a card slot, a phone row), where labels keep 4px sides. On phones it spans the row: up to five segments share one row, six sit in rows of three, seven or eight in rows of four (a seventh spans the last two columns). A head holding a title and a segmented control gives the control its own full-width line on phones.
+- **Disclosure** (`details > summary`): a 40px row with a chevron that turns when open.
+- A choice that belongs to a whole section fills an outer quarter of its title card as a select. Its list hangs from that room with the same width and the same centre.
 
 ## Interface icon roles
 
@@ -237,11 +254,11 @@ logos and correct disproportionate glyphs. Reuse `Icon.vue`, `iconPaths.ts`,
   the painted shape readable without enlarging or moving every containing box.
   The square caps, miter joins and AG ink remain. Dense pictograms are simplified
   so neighbouring strokes stay distinct at navigation and action sizes.
-- **Sizes follow the existing ladder.** A micro marker is 12px; caption/status
-  icons are 15px; body/control icons are 19px; large icons are 24px; display
-  illustrations use 31/39/50px. A table's 31px action square holds a 19px glyph.
-  Its tooltip and accessible name remain; phone actions retain visible names.
-  The default help trigger has a 24px target, independently of its 15px glyph.
+- **Sizes follow the module.** A micro marker is 12px; caption and status icons
+  are 16px; body and control icons are 20px; large icons are 24px; display
+  illustrations use 32, 40 or 48px. The tooltip and the accessible name of an
+  icon button remain; phone actions keep visible names. The default help trigger
+  has a 24px target, independently of its 16px glyph.
 - **Only the icon component gets icon rules.** Provider/platform brands, the AG
   glitch mark, custom navigation artwork, QR codes and SVG chart data are not
   interface glyphs. They retain their geometry and their own sizing rules.
@@ -255,68 +272,58 @@ logos and correct disproportionate glyphs. Reuse `Icon.vue`, `iconPaths.ts`,
 
 Every check-selection is one square (owner, 7 December: "所有界面的勾选都不是完美的方块"; `ag-system.css` §25). Native checkboxes kept the browser's own rounded drawing whatever `border-radius` said, so every box is drawn by the system:
 
-- A 15px square (the small icon step), 1px of ink, square corners, on paper. Ticked and mixed are one pixel image each: an ink square with a paper tick or bar, drawn on a pixel grid so every edge sits on a whole pixel (the box keeps a paper backdrop, so its frame reads against the page).
+- A 16px square (the small icon step), 1px of ink, square corners, on paper. Ticked and mixed are one pixel image each: an ink square with a paper tick or bar, drawn on a pixel grid so every edge sits on a whole pixel (the box keeps a paper backdrop, so its frame reads against the page).
 - Disabled keeps 55% and a dashed edge; focus the 2px ring; hover (unticked) paper 2. A native box's hit area is 25px without moving the box.
 - The same box marks custom controls: `.ag-check` inside a `role="checkbox"` (chart keys), column and filter menus (`menuitemcheckbox`, the box leads the label and the trailing tick goes) and multi-select options (`span.checkbox`). Switches and radios are not checkboxes and keep their own forms. Forced-colours mode returns to the system's checkbox.
 
 ## Empty states
 
-A box with no data keeps its populated height and shows, faintly, the shape of what belongs there, so it never reads as blank space (owner, 5 December: "too empty … breaks our rule of the golden ratio"). One component, `components/common/EmptyState.vue`, styled in `ag-system.css` §17:
+A box with no data keeps its populated height and shows, faintly, the shape of what belongs there, so it never reads as blank space (owner, 5 December: "too empty"). One component, `components/common/EmptyState.vue`, styled in `ag-system.css` §17:
 
 - **Plot** (`shape="plot"`, charts): four faint rules (10% ink) and an ink baseline, like the chart at rest.
-- **Rows** (`shape="rows"`, the default for tables and lists): faint rules every 50px, like rows waiting for data.
-- **Message:** on paper in the middle, at most 61.8% of the width: the title (19px), a caption, and one action when there is something to do. Owner, 10 December: the structural silhouette and words replace the automatic miniature chart/inbox logo. A caller can explicitly supply a meaningful mark; `compact` omits that mark in small boxes (under about 10rem). The populated container height stays stable.
-- Older `.ag-empty` panels with their own content take the same look without new markup: ruled rows at the sides and the content on a paper band in the middle 61.8%. Empty states never use a dashed frame: dashed means "unknown".
+- **Rows** (`shape="rows"`, the default for tables and lists): faint rules every 48px, like rows waiting for data.
+- **Message:** on paper in the middle: the title (19px) and one action when there is something to do. Owner, 10 December: the structural silhouette and words replace the automatic miniature chart/inbox logo. A caller can explicitly supply a meaningful mark; `compact` omits that mark in small boxes (under about 10rem). The populated container height stays stable.
+- Older `.ag-empty` panels with their own content take the same look without new markup: ruled rows at the sides and the content on a paper band in the middle. Empty states never use a dashed frame: dashed means "unknown".
 - A one-line empty row inside a populated table (an expanded breakdown) stays a caption.
 
 ## Meters and readings
 
-Every ops reading is a horizontal bar read across, not a ring, a square or a line of small text (owner, 5 December: "everything is way too small and gives too much blank space"). One component, `views/admin/ops/components/OpsMeter.vue`, styled in `ag-system.css` §18:
+Every ops reading is a horizontal bar read across, not a ring, a square or a line of small text (owner, 5 December: "everything is way too small and gives too much blank space"). `OpsMeter.vue` draws one bar, `OpsReading.vue` one reading in a room, `OpsBars.vue` a list of bars on one scale (all in `views/admin/ops/components/`).
 
-- **Bar:** a framed track, the fill from the left, 1px ink ticks at thresholds, and scale labels underneath (12px; ends align to their edge). Heights: 24px for the health bar, 12px for gauges and system rows, 9px for ladder rows. A bar that stands for a reading is `role="meter"` with the printed value as its text; a bar beside a printed value (a ladder row) is hidden from assistive technology.
-- **Judged readings** (they have thresholds) fill in the state colour: good, warning or alert. A state chip (icon and word) sits beside the figure when a reading is near or past its threshold, and the health chip always shows. A reading without a configured threshold stays neutral and never claims "good".
-- **Only the reading is coloured** (owner, 5 December: "leaked colorization"): the fill, and a state chip with its icon. Nothing outside the fill takes a state colour: no tinted ranges in the track, no coloured strip under it. Numbers stay ink, even beside a coloured bar; a number takes a signal colour only together with its icon (the system rows' "⚠ 83.4%").
-- **Plain measures** (percentile ladders) fill in the first series ink (purple). A TTFT row near or past the configured limit fills in the warning or alert colour; its value stays ink.
-- **Health:** the score at 50px "/ 100", the chip (健康 / 风险 / 严重 / 待机 / 暂无评分), and the bar. Its track holds only the reading: a solid fill in the state colour, then plain paper for what is left. Ticks mark 60 and 90, with 0, 60, 90 and 100 under them. Under the scale, one ink caption names the ranges (严重 0–59 · 风险 60–89 · 健康 90–100), with the range the score is in bold. While idle, the bar stays empty.
-  - The ranges were first tints inside the track, which made the empty part look half-loaded. They then became a coloured strip under the track, which leaked colour past the reading (orange under the empty part). Both were dropped.
-- **Score breakdown** (得分构成, under the bar; owner, 5 December: the space under the bar was "too blank"): the backend formula part by part, recomputed from the readings on the page. The parts are request errors 35%, first-token latency 35%, storage 12%, CPU and memory 9%, and background jobs 9%. Each part shows its weight, its own 0–100 bar in the state colour, its score and the reading behind it, and the parts add up to the score. Idle traffic has no score, so a line says so instead.
-- **Findings and the watch list:** beside the bar, up to four findings. When fewer than three need attention, 离阈值最近 lists the readings nearest their configured limits, each as the share of the way there. SLA counts the share of its error budget used. That keeps the two columns of the band about the same height.
-- **Gauges:** SLA uses the highest floor of 99.9, 99, 95 or 90 that keeps both the reading and the target on the scale, with the target labelled at its tick. Error rates run to twice the limit, so the limit tick sits in the middle until the rate passes it.
-- **Ladders:** P50, P90, P95 and P99 (output speed: P5, P10, P50, Avg) on one scale, with the average and maximum in a caption. A limit within reach of the tail shows as a tick, and the scale runs a tenth past it. All the ladders use one template, so their bars start and end on the same lines down the wide column.
-- **System rows:** CPU, memory, database pool, Redis pool, goroutines and jobs as one list of bars on one start line, with warning and alert ticks (80/95, 85/95, 70/90, 8,000/15,000). The reading carries an icon when it is past a line, and the detail sits in the narrow column.
-- **Type:** figures 39px, card titles 15px, ruled figures 24–31px, ladder values 15px, captions 12px. Numbers use thousands separators, and rates of 100 or more drop the decimal. Missing values show "—".
+- **Bar:** a framed track, the fill from the left, 1px ink ticks at thresholds, and scale labels under it (12px). A bar that stands for a reading is `role="meter"` with the printed value as its text. A bar beside a printed value is hidden from assistive technology.
+- **Judged readings** (they have thresholds) fill in the state colour: teal when good, orange near the limit, coral past it. A mark and a word stand beside the figure when it is near or past. The usage bars of upstream accounts and the quota bars of customers follow the same rule. A reading without a threshold stays purple, the first series ink, and never claims "good".
+- **Only the reading is coloured** (owner, 5 December: "leaked colorization"). Nothing outside the fill takes a state colour. Numbers stay ink.
+- **Health is the star of the ops page:** the score, its bar with ticks at 60 and 90, and one state (健康 / 风险 / 严重 / 待机 / 暂无评分). While idle, the bar is empty and the score is a dash.
+- **The score explains itself** (owner, 5 December: the space under the bar was "too blank"). Under the star stand two equal rooms, open at rest: 得分构成, the formula part by part, and 离阈值最近, the readings nearest their limits. One press on the title folds them. Findings, when there are any, stand before them.
+- **Readings in rooms:** SLA, request errors, upstream errors and TTFT in quarters; the machine, its pools and its jobs in the tab 性能. In each room the name, the figure, the bar and the note stand on the lines of the neighbours. A room with a detail opens it.
+- **Ladders** (P50 to P99): bars on one scale in twin rooms, with the average and the maximum in a caption. A limit within reach of the tail shows as a tick.
+- **Numbers** have thousands separators; rates of 100 or more drop the decimal; a missing value is "—", never 0.
 
 ## Layout
 
-- Golden ladder (above). Sidebar 256px, header 64px, content padding 15px (phone) / 24px. Sections stack 24px apart.
-- One control height per size class: 39px default, 31px small, 50px large, so controls sharing a row line up.
-- **Touching frames share one line** (owner, 5 December: "whenever the edges of boxes converge, the thickness doubles"). Framed cells that touch draw one 1px rule between them (a grid with a 1px gap over the rule colour, or cells that overlap by 1px); a framed box never sits flush inside another frame; two frames never sit 0–3px apart. The browser audit (`e2e/singleRules.ts`, run by `audit()` on every route in both themes at 390 and 1440px) fails on any doubled edge. Class-substring selectors (`[class*="badge-"]`) must exclude parts that are not frames.
+- Sidebar 256px, header 64px, page margins 32px (16px below 1024px), frame at most 1344px and centred.
+- One control height for each size class: 40px default, 32px small, 48px large and in every band.
+- **Touching frames share one line** (owner, 5 December: "whenever the edges of boxes converge, the thickness doubles"). The frame draws the lines: its rooms have no borders of their own. Two parallel lines never stand 0 to 3px apart. The browser audit (`e2e/singleRules.ts`, run by `audit()` on every route in both themes at 390 and 1440px) fails on any doubled edge. Class-substring selectors (`[class*="badge-"]`) must exclude parts that are not frames.
 
 ## Spacing system
 
-One value per relationship, all on the golden ladder. Tokens live in `frontend/src/styles/ag-system.css`.
+One value for each relationship, all multiples of 4px. The tokens are in `frontend/src/styles/ag-system.css`.
 
 | Relationship | Value | Applies to |
 |---|---|---|
-| Icon ↔ label inside a control | 9px (7 small, 12 large) | buttons, menu items, header actions |
-| Icon ↔ label in a navigation row | 12px | sidebar, command palette |
-| Badge icon ↔ text | 4px | badges and status chips |
-| Controls in a toolbar or action row | 12px | any row of buttons (also a button inside a dropdown wrapper or a `md:contents` wrapper), dialog footers, `.ag-toolbar`; grids, `space-x-*` rows and joined `gap-0` groups keep their own spacing |
-| Tight button cluster | 9px | rows upstream spaces at 2-6px (`gap-0.5`/`gap-1`/`gap-1.5`), such as table-row actions |
-| Clustered header actions | 9px | header right side |
-| Control height | 39px / 31px small / 50px large / 39px header | buttons, fields, selects, upstream `.tabs` groups; every header control (palette, notices, docs, currency, language, plan, balance, account, menu toggle). Compact rows (the model-status toolbar, `h-8` selects) are small |
-| Icon-only button | a square: 39px, 31px small, 39px in the header | `.btn-icon`, or `.btn[data-ag-icon-only]`, which `utils/iconOnlyButtons.ts` sets on any `.btn` that shows only an icon, including toolbar buttons whose label is hidden at the current width (never on `w-full`/`flex-1` buttons) |
-| Control side padding | 15px / 12px small and compact / 19px large / 0 icon buttons | `.btn`, `.btn-sm`/`.btn-xs` and `text-xs`/`py-0`/`py-1` buttons, `.btn-lg`, `.btn-icon` |
-| Icon size | 19px in buttons (15 small, 24 large), 19px in header controls, 18px in sidebar and palette rows | |
-| Sidebar row | min 36px (32 / 28 on short windows), 8px 12px padding | unchanged |
-| Zone label | 16px above, 4px below, 8px marker | unchanged |
-| Card | 15px × 24px everywhere (phones 12px × 19px) | `.card-header`, `.card-body`, `.card-footer`, `.card.p-3…p-6` |
-| Dialog | 15px × 24px (phones 12px × 19px) | |
-| Table cell | 12px block padding (rows ≈ 49px); `.table` cells 12px × 15px; headers in caption | |
-| Badge | 24px tall, 7px sides, caption text | |
-| Row actions in phone cards | wrap onto another line (9px between lines); labels never break | `DataTable` `.data-card-actions` |
-| Page | 24px gutter (15px phones), 24px between sections, hub tabs 24px above content | |
-| Form | label → field 9px, field → hint 5px; fields 39px | |
+| Icon and label in a control | 8px | buttons, menu items, header actions |
+| Icon and label in a navigation row | 12px | sidebar, command palette |
+| Badge mark and word | 8px | badges and states |
+| Rooms | 1px, on ink | every frame, tool room, tab row, floor, dialog foot |
+| Control height | 40px, 32px small, 48px in a band | buttons, fields, selects, tabs |
+| Icon-only button | a square: 40px, 32px small | `.btn-icon`, or `.btn[data-ag-icon-only]`, which `utils/iconOnlyButtons.ts` sets on any `.btn` that shows only an icon |
+| Control side padding | 16px, 12px small, 20px large, 0 icon buttons | `.btn` and its sizes |
+| Icon size | 20px (16 small, 24 large) | controls, header, sidebar |
+| Sidebar row | 32px (28px on windows up to 1120px high) | names of zones and pages share one line pitch |
+| Room padding | 24px, 16px on phones | sections, dialogs, panels |
+| Fields | twin columns, 24px between them, 16px between rows; label to field 8px | `.ag-form` |
+| Table | head 48px, rows 64px, first and last column 24px from the wall | `.ag-set .table-wrapper` |
+| Phone card | 16px; mark, name and state on the first line; actions as the floor | `DataTable` with `mobileRole` |
 
 Icon margins inside buttons are removed; the gap is the only spacing between an icon and its label.
 
@@ -328,10 +335,10 @@ Icon margins inside buttons are removed; the gap is the only spacing between an 
 | Press | 1px downward nudge. No colour change. |
 | Keyboard focus | 2px ink outline, 3px offset, never removed. Sidebar rows inset it by 2px so the scroller cannot clip it. |
 | Selected (a choice) | Ink fill, paper text: segmented controls, chips, options, switches, the console switch. |
-| Current (a place) | Zone tint + 3px zone bar on nav rows and palette rows; 3px zone underline on hub and page tabs; `aria-current="page"`. |
-| Disabled | 55% opacity and a dashed border. |
+| Current (a place) | Zone tint and a 4px zone bar on nav rows and palette rows; a 4px zone bar on top of hub and page tabs, which open into the room below; `aria-current="page"`. |
+| Disabled | In a band, a floor or a dialog foot: paper with a pale word, never a grey block. A field on its own: 55% opacity and a dashed border. |
 | Loading | `aria-busy`; skeletons on `paper-2`; ink spinner. |
-| Warning / error | Signal soft fill, 1px signal rule, icon and word; toasts carry a 3px signal edge. |
+| Warning / error | Mark and word in the signal's ink, on the axis of a band of the frame. A notice drops on the axis of the page, white on black in both themes, with its mark, its words and its close button. |
 | Keyboard | Ctrl/⌘ K opens the command palette (↑ ↓ to move, Enter to open, Esc to close; focus returns to where it was). The phone drawer traps focus and closes on Esc. |
 | Motion | No transitions on controls; `prefers-reduced-motion` removes the rest. |
 
@@ -350,20 +357,21 @@ Flat. No shadows, no blur, no gradients. Depth comes from inversion (ink panels)
 
 ## Shapes
 
-Zero radius everywhere: buttons, inputs, cards, badges, markers. Only spinners stay round. All lines are 1px; the only thicker strokes are the 2px focus outline and the 3px zone rails and underlines.
+Zero radius everywhere: buttons, inputs, cards, badges, markers. Only spinners stay round. All lines are 1px; the only thicker strokes are the 2px focus outline and the 4px zone bars.
 
 ## Components
 
 ### Navigation
 - **Zone label:** 8px zone-ink square + label in `{typography.zone-label}` ink. Core zones use a solid ink square.
 - **Sidebar link:** icon + label in ink, one icon per destination (no shared icons).
-- **Active link:** zone tint background, 3px zone-ink bar on the left edge, label bold; the icon stays ink (a zone-ink icon on its own tint fell to 1.6–2.6:1). Hover underlines the label, as now.
+- **Active link:** zone tint background, 4px zone-ink bar on the left edge, label bold; the icon stays ink (a zone-ink icon on its own tint fell to 1.6–2.6:1). Hover underlines the label, as now.
 - **Console switch (admins):** segmented **管理控制台 | 我的账户** at the top of the sidebar; each side has its own zone list.
-- **Header breadcrumb:** zone square + zone name + `/` + page title, at every width. The header's bottom edge is its own 1px ink rule, continuous with the sidebar head, the same weight as every other line (owner, 4 December: the zone-coloured 3px rule read as off).
-- **Header actions** (owner, 5 December: "in the top bar I'm not too sure if you really need those boxes"): no frames. Search is its icon with the shortcut as a muted caption; notices, currency and language are bare icons and words. The plan and the cash are two-line readouts, a 12px caption over a 15px figure (both lines 12px on phones, where the extra-plans note moves to the plan popover). One 1px ink rule, 24px tall, parts the tools from the account. Hover keeps the inset outline, so each item still shows it can be pressed; the avatar stays the one filled tile.
+- **Header:** a title card. Its tools are at the left: search with its shortcut, then notices. The name of the page (its only h1) is on the axis of the page, between two 8px squares in the zone ink. At the right are two readouts (what is left of the plan nearest its limit, and the cash) and the avatar tile. The outer edges of the first tool and of the tile stand on the edges of the frame. The header's bottom edge is a 1px ink rule, continuous with the sidebar head.
+- **Panels under the header** (plan, cash, account): no title of their own. Label at the left wall, value at the right, their link as the floor. Language, currency and, on phones, notices are three equal rooms in the account panel.
+- **Sidebar foot:** two halves, theme and collapse.
 - **Wordmark cursor:** the `_` in `AG_>` takes the current zone ink; it stays ink on public pages.
 - **Sidebar head:** the wordmark alone; no version badge (owner, 4 December: updates are automated). The owner asked again on 6 December for the Sub2API version "i" under `AG_>` to go altogether: no element, no focus stop and no leftover space. The fork guard fails if `<VersionBadge` returns to the sidebar.
-- **Page tabs** (navigation inside a page): selected tab bold with a 3px zone-ink underline.
+- **Page tabs** (`ViewTabs`, `HubTabs`): equal cells. The selected tab is bold, has a 4px zone bar on top and no lower wall, so it opens into the room below. An ink fill is never a tab.
 - **Segmented controls** (time range, granularity, view toggles): selected segment ink fill. They are choices, not places.
 
 ### Actions
@@ -376,7 +384,7 @@ Zero radius everywhere: buttons, inputs, cards, badges, markers. Only spinners s
 Owner, 6 December: on phones, toggle menus were "blocked and cut on the edges". The column and filter menus were absolute panels pinned to the right edge of a small button. At 390px they opened at x = −36 to −87, cutting the start of every label; the users filter list ran 898px down an 844px screen. Selects ran below short screens, also inside dialogs, and the date picker opened at x = −15 on a tablet.
 - **One placement for every menu that opens from a control:** `useFloatingPanel` (`composables/useFloatingPanel.ts`), through `FloatingMenu` for toolbar menus (columns, filters, auto refresh, usage sort, a user's groups), and directly in `Select` and `DateRangePicker`.
   - The panel is teleported to body, so no table or card can clip it. It keeps 12px from every edge of the visible screen, or the safe area where that is larger.
-  - Its right edge lines up with its trigger's (a select's left edge with its own), and it moves inward wherever that would cross an edge. It is never squeezed.
+  - A list hangs from its field: same width, same centre, one shared line. A menu that is wider than its room stays inside the frame, flush with the wall. It moves inward wherever it would cross the edge of the screen. It is never squeezed.
   - It opens below when it fits, above when only that side fits, else on the roomier side. Its height is capped to that side's room, so a long list scrolls inside the menu while its search row stays in view, and the first and last item can always be reached.
   - It is placed again while open: on scroll, resize, rotation, zoom and the on-screen keyboard (the visual viewport). A trigger scrolled out of sight takes its menu with it until it returns.
 - **Behaviour:** an outside press or Escape closes it, returning focus to the trigger; it stays open while columns are ticked. Arrow keys, Home and End move through the items; Tab leaves where the menu was opened. Toggles are `menuitemcheckbox` items and the trigger carries `aria-expanded`. Long labels wrap.
@@ -415,23 +423,14 @@ action and cadence take full rows, platform models sit below their identity and
 toggle, and checkbox labels wrap with secondary identifiers on a separate line.
 
 ### Account page (用量与余额)
-- One control row on the page's golden columns: date range (61.8%, seven equal segments) beside auto refresh (38.2%, five equal segments with short labels), each in its own card; the manual refresh is the refresh button (Actions) in the refresh card's head, its line running down with the caption. Below 1280px the two cards stack; on phones the date range sits in rows of four.
-- Nothing on this page is taken away in a redesign; new analysis is added beside what is there (owner, 5 December).
-- Overview in the golden section: the balance (61.8%, a 50px figure, today's spend and 充值 when the top-up page is available) beside four live figures (38.2%: active keys, total keys, RPM, TPM).
-- **Account notices** (PR 52's service notices, laid out in this system; owner, 5 December): directly under the overview, and first on 我的订阅. One row per notice: a 19px signal icon and a 15px title, then the facts in the notice's own words, with notes in captions. An empty wallet or a used-up plan is the alert; a low balance or a plan past 80% is the warning; the pools-and-fallback policy and a recent wallet charge are information. Only the icon takes the signal colour.
-  - Available and frozen funds are listed apart. Each plan's allowance is its own. A wallet charge is shown as a charge, never as proof of fallback. Data that did not refresh sits in a dashed frame, never as a firm claim.
-  - The balance row holds the browser's threshold field. The card ends with 充值 first, then the plans.
-  - The rules are PR 52's (`utils/serviceNotices.ts`); the design changes layout and titles only.
-- **Balance runway** (in the balance card): how many days the balance lasts and the date it runs out. The pace is switchable: the selected range's daily average, the last 30 days, or today. A bar runs from 0 to 90 days with lines at a week and a month: under a week fills in the alert colour, under a month in warning, longer in good. It is estimated from actual spend, which includes subscription allowance, and the note says so. The chosen pace is remembered on the device.
-- Subscriptions: one row per plan, name and expiry (38.2%) beside the weekly pool (61.8%). The pool's head line reads period, remaining and share used; its bar spans the column, so capped and uncapped bars have one length and start on the same line as the platform quota bars.
-- Selected range: four figures, a token-composition bar in the series inks (each bucket keeps its token-chart colour) with its legend, and the exact values in a disclosure.
-- **Where the money goes** (钱花在哪里, after the selected range; owner, 5 December: users should see which key spends how much and "twist" their own analysis): one ranked list, split by key, model or group and measured by spend, calls or tokens.
-  - Each row shows a bar of its share in the first series ink, the share, the figure, cost per call and, for models and groups, what the account price saved against the standard price.
-  - Rows past eight fold into one.
-  - The head totals what was paid, the standard price and the saving.
-  - A key opens its details below the key list, and the page scrolls to them.
-- Platforms: one row each, identity and usage beside the quota windows (meters, or hatched bars when uncapped) in equal columns; on phones each window takes the full width.
-- Charts: trends 61.8% beside model and group distribution stacked in the 38.2% column, where the group doughnut grows into the column's height instead of leaving it blank; stability (61.8%), which ends with the last 7 days against the 7 before as bars on one scale, beside activity (38.2%). On phones the trend legend fits its measured labels and each API key is a ruled block, not a box inside the card. Every card uses one head (19px title, caption meta) and ruled metrics, never boxes inside boxes.
+
+The page answers four questions in order: how much is left, what each plan has left, what the range cost, and where it went.
+
+- **The star:** the cash, how long it lasts at the present pace, its bar, and 充值. The four paces and the way of estimating are behind 估算方式. An empty wallet, a used-up plan or data that did not refresh is a band above the star.
+- **Plans:** twin rooms with the name, what is left, its bar, the period and the date it ends.
+- **用量:** one title card with the range at the left and the refresh interval at the right; four figures in quarters; then 消费趋势 and 钱花在哪里 as twins. The ranking splits by key, model or group and measures spend, calls or tokens; both choices are in its title card. A key opens its own details.
+- **Detail behind tabs:** 密钥, Token, 平台 and 活跃度. A platform near its limit and errors in the range show on their tab.
+- Subscription allowance and cash are never added together. A wallet charge is shown as a charge, never as proof of fallback. The rules of the notices are in `utils/serviceNotices.ts`.
 
 ### Import into CC Switch (API 密钥)
 PR 52's import, laid out in this system; its checks and logic (`utils/ccswitchImport.ts`) are unchanged.
@@ -464,24 +463,23 @@ administrators' page, `/admin/engagement`:
   cumulative-spend chart: the last 30 days solid, the next 30 dashed with the 80% band) and the engagement mathematics.
 
 ### Dashboard
-- **Quick actions:** whole rows of 64px tiles (8, 6 or 4; two name-only columns on phones), each a page the sidebar already offers, so label, icon and gates match it (`components/admin/dashboard/quickActions.ts`). A 3px zone rail marks each tile's zone.
-- **Chart toolbar:** one row drives every chart: date range, a segmented 按小时 | 按天, and the refresh button at the far end.
-- **Chart cards:** title 19px with a caption hint, their own controls on the right; the head wraps as a unit on narrow cards.
-- **Time charts:** Token 使用趋势 and 最近使用 share the golden section (chart 61.8%, list 38.2%) and one time group, so a time reads straight down both. The token list shows range totals per type (with the line's ink and dash), or the hovered time's values, and the cache hit rate.
-- **Ops:** the charts sit on the golden columns. Throughput and errors (the selected range) stack in the wide column as one time group; concurrency and the error mix beside them; latency, then account switching (its own window), last.
-- **Ops header** (owner, 5 December): the health band, the metric cards and the system rows share the same column line from 1280px. The health band holds the score and its 0–100 bar (61.8%), with the first findings beside it (38.2%). The cards come in four rows: requests | live traffic, duration | SLA, TTFT | request errors, output speed | upstream errors. Volume and speed sit in the wide column, live traffic and reliability in the narrow one. The system list comes last. See "Meters and readings".
+- One frame: eight figures in quarters, then one title card that drives every chart (range at the left, 按小时 or 按天 and refresh at the right), then the charts as twins. The page has no quick actions: the sidebar and Ctrl K already offer each page.
+- **Chart rooms:** title card, plot, key. Twins have plots of one height and keys on one line. The key shows the total of the range, or the values of the time under the pointer.
+- **Shares** (models, groups, endpoints): one table with one bar scale; a row opens its breakdown.
+- **Ops:** the range at the left of the title card, refresh and full screen at the right, then platform, group, alert rules and settings in quarters. Under the star and the four limits stand three tabs: 总览, 性能 and 日志. A tab that hides a failure says so.
+- **Time runs down** (owner, 5 December: "keep everything vertically comparable"). Charts on one time axis stand one above the other in the left half; the right half says by whom. A moment is read straight down through all of them.
 
 ### Status
-- **Badges:** soft fill, 1px signal rule, icon, signal text. OK badges are paper with an ink rule and ✓.
+- **State of a record:** a mark and a word, no box. Solid square: on. Open square: off, past or used. ▲ in amber ink and ✕ in red ink only when somebody must act.
 - **Inline counts:** only the troubled part takes colour, e.g. "6 启用 · ✕ 1 错误" with "✕ 1 错误" in `signal-crit-text`.
-- **Alerts:** soft fill, 3px signal bar on the left edge, icon, ink text. Inside the content area only.
-- **Meters:** ink fill; amber from 80% and red from 95%, always with the percentage printed. On the ops page, meters follow "Meters and readings" below.
+- **Alerts:** a band of the frame with its mark and its words on the axis. Inside the content area only.
+- **Meters:** see "Meters and readings" above.
 
 ## Do's and don'ts
 
 ### Do
 - Keep ink for anything users read or press.
-- Give every page a zone (core pages use ink) so the breadcrumb, rule, active item and cursor agree.
+- Give every page a zone (core pages use ink) so the header squares, tabs, active item and cursor agree.
 - Pair every signal with an icon and a word.
 - Remap upstream status classes in `ag-system.css` rather than editing upstream views: `badge-*`, `ag-status-*`, status dots, meters, exact `text-red-*` tokens, amber text on block messages only, tinted pills and bordered alert panels. Decorative icon tiles (centred, borderless) and inline amber values stay ink.
 - Name new classes without the substrings `text-`, `bg-` or `border-` (e.g. `.ag-zone-mark`, `.ag-sig-crit`, `.ag-tint`). `goblin.css:20–22` erases anything that contains them.
@@ -489,6 +487,8 @@ administrators' page, `/admin/engagement`:
 
 ### Don't
 - Don't colour text, buttons, cards or panels with a zone ink.
+- Don't put two unequal columns beside each other, a card inside a card, or a box around a value.
+- Don't repeat the name of the page, and don't explain what the layout shows.
 - Don't put signals in the sidebar, header or page chrome, or use them decoratively.
 - Don't add a fifth zone ink or a green "ok". Fold new areas into an existing family or core.
 - Don't borrow colours from the guide's other palettes (avocado, mustard, neon): it warns that mixing eras blurs the look. A new need takes a step of one of the four 60s accents.
@@ -499,9 +499,9 @@ administrators' page, `/admin/engagement`:
 
 ## Responsive behavior
 
-- Below 1024px the sidebar becomes a drawer with the same zone labels and markers; the header keeps the breadcrumb.
+- Below 1024px the sidebar becomes a drawer with the same zone labels and markers; the header keeps the page title, on its own line.
 - On windows shorter than 900px, inactive admin zones collapse to their label row; the active zone stays open.
-- Touch targets stay ≥ 40px; tab rows scroll sideways instead of wrapping.
+- Touch targets stay ≥ 40px; tabs stand in pairs or in threes.
 - Menus, selects and the date picker stay inside the visible screen at every width and height (see Menus and pickers). A wide table scrolls sideways, and its frozen columns leave room for the columns between them.
 
 ## Iteration guide

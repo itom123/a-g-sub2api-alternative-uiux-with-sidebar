@@ -1,155 +1,62 @@
 <template>
-  <div
-    :class="[
-      'group relative flex flex-col overflow-hidden rounded-2xl border transition-all',
-      'hover:shadow-xl hover:-translate-y-0.5',
-      borderClass,
-      'bg-white dark:bg-dark-800',
-    ]"
-  >
-    <!-- Colored top accent bar -->
-    <div :class="['h-1.5', accentClass]" />
-
-    <div class="flex flex-1 flex-col p-4">
-      <!-- Header: name + badge + price -->
-      <div class="mb-3 flex items-start justify-between gap-2">
-        <div class="min-w-0 flex-1">
-          <h3
-            :title="plan.name"
-            class="h-12 min-w-0 break-words [overflow-wrap:anywhere] text-base font-bold leading-6 text-gray-900 dark:text-white line-clamp-2"
-          >
-            {{ plan.name }}
-          </h3>
-          <p v-if="plan.description" class="mt-0.5 text-xs leading-relaxed text-gray-500 dark:text-dark-400 line-clamp-2">
-            {{ subscriptionWeeklyCopy(plan.description) }}
-          </p>
-        </div>
-        <div class="shrink-0 text-right">
-          <div class="flex items-baseline gap-1">
-            <span class="text-xs text-gray-400 dark:text-dark-500">¥</span>
-            <span :class="['text-2xl font-extrabold tracking-tight', textClass]">{{ plan.fixed_price_cny != null ? Number(plan.fixed_price_cny).toFixed(2) : cnyNumber(plan.price) }}</span>
-            <span class="text-xs font-medium text-gray-400 dark:text-dark-500">CNY</span>
-          </div>
-          <div class="flex items-center justify-end gap-1">
-            <span :class="['inline-flex shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', badgeLightClass]">
-              {{ pLabel }}
-            </span>
-            <span class="text-[11px] text-gray-400 dark:text-dark-500">/ {{ validitySuffix }}</span>
-          </div>
-          <div v-if="plan.original_price && plan.fixed_price_cny == null" class="mt-0.5 flex items-center justify-end gap-1.5">
-            <span class="text-xs text-gray-400 line-through dark:text-dark-500">¥{{ cnyNumber(plan.original_price) }} CNY</span>
-            <span :class="['rounded px-1 py-0.5 text-[10px] font-semibold', discountClass]">{{ discountText }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Group quota info (compact) -->
-      <div class="mb-3 grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-gray-50 px-3 py-2 text-xs dark:bg-dark-700/50">
-        <div class="flex items-center justify-between">
-          <span class="text-gray-400 dark:text-dark-500">{{ t('payment.planCard.rate') }}</span>
-          <span class="font-medium text-gray-700 dark:text-gray-300">{{ rateDisplay }}</span>
-        </div>
-        <div v-if="hasPeakRate" class="col-span-2 flex items-center justify-between gap-2">
-          <span class="text-gray-400 dark:text-dark-500">{{ t('payment.planCard.peakRate') }}</span>
-          <span class="text-right font-medium text-amber-700 dark:text-amber-300">{{ peakRateDisplay }}</span>
-        </div>
-        <div v-if="plan.weekly_limit_usd != null" class="flex items-center justify-between">
-          <span class="text-gray-400 dark:text-dark-500">{{ t('payment.planCard.weeklyLimit') }}</span>
-          <span class="font-medium text-gray-700 dark:text-gray-300">¥{{ cnyNumber(plan.weekly_limit_usd, 0) }}</span>
-        </div>
-        <div v-if="modelScopeLabels.length > 0" class="col-span-2 flex items-center justify-between">
-          <span class="text-gray-400 dark:text-dark-500">{{ t('payment.planCard.models') }}</span>
-          <div class="flex flex-wrap justify-end gap-1">
-            <span v-for="scope in modelScopeLabels" :key="scope"
-              class="rounded bg-gray-200/80 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-dark-600 dark:text-gray-300">
-              {{ scope }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Features list (compact) -->
-      <div v-if="displayFeatures.length > 0" class="mb-3 space-y-1">
-        <div v-for="feature in displayFeatures" :key="feature" class="flex items-start gap-1.5">
-          <Icon name="check" size="compact" :class="['mt-0.5 flex-shrink-0', iconClass]" />
-          <span class="text-xs text-gray-600 dark:text-gray-300">{{ feature }}</span>
-        </div>
-      </div>
-
-      <div class="flex-1" />
-
-      <!-- Subscribe Button -->
-      <button
-        type="button"
-        :class="['w-full rounded-xl py-2.5 text-sm font-semibold transition-all active:scale-[0.98]', btnClass]"
-        :disabled="hasPlatformSubscription"
-        @click="!hasPlatformSubscription && emit('select', plan)"
-      >
-        {{ hasPlatformSubscription ? t('payment.platformSubscriptionActive') : t('payment.subscribeNow') }}
+  <!-- One plan to buy. What any plan of the list has is a row in all of them. -->
+  <PlanRoom :name="plan.name" :facts="facts" :features="features">
+    <p>{{ pLabel }}</p>
+    <strong :style="{ '--ag-digits': Math.max(...peers.map(peer => priceOf(peer).length)) }">{{ priceOf(plan) }}</strong>
+    <p>CNY / {{ validitySuffix }}</p>
+    <p v-if="peers.some(hasOriginalPrice)" data-testid="plan-original-price"><template v-if="hasOriginalPrice(plan)"><s>{{ groupReading(`¥${cnyNumber(plan.original_price ?? 0)}`) }} CNY</s> <b>{{ discountText }}</b></template></p>
+    <p v-if="description" data-note>{{ description }}</p>
+    <template #floor>
+      <button type="button" class="btn btn-secondary" :disabled="hasPlatformSubscription" :title="hasPlatformSubscription ? t('payment.platformSubscriptionActive') : undefined" @click="!hasPlatformSubscription && emit('select', plan)">
+        {{ hasPlatformSubscription ? t('payment.planCard.subscribed') : t('payment.subscribeNow') }}
       </button>
-    </div>
-  </div>
+    </template>
+  </PlanRoom>
 </template>
 
 <script setup lang="ts">
 import { subscriptionWeeklyCopy } from '@/utils/subscriptionDisplay'
-import Icon from '@/components/icons/Icon.vue'
-import { cnyNumber } from '@/utils/currency'
+import { cnyNumber, groupReading } from '@/utils/currency'
 
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { SubscriptionPlan } from '@/types/payment'
 import type { UserSubscription } from '@/types'
 import { useAppStore } from '@/stores/app'
-import { hasPeakRate as groupHasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import PlanRoom, { type PlanFact } from './PlanRoom.vue'
 import { planValiditySuffix } from './validity'
 import { hasActivePlatformSubscription } from '@/views/user/subscriptionCheckout'
-import {
-  platformAccentBarClass,
-  platformBadgeLightClass,
-  platformBorderClass,
-  platformTextClass,
-  platformIconClass,
-  platformButtonClass,
-  platformDiscountClass,
-  platformLabel,
-} from '@/utils/platformColors'
+import { platformLabel } from '@/utils/platformColors'
 
-const props = defineProps<{ plan: SubscriptionPlan; activeSubscriptions?: UserSubscription[] }>()
-const displayFeatures = computed(() => props.plan.features.map(subscriptionWeeklyCopy).filter(Boolean))
+const props = defineProps<{
+  plan: SubscriptionPlan
+  /** Every plan of the list this one stands in, itself included: they decide which rows there are. */
+  siblings?: SubscriptionPlan[]
+  activeSubscriptions?: UserSubscription[]
+}>()
 const emit = defineEmits<{ select: [plan: SubscriptionPlan] }>()
 const { t } = useI18n()
+const appStore = useAppStore()
 
-const platform = computed(() => props.plan.group_platform || '')
+const peers = computed(() => props.siblings?.length ? props.siblings : [props.plan])
+const priceOf = (plan: SubscriptionPlan) => groupReading(`¥${plan.fixed_price_cny != null ? Number(plan.fixed_price_cny).toFixed(2) : cnyNumber(plan.price)}`)
+const featuresOf = (plan: SubscriptionPlan) => (plan.features ?? []).map(subscriptionWeeklyCopy).filter(Boolean)
+/** As many rows as the plan with the most features has; the missing ones stay blank. */
+const features = computed(() => {
+  const own = featuresOf(props.plan)
+  return Array.from({ length: Math.max(...peers.value.map(plan => featuresOf(plan).length)) }, (_, index) => own[index])
+})
+const description = computed(() => subscriptionWeeklyCopy(props.plan.description))
 const hasPlatformSubscription = computed(() => hasActivePlatformSubscription(props.plan, props.activeSubscriptions ?? []))
+const pLabel = computed(() => platformLabel(props.plan.group_platform || ''))
+const validitySuffix = computed(() => planValiditySuffix(props.plan, t))
 
-// Derived color classes from central config
-const accentClass = computed(() => platformAccentBarClass(platform.value))
-const borderClass = computed(() => platformBorderClass(platform.value))
-const badgeLightClass = computed(() => platformBadgeLightClass(platform.value))
-const textClass = computed(() => platformTextClass(platform.value))
-const iconClass = computed(() => platformIconClass(platform.value))
-const btnClass = computed(() => platformButtonClass(platform.value))
-const discountClass = computed(() => platformDiscountClass(platform.value))
-const pLabel = computed(() => platformLabel(platform.value))
-
+const hasOriginalPrice = (plan: SubscriptionPlan) => Boolean(plan.original_price && plan.fixed_price_cny == null)
 const discountText = computed(() => {
   if (!props.plan.original_price || props.plan.original_price <= 0) return ''
   const pct = Math.round((1 - props.plan.price / props.plan.original_price) * 100)
   return pct > 0 ? `-${pct}%` : ''
-})
-
-const rateDisplay = computed(() => {
-  const rate = props.plan.rate_multiplier ?? 1
-  return `×${Number(rate.toPrecision(10))}`
-})
-
-const appStore = useAppStore()
-
-const hasPeakRate = computed(() => groupHasPeakRate(props.plan))
-
-const peakRateDisplay = computed(() => {
-  return formatPeakRateWindow(props.plan, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset))
 })
 
 const MODEL_SCOPE_LABELS: Record<string, string> = {
@@ -157,13 +64,19 @@ const MODEL_SCOPE_LABELS: Record<string, string> = {
   gemini_text: 'Gemini',
   gemini_image: 'Imagen',
 }
+function modelScopes(plan: SubscriptionPlan): string[] {
+  if (plan.group_platform !== 'antigravity') return []
+  return (plan.supported_model_scopes ?? []).map(s => MODEL_SCOPE_LABELS[s] || s)
+}
 
-const modelScopeLabels = computed(() => {
-  if (platform.value !== 'antigravity') return []
-  const scopes = props.plan.supported_model_scopes
-  if (!scopes || scopes.length === 0) return []
-  return scopes.map(s => MODEL_SCOPE_LABELS[s] || s)
+/** The limits, in one order for every plan. What a neighbour has and this plan has not reads as a dash. */
+const facts = computed<PlanFact[]>(() => {
+  const { plan } = props
+  const rate = plan.rate_multiplier ?? 1
+  const rows: PlanFact[] = [{ key: 'rate', label: t('payment.planCard.rate'), value: `×${Number(rate.toPrecision(10))}` }]
+  if (peers.value.some(hasPeakRate)) rows.push({ key: 'peak', label: t('payment.planCard.peakRate'), value: formatPeakRateWindow(plan, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset)) || '—' })
+  if (peers.value.some(peer => peer.weekly_limit_usd != null)) rows.push({ key: 'weekly', label: t('payment.planCard.weeklyLimit'), value: plan.weekly_limit_usd ? groupReading(`¥${cnyNumber(plan.weekly_limit_usd, 0)}`) : t('payment.planCard.unlimited') })
+  if (peers.value.some(peer => modelScopes(peer).length)) rows.push({ key: 'models', label: t('payment.planCard.models'), value: modelScopes(plan).join(' · ') || '—' })
+  return rows
 })
-
-const validitySuffix = computed(() => planValiditySuffix(props.plan, t))
 </script>

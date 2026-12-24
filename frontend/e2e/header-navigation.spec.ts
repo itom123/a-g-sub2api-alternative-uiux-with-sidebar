@@ -43,17 +43,27 @@ for (const lang of ['en', 'zh'] as const) {
     await expect(cash).toBeFocused()
     await expect(panels).toHaveCount(0)
 
-    if (phone) await account.tap()
-    const currency = page.locator('[data-testid="currency-trigger"]:visible')
-    if (phone) await currency.tap()
-    else await currency.hover()
-    const rates = phone ? page.locator('[aria-modal="true"]') : page.getByTestId('currency-panel')
+    // The rate, like the language, is one of the rooms of the account panel at every width, and unfolds inside it.
+    await account.click()
+    const currency = page.locator('#header-account-panel [data-testid="currency-trigger"]')
+    const rates = page.getByTestId('account-rate')
+    if (phone) await currency.click()
+    else {
+      await currency.hover()
+      await expect(rates).toBeVisible()
+      await currency.click() // a press keeps what the pointer opened
+    }
     await checkReadings(rates.locator('dd'))
-    await rates.locator('a').focus()
-    await page.keyboard.press('Escape')
+    await expect(page.locator('[aria-modal="true"]')).toHaveCount(0)
+    await currency.click()
     await expect(rates).toHaveCount(0)
-    await expect(currency).toBeFocused()
-    if (phone) await expect(accountPanel).toBeVisible()
+    await expect(accountPanel).toBeVisible()
+    // One bell on the screen: in the header, or on phones in this panel.
+    await expect(page.locator('header .ag-announcement-trigger:visible, header [aria-label="' + (lang === 'zh' ? '公告' : 'Announcements') + '"]:visible')).toHaveCount(1)
+    if (!phone) {
+      await page.keyboard.press('Escape')
+      await expect(account).toBeFocused()
+    }
 
     const bell = page.getByRole('button', { name: lang === 'zh' ? '公告' : 'Announcements', exact: true })
     await bell.click()

@@ -14,6 +14,7 @@ vi.mock('@/api/admin', () => ({ adminAPI: { groups: { list: async () => ({ items
 vi.mock('@/api/admin/usage', () => ({ adminUsageAPI: { listCleanupTasks, createCleanupTask } }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError, showSuccess: vi.fn() }) }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 enableAutoUnmount(afterEach)
 beforeEach(() => { vi.clearAllMocks(); vi.spyOn(console, 'error').mockImplementation(() => {}) })
 afterEach(() => { vi.restoreAllMocks() })
@@ -77,6 +78,17 @@ describe('cleanup filters', () => {
       end_date: '2026-09-02',
       timezone: expect.any(String)
     })
+  })
+})
+
+describe('cleanup views', () => {
+  it('keeps both views in the dialog, so it has one height, and lets one of them wait out of reach', async () => {
+    const wrapper = await openDialog()
+    const away = () => ['scope', 'tasks'].map((view) => wrapper.get(`#usage-cleanup-panel-${view}`).attributes('data-away'))
+    expect(away()).toEqual([undefined, 'true'])
+    await wrapper.get('#usage-cleanup-tab-tasks').trigger('click')
+    expect(away()).toEqual(['true', undefined])
+    expect(wrapper.findAll('button.btn-danger')).toHaveLength(0)
   })
 })
 

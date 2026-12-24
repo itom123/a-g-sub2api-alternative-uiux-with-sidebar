@@ -1,9 +1,11 @@
 <template>
-  <div class="flex h-full min-h-0 flex-col">
+  <div ref="frame" class="flex h-full min-h-0 flex-col" :data-summary="summaryFirst || undefined">
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden" :class="flat ? '' : 'card'">
-      <IpGeoBatchToolbar :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
+      <div v-if="columns.some((column) => column.key === 'client_ip')" class="ag-section ops-geo"><IpGeoBatchToolbar :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" /></div>
 
       <DataTable
+        :cards="compactCards"
+        :show-mobile-field="(key, row) => key !== 'message' || !!row.message"
         :columns="columns"
         :data="rows"
         :loading="loading"
@@ -15,156 +17,95 @@
         @rowClick="(row) => emit('openErrorDetail', row.id)"
       >
         <template #cell-created_at="{ row }">
-          <span
-            class="text-sm text-gray-600 dark:text-gray-400"
-            :title="row.request_id || row.client_request_id"
-          >{{ formatDateTime(row.created_at) }}</span>
+          <span :title="row.request_id || row.client_request_id">{{ formatDateTime(row.created_at) }}</span>
         </template>
 
-        <template #cell-type="{ row }">
-          <span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="getTypeBadge(row).className">
-            {{ getTypeBadge(row).label }}
+        <template #cell-type="{ row }">{{ typeLabel(row) }}</template>
+
+        <template #cell-endpoint="{ row }">
+          <span class="ag-cell-lines">
+            <span class="ops-one-line" :title="`${t('usage.inbound')}: ${row.inbound_endpoint?.trim() || '—'}`">{{ row.inbound_endpoint?.trim() || '—' }}</span>
+            <span v-if="row.upstream_endpoint" class="ops-one-line" :title="`${t('usage.upstream')}: ${row.upstream_endpoint.trim()}`">{{ row.upstream_endpoint.trim() }}</span>
           </span>
         </template>
 
-        <template #cell-endpoint="{ row }">
-          <div class="max-w-[320px] space-y-1 text-xs">
-            <div class="break-all text-gray-700 dark:text-gray-300">
-              <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.inbound') }}:</span>
-              <span class="ml-1">{{ row.inbound_endpoint?.trim() || '-' }}</span>
-            </div>
-            <div v-if="row.upstream_endpoint" class="break-all text-gray-700 dark:text-gray-300">
-              <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.upstream') }}:</span>
-              <span class="ml-1">{{ row.upstream_endpoint?.trim() || '-' }}</span>
-            </div>
-          </div>
-        </template>
-
-        <template #cell-platform="{ row }">
-          <span class="text-sm text-gray-900 dark:text-white">{{ row.platform || '-' }}</span>
-        </template>
+        <template #cell-platform="{ row }">{{ row.platform || '—' }}</template>
 
         <template #cell-model="{ row }">
-          <div v-if="hasModelMapping(row)" class="space-y-0.5 text-xs">
-            <div class="break-all font-medium text-gray-900 dark:text-white">{{ row.requested_model }}</div>
-            <div class="break-all text-gray-500 dark:text-gray-400"><span class="mr-0.5">↳</span>{{ row.upstream_model }}</div>
-          </div>
-          <span v-else-if="displayModel(row)" class="text-sm font-medium text-gray-900 dark:text-white">{{ displayModel(row) }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-if="hasModelMapping(row)" class="ag-cell-lines">
+            <span class="ops-one-line" :title="row.requested_model">{{ row.requested_model }}</span>
+            <span class="ops-one-line" :title="row.upstream_model">→ {{ row.upstream_model }}</span>
+          </span>
+          <span v-else class="ops-one-line" :title="displayModel(row) || undefined">{{ displayModel(row) || '—' }}</span>
         </template>
 
         <template #cell-group="{ row }">
-          <span
-            v-if="row.group_id"
-            class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200"
-            :title="t('admin.ops.errorLog.id') + ' ' + row.group_id"
-          >
-            {{ row.group_name || '#' + row.group_id }}
-          </span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-if="row.group_id" :title="t('admin.ops.errorLog.id') + ' ' + row.group_id">{{ row.group_name || '#' + row.group_id }}</span>
+          <template v-else>—</template>
         </template>
 
         <template #cell-user="{ row }">
-          <div v-if="row.user_id" class="text-sm">
-            <button
-              v-if="userClickable && row.user_email"
-              class="font-medium text-primary-600 underline decoration-dashed underline-offset-2 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-              :title="t('admin.usage.clickToViewBalance')"
-              @click.stop="emit('userClick', row.user_id, row.user_email)"
-            >
-              {{ row.user_email }}
-            </button>
-            <span v-else class="font-medium text-gray-900 dark:text-white">{{ row.user_email || '-' }}</span>
-            <span class="ml-1 text-gray-500 dark:text-gray-400">#{{ row.user_id }}</span>
-          </div>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <button
+            v-if="row.user_id && userClickable && row.user_email"
+            type="button"
+            class="ops-cell-door"
+            :title="`${row.user_email} · #${row.user_id}\n${t('admin.usage.clickToViewBalance')}`"
+            @click.stop="emit('userClick', row.user_id, row.user_email)"
+          ><UserEmail :id="row.user_id" :email="row.user_email" /></button>
+          <UserEmail v-else-if="row.user_id" :id="row.user_id" :email="row.user_email" :title="row.user_email ? `${row.user_email} · #${row.user_id}` : undefined" />
+          <template v-else>—</template>
         </template>
 
         <template #cell-api_key="{ row }">
-          <div v-if="row.api_key_id || row.api_key_name" class="text-sm">
-            <span class="text-gray-900 dark:text-white">{{ row.api_key_name || '#' + row.api_key_id }}</span>
-            <span
-              v-if="row.api_key_deleted"
-              class="ml-1 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30"
-            >{{ t('admin.ops.errorLog.keyDeletedBadge') }}</span>
-          </div>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-if="row.api_key_id || row.api_key_name" class="ag-cell-lines">
+            <span>{{ row.api_key_name || '#' + row.api_key_id }}</span>
+            <span v-if="row.api_key_deleted">{{ t('admin.ops.errorLog.keyDeletedBadge') }}</span>
+          </span>
+          <template v-else>—</template>
         </template>
 
         <template #cell-account="{ row }">
-          <span
-            v-if="row.account_id"
-            class="text-sm text-gray-900 dark:text-white"
-            :title="t('admin.ops.errorLog.accountId') + ' ' + row.account_id"
-          >{{ row.account_name || '#' + row.account_id }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-if="row.account_id" class="ops-one-line" :title="`${row.account_name || ''} ${t('admin.ops.errorLog.accountId')} ${row.account_id}`.trim()">{{ row.account_name || '#' + row.account_id }}</span>
+          <template v-else>—</template>
         </template>
 
-        <template #cell-category="{ row }">
-          <span class="text-sm text-gray-900 dark:text-white">
-            {{ t('usage.errors.categories.' + mapErrorCategory(row.phase, row.type)) }}
+        <template #cell-category="{ row }">{{ t('usage.errors.categories.' + mapErrorCategory(row.phase, row.type)) }}</template>
+
+        <template #cell-status="{ row }">
+          <span class="ag-cell-lines">
+            <strong>{{ row.status_code }}</strong>
+            <span v-if="row.severity || (row.request_type ?? 0) > 0">{{ [row.severity, formatRequestType(row.request_type)].filter(Boolean).join(' · ') }}</span>
           </span>
         </template>
 
-        <template #cell-status="{ row }">
-          <div class="flex items-center gap-1.5">
-            <span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="getStatusClass(row.status_code)">
-              {{ row.status_code }}
-            </span>
-            <span
-              v-if="row.severity"
-              :class="['rounded px-1.5 py-0.5 text-[10px] font-medium', getSeverityClass(row.severity)]"
-            >{{ row.severity }}</span>
-            <span
-              v-if="row.request_type != null && row.request_type > 0"
-              class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-800 dark:bg-dark-700 dark:text-gray-200"
-            >{{ formatRequestType(row.request_type) }}</span>
-          </div>
-        </template>
-
         <template #cell-message="{ row, mobile }">
-          <span
-            v-if="row.message"
-            class="block text-sm text-gray-600 dark:text-gray-400"
-            :class="mobile ? 'whitespace-pre-line' : 'max-w-[280px] truncate'"
-            :title="row.message"
-          >{{ formatSmartMessage(row.message) || '-' }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-if="row.message" :class="mobile ? 'whitespace-pre-line' : 'ops-message'" :title="row.message">{{ formatSmartMessage(row.message) || '—' }}</span>
+          <template v-else>—</template>
         </template>
 
-        <template #cell-user_agent="{ row }">
-          <span
-            v-if="row.user_agent"
-            class="block max-w-[320px] truncate text-sm text-gray-600 dark:text-gray-400"
-            :title="row.user_agent"
-          >{{ row.user_agent }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
-        </template>
+        <template #cell-user_agent="{ row }"><span class="ops-one-line" :title="row.user_agent || undefined">{{ row.user_agent || '—' }}</span></template>
 
         <template #cell-client_ip="{ row }">
-          <div @click.stop>
-            <div v-if="row.client_ip">
-              <span class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ row.client_ip }}</span>
-              <IpGeoCell :ip="row.client_ip" />
-            </div>
-            <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <div v-if="row.client_ip" class="ag-cell-lines" @click.stop>
+            <span>{{ row.client_ip }}</span>
+            <IpGeoCell :ip="row.client_ip" />
           </div>
+          <template v-else>—</template>
         </template>
 
         <template #cell-actions="{ row, mobile }">
           <RowActions
             :mobile="mobile"
-            :actions="[{ key: 'detail', icon: 'document', label: t('admin.ops.errorLog.details'), onSelect: (event: MouseEvent) => { event.stopPropagation(); emit('openErrorDetail', row.id) } }]"
+            :actions="[{ key: 'detail', icon: 'chevronRight', label: t('admin.ops.errorLog.details'), onSelect: (event: MouseEvent) => { event.stopPropagation(); emit('openErrorDetail', row.id) } }]"
           />
         </template>
 
-        <template #empty><EmptyState :message="t('admin.ops.errorLog.noErrors')" /></template>
+        <template #empty><EmptyState :title="t(failed ? 'admin.ops.errorDetails.loadFailed' : 'admin.ops.errorLog.noErrors')" /></template>
       </DataTable>
     </div>
 
-    <div class="flex-shrink-0">
+    <div v-if="total > 0" class="ops-list-foot">
       <Pagination
-        v-if="total > 0"
         :total="total"
         :page="page"
         :page-size="pageSize"
@@ -176,9 +117,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RowActions from '@/components/common/RowActions.vue'
+import UserEmail from '@/components/admin/usage/UserEmail.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -186,29 +128,32 @@ import IpGeoCell from '@/components/common/IpGeoCell.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import type { OpsErrorLog } from '@/api/admin/ops'
 import type { Column } from '@/components/common/types'
-import { getSeverityClass, formatDateTime } from '../utils/opsFormatters'
+import { formatDateTime } from '../utils/opsFormatters'
 import { mapErrorCategory } from '@/utils/errorCategory'
-import { mapErrorSortKey, statusCodeBadgeClass } from '@/utils/errorBadges'
+import { mapErrorSortKey } from '@/utils/errorBadges'
+import { useCompactCards } from '@/composables/useCompactCards'
 
 const { t } = useI18n()
+const frame = ref<HTMLElement | null>(null)
+const compactCards = useCompactCards(frame)
 
 // 列序对齐管理端用量明细:身份(用户→Key→账号)→ 请求形态(平台→模型→端点→分组→类型)
 // → 结果(状态→消息)→ 时间→UA→IP→操作
 const allColumns = computed<Column[]>(() => [
-  { key: 'user', label: t('admin.ops.errorLog.user') },
-  { key: 'api_key', label: t('admin.ops.errorLog.apiKey') },
-  { key: 'account', label: t('admin.ops.errorLog.account') },
-  { key: 'platform', label: t('admin.ops.errorLog.platform') },
-  { key: 'model', label: t('admin.ops.errorLog.model'), sortable: true },
-  { key: 'endpoint', label: t('admin.ops.errorLog.endpoint') },
-  { key: 'group', label: t('admin.ops.errorLog.group') },
-  { key: 'type', label: t('admin.ops.errorLog.type') },
-  { key: 'category', label: t('usage.errors.category') },
-  { key: 'status', label: t('admin.ops.errorLog.status'), sortable: true },
-  { key: 'message', label: t('admin.ops.errorLog.message'), mobileLayout: 'stacked' },
-  { key: 'created_at', label: t('admin.ops.errorLog.time'), sortable: true },
-  { key: 'user_agent', label: t('usage.userAgent') },
-  { key: 'client_ip', label: t('admin.ops.errorLog.ip') },
+  { key: 'user', label: t('admin.ops.errorLog.user'), mobileRole: 'block' },
+  { key: 'api_key', label: t('admin.ops.errorLog.apiKey'), mobileRole: 'more' },
+  { key: 'account', label: t('admin.ops.errorLog.account'), mobileRole: 'pair' },
+  { key: 'platform', label: t('admin.ops.errorLog.platform'), mobileRole: 'more' },
+  { key: 'model', label: t('admin.ops.errorLog.model'), sortable: true, mobileRole: 'block' },
+  { key: 'endpoint', label: t('admin.ops.errorLog.endpoint'), mobileRole: 'more' },
+  { key: 'group', label: t('admin.ops.errorLog.group'), mobileRole: 'more' },
+  { key: 'type', label: t('admin.ops.errorLog.type'), mobileRole: 'more' },
+  { key: 'category', label: t('usage.errors.category'), mobileRole: 'pair' },
+  { key: 'status', label: t('admin.ops.errorLog.status'), sortable: true, mobileRole: 'corner' },
+  { key: 'message', label: t('admin.ops.errorLog.message'), mobileLayout: 'stacked', mobileRole: 'lead' },
+  { key: 'created_at', label: t('admin.ops.errorLog.time'), sortable: true, mobileRole: 'title' },
+  { key: 'user_agent', label: t('usage.userAgent'), mobileRole: 'more' },
+  { key: 'client_ip', label: t('admin.ops.errorLog.ip'), mobileRole: 'more' },
   { key: 'actions', label: t('admin.ops.errorLog.action') },
 ])
 
@@ -255,32 +200,17 @@ function formatRequestType(type: number | null | undefined): string {
   }
 }
 
-// 徽章配色对齐用量明细(UsageTable)的 bg-X-100/text-X-800 体系
-function getTypeBadge(log: OpsErrorLog): { label: string; className: string } {
+function typeLabel(log: OpsErrorLog): string {
   const phase = String(log.phase || '').toLowerCase()
   const owner = String(log.error_owner || '').toLowerCase()
 
-  if (isUpstreamRow(log)) {
-    return { label: t('admin.ops.errorLog.typeUpstream'), className: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' }
-  }
-  if (phase === 'request' && owner === 'client') {
-    return { label: t('admin.ops.errorLog.typeRequest'), className: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' }
-  }
-  if (phase === 'auth' && owner === 'client') {
-    return { label: t('admin.ops.errorLog.typeAuth'), className: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200' }
-  }
-  if (phase === 'account_auth') {
-    return { label: t('admin.ops.errorLog.typeAccountAuth'), className: 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200' }
-  }
-  if (phase === 'routing' && owner === 'platform') {
-    return { label: t('admin.ops.errorLog.typeRouting'), className: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200' }
-  }
-  if (phase === 'internal' && owner === 'platform') {
-    return { label: t('admin.ops.errorLog.typeInternal'), className: 'bg-gray-100 text-gray-800 dark:bg-dark-700 dark:text-gray-200' }
-  }
-
-  const fallback = phase || owner || t('common.unknown')
-  return { label: fallback, className: 'bg-gray-100 text-gray-800 dark:bg-dark-700 dark:text-gray-200' }
+  if (isUpstreamRow(log)) return t('admin.ops.errorLog.typeUpstream')
+  if (phase === 'request' && owner === 'client') return t('admin.ops.errorLog.typeRequest')
+  if (phase === 'auth' && owner === 'client') return t('admin.ops.errorLog.typeAuth')
+  if (phase === 'account_auth') return t('admin.ops.errorLog.typeAccountAuth')
+  if (phase === 'routing' && owner === 'platform') return t('admin.ops.errorLog.typeRouting')
+  if (phase === 'internal' && owner === 'platform') return t('admin.ops.errorLog.typeInternal')
+  return phase || owner || t('common.unknown')
 }
 
 interface Props {
@@ -297,6 +227,8 @@ interface Props {
   summaryFirst?: boolean
   /** 嵌入统一卡片内使用：去掉自身卡片外观 */
   flat?: boolean
+  /** The list could not be read: not the same as no errors. */
+  failed?: boolean
 }
 
 interface Emits {
@@ -314,8 +246,6 @@ const emit = defineEmits<Emits>()
 function onSort(key: string, order: 'asc' | 'desc') {
   emit('sort', mapErrorSortKey(key), order)
 }
-
-const getStatusClass = statusCodeBadgeClass
 
 function formatSmartMessage(msg: string): string {
   if (!msg) return ''
@@ -339,3 +269,17 @@ function formatSmartMessage(msg: string): string {
   return msg.length > 200 ? msg.substring(0, 200) + '...' : msg
 }
 </script>
+
+<style scoped>
+.ops-geo { flex: none; }
+.ops-geo:not(:empty) { border-bottom: 1px solid var(--ag-rule); }
+.ops-list-foot { flex: none; border-top: 1px solid var(--ag-rule); }
+:root body .ops-one-line:not(#ag) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root body .ops-cell-door:not(#ag) { display: block; max-width: 100%; }
+:root body .ops-message:not(#ag) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.ag-cell-lines { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+/* The time leads the ops list and needs little; what went wrong needs the room. */
+:root body [data-summary] :deep(.table-wrapper tr > [data-column='created_at']):not(#ag):not(#ag) { width: 176px; }
+:root body [data-summary] :deep(.table-wrapper tr > [data-column='message']):not(#ag):not(#ag) { width: 24%; }
+:root body [data-summary] :deep(.table-wrapper tr > [data-column='actions']):not(#ag):not(#ag) { width: 80px; }
+</style>

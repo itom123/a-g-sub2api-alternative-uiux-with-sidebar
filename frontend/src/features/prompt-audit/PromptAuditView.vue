@@ -1,111 +1,86 @@
 <template>
   <AppLayout>
-    <div class="audit-page mx-auto pb-8">
-      <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-400">{{ t('nav.securityAudit') }}</p>
-          <h1 class="mt-1 text-2xl font-semibold tracking-tight text-gray-950 dark:text-white">{{ t('admin.promptAudit.title') }}</h1>
-          <p class="mt-2 max-w-3xl text-sm text-gray-500 dark:text-dark-300">{{ t('admin.promptAudit.description') }}</p>
-        </div>
-        <div v-if="draft" class="text-right text-xs text-gray-500 dark:text-dark-400">
-          <p>{{ t('admin.promptAudit.configVersion', { version: draft.config_version }) }}</p>
-          <p v-if="draft.updated_at" class="mt-1">{{ formatDate(draft.updated_at) }}</p>
-        </div>
-      </header>
-
-      <div v-if="loadErrors.config && !draft" role="alert" class="rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-900 dark:bg-red-950/30">
-        <p class="text-sm text-red-700 dark:text-red-300">{{ loadErrors.config }}</p>
-        <button type="button" class="btn btn-secondary btn-sm mt-3" @click="loadConfig">{{ t('admin.promptAudit.actions.retry') }}</button>
-      </div>
+    <div class="audit-page ag-set">
+      <template v-if="loadErrors.config && !draft">
+        <p role="alert" class="ag-room-state">{{ loadErrors.config }}</p>
+        <div class="ag-floor"><button type="button" class="btn btn-secondary" @click="loadConfig">{{ t('admin.promptAudit.actions.retry') }}</button></div>
+      </template>
 
       <template v-else>
-        <div class="mb-4" role="tablist" @keydown="navigateOptions" :aria-label="t('admin.promptAudit.title')">
-          <div class="tabs inline-flex">
-            <button
-              v-for="tab in pageTabs"
-              :key="tab.id"
-              type="button"
-              role="tab"
-              class="tab"
-              :class="{ 'tab-active': activeTab === tab.id }"
-              :aria-selected="activeTab === tab.id" :tabindex="activeTab === tab.id ? 0 : -1"
-              :data-test="`tab-${tab.id}`"
-              @click="activeTab = tab.id"
-            >
-              {{ tab.label }}
-            </button>
-          </div>
+        <!-- What happened, then the three things that decide it. A view that holds a fault says so on its tab. -->
+        <ViewTabs v-model="activeTab" :tabs="pageTabs" :label="t('admin.promptAudit.title')" id-base="prompt-audit" />
+
+        <div v-show="activeTab === 'events'" id="prompt-audit-panel-events" role="tabpanel" aria-labelledby="prompt-audit-tab-events" class="ag-sections" data-test="tab-panel-events">
+          <EventWorkspace
+            :events="events.items"
+            :total="events.total"
+            :page="events.page"
+            :page-size="events.page_size"
+            :filters="filters"
+            :selected-ids="selectedEventIds"
+            :loading="loading.events"
+            :error="loadErrors.events"
+            @filters-change="handleFiltersChanged"
+            @search="applyEventFilters"
+            @selection="selectedEventIds = $event"
+            @page="changePage"
+            @page-size="changePageSize"
+            @view="openEvent"
+            @delete="requestSingleDelete"
+            @batch-delete="requestBatchDelete"
+            @preview-delete="requestFilterDeletePreview"
+          />
+          <p v-if="draft?.enabled && !draft.store_pass_events" class="audit-note" data-test="pass-events-disabled-notice" role="status">
+            {{ t('admin.promptAudit.events.passEventsDisabled') }}
+            <button type="button" class="ag-cell-link" @click="activeTab = 'config'">{{ t('admin.promptAudit.events.openConfiguration') }}</button>
+          </p>
         </div>
 
-        <div class="card px-4 sm:px-6 lg:px-8">
-          <div v-show="activeTab === 'config'" data-test="tab-panel-config" :inert="loading.saving" :aria-busy="loading.saving">
-            <section v-if="draft && activeTab === 'config'" class="audit-options border-b border-gray-200 py-6 dark:border-dark-700/60" aria-labelledby="prompt-options-title">
-              <h2 id="prompt-options-title" class="text-base font-semibold">{{ t('admin.promptAudit.saveBar.title') }}</h2>
-              <div class="audit-switches mt-3">
-                <SaveToggle :label="t('admin.promptAudit.saveBar.enabled')" :model-value="draft.enabled" data-test="enabled-toggle" @update:model-value="setEnabled" />
-                <SaveToggle :label="t('admin.promptAudit.saveBar.blocking')" :model-value="draft.blocking_enabled" :disabled="!draft.enabled" data-test="blocking-toggle" @update:model-value="setBlocking" />
-                <SaveToggle :label="t('admin.promptAudit.saveBar.blockingLatestTurnOnly')" :model-value="draft.blocking_latest_turn_only" :disabled="!draft.enabled || !draft.blocking_enabled" data-test="blocking-latest-turn-only-toggle" @update:model-value="replaceDraft({ ...draft!, blocking_latest_turn_only: $event })" />
-                <SaveToggle :label="t('admin.promptAudit.saveBar.storePass')" :model-value="draft.store_pass_events" data-test="store-pass-toggle" @update:model-value="replaceDraft({ ...draft!, store_pass_events: $event })" />
-              </div>
-            </section>
-            <RuntimeOverview :runtime="runtime" :loading="loading.runtime" :error="loadErrors.runtime" @refresh="loadRuntime" />
+        <div v-show="activeTab === 'config'" id="prompt-audit-panel-config" role="tabpanel" aria-labelledby="prompt-audit-tab-config" class="ag-sections" data-test="tab-panel-config" :inert="loading.saving" :aria-busy="loading.saving">
+          <SetSection v-if="draft && activeTab === 'config'" :level="2" :title="t('admin.promptAudit.saveBar.title')">
+            <SettingRow :label="t('admin.promptAudit.saveBar.enabled')">
+              <Toggle compact :model-value="draft.enabled" :aria-label="t('admin.promptAudit.saveBar.enabled')" data-test="enabled-toggle" @update:model-value="setEnabled" />
+            </SettingRow>
+            <SettingRow :label="t('admin.promptAudit.saveBar.storePass')">
+              <Toggle compact :model-value="draft.store_pass_events" :aria-label="t('admin.promptAudit.saveBar.storePass')" data-test="store-pass-toggle" @update:model-value="replaceDraft({ ...draft!, store_pass_events: $event })" />
+            </SettingRow>
+            <SettingRow :label="t('admin.promptAudit.saveBar.blocking')">
+              <Toggle compact :model-value="draft.blocking_enabled" :disabled="!draft.enabled" :aria-label="t('admin.promptAudit.saveBar.blocking')" data-test="blocking-toggle" @update:model-value="setBlocking" />
+            </SettingRow>
+            <SettingRow :label="t('admin.promptAudit.saveBar.blockingLatestTurnOnly')">
+              <Toggle compact :model-value="draft.blocking_latest_turn_only" :disabled="!draft.enabled || !draft.blocking_enabled" :aria-label="t('admin.promptAudit.saveBar.blockingLatestTurnOnly')" data-test="blocking-latest-turn-only-toggle" @update:model-value="replaceDraft({ ...draft!, blocking_latest_turn_only: $event })" />
+            </SettingRow>
+          </SetSection>
+          <RuntimeOverview :runtime="runtime" :loading="loading.runtime" :error="loadErrors.runtime" @refresh="loadRuntime" />
+        </div>
 
-            <template v-if="draft">
-              <EndpointPool
-                :endpoints="draft.endpoints"
-                :probe-results="probeResults"
-                :probing-ids="probingIds"
-                @update:endpoints="updateEndpoints"
-                @probe="runProbe"
-              />
-              <div v-if="loadErrors.groups" role="alert" class="mt-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">{{ loadErrors.groups }}</div>
-              <PolicyPanel :draft="draft" :groups="groups" @update:draft="replaceDraft" />
-            </template>
-          </div>
+        <div v-show="activeTab === 'pool'" id="prompt-audit-panel-pool" role="tabpanel" aria-labelledby="prompt-audit-tab-pool" data-test="tab-panel-pool" :inert="loading.saving" :aria-busy="loading.saving">
+          <EndpointPool
+            v-if="draft"
+            :endpoints="draft.endpoints"
+            :probe-results="probeResults"
+            :probing-ids="probingIds"
+            @update:endpoints="updateEndpoints"
+            @probe="runProbe"
+          />
+        </div>
 
-          <div v-show="activeTab === 'events'" data-test="tab-panel-events">
-            <div
-              v-if="draft?.enabled && !draft.store_pass_events"
-              data-test="pass-events-disabled-notice"
-              role="status"
-              class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200"
-            >
-              <span>{{ t('admin.promptAudit.events.passEventsDisabled') }}</span>
-              <button type="button" class="btn btn-secondary btn-sm" @click="activeTab = 'config'">
-                {{ t('admin.promptAudit.events.openConfiguration') }}
-              </button>
-            </div>
-            <EventWorkspace
-              :events="events.items"
-              :total="events.total"
-              :page="events.page"
-              :page-size="events.page_size"
-              :filters="filters"
-              :selected-ids="selectedEventIds"
-              :loading="loading.events"
-              :error="loadErrors.events"
-              @filters-change="handleFiltersChanged"
-              @search="applyEventFilters"
-              @selection="selectedEventIds = $event"
-              @page="changePage"
-              @page-size="changePageSize"
-              @view="openEvent"
-              @delete="requestSingleDelete"
-              @batch-delete="requestBatchDelete"
-              @preview-delete="requestFilterDeletePreview"
-            />
-          </div>
+        <div v-show="activeTab === 'policy'" id="prompt-audit-panel-policy" role="tabpanel" aria-labelledby="prompt-audit-tab-policy" class="ag-sections" data-test="tab-panel-policy" :inert="loading.saving" :aria-busy="loading.saving">
+          <p v-if="loadErrors.groups" role="alert" class="audit-note" data-tone="warn">{{ loadErrors.groups }}</p>
+          <PolicyPanel v-if="draft" :draft="draft" :groups="groups" @update:draft="replaceDraft" />
+        </div>
+
+        <div v-if="draft && activeTab !== 'events'" class="audit-save-bar ag-floor" :data-dirty="dirty || undefined">
+          <span role="status" :data-tone="dirty ? 'warn' : undefined">
+            <template v-if="dirty">{{ t('admin.promptAudit.saveBar.dirty') }}</template>
+            <template v-else>{{ t('admin.promptAudit.saveBar.synced') }}<small v-if="draft.updated_at" :title="t('admin.promptAudit.configVersion', { version: draft.config_version })">v{{ draft.config_version }} · {{ formatDate(draft.updated_at) }}</small></template>
+          </span>
+          <button type="button" class="btn btn-secondary" :disabled="!dirty || loading.saving" @click="resetDraft">{{ t('common.reset') }}</button>
+          <button type="button" class="btn btn-primary" :disabled="!dirty || loading.saving" data-test="save-config" @click="saveConfig">
+            {{ loading.saving ? t('common.saving') : t('common.save') }}
+          </button>
         </div>
       </template>
-      <div v-if="draft && activeTab === 'config'" class="audit-save-bar">
-        <span class="text-sm" role="status" :class="dirty ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-dark-400'">
-          {{ dirty ? t('admin.promptAudit.saveBar.dirty') : t('admin.promptAudit.saveBar.synced') }}
-        </span>
-        <button type="button" class="btn btn-secondary" :disabled="!dirty || loading.saving" @click="resetDraft">{{ t('common.reset') }}</button>
-        <button type="button" class="btn btn-primary" :disabled="!dirty || loading.saving" data-test="save-config" @click="saveConfig">
-          {{ loading.saving ? t('common.saving') : t('common.save') }}
-        </button>
-      </div>
     </div>
 
     <ConfirmDialog
@@ -142,9 +117,11 @@
 </template>
 
 <script setup lang="ts">
-import { navigateOptions } from '@/utils/optionNavigation'
+import SetSection from '@/components/common/SetSection.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
 import Toggle from '@/components/common/Toggle.vue'
-import { computed, defineComponent, h, onMounted, onScopeDispose, reactive, ref } from 'vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
+import { computed, onMounted, onScopeDispose, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -173,12 +150,17 @@ import { buildUpdateRequest, cloneData, configToDraft, draftFingerprint, emptyEv
 
 const { t, locale } = useI18n()
 const appStore = useAppStore()
-type PromptAuditPageTab = 'config' | 'events'
+type PromptAuditPageTab = 'events' | 'config' | 'pool' | 'policy'
 const activeTab = ref<PromptAuditPageTab>('events')
-const pageTabs = computed(() => [
-  { id: 'events' as const, label: t('admin.promptAudit.tabs.events') },
-  { id: 'config' as const, label: t('admin.promptAudit.tabs.config') },
-])
+const pageTabs = computed(() => {
+  const faults = tabFaults.value
+  return (['events', 'config', 'pool', 'policy'] as const).map((value) => ({
+    value,
+    label: t(`admin.promptAudit.tabs.${value}`),
+    attrs: { 'data-test': `tab-${value}` },
+    alert: faults[value],
+  }))
+})
 const serverConfig = ref<PromptAuditDraft | null>(null)
 const draft = ref<PromptAuditDraft | null>(null)
 const runtime = ref<PromptAuditRuntime | null>(null)
@@ -199,6 +181,23 @@ const deleteRequest = reactive<{ mode: '' | 'single' | 'batch'; ids: number[] }>
 const loading = reactive({ config: false, runtime: false, groups: false, events: false, saving: false, detail: false, deleting: false, previewing: false })
 const loadErrors = reactive<PromptLoadErrors>({ config: '', runtime: '', groups: '', events: '' })
 const dirty = computed(() => draftFingerprint(draft.value) !== draftFingerprint(serverConfig.value))
+
+/** What is wrong inside a view that is not open, in one or two words. */
+type TabFault = { tone: 'warn' | 'crit'; text: string }
+const tabFaults = computed<Partial<Record<PromptAuditPageTab, TabFault>>>(() => {
+  const state = runtime.value
+  const nodes = draft.value?.endpoints ?? []
+  const known = new Set(groups.value.map((group) => group.id))
+  const unreadable = nodes.some((node) => node.enabled && node.token_status === 'invalid' && !node.token.trim() && !node.clear_token)
+  const failing = nodes.some((node) => node.enabled && state?.endpoints[node.id]?.ok === false)
+  const orphaned = !draft.value?.all_groups && !loading.groups && !loadErrors.groups && draft.value?.group_ids.some((id) => !known.has(id))
+  return {
+    config: loadErrors.runtime || (state && !['running', 'disabled'].includes(state.process_status))
+      ? { tone: 'crit', text: t('admin.promptAudit.tabs.fault') } : undefined,
+    pool: unreadable || failing ? { tone: 'crit', text: t('admin.promptAudit.tabs.fault') } : undefined,
+    policy: orphaned ? { tone: 'warn', text: t('admin.promptAudit.tabs.check') } : undefined,
+  }
+})
 
 // Each panel owns one read. Ignore late responses even if the transport cannot cancel.
 function useAuditRead(key: 'runtime' | 'events' | 'detail' | 'previewing') {
@@ -239,25 +238,6 @@ const runtimeRead = useAuditRead('runtime')
 const eventsRead = useAuditRead('events')
 const detailRead = useAuditRead('detail')
 const previewRead = useAuditRead('previewing')
-
-const SaveToggle = defineComponent({
-  inheritAttrs: false,
-  props: { label: { type: String, required: true }, modelValue: { type: Boolean, required: true }, disabled: { type: Boolean, default: false } },
-  emits: ['update:modelValue'],
-  setup(props, { emit, attrs }) {
-    return () => h('label', { class: ['flex min-w-0 items-center gap-2.5 py-1.5 text-sm', props.disabled ? 'cursor-not-allowed' : 'cursor-pointer'] }, [
-      h(Toggle, {
-        ...attrs,
-        modelValue: props.modelValue,
-        compact: true,
-        'aria-label': props.label,
-        disabled: props.disabled,
-        'onUpdate:modelValue': (value: boolean) => emit('update:modelValue', value),
-      }),
-      h('span', { class: 'min-w-0 select-none text-gray-700 dark:text-dark-200' }, props.label),
-    ])
-  },
-})
 
 function errorMessage(error: unknown, fallbackKey: string): string {
   const code = extractApiErrorCode(error)
@@ -467,34 +447,20 @@ onMounted(loadInitial)
 </script>
 
 <style scoped>
-.audit-page, .audit-options { container-type: inline-size; }
-.audit-switches {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--ag-g-9) var(--ag-g-19);
-}
-.audit-switches :deep(label) { text-wrap: pretty; }
-.audit-save-bar {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: var(--ag-g-9);
-  padding-block: var(--ag-g-12) max(var(--ag-g-12), env(safe-area-inset-bottom));
-  background: var(--ag-paper);
-  border-top: 1px solid var(--ag-ink);
-  margin-top: var(--ag-g-15);
-}
-@container (min-width: 34rem) {
-  .audit-switches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container (min-width: 75rem) {
-  .audit-switches { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
+:root body .audit-note:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; font-size: var(--ag-type-caption); line-height: 24px; }
+@media (max-width: 639px) { :root body .audit-note:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
+:root body .audit-note[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .audit-note > button:not(#ag) { padding: 0; border: 0; background: transparent !important; font-size: inherit; line-height: inherit; }
+/* The draft's floor stays in sight while the draft is edited: how it stands, back, forward. */
+@media (max-width: 767px) { .audit-save-bar.audit-save-bar { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } .audit-save-bar > span { grid-column: 1 / -1; } }
+.audit-save-bar > span { display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; min-height: var(--ag-band); padding: 4px 8px; background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; }
+:root body .audit-save-bar > span > small:not(#ag) { flex: 1 0 100%; font-size: var(--ag-type-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .audit-save-bar > span[data-tone='warn']:not(#ag) { font-weight: 700; color: var(--ag-warn-ink) !important; }
+.audit-save-bar > span[data-tone='warn']::before { content: '▲'; margin-inline-end: 8px; }
 @media (min-height: 34rem) {
-  .audit-save-bar { position: sticky; bottom: 0; z-index: 10; }
-  .audit-page :deep(:is(input, button, summary, select)) {
-    scroll-margin-top: calc(var(--ag-header-height, 64px) + var(--ag-g-15));
-    scroll-margin-bottom: calc(7rem + env(safe-area-inset-bottom));
-  }
+  .audit-save-bar[data-dirty] { position: sticky; bottom: 0; z-index: 10; }
+  /* Over the page it slides on, the bar brings its own upper wall. */
+  .audit-save-bar[data-dirty]::after { content: ''; position: absolute; inset: -1px 0 auto; height: 1px; background: var(--ag-rule); }
+  .audit-page :deep(:is(input, button, summary, select)) { scroll-margin-block: calc(var(--ag-header-height, 64px) + 16px) calc(var(--ag-band) + 16px); }
 }
 </style>

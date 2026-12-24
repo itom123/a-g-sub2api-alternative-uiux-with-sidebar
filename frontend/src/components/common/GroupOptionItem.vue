@@ -17,20 +17,20 @@
       <!-- Row 2: description with top spacing -->
       <span
         v-if="description"
-        class="ag-group-option-description mt-1.5 w-full whitespace-pre-line [overflow-wrap:anywhere] text-left text-sm leading-relaxed text-gray-500 dark:text-gray-400 line-clamp-3"
+        class="ag-group-option-description w-full whitespace-pre-line [overflow-wrap:anywhere] text-left text-sm text-gray-500 dark:text-gray-400 line-clamp-3"
       >
         {{ description }}
       </span>
     </div>
 
     <!-- Right: rate pill + checkmark (vertically centered to first row) -->
-    <div class="ag-group-option-rates flex shrink-0 items-center gap-2 pt-0.5">
-      <div class="flex shrink-0 flex-col items-end gap-1">
-        <!-- Rate pill (platform color) -->
-        <span v-if="rateMultiplier !== undefined" :class="['inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold', ratePillClass]">
+    <div class="ag-group-option-rates flex shrink-0 items-center gap-2">
+      <div class="flex shrink-0 flex-col items-end">
+        <!-- A rate is a fact: caption words on one right edge, no fill. -->
+        <span v-if="rateMultiplier !== undefined" class="ag-group-rate inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold">
           <template v-if="hasCustomRate">
-            <span class="mr-1 line-through opacity-50">{{ rateMultiplier }}x</span>
-            <span class="font-bold">{{ userRateMultiplier }}x</span>
+            <span class="line-through opacity-50">{{ rateMultiplier }}x</span>
+            <span class="font-bold">{{ userRateMultiplier }}x {{ t('admin.groups.rateLabel') }}</span>
           </template>
           <template v-else>
             {{ rateMultiplier }}x {{ t('admin.groups.rateLabel') }}
@@ -38,14 +38,14 @@
         </span>
         <span
           v-if="hasPeakRate"
-          class="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+          class="inline-flex items-center whitespace-nowrap text-xs text-gray-500 dark:text-gray-400"
           :title="peakRateTitle"
         >
           {{ peakRateText }}
         </span>
       </div>
-      <!-- Checkmark -->
-      <Icon name="check" size="sm" v-if="showCheckmark && selected" class="shrink-0 text-primary-600 dark:text-primary-400" />
+      <!-- The check's room is there on every row, so the rates keep one edge. -->
+      <span v-if="showCheckmark" class="inline-flex w-5 shrink-0"><Icon v-if="selected" name="check" size="sm" /></span>
     </div>
   </div>
 </template>
@@ -115,20 +115,6 @@ const peakRateText = computed(() => {
 const peakRateTitle = computed(() => {
   return t('common.peakRateTooltip', { window: peakRateText.value })
 })
-
-// Rate pill color matches platform badge color
-const ratePillClass = computed(() => {
-  switch (props.platform) {
-    case 'anthropic':
-      return 'bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400'
-    case 'openai':
-      return 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400'
-    case 'gemini':
-      return 'bg-sky-50 text-sky-700 dark:bg-sky-900/20 dark:text-sky-400'
-    default: // antigravity and others
-      return 'bg-violet-50 text-violet-700 dark:bg-violet-900/20 dark:text-violet-400'
-  }
-})
 </script>
 
 <style scoped>
@@ -143,7 +129,8 @@ const ratePillClass = computed(() => {
   text-overflow: clip;
   overflow-wrap: anywhere;
 }
-.ag-group-option-copy { flex-basis: 16rem; }
+.ag-group-option-copy { flex-basis: 8rem; }
+.ag-group-rate { line-height: var(--ag-lead-body); }
 .ag-group-option-rates { min-width: 0; max-width: 100%; }
 .ag-group-option-rates > div { min-width: 0; max-width: 100%; }
 .ag-group-option-rates span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }

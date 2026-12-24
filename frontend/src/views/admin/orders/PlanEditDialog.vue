@@ -1,98 +1,95 @@
 <template>
   <BaseDialog :show="show" :title="plan ? t('payment.admin.editPlan') : t('payment.admin.createPlan')" width="wide" @close="emit('close')">
-    <form id="plan-form" @submit.prevent="handleSavePlan" class="space-y-4">
-      <div class="grid grid-cols-2 gap-4">
-        <div>
-          <label :for="`${fieldId}-plan-form-name`" class="input-label">{{ t('payment.admin.planName') }} <span class="text-red-500">*</span></label>
-          <input :id="`${fieldId}-plan-form-name`" v-model="planForm.name" type="text" class="input" required />
-        </div>
-        <div>
-          <label :for="`${fieldId}-plan-form-group-id`" class="input-label">{{ t('payment.admin.group') }} <span class="text-red-500">*</span></label>
-          <Select :id="`${fieldId}-plan-form-group-id`" v-model="planForm.group_id" :options="groupOptions" :placeholder="t('payment.admin.selectGroup')" class="w-full">
-            <template #selected="{ option }">
-              <span v-if="option?.platform" :class="platformTextClass(String(option.platform))">{{ option.label }}</span>
-              <span v-else>{{ option?.label || t('payment.admin.selectGroup') }}</span>
-            </template>
-            <template #option="{ option, selected }">
-              <span class="flex-1 truncate text-left" :class="option.platform ? platformTextClass(String(option.platform)) : ''">{{ option.label }}</span>
-              <Icon v-if="selected" name="check" size="sm" class="text-primary-500" />
-            </template>
-          </Select>
-        </div>
-      </div>
+    <!-- Three views of one form, all of one height: what it is, what it costs, who may buy it. A field that stops the save
+         brings its own view forward. -->
+    <form id="plan-form" @submit.prevent="handleSavePlan" @invalid.capture="showField">
+      <div class="ag-sections">
+        <ViewTabs v-model="view" :id-base="fieldId" :tabs="tabs" :label="t('payment.admin.planDescription')" />
 
-      <!-- Group Info Preview -->
-      <div v-if="selectedGroupInfo" class="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-dark-600 dark:bg-dark-800">
-        <div class="mb-2 flex items-center gap-2">
-          <GroupBadge :name="selectedGroupInfo.name" :platform="selectedGroupInfo.platform" :rate-multiplier="selectedGroupInfo.rate_multiplier" />
+        <div v-show="view === 'plan'" :id="`${fieldId}-panel-plan`" class="ag-form plan-panel" role="tabpanel" :aria-labelledby="`${fieldId}-tab-plan`" data-view="plan">
+          <div>
+            <label :for="`${fieldId}-plan-form-name`" class="input-label">{{ t('payment.admin.planName') }} *</label>
+            <input :id="`${fieldId}-plan-form-name`" v-model="planForm.name" type="text" class="input" required />
+          </div>
+          <div>
+            <label :for="`${fieldId}-plan-form-group-id`" class="input-label">{{ t('payment.admin.group') }} *</label>
+            <Select :id="`${fieldId}-plan-form-group-id`" v-model="planForm.group_id" :options="groupOptions" :placeholder="t('payment.admin.selectGroup')" />
+            <!-- The one limit the group brings with it -->
+            <p v-if="selectedGroupInfo" class="input-hint" data-keep>{{ t('payment.admin.weeklyLimit') }} {{ selectedGroupInfo.weekly_limit_usd != null ? groupReading(formatCny(selectedGroupInfo.weekly_limit_usd, 0)) : t('payment.admin.unlimited') }}</p>
+          </div>
+          <div>
+            <label :for="`${fieldId}-plan-form-description`" class="input-label">{{ t('payment.admin.planDescription') }} *</label>
+            <textarea :id="`${fieldId}-plan-form-description`" v-model="planForm.description" rows="4" class="input" required></textarea>
+          </div>
+          <div>
+            <label :for="`${fieldId}-plan-features-text`" class="input-label">{{ t('payment.admin.features') }}</label>
+            <textarea :id="`${fieldId}-plan-features-text`" v-model="planFeaturesText" rows="4" class="input" :placeholder="t('payment.admin.featuresPlaceholder')"></textarea>
+            <p class="input-hint">{{ t('payment.admin.featuresHint') }}</p>
+          </div>
+          <div>
+            <label :for="`${fieldId}-plan-form-validity-days`" class="input-label">{{ t('payment.admin.validity') }} *</label>
+            <input :id="`${fieldId}-plan-form-validity-days`" v-model.number="planForm.validity_days" type="number" min="1" class="input" required />
+          </div>
+          <div>
+            <label :for="`${fieldId}-plan-form-validity-unit`" class="input-label">{{ t('payment.admin.validityUnit') }} *</label>
+            <Select :id="`${fieldId}-plan-form-validity-unit`" v-model="validityUnit" :options="validityUnitOptions" />
+          </div>
+          <div>
+            <label :for="`${fieldId}-plan-form-sort-order`" class="input-label">{{ t('payment.admin.sortOrder') }}</label>
+            <input :id="`${fieldId}-plan-form-sort-order`" v-model.number="planForm.sort_order" type="number" min="0" class="input" />
+          </div>
+          <SettingRow class="plan-on-sale" :label="t('payment.admin.forSale')" :control-id="`${fieldId}-switch-plan-form-for-sale`">
+            <Toggle :id="`${fieldId}-switch-plan-form-for-sale`" v-model="planForm.for_sale" compact :aria-label="t('payment.admin.forSale')" />
+          </SettingRow>
         </div>
-        <div class="grid grid-cols-2 gap-2 text-xs">
-          <div><span class="text-gray-500">{{ t('payment.admin.weeklyLimit') }}:</span> <span class="ml-1 font-medium text-gray-700 dark:text-gray-300">{{ selectedGroupInfo.weekly_limit_usd != null ? formatCny(selectedGroupInfo.weekly_limit_usd, 0) : t('payment.admin.unlimited') }}</span></div>
-        </div>
-      </div>
 
-      <div><label :for="`${fieldId}-plan-form-description`" class="input-label">{{ t('payment.admin.planDescription') }} <span class="text-red-500">*</span></label><textarea :id="`${fieldId}-plan-form-description`" v-model="planForm.description" rows="2" class="input" required></textarea></div>
-      <div class="grid grid-cols-2 gap-4">
-        <div>
-          <label :for="`${fieldId}-plan-form-price`" class="input-label">{{ t('payment.admin.price') }} <span class="text-red-500">*</span></label>
-          <CurrencyInput :id="`${fieldId}-plan-form-price`" v-model.number="planForm.price" type="number" step="0.01" min="0.01" class="input" required />
-          <p v-if="subscriptionCnyPreview" class="mt-1 text-xs font-medium text-primary-600 dark:text-primary-400">
-            {{ t('payment.admin.subscriptionCnyPayPreview', { amount: subscriptionCnyPreview.amount }) }}
-            <span v-if="subscriptionCnyPreview.feeRate > 0">
-              {{ t('payment.admin.subscriptionCnyPayPreviewWithFee', { feeRate: subscriptionCnyPreview.feeRate, total: subscriptionCnyPreview.total }) }}
-            </span>
-          </p>
+        <div v-show="view === 'price'" :id="`${fieldId}-panel-price`" class="ag-form plan-panel" role="tabpanel" :aria-labelledby="`${fieldId}-tab-price`" data-view="price">
+          <div>
+            <label :for="`${fieldId}-plan-form-price`" class="input-label">{{ t('payment.admin.price') }} *</label>
+            <CurrencyInput :id="`${fieldId}-plan-form-price`" v-model.number="planForm.price" type="number" step="0.01" min="0.01" class="input" required />
+            <p v-if="subscriptionCnyPreview" class="input-hint" data-keep>
+              {{ t('payment.admin.subscriptionCnyPayPreview', { amount: subscriptionCnyPreview.amount }) }}
+              <template v-if="subscriptionCnyPreview.feeRate > 0">{{ t('payment.admin.subscriptionCnyPayPreviewWithFee', { feeRate: subscriptionCnyPreview.feeRate, total: subscriptionCnyPreview.total }) }}</template>
+            </p>
+          </div>
+          <div>
+            <label :for="`${fieldId}-plan-form-original-price`" class="input-label">{{ t('payment.admin.originalPrice') }}</label>
+            <CurrencyInput :id="`${fieldId}-plan-form-original-price`" v-model.number="planForm.original_price" type="number" step="0.01" min="0" class="input" />
+          </div>
+          <div>
+            <label :for="`${fieldId}-plan-form-fixed-price-cny`" class="input-label">{{ t('payment.admin.fixedCnyPrice') }}</label>
+            <input :id="`${fieldId}-plan-form-fixed-price-cny`" v-model.number="planForm.fixed_price_cny" type="number" step="0.01" min="0" class="input" />
+            <p class="input-hint" data-keep>{{ t('payment.admin.fixedCnyPriceHint') }}</p>
+          </div>
+          <div>
+            <label :for="`${fieldId}-cny`" class="input-label">{{ t('payment.admin.currency') }}</label>
+            <input :id="`${fieldId}-cny`" value="CNY" disabled type="text" maxlength="3" class="input" :placeholder="t('payment.admin.currencyPlaceholder')" />
+            <p class="input-hint">{{ t('payment.admin.currencyHint') }}</p>
+          </div>
         </div>
-        <div><label :for="`${fieldId}-plan-form-original-price`" class="input-label">{{ t('payment.admin.originalPrice') }}</label><CurrencyInput :id="`${fieldId}-plan-form-original-price`" v-model.number="planForm.original_price" type="number" step="0.01" min="0" class="input" /></div>
-      </div>
-      <div>
-        <label :for="`${fieldId}-plan-form-fixed-price-cny`" class="input-label">{{ t('payment.admin.fixedCnyPrice') }}</label>
-        <input :id="`${fieldId}-plan-form-fixed-price-cny`" v-model.number="planForm.fixed_price_cny" type="number" step="0.01" min="0" class="input" />
-        <p class="mt-1 text-xs text-gray-500">{{ t('payment.admin.fixedCnyPriceHint') }}</p>
-      </div>
-      <fieldset class="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-dark-600">
-        <legend class="px-1 text-sm font-medium">{{ t('payment.admin.planEligibility') }}</legend>
-        <p class="text-xs text-gray-500">{{ t('payment.admin.planEligibilityHint') }}</p>
-        <div class="flex gap-2"><input :aria-label="t('payment.admin.planAccountSearch')" v-model="accountSearch" type="search" class="input" :placeholder="t('payment.admin.planAccountSearch')" @keydown.enter.prevent="loadAccounts" /><button type="button" class="btn btn-secondary" :disabled="accountsLoading" @click="loadAccounts">{{ t('common.search') }}</button></div>
-        <p v-if="accountError" role="alert" class="text-sm text-red-600">{{ accountError }}</p>
-        <div class="max-h-48 divide-y divide-gray-100 overflow-y-auto dark:divide-dark-600">
-          <label v-for="account in visibleAccounts" :key="account.id" class="flex cursor-pointer items-center gap-3 py-2 text-sm"><input v-model="eligibleUserIds" type="checkbox" :value="account.id" /><span>{{ account.username }} · {{ account.email }}</span></label>
+
+        <div v-show="view === 'buyers'" :id="`${fieldId}-panel-buyers`" class="plan-panel plan-buyers" role="tabpanel" :aria-labelledby="`${fieldId}-tab-buyers`" data-view="buyers">
+          <!-- An empty choice sells to everyone: said before the first box -->
+          <p class="plan-note">{{ t('payment.admin.planEligibilityHint') }}</p>
+          <RecordToolbar>
+            <template #search><input v-model="accountSearch" type="search" class="input" :aria-label="t('payment.admin.planAccountSearch')" :placeholder="t('payment.admin.planAccountSearch')" @keydown.enter.prevent="loadAccounts" /></template>
+            <template #tools><button type="button" class="btn btn-secondary" :disabled="accountsLoading" @click="loadAccounts">{{ t('common.search') }}</button></template>
+          </RecordToolbar>
+          <p v-if="accountError" role="alert" class="plan-note" data-tone="crit">{{ accountError }}</p>
+          <AccountPicks :accounts="visibleAccounts" :picked="account => eligibleUserIds.includes(account.id)" @toggle="pickAccount" />
         </div>
-      </fieldset>
-      <div class="grid grid-cols-2 gap-4">
-        <div><label :for="`${fieldId}-plan-form-validity-days`" class="input-label">{{ t('payment.admin.validity') }} <span class="text-red-500">*</span></label><input :id="`${fieldId}-plan-form-validity-days`" v-model.number="planForm.validity_days" type="number" min="1" class="input" required /></div>
-        <div><label :for="`${fieldId}-plan-form-validity-unit`" class="input-label">{{ t('payment.admin.validityUnit') }} <span class="text-red-500">*</span></label><Select :id="`${fieldId}-plan-form-validity-unit`" v-model="planForm.validity_unit" :options="validityUnitOptions" /></div>
-      </div>
-      <div class="grid grid-cols-2 gap-4">
-        <div><label :for="`${fieldId}-plan-form-sort-order`" class="input-label">{{ t('payment.admin.sortOrder') }}</label><input :id="`${fieldId}-plan-form-sort-order`" v-model.number="planForm.sort_order" type="number" min="0" class="input" /></div>
-        <div>
-          <label :for="`${fieldId}-cny`" class="input-label">{{ t('payment.admin.currency') }}</label>
-          <input :id="`${fieldId}-cny`" value="CNY" disabled type="text" maxlength="3" class="input uppercase" :placeholder="t('payment.admin.currencyPlaceholder')" />
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.currencyHint') }}</p>
-        </div>
-      </div>
-      <div>
-        <label :for="`${fieldId}-plan-features-text`" class="input-label">{{ t('payment.admin.features') }}</label>
-        <textarea :id="`${fieldId}-plan-features-text`" v-model="planFeaturesText" rows="3" class="input" :placeholder="t('payment.admin.featuresPlaceholder')"></textarea>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.featuresHint') }}</p>
-      </div>
-      <div class="flex items-center gap-3">
-        <label :for="`${fieldId}-switch-plan-form-for-sale`" class="text-sm text-gray-700 dark:text-gray-300">{{ t('payment.admin.forSale') }}</label>
-        <Toggle :id="`${fieldId}-switch-plan-form-for-sale`" v-model="planForm.for_sale" :aria-label="t('payment.admin.forSale')" />
       </div>
     </form>
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button type="button" @click="emit('close')" class="btn btn-secondary">{{ t('common.cancel') }}</button>
-        <button type="submit" form="plan-form" :disabled="saving" class="btn btn-primary">{{ saving ? t('common.saving') : t('common.save') }}</button>
-      </div>
+      <button type="button" class="btn btn-secondary" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="submit" form="plan-form" :disabled="saving" class="btn btn-primary">{{ saving ? t('common.saving') : t('common.save') }}</button>
     </template>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
 import Toggle from '@/components/common/Toggle.vue'
-import { formatCny } from '@/utils/currency'
+import { formatCny, groupReading } from '@/utils/currency'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 import { useId, ref, reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -106,9 +103,11 @@ import type { SubscriptionPlan } from '@/types/payment'
 import type { AdminGroup, AdminUser } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
-import Icon from '@/components/icons/Icon.vue'
-import GroupBadge from '@/components/common/GroupBadge.vue'
-import { platformTextClass } from '@/utils/platformColors'
+import ViewTabs from '@/components/common/ViewTabs.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
+import AccountPicks from '@/components/admin/payment/AccountPicks.vue'
+import { validityUnitOf } from '@/components/payment/validity'
 
 const fieldId = useId()
 
@@ -126,6 +125,30 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const appStore = useAppStore()
+
+type PlanView = 'plan' | 'price' | 'buyers'
+const view = ref<PlanView>('plan')
+const tabs = computed<Array<{ value: PlanView; label: string; count?: number }>>(() => [
+  { value: 'plan', label: t('payment.admin.planTab.plan') },
+  { value: 'price', label: t('payment.admin.price') },
+  { value: 'buyers', label: t('payment.admin.planTab.buyers'), attrs: { title: t('payment.admin.planEligibility') }, count: eligibleUserIds.value.length || undefined },
+])
+/**
+ * The browser points at the first field it can reach, so that field's view has to be open. It names every refused field in
+ * turn: the first of the form decides, and only when all of them have been named does the view turn and the field speak.
+ */
+let turning = false
+function showField(event: Event) {
+  const form = event.currentTarget as HTMLFormElement
+  if (turning) { event.preventDefault(); return }
+  const first = [...form.elements].find((field): field is HTMLInputElement => 'validity' in field && !(field as HTMLInputElement).validity.valid)
+  const wanted = first?.closest<HTMLElement>('[data-view]')?.dataset.view as PlanView | undefined
+  if (!first || !wanted || wanted === view.value) return
+  event.preventDefault()
+  turning = true
+  view.value = wanted
+  window.setTimeout(() => { turning = false; first.reportValidity() })
+}
 
 const saving = ref(false)
 const planForm = reactive({ name: '', group_id: null as number | null, description: '', price: 0, fixed_price_cny: 0, original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
@@ -148,6 +171,12 @@ async function loadAccounts() {
   finally { accountsLoading.value = false }
 }
 
+function pickAccount(account: AdminUser, picked: boolean) {
+  eligibleUserIds.value = [...eligibleUserIds.value.filter(id => id !== account.id), ...(picked ? [account.id] : [])]
+}
+
+/** A stored 'day' reads as days; it is written back as it was until someone chooses. */
+const validityUnit = computed({ get: () => validityUnitOf(planForm.validity_unit), set: (unit) => { planForm.validity_unit = unit } })
 const validityUnitOptions = computed(() => [
   { value: 'days', label: t('payment.admin.days') },
   { value: 'weeks', label: t('payment.admin.weeks') },
@@ -160,7 +189,6 @@ const groupOptions = computed(() =>
     .map(g => ({
       value: g.id,
       label: `${g.name} — ${g.platform} (${g.rate_multiplier}x)`,
-      platform: g.platform,
     })),
 )
 
@@ -197,6 +225,7 @@ const subscriptionCnyPreview = computed(() => {
 // Reset form when dialog opens
 watch(() => props.show, (visible) => {
   if (!visible) return
+  view.value = 'plan'
   eligibleUserIds.value = [...(props.plan?.eligible_user_ids || [])]
   accountSearch.value = ''
   void loadAccounts()
@@ -235,14 +264,17 @@ function buildPlanPayload() {
 
 async function handleSavePlan() {
   if (!planForm.group_id) {
+    view.value = 'plan'
     appStore.showError(t('payment.admin.groupRequired'))
     return
   }
   if (!planForm.price || planForm.price <= 0) {
+    view.value = 'price'
     appStore.showError(t('payment.admin.priceRequired'))
     return
   }
   if (!planForm.validity_days || planForm.validity_days < 1) {
+    view.value = 'plan'
     appStore.showError(t('payment.admin.validityRequired'))
     return
   }
@@ -258,3 +290,17 @@ async function handleSavePlan() {
   finally { saving.value = false }
 }
 </script>
+
+<style scoped>
+/* One height for the three views: the floor never moves while someone goes through them. */
+@media (min-width: 768px) {
+  .plan-panel { min-height: calc(var(--ag-u) * 32); }
+  .plan-buyers > .account-picks { border-bottom: 1px solid var(--ag-rule); }
+}
+.plan-buyers { display: grid; align-content: start; }
+:root body .plan-note:not(#ag) { margin: 0; padding: 14px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .plan-note[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
+.plan-buyers > :not(:first-child) { border-top: 1px solid var(--ag-rule); }
+/* A switch beside a field stands on the field's own line, not on its label's. */
+.plan-on-sale { align-self: end; }
+</style>

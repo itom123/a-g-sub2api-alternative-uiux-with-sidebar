@@ -1,146 +1,164 @@
-import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
-import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, ref } from 'vue'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import UserDashboardCharts from '../../UserDashboardCharts.vue'
-import type { DashboardRange } from '../types'
+import { createTrendComparison } from '@/components/charts/trendComparison'
 import { currencyRate } from '@/utils/currency'
-import { accountGroupContrastPlugin } from '../groupContrastPlugin'
+import { trendPoint } from './testHelpers'
 
 vi.mock('vue-chartjs', () => ({ Line: { name: 'Line', props: ['data', 'options', 'plugins'], template: '<canvas />' } }))
 
 vi.mock('vue-i18n', async () => { const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n'); return { ...actual, useI18n: () => ({ t: (key: string) => key }) } })
 
-const range: DashboardRange = { startDate: '2026-10-01', endDate: '2026-10-31', timezone: 'UTC', preset: '30d' }
 const capture = (name: string, propNames: string[]) => defineComponent({
   props: Object.fromEntries(propNames.map((prop) => [prop, { type: null, required: false }])) as Record<string, unknown>,
   setup(props) {
     return () => h('div', { 'data-testid': name, 'data-props': JSON.stringify(props) })
   },
 })
+/** Three days, handed over out of order. */
+const trend = [
+  trendPoint({ date: '2026-10-03', actual_cost: 3, input_tokens: 30, output_tokens: 3, cache_read_tokens: 60, cache_creation_tokens: 0 }),
+  trendPoint({ date: '2026-10-01', actual_cost: 1.5, input_tokens: 10, output_tokens: 1, cache_read_tokens: 0, cache_creation_tokens: 10 }),
+  trendPoint({ date: '2026-10-02', actual_cost: 2, input_tokens: 20, output_tokens: 2, cache_read_tokens: 20, cache_creation_tokens: 0 }),
+]
+const rate = { cnyPerUsd: 7, source: 'test', rateDate: '', updatedAt: '', nextRefreshAt: '' }
+function render(view: 'spend' | 'tokens', over: Record<string, unknown> = {}) {
+  return mount(UserDashboardCharts, {
+    props: { view, loading: false, trend, ...over },
+    global: { stubs: { LoadingSpinner: true, TokenUsageTrend: capture('token-trend', ['trendData', 'labels', 'loading', 'embedded', 'comparison']) } },
+  })
+}
+type Charts = ReturnType<typeof render>
+const line = (w: Charts) => w.findComponent({ name: 'Line' })
+const press = (w: Charts, key: string) => w.get('[data-testid="account-insights-charts"]').trigger('keydown', { key })
+
+enableAutoUnmount(afterEach)
+beforeEach(() => { currencyRate.value = null })
+afterEach(() => { currencyRate.value = null })
 
 describe('UserDashboardCharts', () => {
-  it('passes display-only chart flags and uses actual-cost spend data', () => {
-    const wrapper = mount(UserDashboardCharts, {
-      props: {
-        loading: false,
-        range,
-        trend: [{ date: '2026-10-01', requests: 2, input_tokens: 3, output_tokens: 4, cache_creation_tokens: 0, cache_read_tokens: 0, total_tokens: 7, cost: 9, actual_cost: 1.5 }],
-        models: [{ model: 'm', requests: 1, input_tokens: 1, output_tokens: 1, cache_creation_tokens: 0, cache_read_tokens: 0, total_tokens: 2, cost: 2, actual_cost: 1 }],
-        groups: [{ group_id: 1, group_name: 'g', requests: 1, total_tokens: 2, cost: 2, actual_cost: 1 }],
-        rangeStats: null,
-      },
-      global: {
-        stubs: {
-          LoadingSpinner: true,
-          Line: true,
-          TokenUsageTrend: capture('token-trend', ['trendData', 'loading', 'embedded']),
-          ModelDistributionChart: capture('model-chart', ['modelStats', 'loading', 'enableBreakdown', 'enableRankingView', 'showAccountCost']),
-          GroupDistributionChart: capture('group-chart', ['groupStats', 'loading', 'enableBreakdown', 'showAccountCost', 'layout']),
-        },
-      },
-    })
-    expect(wrapper.find('[data-testid="model-chart"]').attributes('data-props')).toContain('"enableBreakdown":false')
-    expect(wrapper.find('[data-testid="model-chart"]').attributes('data-props')).toContain('"enableRankingView":false')
-    expect(wrapper.find('[data-testid="model-chart"]').attributes('data-props')).toContain('"showAccountCost":false')
-    expect(wrapper.find('[data-testid="group-chart"]').attributes('data-props')).toContain('"enableBreakdown":false')
-    expect(wrapper.find('[data-testid="group-chart"]').attributes('data-props')).toContain('"showAccountCost":false')
-    // The side card keeps its filling donut; the usage pages use share bars.
-    expect(wrapper.find('[data-testid="group-chart"]').attributes('data-props')).toContain('"layout":"donut"')
-    expect(wrapper.text()).toContain('accountInsights.charts.spendTrend')
-    const trends = wrapper.get('[data-testid="account-trends"]')
-    expect(trends.find('[data-testid="account-spending-trend"]').exists()).toBe(true)
-    expect(trends.get('[data-testid="token-trend"]').attributes('data-props')).toContain('"embedded":true')
-    expect(trends.find('[data-testid="model-chart"]').exists()).toBe(false)
-    // Golden section: the column beside the trends holds the model chart, then the group chart.
-    const side = trends.element.nextElementSibling as HTMLElement
-    expect(side.classList.contains('account-models')).toBe(true)
-    expect([...side.children].map((child) => child.getAttribute('data-testid'))).toEqual(['model-chart', 'group-chart'])
-    wrapper.unmount()
+  it('asks one question a view: spend from the actual cost, tokens from the four token types', () => {
+    const spend = render('spend')
+    expect(spend.text()).toContain('accountInsights.charts.spendTrend')
+    expect(spend.find('[data-testid="account-token-trend"]').exists()).toBe(false)
+    // What was paid, in date order; never the standard price.
+    expect((line(spend).props('data') as any).labels).toEqual(['2026-10-01', '2026-10-02', '2026-10-03'])
+    expect((line(spend).props('data') as any).datasets.map((set: any) => set.data)).toEqual([[1.5, 2, 3]])
+
+    const tokens = render('tokens')
+    expect(tokens.find('[data-testid="account-spending-trend"]').exists()).toBe(false)
+    const passed = JSON.parse(tokens.get('[data-testid="token-trend"]').attributes('data-props')!)
+    expect(passed).toMatchObject({ embedded: true, loading: false, labels: ['2026-10-01', '2026-10-02', '2026-10-03'] })
+    expect(passed.trendData.map((point: { date: string }) => point.date)).toEqual(['2026-10-01', '2026-10-02', '2026-10-03'])
+    // Both plots keep the same gutter, so a day stands at the same place in each.
+    expect(passed.comparison.layout.gutter).toBe(56)
   })
 
-  it('assigns explicit dark-mode fills and borders to every group arc', () => {
-    document.documentElement.classList.add('dark')
-    document.documentElement.style.setProperty('--ag-paper', '#000000')
-    const dataset = { data: [10, 20, 30], backgroundColor: ['#000'], borderWidth: 0 } as any
-    const canvas = document.createElement('canvas')
-    const wrapper = document.createElement('div')
-    wrapper.className = 'account-group-distribution'
-    wrapper.appendChild(canvas)
-    document.body.appendChild(wrapper)
-    const chart = { canvas, data: { datasets: [dataset] }, options: {} } as any
-    const contextSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-    accountGroupContrastPlugin.beforeDatasetUpdate?.(chart, {} as any, {} as any)
-    contextSpy.mockRestore()
-    expect(dataset.backgroundColor).toHaveLength(3)
-    // Group arcs take the dark series inks with paper gaps between segments.
-    expect(dataset.backgroundColor[0]).toBe('#8a6cbb')
-    expect(dataset.backgroundColor[1]).toBe('#dc8227')
-    expect(dataset.borderColor).toEqual(['#000000', '#000000', '#000000'])
-    expect(dataset.borderWidth).toBe(2)
-    wrapper.remove()
-    document.documentElement.classList.remove('dark')
-    document.documentElement.style.removeProperty('--ag-paper')
+  it('does not say the range total again: it is the figure above the chart', async () => {
+    currencyRate.value = rate
+    const spend = render('spend')
+    expect(spend.get('[data-testid="account-spending-trend"]').text()).not.toMatch(/[¥$]/)
   })
 
-  it('uses USD fallback formatting when currency is unavailable', () => {
-    currencyRate.value = null
-    const wrapper = mount(UserDashboardCharts, {
-      props: { loading: false, range, trend: [{ date: '2026-10-01', requests: 1, input_tokens: 0, output_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0, total_tokens: 0, cost: 0, actual_cost: 1.2345 }], models: [], groups: [], rangeStats: { total_actual_cost: 1.2345 } as never },
-      global: { stubs: { LoadingSpinner: true, Line: true, TokenUsageTrend: true, ModelDistributionChart: true, GroupDistributionChart: true } },
-    })
-    expect(wrapper.text()).toContain('$1.2345')
-    wrapper.unmount()
+  it('gives each token type the ink and the dash of its line, so none is told apart by colour alone', () => {
+    const swatches = render('tokens').findAll('[data-testid="account-trend-readout"] [data-series-key] path')
+    expect(swatches).toHaveLength(4)
+    const strokes = swatches.map((path) => (path.element as SVGElement).style.stroke || path.attributes('style'))
+    expect(new Set(strokes).size).toBe(4)
+    expect(new Set(swatches.map((path) => path.attributes('stroke-dasharray') ?? '')).size).toBe(4)
   })
 
-  it('preserves a true zero actual total and falls back to trend only for missing totals', async () => {
-    currencyRate.value = { cnyPerUsd: 7, source: 'test', rateDate: '', updatedAt: '', nextRefreshAt: '' }
-    const wrapper = mount(UserDashboardCharts, {
-      props: { loading: false, range, trend: [{ date: '2026-10-01', requests: 1, input_tokens: 0, output_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0, total_tokens: 0, cost: 9, actual_cost: 1.5 }], models: [], groups: [], rangeStats: { total_actual_cost: 0 } as never },
-      global: { stubs: { LoadingSpinner: true, Line: true, TokenUsageTrend: true, ModelDistributionChart: true, GroupDistributionChart: true } },
-    })
-    expect(wrapper.get('[data-testid="account-spending-trend"]').text()).toContain('¥0.00')
-    await wrapper.setProps({ rangeStats: { total_actual_cost: null } as never })
-    expect(wrapper.get('[data-testid="account-spending-trend"]').text()).toContain('¥10.50')
-    wrapper.unmount()
-    currencyRate.value = null
+  it('uses USD fallback formatting when currency is unavailable', async () => {
+    const spend = render('spend', { trend: [trendPoint({ date: '2026-10-01', actual_cost: 1.2345 })] })
+    await press(spend, 'Home')
+    expect(spend.get('[data-testid="account-spending-trend"]').text()).toContain('$1.2345')
   })
 
   it('keeps cost data in USD and formats it exactly once in reactive currency options', async () => {
-    currencyRate.value = { cnyPerUsd: 7, source: 'test', rateDate: '', updatedAt: '', nextRefreshAt: '' }
-    const wrapper = mount(UserDashboardCharts, {
-      props: { loading: false, range, trend: [{ date: '2026-10-01', requests: 1, input_tokens: 1, output_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0, total_tokens: 1, cost: 9, actual_cost: 1.5 }], models: [], groups: [], rangeStats: null },
-      global: { stubs: { LoadingSpinner: true, TokenUsageTrend: true, ModelDistributionChart: true, GroupDistributionChart: true } },
-    })
-    const line = wrapper.findComponent({ name: 'Line' })
-    expect((line.props('data') as any).datasets[0].data).toEqual([1.5])
-    const options = line.props('options') as any
+    currencyRate.value = rate
+    const wrapper = render('spend')
+    const options = line(wrapper).props('options') as any
     expect(options.plugins.tooltip.callbacks.label({ dataset: { label: 'Actual' }, raw: 1.5 })).toBe('Actual: ¥10.50')
     // No axis title: the currency rides on each tick.
     expect(options.scales.y.title).toBeUndefined()
     expect(options.scales.y.ticks.callback(1.5)).toBe('¥10.5')
     currencyRate.value = null
     await wrapper.vm.$nextTick()
-    expect((line.props('options') as any).scales.y.ticks.callback(1.5)).toBe('$1.5')
-    expect((line.props('options') as any).scales.y.ticks.callback(2000)).toBe('$2.0K')
-    await wrapper.get('[data-testid="account-trends"]').trigger('keydown', { key: 'Home' })
-    expect(wrapper.get('[data-testid="account-trend-readout"]').text()).toContain('2026-10-01')
-    expect(wrapper.get('[data-testid="account-trend-readout"]').text()).toContain('$1.5000')
-    // The key is the readout: the chosen day's figures, each series a cell; switching a token type off is a square
-    // checkbox; with no day chosen it reads the range.
-    expect(wrapper.findAll('[data-testid="account-trend-readout"] [role="checkbox"]')).toHaveLength(4)
-    await wrapper.get('[data-testid="account-trends"]').trigger('keydown', { key: 'Escape' })
-    expect(wrapper.get('[data-testid="account-trend-readout"]').text()).toContain('admin.dashboard.tokenTrend.range')
-    wrapper.unmount()
+    expect((line(wrapper).props('data') as any).datasets[0].data).toEqual([1.5, 2, 3])
+    expect((line(wrapper).props('options') as any).scales.y.ticks.callback(1.5)).toBe('$1.5')
+    expect((line(wrapper).props('options') as any).scales.y.ticks.callback(2000)).toBe('$2.0K')
+  })
+
+  it('walks the days with the keyboard and reads out the one that is picked', async () => {
+    const spend = render('spend')
+    const picked = () => spend.findAll('.account-trend-pick').map((side) => side.text())
+    expect(picked()).toEqual(['', ''])
+    await press(spend, 'Home')
+    expect(picked()).toEqual(['2026-10-01', '$1.5000'])
+    await press(spend, 'ArrowRight')
+    expect(picked()).toEqual(['2026-10-02', '$2.0000'])
+    await press(spend, 'End')
+    await press(spend, 'ArrowRight')
+    expect(picked()).toEqual(['2026-10-03', '$3.0000'])
+    expect(spend.get('[aria-live="polite"]').text()).toContain('2026-10-03: accountInsights.charts.actual $3.0000')
+    await press(spend, 'Escape')
+    expect(picked()).toEqual(['', ''])
+    expect(spend.get('[aria-live="polite"]').text()).toBe('')
+  })
+
+  it('marks a day picked on one chart on the other, and only the chart it was picked on reads it out', async () => {
+    const page = mount(defineComponent({
+      components: { UserDashboardCharts },
+      setup() {
+        const day = ref<number | null>(null)
+        return { day, trend, pair: createTrendComparison((index) => { day.value = index }) }
+      },
+      template: '<UserDashboardCharts view="spend" :loading="false" :trend="trend" :pair="pair" v-model:selected="day" /><UserDashboardCharts view="tokens" :loading="false" :trend="trend" :pair="pair" v-model:selected="day" />',
+    }), { global: { stubs: { LoadingSpinner: true, TokenUsageTrend: capture('token-trend', ['trendData', 'labels', 'loading', 'embedded', 'comparison']) } } })
+    const [spend, tokens] = page.findAll('[data-testid="account-insights-charts"]')
+    await spend!.trigger('keydown', { key: 'Home' })
+    expect(spend!.text()).toContain('2026-10-01')
+    expect(tokens!.get('[data-testid="account-trend-readout"]').text()).toContain('2026-10-01')
+    expect([spend, tokens].map((chart) => chart!.get('[aria-live="polite"]').text() !== '')).toEqual([true, false])
+    await tokens!.trigger('keydown', { key: 'End' })
+    expect(spend!.findAll('.account-trend-pick').map((side) => side.text())).toEqual(['2026-10-03', '$3.0000'])
+    expect([spend, tokens].map((chart) => chart!.get('[aria-live="polite"]').text() !== '')).toEqual([false, true])
+    await tokens!.trigger('keydown', { key: 'Escape' })
+    expect(spend!.text()).not.toContain('2026-10-03')
+  })
+
+  it('reads the range in the key, or the picked day, and switches a token type off', async () => {
+    const tokens = render('tokens')
+    const key = tokens.get('[data-testid="account-trend-readout"]')
+    const value = (series: string) => key.get(`[data-series="${series}"] .ag-chart-key-value`).text()
+    expect(key.text()).toContain('admin.dashboard.tokenTrend.range')
+    expect([value('input_tokens'), value('cache_read_tokens')]).toEqual(['60', '80'])
+    await press(tokens, 'Home')
+    expect(key.text()).toContain('2026-10-01')
+    expect([value('input_tokens'), value('cache_read_tokens')]).toEqual(['10', '0'])
+    await press(tokens, 'Escape')
+    expect(key.text()).toContain('admin.dashboard.tokenTrend.range')
+    const boxes = key.findAll('[role="checkbox"]')
+    expect(boxes.map((box) => box.attributes('aria-checked'))).toEqual(['true', 'true', 'true', 'true'])
+    await boxes[0]!.trigger('click')
+    expect(key.findAll('[role="checkbox"]').map((box) => box.attributes('aria-checked'))).toEqual(['false', 'true', 'true', 'true'])
+  })
+
+  it('keeps every day\'s figures behind a fold', async () => {
+    const table = render('tokens').get('[data-testid="account-trend-table"]')
+    const fold = table.get('button[data-fold]')
+    expect(fold.attributes('aria-expanded')).toBe('false')
+    await fold.trigger('click')
+    expect(fold.attributes('aria-expanded')).toBe('true')
+    for (const text of ['2026-10-01', '2026-10-02', '2026-10-03', '$1.5000', '60']) expect(table.text()).toContain(text)
+    expect(render('tokens', { trend: [] }).find('[data-testid="account-trend-table"]').exists()).toBe(false)
   })
 
   it('renders loading and empty states without chart data', async () => {
-    const wrapper = mount(UserDashboardCharts, {
-      props: { loading: true, range, trend: [], models: [], groups: [], rangeStats: null },
-      global: { stubs: { LoadingSpinner: true, Line: true, TokenUsageTrend: true, ModelDistributionChart: true, GroupDistributionChart: true } },
-    })
+    const wrapper = render('spend', { loading: true, trend: [] })
     expect(wrapper.findComponent({ name: 'LoadingSpinner' }).exists()).toBe(true)
     await wrapper.setProps({ loading: false })
     expect(wrapper.text()).toContain('accountInsights.charts.noData')
-    wrapper.unmount()
   })
 })

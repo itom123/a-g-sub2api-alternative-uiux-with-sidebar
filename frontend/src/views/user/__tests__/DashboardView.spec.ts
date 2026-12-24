@@ -2,6 +2,9 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import Select from '@/components/common/Select.vue'
+import UserDashboardRefreshControl from '@/components/user/dashboard/core/UserDashboardRefreshControl.vue'
+import { choice } from '@/components/user/dashboard/__tests__/choices'
 import DashboardView from '../DashboardView.vue'
 
 const api = vi.hoisted(() => ({
@@ -18,8 +21,8 @@ vi.mock('vue-i18n', async (importOriginal) => ({ ...await importOriginal<typeof 
 
 const options = { global: { stubs: {
   AppLayout: { template: '<main><slot /></main>' }, PageLoading: { template: '<div data-testid="page-loading" />' },
-  UserDashboardStats: { props: ['rolling30', 'profile'], template: '<div><slot name="date-control"/><slot name="refresh-control"/><div v-if="profile" data-testid="stats-stub">{{ JSON.stringify(rolling30) }}</div></div>' }, UserDashboardCharts: { props: ['range'], template: '<div data-testid="charts-stub" :data-preset="range.preset" />' }, UserDashboardSpendExplorer: { template: '<div data-testid="explorer-stub" />' },
-  UserDashboardKeyRanking: { props: ['rows', 'unavailable'], template: '<div data-testid="keys-stub" :data-unavailable="unavailable">{{ JSON.stringify(rows) }}</div>' }, UserDashboardKeyDrilldown: { template: '<div />' }, UserDashboardActiveNow: { template: '<div />' }, UserDashboardConsistency: { props: ['summary'], template: '<div data-testid="consistency-stub">{{ summary ? JSON.stringify(summary) : "" }}</div>' }, UserDashboardErrors: { emits: ['select-error'], template: '<button data-testid="open-error" @click="$emit(\'select-error\', 42)">error</button>' },
+  UserDashboardStats: { props: ['rolling30', 'profile'], template: '<div><slot name="alert"/><slot name="date-control"/><slot name="refresh-control"/><slot name="range-detail"/><div v-if="profile" data-testid="stats-stub">{{ JSON.stringify(rolling30) }}</div><slot name="usage"/><slot name="keys"/><slot name="activity"/><slot name="errors"/></div>' }, UserDashboardSubscriptions: true, UserDashboardCharts: { props: ['trend'], template: '<div data-testid="charts-stub" :data-days="trend.map((point) => point.date).join()" />' }, UserDashboardSpendExplorer: { template: '<div data-testid="explorer-stub" />' },
+  UserDashboardKeyRanking: { props: ['rows', 'unavailable'], template: '<div data-testid="keys-stub" :data-unavailable="unavailable">{{ JSON.stringify(rows) }}</div>' }, UserDashboardKeyDrilldown: { template: '<div />' }, UserDashboardActiveNow: { template: '<div data-testid="active-stub" />' }, UserDashboardConsistency: { props: ['summary'], template: '<div data-testid="consistency-stub">{{ summary ? JSON.stringify(summary) : "" }}</div>' }, UserDashboardErrors: { emits: ['select-error'], template: '<button data-testid="open-error" @click="$emit(\'select-error\', 42)">error</button>' },
 } } }
 const wrappers: ReturnType<typeof mount>[] = []
 function render() { const wrapper = mount(DashboardView, options); wrappers.push(wrapper); return wrapper }
@@ -32,23 +35,50 @@ function setup() {
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-01T12:00:00Z')); vi.clearAllMocks(); localStorage.clear(); api.auth.user = { id: 1 }; Object.defineProperty(document, 'hidden', { configurable: true, value: false }); setup() })
 afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.useRealTimers() })
 
+/** The two choices of the title card: the period, and how often the page refreshes. */
+type View = ReturnType<typeof mount>
+const choosePeriod = (wrapper: View, preset: string) => choice(wrapper, 'date-presets').choose(preset)
+const interval = (wrapper: View) => wrapper.getComponent(UserDashboardRefreshControl).getComponent(Select)
+
 const calls = () => JSON.stringify({ get: api.profile.mock.calls, stats: api.stats.mock.calls, range: api.rangeStats.mock.calls, trend: api.trend.mock.calls, snapshot: api.snapshot.mock.calls, query: api.query.mock.calls, errors: api.errors.mock.calls, quotas: api.quotas.mock.calls, keys: api.keys.mock.calls, batch: api.batch.mock.calls })
 
 describe('DashboardView orchestration', () => {
-  it('places recent errors in their own full-width row after activity and stability', async () => {
+  it('places recent errors in their own full-width row after stability and activity', async () => {
     const wrapper = render(); await flushPromises()
-    const errorsRow = wrapper.get('[data-testid="account-errors-row"]')
-    // Activity (38.2%) and stability (61.8%) share the golden split; errors never join it.
-    expect(wrapper.find('.account-activity-split').exists()).toBe(true)
-    expect(errorsRow.element.closest('.account-activity-split')).toBeNull()
-    expect(errorsRow.element.parentElement?.className ?? '').not.toContain('grid-cols')
+    const order = wrapper.findAll('[data-testid="consistency-stub"], [data-testid="active-stub"], [data-testid="account-errors-row"]')
+    expect(order.map((part) => part.attributes('data-testid'))).toEqual(['consistency-stub', 'active-stub', 'account-errors-row'])
+    // One under the other, each from wall to wall: none shares a row with another.
+    expect(new Set(order.map((part) => part.element.parentElement)).size).toBe(1)
+    expect(wrapper.find('.account-activity-split').exists()).toBe(false)
   })
-  it('supports all six presets and rejects reversed or 31-day custom ranges', async () => { const wrapper = render(); await flushPromises(); const presets = wrapper.get('#account-range-preset'); const before = api.rangeStats.mock.calls.length; for (const preset of ['today', '7d', 'thisWeek', 'lastWeek', 'thisMonth', '30d']) { await presets.get(`[data-preset="${preset}"]`).trigger('click'); await flushPromises() } expect(api.rangeStats.mock.calls.length).toBeGreaterThanOrEqual(before + 12); const afterPresets = api.rangeStats.mock.calls.length; await presets.get('[data-preset="custom"]').trigger('click'); await flushPromises(); const dates = wrapper.findAll('input[type=date]'); await dates[0].setValue('2026-11-02'); await dates[1].setValue('2026-11-01'); await flushPromises(); expect(wrapper.get('[role=alert]').text()).toContain('accountInsights.range.invalid'); expect(api.rangeStats.mock.calls.length).toBe(afterPresets + 2); await dates[0].setValue('2026-10-01'); await dates[1].setValue('2026-11-01'); await flushPromises(); expect(wrapper.get('[role=alert]').text()).toContain('accountInsights.range.invalid'); expect(api.rangeStats.mock.calls.length).toBe(afterPresets + 2) })
-  it('defaults to 30 seconds and maps the legacy opt-out to off', async () => { const wrapper = render(); await flushPromises(); expect(wrapper.get('#account-refresh-interval').attributes('data-value')).toBe('30'); await wrapper.get('#account-refresh-interval [data-seconds="900"]').trigger('click'); expect(localStorage.getItem('account-insights:refresh-interval:1')).toBe('900'); wrapper.unmount(); localStorage.clear(); localStorage.setItem('account-usage-auto-refresh:1', 'false'); const next = render(); await flushPromises(); expect(next.get('#account-refresh-interval').attributes('data-value')).toBe('0') })
+  it('supports all six presets and rejects reversed or 31-day custom ranges', async () => {
+    const wrapper = render(); await flushPromises()
+    const before = api.rangeStats.mock.calls.length
+    for (const preset of ['today', '7d', 'thisWeek', 'lastWeek', 'thisMonth', '30d']) { await choosePeriod(wrapper, preset); await flushPromises() }
+    expect(api.rangeStats.mock.calls.length).toBeGreaterThanOrEqual(before + 12)
+    const afterPresets = api.rangeStats.mock.calls.length
+    await choosePeriod(wrapper, 'custom'); await flushPromises()
+    const dates = wrapper.findAll('input[type=date]')
+    await dates[0].setValue('2026-11-02'); await dates[1].setValue('2026-11-01'); await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toContain('accountInsights.range.invalid')
+    expect(api.rangeStats.mock.calls.length).toBe(afterPresets + 2)
+    await dates[0].setValue('2026-10-01'); await dates[1].setValue('2026-11-01'); await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toContain('accountInsights.range.invalid')
+    expect(api.rangeStats.mock.calls.length).toBe(afterPresets + 2)
+  })
+  it('defaults to 30 seconds and maps the legacy opt-out to off', async () => {
+    const wrapper = render(); await flushPromises()
+    expect(interval(wrapper).attributes('data-value')).toBe('30')
+    interval(wrapper).vm.$emit('update:modelValue', 900)
+    expect(localStorage.getItem('account-insights:refresh-interval:1')).toBe('900')
+    wrapper.unmount(); localStorage.clear(); localStorage.setItem('account-usage-auto-refresh:1', 'false')
+    const next = render(); await flushPromises()
+    expect(interval(next).attributes('data-value')).toBe('0')
+  })
   it('identifies both invalid dates and clears the error after a correction', async () => {
     const wrapper = render()
     await flushPromises()
-    await wrapper.get('[data-preset="custom"]').trigger('click')
+    await choosePeriod(wrapper, 'custom')
     const dates = wrapper.findAll('input[type=date]')
     await dates[0].setValue('2026-03-01')
     await dates[1].setValue('2026-03-31')
@@ -72,7 +102,7 @@ describe('DashboardView orchestration', () => {
     const wrapper = render()
     await flushPromises()
     const count = api.snapshot.mock.calls.length
-    await wrapper.get('[data-preset="thisMonth"]').trigger('click')
+    await choosePeriod(wrapper, 'thisMonth')
     expect(wrapper.get('[role=alert]').text()).toContain('accountInsights.range.monthLimit')
     expect(api.snapshot).toHaveBeenCalledTimes(count)
     await vi.advanceTimersByTimeAsync(30_000)
@@ -84,7 +114,7 @@ describe('DashboardView orchestration', () => {
     vi.setSystemTime(new Date(2026, 10, 1, 23, 59, 50))
     const wrapper = render()
     await flushPromises()
-    await wrapper.get('[data-preset="custom"]').trigger('click')
+    await choosePeriod(wrapper, 'custom')
     await flushPromises()
     const count = api.snapshot.mock.calls.length
     await vi.advanceTimersByTimeAsync(30_000)
@@ -93,24 +123,26 @@ describe('DashboardView orchestration', () => {
     expect(api.snapshot.mock.calls.at(-1)?.[0]).toMatchObject({ start_date: '2026-10-26', end_date: '2026-11-01' })
   })
   it('keeps the last chart until the requested range is ready', async () => {
+    const days = (...dates: string[]) => ({ trend: dates.map((date) => ({ date })), models: [], groups: [] })
+    api.snapshot.mockResolvedValue(days('2026-10-31'))
     const wrapper = render()
     await flushPromises()
-    const chart = () => wrapper.get('[data-testid="charts-stub"]').attributes('data-preset')
-    expect(chart()).toBe('7d')
+    const chart = () => wrapper.get('[data-testid="charts-stub"]').attributes('data-days')
+    expect(chart()).toBe('2026-10-31')
     let first!: () => void
     let last!: () => void
     api.snapshot
-      .mockReturnValueOnce(new Promise(resolve => { first = () => resolve({}) }))
-      .mockReturnValueOnce(new Promise(resolve => { last = () => resolve({}) }))
-    await wrapper.get('[data-preset="today"]').trigger('click')
-    await wrapper.get('[data-preset="lastWeek"]').trigger('click')
+      .mockReturnValueOnce(new Promise(resolve => { first = () => resolve(days('2026-11-01')) }))
+      .mockReturnValueOnce(new Promise(resolve => { last = () => resolve(days('2026-10-19', '2026-10-20')) }))
+    await choosePeriod(wrapper, 'today')
+    await choosePeriod(wrapper, 'lastWeek')
     first()
     await flushPromises()
     const pending = chart()
     last()
     await flushPromises()
-    expect(pending).toBe('7d')
-    expect(chart()).toBe('lastWeek')
+    expect(pending).toBe('2026-10-31')
+    expect(chart()).toBe('2026-10-19,2026-10-20')
   })
   it('switches accounts while an old refresh is pending and closes old details', async () => {
     const wrapper = render()
@@ -133,7 +165,13 @@ describe('DashboardView orchestration', () => {
     expect(wrapper.find('[data-testid="account-error-detail"]').exists()).toBe(false)
     expect(useAuthStore().user?.id).toBe(2)
   })
-  it('supports every refresh interval choice', async () => { const wrapper = render(); await flushPromises(); for (const value of ['0', '30', '60', '300', '900']) { await wrapper.get(`#account-refresh-interval [data-seconds="${value}"]`).trigger('click'); expect(wrapper.get('#account-refresh-interval').attributes('data-value')).toBe(value) } })
+  it('supports every refresh interval choice', async () => {
+    const wrapper = render(); await flushPromises()
+    for (const value of [0, 30, 60, 300, 900]) {
+      interval(wrapper).vm.$emit('update:modelValue', value); await nextTick()
+      expect(interval(wrapper).attributes('data-value')).toBe(String(value))
+    }
+  })
   it('stops both timers while hidden and refreshes once on return', async () => {
     render()
     await flushPromises()
@@ -153,7 +191,15 @@ describe('DashboardView orchestration', () => {
     expect(vi.getTimerCount()).toBe(hiddenTimers + 2)
   })
   it('retains the last good snapshot and shows a stale notice after optional failure', async () => { const wrapper = render(); await flushPromises(); api.snapshot.mockRejectedValueOnce(new Error('offline')); await wrapper.get('[data-testid="refresh-button"]').trigger('click'); await flushPromises(); expect(wrapper.get('[role=status]').text()).toContain('accountInsights.staleNotice'); expect(wrapper.find('[data-testid="stats-stub"]').exists()).toBe(true) })
-  it('shows a retryable error when a required initial request fails', async () => { api.profile.mockRejectedValueOnce(new Error('offline')); const wrapper = render(); await flushPromises(); expect(wrapper.get('[role=alert]').text()).toContain('accountInsights.loadFailed'); expect(wrapper.find('[data-testid="stats-stub"]').exists()).toBe(false) })
+  it('shows a retryable error when a required initial request fails', async () => {
+    api.profile.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = render(); await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toContain('accountInsights.loadFailed')
+    expect(wrapper.find('[data-testid="stats-stub"]').exists()).toBe(false)
+    await wrapper.get('[role=alert] button').trigger('click'); await flushPromises()
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="stats-stub"]').exists()).toBe(true)
+  })
   it('does not overlap automatic calls and cleans up on unmount', async () => { const wrapper = render(); await flushPromises(); const pending = new Promise<ReturnType<typeof stats>>(() => {}) ; api.stats.mockReturnValueOnce(pending); await wrapper.get('[data-testid="refresh-button"]').trigger('click'); await vi.advanceTimersByTimeAsync(90000); expect(api.stats).toHaveBeenCalledTimes(2); const count = api.stats.mock.calls.length; wrapper.unmount(); await vi.advanceTimersByTimeAsync(90000); expect(api.stats.mock.calls.length).toBe(count) })
   it('ignores stale responses from an older refresh', async () => { const wrapper = render(); await flushPromises(); let resolveOld!: (value: any) => void; const old = new Promise(resolve => { resolveOld = resolve }); api.snapshot.mockReturnValueOnce(old).mockResolvedValueOnce({ trend: [{ date: 'new' }], models: [], groups: [] }); await wrapper.get('[data-testid="refresh-button"]').trigger('click'); await wrapper.get('[data-testid="refresh-button"]').trigger('click'); await flushPromises(); resolveOld({ trend: [{ date: 'old' }], models: [], groups: [] }); await flushPromises(); expect(wrapper.find('[role=status]').exists()).toBe(false) })
   it('clears the old account on account switch and commits only the new profile', async () => { const wrapper = render(); await flushPromises(); api.profile.mockReturnValueOnce(new Promise(() => {})); useAuthStore().user = { id: 2 }; await nextTick(); await flushPromises(); expect(api.profile.mock.calls.length).toBeGreaterThanOrEqual(2); expect(wrapper.find('[data-testid="stats-stub"]').exists()).toBe(false) })
@@ -169,7 +215,7 @@ describe('DashboardView orchestration', () => {
     const rolling = wrapper.find('[data-testid="stats-stub"]')
     expect(rolling.text()).toContain('"requests":40')
     expect(rolling.text()).toContain('"tokensPerCall":263')
-    await wrapper.get('#account-range-preset [data-preset="today"]').trigger('click'); await flushPromises()
+    await choosePeriod(wrapper, 'today'); await flushPromises()
     expect(wrapper.get('[data-testid="consistency-stub"]').text()).toBe(first)
     expect(wrapper.find('[data-testid="stats-stub"]').text()).toContain('"requests":40')
     expect(wrapper.find('[data-testid="stats-stub"]').text()).toContain('"tokensPerCall":263')

@@ -1,126 +1,33 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('admin.tlsFingerprintProfiles.title')"
-    width="wide"
-    @close="$emit('close')"
-  >
-    <div class="space-y-4">
-      <!-- Header -->
-      <div class="flex items-center justify-between">
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ t('admin.tlsFingerprintProfiles.description') }}
-        </p>
-        <button @click="showCreateModal = true" class="btn btn-primary btn-sm">
-          <Icon name="plus" size="sm" class="mr-1" />
-          {{ t('admin.tlsFingerprintProfiles.createProfile') }}
-        </button>
-      </div>
-
-      <!-- Profiles Table -->
-      <div v-if="loading" class="flex items-center justify-center py-8">
-        <Icon name="refresh" size="lg" class="animate-spin text-gray-400" />
-      </div>
-
-      <div v-else-if="profiles.length === 0" class="py-8 text-center">
-        <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 dark:bg-dark-700">
-          <Icon name="shield" size="lg" class="text-gray-400" />
-        </div>
-        <h4 class="mb-1 text-sm font-medium text-gray-900 dark:text-white">
-          {{ t('admin.tlsFingerprintProfiles.noProfiles') }}
-        </h4>
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ t('admin.tlsFingerprintProfiles.createFirstProfile') }}
-        </p>
-      </div>
-
-      <div v-else class="max-h-96 overflow-auto rounded-lg border border-gray-200 dark:border-dark-600">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-dark-700">
-          <thead class="sticky top-0 bg-gray-50 dark:bg-dark-700">
-            <tr>
-              <th class="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                {{ t('admin.tlsFingerprintProfiles.columns.name') }}
-              </th>
-              <th class="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                {{ t('admin.tlsFingerprintProfiles.columns.description') }}
-              </th>
-              <th class="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                {{ t('admin.tlsFingerprintProfiles.columns.grease') }}
-              </th>
-              <th class="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                {{ t('admin.tlsFingerprintProfiles.columns.alpn') }}
-              </th>
-              <th class="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                {{ t('admin.tlsFingerprintProfiles.columns.actions') }}
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-800">
-            <tr v-for="profile in profiles" :key="profile.id" class="hover:bg-gray-50 dark:hover:bg-dark-700">
-              <td class="px-3 py-2">
-                <div class="font-medium text-gray-900 dark:text-white text-sm">{{ profile.name }}</div>
-              </td>
-              <td class="px-3 py-2">
-                <div v-if="profile.description" class="text-sm text-gray-500 dark:text-gray-400 max-w-xs truncate">
-                  {{ profile.description }}
-                </div>
-                <div v-else class="text-xs text-gray-400 dark:text-gray-600">—</div>
-              </td>
-              <td class="px-3 py-2">
-                <Icon
-                  :name="profile.enable_grease ? 'check' : 'lock'"
-                  size="sm"
-                  :class="profile.enable_grease ? 'text-green-500' : 'text-gray-400'"
-                />
-              </td>
-              <td class="px-3 py-2">
-                <div v-if="profile.alpn_protocols?.length" class="flex flex-wrap gap-1">
-                  <span
-                    v-for="proto in profile.alpn_protocols.slice(0, 3)"
-                    :key="proto"
-                    class="badge badge-primary text-xs"
-                  >
-                    {{ proto }}
-                  </span>
-                  <span v-if="profile.alpn_protocols.length > 3" class="text-xs text-gray-500">
-                    +{{ profile.alpn_protocols.length - 3 }}
-                  </span>
-                </div>
-                <div v-else class="text-xs text-gray-400 dark:text-gray-600">—</div>
-              </td>
-              <td class="px-3 py-2">
-                <div class="flex items-center gap-1">
-                  <button
-                    @click="handleEdit(profile)"
-                    class="p-1 text-gray-500 hover:text-primary-600 dark:hover:text-primary-400"
-                    :title="t('common.edit')"
-                  >
-                    <Icon name="edit" size="sm" />
-                  </button>
-                  <button
-                    @click="handleDelete(profile)"
-                    class="p-1 text-gray-500 hover:text-red-600 dark:hover:text-red-400"
-                    :title="t('common.delete')"
-                  >
-                    <Icon name="trash" size="sm" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+  <BaseDialog :show="show" :title="t('admin.tlsFingerprintProfiles.title')" width="wide" @close="$emit('close')">
+    <div class="ag-sections">
+      <DataTable class="ag-tls" :columns="columns" :data="profiles" :loading="loading" row-key="id">
+        <template #cell-name="{ row }"><span class="block truncate" :title="row.name">{{ row.name }}</span></template>
+        <template #cell-description="{ value }"><span :title="value || undefined" :class="{ 'ag-tls-note': value }">{{ value || '—' }}</span></template>
+        <template #cell-enable_grease="{ value }"><Icon v-if="value" name="check" size="sm" :aria-label="t('common.yes')" /><span v-else>—</span></template>
+        <template #cell-alpn_protocols="{ row }">
+          <span :title="row.alpn_protocols?.join(', ') || undefined">{{ row.alpn_protocols?.length ? row.alpn_protocols.slice(0, 3).join(', ') + (row.alpn_protocols.length > 3 ? ` +${row.alpn_protocols.length - 3}` : '') : '—' }}</span>
+        </template>
+        <template #cell-actions="{ row, mobile }">
+          <RowActions
+            :mobile="mobile"
+            :label="`${t('common.actions')} · ${row.name}`"
+            :actions="[
+              { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => handleEdit(row) },
+              { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => handleDelete(row) }
+            ]"
+          />
+        </template>
+        <template #empty><EmptyState :title="t('admin.tlsFingerprintProfiles.noProfiles')" /></template>
+      </DataTable>
     </div>
 
     <template #footer>
-      <div class="flex justify-end">
-        <button @click="$emit('close')" class="btn btn-secondary">
-          {{ t('common.close') }}
-        </button>
-      </div>
+      <button type="button" class="btn btn-secondary" @click="$emit('close')">{{ t('common.close') }}</button>
+      <button type="button" class="btn btn-primary" data-testid="tls-profile-add" @click="showCreateModal = true">{{ t('admin.tlsFingerprintProfiles.createProfile') }}</button>
     </template>
 
-    <!-- Create/Edit Modal -->
+    <!-- Create/Edit: its name, the paste that fills everything, then the fields themselves -->
     <BaseDialog
       :show="showCreateModal || showEditModal"
       :title="showEditModal ? t('admin.tlsFingerprintProfiles.editProfile') : t('admin.tlsFingerprintProfiles.createProfile')"
@@ -128,176 +35,51 @@
       :z-index="60"
       @close="closeFormModal"
     >
-      <form @submit.prevent="handleSubmit" class="space-y-4">
-        <!-- Paste YAML -->
-        <div>
-          <label :for="`${fieldId}-yaml-input`" class="input-label">{{ t('admin.tlsFingerprintProfiles.form.pasteYaml') }}</label>
-          <textarea :id="`${fieldId}-yaml-input`"
-            v-model="yamlInput"
-            rows="4"
-            class="input font-mono text-xs"
-            :placeholder="t('admin.tlsFingerprintProfiles.form.pasteYamlPlaceholder')"
-            @paste="handleYamlPaste"
-          />
-          <div class="mt-1 flex items-center gap-2">
-            <button type="button" @click="parseYamlInput" class="btn btn-secondary btn-sm">
-              {{ t('admin.tlsFingerprintProfiles.form.parseYaml') }}
-            </button>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.tlsFingerprintProfiles.form.pasteYamlHint') }}
-              <a href="https://tls.sub2api.org" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 underline">{{ t('admin.tlsFingerprintProfiles.form.openCollector') }}</a>
-            </p>
-          </div>
-        </div>
+      <form @submit.prevent="handleSubmit">
+        <div class="ag-sections">
+          <SetSection :title="t('admin.tlsFingerprintProfiles.form.pasteYaml')">
+            <textarea
+              :id="`${fieldId}-yaml-input`"
+              v-model="yamlInput"
+              rows="4"
+              class="input ag-wide"
+              :aria-label="t('admin.tlsFingerprintProfiles.form.pasteYaml')"
+              :placeholder="t('admin.tlsFingerprintProfiles.form.pasteYamlPlaceholder')"
+              @paste="handleYamlPaste"
+            ></textarea>
+            <template #foot>
+              <a href="https://tls.sub2api.org" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">{{ t('admin.tlsFingerprintProfiles.form.openCollector') }}</a>
+              <button type="button" class="btn btn-secondary" :disabled="!yamlInput.trim()" @click="parseYamlInput">{{ t('admin.tlsFingerprintProfiles.form.parseYaml') }}</button>
+            </template>
+          </SetSection>
 
-        <hr class="border-gray-200 dark:border-dark-600" />
-
-        <!-- Basic Info -->
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.tlsFingerprintProfiles.form.name') }}</label>
-            <input :id="`${fieldId}-name`"
-              v-model="form.name"
-              type="text"
-              required
-              class="input"
-              :placeholder="t('admin.tlsFingerprintProfiles.form.namePlaceholder')"
-            />
+          <div class="ag-form">
+            <div>
+              <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.tlsFingerprintProfiles.form.name') }}</label>
+              <input :id="`${fieldId}-name`" v-model="form.name" type="text" required class="input" :placeholder="t('admin.tlsFingerprintProfiles.form.namePlaceholder')" />
+            </div>
+            <div>
+              <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.tlsFingerprintProfiles.form.description') }}</label>
+              <input :id="`${fieldId}-description`" v-model="form.description" type="text" class="input" :placeholder="t('admin.tlsFingerprintProfiles.form.descriptionPlaceholder')" />
+            </div>
+            <div v-for="field in arrayFields" :key="field.key">
+              <label :for="`${fieldId}-${field.key}`" class="input-label">{{ field.label }}</label>
+              <textarea :id="`${fieldId}-${field.key}`" v-model="fieldInputs[field.key]" rows="2" class="input" :placeholder="field.example"></textarea>
+              <p v-if="field.hint" class="input-hint">{{ field.hint }}</p>
+            </div>
+            <SettingRow :label="t('admin.tlsFingerprintProfiles.form.enableGrease')" :hint="t('admin.tlsFingerprintProfiles.form.enableGreaseHint')">
+              <Toggle v-model="form.enable_grease" compact :aria-label="t('admin.tlsFingerprintProfiles.form.enableGrease')" />
+            </SettingRow>
           </div>
-          <div>
-            <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.tlsFingerprintProfiles.form.description') }}</label>
-            <input :id="`${fieldId}-description`"
-              v-model="form.description"
-              type="text"
-              class="input"
-              :placeholder="t('admin.tlsFingerprintProfiles.form.descriptionPlaceholder')"
-            />
-          </div>
-        </div>
-
-        <!-- GREASE Toggle -->
-        <div class="flex items-center gap-3">
-          <Toggle
-            v-model="form.enable_grease"
-            :aria-label="t('admin.tlsFingerprintProfiles.form.enableGrease')"
-          />
-          <div>
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
-              {{ t('admin.tlsFingerprintProfiles.form.enableGrease') }}
-            </span>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.tlsFingerprintProfiles.form.enableGreaseHint') }}
-            </p>
-          </div>
-        </div>
-
-        <!-- TLS Array Fields - 2 column grid -->
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label :for="`${fieldId}-field-inputs-cipher-suites`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.cipherSuites') }}</label>
-            <textarea :id="`${fieldId}-field-inputs-cipher-suites`"
-              v-model="fieldInputs.cipher_suites"
-              rows="2"
-              class="input font-mono text-xs"
-              :placeholder="'0x1301, 0x1302, 0xc02c'"
-            />
-            <p class="input-hint text-xs">{{ t('admin.tlsFingerprintProfiles.form.cipherSuitesHint') }}</p>
-          </div>
-
-          <div>
-            <label :for="`${fieldId}-field-inputs-curves`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.curves') }}</label>
-            <textarea :id="`${fieldId}-field-inputs-curves`"
-              v-model="fieldInputs.curves"
-              rows="2"
-              class="input font-mono text-xs"
-              :placeholder="'29, 23, 24'"
-            />
-            <p class="input-hint text-xs">{{ t('admin.tlsFingerprintProfiles.form.curvesHint') }}</p>
-          </div>
-
-          <div>
-            <label :for="`${fieldId}-field-inputs-signature-algorithms`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.signatureAlgorithms') }}</label>
-            <textarea :id="`${fieldId}-field-inputs-signature-algorithms`"
-              v-model="fieldInputs.signature_algorithms"
-              rows="2"
-              class="input font-mono text-xs"
-              :placeholder="'0x0403, 0x0804, 0x0401'"
-            />
-          </div>
-
-          <div>
-            <label :for="`${fieldId}-field-inputs-supported-versions`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.supportedVersions') }}</label>
-            <textarea :id="`${fieldId}-field-inputs-supported-versions`"
-              v-model="fieldInputs.supported_versions"
-              rows="2"
-              class="input font-mono text-xs"
-              :placeholder="'0x0304, 0x0303'"
-            />
-          </div>
-
-          <div>
-            <label :for="`${fieldId}-field-inputs-key-share-groups`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.keyShareGroups') }}</label>
-            <textarea :id="`${fieldId}-field-inputs-key-share-groups`"
-              v-model="fieldInputs.key_share_groups"
-              rows="2"
-              class="input font-mono text-xs"
-              :placeholder="'29, 23'"
-            />
-          </div>
-
-          <div>
-            <label :for="`${fieldId}-field-inputs-extensions`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.extensions') }}</label>
-            <textarea :id="`${fieldId}-field-inputs-extensions`"
-              v-model="fieldInputs.extensions"
-              rows="2"
-              class="input font-mono text-xs"
-              :placeholder="'0x0000, 0x0005, 0x000a'"
-            />
-          </div>
-
-          <div>
-            <label :for="`${fieldId}-field-inputs-point-formats`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.pointFormats') }}</label>
-            <textarea :id="`${fieldId}-field-inputs-point-formats`"
-              v-model="fieldInputs.point_formats"
-              rows="2"
-              class="input font-mono text-xs"
-              :placeholder="'0'"
-            />
-          </div>
-
-          <div>
-            <label :for="`${fieldId}-field-inputs-psk-modes`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.pskModes') }}</label>
-            <textarea :id="`${fieldId}-field-inputs-psk-modes`"
-              v-model="fieldInputs.psk_modes"
-              rows="2"
-              class="input font-mono text-xs"
-              :placeholder="'1'"
-            />
-          </div>
-        </div>
-
-        <!-- ALPN Protocols - full width -->
-        <div>
-          <label :for="`${fieldId}-field-inputs-alpn-protocols`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.alpnProtocols') }}</label>
-          <textarea :id="`${fieldId}-field-inputs-alpn-protocols`"
-            v-model="fieldInputs.alpn_protocols"
-            rows="2"
-            class="input font-mono text-xs"
-            :placeholder="'h2, http/1.1'"
-          />
         </div>
       </form>
 
       <template #footer>
-        <div class="flex justify-end gap-3">
-          <button @click="closeFormModal" type="button" class="btn btn-secondary">
-            {{ t('common.cancel') }}
-          </button>
-          <button @click="handleSubmit" :disabled="submitting" class="btn btn-primary">
-            <Icon v-if="submitting" name="refresh" size="sm" class="mr-1 animate-spin" />
-            {{ showEditModal ? t('common.update') : t('common.create') }}
-          </button>
-        </div>
+        <button type="button" class="btn btn-secondary" @click="closeFormModal">{{ t('common.cancel') }}</button>
+        <button type="button" class="btn btn-primary" :disabled="submitting" @click="handleSubmit">
+          <Icon v-if="submitting" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+          {{ showEditModal ? t('common.update') : t('common.create') }}
+        </button>
       </template>
     </BaseDialog>
 
@@ -317,13 +99,19 @@
 
 <script setup lang="ts">
 import Toggle from '@/components/common/Toggle.vue'
-import { useId, ref, reactive, watch } from 'vue'
+import { computed, useId, ref, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import type { TLSFingerprintProfile } from '@/api/admin/tlsFingerprintProfile'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import RowActions from '@/components/common/RowActions.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
+import type { Column } from '@/components/common/types'
 import Icon from '@/components/icons/Icon.vue'
 
 const fieldId = useId()
@@ -365,11 +153,32 @@ const fieldInputs = reactive({
   extensions: ''
 })
 
+// Each list is typed as text; the example in the empty field shows its format.
+const arrayFields = computed<Array<{ key: keyof typeof fieldInputs; label: string; example: string; hint?: string }>>(() => [
+  { key: 'cipher_suites', label: t('admin.tlsFingerprintProfiles.form.cipherSuites'), example: '0x1301, 0x1302, 0xc02c', hint: t('admin.tlsFingerprintProfiles.form.cipherSuitesHint') },
+  { key: 'curves', label: t('admin.tlsFingerprintProfiles.form.curves'), example: '29, 23, 24', hint: t('admin.tlsFingerprintProfiles.form.curvesHint') },
+  { key: 'signature_algorithms', label: t('admin.tlsFingerprintProfiles.form.signatureAlgorithms'), example: '0x0403, 0x0804, 0x0401' },
+  { key: 'supported_versions', label: t('admin.tlsFingerprintProfiles.form.supportedVersions'), example: '0x0304, 0x0303' },
+  { key: 'key_share_groups', label: t('admin.tlsFingerprintProfiles.form.keyShareGroups'), example: '29, 23' },
+  { key: 'extensions', label: t('admin.tlsFingerprintProfiles.form.extensions'), example: '0x0000, 0x0005, 0x000a' },
+  { key: 'point_formats', label: t('admin.tlsFingerprintProfiles.form.pointFormats'), example: '0' },
+  { key: 'psk_modes', label: t('admin.tlsFingerprintProfiles.form.pskModes'), example: '1' },
+  { key: 'alpn_protocols', label: t('admin.tlsFingerprintProfiles.form.alpnProtocols'), example: 'h2, http/1.1' }
+])
+
 const form = reactive({
   name: '',
   description: null as string | null,
   enable_grease: false
 })
+
+const columns = computed<Column[]>(() => [
+  { key: 'name', label: t('admin.tlsFingerprintProfiles.columns.name'), mobileRole: 'title' },
+  { key: 'description', label: t('admin.tlsFingerprintProfiles.columns.description'), mobileRole: 'lead' },
+  { key: 'enable_grease', label: t('admin.tlsFingerprintProfiles.columns.grease'), mobileRole: 'pair' },
+  { key: 'alpn_protocols', label: t('admin.tlsFingerprintProfiles.columns.alpn'), mobileRole: 'pair' },
+  { key: 'actions', label: t('admin.tlsFingerprintProfiles.columns.actions') }
+])
 
 // Load profiles when dialog opens
 watch(() => props.show, (newVal) => {
@@ -616,3 +425,9 @@ const confirmDelete = async () => {
   }
 }
 </script>
+
+<style scoped>
+:root body .ag-tls.ag-tls.ag-tls :deep(thead tr > th:first-child:not(#ag)) { width: 26%; }
+:root body .ag-tls.ag-tls :deep(thead tr > th[data-column='enable_grease']:not(#ag)) { width: 12%; }
+.ag-tls-note { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+</style>

@@ -82,12 +82,13 @@ for (const theme of ['light', 'dark'] as const) {
         await prepare(page, theme, true, 'admin', locale)
         await accountRoutes(page)
         await page.goto('/admin/accounts', { waitUntil: 'networkidle' })
-        const row = page.locator(width < 1024 ? '.ag-account-table .data-card' : '.ag-account-table tbody tr').first()
+        // A list of ten columns and more needs a desktop's width; below it, a small laptop included, an account is a card.
+        const row = page.locator(width < 1280 ? '.ag-account-table .data-card' : '.ag-account-table tbody tr').first()
         await expect(row).toContainText('Mobile fixture 1')
         await row.locator('input[type="checkbox"]').check()
         await noOverflow(page)
         // Every action remains inside the page with a complete, single-line label.
-        const bulkButtons = page.locator('.ag-account-bulk-actions button.btn')
+        const bulkButtons = page.locator('.ag-account-bulk-actions .ag-bulk-tools button.btn')
         await expect(bulkButtons).toHaveCount(8)
         for (const button of await bulkButtons.all()) {
           const bounds = await button.boundingBox()
@@ -122,7 +123,8 @@ for (const theme of ['light', 'dark'] as const) {
 
         await page.route(url => ['/api/v1/admin/dashboard/models', '/api/v1/admin/dashboard/groups'].includes(url.pathname), route => route.fulfill(ok({ models: [], groups: [] })))
         await page.goto('/admin/usage', { waitUntil: 'networkidle' })
-        const empty = page.locator('.ag-nodata[data-shape="plot"]').first()
+        // Models, groups and endpoints are lists now: without data they show ruled rows where a resting plot stood.
+        const empty = page.locator('.card .ag-nodata').first()
         await expect(empty).toBeVisible()
         if (locale === 'en') {
           const title = empty.locator('h3')
@@ -135,8 +137,15 @@ for (const theme of ['light', 'dark'] as const) {
         const cardTop = (await card.boundingBox())!.y
         const header = (await page.locator('.ag-app-header').boundingBox())!
         expect(cardTop).toBeGreaterThanOrEqual(header.y + header.height)
-        for (const heading of await page.locator('.card > div:first-child > h3').all()) {
-          const size = await heading.evaluate(el => ({ height: el.getBoundingClientRect().height, line: parseFloat(getComputedStyle(el).lineHeight) }))
+        const headings = page.locator('.card > .ag-title-card > h3')
+        await expect(headings.first()).toBeVisible()
+        for (const heading of await headings.all()) {
+          // The heading's box is the whole band of its title card, so its words are measured, not the box.
+          const size = await heading.evaluate(el => {
+            const words = document.createRange()
+            words.selectNodeContents(el)
+            return { height: words.getBoundingClientRect().height, line: parseFloat(getComputedStyle(el).lineHeight) }
+          })
           expect(size.height).toBeLessThanOrEqual(size.line * (width === 320 ? 2 : 1) + 1)
         }
         await noOverflow(page)

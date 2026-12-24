@@ -1,77 +1,47 @@
 <template>
   <OtpDialog v-slot="{ titleId }" class="z-50" :busy="methodLoading || loading" dismiss-on-backdrop @cancel="emit('close')">
-    <div class="ag-modal-panel relative min-w-0 w-full max-w-md p-6">
-      <!-- Header -->
-      <div class="mb-6">
-        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-          <Icon name="exclamationTriangle" size="lg" class="text-red-600 dark:text-red-400" />
-        </div>
-        <h3 :id="titleId" class="mt-4 text-center text-xl font-semibold text-gray-900 dark:text-white">
-          {{ t('profile.totp.disableTitle') }}
-        </h3>
-        <p class="mt-2 text-center text-sm text-gray-500 dark:text-gray-400">
-          {{ t('profile.totp.disableWarning') }}
-        </p>
-      </div>
+    <div class="ag-modal-panel modal-content relative max-w-md">
+      <div class="modal-header"><h3 :id="titleId" class="modal-title">{{ t('profile.totp.disableTitle') }}</h3></div>
 
-      <!-- Loading verification method -->
-      <div v-if="methodLoading" class="flex items-center justify-center py-8">
-        <LoadingSpinner size="xl" />
-      </div>
+      <div v-if="methodLoading" class="modal-body totp-wait"><LoadingSpinner size="xl" /></div>
 
-      <form v-else @submit.prevent="handleDisable" class="space-y-4">
-        <!-- Email verification -->
-        <div v-if="verificationMethod === 'email'">
-          <label :for="`${fieldId}-email-code`" class="input-label">{{ t('profile.totp.emailCode') }}</label>
-          <div class="flex flex-wrap items-center gap-2">
-            <input :id="`${fieldId}-email-code`"
-              v-model="form.emailCode"
-              type="text"
-              maxlength="6"
-              inputmode="numeric"
+      <form v-else class="contents" @submit.prevent="handleDisable">
+        <div class="modal-body totp-body">
+          <p class="ag-ask">{{ t('profile.totp.disableWarning') }}</p>
+          <div v-if="verificationMethod === 'email'">
+            <label :for="`${fieldId}-email-code`" class="input-label">{{ t('profile.totp.emailCode') }}</label>
+            <div class="code-pair">
+              <input
+                :id="`${fieldId}-email-code`"
+                v-model="form.emailCode"
+                type="text"
+                maxlength="6"
+                inputmode="numeric"
+                :disabled="loading"
+                class="input"
+                autocomplete="one-time-code"
+                :placeholder="t('profile.totp.enterEmailCode')"
+              />
+              <button type="button" class="btn btn-secondary" :disabled="loading || sendingCode || codeCooldown > 0" @click="handleSendCode">
+                {{ codeCooldown > 0 ? `${codeCooldown}s` : (sendingCode ? t('common.sending') : t('profile.totp.sendCode')) }}
+              </button>
+            </div>
+          </div>
+          <div v-else>
+            <label :for="`${fieldId}-password`" class="input-label">{{ t('profile.currentPassword') }}</label>
+            <input
+              :id="`${fieldId}-password`"
+              v-model="form.password"
+              type="password"
               :disabled="loading"
-              class="input min-w-0 flex-[1_1_11rem]" autocomplete="one-time-code"
-              :placeholder="t('profile.totp.enterEmailCode')"
+              autocomplete="current-password"
+              class="input"
             />
-            <button
-              type="button"
-              class="btn btn-secondary whitespace-nowrap"
-              :disabled="loading || sendingCode || codeCooldown > 0"
-              @click="handleSendCode"
-            >
-              {{ codeCooldown > 0 ? `${codeCooldown}s` : (sendingCode ? t('common.sending') : t('profile.totp.sendCode')) }}
-            </button>
           </div>
         </div>
-
-        <!-- Password verification -->
-        <div v-else>
-          <label :for="`${fieldId}-password`" class="input-label">
-            {{ t('profile.currentPassword') }}
-          </label>
-          <input
-            :id="`${fieldId}-password`"
-            :disabled="loading"
-            v-model="form.password"
-            type="password"
-            autocomplete="current-password"
-            class="input"
-            :placeholder="t('profile.totp.enterPassword')"
-          />
-        </div>
-
-        <!-- Actions -->
-        <div class="flex flex-wrap justify-end gap-3 pt-4">
-          <button type="button" class="btn btn-secondary" :disabled="loading" @click="$emit('close')">
-            {{ t('common.cancel') }}
-          </button>
-          <button
-            type="submit"
-            class="btn btn-danger"
-            :disabled="loading || !canSubmit"
-          >
-            {{ loading ? t('common.processing') : t('profile.totp.confirmDisable') }}
-          </button>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" :disabled="loading" @click="$emit('close')">{{ t('common.cancel') }}</button>
+          <button type="submit" class="btn btn-danger" :disabled="loading || !canSubmit">{{ loading ? t('common.processing') : t('profile.totp.confirmDisable') }}</button>
         </div>
       </form>
     </div>
@@ -81,7 +51,6 @@
 <script setup lang="ts">
 import OtpDialog from '@/components/auth/OtpDialog.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import Icon from '@/components/icons/Icon.vue'
 import { useId, ref, onMounted, onUnmounted, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -190,3 +159,11 @@ onUnmounted(() => {
   }
 })
 </script>
+
+<style scoped>
+.totp-body { display: grid; gap: calc(var(--ag-u) * 1.5); }
+.totp-wait { display: grid; place-items: center; min-height: calc(var(--ag-u) * 10); }
+/* The code and its button are one control cut in two equal halves. */
+.code-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:root body .code-pair > .btn:not(#ag) { justify-content: center; height: var(--ag-control); border-left: 0 !important; }
+</style>

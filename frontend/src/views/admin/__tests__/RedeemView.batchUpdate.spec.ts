@@ -54,11 +54,13 @@ vi.mock('vue-i18n', async () => {
 })
 
 const DataTableStub = {
-  props: ['columns', 'data'],
+  props: ['columns', 'data', 'selectedKeys', 'selectionLabel'],
+  emits: ['update:selectedKeys'],
   template: `
     <table>
       <thead>
         <tr>
+          <th></th>
           <th v-for="column in columns" :key="column.key">
             <slot :name="'header-' + column.key" :column="column">{{ column.label }}</slot>
           </th>
@@ -66,6 +68,10 @@ const DataTableStub = {
       </thead>
       <tbody>
         <tr v-for="row in data" :key="row.id">
+          <td>
+            <input type="checkbox" data-test="select-row" :aria-label="selectionLabel(row)" :checked="selectedKeys.includes(row.id)"
+              @change="$emit('update:selectedKeys', $event.target.checked ? [...selectedKeys, row.id] : selectedKeys.filter(key => key !== row.id))" />
+          </td>
           <td v-for="column in columns" :key="column.key">
             <slot :name="'cell-' + column.key" :row="row" :value="row[column.key]">
               {{ row[column.key] }}
@@ -167,13 +173,17 @@ describe('admin RedeemView batch update', () => {
     })
 
     await flushPromises()
-    await wrapper.findAll('[data-test="select-code"]')[0].setValue(true)
+    await wrapper.findAll('[data-test="select-row"]')[0].setValue(true)
     await wrapper.get('[data-test="batch-update-open"]').trigger('click')
     await flushPromises()
 
-    await wrapper.get('[data-test="batch-field-status"]').setValue(true)
+    // Every field keeps its place and is locked until its switch is on.
+    expect(wrapper.get('[data-test="batch-status-select"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-test="batch-notes-input"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-test="batch-field-status"]').trigger('click')
+    expect(wrapper.get('[data-test="batch-status-select"]').attributes('disabled')).toBeUndefined()
     await wrapper.get('[data-test="batch-status-select"]').setValue('disabled')
-    await wrapper.get('[data-test="batch-field-notes"]').setValue(true)
+    await wrapper.get('[data-test="batch-field-notes"]').trigger('click')
     await wrapper.get('[data-test="batch-notes-input"]').setValue('maintenance')
     await wrapper.get('[data-test="batch-update-form"]').trigger('submit')
     await flushPromises()

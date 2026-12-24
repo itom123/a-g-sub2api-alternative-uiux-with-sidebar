@@ -1,9 +1,8 @@
 <template>
-  <div v-if="attributes.length > 0" class="space-y-4">
-    <div v-for="attr in attributes" :key="attr.id">
+  <SetSection v-if="attributes.length > 0" :title="title" :level="4">
+    <div v-for="attr in attributes" :key="attr.id" :class="{ 'ag-wide': wideFields.has(attr.id) }">
       <label :for="attr.type === 'multi_select' ? undefined : `${fieldId}-attribute-${attr.id}`" :id="`${fieldId}-label-${attr.id}`" class="input-label">
-        {{ attr.name }}
-        <span v-if="attr.required" class="text-red-500">*</span>
+        {{ attr.name }}<span v-if="attr.required" aria-hidden="true"> *</span>
       </label>
 
       <!-- Text Input -->
@@ -50,7 +49,7 @@
         v-model="localValues[attr.id]"
         :required="attr.required"
         :placeholder="attr.placeholder"
-        rows="3"
+        rows="2"
         class="input"
         @input="emitChange"
       />
@@ -64,43 +63,41 @@
         @change="emitChange"
       />
 
-      <!-- Multi-Select (Checkboxes) -->
-      <div v-else-if="attr.type === 'multi_select'" role="group" :aria-labelledby="`${fieldId}-label-${attr.id}`" class="space-y-2">
-        <label
-          v-for="opt in attr.options"
-          :key="opt.value"
-          class="flex items-center gap-2"
-        >
+      <!-- Multi-Select: the options share one field, a room each -->
+      <div v-else-if="attr.type === 'multi_select'" role="group" :aria-labelledby="`${fieldId}-label-${attr.id}`" class="ag-attribute-options">
+        <label v-for="opt in attr.options" :key="opt.value">
           <input
             type="checkbox"
             :value="opt.value"
             :checked="isOptionSelected(attr.id, opt.value)"
             @change="toggleMultiSelectOption(attr.id, opt.value)"
-            class="h-4 w-4 rounded border-gray-300 text-primary-600"
           />
-          <span class="text-sm text-gray-700 dark:text-gray-300">{{ opt.label }}</span>
+          <span>{{ opt.label }}</span>
         </label>
       </div>
 
       <!-- Description -->
       <p v-if="attr.description" class="input-hint">{{ attr.description }}</p>
     </div>
-  </div>
+  </SetSection>
 
   <!-- Loading State -->
-  <div v-else-if="loading" class="flex justify-center py-4">
+  <div v-else-if="loading" class="flex min-h-12 items-center justify-center">
     <Icon name="loading" size="md" class="animate-spin" aria-hidden="true" />
   </div>
 </template>
 
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
-import { useId, ref, watch, onMounted } from 'vue'
+import { computed, useId, ref, watch, onMounted } from 'vue'
 import { adminAPI } from '@/api/admin'
 import type { UserAttributeDefinition, UserAttributeValuesMap } from '@/types'
 import Select from '@/components/common/Select.vue'
+import SetSection from '@/components/common/SetSection.vue'
 
 interface Props {
+  /** The section's name in the form around it. */
+  title?: string
   userId?: number
   modelValue: UserAttributeValuesMap
 }
@@ -110,11 +107,25 @@ interface Emits {
 }
 
 const fieldId = useId()
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { title: '', userId: undefined })
 const emit = defineEmits<Emits>()
 
 const loading = ref(false)
 const attributes = ref<UserAttributeDefinition[]>([])
+/** Fields stand in pairs. A text area, and a field left without a neighbour, take the whole row. */
+const wideFields = computed(() => {
+  const wide = new Set<number>()
+  let waiting: number | undefined
+  for (const attr of attributes.value) {
+    if (attr.type === 'textarea') {
+      wide.add(attr.id)
+      if (waiting !== undefined) wide.add(waiting)
+      waiting = undefined
+    } else waiting = waiting === undefined ? attr.id : undefined
+  }
+  if (waiting !== undefined) wide.add(waiting)
+  return wide
+})
 const localValues = ref<UserAttributeValuesMap>({})
 let requestVersion = 0
 
@@ -203,3 +214,8 @@ onMounted(() => {
   loadAttributes()
 })
 </script>
+
+<style scoped>
+.ag-attribute-options { display: flex; flex-wrap: wrap; gap: 1px; border: 1px solid var(--ag-rule); background: var(--ag-rule); }
+.ag-attribute-options > label { display: flex; flex: 1 1 120px; align-items: center; justify-content: center; gap: 8px; min-height: calc(var(--ag-control) - 2px); padding: 4px 12px; background: var(--ag-paper); cursor: pointer; }
+</style>

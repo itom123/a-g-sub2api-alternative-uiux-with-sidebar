@@ -726,7 +726,7 @@ describe('LinuxDoCallbackView', () => {
     expect(wrapper.text()).toContain('o***g@example.com')
     expect(login2FA).not.toHaveBeenCalled()
 
-    await wrapper.get('[data-testid="linuxdo-bind-login-totp"]').setValue('123456')
+    await wrapper.get('[data-testid="linuxdo-bind-login-totp"] input[autocomplete="one-time-code"]').setValue('123456')
     await wrapper.get('[data-testid="linuxdo-bind-login-totp-submit"]').trigger('click')
     await flushPromises()
 

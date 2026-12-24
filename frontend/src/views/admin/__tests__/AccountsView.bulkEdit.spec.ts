@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 
 import AccountsView from '../AccountsView.vue'
 
@@ -165,10 +165,28 @@ describe('admin AccountsView bulk edit scope', () => {
     probeUpstreamBillingBatch.mockResolvedValue([])
   })
 
-  it('opens bulk edit in filtered-results mode from the bulk actions dropdown', async () => {
+  // Editing every result needs no selection, so it waits with the page's tools; with a selection it stands in the band too.
+  it.each<[string, (wrapper: VueWrapper) => Promise<void>]>([
+    ['the page tools', async wrapper => {
+      expect(wrapper.find('[data-test="edit-filtered"]').exists()).toBe(false)
+      await wrapper.get('[data-testid="accounts-tools-toggle"]').trigger('click')
+      await wrapper.get('[data-testid="accounts-tools-menu"]').findAll('button')
+        .find(item => item.text() === 'admin.accounts.bulkActions.editResults')!.trigger('click')
+      expect(wrapper.find('[data-testid="accounts-tools-menu"]').exists()).toBe(false)
+    }],
+    ['the selection band', async wrapper => {
+      await wrapper.get('[data-test="select-row"] input').trigger('change')
+      await wrapper.get('[data-test="edit-filtered"]').trigger('click')
+    }],
+  ])('opens bulk edit in filtered-results mode from %s', async (_place, open) => {
+    listAccounts.mockResolvedValue({
+      items: [{ id: 1, name: 'first', platform: 'openai', type: 'apikey', status: 'active', schedulable: true }],
+      total: 45, page: 1, page_size: 20, pages: 3
+    })
     const wrapper = mount(AccountsView, {
       global: {
         stubs: {
+          Teleport: true,
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
             template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
@@ -204,14 +222,14 @@ describe('admin AccountsView bulk edit scope', () => {
     })
 
     await flushPromises()
-    await wrapper.get('[data-test="edit-filtered"]').trigger('click')
+    await open(wrapper)
     await flushPromises()
 
     expect(wrapper.get('[data-test="bulk-edit-modal"]').attributes('data-show')).toBe('true')
     expect(wrapper.get('[data-test="bulk-edit-modal"]').attributes('data-target-mode')).toBe('filtered')
   })
 
-  it('renders the created_at column by default', async () => {
+  it('opens with the few columns that are read at a glance and adds created_at when it is chosen', async () => {
     listAccounts.mockResolvedValue({
       items: [
         {
@@ -234,6 +252,7 @@ describe('admin AccountsView bulk edit scope', () => {
     const wrapper = mount(AccountsView, {
       global: {
         stubs: {
+          Teleport: true,
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: {
             template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
@@ -270,8 +289,17 @@ describe('admin AccountsView bulk edit scope', () => {
 
     await flushPromises()
 
-    const columnKeys = wrapper.findAll('[data-test="column-key"]').map(node => node.text())
-    expect(columnKeys).toContain('created_at')
+    const columnKeys = () => wrapper.findAll('[data-test="column-key"]').map(node => node.text())
+    expect(columnKeys()).toEqual(['select', 'name', 'platform_type', 'capacity', 'status', 'schedulable', 'usage', 'actions'])
+
+    await wrapper.get('[data-testid="accounts-column-toggle"]').trigger('click')
+    const choice = () => wrapper.get('[data-testid="accounts-column-menu"]').findAll('[role="menuitemcheckbox"]')
+      .find(item => item.text() === 'admin.accounts.columns.createdAt')!
+    expect(choice().attributes('aria-checked')).toBe('false')
+    await choice().trigger('click')
+    expect(choice().attributes('aria-checked')).toBe('true')
+    expect(columnKeys()).toContain('created_at')
+    expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]')).not.toContain('created_at')
     const columns = wrapper.getComponent(DataTableStub).props('columns') as Array<{ key: string; label: string; sortable: boolean }>
     expect(columns.find(column => column.key === 'created_at')).toMatchObject({
       label: 'admin.accounts.columns.createdAt',

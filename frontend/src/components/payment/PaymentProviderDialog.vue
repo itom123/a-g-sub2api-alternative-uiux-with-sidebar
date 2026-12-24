@@ -5,334 +5,304 @@
     width="wide"
     @close="emit('close')"
   >
-    <form id="provider-form" @submit.prevent="handleSave" class="provider-form space-y-4">
-      <!-- Name + Key -->
-      <div class="provider-fields grid items-end gap-4">
-        <div>
-          <label :for="`${fieldId}-name`" class="input-label">
-            {{ t('admin.settings.payment.providerName') }}
-            <span class="text-red-500">*</span>
-          </label>
-          <input :id="`${fieldId}-name`" v-model="form.name" type="text" class="input" required />
-        </div>
-        <div>
-          <label :for="`${fieldId}-provider-key`" class="input-label">
-            {{ t('admin.settings.payment.providerKey') }}
-            <span class="text-red-500">*</span>
-          </label>
-          <Select :id="`${fieldId}-provider-key`"
-            v-model="form.provider_key"
-            :options="(!!editing ? allKeyOptions : enabledKeyOptions) as SelectOption[]"
-            :disabled="!!editing"
-            @change="onKeyChange"
-          />
-        </div>
-      </div>
-
-      <!-- Payment controls -->
-      <div class="provider-options flex flex-wrap items-center gap-x-5 gap-y-3">
-        <ToggleSwitch :label="t('common.enabled')" :checked="form.enabled" @toggle="form.enabled = !form.enabled" />
-        <ToggleSwitch :label="t('admin.settings.payment.refundEnabled')" :checked="form.refund_enabled" @toggle="form.refund_enabled = !form.refund_enabled; if (!form.refund_enabled) form.allow_user_refund = false" />
-        <ToggleSwitch v-if="form.refund_enabled" :label="t('admin.settings.payment.allowUserRefund')" :checked="form.allow_user_refund" @toggle="form.allow_user_refund = !form.allow_user_refund" />
-        <div v-if="supportsPaymentMode" class="provider-choice" role="group" :aria-label="t('admin.settings.payment.paymentMode')">
-          <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.paymentMode') }}</span>
-          <div class="flex gap-1.5">
-            <button
-              v-for="mode in paymentModeOptions"
-              :key="mode.value"
-              :aria-pressed="form.payment_mode === mode.value"
-              type="button"
-              @click="form.payment_mode = mode.value"
-              :class="[
-                'rounded-lg border px-2.5 py-1 text-xs font-medium transition-all',
-                form.payment_mode === mode.value
-                  ? 'border-primary-500 bg-primary-500 text-white shadow-sm'
-                  : 'border-gray-300 bg-white text-gray-600 hover:border-gray-400 hover:bg-gray-50 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-300 dark:hover:border-dark-500',
-              ]"
-            >{{ mode.label }}</button>
-          </div>
-        </div>
-        <div v-if="availableTypes.length > 1" class="provider-choice" role="group" :aria-label="t('admin.settings.payment.supportedTypes')">
-          <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.supportedTypes') }}</span>
-          <div class="flex flex-wrap gap-1.5">
-            <button
-              v-for="pt in availableTypes"
-              :key="pt.value"
-              :aria-pressed="isTypeSelected(pt.value)"
-              type="button"
-              @click="toggleType(pt.value)"
-              :class="[
-                'rounded-lg border px-2.5 py-1 text-xs font-medium transition-all',
-                isTypeSelected(pt.value)
-                  ? 'border-primary-500 bg-primary-500 text-white shadow-sm'
-                  : 'border-gray-300 bg-white text-gray-600 hover:border-gray-400 hover:bg-gray-50 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-300 dark:hover:border-dark-500',
-              ]"
-            >{{ pt.label }}</button>
-          </div>
-        </div>
-      </div>
-
-      <div v-if="form.provider_key === 'easypay'" class="space-y-3 border-t border-gray-200 pt-4 dark:border-dark-700">
-        <div class="provider-methods-title flex flex-wrap items-center justify-between gap-3">
+    <form id="provider-form" @submit.prevent="handleSave">
+      <div class="ag-sections">
+        <div class="ag-form">
           <div>
-            <h5 class="text-sm font-medium text-gray-900 dark:text-white">
-              {{ t('admin.settings.payment.easypayCustomMethods') }}
-            </h5>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.settings.payment.easypayCustomMethodsHint') }}
-            </p>
+            <label :for="`${fieldId}-name`" class="input-label">
+              {{ t('admin.settings.payment.providerName') }}
+              <span class="text-red-500">*</span>
+            </label>
+            <input :id="`${fieldId}-name`" v-model="form.name" type="text" class="input" required />
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" @click="addEasyPayCustomMethod">
-            {{ t('admin.settings.payment.addCustomMethod') }}
-          </button>
+          <div>
+            <label :for="`${fieldId}-provider-key`" class="input-label">
+              {{ t('admin.settings.payment.providerKey') }}
+              <span class="text-red-500">*</span>
+            </label>
+            <Select :id="`${fieldId}-provider-key`"
+              v-model="form.provider_key"
+              :options="(!!editing ? allKeyOptions : enabledKeyOptions) as SelectOption[]"
+              :disabled="!!editing"
+              @change="onKeyChange"
+            />
+          </div>
+          <div v-if="supportsPaymentMode" :class="{ 'ag-wide': availableTypes.length < 2 }">
+            <span :id="`${fieldId}-mode`" class="input-label">{{ t('admin.settings.payment.paymentMode') }}</span>
+            <div class="ag-segmented provider-choice" role="group" :aria-labelledby="`${fieldId}-mode`">
+              <button
+                v-for="mode in paymentModeOptions"
+                :key="mode.value"
+                type="button"
+                :aria-pressed="form.payment_mode === mode.value"
+                @click="form.payment_mode = mode.value"
+              >{{ mode.label }}</button>
+            </div>
+          </div>
+          <div v-if="availableTypes.length > 1" :class="{ 'ag-wide': !supportsPaymentMode }">
+            <span :id="`${fieldId}-types`" class="input-label">{{ t('admin.settings.payment.supportedTypes') }}</span>
+            <div class="ag-segmented provider-choice" role="group" :aria-labelledby="`${fieldId}-types`">
+              <button
+                v-for="pt in availableTypes"
+                :key="pt.value"
+                type="button"
+                :aria-pressed="isTypeSelected(pt.value)"
+                @click="toggleType(pt.value)"
+              >{{ pt.label }}</button>
+            </div>
+          </div>
+          <SettingRow :label="t('common.enabled')">
+            <Toggle v-model="form.enabled" compact :aria-label="t('common.enabled')" />
+          </SettingRow>
+          <SettingRow :label="t('admin.settings.payment.refundEnabled')">
+            <Toggle :model-value="form.refund_enabled" compact :aria-label="t('admin.settings.payment.refundEnabled')" @update:model-value="setRefund" />
+          </SettingRow>
+          <SettingRow v-if="form.refund_enabled" class="ag-wide" :label="t('admin.settings.payment.allowUserRefund')">
+            <Toggle v-model="form.allow_user_refund" compact :aria-label="t('admin.settings.payment.allowUserRefund')" />
+          </SettingRow>
         </div>
-        <div v-if="easyPayCustomMethods.length" class="space-y-2">
-          <div
-            v-for="(method, index) in easyPayCustomMethods"
-            :key="index"
-            class="provider-method grid items-end gap-3"
-          >
-            <div>
-              <label :for="`${fieldId}-method-type-${index}`" class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.customMethodType') }}</label>
-              <input :id="`${fieldId}-method-type-${index}`" v-model="method.type" type="text" class="input mt-0.5" placeholder="credit_card" />
+
+        <SetSection v-if="form.provider_key === 'easypay'" bare :title="t('admin.settings.payment.easypayCustomMethods')">
+          <template v-if="easyPayCustomMethods.length" #default>
+            <div class="ag-sections">
+              <FieldBand
+                v-for="(method, index) in easyPayCustomMethods"
+                :key="index"
+                :rooms="3"
+                :index="index + 1"
+                :headed="index > 0"
+                :remove-label="t('common.remove') + ' · ' + (method.displayName || method.type || index + 1)"
+                @remove="removeEasyPayCustomMethod(index)"
+              >
+                <FieldRoom :label="t('admin.settings.payment.customMethodType')" :control-id="`${fieldId}-method-type-${index}`">
+                  <input :id="`${fieldId}-method-type-${index}`" v-model="method.type" type="text" class="input" placeholder="credit_card" />
+                </FieldRoom>
+                <FieldRoom :label="t('admin.settings.payment.customMethodUpstreamType')" :control-id="`${fieldId}-method-upstream-type-${index}`" :hint="t('admin.settings.payment.easypayCustomMethodsHint')">
+                  <input :id="`${fieldId}-method-upstream-type-${index}`" v-model="method.upstreamType" type="text" class="input" placeholder="credit_card" />
+                </FieldRoom>
+                <FieldRoom :label="t('admin.settings.payment.customMethodDisplayName')" :control-id="`${fieldId}-method-display-name-${index}`">
+                  <input :id="`${fieldId}-method-display-name-${index}`" v-model="method.displayName" type="text" class="input" :placeholder="t('admin.settings.payment.customMethodDisplayNamePlaceholder')" />
+                </FieldRoom>
+              </FieldBand>
             </div>
-            <div>
-              <label :for="`${fieldId}-method-upstream-type-${index}`" class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.customMethodUpstreamType') }}</label>
-              <input :id="`${fieldId}-method-upstream-type-${index}`" v-model="method.upstreamType" type="text" class="input mt-0.5" placeholder="credit_card" />
-            </div>
-            <div>
-              <label :for="`${fieldId}-method-display-name-${index}`" class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.customMethodDisplayName') }}</label>
-              <input :id="`${fieldId}-method-display-name-${index}`" v-model="method.displayName" type="text" class="input mt-0.5" :placeholder="t('admin.settings.payment.customMethodDisplayNamePlaceholder')" />
-            </div>
+          </template>
+          <template #foot>
+            <button type="button" class="btn btn-secondary" data-testid="provider-add-method" @click="addEasyPayCustomMethod">
+              <Icon name="plus" size="sm" aria-hidden="true" />
+              {{ t('admin.settings.payment.addCustomMethod') }}
+            </button>
+          </template>
+        </SetSection>
+
+        <SetSection bare :title="t('admin.settings.payment.providerConfig')">
+          <template v-if="paymentGuide" #right>
             <button
               type="button"
-              class="rounded-lg border border-red-200 px-2.5 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 dark:border-red-800/60 dark:text-red-300 dark:hover:bg-red-900/20"
-              :aria-label="t('common.delete') + ' · ' + (method.displayName || method.type || index + 1)"
-              @click="removeEasyPayCustomMethod(index)"
+              class="btn btn-secondary"
+              :title="t('admin.settings.payment.paymentGuideTrigger')"
+              :aria-expanded="guideOpen"
+              :aria-controls="`${fieldId}-guide`"
+              @click="guideOpen = !guideOpen"
             >
-              {{ t('common.delete') }}
+              {{ t('admin.settings.payment.paymentGuideTrigger') }}
+              <Icon :name="guideOpen ? 'chevronUp' : 'chevronDown'" size="sm" aria-hidden="true" />
             </button>
-          </div>
-        </div>
-      </div>
-
-
-      <!-- Config fields -->
-      <div class="border-t border-gray-200 pt-4 dark:border-dark-700">
-        <div class="mb-3 flex items-center gap-2">
-          <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
-            {{ t('admin.settings.payment.providerConfig') }}
-          </h4>
-          <HelpTooltip
-            v-if="paymentGuide"
-            trigger="click"
-            width-class="w-80"
-            :aria-label="t('admin.settings.payment.paymentGuideTrigger')"
-            :title="t('admin.settings.payment.paymentGuideTrigger')"
-          >
-            <div class="space-y-3">
-              <p class="font-medium text-white">{{ paymentGuide.summary }}</p>
-              <div
-                v-for="item in paymentGuide.items"
-                :key="item.title"
-                class="space-y-1.5 border-t border-white/10 pt-2 first:border-t-0 first:pt-0"
-              >
-                <p class="font-medium text-white">{{ item.title }}</p>
-                <p><span class="text-gray-300">{{ t('admin.settings.payment.guideOpenLabel') }}</span>{{ item.open }}</p>
-                <p><span class="text-gray-300">{{ t('admin.settings.payment.guideCallLabel') }}</span>{{ item.call }}</p>
-                <p><span class="text-gray-300">{{ t('admin.settings.payment.guideFallbackLabel') }}</span>{{ item.fallback }}</p>
+          </template>
+          <div class="ag-sections">
+            <!-- What to open at the provider, what the console calls, and what happens when that fails: one room a product. -->
+            <template v-if="paymentGuide && guideOpen">
+              <p :id="`${fieldId}-guide`" class="provider-line" data-testid="provider-guide">{{ paymentGuide.summary }}</p>
+              <div v-if="paymentGuide.items.length" class="ag-rooms" data-stack :style="{ '--ag-rooms': paymentGuide.items.length }">
+                <section v-for="item in paymentGuide.items" :key="item.title" class="provider-guide">
+                  <h4>{{ item.title }}</h4>
+                  <p><strong>{{ t('admin.settings.payment.guideOpenLabel') }}</strong>{{ item.open }}</p>
+                  <p><strong>{{ t('admin.settings.payment.guideCallLabel') }}</strong>{{ item.call }}</p>
+                  <p><strong>{{ t('admin.settings.payment.guideFallbackLabel') }}</strong>{{ item.fallback }}</p>
+                </section>
               </div>
-              <p v-if="paymentGuide.note" class="border-t border-white/10 pt-2 text-[11px] text-gray-300">
-                {{ paymentGuide.note }}
-              </p>
-            </div>
-          </HelpTooltip>
-        </div>
-        <p v-if="paymentGuide" class="mb-3 text-xs text-gray-500 dark:text-gray-400">
-          {{ paymentGuide.summary }}
-        </p>
-        <div class="space-y-3">
-          <div v-for="field in resolvedFields" :key="field.key">
-            <label :for="`${fieldId}-config-${field.key}`" class="input-label">
-              {{ field.label }}
-              <span v-if="field.optional" class="text-xs text-gray-400">({{ t('common.optional') }})</span>
-              <span v-else class="text-red-500"> *</span>
-            </label>
-            <textarea
-              :id="`${fieldId}-config-${field.key}`"
-              v-if="field.sensitive && field.key.toLowerCase().includes('key') && field.key !== 'pkey'"
-              v-model="config[field.key]"
-              rows="3"
-              class="input font-mono text-xs"
-              autocomplete="new-password"
-              data-1p-ignore
-              data-lpignore="true"
-              data-bwignore="true"
-              spellcheck="false"
-              :placeholder="editing ? t('admin.accounts.leaveEmptyToKeep') : ''"
-            />
-            <div v-else-if="field.sensitive" class="relative">
-              <input
-                :id="`${fieldId}-config-${field.key}`"
-                :type="visibleFields[field.key] ? 'text' : 'password'"
-                v-model="config[field.key]"
-                class="input pr-10"
-                autocomplete="new-password"
-                data-1p-ignore
-                data-lpignore="true"
-                data-bwignore="true"
-                spellcheck="false"
-                :placeholder="editing ? t('admin.accounts.leaveEmptyToKeep') : (field.defaultValue || '')"
-              />
-              <RevealButton v-model="visibleFields[field.key]" :field="field.label" />
-            </div>
-            <Select
-              :id="`${fieldId}-config-${field.key}`"
-              v-else-if="field.options?.length"
-              v-model="config[field.key]"
-              :options="field.options"
-              :searchable="field.options.length > 5"
-            />
-            <input
-              :id="`${fieldId}-config-${field.key}`"
-              v-else
-              type="text"
-              v-model="config[field.key]"
-              class="input"
-              :placeholder="field.defaultValue || ''"
-            />
-            <p v-if="field.hintKey" class="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-              {{ t(field.hintKey) }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Callback URLs (each = editable URL + fixed path) -->
-        <div v-if="callbackPaths" class="mt-4 space-y-3">
-          <div v-if="callbackPaths.notifyUrl">
-            <label :for="`${fieldId}-notify-base-url`" class="input-label">{{ t('admin.settings.payment.field_notifyUrl') }} <span class="text-red-500">*</span></label>
-            <input
-              :id="`${fieldId}-notify-base-url`"
-              v-model="notifyBaseUrl"
-              type="text"
-              inputmode="url"
-              class="input"
-              :aria-describedby="`${fieldId}-notify-preview`"
-              :placeholder="defaultBaseUrl"
-            />
-            <code :id="`${fieldId}-notify-preview`" class="provider-url mt-1 block text-xs text-gray-500 dark:text-gray-400">
-              {{ callbackBase(notifyBaseUrl) + callbackPaths.notifyUrl }}
-            </code>
-          </div>
-          <div v-if="callbackPaths.returnUrl">
-            <label :for="`${fieldId}-return-base-url`" class="input-label">{{ t('admin.settings.payment.field_returnUrl') }} <span class="text-red-500">*</span></label>
-            <input
-              :id="`${fieldId}-return-base-url`"
-              v-model="returnBaseUrl"
-              type="text"
-              inputmode="url"
-              class="input"
-              :aria-describedby="`${fieldId}-return-preview`"
-              :placeholder="defaultBaseUrl"
-            />
-            <code :id="`${fieldId}-return-preview`" class="provider-url mt-1 block text-xs text-gray-500 dark:text-gray-400">
-              {{ callbackBase(returnBaseUrl) + callbackPaths.returnUrl }}
-            </code>
-          </div>
-        </div>
-
-        <!-- 服务商 Webhook 提示 -->
-        <div v-if="providerWebhookUrl" class="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800/50 dark:bg-blue-900/20">
-          <p class="text-xs text-blue-700 dark:text-blue-300">
-            {{ t(providerWebhookHint) }}
-          </p>
-          <code class="mt-1 block break-all rounded bg-blue-100 px-2 py-1 text-xs text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">
-            {{ providerWebhookUrl }}
-          </code>
-          <p v-if="form.provider_key === 'stripe'" class="mt-2 text-xs leading-relaxed text-blue-700 dark:text-blue-300">
-            {{ t('admin.settings.payment.stripeWebhookApiVersionHint', { version: STRIPE_SDK_API_VERSION }) }}
-          </p>
-        </div>
-      </div>
-
-      <!-- Per-type limits (collapsible) -->
-      <div v-if="limitableTypes.length" class="border-t border-gray-200 pt-4 dark:border-dark-700">
-        <button
-          type="button"
-          class="flex min-h-10 w-full items-center justify-between"
-          :aria-expanded="limitsExpanded"
-          :aria-controls="`${fieldId}-limits`"
-          @click="limitsExpanded = !limitsExpanded"
-        >
-          <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
-            {{ t('admin.settings.payment.limitsTitle') }}
-          </h4>
-          <Icon name="chevronDown" size="sm" :class="['text-gray-400 transition-transform', limitsExpanded && 'rotate-180']" />
-        </button>
-        <div v-show="limitsExpanded" :id="`${fieldId}-limits`" class="mt-3 space-y-3">
-          <div
-            v-for="lt in limitableTypes"
-            :key="lt.value"
-            class="provider-limits"
-          >
-            <p class="mb-2 text-xs font-medium text-gray-700 dark:text-gray-300">{{ lt.label }}</p>
-            <div class="provider-fields grid items-end gap-3">
-              <div>
-                <label :for="`${fieldId}-minimum-${lt.value}`" class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitSingleMin') }}</label>
-                <CurrencyInput :id="`${fieldId}-minimum-${lt.value}`" :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitSingleMin')" v-if="config.currency?.toUpperCase() === 'USD'"
-                  :model-value="getLimitVal(lt.value, 'singleMin')"
-                  @update:model-value="setLimitVal(lt.value, 'singleMin', String($event))"
-                  class="input mt-0.5" min="0.01" step="0.01" :placeholder="limitPlaceholder(lt.value)"
+              <p v-if="paymentGuide.note" class="provider-line">{{ paymentGuide.note }}</p>
+            </template>
+            <div class="ag-form">
+              <!-- One-line fields first, then the pasted keys; the odd one of either kind takes both columns. -->
+              <div v-for="field in configFields" :key="field.key" :class="{ 'ag-wide': field.wide }">
+                <label :for="`${fieldId}-config-${field.key}`" class="input-label">
+                  {{ field.label }}
+                  <span v-if="!field.optional" class="text-red-500">*</span>
+                </label>
+                <textarea
+                  v-if="field.long"
+                  :id="`${fieldId}-config-${field.key}`"
+                  v-model="config[field.key]"
+                  rows="3"
+                  class="input font-mono"
+                  autocomplete="new-password"
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-bwignore="true"
+                  spellcheck="false"
+                  :placeholder="editing ? t('admin.accounts.leaveEmptyToKeep') : ''"
                 />
-                <input :id="`${fieldId}-minimum-${lt.value}`" :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitSingleMin')" v-else
+                <div v-else-if="field.sensitive" class="relative">
+                  <input
+                    :id="`${fieldId}-config-${field.key}`"
+                    v-model="config[field.key]"
+                    :type="visibleFields[field.key] ? 'text' : 'password'"
+                    class="input pr-10"
+                    autocomplete="new-password"
+                    data-1p-ignore
+                    data-lpignore="true"
+                    data-bwignore="true"
+                    spellcheck="false"
+                    :placeholder="editing ? t('admin.accounts.leaveEmptyToKeep') : (field.defaultValue || '')"
+                  />
+                  <RevealButton v-model="visibleFields[field.key]" :field="field.label" />
+                </div>
+                <Select
+                  v-else-if="field.options?.length"
+                  :id="`${fieldId}-config-${field.key}`"
+                  v-model="config[field.key]"
+                  :options="field.options"
+                  :searchable="field.options.length > 5"
+                />
+                <input
+                  v-else
+                  :id="`${fieldId}-config-${field.key}`"
+                  v-model="config[field.key]"
+                  type="text"
+                  class="input"
+                  :placeholder="field.defaultValue || (field.optional ? t('common.optional') : '')"
+                />
+                <p v-if="field.hintKey" class="input-hint">{{ t(field.hintKey) }}</p>
+              </div>
+
+              <!-- Callback addresses: an editable base and a fixed path; the whole address hangs below while it is edited. -->
+              <template v-if="callbackPaths">
+                <div v-if="callbackPaths.notifyUrl" :class="{ 'ag-wide': !callbackPaths.returnUrl }">
+                  <label :for="`${fieldId}-notify-base-url`" class="input-label">{{ t('admin.settings.payment.field_notifyUrl') }} <span class="text-red-500">*</span></label>
+                  <input
+                    :id="`${fieldId}-notify-base-url`"
+                    v-model="notifyBaseUrl"
+                    type="text"
+                    inputmode="url"
+                    class="input"
+                    :aria-describedby="`${fieldId}-notify-preview`"
+                    :placeholder="defaultBaseUrl"
+                  />
+                  <p :id="`${fieldId}-notify-preview`" class="input-hint provider-url">{{ callbackBase(notifyBaseUrl) + callbackPaths.notifyUrl }}</p>
+                </div>
+                <div v-if="callbackPaths.returnUrl">
+                  <label :for="`${fieldId}-return-base-url`" class="input-label">{{ t('admin.settings.payment.field_returnUrl') }} <span class="text-red-500">*</span></label>
+                  <input
+                    :id="`${fieldId}-return-base-url`"
+                    v-model="returnBaseUrl"
+                    type="text"
+                    inputmode="url"
+                    class="input"
+                    :aria-describedby="`${fieldId}-return-preview`"
+                    :placeholder="defaultBaseUrl"
+                  />
+                  <p :id="`${fieldId}-return-preview`" class="input-hint provider-url">{{ callbackBase(returnBaseUrl) + callbackPaths.returnUrl }}</p>
+                </div>
+              </template>
+            </div>
+          </div>
+        </SetSection>
+
+        <!-- No paid order is credited until this address is set at the provider, so it is always in view. -->
+        <SetSection v-if="providerWebhookUrl" bare title="Webhook">
+          <div class="ag-sections">
+            <p class="provider-line">{{ t(providerWebhookHint) }}</p>
+            <p class="provider-line"><code class="select-all provider-url">{{ providerWebhookUrl }}</code></p>
+            <p v-if="form.provider_key === 'stripe'" class="provider-line">{{ t('admin.settings.payment.stripeWebhookApiVersionHint', { version: STRIPE_SDK_API_VERSION }) }}</p>
+          </div>
+        </SetSection>
+
+        <SetSection v-if="limitableTypes.length" bare :title="t('admin.settings.payment.limitsTitle')">
+          <template #right>
+            <button
+              type="button"
+              class="btn btn-secondary"
+              :aria-expanded="limitsExpanded"
+              :aria-controls="`${fieldId}-limits`"
+              :aria-label="t('admin.settings.payment.limitsTitle')"
+              data-fold
+              data-testid="provider-limits-toggle"
+              @click="limitsExpanded = !limitsExpanded"
+            ><Icon name="chevronDown" size="md" :class="limitsExpanded && 'rotate-180'" aria-hidden="true" /></button>
+          </template>
+          <template v-if="limitsExpanded" #default>
+            <EditSheet :id="`${fieldId}-limits`" :label="t('admin.settings.payment.limitsTitle')" :columns="limitColumns" :narrow="3">
+              <tr v-for="lt in limitableTypes" :key="lt.value">
+                <th scope="row">{{ lt.label }}</th>
+                <td :data-label="t('admin.settings.payment.limitSingleMin')">
+                <CurrencyInput
+                  v-if="config.currency?.toUpperCase() === 'USD'"
+                  :id="`${fieldId}-minimum-${lt.value}`"
+                  :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitSingleMin')"
+                  :model-value="getLimitVal(lt.value, 'singleMin')"
+                  class="input" min="0.01" step="0.01" :placeholder="limitPlaceholder(lt.value)"
+                  @update:model-value="setLimitVal(lt.value, 'singleMin', String($event))"
+                />
+                <input
+                  v-else
+                  :id="`${fieldId}-minimum-${lt.value}`"
+                  :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitSingleMin')"
                   type="number"
                   :value="getLimitVal(lt.value, 'singleMin')"
+                  class="input" min="1" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                   @input="setLimitVal(lt.value, 'singleMin', ($event.target as HTMLInputElement).value)"
-                  class="input mt-0.5" min="1" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                 />
-              </div>
-              <div>
-                <label :for="`${fieldId}-maximum-${lt.value}`" class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitSingleMax') }}</label>
-                <CurrencyInput :id="`${fieldId}-maximum-${lt.value}`" :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitSingleMax')" v-if="config.currency?.toUpperCase() === 'USD'"
+              </td>
+              <td :data-label="t('admin.settings.payment.limitSingleMax')">
+                <CurrencyInput
+                  v-if="config.currency?.toUpperCase() === 'USD'"
+                  :id="`${fieldId}-maximum-${lt.value}`"
+                  :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitSingleMax')"
                   :model-value="getLimitVal(lt.value, 'singleMax')"
+                  class="input" min="0.01" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                   @update:model-value="setLimitVal(lt.value, 'singleMax', String($event))"
-                  class="input mt-0.5" min="0.01" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                 />
-                <input :id="`${fieldId}-maximum-${lt.value}`" :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitSingleMax')" v-else
+                <input
+                  v-else
+                  :id="`${fieldId}-maximum-${lt.value}`"
+                  :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitSingleMax')"
                   type="number"
                   :value="getLimitVal(lt.value, 'singleMax')"
+                  class="input" min="1" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                   @input="setLimitVal(lt.value, 'singleMax', ($event.target as HTMLInputElement).value)"
-                  class="input mt-0.5" min="1" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                 />
-              </div>
-              <div>
-                <label :for="`${fieldId}-daily-${lt.value}`" class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitDaily') }}</label>
-                <CurrencyInput :id="`${fieldId}-daily-${lt.value}`" :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitDaily')" v-if="config.currency?.toUpperCase() === 'USD'"
+              </td>
+              <td :data-label="t('admin.settings.payment.limitDaily')">
+                <CurrencyInput
+                  v-if="config.currency?.toUpperCase() === 'USD'"
+                  :id="`${fieldId}-daily-${lt.value}`"
+                  :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitDaily')"
                   :model-value="getLimitVal(lt.value, 'dailyLimit')"
+                  class="input" min="0.01" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                   @update:model-value="setLimitVal(lt.value, 'dailyLimit', String($event))"
-                  class="input mt-0.5" min="0.01" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                 />
-                <input :id="`${fieldId}-daily-${lt.value}`" :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitDaily')" v-else
+                <input
+                  v-else
+                  :id="`${fieldId}-daily-${lt.value}`"
+                  :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitDaily')"
                   type="number"
                   :value="getLimitVal(lt.value, 'dailyLimit')"
+                  class="input" min="1" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                   @input="setLimitVal(lt.value, 'dailyLimit', ($event.target as HTMLInputElement).value)"
-                  class="input mt-0.5" min="1" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                 />
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-gray-400 dark:text-gray-500">{{ t('admin.settings.payment.limitsHint') }}</p>
-        </div>
+              </td>
+              </tr>
+            </EditSheet>
+          </template>
+        </SetSection>
       </div>
     </form>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button type="button" @click="emit('close')" class="btn btn-secondary">{{ t('common.cancel') }}</button>
-        <button type="submit" form="provider-form" :disabled="saving" class="btn btn-primary">
-          {{ saving ? t('common.saving') : t('common.save') }}
-        </button>
-      </div>
+      <button type="button" class="btn btn-secondary" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="submit" form="provider-form" :disabled="saving" class="btn btn-primary">
+        {{ saving ? t('common.saving') : t('common.save') }}
+      </button>
     </template>
   </BaseDialog>
 </template>
@@ -343,10 +313,14 @@ import Icon from '@/components/icons/Icon.vue'
 import { useId, reactive, computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
+import Toggle from '@/components/common/Toggle.vue'
+import FieldBand from '@/components/admin/channel/FieldBand.vue'
+import FieldRoom from '@/components/admin/channel/FieldRoom.vue'
+import EditSheet from '@/components/admin/settings/EditSheet.vue'
 import Select from '@/components/common/Select.vue'
 import type { SelectOption } from '@/components/common/Select.vue'
-import ToggleSwitch from './ToggleSwitch.vue'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 import type { ProviderInstance } from '@/types/payment'
 import type { EasyPayCustomMethod, TypeOption } from './providerConfig'
@@ -447,6 +421,7 @@ const limits = reactive<Record<string, Record<string, number>>>({})
 const notifyBaseUrl = ref('')
 const returnBaseUrl = ref('')
 const limitsExpanded = ref(false)
+const guideOpen = ref(false)
 const visibleFields = reactive<Record<string, boolean>>({})
 const easyPayCustomMethods = reactive<EasyPayCustomMethod[]>([])
 
@@ -517,6 +492,22 @@ const resolvedFields = computed(() => {
     label: f.label || t(`admin.settings.payment.field_${f.key}`),
   }))
 })
+
+// Pasted keys need three lines; everything else is one line. Each kind fills twin columns, its odd last field both.
+const configFields = computed(() => {
+  const long = (key: string, sensitive: boolean) => sensitive && key.toLowerCase().includes('key') && key !== 'pkey'
+  const kinds = [false, true].map(kind => resolvedFields.value.filter(f => long(f.key, f.sensitive) === kind))
+  return kinds.flatMap((fields, kind) => fields.map((f, index) => ({
+    ...f, long: kind === 1, wide: fields.length % 2 === 1 && index === fields.length - 1,
+  })))
+})
+
+const limitColumns = computed(() => [
+  { name: t('admin.settings.payment.supportedTypes') },
+  { name: t('admin.settings.payment.limitSingleMin') },
+  { name: t('admin.settings.payment.limitSingleMax') },
+  { name: t('admin.settings.payment.limitDaily') },
+])
 
 const paymentGuide = computed<PaymentGuide | null>(() => {
   if (form.provider_key === 'alipay') {
@@ -590,7 +581,8 @@ const limitableTypes = computed(() => {
   }
   const selected = form.supported_types.filter(t => t !== 'easypay')
   return selected.map(v => {
-    const found = props.allPaymentTypes.find(pt => pt.value === v)
+    // The same name as in the row of methods above, so a method added by hand is not called by its code here.
+    const found = availableTypes.value.find(pt => pt.value === v) || props.allPaymentTypes.find(pt => pt.value === v)
     return found || { value: v, label: v }
   })
 })
@@ -598,6 +590,11 @@ const limitableTypes = computed(() => {
 // --- Methods ---
 function isTypeSelected(type: string): boolean {
   return form.supported_types.includes(type)
+}
+
+function setRefund(on: boolean) {
+  form.refund_enabled = on
+  if (!on) form.allow_user_refund = false
 }
 
 function toggleType(type: string) {
@@ -644,6 +641,7 @@ function clearConfig() {
   notifyBaseUrl.value = ''
   returnBaseUrl.value = ''
   limitsExpanded.value = false
+  guideOpen.value = false
   easyPayCustomMethods.splice(0, easyPayCustomMethods.length)
 }
 
@@ -891,31 +889,11 @@ defineExpose({ reset, loadProvider })
 </script>
 
 <style scoped>
-.provider-form { container: provider-form / inline-size; }
-.provider-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr)); }
-.provider-fields > div, .provider-method > div { min-width: 0; }
-.provider-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.provider-choice button { min-height: 34px; }
-.provider-methods-title > div { flex: 1 1 300px; }
-.provider-method, .provider-limits { min-width: 0; }
-.provider-method + .provider-method, .provider-limits + .provider-limits {
-  border-top: 1px solid var(--ag-rule);
-  padding-top: 12px;
-}
-.provider-url { overflow-wrap: anywhere; white-space: normal; }
-.provider-method { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
-@container provider-form (max-width: 639px) {
-  .provider-method { grid-template-columns: minmax(0, 1fr); }
-  .provider-method > button { justify-self: end; min-height: 39px; }
-}
-@container provider-form (max-width: 551px) {
-  .provider-limits .provider-fields { grid-template-columns: minmax(0, 1fr); }
-}
-@container provider-form (max-width: 440px) {
-  .provider-options { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .provider-options > label { flex-direction: row; justify-content: space-between; gap: 8px; }
-  .provider-choice { display: grid; }
-  .provider-choice > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .provider-choice button, .provider-methods-title button { min-height: 39px; }
-}
+:root body .provider-choice:not(#ag) { display: grid; width: 100%; }
+:root body .provider-line:not(#ag) { margin: 0; padding: 12px 24px; line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+.provider-url { overflow-wrap: anywhere; }
+.provider-guide { padding: 16px 24px 24px; background: var(--ag-paper); }
+:root body .provider-guide > h4:not(#ag) { margin: 0 0 8px; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); text-align: center; }
+:root body .provider-guide > p:not(#ag) { margin: 8px 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
+@media (max-width: 767px) { :root body .provider-line:not(#ag), :root body .provider-guide:not(#ag) { padding-inline: 16px; } }
 </style>

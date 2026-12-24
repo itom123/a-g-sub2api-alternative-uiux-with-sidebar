@@ -100,11 +100,11 @@ function makeOpenCodeGoUsage(accountId: number, overrides: Partial<NonNullable<A
 const cnUsageCellStubs = {
   OllamaCloudUsageCell: {
     props: ['account'],
-    template: '<div data-test="embedded-ollama">ollama</div>'
+    template: '<div data-test="embedded-ollama">ollama<slot /></div>'
   },
   OpenCodeGoUsageCell: {
     props: ['account'],
-    template: '<div data-test="opencode-go-cell" />'
+    template: '<div data-test="opencode-go-cell"><slot /></div>'
   },
   CNProviderQuotaCell: {
     template: '<div data-test="cn-quota-cell" />'
@@ -158,10 +158,10 @@ describe('AccountUsageCell', () => {
     })
     await flushPromises()
     expect(getUsage).toHaveBeenCalledWith(6403)
-    expect(wrapper.text()).toContain('56 req')
-    expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('A ¥2.63')
-    expect(wrapper.get('.ag-readings [title="usage.userBilled"]').text()).toBe('U ¥0.00')
-    expect(wrapper.get('.ag-readings [title="admin.accounts.stats.requests"]').text()).toBe('56 req')
+    // Each figure of today stands under its own name.
+    expect(wrapper.get('[data-testid="today-requests"]').text()).toBe('admin.accounts.stats.requests56')
+    expect(wrapper.get('[data-testid="today-account-cost"]').text()).toBe('usage.accountBilled¥2.63')
+    expect(wrapper.get('[data-testid="today-user-cost"]').text()).toBe('usage.userBilled¥0.00')
     wrapper.unmount()
   })
 
@@ -175,9 +175,9 @@ describe('AccountUsageCell', () => {
       global: { stubs: { AccountQuotaInfo: true } }
     })
     await flushPromises()
-    expect(wrapper.text()).toContain('0 req')
-    expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('A ¥0.00')
-    expect(wrapper.find('[title="usage.userBilled"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="today-requests"]').text()).toBe('admin.accounts.stats.requests0')
+    expect(wrapper.get('[data-testid="today-account-cost"]').text()).toBe('usage.accountBilled¥0.00')
+    expect(wrapper.find('[data-testid="today-user-cost"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -459,7 +459,7 @@ describe('AccountUsageCell', () => {
       expect(wrapper.find('[data-test="embedded-ollama"]').exists()).toBe(true)
       expect(wrapper.find('[data-test="cn-quota-cell"]').exists()).toBe(false)
       expect(wrapper.find('[data-test="cn-balance-cell"]').exists()).toBe(false)
-      expect(wrapper.find('div[title="admin.accounts.cnProviders.noBalanceEndpoint"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="usage-no-endpoint"]').exists()).toBe(false)
       expect(getUsage).not.toHaveBeenCalled()
     }
   )
@@ -622,7 +622,7 @@ describe('AccountUsageCell', () => {
       expect(wrapper.find('[data-test="cn-quota-cell"]').exists()).toBe(false)
       expect(wrapper.find('[data-test="cn-balance-cell"]').exists()).toBe(false)
       expect(wrapper.find('[data-test="embedded-ollama"]').exists()).toBe(false)
-      expect(wrapper.find('div[title="admin.accounts.cnProviders.noBalanceEndpoint"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="usage-no-endpoint"]').exists()).toBe(false)
       expect(getUsage).not.toHaveBeenCalled()
     }
   )
@@ -714,7 +714,7 @@ describe('AccountUsageCell', () => {
 
     await flushPromises()
 
-    expect(wrapper.find('div[title="admin.accounts.cnProviders.noBalanceEndpoint"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="usage-no-endpoint"]').exists()).toBe(true)
   })
 
   it('Cline 账号渲染 ClinePass 窗口与积分余额单元格', async () => {
@@ -1627,7 +1627,7 @@ describe('AccountUsageCell', () => {
     expect(wrapper.findAll('.usage-bar').map(bar => bar.text())).toEqual(['7d|9'])
   })
 
-  it('Key 账号会展示 today stats 徽章并带 A/U 提示', async () => {
+  it('Key 账号会展示今日统计，账号计费与用户扣费各有名称', async () => {
 		const wrapper = mount(AccountUsageCell, {
 		  props: {
 		    account: makeAccount({
@@ -1653,14 +1653,10 @@ describe('AccountUsageCell', () => {
 
 		await flushPromises()
 
-		expect(wrapper.text()).toContain('1.0M req')
-		expect(wrapper.text()).toContain('1.0B')
-		expect(wrapper.text()).toContain('A ¥12.35')
-		expect(wrapper.text()).toContain('U ¥6.79')
-
-		const badges = wrapper.findAll('span[title]')
-		expect(badges.some(node => node.attributes('title') === 'usage.accountBilled')).toBe(true)
-		expect(badges.some(node => node.attributes('title') === 'usage.userBilled')).toBe(true)
+		expect(wrapper.get('[data-testid="today-requests"]').text()).toContain('1.0M')
+		expect(wrapper.get('[data-testid="today-tokens"]').text()).toContain('1.0B')
+		expect(wrapper.get('[data-testid="today-account-cost"]').text()).toBe('usage.accountBilled¥12.35')
+		expect(wrapper.get('[data-testid="today-user-cost"]').text()).toBe('usage.userBilled¥6.79')
   })
 
   it('Grok OAuth compact UI drops local chips and header quota bars', async () => {
@@ -2201,7 +2197,7 @@ describe('AccountUsageCell', () => {
     await flushPromises()
     expect(wrapper.text()).not.toContain('admin.accounts.usageWindow.grokPrepaid')
     expect(wrapper.text()).not.toContain('admin.accounts.usageWindow.grokUsed')
-    expect(wrapper.text()).not.toContain('3.5/0')
+    expect(wrapper.text()).not.toContain('¥3.50 /')
   })
 
   it('Grok paid shows used/limit without prepaid, and prepaid without a zero monthly limit', async () => {
@@ -2230,7 +2226,7 @@ describe('AccountUsageCell', () => {
     await flushPromises()
     expect(usedOnly.text()).not.toContain('admin.accounts.usageWindow.grokPrepaid')
     expect(usedOnly.text()).toContain('admin.accounts.usageWindow.grokUsed')
-    expect(usedOnly.text()).toContain('3.50/25.0')
+    expect(usedOnly.text()).toContain('¥3.50 / ¥25.0')
 
     getUsage.mockResolvedValueOnce({
       subscription_tier: 'SuperGrok Heavy',
@@ -2258,10 +2254,10 @@ describe('AccountUsageCell', () => {
     expect(prepaidOnly.text()).toContain('admin.accounts.usageWindow.grokPrepaid')
     expect(prepaidOnly.text()).toContain('¥12.5')
     expect(prepaidOnly.text()).not.toContain('admin.accounts.usageWindow.grokUsed')
-    expect(prepaidOnly.text()).not.toContain('8.00/0')
+    expect(prepaidOnly.text()).not.toContain('¥8.00 /')
   })
 
-  it('Key 账号在 today stats loading 时显示骨架屏', async () => {
+  it('Key 账号在 today stats loading 时说明正在加载', async () => {
 		const wrapper = mount(AccountUsageCell, {
 		  props: {
 		    account: makeAccount({
@@ -2282,7 +2278,7 @@ describe('AccountUsageCell', () => {
 
 		await flushPromises()
 
-		expect(wrapper.findAll('.animate-pulse').length).toBeGreaterThan(0)
+		expect(wrapper.get('[role="status"]').text()).toBe('common.loading')
   })
 
   it('Key 账号在无 today stats 且无配额时显示兜底短横线', async () => {
@@ -2309,7 +2305,7 @@ describe('AccountUsageCell', () => {
 
 		await flushPromises()
 
-		expect(wrapper.text().trim()).toBe('-')
+		expect(wrapper.text().trim()).toBe('—')
   })
 
   it('Vertex 账号会在 Gemini 用量窗口里展示 today stats 徽章', async () => {
@@ -2345,11 +2341,10 @@ describe('AccountUsageCell', () => {
 
 		await flushPromises()
 
-		expect(wrapper.text()).toContain('0 req')
-		expect(wrapper.text()).toContain('0')
-		expect(wrapper.text()).toContain('A ¥0.00')
-		expect(wrapper.text()).toContain('U ¥0.00')
-		expect(wrapper.text()).toContain('vertex')
+		expect(wrapper.get('[data-testid="today-requests"]').text()).toBe('admin.accounts.stats.requests0')
+		expect(wrapper.get('[data-testid="today-account-cost"]').text()).toBe('usage.accountBilled¥0.00')
+		expect(wrapper.get('[data-testid="today-user-cost"]').text()).toBe('usage.userBilled¥0.00')
+		expect(wrapper.text()).toContain('Vertex')
 		expect(wrapper.text()).not.toContain('admin.accounts.gemini.quotaPolicy.title')
 		expect(wrapper.text()).not.toContain('admin.accounts.gemini.rateLimit.unlimited')
 		expect(getUsage).not.toHaveBeenCalled()
@@ -2383,7 +2378,7 @@ describe('AccountUsageCell', () => {
 
     await flushPromises()
 
-    expect(wrapper.text()).toContain('A ¥0.42')
+    expect(wrapper.get('[data-testid="today-account-cost"]').text()).toBe('usage.accountBilled¥0.42')
     expect(wrapper.findAll('usage-progress-bar-stub')).toHaveLength(0)
     expect(getUsage).not.toHaveBeenCalled()
   })
@@ -2456,13 +2451,13 @@ describe('AccountUsageCell', () => {
 
     const text = wrapper.text()
     expect(text).not.toContain('api key')
-    expect(text).not.toContain('ai studio')
-    expect(text).not.toContain('free')
+    expect(text).not.toMatch(/ai studio/i)
+    expect(text).not.toMatch(/free/i)
     expect(text).not.toContain('relay.example.com')
     expect(wrapper.find('account-quota-info-stub').exists()).toBe(false)
-    expect(text).toContain('123 req')
-    expect(text).toContain('A ¥1.79')
-    expect(text).toContain('U ¥0.00')
+    expect(wrapper.get('[data-testid="today-requests"]').text()).toContain('123')
+    expect(wrapper.get('[data-testid="today-account-cost"]').text()).toContain('¥1.79')
+    expect(wrapper.get('[data-testid="today-user-cost"]').text()).toContain('¥0.00')
     const bars = wrapper.findAll('usage-progress-bar-stub')
     expect(bars.map((bar) => bar.attributes('label'))).toEqual(['1d'])
     expect(text).not.toContain('admin.accounts.gemini.quotaPolicy.title')
@@ -2505,7 +2500,7 @@ describe('AccountUsageCell', () => {
     await flushPromises()
 
     const text = wrapper.text()
-    expect(text).toContain('ai studio paid')
+    expect(text).toContain('AI Studio Paid')
     expect(text).toContain('admin.accounts.gemini.quotaPolicy.simulatedNote')
     const help = wrapper.get('[data-testid="gemini-quota-policy"]')
     expect(help.attributes('aria-expanded')).toBe('false')

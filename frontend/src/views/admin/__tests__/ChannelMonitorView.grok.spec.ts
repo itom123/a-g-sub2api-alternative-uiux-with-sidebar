@@ -105,14 +105,18 @@ describe('channel monitor Grok provider', () => {
     // opencode_go/ollama_cloud.
     const providerButtons = wrapper.findAll('[data-testid^="monitor-provider-"]')
     expect(providerButtons).toHaveLength(11)
-    expect(providerButtons[0].element.parentElement?.className).toContain('grid-cols-2')
-    expect(providerButtons[0].element.parentElement?.className).toContain('sm:grid-cols-4')
+    // Equal rooms, four to a row and two on a phone; the shared rule fills the last row whatever their number.
+    const rooms = providerButtons[0].element.parentElement!
+    expect(rooms.classList.contains('ag-rooms')).toBe(true)
+    expect(rooms.getAttribute('data-full')).toBe('4')
+    expect(rooms.getAttribute('aria-label')).toBe('admin.channelMonitor.form.provider')
 
     const grokButton = wrapper.get('[data-testid="monitor-provider-grok"]')
     expect(grokButton.find('svg').exists()).toBe(true)
     expect(grokButton.text()).toContain('monitorCommon.providers.grok')
     await grokButton.trigger('click')
-    expect(grokButton.classes().join(' ')).toContain('zinc')
+    expect(grokButton.attributes('aria-pressed')).toBe('true')
+    expect(providerButtons.filter(button => button.attributes('aria-pressed') === 'true')).toHaveLength(1)
 
     const endpoint = wrapper.get('[data-testid="monitor-endpoint"]')
     const model = wrapper.get('[data-testid="monitor-primary-model"]')

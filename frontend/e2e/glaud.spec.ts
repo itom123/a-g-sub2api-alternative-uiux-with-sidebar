@@ -110,9 +110,11 @@ test('administrator session manages applications directly and removed members di
   await page.getByRole('button',{name:'Approve',exact:true}).click()
   await expect(page.getByText('applicant@example.invalid',{exact:true})).toHaveCount(0)
   await page.getByRole('tab',{name:/Members/}).click()
-  await expect(page.getByText('Access granted. Approval email delivery failed.')).toBeVisible()
+  // Under its head "Approval email" the table says one word and keeps the sentence in its title; a card says the sentence.
+  const delivery=(words:string) => testInfo.project.name === 'phone' ? page.getByText(words) : page.getByTitle(words)
+  await expect(delivery('Access granted. Approval email delivery failed.')).toBeVisible()
   await page.getByRole('button',{name:'Send approval email again'}).click()
-  await expect(page.getByText('Approval email sent')).toBeVisible()
+  await expect(delivery('Approval email sent')).toBeVisible()
   await page.screenshot({path:testInfo.outputPath('access-management.png'),fullPage:true})
   await page.locator('.glaud-service-details > summary').click()
   await expect(page.getByText('Worker adapter reachable',{exact:true})).toBeVisible()
@@ -122,7 +124,8 @@ test('administrator session manages applications directly and removed members di
   await page.getByRole('button',{name:'Check service'}).click()
   await expect(page.getByText('Worker adapter unavailable')).toBeVisible()
   await page.getByRole('button',{name:'Revoke access',exact:true}).click()
-  await page.getByRole('button',{name:'Confirm',exact:true}).click()
+  // The button that does it says what it does.
+  await page.getByRole('dialog').getByRole('button',{name:'Revoke access',exact:true}).click()
   await expect(page.getByText('applicant@example.invalid',{exact:true})).toHaveCount(0)
   await page.reload()
   await expect(page.getByText('applicant@example.invalid',{exact:true})).toHaveCount(0)

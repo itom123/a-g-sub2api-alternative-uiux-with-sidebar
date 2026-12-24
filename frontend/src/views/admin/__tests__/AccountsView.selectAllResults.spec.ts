@@ -101,6 +101,13 @@ const AccountTableFiltersStub = {
   template: '<button data-test="change-filter" @click="$emit(\'change\')">change filter</button>'
 }
 
+// The band appears with the first selected row, so every path to it starts there.
+const selectFirstRow = async (wrapper: ReturnType<typeof mountView>) => {
+  expect(wrapper.find('[data-test="select-page"]').exists()).toBe(false)
+  await wrapper.get('[data-test="data-table"] input').setValue(true)
+  expect(wrapper.get('[data-test="selected-count"]').text()).toBe('1')
+}
+
 const mountView = () => mount(AccountsView, {
   global: {
     stubs: {
@@ -177,6 +184,7 @@ describe('admin AccountsView select all filtered results', () => {
     batchRefresh.mockResolvedValue(result)
     const wrapper = mountView()
     await flushPromises()
+    await selectFirstRow(wrapper)
     await wrapper.get('[data-test="select-page"]').trigger('click')
     await wrapper.get('[data-test="refresh-token"]').trigger('click')
     expect(batchRefresh).not.toHaveBeenCalled()
@@ -185,7 +193,9 @@ describe('admin AccountsView select all filtered results', () => {
 
     expect(batchRefresh).toHaveBeenCalledWith([1, 2, 3])
     expect(listAccounts).toHaveBeenCalledTimes(2)
-    expect(wrapper.getComponent(AccountBulkActionsBarStub).props('selectedIds')).toEqual(expectedIds)
+    const band = wrapper.findComponent(AccountBulkActionsBarStub)
+    expect(band.exists()).toBe(expectedIds.length > 0)
+    if (expectedIds.length) expect(band.props('selectedIds')).toEqual(expectedIds)
     expect(wrapper.findAll<HTMLInputElement>('[data-test="data-table"] input').map(input => input.element.checked))
       .toEqual([1, 2, 3].map(id => expectedIds.includes(id)))
     if (result.failed > 0) {
@@ -222,6 +232,7 @@ describe('admin AccountsView select all filtered results', () => {
     const wrapper = mountView()
     await flushPromises()
 
+    await selectFirstRow(wrapper)
     await wrapper.get('[data-test="select-all-results"]').trigger('click')
     await flushPromises()
 
@@ -233,9 +244,11 @@ describe('admin AccountsView select all filtered results', () => {
       include_scheduler_score: '0'
     }))
 
-    await wrapper.get('[data-test="change-filter"]').trigger('click')
+    await wrapper.findAll('[data-test="change-filter"]')[0].trigger('click')
 
-    expect(wrapper.get('[data-test="selected-count"]').text()).toBe('0')
+    expect(wrapper.find('[data-test="selected-count"]').exists()).toBe(false)
+    expect(wrapper.findAll<HTMLInputElement>('[data-test="data-table"] input').some(input => input.element.checked)).toBe(false)
+    await selectFirstRow(wrapper)
     expect(wrapper.get('[data-test="all-results-selected"]').text()).toBe('false')
   })
 
@@ -257,6 +270,7 @@ describe('admin AccountsView select all filtered results', () => {
     const wrapper = mountView()
     await flushPromises()
 
+    await selectFirstRow(wrapper)
     await wrapper.get('[data-test="select-page"]').trigger('click')
     expect(wrapper.get('[data-test="selected-count"]').text()).toBe('20')
 

@@ -57,9 +57,9 @@ function makeAccount(overrides: Partial<Account>): Account {
   }
 }
 
-// 第二个按钮(橙色)是 reset 按钮::disabled="resetting||loading||!canReset" :title="resetButtonTitle"
+// reset 按钮::disabled="resetting||loading||!canReset" :title="resetButtonTitle"
 const resetButton = (wrapper: ReturnType<typeof mount>) =>
-  wrapper.findAll('button')[1]
+  wrapper.get('[data-testid="openai-reset-action"]')
 
 beforeEach(() => {
   vi.mocked(refreshOpenAIQuota).mockReset()
@@ -112,7 +112,8 @@ describe('OpenAIQuotaResetCell — Codex 点数', () => {
       credits, fetched_at: 1770000000, cache_persisted: false, credits_cache_persisted: true,
     })
     const wrapper = mount(OpenAIQuotaResetCell, { props: { account: makeAccount({}) } })
-    expect(points(wrapper).text()).toContain('—')
+    // Not asked yet is not the same as asked and unknown (—).
+    expect(points(wrapper).text()).toContain('admin.accounts.usageWindow.notQueried')
     await points(wrapper).trigger('click')
     await flushPromises()
     expect(refreshOpenAIQuota).toHaveBeenCalledWith(1)
@@ -172,7 +173,8 @@ describe('OpenAIQuotaResetCell — Codex 点数', () => {
     await wrapper.setProps({ account: makeAccount({ id: 2 }) })
     resolve({ credits: balance, fetched_at: 1770000000, cache_persisted: true, credits_cache_persisted: true })
     await flushPromises()
-    expect(points(wrapper).text()).toContain('—')
+    expect(points(wrapper).text()).toContain('admin.accounts.usageWindow.notQueried')
+    expect(points(wrapper).text()).not.toContain(balance.balance)
     expect(points(wrapper).attributes('disabled')).toBeUndefined()
     wrapper.unmount()
   })
@@ -279,7 +281,7 @@ describe('OpenAIQuotaResetCell — 外审 F6:影子禁用重置', () => {
     const account = makeAccount({ parent_account_id: null })
     const wrapper = mount(OpenAIQuotaResetCell, { props: { account } })
 
-    await wrapper.findAll('button')[0].trigger('click')
+    await wrapper.get('[data-testid="openai-reset-count"]').trigger('click')
     await flushPromises()
 
     expect(refreshOpenAIQuota).toHaveBeenCalledWith(1)
@@ -314,7 +316,7 @@ describe('OpenAIQuotaResetCell — 外审 F6:影子禁用重置', () => {
     const account = makeAccount({ parent_account_id: null })
     const wrapper = mount(OpenAIQuotaResetCell, { props: { account } })
 
-    await wrapper.findAll('button')[0].trigger('click')
+    await wrapper.get('[data-testid="openai-reset-count"]').trigger('click')
     await flushPromises()
 
     expect(wrapper.find('[data-testid="reset-credit-expiry-toggle"]').exists()).toBe(false)
@@ -335,7 +337,7 @@ describe('OpenAIQuotaResetCell — 外审 F6:影子禁用重置', () => {
     const account = makeAccount({ parent_account_id: null })
     const wrapper = mount(OpenAIQuotaResetCell, { props: { account } })
 
-    await wrapper.findAll('button')[0].trigger('click')
+    await wrapper.get('[data-testid="openai-reset-count"]').trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain('admin.accounts.openaiQuotaReset.count2')

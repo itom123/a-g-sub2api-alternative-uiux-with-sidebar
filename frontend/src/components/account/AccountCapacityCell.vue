@@ -1,47 +1,16 @@
 <template>
-  <div class="flex min-w-0 flex-col gap-1">
-    <CapacityReading kind="concurrency" :current="account.current_concurrency ?? 0" :max="account.concurrency" />
+  <div class="ag-account-capacity" data-testid="account-capacity">
+    <!-- A row holds two readings: what is running, and the limit that is nearest. The others wait in the hint of the second
+         line; a card has the room to show them all. -->
     <CapacityReading
-      v-if="showWindowCost"
-      kind="windowCost"
-      :current="currentWindowCost"
-      :max="account.window_cost_limit!"
-      :stop-at="windowStop"
-      :tooltip="windowCostTooltip"
-    />
-    <CapacityReading
-      v-if="showSessionLimit"
-      kind="sessions"
-      :current="activeSessions"
-      :max="account.max_sessions!"
-      :tooltip="sessionLimitTooltip"
-    />
-    <CapacityReading
-      v-if="showRpmLimit"
-      kind="rpm"
-      :current="currentRPM"
-      :max="account.base_rpm!"
-      :stop-at="rpmStop"
-      :tooltip="rpmTooltip"
-      :suffix="rpmStrategyTag"
-    />
-    <CapacityReading
-      v-if="showDailyQuota"
-      kind="daily"
-      :current="account.quota_daily_used ?? 0"
-      :max="account.quota_daily_limit!"
-    />
-    <CapacityReading
-      v-if="showWeeklyQuota"
-      kind="weekly"
-      :current="account.quota_weekly_used ?? 0"
-      :max="account.quota_weekly_limit!"
-    />
-    <CapacityReading
-      v-if="showTotalQuota"
-      kind="total"
-      :current="account.quota_used ?? 0"
-      :max="account.quota_limit!"
+      v-for="(limit, index) in limits"
+      :key="limit.kind"
+      :kind="limit.kind"
+      :current="limit.current"
+      :max="limit.max"
+      :stop-at="limit.stopAt"
+      :tooltip="index === 1 ? [limit.tooltip, ...folded].filter(Boolean).join('\n') : limit.tooltip"
+      :data-rest="index > 1 ? '' : undefined"
     />
   </div>
 </template>
@@ -52,6 +21,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Account } from '@/types'
 import { supportsAccountQuota } from '@/utils/accountQuota'
+import { formatCny, groupReading } from '@/utils/currency'
 
 const props = defineProps<{
   account: Account
@@ -82,7 +52,7 @@ const windowCostTooltip = computed(() => {
   const limit = props.account.window_cost_limit || 0
   if (current >= windowStop.value) return t('admin.accounts.capacity.windowCost.blocked')
   if (current >= limit) return t('admin.accounts.capacity.windowCost.stickyOnly')
-  return t('admin.accounts.capacity.windowCost.normal')
+  return ''
 })
 
 // ====== 会话限制 ======
@@ -112,7 +82,6 @@ const showRpmLimit = computed(() =>
 
 const currentRPM = computed(() => props.account.current_rpm ?? 0)
 const rpmStrategy = computed(() => props.account.rpm_strategy || 'tiered')
-const rpmStrategyTag = computed(() => rpmStrategy.value === 'sticky_exempt' ? '[S]' : '[T]')
 
 const rpmBuffer = computed(() => {
   const base = props.account.base_rpm || 0
@@ -152,4 +121,40 @@ const showWeeklyQuota = computed(() =>
 const showTotalQuota = computed(() =>
   isQuotaEligible.value && props.account.quota_limit != null && props.account.quota_limit > 0
 )
+
+interface Limit {
+  kind: 'concurrency' | 'sessions' | 'rpm' | 'windowCost' | 'daily' | 'weekly' | 'total'
+  current: number
+  max: number
+  stopAt?: number
+  tooltip?: string
+}
+const load = (limit: Limit) => limit.current / (limit.stopAt && Number.isFinite(limit.stopAt) ? limit.stopAt : limit.max)
+/** What is running first; then the limits, the nearest one first. */
+const limits = computed<Limit[]>(() => {
+  const { account } = props
+  const others: Array<Limit | false> = [
+    showWindowCost.value && { kind: 'windowCost', current: currentWindowCost.value, max: account.window_cost_limit!, stopAt: windowStop.value, tooltip: windowCostTooltip.value },
+    showSessionLimit.value && { kind: 'sessions', current: activeSessions.value, max: account.max_sessions!, tooltip: sessionLimitTooltip.value },
+    showRpmLimit.value && { kind: 'rpm', current: currentRPM.value, max: account.base_rpm!, stopAt: rpmStop.value, tooltip: rpmTooltip.value },
+    showDailyQuota.value && { kind: 'daily', current: account.quota_daily_used ?? 0, max: account.quota_daily_limit! },
+    showWeeklyQuota.value && { kind: 'weekly', current: account.quota_weekly_used ?? 0, max: account.quota_weekly_limit! },
+    showTotalQuota.value && { kind: 'total', current: account.quota_used ?? 0, max: account.quota_limit! },
+  ]
+  return [
+    { kind: 'concurrency', current: account.current_concurrency ?? 0, max: account.concurrency },
+    ...others.filter((limit): limit is Limit => Boolean(limit)).sort((a, b) => load(b) - load(a)),
+  ]
+})
+const figure = (limit: Limit, value: number) => (['windowCost', 'daily', 'weekly', 'total'].includes(limit.kind) ? groupReading(formatCny(value)) : String(value))
+const folded = computed(() => limits.value.slice(2).flatMap((limit) => [
+  `${t('admin.accounts.capacity.labels.' + limit.kind)} ${figure(limit, limit.current)} / ${figure(limit, limit.max)}`,
+  ...(limit.tooltip ? [limit.tooltip] : []),
+]))
 </script>
+
+<style scoped>
+.ag-account-capacity { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; min-width: 0; }
+td .ag-account-capacity > [data-rest] { display: none; }
+.data-card .ag-account-capacity { justify-items: start; }
+</style>

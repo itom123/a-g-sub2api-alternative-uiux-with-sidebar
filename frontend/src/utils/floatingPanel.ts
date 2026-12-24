@@ -71,8 +71,9 @@ export interface FloatingPlacementInput {
   naturalHeight: number
   /** The usable part of the screen: the visible viewport less the edge inset and safe areas. */
   bounds: FloatingBox
-  /** 'end' lines the panel's right edge up with the trigger's (the toolbar menus); 'start' its left edge. */
-  align?: 'start' | 'end'
+  /** 'end' lines the panel's right edge up with the trigger's (the toolbar menus); 'start' its left edge; 'center' puts
+   *  both on one axis. */
+  align?: 'start' | 'end' | 'center'
   /** Place details beside the reading when enough space is available. */
   preferSide?: boolean
   gap?: number
@@ -102,7 +103,7 @@ export const placeFloatingPanel = (input: FloatingPlacementInput): FloatingPlace
   const gap = input.gap ?? 4
   const cap = Math.max(0, input.maxHeight ?? Number.POSITIVE_INFINITY)
   const width = Math.max(0, Math.min(input.width, bounds.right - bounds.left))
-  const preferredLeft = input.align === 'start' ? anchor.left : anchor.right - width
+  const preferredLeft = input.align === 'start' ? anchor.left : input.align === 'center' ? (anchor.left + anchor.right - width) / 2 : anchor.right - width
   const left = Math.max(bounds.left, Math.min(preferredLeft, bounds.right - width))
 
   const wanted = Math.min(input.naturalHeight, cap)

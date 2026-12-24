@@ -168,6 +168,8 @@ function apply(root: HTMLElement, step: string | null): void {
 /** Picks the lightest step that keeps the toolbar on one line, or `fill` when none does. Returns the step chosen. */
 export function fitToolbar(root: HTMLElement): string | null {
   apply(root, null)
+  // The shared list toolbar is a grid of equal rooms (RecordToolbar.vue): every control already fits its own.
+  if (root.querySelector('.ag-record-toolbar')) return null
   // A wider toolbar can reveal labels that the previous layout hid.
   // Refresh these buttons before measuring the first row.
   markIconOnlyButtons(root)

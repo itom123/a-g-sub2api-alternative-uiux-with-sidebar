@@ -1,6 +1,6 @@
-// The import dialog's layout (ag-system.css §20). PR 52's behaviour is covered by CcSwitchImportModal.spec.ts; this
-// checks what the redesign adds: numbered steps, the masked key on top, scope notes ruled apart, the roles in the
-// preview, one copy of the no-route message, and a failure kept in the footer beside the button it disables.
+// The import dialog's composition. PR 52's behaviour is covered by CcSwitchImportModal.spec.ts; this checks what the
+// layout promises: numbered steps, the masked key on top, scope notes ruled apart, the roles in the preview, one copy of
+// the no-route message, and a failure kept in the footer beside the button it disables.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import CcSwitchImportModal from '../CcSwitchImportModal.vue'
@@ -34,7 +34,7 @@ afterEach(() => { mounted.forEach(wrapper => wrapper.unmount()); mounted.length 
 describe('CC Switch import dialog layout', () => {
   it('numbers the four steps in the order they decide each other, under the masked key', async () => {
     const wrapper = render(); await flushPromises()
-    expect(wrapper.findAll('.ag-import-step').map(step => step.attributes('data-step'))).toEqual(['client', 'route', 'model', 'preview'])
+    expect(wrapper.findAll('ol > li').map(step => step.attributes('data-step'))).toEqual(['client', 'route', 'model', 'preview'])
     const keyLine = wrapper.get('.ag-import-key')
     expect(keyLine.text()).toContain('Key 1')
     expect(keyLine.text()).not.toContain('sk-private-secret-1')
@@ -44,11 +44,11 @@ describe('CC Switch import dialog layout', () => {
   it('rules apart what an app cannot do: Claude Desktop and composite groups', async () => {
     const wrapper = render(); await flushPromises()
     await wrapper.get('[data-testid="ccs-client"]').setValue('claude-desktop')
-    expect(wrapper.get('[data-testid="ccs-desktop-note"]').classes()).toContain('ag-import-caution')
+    expect(wrapper.get('.ccs-notes').get('[data-testid="ccs-desktop-note"]').text()).toBe('ccSwitchImport.desktopNote')
     mocks.key.mockImplementation((id: number) => Promise.resolve(key(id, 'composite')))
     mocks.models.mockResolvedValue(['gpt-codex-test'])
     const composite = render(key(2, 'composite')); await flushPromises()
-    expect(composite.get('.ag-import-caution').text()).toBe('ccSwitchImport.compositeNote')
+    expect(composite.get('.ccs-notes').get('[data-testid="ccs-composite-note"]').text()).toBe('ccSwitchImport.compositeNote')
   })
 
   it('lists the Claude roles that will be handed over, and drops them for Desktop', async () => {
@@ -61,11 +61,11 @@ describe('CC Switch import dialog layout', () => {
     expect(wrapper.get('[data-testid="ccs-preview"]').find('[data-role]').exists()).toBe(false)
   })
 
-  it('keeps the preview in a dashed frame until it is complete', async () => {
+  it('keeps the preview room, with its reason, until the choices are complete', async () => {
     mocks.models.mockReturnValue(new Promise(() => {}))
     const wrapper = render(); await flushPromises()
     expect(wrapper.find('[data-testid="ccs-preview"]').exists()).toBe(false)
-    expect(wrapper.get('.ag-import-pending').text()).toBe('ccSwitchImport.previewPending')
+    expect(wrapper.get('[data-step="preview"] .ccs-pending').text()).toBe('ccSwitchImport.previewPending')
     const reload = wrapper.get('[data-testid="ccs-reload"]')
     expect(reload.classes()).toContain('ag-refresh')
     expect(reload.attributes('data-state')).toBe('loading')

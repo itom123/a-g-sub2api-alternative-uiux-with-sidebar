@@ -16,8 +16,9 @@ import { Line } from '@/components/charts/runtime'
 import type { OpsErrorTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
 import ChartKey from '@/components/charts/ChartKey.vue'
 import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'
 
@@ -27,6 +28,9 @@ interface Props {
   points: OpsErrorTrendPoint[]
   loading: boolean
   timeRange: string
+  fullscreen?: boolean
+  /** Nothing could be read: not the same as nothing went wrong. */
+  failed?: boolean
 }
 
 const props = defineProps<Props>()
@@ -61,8 +65,8 @@ const totalDisplayed = computed(() =>
 
 const hasRequestErrors = computed(() => totalRequestErrors.value > 0)
 const key = useChartKey({ followHover: true })
-const keyRoot = ref<{ $el?: HTMLElement } | null>(null)
-const keyFocus = useKeyFocus(computed(() => keyRoot.value?.$el ?? null), () => (chartData.value?.labels ?? []) as string[], key)
+const keyRoot = ref<HTMLElement | null>(null)
+const keyFocus = useKeyFocus(keyRoot, () => (chartData.value?.labels ?? []) as string[], key)
 // Error counts: the range's totals, or the hovered time's.
 const keySections = computed<ChartKeySection[]>(() => {
   const data = chartData.value
@@ -78,7 +82,7 @@ const chartData = computed(() => {
     labels: props.points.map((p) => formatHistoryLabel(p.bucket_start, props.timeRange)),
     datasets: [
       {
-        label: t('admin.ops.errorsSla'),
+        label: t('admin.ops.requestErrors'),
         data: props.points.map((p) => p.error_count_sla ?? 0),
         borderColor: colors.value.red,
         backgroundColor: colors.value.redAlpha,
@@ -88,7 +92,7 @@ const chartData = computed(() => {
         pointHitRadius: 10
       },
       {
-        label: t('admin.ops.upstreamExcl429529'),
+        label: t('admin.ops.upstreamErrors'),
         data: props.points.map((p) => p.upstream_error_count_excl_429_529 ?? 0),
         borderColor: colors.value.purple,
         backgroundColor: colors.value.purpleAlpha,
@@ -162,39 +166,31 @@ const options = computed(() => {
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700">
-    <div class="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-        {{ t('admin.ops.errorTrend') }}
-        <HelpTooltip :content="t('admin.ops.tooltips.errorTrend')" />
-      </h3>
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:hover:bg-dark-800"
-          :disabled="!hasRequestErrors"
-          @click="emit('openRequestErrors')"
-        >
+  <section class="ag-plot-room" data-testid="ops-error-trend">
+    <!-- Each side opens the list of its own kind of error. -->
+    <TitleCard :title="t('admin.ops.errorTrend')">
+      <template #left>
+        <button v-if="!props.fullscreen" type="button" class="btn" aria-haspopup="dialog" :disabled="!hasRequestErrors" @click="emit('openRequestErrors')">
           {{ t('admin.ops.errorDetails.requestErrors') }}
         </button>
-        <button
-          type="button"
-          class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:hover:bg-dark-800"
-          :disabled="!hasUpstreamErrors"
-          @click="emit('openUpstreamErrors')"
-        >
+      </template>
+      <template #right>
+        <button v-if="!props.fullscreen" type="button" class="btn" aria-haspopup="dialog" :disabled="!hasUpstreamErrors" @click="emit('openUpstreamErrors')">
           {{ t('admin.ops.errorDetails.upstreamErrors') }}
         </button>
+      </template>
+    </TitleCard>
+    <template v-if="state === 'ready' && chartData">
+      <div class="ag-plot-body"><div class="ag-user-trend-plot">
+        <Line :aria-label="t('admin.ops.errorTrend')" :data="chartData" :options="options" :plugins="[key.plugin]" />
+      </div></div>
+      <div ref="keyRoot" class="ag-plot-key" :title="t('admin.ops.tooltips.errorTrend')">
+        <ChartKey layout="cells" :strap="false" :sections="keySections" :caption="''" toggle @toggle="(index) => key.toggle(Number(index))" />
       </div>
+    </template>
+    <div v-else class="ag-room-state">
+      <LoadingSpinner v-if="state === 'loading'" size="md" />
+      <EmptyState v-else shape="plot" compact :title="props.failed ? '—' : t('admin.ops.charts.emptyError')" />
     </div>
-
-    <ChartKey v-if="state === 'ready' && chartData" ref="keyRoot" class="ag-ops-key" layout="cells" :strap="false" :sections="keySections" :caption="''" toggle @toggle="(index) => key.toggle(Number(index))" />
-    <div class="min-h-0 flex-1">
-      <Line :aria-label="t('admin.ops.errorTrend')" v-if="state === 'ready' && chartData" :data="chartData" :options="options" :plugins="[key.plugin]" />
-      <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else shape="plot" :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />
-      </div>
-    </div>
-  </div>
+  </section>
 </template>

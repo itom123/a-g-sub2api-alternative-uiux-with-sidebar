@@ -23,7 +23,7 @@
       pattern="[0-9]"
       autocomplete="off"
       :aria-label="t('profile.totp.loginDigit', { position: index + 1 })"
-      class="min-w-0 w-full h-12 rounded-lg border border-gray-300 text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-700"
+      class="otp-cell"
       :disabled="disabled"
       @input="onDigit($event, index)"
       @focus="($event.target as HTMLInputElement).select()"
@@ -83,15 +83,8 @@ defineExpose({ focus, reset: () => fill('') })
 </script>
 
 <style scoped>
-.otp-digits {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: clamp(4px, 1.5vw, 8px);
-  max-width: 280px;
-  margin-inline: auto;
-}
-
-:root body .otp-digits input:not(#ag) {
-  padding-inline: 0 !important;
-}
+/* Six equal cells that share their walls: each lies one line over the cell before it. */
+.otp-digits { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: 100%; max-width: 319px; margin-inline: auto; padding-inline-start: 1px; }
+:root body .otp-cell:not(#ag) { min-width: 0; width: calc(100% + 1px); height: 56px; margin-inline-start: -1px; padding: 0 !important; border: 1px solid var(--ag-rule); background: var(--ag-paper); font-size: var(--ag-type-heading); font-weight: 700; line-height: 32px; text-align: center; }
+:root body .otp-cell:focus:not(#ag) { outline: 2px solid var(--ag-ink) !important; outline-offset: -6px; }
 </style>

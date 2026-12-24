@@ -1,36 +1,17 @@
 <template>
-  <div class="ag-usage-referrals flex flex-wrap items-center gap-1.5">
-    <p class="ag-usage-section-label">{{ t('admin.accounts.usageWindow.invitations') }}</p>
-    <HelpTooltip :content="countTitle" width-class="w-80" class="ag-usage-action-help">
-      <template #trigger>
-        <button
-          type="button"
-          data-testid="referral-count"
-          class="ag-usage-action rounded px-1.5 py-0.5 text-[10px] font-medium text-violet-600 hover:bg-violet-50 disabled:opacity-50 dark:text-violet-400 dark:hover:bg-violet-900/30"
-          :disabled="loading || sending"
-          :title="countTitle"
-          @click="refresh()"
-        >
-          {{ t('admin.accounts.openaiReferral.available') }} {{ countDisplay }}
-        </button>
-      </template>
-    </HelpTooltip>
-    <HelpTooltip :content="isShadow ? t('admin.accounts.openaiReferral.shadowHint') : t('admin.accounts.usageWindow.inviteHint')" width-class="w-80" class="ag-usage-action-help">
-      <template #trigger>
-        <button
-          type="button"
-          data-testid="referral-open"
-          class="ag-usage-action rounded px-1.5 py-0.5 text-[10px] font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
-          :disabled="sending || isShadow"
-          :title="isShadow ? t('admin.accounts.openaiReferral.shadowHint') : t('admin.accounts.usageWindow.inviteHint')"
-          @click="openDialog"
-        >
-          {{ t('admin.accounts.openaiReferral.invite') }}
-        </button>
-      </template>
-    </HelpTooltip>
-    <span v-if="error && !show" class="max-w-48 truncate text-[10px] text-red-600" :title="error">{{ error }}</span>
-    <span v-if="warning && !show" class="max-w-48 truncate text-[10px] text-amber-700 dark:text-amber-400" :title="warning">{{ warning }}</span>
+  <div class="ag-usage-refer">
+    <!-- One column of the account's grid: how many invitations are left, over the invitation (OpenAIQuotaResetCell.vue). -->
+    <button type="button" class="ag-usage-fact" data-testid="referral-count" :disabled="loading || sending" :title="countTitle" @click="refresh()">
+      <span>{{ t('admin.accounts.openaiReferral.available') }}</span><strong>{{ countDisplay }}</strong>
+    </button>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      data-testid="referral-open"
+      :disabled="sending || isShadow"
+      :title="isShadow ? t('admin.accounts.openaiReferral.shadowHint') : t('admin.accounts.usageWindow.inviteHint')"
+      @click="openDialog"
+    >{{ t('admin.accounts.openaiReferral.invite') }}</button>
     <BaseDialog
       v-if="show"
       :show="show"
@@ -39,53 +20,46 @@
       :close-on-escape="!sending"
       @close="closeDialog"
     >
-      <form :id="formID" class="space-y-4" @submit.prevent="sendInvite">
-        <p class="text-sm text-gray-600 dark:text-gray-300">
-          {{ t('admin.accounts.openaiReferral.fromAccount') }} <strong>{{ account.name }}</strong>
-        </p>
-        <div class="flex items-center justify-between rounded-lg bg-violet-50 p-3 text-sm dark:bg-violet-900/20">
-          <div>
-            <p class="font-medium text-violet-800 dark:text-violet-300">{{ programLabel }}</p>
-            <p class="mt-1 text-gray-600 dark:text-gray-300">{{ t('admin.accounts.openaiReferral.available') }} {{ countDisplay }}</p>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="loading || sending" @click="refresh()">
-            {{ loading ? t('common.loading') : t('common.refresh') }}
-          </button>
+      <form :id="formID" @submit.prevent="sendInvite">
+        <div class="ag-sections">
+          <SetSection :title="programLabel" bare>
+            <template #right>
+              <button type="button" class="btn btn-secondary" :disabled="loading || sending" @click="refresh()">
+                {{ loading ? t('common.loading') : t('common.refresh') }}
+              </button>
+            </template>
+            <dl class="ag-figures ag-rooms ag-refer-facts" style="--ag-rooms: 2">
+              <div><dt>{{ t('admin.accounts.openaiReferral.from') }}</dt><dd>{{ account.name }}</dd></div>
+              <div><dt>{{ t('admin.accounts.openaiReferral.available') }}</dt><dd>{{ countDisplay }}</dd></div>
+            </dl>
+            <div v-if="terms.length || blocked" class="ag-refer-terms">
+              <p v-if="blocked" role="alert"><span class="badge badge-warning">{{ t('admin.accounts.openaiReferral.unavailable') }}</span></p>
+              <p v-for="(term, index) in terms" :key="index">{{ term }}</p>
+            </div>
+          </SetSection>
+          <SetSection :title="t('admin.accounts.openaiReferral.email')">
+            <input
+              :id="emailID"
+              v-model="email"
+              type="email"
+              class="input ag-wide"
+              autocomplete="off"
+              maxlength="254"
+              required
+              :disabled="sending"
+              :aria-label="t('admin.accounts.openaiReferral.email')"
+              placeholder="friend@example.com"
+              data-testid="referral-email"
+            />
+            <label v-if="needsConsent" class="ag-refer-consent ag-wide">
+              <input v-model="confirmed" type="checkbox" :disabled="sending" data-testid="referral-consent" />
+              <span>{{ t('admin.accounts.openaiReferral.consent') }}</span>
+            </label>
+            <p v-if="error" role="alert" class="ag-refer-word ag-wide"><span class="badge badge-danger">{{ error }}</span></p>
+            <p v-if="sentEmail" role="status" class="ag-refer-word ag-wide"><span class="badge badge-success">{{ t('admin.accounts.openaiReferral.sent', { email: sentEmail }) }}</span></p>
+            <p v-if="warning" role="status" class="ag-refer-word ag-wide"><span class="badge badge-warning">{{ warning }}</span></p>
+          </SetSection>
         </div>
-        <div v-if="eligibility?.title || eligibility?.description || eligibility?.rules?.length" class="space-y-2 text-sm text-gray-600 dark:text-gray-300">
-          <p v-if="eligibility.title" class="font-medium">{{ eligibility.title }}</p>
-          <p v-if="eligibility.description">{{ eligibility.description }}</p>
-          <ul v-if="eligibility.rules?.length" class="list-disc space-y-1 pl-5">
-            <li v-for="(rule, index) in eligibility.rules" :key="index">{{ rule }}</li>
-          </ul>
-        </div>
-        <p v-if="fresh && (!eligibility?.should_show || count === null || count <= 0)" class="text-sm text-amber-700 dark:text-amber-400">
-          {{ t('admin.accounts.openaiReferral.unavailable') }}
-        </p>
-        <div>
-          <label :for="emailID" class="input-label">{{ t('admin.accounts.openaiReferral.email') }}</label>
-          <input
-            :id="emailID"
-            v-model="email"
-            type="email"
-            class="input"
-            autocomplete="off"
-            maxlength="254"
-            required
-            :disabled="sending"
-            placeholder="friend@example.com"
-            data-testid="referral-email"
-          />
-        </div>
-        <label v-if="needsConsent" class="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300">
-          <input v-model="confirmed" type="checkbox" class="mt-1" :disabled="sending" data-testid="referral-consent" />
-          {{ t('admin.accounts.openaiReferral.consent') }}
-        </label>
-        <p v-if="error" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
-        <p v-if="sentEmail" role="status" class="text-sm text-emerald-700 dark:text-emerald-400">
-          {{ t('admin.accounts.openaiReferral.sent', { email: sentEmail }) }}
-        </p>
-        <p v-if="warning" role="status" class="text-sm text-amber-700 dark:text-amber-400">{{ warning }}</p>
       </form>
       <template #footer>
         <button type="button" class="btn btn-secondary" :disabled="sending" @click="closeDialog">{{ t('common.close') }}</button>
@@ -104,9 +78,12 @@ import type { Account } from '@/types'
 import type { OpenAIReferralEligibility } from '@/types/openaiReferrals'
 import { refreshOpenAIReferrals, sendOpenAIReferralInvite } from '@/api/admin/accounts'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import { formatDateTime } from '@/utils/format'
 
 const props = defineProps<{ account: Account }>()
+/** What a question asked outside the dialog came back with; the account's details say it with everything else. */
+const emit = defineEmits<{ notice: [notice: { text: string; tone: 'warn' | 'crit' } | null] }>()
 const { t } = useI18n()
 const eligibility = ref<OpenAIReferralEligibility | null>(props.account.extra?.codex_referral_snapshot ?? null)
 const show = ref(false)
@@ -126,10 +103,15 @@ const count = computed(() => {
   const value = eligibility.value?.available_invites
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
 })
-const countDisplay = computed(() => count.value ?? '—')
+// Until somebody asks, the figure says so; an answer without a number is a dash.
+const asked = ref(false)
+const countDisplay = computed(() => count.value ?? (asked.value || eligibility.value ? '—' : t('admin.accounts.usageWindow.notQueried')))
+/** The provider's own words about the offer. */
+const terms = computed(() => [eligibility.value?.title, eligibility.value?.description, ...(eligibility.value?.rules ?? [])].filter((term): term is string => Boolean(term)))
+const blocked = computed(() => fresh.value && (!eligibility.value?.should_show || count.value === null || count.value <= 0))
 const countTitle = computed(() => {
   const time = eligibility.value?.fetched_at
-  return time ? t('admin.accounts.openaiReferral.checkedAt', { time: new Date(time * 1000).toLocaleString() }) : t('admin.accounts.openaiReferral.queryHint')
+  return time ? t('admin.accounts.openaiReferral.checkedAt', { time: formatDateTime(new Date(time * 1000)) }) : t('admin.accounts.openaiReferral.queryHint')
 })
 const programLabel = computed(() => t(eligibility.value?.program_id === 'codex_referral_workspace'
   ? 'admin.accounts.openaiReferral.workspace' : 'admin.accounts.openaiReferral.personal'))
@@ -159,6 +141,7 @@ function errorMessage(value: unknown, duringSend = false): string {
 async function refresh() {
   if (loading.value || sending.value) return
   const current = generation
+  asked.value = true
   loading.value = true
   fresh.value = false
   error.value = ''
@@ -192,6 +175,7 @@ function closeDialog() {
 async function sendInvite() {
   if (!canSend.value || !eligibility.value) return
   const current = generation
+  asked.value = true
   sending.value = true
   error.value = ''
   warning.value = ''
@@ -219,9 +203,14 @@ async function sendInvite() {
 }
 
 watch(email, () => { confirmed.value = false })
+watch([error, warning, show], () => {
+  const text = show.value ? '' : error.value || warning.value
+  emit('notice', text ? { text, tone: error.value ? 'crit' : 'warn' } : null)
+})
 watch(() => props.account.id, () => {
   generation++
   eligibility.value = props.account.extra?.codex_referral_snapshot ?? null
+  asked.value = false
   show.value = false
   fresh.value = false
   loading.value = false
@@ -233,3 +222,13 @@ watch(() => props.account.id, () => {
   sentEmail.value = ''
 })
 </script>
+
+<style scoped>
+:root body .ag-refer-facts dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: 24px; }
+.ag-refer-terms { display: grid; gap: 4px; padding: var(--ag-u) calc(var(--ag-u) * 1.5); border-top: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
+.ag-refer-terms > p, .ag-refer-word { margin: 0; }
+.ag-refer-word { font-size: var(--ag-type-caption); line-height: 20px; text-align: center; }
+/* A short message stands on the axis; a long one keeps its mark beside its first word. */
+:root body .ag-refer-word > .badge:not(#ag):not(#ag) { align-items: baseline; text-align: left; white-space: normal; }
+.ag-refer-consent { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: var(--ag-control); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+</style>

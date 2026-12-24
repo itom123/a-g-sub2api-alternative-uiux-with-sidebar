@@ -1,74 +1,66 @@
 <template>
-  <section aria-labelledby="prompt-runtime-title" class="runtime border-b border-gray-200 py-6 dark:border-dark-700/60">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 id="prompt-runtime-title" class="text-base font-semibold text-gray-950 dark:text-white">
-          {{ t('admin.promptAudit.runtime.title') }}
-        </h2>
-        <p class="mt-1 text-sm text-gray-500 dark:text-dark-300">
-          {{ t('admin.promptAudit.runtime.description') }}
-        </p>
-      </div>
-      <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="$emit('refresh')">
-        {{ t('admin.promptAudit.actions.refresh') }}
-      </button>
-    </div>
+  <!-- Is it running, what has it let through, and how full is the queue: readings in equal rooms, the counters of every
+       queue state behind one fold. -->
+  <SetSection bare :level="2" :title="t('admin.promptAudit.runtime.title')">
+    <template #left>
+      <time v-if="runtime?.last_processed_at" class="ag-title-word" :datetime="runtime.last_processed_at" :title="`${t('admin.promptAudit.runtime.latest')} ${formatDate(runtime.last_processed_at)}`">{{ t('admin.promptAudit.runtime.latestAgo', { time: formatRelativeTime(runtime.last_processed_at) }) }}</time>
+      <span v-else-if="runtime" class="ag-title-word">{{ t('admin.promptAudit.runtime.latestNever') }}</span>
+    </template>
+    <template #right><RefreshButton :loading="loading" :label="t('admin.promptAudit.actions.refresh')" @refresh="$emit('refresh')" /></template>
 
-    <div v-if="error" role="alert" class="mt-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">
-      {{ error }}
-    </div>
-    <div v-else-if="loading && !runtime" class="mt-5 runtime-summary" aria-busy="true">
-      <div v-for="index in 6" :key="index" class="h-16 animate-pulse rounded-xl bg-gray-100 dark:bg-dark-800" />
-    </div>
-    <template v-else-if="runtime">
-      <dl class="runtime-summary mt-5" :aria-busy="loading">
+    <p v-if="error" role="alert" class="ag-room-state">{{ error }}</p>
+    <PageLoading v-else-if="loading && !runtime" />
+    <div v-else-if="runtime" class="ag-sections" :aria-busy="loading">
+      <p v-if="runtime.last_error_code || runtime.last_error_message" class="runtime-fault runtime-line" role="alert">
+        <strong v-if="runtime.last_error_code">{{ runtime.last_error_code }}</strong> {{ runtime.last_error_message }}
+      </p>
+      <dl class="ag-rooms ag-figures runtime-figures" data-words data-pair style="--ag-rooms: 3">
         <div v-for="item in statusItems" :key="item.label">
-          <dt class="text-xs text-gray-500 dark:text-dark-400">{{ item.label }}</dt>
-          <dd class="flex flex-wrap gap-x-2 gap-y-1 text-sm font-semibold tabular-nums">
-            <span v-for="(part, index) in item.parts" :key="index" class="min-w-0">
-              <span v-if="item.dot" aria-hidden="true" class="mr-1 inline-block h-2 w-2 rounded-full" :class="item.dot" />
-              {{ part }}
-            </span>
+          <dt>{{ item.label }}</dt>
+          <dd :data-tone="item.tone">
+            <span v-for="(part, index) in item.parts" :key="index" :class="{ 'runtime-part': item.joined }" :data-tone="part.tone">{{ part.text }}<template v-if="index < item.parts.length - 1"><span v-if="item.joined" class="runtime-joint">&nbsp;· </span><template v-else>{{ ' ' }}</template></template></span>
           </dd>
         </div>
       </dl>
-
-      <p class="mt-4 flex flex-wrap gap-x-2 text-sm">
-        <span>{{ t('admin.promptAudit.runtime.latest') }}</span>
-        <time v-if="runtime.last_processed_at" :datetime="runtime.last_processed_at">{{ formatDate(runtime.last_processed_at) }}</time>
-        <span v-else>{{ t('admin.promptAudit.common.never') }}</span>
-      </p>
-      <p v-if="runtime.last_error_code || runtime.last_error_message" class="mt-1 text-sm text-red-600 dark:text-red-300">
-        <strong v-if="runtime.last_error_code">{{ runtime.last_error_code }}</strong>
-        {{ runtime.last_error_message }}
-      </p>
-      <ul v-if="Object.keys(runtime.endpoints).length" class="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-        <li v-for="(probe, id) in runtime.endpoints" :key="id" class="flex flex-wrap gap-x-2">
+      <ul v-if="Object.keys(runtime.endpoints).length" class="runtime-nodes">
+        <li v-for="(probe, id) in runtime.endpoints" :key="id">
           <span>{{ id }}</span>
-          <strong :class="probe.ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'">{{ statusText(probe.status) }}</strong>
-          <span class="tabular-nums">{{ formatCount(probe.latency_ms) }} ms</span>
+          <strong :data-tone="probe.ok ? undefined : 'crit'">{{ statusText(probe.status) }}</strong>
+          <span>{{ formatCount(probe.latency_ms) }} ms</span>
         </li>
       </ul>
-
-      <template v-if="guardMetricItems.length">
-        <h3 class="mb-2 mt-5 text-sm font-semibold">{{ t('admin.promptAudit.runtime.guardMetrics') }}</h3>
-        <ReadingGrid :items="guardMetricItems" />
-      </template>
-      <details class="mt-4">
-        <summary class="cursor-pointer text-sm font-medium">{{ t('admin.promptAudit.runtime.details') }}</summary>
-        <h3 class="mb-2 mt-3 text-sm font-semibold">{{ t('admin.promptAudit.runtime.jobs') }}</h3>
-        <ReadingGrid :items="queueItems" :columns="3" />
-        <h3 class="mb-2 mt-5 text-sm font-semibold">{{ t('admin.promptAudit.runtime.delivery') }}</h3>
-        <ReadingGrid :items="deliveryItems" />
+      <SetSection v-if="guardMetricItems.length" bare :title="t('admin.promptAudit.runtime.guardMetrics')">
+        <dl class="ag-rooms ag-figures runtime-figures" data-words data-pair style="--ag-rooms: 4">
+          <div v-for="item in guardMetricItems" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div>
+        </dl>
+      </SetSection>
+      <details class="runtime-more">
+        <summary>{{ t('admin.promptAudit.runtime.details') }}<Icon name="chevronDown" size="sm" aria-hidden="true" /></summary>
+        <div class="ag-sections">
+        <SetSection bare :title="t('admin.promptAudit.runtime.jobs')">
+          <dl class="ag-rooms ag-figures runtime-figures" data-words data-pair style="--ag-rooms: 3">
+            <div v-for="item in queueItems" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div>
+          </dl>
+        </SetSection>
+        <SetSection bare :title="t('admin.promptAudit.runtime.delivery')">
+          <dl class="ag-rooms ag-figures runtime-figures" data-words data-pair style="--ag-rooms: 4">
+            <div v-for="item in deliveryItems" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div>
+          </dl>
+        </SetSection>
+        </div>
       </details>
-    </template>
-  </section>
+    </div>
+  </SetSection>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import ReadingGrid from '@/components/common/ReadingGrid.vue'
+import PageLoading from '@/components/common/PageLoading.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import Icon from '@/components/icons/Icon.vue'
+import { formatRelativeTime } from '@/utils/format'
 import type { PromptAuditRuntime } from '../types'
 
 const props = defineProps<{ runtime: PromptAuditRuntime | null; loading: boolean; error: string }>()
@@ -86,22 +78,24 @@ function statusText(status: string) {
   return te(key) ? t(key) : status
 }
 
-function pair(value: number, total: number) {
-  return [String(value), `/ ${total}`]
-}
+type Tone = 'warn' | 'crit' | undefined
+interface Part { text: string; tone?: Tone }
+const pair = (value: string | number, total: string | number): Part[] => [{ text: String(value) }, { text: `/ ${total}` }]
+const healthy = (status: string): Tone => (status === 'ok' ? undefined : 'crit')
 
-const statusItems = computed(() => {
+const statusItems = computed<Array<{ label: string; tone?: Tone; joined?: boolean; parts: Part[] }>>(() => {
   const runtime = props.runtime
   if (!runtime) return []
+  const behind = runtime.active_config_version !== runtime.expected_config_version
   return [
-    { label: t('admin.promptAudit.runtime.process'), parts: [statusText(runtime.process_status)], dot: statusDot(runtime.process_status) },
-    { label: t('admin.promptAudit.runtime.mode'), parts: [t(`admin.promptAudit.mode.${runtime.effective_mode}`)] },
-    { label: t('admin.promptAudit.runtime.version'), parts: pair(runtime.active_config_version, runtime.expected_config_version) },
-    { label: t('admin.promptAudit.runtime.workers'), parts: pair(runtime.worker_active, runtime.worker_total) },
-    { label: t('admin.promptAudit.runtime.queue'), parts: pair(runtime.queue.active, runtime.queue_capacity) },
-    { label: t('admin.promptAudit.runtime.dependencies'), parts: [
-      `${t('admin.promptAudit.runtime.database')} ${statusText(runtime.database_status)}`,
-      `Redis ${statusText(runtime.redis_status)}`,
+    { label: t('admin.promptAudit.runtime.process'), tone: statusTone(runtime.process_status), parts: [{ text: statusText(runtime.process_status) }] },
+    { label: t('admin.promptAudit.runtime.mode'), parts: [{ text: t(`admin.promptAudit.mode.${runtime.effective_mode}`) }] },
+    { label: t('admin.promptAudit.runtime.version'), tone: behind ? 'warn' : undefined, parts: pair(runtime.active_config_version, runtime.expected_config_version) },
+    { label: t('admin.promptAudit.runtime.workers'), parts: pair(formatCount(runtime.worker_active), formatCount(runtime.worker_total)) },
+    { label: t('admin.promptAudit.runtime.queue'), parts: pair(formatCount(runtime.queue.active), formatCount(runtime.queue_capacity)) },
+    { label: t('admin.promptAudit.runtime.dependencies'), joined: true, parts: [
+      { text: `${t('admin.promptAudit.runtime.database')} ${statusText(runtime.database_status)}`, tone: healthy(runtime.database_status) },
+      { text: `Redis ${statusText(runtime.redis_status)}`, tone: healthy(runtime.redis_status) },
     ] },
   ]
 })
@@ -149,41 +143,32 @@ function formatDate(value: string): string {
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value))
 }
 
-function statusDot(status: string): string {
-  if (status === 'running') return 'bg-emerald-500'
-  if (status === 'disabled') return 'bg-gray-400'
-  if (status === 'degraded') return 'bg-amber-500'
-  return 'bg-red-500'
+function statusTone(status: string): Tone {
+  if (status === 'running' || status === 'disabled') return undefined
+  return status === 'degraded' ? 'warn' : 'crit'
 }
 </script>
 
 <style scoped>
-.runtime {
-  container-type: inline-size;
-  overflow-wrap: anywhere;
+:root body .runtime-fault:not(#ag), :root body :is(.runtime-figures, .runtime-nodes) [data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
+:root body .runtime-figures [data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+.runtime-figures [data-tone]::before { content: '▲ '; }
+:root body .runtime-line:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; overflow-wrap: anywhere; }
+.runtime-nodes { margin: 0; padding: 8px calc(var(--ag-u) * 1.5); list-style: none; }
+:root body .runtime-nodes > li:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto 80px; align-items: center; column-gap: var(--ag-u); min-height: var(--ag-control); padding-block: 8px; font-variant-numeric: tabular-nums; }
+:root body .runtime-nodes > li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+.runtime-nodes > li > :first-child { overflow-wrap: anywhere; }
+.runtime-nodes > li > :last-child { text-align: right; }
+.runtime-nodes strong[data-tone]::before { content: '▲ '; }
+.runtime-more > .ag-sections { border-top: 1px solid var(--ag-rule); }
+@media (max-width: 767px) {
+  :root body .runtime-figures[data-words] dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); }
+  .runtime-nodes { padding-inline: var(--ag-u); }
+  /* Two services take two lines; no dot is left hanging at the end of the first. */
+  .runtime-part { display: block; }
+  .runtime-joint { display: none; }
 }
-.runtime-summary {
-  display: grid;
-  gap: var(--ag-g-15);
-  grid-template-columns: minmax(0, 1fr);
-}
-.runtime-summary > div {
-  display: grid;
-  grid-template-rows: subgrid;
-  grid-row: span 2;
-  row-gap: var(--ag-g-4);
-  padding-block-start: var(--ag-g-9);
-  border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent);
-}
-.runtime-summary dt { text-wrap: balance; }
-.runtime-summary dd { align-content: start; }
-@container (min-width: 18rem) {
-  .runtime-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container (min-width: 34rem) {
-  .runtime-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@container (min-width: 70rem) {
-  .runtime-summary { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-}
+:root body .runtime-more > summary:not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); padding: 0 var(--ag-u); background: var(--ag-paper); font-size: var(--ag-type-body); font-weight: 500; list-style: none; cursor: pointer; }
+:root body .runtime-more > summary:not(#ag):not(#ag)::before { content: none; }
+.runtime-more[open] > summary > svg { transform: rotate(180deg); }
 </style>

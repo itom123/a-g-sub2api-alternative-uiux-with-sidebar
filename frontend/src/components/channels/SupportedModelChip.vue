@@ -1,188 +1,49 @@
 <template>
-  <div class="relative inline-block">
+  <span class="model-chip">
     <span
       ref="triggerEl"
-      :class="[
-        'inline-flex cursor-help items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors',
-        effectivePlatform
-          ? platformBadgeClass(effectivePlatform)
-          : 'border-gray-200 bg-gray-50 text-gray-700 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-300',
-      ]"
+      class="model-chip-name"
+      tabindex="0"
+      :aria-describedby="show ? popoverId : undefined"
       @mouseenter="onEnter"
       @mouseleave="onLeave"
       @focusin="onEnter"
       @focusout="onLeave"
-      tabindex="0"
-    >
-      <PlatformIcon
-        v-if="effectivePlatform"
-        :platform="effectivePlatform as GroupPlatform"
-        size="xs"
-      />
-      <span
-        v-if="showPlatform && model.platform"
-        class="rounded bg-gray-200/60 px-1 text-[10px] uppercase text-gray-600 dark:bg-dark-700 dark:text-gray-400"
-      >
-        {{ model.platform }}
-      </span>
-      {{ model.name }}
-    </span>
+    >{{ model.name }}<small v-if="showPlatform && effectivePlatform"> {{ platformLabel(effectivePlatform) }}</small></span>
 
-    <!-- Teleport to body so the popover is not clipped by card/overflow-hidden
-         ancestors. Fixed-position coords are computed from the trigger's
-         bounding rect; re-measured on enter / scroll / resize. -->
+    <!-- Teleport to body so the popover is not clipped by overflow-hidden ancestors. Fixed-position coords are computed from
+         the trigger's bounding rect; re-measured on enter / scroll / resize. -->
     <Teleport to="body">
-      <div
-        v-show="show"
-        ref="popoverEl"
-        role="tooltip"
-        class="pointer-events-none fixed z-[99999] w-80 max-w-[min(22rem,calc(100vw-1rem))] rounded-lg border bg-white text-xs shadow-xl dark:bg-dark-800"
-        :class="[popoverBorderClass]"
-        :style="popoverStyle"
-      >
-        <!-- Header：平台主题色背景，含模型名 + 平台徽章 -->
-        <div
-          class="flex items-center justify-between gap-2 rounded-t-lg border-b px-3 py-2"
-          :class="[popoverHeaderClass, popoverBorderClass]"
-        >
-          <span class="truncate font-semibold">{{ model.name }}</span>
-          <span
-            v-if="model.platform"
-            class="flex-shrink-0 rounded bg-white/70 px-1.5 py-0.5 text-[10px] uppercase tracking-wide dark:bg-dark-900/60"
-          >
-            {{ model.platform }}
-          </span>
-        </div>
-
-        <div class="p-3">
-          <div v-if="!model.pricing" class="text-gray-500 dark:text-gray-400">
-            {{ model.pricing_hidden ? (locale.startsWith('zh') ? '管理员暂未公开报价' : 'Prices are not published') : noPricingLabel }}
-          </div>
-
-          <div v-else class="space-y-2 text-gray-700 dark:text-gray-300">
-            <div class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t(prefixKey('billingMode')) }}</span>
-              <span>{{ billingModeLabel }}</span>
-            </div>
-
-            <template v-if="model.pricing.billing_mode === BILLING_MODE_TOKEN">
-              <PricingRow
-                :label="t(prefixKey('inputPrice'))"
-                :value="model.pricing.input_price"
-                :unit="t(prefixKey('unitPerMillion'))"
-                :scale="perMillionScale"
-              />
-              <PricingRow
-                :label="t(prefixKey('outputPrice'))"
-                :value="model.pricing.output_price"
-                :unit="t(prefixKey('unitPerMillion'))"
-                :scale="perMillionScale"
-              />
-              <PricingRow
-                :label="t(prefixKey('cacheWrite5mPrice'))"
-                :value="model.pricing.cache_write_price"
-                :unit="t(prefixKey('unitPerMillion'))"
-                :scale="perMillionScale"
-              />
-              <PricingRow
-                v-if="model.pricing.cache_write_1h_price != null"
-                :label="t(prefixKey('cacheWrite1hPrice'))"
-                :value="model.pricing.cache_write_1h_price"
-                :unit="t(prefixKey('unitPerMillion'))"
-                :scale="perMillionScale"
-              />
-              <PricingRow
-                v-if="model.pricing.cache_write_12h_price != null"
-                :label="t(prefixKey('cacheWrite12hPrice'))"
-                :value="model.pricing.cache_write_12h_price"
-                :unit="t(prefixKey('unitPerMillion'))"
-                :scale="perMillionScale"
-              />
-              <PricingRow
-                :label="t(prefixKey('cacheReadPrice'))"
-                :value="model.pricing.cache_read_price"
-                :unit="t(prefixKey('unitPerMillion'))"
-                :scale="perMillionScale"
-              />
-              <PricingRow
-                v-if="model.pricing.image_input_price != null && model.pricing.image_input_price > 0"
-                :label="t(prefixKey('imageInputPrice'))"
-                :value="model.pricing.image_input_price"
-                :unit="t(prefixKey('unitPerMillion'))"
-                :scale="perMillionScale"
-              />
-              <PricingRow
-                v-if="model.pricing.image_output_price != null && model.pricing.image_output_price > 0"
-                :label="t(prefixKey('imageOutputPrice'))"
-                :value="model.pricing.image_output_price"
-                :unit="t(prefixKey('unitPerMillion'))"
-                :scale="perMillionScale"
-              />
-            </template>
-
-            <PricingRow
-              v-if="
-                model.pricing.billing_mode === BILLING_MODE_PER_REQUEST &&
-                model.pricing.per_request_price != null
-              "
-              :label="t(prefixKey('perRequestPrice'))"
-              :value="model.pricing.per_request_price"
-              :unit="t(prefixKey('unitPerRequest'))"
-              :scale="1"
-            />
-
-            <PricingRow
-              v-if="
-                model.pricing.billing_mode === BILLING_MODE_IMAGE &&
-                model.pricing.image_output_price != null
-              "
-              :label="t(prefixKey('imageOutputPrice'))"
-              :value="model.pricing.image_output_price"
-              :unit="t(prefixKey('unitPerRequest'))"
-              :scale="1"
-            />
-
-            <PricingRow
-              v-if="model.pricing.billing_mode === BILLING_MODE_VIDEO && model.pricing.per_request_price != null"
-              :label="t(prefixKey('videoPrice'))"
-              :value="model.pricing.per_request_price"
-              :unit="t(prefixKey('unitPerSecond'))"
-              :scale="1"
-            />
-
-            <div
-              v-if="model.pricing.intervals && model.pricing.intervals.length > 0"
-              class="mt-2 border-t pt-2"
-              :class="[popoverBorderClass]"
-            >
-              <div class="mb-1 font-medium text-gray-600 dark:text-gray-400">
-                {{ t(prefixKey('intervals')) }}
+      <div v-if="show" :id="popoverId" ref="popoverEl" role="tooltip" class="ag-help-tooltip model-chip-panel" :style="popoverStyle">
+        <p v-if="!model.pricing">{{ model.pricing_hidden ? t('catalog.unpublished') : noPricingLabel }}</p>
+        <template v-else>
+          <!-- These are the channel's prices, not yet what this account pays. -->
+          <p>{{ t('catalog.beforeRate') }}</p>
+          <!-- What it is billed by (and whose model it is, where the group holds several providers'), and the unit of every price below. -->
+          <div class="model-chip-head"><span>{{ billingModeLabel }}<template v-if="ownPlatform"> · {{ ownPlatform }}</template></span><span v-if="isToken">{{ t(prefixKey('unitPerMillion')) }}</span><span v-else-if="!lines.length && tierUnit">{{ tierUnit }}</span></div>
+          <dl v-if="lines.length">
+            <PricingRow v-for="line in lines" :key="line.label" :label="line.label" :value="line.value" :unit="line.unit" :scale="line.scale" :extent="extent" :missing="noPricingLabel" />
+          </dl>
+          <template v-if="model.pricing.intervals && model.pricing.intervals.length > 0">
+            <div v-if="lines.length" class="model-chip-head"><span>{{ t(prefixKey('intervals')) }}</span><span v-if="isToken">{{ t(prefixKey('inputPrice')) }} / {{ t(prefixKey('outputPrice')) }}</span><span v-else-if="tierUnit">{{ tierUnit }}</span></div>
+            <dl>
+              <div v-for="(iv, idx) in model.pricing.intervals" :key="idx" class="model-chip-tier">
+                <dt>{{ iv.tier_label || contextTier(iv.min_tokens, iv.max_tokens) }}</dt>
+                <dd>{{ formatInterval(iv, model.pricing) }}</dd>
               </div>
-              <div class="space-y-1">
-                <div
-                  v-for="(iv, idx) in model.pricing.intervals"
-                  :key="idx"
-                  class="flex justify-between text-[11px]"
-                >
-                  <span class="text-gray-500 dark:text-gray-400">
-                    <template v-if="iv.tier_label">{{ iv.tier_label }}</template>
-                    <template v-else>{{ formatRange(iv.min_tokens, iv.max_tokens) }}</template>
-                  </span>
-                  <span>{{ formatInterval(iv, model.pricing) }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+            </dl>
+          </template>
+        </template>
       </div>
     </Teleport>
-  </div>
+  </span>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PricingRow from './PricingRow.vue'
+import { contextTier, priceExtent } from '@/components/modelPlaza/priceFigure'
 import { formatScaled, resolveIntervalPrices } from '@/utils/pricing'
 import {
   BILLING_MODE_TOKEN,
@@ -193,9 +54,7 @@ import {
 // 复用 api/channels.ts 的用户侧最小形态 DTO。
 // admin 侧 ChannelModelPricing 字段更多，但结构上是用户 DTO 的超集，admin 视图传入可直接通过结构化子类型检查。
 import type { UserPricingInterval, UserSupportedModel, UserSupportedModelPricing } from '@/api/channels'
-import PlatformIcon from '@/components/common/PlatformIcon.vue'
-import type { GroupPlatform } from '@/types'
-import { platformBadgeClass, platformBorderClass, platformBadgeLightClass } from '@/utils/platformColors'
+import { platformLabel } from '@/utils/platformColors'
 
 const props = withDefaults(
   defineProps<{
@@ -220,23 +79,11 @@ const props = withDefaults(
 
 const effectivePlatform = computed<string>(() => props.model.platform || props.platformHint || '')
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const popoverId = useId()
 
 /** 按 token 定价展示时的换算单位：每百万 token。 */
 const perMillionScale = 1_000_000
-
-// Popover border + header classes echo the platform theme so each card reads
-// at a glance which model family it belongs to.
-const popoverBorderClass = computed(() =>
-  effectivePlatform.value
-    ? platformBorderClass(effectivePlatform.value)
-    : 'border-gray-200 dark:border-dark-600',
-)
-const popoverHeaderClass = computed(() =>
-  effectivePlatform.value
-    ? platformBadgeLightClass(effectivePlatform.value)
-    : 'bg-gray-50 text-gray-700 dark:bg-dark-700/60 dark:text-gray-300',
-)
 
 function prefixKey(k: string): string {
   return `${props.pricingKeyPrefix}.${k}`
@@ -258,21 +105,51 @@ const billingModeLabel = computed(() => {
   }
 })
 
-function formatRange(min: number, max: number | null): string {
-  const maxLabel = max == null ? '∞' : String(max)
-  return `(${min}, ${maxLabel}]`
-}
+/** The rows of the panel: what each price is for, in the order people read a bill. A price nobody set for a rarer kind
+ *  (an hour's cache, images) is left out rather than shown as missing. */
+interface PriceLine { label: string; value: number | null; unit: string; scale: number }
+const lines = computed<PriceLine[]>(() => {
+  const pricing = props.model.pricing
+  if (!pricing) return []
+  const token = (key: string, value: number | null | undefined): PriceLine => ({ label: t(prefixKey(key)), value: value ?? null, unit: '', scale: perMillionScale })
+  if (pricing.billing_mode === BILLING_MODE_TOKEN) {
+    return [
+      token('inputPrice', pricing.input_price),
+      token('outputPrice', pricing.output_price),
+      token('cacheReadPrice', pricing.cache_read_price),
+      token('cacheWrite5mPrice', pricing.cache_write_price),
+      ...(pricing.cache_write_1h_price != null ? [token('cacheWrite1hPrice', pricing.cache_write_1h_price)] : []),
+      ...(pricing.cache_write_12h_price != null ? [token('cacheWrite12hPrice', pricing.cache_write_12h_price)] : []),
+      ...(pricing.image_input_price != null && pricing.image_input_price > 0 ? [token('imageInputPrice', pricing.image_input_price)] : []),
+      ...(pricing.image_output_price != null && pricing.image_output_price > 0 ? [token('imageOutputPrice', pricing.image_output_price)] : []),
+    ]
+  }
+  const single = (key: string, value: number, unit: string): PriceLine[] => [{ label: t(prefixKey(key)), value, unit: t(prefixKey(unit)), scale: 1 }]
+  if (pricing.billing_mode === BILLING_MODE_PER_REQUEST && pricing.per_request_price != null) return single('perRequestPrice', pricing.per_request_price, 'unitPerRequest')
+  if (pricing.billing_mode === BILLING_MODE_IMAGE && pricing.image_output_price != null) return single('imageOutputPrice', pricing.image_output_price, 'unitPerRequest')
+  if (pricing.billing_mode === BILLING_MODE_VIDEO && pricing.per_request_price != null) return single('videoPrice', pricing.per_request_price, 'unitPerSecond')
+  return []
+})
+const extent = computed(() => priceExtent(lines.value.filter((line) => line.value != null).map((line) => formatScaled(line.value, line.scale))))
+const isToken = computed(() => props.model.pricing?.billing_mode === BILLING_MODE_TOKEN)
+/** What a tier's single price is per; the seconds of a video stand beside each of them. */
+const tierUnit = computed(() => props.model.pricing?.billing_mode === BILLING_MODE_IMAGE ? t('modelPlaza.table.perUnitImage')
+  : props.model.pricing?.billing_mode === BILLING_MODE_PER_REQUEST ? t(prefixKey('unitPerRequest')) : '')
+/** The provider, where the list under a group of several does not say it. */
+const ownPlatform = computed(() => props.model.platform && props.platformHint && props.model.platform !== props.platformHint ? platformLabel(props.model.platform) : '')
 
+/** A price, or the dash the rows above use where there is none. */
+const shown = (value: number | null, scale: number) => formatScaled(value, scale).replace(/^-$/, '—')
 function formatInterval(iv: UserPricingInterval, pricing: UserSupportedModelPricing): string {
   if (pricing.billing_mode === BILLING_MODE_VIDEO) {
-    return `${formatScaled(iv.per_request_price, 1)} ${t(prefixKey('unitPerSecond'))}`
+    return `${shown(iv.per_request_price, 1)} ${t(prefixKey('unitPerSecond'))}`
   }
   if (pricing.billing_mode === BILLING_MODE_PER_REQUEST || pricing.billing_mode === BILLING_MODE_IMAGE) {
-    return formatScaled(iv.per_request_price, 1)
+    return shown(iv.per_request_price, 1)
   }
   const resolved = resolveIntervalPrices(iv, pricing)
-  const input = formatScaled(resolved.input_price, perMillionScale)
-  const output = formatScaled(resolved.output_price, perMillionScale)
+  const input = shown(resolved.input_price, perMillionScale)
+  const output = shown(resolved.output_price, perMillionScale)
   return `${input} / ${output}`
 }
 
@@ -334,3 +211,18 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', updatePosition)
 })
 </script>
+
+<style scoped>
+.model-chip { display: inline-block; max-width: 100%; }
+/* A name is one word. The soft underline says that something hangs from it. */
+:root body .model-chip-name:not(#ag) { display: inline-block; max-width: 100%; padding: 6px 0; cursor: help; font-size: var(--ag-type-caption); font-weight: 600; line-height: 20px; text-align: center; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); text-underline-offset: 4px; }
+:root body .model-chip-name:is(:hover, :focus-visible):not(#ag) { text-decoration-color: currentColor; }
+.model-chip-name > small { font-weight: 400; }
+:root body .model-chip-panel:not(#ag) { position: fixed; z-index: 99999; display: grid; gap: 8px; width: min(320px, calc(100vw - 32px)); padding: 12px 16px; pointer-events: none; }
+:root body .model-chip-panel > :is(p, dl):not(#ag) { margin: 0; }
+.model-chip-panel > p { text-align: center; }
+.model-chip-head, .model-chip-tier { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+:root body .model-chip-head:not(#ag) { padding-bottom: 7px; border-bottom: 1px solid color-mix(in srgb, currentColor 32%, transparent) !important; }
+.model-chip-panel > dl + .model-chip-head { margin-top: 4px; }
+.model-chip-tier > dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+</style>

@@ -1,82 +1,50 @@
 <template>
-  <div>
-    <!-- Multi-select Dropdown -->
-    <div class="relative mb-3">
-      <div
+  <!-- Which models: one room says how many and opens the list in place; closed, the chosen ones stand in thirds. Then what fills or empties the
+       list, and a room for a name the list does not have. -->
+  <div class="ag-sections model-picker" @keydown.esc="closeOnEscape">
+    <div class="ag-tool-room">
+      <button
+        type="button"
+        class="select-trigger flex items-center"
+        data-testid="model-picker"
+        :aria-expanded="showDropdown"
+        :aria-controls="showDropdown ? listId : undefined"
         @click="toggleDropdown"
-        class="cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 dark:border-dark-500 dark:bg-dark-700"
       >
-        <div class="grid grid-cols-2 gap-1.5">
-          <span
-            v-for="model in modelValue"
-            :key="model"
-            class="inline-flex items-center justify-between gap-1 rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 dark:bg-dark-600 dark:text-gray-300"
-          >
-            <span class="flex items-center gap-1 truncate">
-              <ModelIcon :model="model" size="14px" />
-              <span class="truncate">{{ model }}</span>
-            </span>
-            <button
-              :aria-label="t('common.removeValue', { value: model })"
-              type="button"
-              @click.stop="removeModel(model)"
-              class="shrink-0 rounded-full hover:bg-gray-200 dark:hover:bg-dark-500"
-            >
-              <Icon name="x" size="xs" class="h-3.5 w-3.5" />
-            </button>
-          </span>
-        </div>
-        <div class="mt-2 flex items-center justify-between border-t border-gray-200 pt-2 dark:border-dark-600">
-          <span class="text-xs text-gray-400">{{ t('admin.accounts.modelCount', { count: modelValue.length }) }}</span>
-          <Icon name="chevronDown" size="md" class="text-gray-400" />
-        </div>
+        <span class="select-value">{{ modelValue.length || !emptyText ? t('admin.accounts.modelCount', { count: modelValue.length }) : emptyText }}</span>
+        <span class="select-icon"><Icon name="chevronDown" size="md" :class="showDropdown && 'rotate-180'" /></span>
+      </button>
+    </div>
+
+    <div v-if="showDropdown" :id="listId" class="ag-sections">
+      <div class="ag-tool-room">
+        <input
+          v-model="searchQuery"
+          type="text"
+          class="input"
+          :aria-label="t('admin.accounts.searchModels')"
+          :placeholder="t('admin.accounts.searchModels')"
+        />
       </div>
-      <!-- Dropdown List -->
-      <div
-        v-if="showDropdown"
-        class="absolute left-0 right-0 top-full z-50 mt-1 rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-600 dark:bg-dark-700"
-      >
-        <div class="sticky top-0 border-b border-gray-200 bg-white p-2 dark:border-dark-600 dark:bg-dark-700">
-          <input
-            :aria-label="t('admin.accounts.searchModels')"
-            v-model="searchQuery"
-            type="text"
-            class="input w-full text-sm"
-            :placeholder="t('admin.accounts.searchModels')"
-            @click.stop
-          />
-        </div>
-        <div class="max-h-52 overflow-auto">
-          <div
-            v-for="model in filteredModels"
-            :key="model.value"
-            data-testid="model-option"
-            class="group flex items-center hover:bg-gray-100 dark:hover:bg-dark-600"
-          >
+      <div class="model-list">
+        <div v-if="filteredModels.length" class="ag-rooms" data-full="3">
+          <div v-for="model in filteredModels" :key="model.value" data-testid="model-option" class="model-cell">
             <button
               type="button"
+              role="checkbox"
               data-testid="select-model"
-              :aria-pressed="modelValue.includes(model.value)"
-              class="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-sm"
+              class="model-name"
+              :aria-checked="modelValue.includes(model.value)"
               @click="toggleModel(model.value)"
             >
-              <span
-                :class="[
-                  'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
-                  modelValue.includes(model.value)
-                    ? 'border-primary-500 bg-primary-500 text-white'
-                    : 'border-gray-300 dark:border-dark-500'
-                ]"
-              >
-                <Icon name="check" size="xs" v-if="modelValue.includes(model.value)" />
-              </span>
-              <ModelIcon :model="model.value" size="18px" />
-              <span class="truncate text-gray-900 dark:text-white">{{ model.value }}</span>
+              <span class="ag-check" aria-hidden="true" />
+              <ModelIcon :model="model.value" size="16px" />
+              <span>{{ model.value }}</span>
             </button>
             <button
               type="button"
               data-testid="copy-model-id"
-              class="mr-2 rounded p-1.5 text-gray-400 opacity-70 transition-colors hover:bg-gray-200 hover:text-primary-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group-hover:opacity-100 dark:text-gray-500 dark:hover:bg-dark-500 dark:hover:text-primary-400"
+              class="model-tool"
               :title="`${t('common.copy')} ${model.value}`"
               :aria-label="`${t('common.copy')} ${model.value}`"
               @click="copyModelId(model.value)"
@@ -84,62 +52,53 @@
               <Icon name="copy" size="sm" />
             </button>
           </div>
-          <div v-if="filteredModels.length === 0" class="px-3 py-4 text-center text-sm text-gray-500">
-            {{ t('admin.accounts.noMatchingModels') }}
-          </div>
         </div>
+        <p v-else class="model-none">{{ t('admin.accounts.noMatchingModels') }}</p>
       </div>
     </div>
 
-    <!-- Quick Actions -->
-    <div class="mb-4 flex flex-wrap gap-2">
-      <button
-        type="button"
-        @click="fillRelated"
-        class="rounded-lg border border-blue-200 px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-900/30"
-      >
-        {{ t('admin.accounts.fillRelatedModels') }}
-      </button>
+    <ul v-else-if="modelValue.length" class="ag-rooms model-chosen" data-full="3">
+      <li v-for="model in chosenModels" :key="model" class="model-cell">
+        <span class="model-name"><ModelIcon :model="model" size="16px" /><span>{{ model }}</span></span>
+        <button type="button" class="model-tool" :aria-label="t('common.removeValue', { value: model })" @click="removeModel(model)">
+          <Icon name="x" size="sm" />
+        </button>
+      </li>
+      <li v-if="modelValue.length > CLOSED_COUNT" class="model-cell">
+        <button type="button" class="model-more" :aria-expanded="showAll" @click="showAll = !showAll">
+          {{ showAll ? t('common.collapse') : `+${modelValue.length - chosenModels.length}` }}
+        </button>
+      </li>
+    </ul>
+
+    <div class="ag-floor">
+      <button type="button" class="btn btn-secondary" @click="fillRelated">{{ t('admin.accounts.fillRelatedModels') }}</button>
       <button
         v-if="canSyncUpstream && showSyncButton"
         type="button"
+        class="btn btn-secondary"
         data-testid="sync-upstream-models"
-        @click="syncUpstreamModels"
         :disabled="isSyncingUpstream"
-        class="rounded-lg border border-emerald-200 px-3 py-1.5 text-sm text-emerald-600 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/30"
+        @click="syncUpstreamModels"
       >
         {{ isSyncingUpstream ? t('admin.accounts.syncUpstreamModelsLoading') : t('admin.accounts.syncUpstreamModels') }}
       </button>
-      <button
-        type="button"
-        @click="clearAll"
-        class="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/30"
-      >
-        {{ t('admin.accounts.clearAllModels') }}
-      </button>
+      <button type="button" class="btn btn-secondary" :disabled="modelValue.length === 0" @click="clearAll">{{ t('admin.accounts.clearAllModels') }}</button>
     </div>
 
-    <!-- Custom Model Input -->
-    <div class="mb-3">
-      <label :for="`${fieldId}-custom-model`" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.accounts.customModelName') }}</label>
-      <div class="flex gap-2">
-        <input :id="`${fieldId}-custom-model`"
-          v-model="customModel"
-          type="text"
-          class="input flex-1"
-          :placeholder="t('admin.accounts.enterCustomModelName')"
-          @keydown.enter.prevent="handleEnter"
-          @compositionstart="isComposing = true"
-          @compositionend="isComposing = false"
-        />
-        <button
-          type="button"
-          @click="addCustom"
-          class="rounded-lg bg-primary-50 px-4 py-2 text-sm font-medium text-primary-600 hover:bg-primary-100 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50"
-        >
-          {{ t('admin.accounts.addModel') }}
-        </button>
-      </div>
+    <div class="ag-tool-room model-custom">
+      <span aria-hidden="true" />
+      <input
+        v-model="customModel"
+        type="text"
+        class="input"
+        :aria-label="t('admin.accounts.customModelName')"
+        :placeholder="t('admin.accounts.enterCustomModelName')"
+        @keydown.enter.prevent="handleEnter"
+        @compositionstart="isComposing = true"
+        @compositionend="isComposing = false"
+      />
+      <button type="button" class="btn btn-secondary" @click="addCustom">{{ t('admin.accounts.addModel') }}</button>
     </div>
   </div>
 </template>
@@ -157,7 +116,9 @@ import { allModels, getModelsByPlatform } from '@/composables/useModelWhitelist'
 import { supportsUpstreamModelSync } from '@/constants/platformCatalog'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
-const fieldId = useId()
+const listId = useId()
+/** Two rows of three: five names and the way to the rest. */
+const CLOSED_COUNT = 6
 
 const { t } = useI18n()
 
@@ -174,6 +135,8 @@ const props = withDefaults(defineProps<{
     api_key: string
   }
   showSyncButton?: boolean
+  /** What an empty list means here, for example "all models". */
+  emptyText?: string
 }>(), { showSyncButton: true })
 
 const emit = defineEmits<{
@@ -186,6 +149,7 @@ const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 
 const showDropdown = ref(false)
+const showAll = ref(false)
 const searchQuery = ref('')
 const customModel = ref('')
 const isComposing = ref(false)
@@ -255,9 +219,18 @@ const filteredModels = computed(() => {
   )
 })
 
+const chosenModels = computed(() => showAll.value || props.modelValue.length <= CLOSED_COUNT ? props.modelValue : props.modelValue.slice(0, CLOSED_COUNT - 1))
+
 const toggleDropdown = () => {
   showDropdown.value = !showDropdown.value
   if (!showDropdown.value) searchQuery.value = ''
+}
+
+// Escape closes the open list first and leaves the dialog around it alone.
+const closeOnEscape = (event: KeyboardEvent) => {
+  if (!showDropdown.value || event.isComposing) return
+  event.preventDefault()
+  toggleDropdown()
 }
 
 const removeModel = (model: string) => {
@@ -396,3 +369,26 @@ const clearAll = () => {
 }
 
 </script>
+
+<style scoped>
+/* On its own it is framed; as a part of a section it shares the section's walls. */
+.model-picker { border: 1px solid var(--ag-rule); }
+:is(.ag-sections, .ag-form-bare) > .model-picker { border: 0; }
+/* Six rows of 40px and the five lines between them. */
+.model-list { max-height: 245px; overflow-y: auto; }
+.model-chosen { margin: 0; padding: 0; list-style: none; }
+.model-cell { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: stretch; min-height: var(--ag-control); font-size: var(--ag-type-caption); line-height: 16px; }
+.model-name { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 0 4px 16px; text-align: left; overflow-wrap: anywhere; }
+.model-name > :last-child { min-width: 0; }
+.model-tool { display: flex; align-items: center; justify-content: center; }
+.model-more { grid-column: 1 / -1; font-weight: 600; }
+.model-cell button:is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.model-none { margin: 0; padding: 12px; text-align: center; font-size: var(--ag-type-caption); line-height: 16px; }
+/* The button stands on the quarter line of the title cards. */
+:root body .model-custom.ag-tool-room:not(#ag) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
+/* A phone has no room for the empty quarter: the name of the model takes it. */
+@media (max-width: 767px) {
+  :root body .model-custom.ag-tool-room:not(#ag) { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+  .model-custom > :first-child:empty { display: none; }
+}
+</style>

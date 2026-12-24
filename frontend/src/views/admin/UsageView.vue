@@ -1,128 +1,29 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <!-- The period first, above the figures it governs (owner, 7 December 2026: the range sat under the totals and the
-           interval wrapped to its own line). Each label sits above its control; the chart interval shares the line. -->
-      <div class="card ag-usage-range" data-testid="usage-range">
-        <div class="ag-usage-range-field">
-          <span class="ag-usage-range-label">{{ t('admin.dashboard.timeRange') }}</span>
-          <DateRangePicker
-            v-model:start-date="startDate"
-            v-model:end-date="endDate"
-            @change="onDateRangeChange"
-          />
-        </div>
-        <div class="ag-usage-range-field ag-usage-range-interval">
-          <span class="ag-usage-range-label">{{ t('admin.dashboard.granularity') }}</span>
-          <Select :aria-label="t('dashboard.granularity')" v-model="granularity" :options="granularityOptions" @change="loadChartData" />
-        </div>
-      </div>
+    <div class="ag-set">
+      <UsageScope v-model:start-date="startDate" v-model:end-date="endDate" :active="filterCount" @change="onDateRangeChange">
+        <UsageFilters ref="usageFiltersRef" v-model="filters" :mode="filterMode" :start-date="startDate" :end-date="endDate" :model-options="modelNameOptions" @change="applyFilters" @reset="resetFilters" />
+      </UsageScope>
       <UsageStatsCards :stats="usageStats" />
-      <UsageStudy
-        :start-date="startDate"
-        :end-date="endDate"
-        :filters="breakdownFilters"
-        :model-source="modelDistributionSource"
-        :granularity="granularity"
-        :reload-token="studyReloadToken"
-        @drill="handleStudyDrill"
-      />
-      <!-- Charts Section -->
-      <div class="space-y-4">
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <ModelDistributionChart
-            v-model:source="modelDistributionSource"
-            v-model:metric="modelDistributionMetric"
-            :model-stats="requestedModelStats"
-            :upstream-model-stats="upstreamModelStats"
-            :mapping-model-stats="mappingModelStats"
-            :loading="modelStatsLoading"
-            :show-source-toggle="true"
-            :show-metric-toggle="true"
-            :start-date="startDate"
-            :end-date="endDate"
-            :filters="breakdownFilters"
-          />
-          <GroupDistributionChart
-            v-model:metric="groupDistributionMetric"
-            :group-stats="groupStats"
-            :loading="chartsLoading"
-            :show-metric-toggle="true"
-            :start-date="startDate"
-            :end-date="endDate"
-            :filters="breakdownFilters"
-          />
-        </div>
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <EndpointDistributionChart
-            v-model:source="endpointDistributionSource"
-            v-model:metric="endpointDistributionMetric"
-            :endpoint-stats="inboundEndpointStats"
-            :upstream-endpoint-stats="upstreamEndpointStats"
-            :endpoint-path-stats="endpointPathStats"
-            :loading="endpointStatsLoading"
-            :show-source-toggle="true"
-            :show-metric-toggle="true"
-            :title="t('usage.endpointDistribution')"
-            :start-date="startDate"
-            :end-date="endDate"
-            :filters="breakdownFilters"
-          />
-          <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
-        </div>
-      </div>
-      <!-- 明细区：tab 栏 + 筛选 + 内容收进同一张卡片，消除割裂感 -->
-      <div class="card">
-        <UsageDetailTabs :active="activeTab" :label="t('admin.usage.title')" ranking @change="switchTab" />
+      <ViewTabs :model-value="activeTab" id-base="usage" :tabs="detailTabs" :label="t('admin.usage.title')" @update:model-value="switchTab" />
 
-        <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" class="border-b border-gray-100 dark:border-dark-700/50" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
-          <template #after-reset>
-            <div v-if="activeTab !== 'ranking'" class="relative" ref="columnDropdownRef">
-              <button
-                data-testid="usage-column-settings"
-                @click="showColumnDropdown = !showColumnDropdown"
-                class="btn btn-secondary px-2 md:px-3"
-                :title="t('admin.users.columnSettings')"
-                aria-haspopup="menu"
-                :aria-expanded="showColumnDropdown"
-              >
-                <Icon name="columns" size="sm" class="md:mr-1.5" />
-                <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
-              </button>
-              <!-- FloatingMenu keeps the column menu on screen and scrolls a long list inside it -->
-              <FloatingMenu
-                v-model:open="showColumnDropdown"
-                :anchor="columnDropdownRef"
-                role="menu"
-                :label="t('admin.users.columnSettings')"
-                data-testid="usage-column-menu"
-                class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
-              >
-                <button
-                  v-for="col in currentToggleableColumns"
-                  :key="col.key"
-                  role="menuitemcheckbox"
-                  :aria-checked="isCurrentColumnVisible(col.key)"
-                  :data-testid="`usage-column-toggle-${col.key}`"
-                  @click="toggleCurrentColumn(col.key)"
-                  class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-                >
-                  <span>{{ col.label }}</span>
-                  <Icon
-                    v-if="isCurrentColumnVisible(col.key)"
-                    name="check"
-                    size="sm"
-                    class="text-primary-500"
-                  />
-                </button>
-              </FloatingMenu>
-            </div>
+      <div :id="`usage-panel-${activeTab}`" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" :aria-labelledby="`usage-tab-${activeTab}`">
+        <UsageTools :busy="busy" :data-card="activeTab === 'charts' || undefined" @refresh="refreshData">
+          <template v-if="activeTab === 'charts'">
+            <Select :aria-label="t('admin.dashboard.modelSource')" :title="t('admin.dashboard.modelSource')" v-model="modelDistributionSource" :options="modelSourceOptions" :searchable="false" data-testid="usage-model-source" />
+            <Select :aria-label="t('dashboard.granularity')" :title="t('dashboard.granularity')" v-model="granularity" :options="granularityOptions" :searchable="false" @change="loadChartData" />
           </template>
-        </UsageFilters>
+          <Select v-else-if="activeTab === 'ranking'" :aria-label="t('admin.usage.study.users')" v-model="rankingLimit" :options="rankingLimits" :searchable="false" />
+          <UsageColumnMenu v-else-if="activeTab === 'errors'" :columns="errToggleableColumns" :hidden="errHiddenColumns" @toggle="toggleErrColumn" />
+          <template v-else>
+            <UsageColumnMenu :columns="toggleableColumns" :hidden="hiddenColumns" @toggle="toggleColumn" />
+            <button type="button" class="btn btn-secondary" :disabled="exporting" @click="exportToExcel">{{ t('usage.exportExcel') }}</button>
+            <button type="button" class="btn btn-secondary" data-tone="crit" @click="openCleanupDialog">{{ t('admin.usage.cleanup.button') }}</button>
+          </template>
+        </UsageTools>
 
-        <div v-show="activeTab === 'usage'" class="overflow-hidden rounded-b-2xl">
+        <div v-show="activeTab === 'usage'" class="ag-rooms" style="--ag-rooms: 1">
           <UsageTable
-            flat
             :data="usageLogs"
             :loading="loading"
             :columns="visibleColumns"
@@ -133,17 +34,72 @@
             @userClick="handleUserClick"
             @ipGeoBatchFailed="handleIpGeoBatchFailed"
           />
-          <Pagination
-            v-if="pagination.total > 0"
-            :page="pagination.page"
-            :total="pagination.total"
-            :total-is-lower-bound="pagination.totalIsLowerBound"
-            :page-size="pagination.page_size"
-            @update:page="handlePageChange"
-            @update:pageSize="handlePageSizeChange"
-          />
+          <div v-if="pagination.total > 0">
+            <Pagination
+              :page="pagination.page"
+              :total="pagination.total"
+              :total-is-lower-bound="pagination.totalIsLowerBound"
+              :page-size="pagination.page_size"
+              @update:page="handlePageChange"
+              @update:pageSize="handlePageSizeChange"
+            />
+          </div>
         </div>
-        <div v-show="activeTab === 'errors'" class="overflow-hidden rounded-b-2xl">
+
+        <!-- What the page opens on: which model, by whom and how fast (owner, 7 December), then the tokens and the shares. One
+             time axis runs down the left, so an hour stands at the same place in both plots and a hover marks it in both. -->
+        <div v-if="activeTab === 'charts'" class="ag-rooms" style="--ag-rooms: 1" data-ag-time-group="usage-trends" data-ag-time-gutter="56">
+          <UsageStudy
+            :start-date="startDate"
+            :end-date="endDate"
+            :filters="breakdownFilters"
+            :model-source="modelDistributionSource"
+            :granularity="granularity"
+            :labels="trendLabels"
+            :reload-token="studyReloadToken"
+            @drill="handleStudyDrill"
+          />
+          <div class="ag-rooms usage-token-trend" style="--ag-rooms: 1"><TokenUsageTrend total-above hide-y-axis-title :trend-data="trendData" :loading="chartsLoading" /></div>
+          <ModelDistributionChart
+            v-model:metric="modelDistributionMetric"
+            :source="modelDistributionSource"
+            :model-stats="requestedModelStats"
+            :upstream-model-stats="upstreamModelStats"
+            :mapping-model-stats="mappingModelStats"
+            :loading="modelStatsLoading"
+            :show-metric-toggle="true"
+            :start-date="startDate"
+            :end-date="endDate"
+            :filters="breakdownFilters"
+          />
+          <ChartTwins>
+            <GroupDistributionChart
+              v-model:metric="groupDistributionMetric"
+              :group-stats="groupStats"
+              :loading="chartsLoading"
+              :show-metric-toggle="true"
+              :start-date="startDate"
+              :end-date="endDate"
+              :filters="breakdownFilters"
+            />
+            <EndpointDistributionChart
+              v-model:source="endpointDistributionSource"
+              v-model:metric="endpointDistributionMetric"
+              :endpoint-stats="inboundEndpointStats"
+              :upstream-endpoint-stats="upstreamEndpointStats"
+              :endpoint-path-stats="endpointPathStats"
+              :loading="endpointStatsLoading"
+              :show-source-toggle="true"
+              :show-metric-toggle="true"
+              :title="t('usage.endpointDistribution')"
+              :start-date="startDate"
+              :end-date="endDate"
+              :filters="breakdownFilters"
+            />
+          </ChartTwins>
+        </div>
+
+        <div v-show="activeTab === 'errors'" class="ag-band">
           <OpsErrorLogTable
             flat
             :rows="errRows" :total="errTotal" :loading="errLoading"
@@ -157,10 +113,12 @@
             @update:pageSize="onErrPageSize"
             @ipGeoBatchFailed="handleIpGeoBatchFailed" />
         </div>
+
         <!-- 懒挂载：首次切到该 tab 才请求排行数据，之后随筛选自动刷新 -->
-        <div v-if="rankingMounted" v-show="activeTab === 'ranking'" class="overflow-hidden rounded-b-2xl">
+        <div v-if="rankingMounted" v-show="activeTab === 'ranking'" class="ag-band">
           <UserTokenRanking
             ref="rankingRef"
+            v-model:limit="rankingLimit"
             :start-date="startDate"
             :end-date="endDate"
             :filters="breakdownFilters"
@@ -191,7 +149,7 @@
 </template>
 
 <script setup lang="ts">
-import UsageDetailTabs from '@/components/common/UsageDetailTabs.vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
 import { cnyNumber } from '@/utils/currency'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -201,8 +159,11 @@ import { useAppStore } from '@/stores/app'; import { adminAPI } from '@/api/admi
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
-import AppLayout from '@/components/layout/AppLayout.vue'; import Pagination from '@/components/common/Pagination.vue'; import Select from '@/components/common/Select.vue'; import DateRangePicker from '@/components/common/DateRangePicker.vue'
-import FloatingMenu from '@/components/common/FloatingMenu.vue'
+import AppLayout from '@/components/layout/AppLayout.vue'; import Pagination from '@/components/common/Pagination.vue'; import Select from '@/components/common/Select.vue'
+import UsageScope from '@/components/admin/usage/UsageScope.vue'
+import UsageTools from '@/components/admin/usage/UsageTools.vue'
+import UsageColumnMenu from '@/components/admin/usage/UsageColumnMenu.vue'
+import { countUsageFilters } from '@/components/admin/usage/usageFilterFields'
 import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'; import UsageStudy from '@/components/admin/usage/UsageStudy.vue'; import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'; import UsageExportProgress from '@/components/admin/usage/UsageExportProgress.vue'
 import UserTokenRanking from '@/components/admin/usage/UserTokenRanking.vue'
@@ -214,7 +175,7 @@ import { listErrorLogs } from '@/api/admin/ops'
 import type { OpsErrorLog } from '@/api/admin/ops'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'; import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'; import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import EndpointDistributionChart from '@/components/charts/EndpointDistributionChart.vue'
-import Icon from '@/components/icons/Icon.vue'
+import ChartTwins from '@/components/charts/ChartTwins.vue'
 import type { AdminUsageLog, TrendDataPoint, ModelStat, GroupStat, EndpointStat, AdminUser } from '@/types'; import type { AdminUsageStatsResponse, AdminUsageQueryParams } from '@/api/admin/usage'
 
 const { t } = useI18n()
@@ -224,7 +185,7 @@ type EndpointSource = 'inbound' | 'upstream' | 'path'
 type ModelDistributionSource = 'requested' | 'upstream' | 'mapping'
 const route = useRoute()
 const usageStats = ref<AdminUsageStatsResponse | null>(null); const usageLogs = ref<AdminUsageLog[]>([]); const loading = ref(false); const exporting = ref(false)
-const trendData = ref<TrendDataPoint[]>([]); const requestedModelStats = ref<ModelStat[]>([]); const upstreamModelStats = ref<ModelStat[]>([]); const mappingModelStats = ref<ModelStat[]>([]); const groupStats = ref<GroupStat[]>([]); const chartsLoading = ref(false); const modelStatsLoading = ref(false); const granularity = ref<'day' | 'hour'>('hour')
+const trendData = ref<TrendDataPoint[]>([]); const requestedModelStats = ref<ModelStat[]>([]); const upstreamModelStats = ref<ModelStat[]>([]); const mappingModelStats = ref<ModelStat[]>([]); const groupStats = ref<GroupStat[]>([]); const chartsLoading = ref(true); const modelStatsLoading = ref(false); const granularity = ref<'day' | 'hour'>('hour')
 const modelDistributionMetric = ref<DistributionMetric>('tokens')
 const modelDistributionSource = ref<ModelDistributionSource>('requested')
 const loadedModelSources = reactive<Record<ModelDistributionSource, boolean>>({
@@ -293,10 +254,15 @@ const handleStudyDrill = (selection: { model?: string; userId?: number; userName
   if (selection.userId) usageFiltersRef.value?.setUserKeyword?.(selection.userName || '')
   activeTab.value = 'usage'
   applyFilters()
-  requestAnimationFrame(() => document.querySelector('[data-testid="usage-detail-tab"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  requestAnimationFrame(() => document.querySelector('#usage-tab-usage')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
 
 const granularityOptions = computed(() => [{ value: 'day', label: t('admin.dashboard.day') }, { value: 'hour', label: t('admin.dashboard.hour') }])
+/** Which name the charts count a model by. */
+const modelSourceOptions = computed(() => (['requested', 'upstream', 'mapping'] as const).map((value) => ({ value, label: t(`admin.usage.study.basis.${value}`) })))
+const trendLabels = computed(() => trendData.value.map((point) => point.date))
+const rankingLimit = ref(50)
+const rankingLimits = computed(() => [20, 50, 100, 200].map((count) => ({ value: count, label: t('admin.usage.tokenRanking.top', { count }) })))
 // Use local timezone to avoid UTC timezone issues
 const formatLD = (d: Date) => {
   const year = d.getFullYear()
@@ -664,7 +630,8 @@ const exportToExcel = async () => {
 
 // Column visibility
 const ALWAYS_VISIBLE = ['user', 'created_at']
-const DEFAULT_HIDDEN_COLUMNS = ['reasoning_effort', 'request_id', 'upstream_request_id', 'user_agent']
+/** Seven columns answer who, what, through which account, how much and how fast; the rest wait in the column menu. */
+const DEFAULT_HIDDEN_COLUMNS = ['username', 'api_key', 'reasoning_effort', 'endpoint', 'group', 'stream', 'billing_mode', 'request_id', 'upstream_request_id', 'user_agent', 'ip_address']
 const HIDDEN_COLUMNS_KEY = 'usage-hidden-columns'
 const HIDDEN_COLUMNS_VERSION_KEY = 'usage-hidden-columns-version'
 // 隐藏列版本链：每级只把当级新增列加入隐藏集，不重置用户已显式打开的列。
@@ -672,24 +639,24 @@ const HIDDEN_COLUMNS_PREV_VERSION = 'request-id-hidden-by-default'
 const HIDDEN_COLUMNS_CURRENT_VERSION = 'upstream-request-id-hidden-by-default'
 
 const allColumns = computed(() => [
-  { key: 'user', label: t('admin.usage.user'), sortable: false },
-  { key: 'username', label: t('admin.usage.username'), sortable: false },
-  { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
-  { key: 'account', label: t('admin.usage.account'), sortable: false },
-  { key: 'model', label: t('usage.model'), sortable: true },
-  { key: 'reasoning_effort', label: t('usage.reasoningEffort'), sortable: false },
-  { key: 'endpoint', label: t('usage.endpoint'), sortable: false },
-  { key: 'group', label: t('admin.usage.group'), sortable: false },
-  { key: 'stream', label: t('usage.type'), sortable: false },
-  { key: 'billing_mode', label: t('admin.usage.billingMode'), sortable: false },
-  { key: 'tokens', label: t('usage.tokens'), sortable: false },
-  { key: 'cost', label: t('usage.cost'), sortable: false },
-  { key: 'latency', label: t('usage.latency'), sortable: false, mobileLayout: 'stacked' as const },
-  { key: 'created_at', label: t('usage.time'), sortable: true },
-  { key: 'request_id', label: t('admin.usage.requestId'), sortable: false },
-  { key: 'upstream_request_id', label: t('admin.usage.upstreamRequestId'), sortable: false },
-  { key: 'user_agent', label: t('usage.userAgent'), sortable: false },
-  { key: 'ip_address', label: t('admin.usage.ipAddress'), sortable: false }
+  { key: 'user', label: t('admin.usage.user'), sortable: false, mobileRole: 'lead' as const },
+  { key: 'username', label: t('admin.usage.username'), sortable: false, mobileRole: 'more' as const },
+  { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false, mobileRole: 'more' as const },
+  { key: 'account', label: t('admin.usage.account'), sortable: false, mobileRole: 'more' as const },
+  { key: 'model', label: t('usage.model'), sortable: true, mobileRole: 'title' as const },
+  { key: 'reasoning_effort', label: t('usage.reasoningEffort'), sortable: false, mobileRole: 'more' as const },
+  { key: 'endpoint', label: t('usage.endpoint'), sortable: false, mobileRole: 'more' as const },
+  { key: 'group', label: t('admin.usage.group'), sortable: false, mobileRole: 'more' as const },
+  { key: 'stream', label: t('usage.type'), sortable: false, mobileRole: 'more' as const },
+  { key: 'billing_mode', label: t('admin.usage.billingMode'), sortable: false, mobileRole: 'more' as const },
+  { key: 'tokens', label: t('usage.tokens'), sortable: false, mobileRole: 'pair' as const },
+  { key: 'cost', label: t('usage.cost'), sortable: false, mobileRole: 'corner' as const },
+  { key: 'latency', label: t('usage.latency'), sortable: false, mobileRole: 'pair' as const },
+  { key: 'created_at', label: t('usage.time'), sortable: true, mobileRole: 'lead' as const },
+  { key: 'request_id', label: t('admin.usage.requestId'), sortable: false, mobileRole: 'more' as const },
+  { key: 'upstream_request_id', label: t('admin.usage.upstreamRequestId'), sortable: false, mobileRole: 'more' as const },
+  { key: 'user_agent', label: t('usage.userAgent'), sortable: false, mobileRole: 'more' as const },
+  { key: 'ip_address', label: t('admin.usage.ipAddress'), sortable: false, mobileRole: 'more' as const }
 ])
 
 const hiddenColumns = reactive<Set<string>>(new Set())
@@ -703,8 +670,6 @@ const visibleColumns = computed(() =>
     ALWAYS_VISIBLE.includes(col.key) || !hiddenColumns.has(col.key)
   )
 )
-
-const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 
 const toggleColumn = (key: string) => {
   if (hiddenColumns.has(key)) {
@@ -722,7 +687,7 @@ const toggleColumn = (key: string) => {
 
 // ---- 错误请求 tab 列设置(与用量明细同机制,独立存储) ----
 const ERR_ALWAYS_VISIBLE = ['user', 'status', 'created_at', 'actions']
-const ERR_DEFAULT_HIDDEN_COLUMNS = ['user_agent']
+const ERR_DEFAULT_HIDDEN_COLUMNS = ['api_key', 'platform', 'endpoint', 'group', 'type', 'user_agent', 'client_ip']
 const ERR_HIDDEN_COLUMNS_KEY = 'usage-error-hidden-columns'
 
 // key 集合须与 OpsErrorLogTable 内部 allColumns 一致
@@ -779,15 +744,6 @@ const loadSavedErrColumns = () => {
   }
 }
 
-// 列设置下拉按当前 tab 分发
-const currentToggleableColumns = computed(() =>
-  activeTab.value === 'errors' ? errToggleableColumns.value : toggleableColumns.value
-)
-const isCurrentColumnVisible = (key: string) =>
-  activeTab.value === 'errors' ? !errHiddenColumns.has(key) : isColumnVisible(key)
-const toggleCurrentColumn = (key: string) =>
-  activeTab.value === 'errors' ? toggleErrColumn(key) : toggleColumn(key)
-
 const loadSavedColumns = () => {
   try {
     const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY)
@@ -818,8 +774,12 @@ const loadSavedColumns = () => {
 }
 
 // Detail tabs
-type DetailTab = 'usage' | 'errors' | 'ranking'
-const activeTab = ref<DetailTab>('usage')
+type DetailTab = 'usage' | 'errors' | 'ranking' | 'charts'
+// A link that names a user leads to that user's records.
+const activeTab = ref<DetailTab>(route.query.user_id ? 'usage' : 'charts')
+const filterMode = computed(() => activeTab.value === 'errors' || activeTab.value === 'ranking' ? activeTab.value : 'usage')
+const filterCount = computed(() => countUsageFilters(filters.value, filterMode.value))
+const detailTabs = computed(() => (['charts', 'usage', 'ranking', 'errors'] as const).map((value) => ({ value, label: t(`usage.tabs.${value}`) })))
 const usageFiltersRef = ref<InstanceType<typeof UsageFilters> | null>(null)
 const rankingMounted = ref(false)
 const rankingRef = ref<InstanceType<typeof UserTokenRanking> | null>(null)
@@ -839,6 +799,8 @@ const errTotal = ref(0)
 const errSortBy = ref('created_at')
 const errSortOrder = ref<'asc' | 'desc'>('desc')
 const showErrorModal = ref(false)
+/** The view on screen is loading: its reload button turns and waits. */
+const busy = computed(() => activeTab.value === 'errors' ? errLoading.value : activeTab.value === 'charts' ? chartsLoading.value || modelStatsLoading.value : loading.value)
 const selectedErrorId = ref<number | null>(null)
 
 // 注意：'YYYY-MM-DDT00:00:00' 无时区后缀，按本地时区解析后再转 UTC——与页面其它日期处理语义一致，刻意如此，勿改成 'T00:00:00Z'
@@ -885,15 +847,6 @@ const onErrPage = (p: number) => { errPage.value = p; loadAdminErrors() }
 const onErrPageSize = (s: number) => { errPageSize.value = s; errPage.value = 1; loadAdminErrors() }
 const openError = (id: number) => { selectedErrorId.value = id; showErrorModal.value = true }
 
-const showColumnDropdown = ref(false)
-const columnDropdownRef = ref<HTMLElement | null>(null)
-
-const handleColumnClickOutside = (event: MouseEvent) => {
-  if (columnDropdownRef.value && !columnDropdownRef.value.contains(event.target as HTMLElement)) {
-    showColumnDropdown.value = false
-  }
-}
-
 onMounted(() => {
   applyRouteQueryFilters()
   void loadRouteUserFilterLabel()
@@ -905,9 +858,8 @@ onMounted(() => {
   }, 120)
   loadSavedColumns()
   loadSavedErrColumns()
-  document.addEventListener('click', handleColumnClickOutside)
 })
-onUnmounted(() => { abortController?.abort(); exportAbortController?.abort(); document.removeEventListener('click', handleColumnClickOutside) })
+onUnmounted(() => { abortController?.abort(); exportAbortController?.abort() })
 
 watch(modelDistributionSource, (source) => {
   void loadModelStats(source)
@@ -915,3 +867,8 @@ watch(modelDistributionSource, (source) => {
 
 defineExpose({ requestedModelStats, refreshData })
 </script>
+
+<style scoped>
+/* Where the study's plot and its key stand one above the other, so do these: an hour has one place on the page. */
+@container plot-room (max-width: 55.99rem) { .usage-token-trend :deep(.ag-token-trend > .ag-rooms) { grid-template-columns: minmax(0, 1fr); } }
+</style>

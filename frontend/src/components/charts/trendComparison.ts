@@ -18,10 +18,19 @@ export interface ComparisonCanvas extends HTMLCanvasElement {
 
 export const comparisonDashes = ['', '6 4', '2 3', '10 3 2 3']
 
+/** Dates at one even stride, mirrored about the middle of the plot: both ends when the stride divides the range, else
+ * the same margin at each end. Never 26, 28, 29, 31. */
 export function comparisonTickIndices(length: number, width: number): number[] {
-  const count = Math.min(length, Math.max(2, Math.min(8, Math.floor((width - 100) / 72))))
   if (length <= 1) return length ? [0] : []
-  return Array.from(new Set(Array.from({ length: count }, (_, index) => Math.round(index * (length - 1) / (count - 1)))))
+  const count = Math.min(length, Math.max(2, Math.min(8, Math.floor((width - 100) / 72))))
+  const last = length - 1
+  const least = Math.max(1, Math.ceil(last / (count - 1)))
+  const strides = Array.from({ length: last - least + 1 }, (_, index) => least + index)
+  const stride = strides.slice(0, 2).find((value) => last % value === 0)
+    ?? strides.find((value) => (last % value) % 2 === 0) ?? last
+  const ticks: number[] = []
+  for (let index = (last % stride) / 2; index <= last; index += stride) ticks.push(index)
+  return ticks
 }
 
 export function comparisonDateLabel(label: string): string {

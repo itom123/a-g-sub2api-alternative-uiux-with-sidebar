@@ -1,123 +1,81 @@
 <template>
-  <div
-    class="ag-pagination flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 dark:border-dark-700 dark:bg-dark-800 sm:px-6"
-  >
-    <div class="ag-pagination-phone flex flex-1 items-center justify-between sm:hidden">
-      <!-- Mobile pagination -->
+  <!-- One quiet line. A list that fits on its page says how many rows it has and nothing else: no page buttons that
+       cannot be pressed, no page size that would change nothing (DESIGN.md, Composition: rule 5). -->
+  <div class="ag-pagination flex items-center justify-between gap-3" :data-single="singlePage || undefined">
+    <p class="ag-pagination-count" data-testid="pagination-count">
+      <template v-if="singlePage"><span>{{ total }}</span> {{ t('pagination.results', total) }}</template>
+      <template v-else>
+        <span class="sr-only">{{ t('pagination.showing') }}</span>
+        <span>{{ fromItem }}</span><span aria-hidden="true">–</span><span class="sr-only"> {{ t('pagination.to') }} </span><span>{{ toItem }}</span>
+        {{ totalIsLowerBound ? t('pagination.ofAtLeast') : t('pagination.of') }}
+        <span>{{ total }}</span>
+      </template>
+    </p>
+
+    <div v-if="showPageSizeSelector && !fitsSmallestPage" class="ag-pagination-size hidden items-center gap-2 sm:flex">
+      <span aria-hidden="true">{{ t('pagination.perPage') }}</span>
+      <div class="page-size-select w-20">
+        <Select
+          :aria-label="t('pagination.perPage')"
+          :model-value="pageSize"
+          :options="pageSizeSelectOptions"
+          @update:model-value="handlePageSizeChange"
+        />
+      </div>
+    </div>
+
+    <div v-if="showJump && !singlePage" class="hidden items-center gap-2 sm:flex">
+      <span>{{ t('pagination.jumpTo') }}</span>
+      <input
+        :aria-label="t('pagination.jumpTo')"
+        v-model="jumpPage"
+        type="number"
+        min="1"
+        :max="totalPages"
+        class="input w-20 text-sm"
+        :placeholder="t('pagination.jumpPlaceholder')"
+        @keyup.enter="submitJump"
+      />
+      <button type="button" class="btn btn-ghost btn-sm" @click="submitJump">{{ t('pagination.jumpAction') }}</button>
+    </div>
+
+    <nav v-if="!singlePage" class="ag-pagination-pages" :aria-label="t('pagination.navigation')">
       <button
-        @click="goToPage(page - 1)"
+        type="button"
+        class="ag-pager"
         :disabled="page === 1"
-        class="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-200 dark:hover:bg-dark-600"
+        :aria-label="t('pagination.previous')"
+        @click="goToPage(page - 1)"
       >
-        {{ t('pagination.previous') }}
+        <Icon name="chevronLeft" size="md" aria-hidden="true" />
       </button>
-      <span class="text-sm text-gray-700 dark:text-gray-300">
+      <span class="ag-pager-of sm:hidden">
         {{ totalIsLowerBound
           ? t('pagination.pageOfAtLeast', { page, total: totalPages })
           : t('pagination.pageOf', { page, total: totalPages }) }}
       </span>
       <button
-        @click="goToPage(page + 1)"
-        :disabled="page === totalPages"
-        class="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-200 dark:hover:bg-dark-600"
+        v-for="(pageNum, index) in visiblePages"
+        :key="`${pageNum}-${index}`"
+        type="button"
+        class="ag-pager hidden sm:inline-flex"
+        :disabled="typeof pageNum !== 'number'"
+        :aria-label="typeof pageNum === 'number' ? t('pagination.goToPage', { page: pageNum }) : undefined"
+        :aria-current="pageNum === page ? 'page' : undefined"
+        @click="typeof pageNum === 'number' && goToPage(pageNum)"
       >
-        {{ t('pagination.next') }}
+        {{ pageNum }}
       </button>
-    </div>
-
-    <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
-      <!-- Desktop pagination info -->
-      <div class="flex items-center space-x-4">
-        <p class="text-sm text-gray-700 dark:text-gray-300">
-          {{ t('pagination.showing') }}
-          <span class="font-medium">{{ fromItem }}</span>
-          {{ t('pagination.to') }}
-          <span class="font-medium">{{ toItem }}</span>
-          {{ totalIsLowerBound ? t('pagination.ofAtLeast') : t('pagination.of') }}
-          <span class="font-medium">{{ total }}</span>
-          {{ t('pagination.results') }}
-        </p>
-
-        <!-- Page size selector -->
-        <div v-if="showPageSizeSelector" class="flex items-center space-x-2">
-          <span class="text-sm text-gray-700 dark:text-gray-300"
-            >{{ t('pagination.perPage') }}:</span
-          >
-          <div class="page-size-select w-20">
-            <Select
-              :aria-label="t('pagination.perPage')"
-              :model-value="pageSize"
-              :options="pageSizeSelectOptions"
-              @update:model-value="handlePageSizeChange"
-            />
-          </div>
-        </div>
-
-        <div v-if="showJump" class="flex items-center space-x-2">
-          <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('pagination.jumpTo') }}</span>
-          <input
-            :aria-label="t('pagination.jumpTo')"
-            v-model="jumpPage"
-            type="number"
-            min="1"
-            :max="totalPages"
-            class="input w-20 text-sm"
-            :placeholder="t('pagination.jumpPlaceholder')"
-            @keyup.enter="submitJump"
-          />
-          <button type="button" class="btn btn-ghost btn-sm" @click="submitJump">
-            {{ t('pagination.jumpAction') }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Desktop pagination buttons -->
-      <nav
-        class="relative z-0 inline-flex -space-x-px rounded-md shadow-sm"
-        :aria-label="t('pagination.navigation')"
+      <button
+        type="button"
+        class="ag-pager"
+        :disabled="page === totalPages"
+        :aria-label="t('pagination.next')"
+        @click="goToPage(page + 1)"
       >
-        <!-- Previous button -->
-        <button
-          @click="goToPage(page - 1)"
-          :disabled="page === 1"
-          class="relative inline-flex items-center rounded-l-md border border-gray-300 bg-white px-2 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600"
-          :aria-label="t('pagination.previous')"
-        >
-          <Icon name="chevronLeft" size="md" />
-        </button>
-
-        <!-- Page numbers -->
-        <button
-          v-for="(pageNum, index) in visiblePages"
-          :key="`${pageNum}-${index}`"
-          @click="typeof pageNum === 'number' && goToPage(pageNum)"
-          :disabled="typeof pageNum !== 'number'"
-          :class="[
-            'relative inline-flex items-center border px-4 py-2 text-sm font-medium',
-            pageNum === page
-              ? 'z-10 border-primary-500 bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400'
-              : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-300 dark:hover:bg-dark-600',
-            typeof pageNum !== 'number' && 'cursor-default'
-          ]"
-          :aria-label="
-            typeof pageNum === 'number' ? t('pagination.goToPage', { page: pageNum }) : undefined
-          "
-          :aria-current="pageNum === page ? 'page' : undefined"
-        >
-          {{ pageNum }}
-        </button>
-
-        <!-- Next button -->
-        <button
-          @click="goToPage(page + 1)"
-          :disabled="page === totalPages"
-          class="relative inline-flex items-center rounded-r-md border border-gray-300 bg-white px-2 py-2 text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600"
-          :aria-label="t('pagination.next')"
-        >
-          <Icon name="chevronRight" size="md" />
-        </button>
-      </nav>
-    </div>
+        <Icon name="chevronRight" size="md" aria-hidden="true" />
+      </button>
+    </nav>
   </div>
 </template>
 
@@ -156,6 +114,10 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<Emits>()
 
 const totalPages = computed(() => Math.ceil(props.total / props.pageSize))
+/** Everything is already on screen. A lower-bound total may still hide more rows, so it keeps its controls. */
+const singlePage = computed(() => !props.totalIsLowerBound && props.page === 1 && totalPages.value <= 1)
+/** Even the smallest page size shows every row, so choosing one would change nothing. */
+const fitsSmallestPage = computed(() => singlePage.value && props.total <= Math.min(...pageSizeSelectOptions.value.map((option) => option.value)))
 
 const fromItem = computed(() => {
   if (props.total === 0) return 0
@@ -245,9 +207,3 @@ const submitJump = () => {
   goToPage(nextPage)
 }
 </script>
-
-<style scoped>
-.page-size-select :deep(.select-trigger) {
-  @apply px-3 py-1.5 text-sm;
-}
-</style>

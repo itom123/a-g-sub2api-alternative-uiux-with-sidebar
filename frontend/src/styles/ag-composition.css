@@ -1,0 +1,750 @@
+/*
+ * AG_> composition: every page is shot flat-on. Loaded after ag-system.css, which holds the tokens, type and controls.
+ * The rules are DESIGN.md, "Composition"; the short form:
+ *
+ *   1. One axis. Everything is centred on it, or stands left of it with a twin of the same width on the right.
+ *   2. Equal rooms. A page is one frame cut into halves, thirds or quarters, never 62 and 38. Rooms share their walls:
+ *      the frame is ink, the rooms are paper laid on it 1px apart, so a quarter line and a half line are one line.
+ *   3. One module. Heights and gaps are multiples of 16px: bands 48, headers 64, margins 32 on all four sides.
+ *   4. A section opens with a title card: its name on the axis, a control in each outer quarter.
+ *   5. One star. The page's main figure alone gets a frame inside the frame.
+ *   6. One figure, one place; a control that would change nothing is not drawn; detail waits behind a named tab.
+ *   7. Rows mirror: the first column is flush left, the last flush right, everything between is centred.
+ */
+:root { --ag-u: 16px; --ag-band: 48px; --ag-margin: 32px; --ag-set-limit: 1344px; }
+@media (max-width: 1023px) { :root { --ag-margin: 16px; } }
+
+/* ===================================================================== 1. The set: one frame, equal rooms */
+.ag-shell { --ag-page-inset: var(--ag-margin); --ag-page-limit: calc(var(--ag-set-limit) + 2 * var(--ag-margin)); }
+/* Touching frames share one line (owner, 5 December: "whenever the edges of boxes converge, the thickness doubles"): the 1px of ink between two rooms. A room draws no frame. */
+:root body .ag-set:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; margin: 0; padding: 1px; background: var(--ag-rule); }
+.ag-set > *, .ag-rooms > * { min-width: 0; background: var(--ag-paper); }
+.ag-rooms { display: grid; grid-template-columns: repeat(var(--ag-rooms, 2), minmax(0, 1fr)); gap: 1px; }
+.ag-rooms.ag-rooms, .ag-set > .ag-rooms { background: var(--ag-rule); }
+.ag-rooms > :only-child { grid-column: 1 / -1; }
+.ag-room { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(var(--ag-u) * 1.5) var(--ag-u); text-align: center; }
+@media (max-width: 767px) { .ag-rooms[data-stack] { grid-template-columns: minmax(0, 1fr); } .ag-rooms[data-pair] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* The title card: name on the axis, a control filling each outer quarter. An empty quarter stays, as the twin. */
+.ag-title-card { --ag-quarter: calc((100% - 3px) / 4); display: grid; grid-template-columns: var(--ag-quarter) minmax(0, 1fr) var(--ag-quarter); gap: 1px; align-items: stretch; min-height: var(--ag-band); background: var(--ag-rule) !important; }
+.ag-title-card > * { min-width: 0; background: var(--ag-paper); }
+.ag-title-card > :is(h2, h3, h4) { display: flex; align-items: center; justify-content: center; gap: var(--ag-u); }
+:root body .ag-title-card > h2:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); }
+:root body .ag-title-card > :is(h3, h4, h2[data-plain]):not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
+:root body .ag-title-card > :is(h2, h3, h4):not(#ag) { padding: 4px var(--ag-u); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.ag-title-card > h2:not([data-plain])::before, .ag-title-card > h2:not([data-plain])::after { content: ''; flex: none; width: 8px; height: 8px; background: var(--ag-zone); }
+.ag-title-side { display: flex; align-items: stretch; }
+
+/* A control in a room is the room: no box inside the box, its word on the room's own centre. */
+:root body .ag-fill .select-trigger:not(#ag), :root body .ag-fill.ag-select .select-trigger:not(#ag) { position: relative; justify-content: center; width: 100%; height: 100%; min-height: var(--ag-band); padding: 0 calc(var(--ag-u) * 2); border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); }
+:root body .ag-fill .select-value:not(#ag) { flex: 0 1 auto; text-align: center; }
+:root body .ag-fill .select-icon:not(#ag) { position: absolute; top: 50%; right: 12px; margin: 0; transform: translateY(-50%); }
+.ag-fill, .ag-fill > .ag-select { flex: 1 1 auto; width: 100%; min-width: 0; }
+:root body .ag-fill .select-trigger:is(:hover, :focus-visible, [aria-expanded='true']):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+
+/* ===================================================================== 2. The star (rule 5) */
+.ag-star { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-items: center; row-gap: var(--ag-u); padding-block: calc(var(--ag-u) * 3); text-align: center; }
+.ag-star::before { content: ''; position: absolute; inset: 7px; border: 1px solid var(--ag-rule); pointer-events: none; }
+/* Words take the full width; the meter runs from the first quarter line to the third; the button is the middle eighth
+   on each side of the axis. */
+.ag-star > *, .ag-star > .account-runway > * { grid-column: 1 / -1; min-width: 0; max-width: calc(100% - 4 * var(--ag-u)); }
+.ag-star [data-span='half'] { grid-column: 2 / 4; width: 100%; max-width: none; }
+.ag-star [data-span='quarter'] { grid-column: 2 / 4; width: 50%; max-width: none; }
+@media (max-width: 767px) { .ag-star :is([data-span='half'], [data-span='quarter']) { grid-column: 1 / -1; width: calc(100% - 4 * var(--ag-u)); } }
+
+/* ===================================================================== 3. Figures and tabs in equal rooms */
+.ag-figures { margin: 0; }
+:root body .ag-figures > div:not(#ag) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: calc(var(--ag-u) * 6); padding: var(--ag-u); text-align: center; }
+:root body .ag-figures dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-figures dd:not(#ag) { margin: 0; font-size: var(--ag-type-heading); font-weight: 700; line-height: 32px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+:root body .ag-figures dd.ag-figure-note:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+
+/* A reading that is a word, not a number, takes the title size; one that needs action takes its signal's ink. */
+:root body .ag-figures[data-words] dd:not(.ag-figure-note):not(#ag) { font-size: var(--ag-type-title); line-height: 24px; }
+:root body .ag-figures dd[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .ag-figures dd[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
+
+.ag-view-tabs { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 1px; background: var(--ag-rule); }
+:root body .ag-view-tab:not(#ag) { position: relative; min-width: 0; min-height: var(--ag-band); padding: 0 8px; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+:root body .ag-view-tab:not(#ag) { white-space: normal; padding-block: 4px; }
+:root body .ag-view-tab[aria-selected='true']:not(#ag) { font-weight: 700; color: var(--ag-ink) !important; }
+/* The chosen tab opens into the room below: its lower wall is gone and the zone's bar stands on its head. */
+:root body .ag-view-tab[aria-selected='true']:not(#ag)::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--ag-zone); }
+:root body .ag-view-tab[aria-selected='true']:not(#ag)::after { content: ''; position: absolute; inset: auto 0 -1px; height: 1px; background: var(--ag-paper); }
+:root body .ag-view-tab:hover:not(#ag) { text-decoration: underline; text-underline-offset: 5px; }
+:root body .ag-view-tab:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -5px; }
+.ag-view-tab > span { margin-inline-start: 8px; }
+:root body .ag-view-tab-count:not(#ag) { font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-view-tab-alert:not(#ag) { font-weight: 600; color: var(--ag-warn-ink) !important; }
+:root body .ag-view-tab-alert[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
+
+/* ===================================================================== 3. Pagination (rule 5) */
+:root body .ag-pagination:not(#ag) { min-height: var(--ag-control); padding: 0; border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
+:root body .ag-pagination[data-single]:not(#ag) { min-height: 0; }
+.ag-pagination-count { margin-inline-end: auto; font-variant-numeric: tabular-nums; }
+:root body .ag-pagination .select-trigger:not(#ag) { min-height: var(--ag-control-sm); height: var(--ag-control-sm); padding-block: 0; font-size: var(--ag-type-caption); }
+.ag-pagination-pages { display: inline-flex; align-items: center; }
+:root body .ag-pager:not(#ag) { align-items: center; justify-content: center; min-width: var(--ag-control-sm); height: var(--ag-control-sm); padding: 0 var(--ag-g-7); border: 0 !important; background: transparent !important; color: var(--ag-ink); font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
+:root body .ag-pager:not(.hidden):not(#ag) { display: inline-flex; }
+:root body .ag-pager[aria-current='page']:not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 700; }
+:root body .ag-pager:disabled:not(#ag) { border: 0 !important; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); opacity: 1; }
+:root body .ag-pager:not(:disabled):not([aria-current]):hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -1px; }
+.ag-pager-of { padding-inline: var(--ag-g-7); }
+@media (max-width: 639px) {
+  :root body .ag-pager:not(.hidden):not(#ag) { min-width: var(--ag-control); height: var(--ag-control); }
+}
+
+/* The foot of a list is a title card too: count, pages on the axis, page size. */
+:root body .ag-pagination:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: var(--ag-band); padding: 0 var(--ag-u); }
+:root body .ag-pagination[data-single]:not(#ag) { display: flex; justify-content: center; min-height: var(--ag-band); }
+:root body .ag-pagination[data-single] .ag-pagination-count:not(#ag) { margin: 0 auto; }
+.ag-pagination > .ag-pagination-pages { grid-column: 2; grid-row: 1; }
+.ag-pagination > .ag-pagination-count { grid-column: 1; grid-row: 1; }
+.ag-pagination > .ag-pagination-size { grid-column: 3; grid-row: 1; justify-self: end; }
+
+/* ===================================================================== 5. The shell */
+/* The header is a title card: tools, the page's name on the axis of the page below it, the account. A sum is never cut:
+   where the room is short, the name gives way. */
+:root body .ag-app-header .ag-header-content:not(#ag) { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: var(--ag-u); }
+.ag-header-lead { display: flex; align-items: center; min-width: 0; }
+:root body .ag-header-location:not(#ag) { justify-self: center; text-align: center; }
+:root body .ag-breadcrumb:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-u); }
+.ag-breadcrumb::before, .ag-breadcrumb::after { content: ''; flex: none; width: 8px; height: 8px; background: var(--ag-zone); }
+:root body .ag-breadcrumb-page:not(#ag) { font-size: var(--ag-type-title); line-height: 24px; }
+:root body .ag-app-header .ag-header-actions:not(#ag) { justify-self: end; max-width: none; }
+:root body .ag-app-header .ag-header-actions.ag-header-lead:not(#ag) { justify-self: start; }
+/* The outer edges of the first tool and of the account tile stand on the frame's own edges. */
+:root body .ag-app-header .ag-header-lead .ag-header-action:first-child:not(#ag) { padding-inline-start: 0; }
+:root body .ag-app-header .ag-header-account:not(#ag) { display: flex; align-items: center; justify-content: flex-end; width: auto !important; min-width: 0 !important; padding: 0 !important; }
+/* Two readouts, two lines each, on the same two baselines. */
+:root body .ag-app-header :is(.subscription-mini, .ag-header-cash):not(#ag) { display: block; height: 40px; min-height: 0; }
+:root body .ag-app-header :is(.subscription-mini-trigger, .ag-header-readout):not(#ag) { display: grid; grid-template-rows: 16px 20px; align-content: center; justify-items: center; height: 40px; text-align: center; }
+:root body .ag-app-header :is(.subscription-mini-name, .ag-header-readout-caption):not(#ag) { grid-row: 1; line-height: 16px; }
+:root body .ag-app-header :is(.subscription-mini-value, .ag-header-readout-value):not(#ag) { grid-row: 2; line-height: 20px; }
+:root body .ag-app-header .subscription-mini-line:not(#ag) { bottom: -2px; }
+@media (min-width: 1024px) and (max-width: 1151px) { .subscription-mini-remaining { display: none; } }
+
+/* The sidebar is an index on one line pitch: the names of the parts, the pages and the gaps all sit on it. */
+.ag-shell { --ag-row: 32px; }
+@media (min-width: 1024px) and (max-height: 1120px) { .ag-shell { --ag-row: 28px; } }
+:root body .sidebar .sidebar-header:not(#ag) { justify-content: center; padding-inline: 0; }
+:root body .sidebar .sidebar-header .sidebar-brand:not(#ag) { flex: none; width: auto; }
+/* The index starts level with the frame beside it. */
+:root body .sidebar .sidebar-nav:not(#ag) { padding: var(--ag-margin) 12px; }
+:root body .sidebar .sidebar-nav :is(.ag-nav-zone-label, .sidebar-link):not(#ag) { height: var(--ag-row); min-height: var(--ag-row); margin: 0; padding-block: 0; }
+:root body .sidebar .sidebar-section + .sidebar-section:not(#ag) { margin: calc(var(--ag-row) / 2) 0 0; }
+:root body .sidebar .ag-nav-zone-label:not(#ag), :root body .sidebar .sidebar-section:first-child .ag-nav-zone-label:not(#ag) { gap: 17px; margin: 0; padding-inline: 17px 12px; }
+:root body .ag-console-switch:not(#ag) { margin: 0; border: 0; border-bottom: 1px solid var(--ag-rule); }
+:root body .ag-console-switch > button:not(#ag) { min-height: var(--ag-band); }
+:root body .sidebar .ag-sidebar-foot:not(#ag) { display: grid; grid-template-columns: 1fr 1fr; flex: none; margin-top: auto; border-top: 1px solid var(--ag-rule); }
+:root body .ag-sidebar-foot-action:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: var(--ag-band); }
+:root body .ag-sidebar-foot-action + .ag-sidebar-foot-action:not(#ag) { border-left: 1px solid var(--ag-rule) !important; }
+:root body .ag-sidebar-foot-action > svg:not(#ag) { width: var(--ag-icon-nav); height: var(--ag-icon-nav); }
+:root body .ag-sidebar-foot-action:hover:not(#ag) { filter: var(--ag-halo); }
+@media (max-width: 1023px) {
+  :root body .ag-app-header .ag-header-content:not(#ag) { grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding-block: 8px; }
+  :root body .ag-app-header .ag-header-location:not(#ag) { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
+  :root body .ag-app-header .ag-header-actions:not(.ag-header-lead):not(#ag) { grid-column: 2 / -1; }
+}
+
+/* ===================================================================== 6. Account page (用量与余额) */
+:root body .account-caption:not(#ag) { margin: 0; font-size: var(--ag-type-caption); font-weight: 400; line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.account-hero-amount { width: 100%; container-type: inline-size; }
+:root body .account-hero-figure:not(#ag) { margin: 0; font-size: clamp(var(--ag-type-body), 160cqi / var(--ag-digits), var(--ag-g-64)); font-weight: 700; line-height: 80px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 767px) { :root body .account-hero-figure:not(#ag) { font-size: clamp(var(--ag-type-body), 150cqi / var(--ag-digits), var(--ag-g-50)); line-height: 64px; } }
+.account-runway { display: contents; }
+:root body .account-runway-figure:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .account-runway-figure > strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 700; }
+:root body .account-runway-figure > span:not(.ag-spend-pulse):not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .account-star .ag-meter:not(#ag) { width: 100%; margin: 0; }
+:root body .account-star > .btn:not(#ag) { justify-content: center; height: var(--ag-band); }
+.account-runway-how { text-align: center; }
+:root body details.account-runway-how > summary:not(#ag):not(#ag) { justify-content: center; margin-inline: auto; font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .account-runway-how[open] > summary:not(#ag) { margin-bottom: var(--ag-u); }
+:root body .account-runway-note:not(#ag) { margin: var(--ag-u) auto 0; max-width: 60ch; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .account-custom-range:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--ag-rule); }
+:root body .account-custom-range > .input:not(#ag) { width: 100%; min-height: var(--ag-band); border: 0 !important; text-align: center; }
+:root body .account-range-error:not(#ag) { margin: 0; padding: 12px var(--ag-u); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: var(--ag-crit-ink) !important; }
+.account-refresh { position: relative; display: flex; width: 100%; }
+/* Both outer quarters read the same way: a mark at the left wall, the word on the centre, a chevron at the right wall. */
+:root body :is(.account-refresh > .ag-refresh, .ag-fill-mark):not(#ag) { position: absolute; z-index: 1; top: 50%; left: 12px; width: 24px; height: 24px; margin: 0; padding: 2px; transform: translateY(-50%); }
+.ag-fill-mark { pointer-events: none; }
+.ag-title-side { position: relative; }
+.account-room > .ag-title-card { box-sizing: border-box; border-bottom: 1px solid var(--ag-rule); }
+@media (min-width: 768px) { :root body .account-room > .ag-title-card:not(#ag) { height: calc(var(--ag-band) + 1px); }
+  :root body .account-room > .ag-title-card .select-trigger:not(#ag) { min-height: 0; } }
+.account-room { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.account-room-body { min-width: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5) calc(var(--ag-u) * 1.5); }
+:root body .account-panel .card:not(#ag) { padding: 0; border: 0 !important; background: transparent !important; }
+.account-panel-pad { display: grid; gap: calc(var(--ag-u) * 1.5); padding: calc(var(--ag-u) * 1.5); }
+.account-panel-close { display: flex; align-items: center; justify-content: center; height: var(--ag-band); }
+
+/* A pulse on one side of a line is answered by an empty square of its size on the other, so the words stay on the axis. */
+.ag-spend-twin { flex: none; width: 8px; height: 8px; }
+.account-explorer-body { display: flex; flex-direction: column; justify-content: center; }
+:root body .account-explorer-totals:not(#ag) { justify-content: center; padding-top: var(--ag-u); }
+:root body .account-export:not(#ag) { padding: 4px 0; font-size: var(--ag-type-caption); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; color: var(--ag-ink) !important; }
+.account-explorer { container: explorer / inline-size; }
+
+/* The how-to line is words on the axis; its marker would pull it to one side. */
+:root body details.account-runway-how > summary:not(#ag):not(#ag) { display: inline-block; list-style: none; text-decoration: underline; text-underline-offset: 4px; }
+:root body details.account-runway-how > summary:not(#ag)::before, .account-runway-how > summary::-webkit-details-marker { content: none; display: none; }
+
+/* ===================================================================== 7. Tables in modules (rule 7) */
+/* Twelve and a half per cent is the module: the frame's quarter lines are also the columns' lines. First column flush
+   left, last flush right, the rest centred; every row is the same height. */
+.ag-module-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
+:root body .ag-module-table :is(th, td):not(#ag) { height: 56px; padding: 0 8px; border: 0 !important; background: transparent !important; text-align: center; vertical-align: middle; }
+:root body .ag-module-table th:not(#ag) { height: var(--ag-band); font-size: var(--ag-type-caption); font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-module-table tr > :first-child:not(#ag) { padding-inline-start: calc(var(--ag-u) * 1.5); text-align: left; }
+:root body .ag-module-table tr > :last-child:not(#ag) { padding-inline-end: calc(var(--ag-u) * 1.5); text-align: right; }
+:root body .ag-module-table tr:not(#ag) { border: 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-module-table thead > tr:not(#ag) { border-bottom-color: var(--ag-rule) !important; }
+:root body .ag-module-table tbody > tr:last-child:not(#ag) { border-bottom-color: var(--ag-rule) !important; }
+:root body .ag-module-table .ag-key-sort:not(#ag) { justify-content: center; margin-inline: auto; }
+:root body .ag-module-table .ag-row-action:not(#ag) { margin-inline-end: -8px; }
+/* The last sign, not the edge of its square, ends on the line of the column's name. */
+:root body .table-wrapper tr > [data-column='actions'] .ag-row-actions:not([data-words]):not(#ag) { margin-inline-end: -6px; }
+/* Decisions in words. */
+:root body .ag-row-actions[data-words] > .ag-row-action:not(#ag) { gap: 8px; width: auto; min-width: 0; padding-inline: 8px !important; }
+:root body .ag-row-actions[data-words] > .ag-row-action:last-child:not(#ag) { margin-inline-end: -9px; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper table:has(.ag-row-actions[data-words]) tr > [data-column='actions']:not(#ag):not(#ag) { width: 240px; }
+@media (max-width: 1279px) {
+  .ag-module-table, .ag-module-table > tbody { display: block; }
+  .ag-module-table > :is(thead, colgroup) { display: none; }
+  :root body .ag-module-table tbody > tr:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; align-items: center; column-gap: 8px; min-height: 64px; padding: 12px var(--ag-u); }
+  :root body .ag-module-table tbody tr > td:not(#ag):not(#ag) { height: auto; padding: 0; line-height: 20px; }
+  :root body .ag-module-table tbody td:is(:nth-child(3), :nth-child(5), :nth-child(6)):not(#ag) { display: none; }
+  :root body .ag-module-table tbody td:is(:nth-child(1), :nth-child(2)):not(#ag) { font-size: var(--ag-type-body); font-weight: 700; }
+  :root body .ag-module-table tbody td:nth-child(2):not(#ag) { text-align: right; }
+  :root body .ag-module-table tbody td:nth-child(4):not(#ag) { grid-column: 1; grid-row: 2; text-align: left; }
+  :root body .ag-module-table tbody td:nth-child(4):not(#ag)::before { content: attr(data-label) ' '; }
+  :root body .ag-module-table tbody td:last-child:not(#ag) { grid-column: 3; grid-row: 1 / span 2; padding: 0; }
+}
+
+/* The sort mark hangs beside its word; the word itself stays over the middle of its figures. */
+:root body .ag-module-table .ag-key-sort:not(#ag) { position: relative; display: inline-block; padding: 0; }
+:root body .ag-module-table .ag-key-sort > svg:not(#ag) { position: absolute; top: 50%; left: calc(100% + 4px); transform: translateY(-50%); }
+
+/* ===================================================================== 8. Lists: controls, rows, foot, in one frame */
+.ag-record-toolbar { display: grid; gap: 1px; background: var(--ag-rule); }
+.ag-tool-band { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; }
+/* Three eighths, a quarter, three eighths: the middle room is the star's button on the account page. */
+.ag-tool-band[data-primary] { --ag-eighth: calc((100% - 7px) / 8); grid-template-columns: minmax(0, 1fr) calc(var(--ag-eighth) * 2 + 1px) minmax(0, 1fr); }
+:root body .ag-tool-room:not(#ag), .ag-tool-band { background: var(--ag-rule); }
+:root body .ag-tool-room:not(#ag) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px !important; min-width: 0; }
+.ag-tool-room > * { min-width: 0; background: var(--ag-paper); }
+:root body .ag-tool-room > *:not(#ag) { width: 100%; max-width: none; }
+:root body .ag-tool-room :is(.btn, .input, .select-trigger):not(#ag) { width: 100% !important; height: var(--ag-band) !important; min-height: var(--ag-band) !important; margin: 0; border: 0 !important; font-size: var(--ag-type-body) !important; }
+:root body .ag-tool-room .btn:not(#ag) { justify-content: center; gap: 8px; padding: 0 8px !important; }
+:root body .ag-tool-room .btn-secondary:not(#ag) { font-weight: 500; background: var(--ag-paper) !important; }
+:root body .ag-tool-room .btn > svg:not(#ag) { flex: none; width: 19px; height: 19px; margin: 0; }
+/* A field reads from its middle, like every other room; the magnifier keeps the left wall and its twin the right. */
+:root body .ag-tool-room .input:not(#ag) { display: block; padding: 0 calc(var(--ag-u) * 2.5); line-height: var(--ag-band); text-align: center; background: var(--ag-paper) !important; }
+:root body .ag-tool-room .select-trigger:not(#ag) { position: relative; justify-content: center; padding: 0 calc(var(--ag-u) * 2.5); background: var(--ag-paper) !important; }
+:root body .ag-tool-room .select-value:not(#ag) { flex: 0 1 auto; text-align: center; }
+:root body .ag-tool-room .select-icon:not(#ag) { position: absolute; top: 50%; right: 12px; margin: 0; transform: translateY(-50%); }
+:root body .ag-tool-room :is(.btn-secondary, .select-trigger):is(:hover, :focus-visible, [aria-expanded='true']):not(#ag), :root body .ag-tool-room .input:focus:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+
+/* Rows. Up to nine columns share the frame evenly; the first holds the name and takes two shares. */
+:root body :is(.ag-set, .ag-sections) .table-wrapper table:not(:has(th:nth-child(10))):not(#ag) { width: 100%; min-width: 0; table-layout: fixed; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper.table-wrapper :is(th, td):not(#ag) { height: 64px; padding: 8px 4px !important; border-inline: 0 !important; text-align: center; vertical-align: middle; font-size: var(--ag-type-caption); line-height: 20px; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper td:not(#ag) :is(.text-sm, .text-xs, .badge, span, p, div, a, button):not(#ag) { font-size: inherit; line-height: inherit; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper.table-wrapper tr > :is([data-column]:first-child:not([data-column='select']), :is(.w-11, [data-column='select']) + [data-column]):is(td):not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper.table-wrapper th:not(#ag) { height: var(--ag-band); white-space: nowrap; border-top: 0 !important; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper td:not(#ag) { white-space: normal; overflow-wrap: break-word; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper td:is([data-column='name'], [data-column='email'], [data-column='user'], [data-column='user_email'], [data-column='used_by']):not(#ag) { overflow-wrap: anywhere; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper tr > :is(.w-11, [data-column='select']):not(#ag) { width: 64px; min-width: 64px; padding-inline: 8px !important; text-align: center; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper tr > [data-column='actions']:not(#ag) { width: 144px; padding-inline-end: calc(var(--ag-u) * 1.5) !important; text-align: right; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper tr > [data-column='actions'] :is(.ag-row-actions, .flex):not(#ag) { justify-content: flex-end; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper tr > [data-column]:first-child:not([data-column='select']):not(#ag) { padding-inline-start: calc(var(--ag-u) * 1.5) !important; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper tr > :is([data-column]:first-child:not([data-column='select']), :is(.w-11, [data-column='select']) + [data-column]):not(#ag) { width: 20%; text-align: left; }
+/* A list wider than the frame scrolls under its first and last columns; each keeps a wall. */
+:root body :is(.ag-set, .ag-sections) .table-wrapper.is-scrollable .sticky-col-right:not(#ag):not(#ag) { border-left: 1px solid var(--ag-rule) !important; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper.is-scrollable :is(.sticky-col-left, .sticky-col-left-second):not(#ag):not(#ag) { border-right: 1px solid var(--ag-rule) !important; }
+/* A chosen row carries the zone's bar on the wall, like every other chosen thing; its paper stays paper. */
+:root body :is(.ag-set, .ag-sections) :is(tr[aria-selected='true'] > td, .data-card[data-selected]):not(#ag):not(#ag) { background: var(--ag-paper) !important; }
+:root body :is(.ag-set, .ag-sections) :is(tr[aria-selected='true'] > td:first-child, .data-card[data-selected]):not(#ag):not(#ag) { box-shadow: inset 4px 0 0 var(--ag-zone) !important; }
+/* Everything between the first and last column hangs on its own centre. */
+:root body :is(.ag-set, .ag-sections) .table-wrapper tr > [data-column]:not(:first-child, :is(.w-11, [data-column='select']) + [data-column], [data-column='actions']) :is(.flex, .inline-flex):not(#ag) { justify-content: center; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column]:not(:first-child, :is(.w-11, [data-column='select']) + [data-column], [data-column='actions']) > .flex:not(#ag) { position: relative; width: fit-content; margin-inline: auto; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column] .ag-table-sort:not(#ag) { position: absolute; left: calc(100% + 2px); margin: 0; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column] > .flex:not(#ag) { position: relative; width: fit-content; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column='actions'] > .flex:not(#ag) { margin-inline-start: auto; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column='select'] > .flex:not(#ag) { margin-inline: auto; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper :is(td, th) input[type='checkbox']:not(#ag):not(#ag) { display: block; margin-inline: auto; }
+/* A table without row actions ends on its last figures, flush right. */
+:root body :is(.ag-set, .ag-sections) .table-wrapper tr > [data-column]:last-child:not([data-column='actions'], :first-child):not(#ag) { padding-inline-end: calc(var(--ag-u) * 1.5) !important; text-align: right; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper tr > [data-column]:last-child:not([data-column='actions'], :first-child) :is(.flex, .inline-flex):not(#ag) { justify-content: flex-end; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column]:last-child:not([data-column='actions'], :first-child) > .flex:not(#ag):not(#ag) { margin-inline: auto 0; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper th[data-column]:last-child:not(:first-child) .ag-table-sort:not(#ag):not(#ag) { right: calc(100% + 2px); left: auto; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper tr > :is([data-column='usage'], [data-column='group']):not(#ag) { width: 20%; }
+.ag-key-usage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; justify-items: center; width: 100%; max-width: 192px; margin-inline: auto; }
+.ag-key-usage > .ag-quota-reading { width: 100%; }
+.ag-key-spend { display: flex; white-space: nowrap; justify-content: center; gap: 0 12px; margin: 0; font-size: var(--ag-type-caption); line-height: 16px; }
+@media (max-width: 1023px) {
+  .ag-tool-band, .ag-tool-band[data-primary] { grid-template-columns: minmax(0, 1fr); }
+  /* One mark alone is no band: it takes the square at the end of the search, over the square of the sort. */
+  .ag-tool-band.ag-tool-band:has(> .ag-record-tools > :only-child) { grid-template-columns: minmax(0, 1fr) var(--ag-band); }
+  .ag-tool-band > .ag-record-primary { grid-column: 1 / -1; }
+  .ag-record-primary { order: -1; }
+  .ag-tool-label { display: none; }
+}
+@media (min-width: 640px) and (max-width: 1023px) { .ag-tool-label { display: inline; } }
+
+/* A refresh word is drawn as its icon everywhere (utils/refreshButtons.ts); in a tool room the icon keeps its room. */
+:root body :is(.ag-tool-room, .ag-title-side) [data-ag-refresh-only][data-ag-refresh-only]:not(#ag):not(#ag) { width: 100% !important; height: var(--ag-band) !important; background: var(--ag-paper) !important; }
+/* The sort of a stacked list is a band too: what by, and which way. */
+:root body .ag-card-sort:not(#ag) { position: relative; display: grid; flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) var(--ag-band); gap: 1px; width: 100%; background: var(--ag-rule); }
+:root body .ag-card-sort > :is(select, button):not(#ag):not(#ag):not(#ag) { appearance: none; width: 100% !important; height: var(--ag-band) !important; margin: 0; border: 0 !important; background: var(--ag-paper) !important; color: var(--ag-ink) !important; text-align: center; text-align-last: center; }
+:root body .ag-card-sort > select:not(#ag):not(#ag):not(#ag) { padding: 0 calc(var(--ag-u) * 2.5); font-size: var(--ag-type-body); text-overflow: ellipsis; }
+.ag-card-sort-mark { background: var(--ag-paper); position: absolute; top: 50%; right: calc(var(--ag-band) + 13px); pointer-events: none; transform: translateY(-50%); }
+@media (max-width: 767px) {
+  :root body .ag-fill .select-trigger:not(#ag), :root body .ag-fill.ag-select .select-trigger:not(#ag) { padding: 0 28px; }
+  :root body .ag-fill .select-icon:not(#ag) { right: 6px; }
+  :root body :is(.account-refresh > .ag-refresh, .ag-fill-mark):not(#ag) { left: 4px; }
+  /* A title card stacks: the name on its own line, its two controls as halves under it, still on one axis. */
+  .ag-title-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ag-title-card > :is(h2, h3, h4) { grid-row: 1; grid-column: 1 / -1; min-height: var(--ag-band); }
+  .ag-title-card[role='alert'] > p { grid-row: 1; grid-column: 1 / -1; min-height: var(--ag-band); }
+  .ag-title-card > .ag-title-side { min-height: var(--ag-band); }
+  .ag-title-card > .ag-title-side:not(:has(*)) { display: none; }
+  /* One control alone takes the whole line under the name. */
+  .ag-title-card:has(> .ag-title-side:empty) > .ag-title-side { grid-column: 1 / -1; }
+  /* A switch or a refresh mark alone needs no line of its own: it stands at the right wall of the name's line. */
+  .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold])):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .input-hint))) { grid-template-columns: 72px minmax(0, 1fr) 72px; }
+  .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold])):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .input-hint))) > .ag-title-side:not(#ag) { display: flex; grid-row: 1; grid-column: auto; }
+  .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold])):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .input-hint))) > :is(h2, h3, h4, .ag-tool-room):not(#ag) { grid-row: 1; grid-column: auto; }
+  .ag-view-tabs { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ag-view-tabs > .ag-view-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .ag-view-tabs:has(> :nth-child(3):last-child):not(:has(.ag-view-tab-alert)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ag-view-tabs:not(:has(.ag-view-tab-alert)) > .ag-view-tab:nth-child(3):last-child { grid-column: auto; }
+  :root body .ag-tool-room .select-trigger:not(#ag):not(#ag) { padding: 0 28px; }
+  :root body .ag-tool-room .select-icon:not(#ag):not(#ag) { right: 6px; }
+  :root body .ag-view-tab[aria-selected='true']:not(#ag)::after { content: none; }
+  :root body .ag-app-header .subscription-mini:not(#ag) { max-width: none; }
+}
+
+/* ===================================================================== 9. Records on a narrow frame */
+/* Each record is a room of the same frame, not a card floating in it. */
+:root body :is(.ag-set, .ag-sections) .data-card-list:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin: 0; padding: 0; background: var(--ag-rule); }
+:root body :is(.ag-set, .ag-sections) .data-card-list > *:not(#ag) { margin: 0; border: 0 !important; background: var(--ag-paper) !important; }
+:root body :is(.ag-set, .ag-sections) .ag-card-tools:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; padding: 0; background: var(--ag-rule) !important; }
+:root body :is(.ag-set, .ag-sections) .ag-card-tools > *:not(.ag-card-sort):not(#ag) { background: var(--ag-paper); }
+:root body :is(.ag-set, .ag-sections) .ag-card-tools > label:not(#ag) { justify-content: center; min-height: var(--ag-band); }
+:root body :is(.ag-set, .ag-sections) .data-card .ag-key-usage:not(#ag) { max-width: none; }
+:root body .ag-tool-room .ag-phone-filters > .ag-phone-filters-toggle:not(#ag):not(#ag-pf) { justify-content: center; }
+:root body .ag-tool-room .ag-phone-filters:not(#ag) { gap: 1px; background: var(--ag-rule); }
+:root body .ag-tool-room .ag-phone-filters[data-open] > .ag-phone-filters-body:not(#ag) { gap: 1px; background: var(--ag-rule); }
+:root body :is(.ag-set, .ag-sections) .ag-card-tools > label:not(#ag) { width: 100%; justify-self: stretch; }
+/* Half a tablet is as narrow as a phone: its title cards stack the same way. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .account-room > .ag-title-card { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  :root body .account-room > .ag-title-card:not(#ag) { height: calc(var(--ag-band) * 2 + 2px); }
+  :root body .account-room > .ag-title-card > :is(h2, h3, h4):not(#ag):not(#ag) { grid-row: 1; grid-column: 1 / -1; }
+}
+
+
+/* ===================================================================== 10. Any page as a set */
+/* Every block of a page is a band of its frame. A card is a room: no box, the frame's padding. Cards side by side are
+   rooms side by side. Nothing on a page draws an edge of its own next to one of these. */
+:root body .ag-set > *:not(#ag) { margin: 0; }
+:root body .ag-set > :empty { display: none; }
+:root body :is(.ag-set, .ag-sections) .card:not(#ag), :root body :is(.ag-set, .ag-sections) .stat-card:not(#ag) { margin: 0; padding: calc(var(--ag-u) * 1.5); border: 0 !important; background: var(--ag-paper) !important; }
+:root body :is(.ag-set, .ag-sections) .card:has(> :is(.card-header, .card-body)):not(#ag), :root body :is(.ag-set, .ag-sections) .card.p-0:not(#ag) { padding: 0; }
+:root body :is(.ag-set, .ag-sections) .card > .card-header:not(#ag) { justify-content: center; min-height: var(--ag-band); padding: 8px var(--ag-u); border: 0 !important; border-bottom: 1px solid var(--ag-rule) !important; text-align: center; }
+:root body :is(.ag-set, .ag-sections) .card > .card-body:not(#ag) { padding: calc(var(--ag-u) * 1.5); }
+:root body :is(.ag-set, .ag-sections) .grid:has(> .card):not(:has(> :not(.card))):not(#ag), :root body :is(.ag-set, .ag-sections) .ag-stat-grid:not(#ag) { gap: 1px !important; padding: 0 !important; background: var(--ag-rule) !important; }
+:root body :is(.ag-set, .ag-sections) .grid:has(> .card):not(:has(> :not(.card))) > .card:not(#ag) { margin: 0 !important; border: 0 !important; }
+/* A room inside a room: a soft line parts it from what is above, never a second box. */
+:root body :is(.ag-set, .ag-sections) .card .card:not(#ag) { padding: 0; }
+.ag-set .ag-hub-tabs { margin: 0; }
+/* Sibling pages of one entry are tabs of equal width on top of the frame they open. */
+:root body .ag-hub-tabs:not(#ag) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; margin: 0; padding: 1px 1px 0; border: 0 !important; background: var(--ag-rule); }
+:root body .ag-hub-tab:not(#ag) { white-space: normal; overflow-wrap: break-word; line-height: 20px; position: relative; display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 0 8px; border: 0 !important; background: var(--ag-paper); font-size: var(--ag-type-body); text-align: center; }
+:root body .ag-hub-tab[aria-current='page']:not(#ag) { font-weight: 700; }
+:root body .ag-hub-tab[aria-current='page']:not(#ag)::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--ag-zone); }
+:root body .ag-hub-tab[aria-current='page']:not(#ag)::after { content: ''; position: absolute; inset: auto 0 -1px; z-index: 1; height: 1px; background: var(--ag-paper); }
+
+/* Three tools or more are marks alone; each keeps its word as its name and its hint. */
+:root body .ag-record-tools:has(> :nth-child(3)) .btn:not(#ag) { gap: 0; font-size: 0 !important; }
+:root body .ag-record-tools:has(> :nth-child(3)) .btn > span:not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root body .ag-tool-room .btn-danger:not(#ag) { background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
+:root body .ag-tool-room :is(.btn-danger:not(:disabled), [data-tone='crit']):not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-tool-room > .btn:not(#ag) { text-align: center; }
+:root body .ag-tool-room .btn:disabled:not(.btn-primary):not(#ag) { opacity: 1; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+/* A code, an address or a figure is one word. */
+:root body :is(.ag-set, .ag-sections) .table-wrapper td:not(#ag) :is(code, .font-mono, .tabular-nums) { overflow-wrap: normal; }
+
+/* A state is one mark and one word, the same size whatever it says; an empty square answers the mark. */
+:root body .badge:not(:is(a, button)):not(#ag), :root body .badge:is(.badge-warning, .badge-danger):not(:is(a, button)):not(#ag) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 0; padding: 0; border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); font-weight: 600; line-height: 20px; }
+.badge:is(.badge-success, .badge-gray, .badge-warning, .badge-danger):not(:has(svg, [class*='rounded-full']))::before { content: ''; flex: none; width: 8px; height: 8px; background: currentColor; }
+.badge.badge-gray:not(:has(svg, [class*='rounded-full']))::before { background: transparent; box-shadow: none; outline: 1px solid currentColor; outline-offset: -1px; }
+.badge.badge-warning:not(:has(svg, [class*='rounded-full']))::before { width: 10px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.badge.badge-danger:not(:has(svg, [class*='rounded-full']))::before { width: 10px; height: 10px; clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%); }
+.ag-cell-link { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); text-underline-offset: 4px; font-weight: 600; }
+.ag-cell-link:hover { text-decoration-color: currentColor; }
+:root body .ag-tool-room .btn:disabled:not(#ag) { border: 0 !important; background: var(--ag-paper) !important; }
+:root body .ag-tool-room > * { grid-column: auto !important; }
+/* Five filters or more read at caption size, so each keeps its whole name. */
+:root body .ag-record-filters:has(> :nth-child(5), .ag-phone-filters-body > :nth-child(5)) :is(.input, .select-trigger):not(#ag) { padding-inline: 12px !important; font-size: var(--ag-type-caption) !important; }
+:root body .ag-record-filters:has(> :nth-child(5), .ag-phone-filters-body > :nth-child(5)) .select-trigger:not(#ag) { padding-inline-end: 28px !important; }
+:root body .ag-record-filters:has(> :nth-child(5), .ag-phone-filters-body > :nth-child(5)) .select-icon:not(#ag) { right: 6px; }
+.ag-bulk-count { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: var(--ag-band); background: var(--ag-paper); }
+:root body .ag-bulk-tools .btn:not(#ag) { padding: 4px !important; font-size: var(--ag-type-caption) !important; line-height: 16px; white-space: normal; }
+
+/* ===================================================================== 11. Plots, keys and ranked lists */
+:root body :is(.ag-set, .ag-sections) .ag-plot-room:not(#ag), :root body :is(.ag-set, .ag-sections) .card.ag-plot-room:not(#ag) { display: flex; flex-direction: column; padding: 0; }
+:root body .ag-set .ag-title-card:not(#ag) { flex: none; }
+:root body :is(.ag-set, .ag-sections) .ag-plot-room > .ag-title-card:not(#ag) { box-sizing: border-box; min-height: calc(var(--ag-band) + 1px); border-bottom: 1px solid var(--ag-rule); }
+.ag-title-tools { justify-content: space-between !important; padding: 0 4px; }
+.ag-title-tools { align-items: center; }
+:root body .ag-title-tools:not(#ag)::before, :root body .ag-title-tools:not(#ag)::after { content: none; }
+:root body .ag-title-tools > :is(button, .ag-refresh):not(#ag) { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0 !important; }
+.ag-title-word { display: flex; flex: 1; align-items: center; justify-content: center; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
+.ag-room-state { display: flex; flex: 1; align-items: center; justify-content: center; min-height: calc(var(--ag-u) * 12); padding: var(--ag-u); background: var(--ag-paper); }
+:root body .ag-room-state > .ag-nodata:not(#ag) { align-self: stretch; height: auto; }
+.ag-plot-room > .ag-rooms { flex: 1; }
+.ag-plot-body { display: flex; flex-direction: column; justify-content: center; padding: calc(var(--ag-u) * 1.5); }
+:root body .ag-plot-body > .ag-user-trend-plot:not(#ag) { aspect-ratio: auto; height: 320px; min-height: 0; max-height: none; }
+.ag-plot-key { display: flex; flex-direction: column; min-width: 0; }
+/* The key fills its half: the rows share the height, the foot rests on the room's floor. */
+:root body :is(.ag-set, .ag-sections) :is(.ag-plot-key > .ag-chart-key[data-layout='list'], .ag-user-trend-list > .ag-user-trend-panel):not(#ag) { display: flex; flex: 1; flex-direction: column; height: 100%; border: 0 !important; }
+:root body .ag-set .ag-user-trend-list:not(#ag) { position: relative; min-height: 368px; background: var(--ag-paper); }
+@media (min-width: 768px) { :root body .ag-set .ag-user-trend-panel:not(#ag) { position: absolute; inset: 0; } }
+:root body :is(.ag-set, .ag-sections) :is(.ag-chart-key-row, .ag-user-trend-row):not(#ag) { min-height: var(--ag-control); padding-inline: calc(var(--ag-u) * 1.5); }
+:root body :is(.ag-set, .ag-sections) .ag-chart-key[data-layout='list'] > ol:not(#ag) { flex: 1; }
+:root body :is(.ag-set, .ag-sections) :is(.ag-chart-key-foot, .ag-user-trend-foot):not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-u); min-height: var(--ag-band); padding: 0 var(--ag-u); border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; text-align: center; }
+/* A key in cells is a row of equal rooms under its plot. */
+:root body :is(.ag-set, .ag-sections) .ag-plot-key .ag-chart-key-cells:not(#ag) { gap: 1px; margin: 0; border: 0 !important; border-top: 1px solid var(--ag-rule) !important; background: var(--ag-rule); }
+:root body :is(.ag-set, .ag-sections) .ag-plot-key .ag-chart-key-cell:not(#ag) { align-items: center; justify-content: center; border: 0 !important; background: var(--ag-paper) !important; text-align: center; }
+:root body :is(.ag-set, .ag-sections) .ag-plot-key .ag-chart-key-cells > li:not(#ag) { border: 0 !important; background: var(--ag-paper); }
+:root body :is(.ag-set, .ag-sections) .ag-plot-key .ag-chart-key-strap:not(#ag) { justify-content: center; padding: 8px var(--ag-u); }
+
+.ag-ranks { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; container-type: inline-size; }
+.ag-plot-room { container: plot-room / inline-size; }
+:root body .ag-ranks :is(th, td):not(#ag) { height: 48px; padding: 4px 8px; border: 0 !important; background: transparent !important; text-align: center; vertical-align: middle; line-height: 20px; }
+:root body .ag-ranks th:not(#ag) { font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-ranks tr:not(#ag) { border: 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-ranks thead > tr:not(#ag) { border-bottom-color: var(--ag-rule) !important; }
+:root body .ag-ranks tbody > tr:last-child:not(#ag) { border-bottom: 0 !important; }
+:root body .ag-ranks tr > :first-child:not(#ag) { width: 25%; padding-inline-start: 24px; text-align: left; }
+:root body .ag-ranks tr > :last-child:not(#ag) { padding-inline-end: 24px; text-align: right; }
+:root body .ag-ranks tbody .ag-ranks-name:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; overflow-wrap: anywhere; }
+@container plot-room (max-width: 55.99rem) {
+  :root body .ag-ranks:not(#ag), :root body .ag-ranks > :is(thead, tbody):not(#ag) { display: block; }
+  :root body .ag-ranks tr:not(#ag) { display: grid; grid-template-columns: repeat(var(--ag-ranks), minmax(0, 1fr)); align-items: center; padding: 12px 24px; row-gap: 8px; }
+  :root body .ag-ranks thead > tr:not(#ag) { padding-block: 0; min-height: 40px; }
+  :root body .ag-ranks thead > tr > :first-child:not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root body .ag-ranks tr > :is(th, td):not(#ag) { width: auto; height: auto; padding: 0; }
+  :root body .ag-ranks tbody tr > .ag-ranks-name:not(#ag) { grid-column: 1 / -1; width: auto; padding: 0; }
+}
+.ag-ranks tr[data-expandable] { cursor: pointer; }
+:root body .ag-ranks tr[data-expandable]:hover:not(#ag) { background: var(--ag-paper-2) !important; }
+
+/* The date range as a room of a title card. */
+.ag-fill.relative { display: flex; }
+:root body .ag-fill .date-picker-trigger:not(#ag) { position: relative; justify-content: center; width: 100%; height: 100%; min-height: var(--ag-band); padding: 0 40px; border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); }
+:root body .ag-fill .date-picker-trigger > :is(.date-picker-icon, .date-picker-chevron):not(#ag) { position: absolute; top: 50%; margin: 0; transform: translateY(-50%); }
+:root body .ag-title-side > .ag-fill .date-picker-trigger > :is(.date-picker-icon, .date-picker-chevron) svg:not(#ag):not(#ag) { width: 20px; height: 20px; }
+:root body .ag-fill .date-picker-trigger > .date-picker-icon:not(#ag) { left: 12px; } :root body .ag-fill .date-picker-trigger > .date-picker-chevron:not(#ag) { right: 12px; }
+:root body .ag-fill .date-picker-value:not(#ag) { flex: 0 1 auto; white-space: nowrap; }
+.ag-figure-alert { color: var(--ag-crit-ink); }
+:root body .ag-title-card > .ag-title-side > .ag-fill:only-child .select-icon:not(#ag) { right: 12px; }
+
+/* The usage study's modules. */
+
+:root body :is(.ag-set, .ag-sections) .card:has(.table-wrapper, .data-card-list):not(#ag) { padding: 0; }
+ .ag-set .ag-band { padding: 0; background: var(--ag-paper); }
+.ag-cell-lines { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; min-width: 0; }
+.ag-cell-lines > * { max-width: 100%; }
+:is([data-column]:first-child, [data-column='select'] + [data-column], .w-11 + [data-column], .data-card-value) > .ag-cell-lines, .data-card .ag-cell-lines { justify-items: start; }
+[data-column]:last-child:not(:first-child, [data-column='actions']) > .ag-cell-lines { justify-items: end; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper.table-wrapper tr > td .ag-cell-lines > :last-child:not(:first-child):not(#ag):not(#ag), :root body .data-card-value > .ag-cell-lines > :last-child:not(:first-child):not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; }
+:root body .data-card-actions:empty:not(#ag) { display: none; }
+/* Mark, name and state share the first line of a card; everything else starts on the next. */
+:root body .data-card-roles:not(#ag)::before { content: ''; order: -7; flex: 1 1 100%; height: 0; }
+:root body .data-card-roles > :is([data-mobile-role='select'], [data-mobile-role='title'], [data-mobile-role='corner']):not(#ag):not(#ag) { margin-bottom: calc(var(--ag-g-12) * -1); }
+:root body .data-card-roles > [data-mobile-role='corner'] > .data-card-value:not(#ag) { display: flex; align-items: center; min-height: 24px; }
+:root body .data-card-roles > [data-mobile-role='title'] :is(.data-card-value, .data-card-value .font-medium):not(#ag):not(#ag) { font-weight: 600; }
+/* The faint lines of an empty list reach the walls. */
+:root body .table-wrapper td:has(.empty-state):not(#ag):not(#ag):not(#ag) { padding: 0 !important; }
+/* A chosen group is written like every other chosen word of a form. */
+:root body :is(.ag-form, .modal-body) .select-value .ag-group-badge:not(#ag):not(#ag) { font-size: var(--ag-type-body) !important; font-weight: 400; line-height: 24px; }
+:root body .data-card-roles > [data-mobile-role='corner'] .ag-cell-lines:not(#ag) { justify-items: end; text-align: right; }
+/* What can be done with a record is the card's floor: equal rooms from wall to wall. */
+:root body .data-card .data-card-actions:not(#ag) { width: auto; margin: var(--ag-u) calc(var(--ag-u) * -1) calc(var(--ag-u) * -1); padding: 0; border: 0 !important; border-top: 1px solid var(--ag-rule) !important; }
+:root body .data-card-roles > .data-card-actions:not(#ag) { flex: 1 0 calc(100% + 2 * var(--ag-u)); margin-top: 4px; }
+:root body .data-card-actions > div:not(#ag):not(#ag) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px !important; width: 100%; background: var(--ag-rule); }
+:root body .data-card-actions > div > *:not(#ag) { min-width: 0; background: var(--ag-paper); }
+:root body .data-card-actions > div :is(.ag-row-action, .btn):not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: var(--ag-band); margin: 0; padding: 0 8px; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); }
+:root body .data-card-actions > div :is(.ag-row-action, .btn):disabled:not([aria-busy='true']):not(#ag):not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body :is(.ag-set, .ag-sections) .ag-record-name > summary:not(#ag):not(#ag) { min-height: 0; }
+:root body .ag-record-name > summary:not(#ag):not(#ag)::before { content: none; }
+.ag-cell-lines > :last-child:not(:first-child) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+/* More of a record, on a phone card, waits behind one word. */
+:root body .data-card-roles > .data-card-more:not(#ag) { order: 9; flex: 1 1 100%; }
+:root body .data-card-more > button:not(#ag) { width: 100%; min-height: var(--ag-control); font-size: var(--ag-type-caption); text-decoration: underline; text-underline-offset: 4px; }
+
+/* ===================================================================== 12. Forms (every page and dialog that sets something) */
+/* A section opens with its name in a band across the frame. A control that belongs to the whole section stands in the
+   outer room of that band. */
+:root body :is(.ag-set, .ag-sections) .card > .border-b:first-child:has(h2, h3):not(#ag), :root body :is(.ag-set, .ag-sections) .card > .flex:first-child:has(h2, h3):not(#ag), :root body :is(.ag-set, .ag-sections) .card > :is(h2, h3):first-child:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--ag-u); box-sizing: border-box; min-height: calc(var(--ag-band) + 1px); margin: 0; padding: 0 calc(var(--ag-u) * 1.5); border: 0 !important; border-bottom: 1px solid var(--ag-rule) !important; text-align: center; }
+:root body :is(.ag-set, .ag-sections) .card > :is(h2, h3):first-child:not(#ag) { display: flex; justify-content: center; }
+:root body :is(.ag-set, .ag-sections) .card:is(.p-3, .p-4, .p-5, .p-6, [class~='sm:p-6']) > :is(.flex, h2, h3):first-child:is(h2, h3, :has(h2, h3)):not(#ag) { margin: calc(var(--ag-u) * -1.5) calc(var(--ag-u) * -1.5) calc(var(--ag-u) * 1.5); }
+:root body :is(.ag-set, .ag-sections) .card > .border-b:first-child > :only-child:not(#ag), :root body :is(.ag-set, .ag-sections) .card > :is(.border-b, .flex):first-child:has(h2, h3) > :first-child:not(#ag) { grid-column: 2; margin: 0; }
+:root body :is(.ag-set, .ag-sections) .card > :is(.border-b, .flex):first-child:has(h2, h3) > :nth-child(2):not(#ag) { grid-column: 3; justify-self: end; margin: 0; }
+:root body :is(.ag-set, .ag-sections) .card > * > :is(h2, h3):not(#ag):not(#ag), :root body :is(.ag-set, .ag-sections) .card > :is(h2, h3):not(#ag):not(#ag), :root body :is(.ag-set, .ag-sections) .card > .border-b:first-child :is(h2, h3):not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
+:root body :is(.ag-set, .ag-sections) .card:has(> .border-b:first-child):not(#ag), :root body :is(.ag-set, .ag-sections) .card:has(> .p-6):not(#ag) { padding: 0; }
+:root body :is(.ag-set, .ag-sections) .card > .p-6:not(#ag) { padding: calc(var(--ag-u) * 1.5); }
+/* The section's buttons are its floor: equal rooms from wall to wall. */
+:root body :is(.ag-set, .ag-sections) .card:is(.p-3, .p-4, .p-5, .p-6, [class~='sm:p-6']) > .flex:last-child:has(> .btn):not(:has(> :not(.btn))):not(:first-child):not(#ag), .ag-floor { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; margin: calc(var(--ag-u) * 1.5) calc(var(--ag-u) * -1.5) calc(var(--ag-u) * -1.5); padding: 1px 0 0; background: var(--ag-rule); }
+.ag-set > .ag-floor { margin: 0; padding: 0; }
+:root body :is(.ag-set, .ag-sections) .card:is(.p-3, .p-4, .p-5, .p-6, [class~='sm:p-6']) > .flex:last-child:has(> .btn):not(:has(> :not(.btn))):not(:first-child) > .btn:not(#ag), :root body .ag-floor > .btn:not(#ag) { justify-content: center; width: 100%; height: var(--ag-band); border: 0 !important; font-size: var(--ag-type-body); }
+:root body .ag-floor > .btn-secondary:not(#ag) { background: var(--ag-paper) !important; }
+:root body :is(.ag-set, .modal-content) .btn:disabled:not(#ag):not(#ag) { border-style: solid; opacity: 1; background: var(--ag-paper) !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+/* A setting is a pair: its name on the left wall, its switch on the right. Settings stand on one line pitch. */
+:root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch):not(.ag-tool-room, .ag-title-side):not(#ag) { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--ag-u); min-height: var(--ag-control); border-radius: 0; }
+:root body :is(.ag-set, .modal-body) .flex > .ag-switch:not(#ag) { flex: none; }
+/* What a switch does, when its name does not say it, shows on touch and focus like any other hint. */
+:root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch) > div:has(> :is(label, h3, h4, p, span) + p):not(#ag) { position: relative; flex: 1; min-width: 0; }
+:root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch) > div > :is(label, h3, h4, p, span) + p:not([class*='text-red'], [class*='text-amber'], [data-keep]):not(#ag) { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; max-width: 56ch; margin: 0; padding: 8px 12px; background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); opacity: 0; pointer-events: none; }
+:root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch):is(:hover, :has(:focus-visible)) > div > :is(label, h3, h4, p, span) + p:not(#ag) { opacity: 1; transition: opacity 0s 400ms; }
+/* A line of small readings anywhere on a page is a row of equal rooms, centred. */
+:root body .ag-reading-grid dl:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 50% - 1px), 1fr)); gap: 1px; margin: 0; background: var(--ag-rule); }
+:root body .ag-reading-grid .reading-cell:not(#ag) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: calc(var(--ag-u) * 6); padding: var(--ag-u); border: 0 !important; background: var(--ag-paper); text-align: center; }
+:root body .ag-reading-grid .reading-cell dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-reading-grid .reading-cell dd:not(#ag) { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; margin: 0; }
+:root body .ag-reading-grid .reading-cell strong:not(#ag) { max-width: 100%; font-size: var(--ag-type-title); line-height: 24px; }
+:root body .ag-reading-grid .reading-cell dd > span:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+:root body .ag-stat-grid > .card:not(#ag) { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(var(--ag-u) * 6); padding: var(--ag-u); text-align: center; }
+/* An alert is a band of the frame with its signal on the wall; it says one thing, on the axis. */
+.ag-set > :is([role='alert'], [role='status'], .ag-error):not(.ag-title-card, .ag-rooms) { padding: 12px calc(var(--ag-u) * 1.5); text-align: center; }
+:root body .ag-set > :is(.border, .rounded-lg, .rounded-xl):not(#ag) { border: 0 !important; }
+.ag-set > .empty-state, .ag-set > div:has(> .empty-state:only-child) { min-height: calc(var(--ag-u) * 14); }
+.ag-side-centre { margin: auto; }
+:root body .ag-title-card > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+
+/* SetSection.vue and SettingRow.vue: the parts every form is built from. */
+.ag-section { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-auto-rows: auto; gap: 1px; min-width: 0; background: var(--ag-rule); }
+.ag-section > * { background: var(--ag-paper); }
+/* A name with no control on either side is one plain band. Beside a twin that has controls it keeps its quarters. */
+:is(.ag-section, .ag-plot-room) > .ag-title-card:not(:has(> .ag-title-side > *)) > .ag-title-side { display: none; }
+:is(.ag-section, .ag-plot-room) > .ag-title-card:not(:has(> .ag-title-side > *)) > :is(h2, h3, h4) { grid-column: 1 / -1; }
+@media (min-width: 768px) {
+  .ag-rooms:has(> :is(.ag-section, .ag-plot-room) > .ag-title-card > .ag-title-side > *) > :is(.ag-section, .ag-plot-room) > .ag-title-card > .ag-title-side:not(#ag) { display: flex; }
+  .ag-rooms:has(> :is(.ag-section, .ag-plot-room) > .ag-title-card > .ag-title-side > *) > :is(.ag-section, .ag-plot-room) > .ag-title-card > :is(h2, h3, h4):not(#ag) { grid-column: auto; }
+}
+.ag-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
+.ag-sections > :not(.ag-section, .ag-sections, .ag-rooms, .ag-floor, .ag-view-tabs, .ag-tool-room, .ag-tool-band, .ag-title-card, .ag-record-toolbar) { background: var(--ag-paper); }
+.ag-section > :is(.ag-section, .ag-sections, .ag-rooms, .ag-floor, .ag-view-tabs, .ag-tool-room, .ag-tool-band) { background: var(--ag-rule); }
+/* A section that is its name alone has one wall under it. */
+.ag-section:has(> :only-child), .ag-section:has(> .ag-form[style*='display: none']):not(:has(> .ag-floor)) { grid-template-rows: auto; }
+/* Buttons in a floor share one wall, whatever a row of buttons does elsewhere. */
+:root body .ag-floor:not(#ag):not(#ag) { gap: 1px; background: var(--ag-rule) !important; }
+/* In a dialog the rooms reach the dialog's own walls. */
+.modal-body > .ag-sections, .modal-body > form:not(.ag-sections) > .ag-sections { margin: calc(var(--ag-margin) * -1); }
+/* Fields stand in twin columns; one that needs the width takes both. */
+.ag-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: var(--ag-u) calc(var(--ag-u) * 1.5); padding: calc(var(--ag-u) * 1.5); }
+.ag-form > .ag-wide { grid-column: 1 / -1; }
+.ag-form.ag-form-bare { display: block; padding: 0; }
+.modal-body > .ag-form { padding: 0; }
+@container (max-width: 40rem) { .ag-form { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) { .ag-form { grid-template-columns: minmax(0, 1fr); padding: var(--ag-u); } }
+:root body .ag-form :is(.input, .select-trigger, textarea):not(#ag) { width: 100%; max-width: none; }
+:root body .ag-section > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+/* In a field words start 16px from its edge, whatever kind of field it is. */
+:root body :is(.ag-form, .modal-body) :not(.ag-tool-room, .ag-title-side, .ag-fill) > .select-trigger:not(#ag):not(#ag) { padding-inline: 16px 12px; }
+/* A part of a section is lighter than the section. */
+:root body .ag-section .ag-section > .ag-title-card > :is(h3, h4):not(#ag):not(#ag) { font-weight: 500; }
+/* What the section's own control does hangs under the whole band, on the axis. */
+.ag-title-card:has(> .ag-title-side > .input-hint) { position: relative; }
+:root body .ag-title-side:has(> .input-hint):not(#ag) { position: static; }
+:root body .ag-title-side > .input-hint:not(#ag) { text-align: center; }
+.ag-setting { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ag-u); min-height: var(--ag-control); }
+:root body .ag-setting-name:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); }
+.ag-setting-control { display: flex; align-items: center; justify-content: flex-end; gap: var(--ag-g-7); }
+:root body .ag-setting > .input-hint[data-keep]:not(#ag) { grid-column: 1 / -1; }
+/* A switch in a title card's outer quarter stands on the quarter's centre. */
+.ag-title-side > :is(.ag-switch, .badge, .ag-refresh) { margin: auto; }
+:root body .ag-title-side > .btn:not(#ag) { justify-content: center; width: 100%; height: 100%; min-height: var(--ag-band); border: 0 !important; background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-size: var(--ag-type-body); }
+
+/* The index and the brand speak the ladder's sizes. */
+:root body .sidebar .sidebar-label:not(#ag), :root body .ag-console-switch > button:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .sidebar .sidebar-brand-title:not(#ag), :root body .sidebar .sidebar-brand-title .ag-glitch-text-face:not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
+/* Platform, type and plan of an account: words after the platform's mark. Nothing here needs action, so nothing is filled. */
+:root body .ag-platform-type .ag-platform-item:not(#ag):not(#ag) { padding: 0; border: 0 !important; background: transparent !important; color: inherit !important; font-size: var(--ag-type-caption); line-height: 20px; }
+:root body .ag-platform-type :is(.ag-platform-primary, .ag-platform-plan-row):not(#ag) { gap: 8px; border: 0 !important; }
+:root body .ag-platform-type .ag-platform-item:not(:first-child):not(#ag), :root body .ag-platform-type .ag-platform-plan-row:not(#ag), :root body .ag-platform-type .ag-platform-expiry:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-platform-type:not(#ag) { gap: 0; }
+.ag-form > .ag-setting { align-self: start; }
+@media (max-width: 767px) {
+  .ag-floor:has(> :nth-child(4):last-child) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Three acts on a phone: two twins, and the main act on a row of its own, where it stands: last or first. */
+  .ag-floor:has(> :nth-child(3):last-child) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ag-floor:not([data-marks]):has(> :nth-child(3):last-child):not(:has(> .btn-primary:first-child)) > :last-child, .ag-floor:not([data-marks]):has(> :nth-child(3):last-child) > .btn-primary:first-child { grid-column: 1 / -1; }
+}
+
+/* A native choice (its phone wheel and its keyboard are the system's) shows the same chevron as every other one. */
+:root { --ag-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M5.5 9L12 15.5L18.5 9'/%3E%3C/svg%3E"); }
+html.dark { --ag-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M5.5 9L12 15.5L18.5 9'/%3E%3C/svg%3E"); }
+:root body select.input:not([multiple]):not(#ag):not(#ag) { appearance: none; padding-inline-end: 40px; background: var(--ag-paper) var(--ag-chevron) no-repeat right 12px center / 20px 20px !important; }
+
+/* ===================================================================== 13. Choices */
+/* What opens the room below it (a platform, a type, a mode) is a row of rooms: its word on the axis, the chosen one bold under the zone's bar like a
+   chosen tab. A choice among fields is a segmented control. Radios keep their inputs; the whole room is their target. */
+:root body .ag-rooms:is(.ag-platform-grid, .ag-choice-grid, .ag-radio-options, .ag-check-options):not(#ag) { align-items: stretch; gap: 1px; margin: 0; }
+:root body .ag-rooms .ag-choice:not(#ag), :root body .ag-rooms:is(.ag-radio-options, .ag-check-options) > label:not(#ag) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: auto; max-width: none; min-height: var(--ag-band); margin: 0; padding: 8px 12px; border: 0 !important; background: var(--ag-paper) !important; text-align: center; cursor: pointer; }
+:root body .ag-rooms .ag-choice:disabled:not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; cursor: not-allowed; }
+:root body .ag-rooms.ag-platform-grid .ag-choice:not(#ag) { min-height: 72px; gap: 8px; padding: 8px 4px; }
+:root body .ag-rooms .ag-choice .ag-choice-copy:not(#ag) { gap: 0; }
+:root body .ag-rooms .ag-choice .ag-choice-label:not(#ag) { font-weight: 400; line-height: var(--ag-lead-body); }
+:root body .ag-rooms.ag-platform-grid .ag-choice .ag-choice-label:not(#ag) { line-height: 16px; }
+:root body .ag-rooms .ag-choice .ag-choice-detail:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; }
+:root body .ag-rooms .ag-choice:is([aria-pressed='true'], [aria-checked='true']) .ag-choice-label:not(#ag), :root body .ag-rooms.ag-radio-options > label:has(:checked) > span:not(#ag) { font-weight: 700; }
+:root body .ag-rooms .ag-choice:is([aria-pressed='true'], [aria-checked='true']):not(#ag)::before, :root body .ag-rooms.ag-radio-options > label:has(:checked):not(#ag)::before { content: ''; position: absolute; inset: 0 0 auto; width: auto; height: 4px; background: var(--ag-zone); }
+:root body .ag-rooms.ag-radio-options > label > input:not(#ag) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+:root body .ag-rooms.ag-check-options > label:not(#ag) { flex-direction: row; gap: 8px; }
+:root body .ag-rooms :is(.ag-choice:enabled, label:not(.ag-setting-name, .input-label)):hover:not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body .ag-rooms .ag-choice:focus-visible:not(#ag), :root body .ag-rooms.ag-radio-options > label:has(:focus-visible):not(#ag) { outline: 2px solid var(--ag-ink) !important; outline-offset: -5px; }
+@media (max-width: 767px) {
+  :root body .ag-rooms.ag-platform-grid .ag-choice:not(#ag) { flex-direction: row; min-height: var(--ag-band); }
+}
+/* A run of rooms whose number is not known is always full: its last row shares the width. data-full = rooms in a row (4 or 3), two on a phone. */
+.ag-rooms[data-full] { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.ag-rooms[data-full='4'] > * { grid-column: span 3; }
+.ag-rooms[data-full='4'] > :nth-child(4n+1):last-child { grid-column: span 12; }
+.ag-rooms[data-full='4'] > :is(:nth-child(4n+1):nth-last-child(2), :nth-child(4n+2):last-child) { grid-column: span 6; }
+.ag-rooms[data-full='4'] > :is(:nth-child(4n+1):nth-last-child(3), :nth-child(4n+2):nth-last-child(2), :nth-child(4n+3):last-child) { grid-column: span 4; }
+.ag-rooms[data-full='3'] > * { grid-column: span 4; }
+.ag-rooms[data-full='3'] > :nth-child(3n+1):last-child { grid-column: span 12; }
+.ag-rooms[data-full='3'] > :is(:nth-child(3n+1):nth-last-child(2), :nth-child(3n+2):last-child) { grid-column: span 6; }
+@media (max-width: 767px) { .ag-rooms.ag-rooms[data-full] > *:not(#ag) { grid-column: span 6; } .ag-rooms.ag-rooms[data-full] > :nth-child(odd):last-child:not(#ag) { grid-column: span 12; } }
+.ag-title-word { padding: 4px 8px; text-align: center; text-wrap: balance; }
+:root body :is(.table-wrapper, .data-card) .ag-cell-lines > .ag-cell-note.ag-cell-note:not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-tool-room .ag-phone-filters-count:not(#ag):not(#ag) { margin-left: 0; }
+.ag-room-state { text-align: center; text-wrap: balance; }
+:root body .ag-sections > .ag-pagination:not(#ag) { background: var(--ag-paper) !important; }
+.ag-form textarea { display: block; }
+/* --- §12, after `.ag-sections > :not(…)`: a stack in a stack, and a row of controls, keep their walls. */
+.ag-sections > .ag-sections, .ag-sections > .ag-tool-room { background: var(--ag-rule); }
+:root body :is(.ag-sections, .ag-form-bare) > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+/* A run of equal cells (switches, selects): a last odd one takes the row. */
+.ag-form[data-run] > :nth-child(odd):last-child { grid-column: 1 / -1; }
+/* A field and its quick values share one frame, the values at its right wall. */
+.ag-quick { position: relative; display: grid; grid-auto-flow: column; grid-template-columns: minmax(0, 1fr); grid-auto-columns: 80px; gap: 1px; background: var(--ag-rule); }
+.ag-quick::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--ag-rule); pointer-events: none; }
+:root body .ag-quick > .input:not(#ag):not(#ag) { border: 0 !important; }
+:root body .ag-quick > .input:focus-visible:not(#ag) { outline-offset: -4px; }
+:root body .ag-quick > button:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-control); padding: 0 4px; background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-size: var(--ag-type-caption); line-height: 16px; }
+:root body .ag-quick > button:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+.ag-rooms[data-full] { grid-auto-flow: row; }
+/* Pairs on a phone: a last odd room takes its row. */
+@media (max-width: 767px) { .ag-rooms[data-pair] > :nth-child(odd):last-child { grid-column: 1 / -1; } }
+/* Among fields the frame of such rooms lies on top of them, so they keep a control's 40px; a bare section draws none. */
+:root body .ag-form .ag-rooms:is(.ag-choice-grid, .ag-radio-options, .ag-check-options):not(#ag):not(#ag) { border: 0; }
+.ag-form:not(.ag-form-bare) .ag-rooms:is(.ag-choice-grid, .ag-radio-options, .ag-check-options) { position: relative; }
+.ag-form:not(.ag-form-bare) .ag-rooms:is(.ag-choice-grid, .ag-radio-options, .ag-check-options)::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--ag-rule); pointer-events: none; }
+:root body .ag-form:not(.ag-form-bare) .ag-rooms:is(.ag-choice-grid, .ag-radio-options, .ag-check-options) > *:not(#ag):not(#ag) { min-height: var(--ag-control); }
+@media (max-width: 767px) {
+/* a floor's words may take two lines; five rooms are one and two pairs */
+  :root body .ag-floor > .btn:not(#ag):not(#ag) { height: auto; min-height: var(--ag-band); padding-block: 4px !important; line-height: 20px; }
+  .ag-floor:has(> :nth-child(5):last-child) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ag-floor:has(> :nth-child(5):last-child) > :first-child { grid-column: 1 / -1; }
+}
+:root body :is(.ag-floor, .ag-title-side) > .btn:not(#ag) { text-align: center; }
+/* twin rows meet on their first line: a name of two lines, or a kept hint, no longer moves its switch */
+:root body .ag-setting:not(#ag) { align-items: start; }
+:root body .ag-setting-name:not(#ag) { padding-block: 8px; }
+:root body .ag-setting-control:not(#ag) { min-height: var(--ag-control); }
+/* Words on their way: a pale line where each will stand, on the same edge or axis. */
+.ag-waiting { width: var(--ag-wait, 60%); height: 8px; margin-inline: auto; background: color-mix(in srgb, var(--ag-ink) 10%, transparent); animation: ag-waiting 1.2s ease-in-out infinite alternate; }
+:is([data-column]:first-child, [data-column='select'] + [data-column], .w-11 + [data-column]) > .ag-waiting, .data-card-list .ag-waiting { margin-inline: 0 auto; }
+[data-column]:last-child > .ag-waiting { margin-inline: auto 0; }
+@keyframes ag-waiting { to { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .ag-waiting { animation: none; } }
+/* A star that ends with its "how" word keeps the same air under it as over its first line. */
+.ag-star > .account-runway-how:not([open]):last-child { margin-bottom: calc(var(--ag-u) * -1.5); }
+.ag-bulk-count { font-size: var(--ag-type-caption); }
+@media (max-width: 639px) {
+  :root body .ag-tool-room.ag-bulk-tools:has(> :nth-child(3)):not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root body .ag-tool-room.ag-bulk-tools > :last-child:nth-child(odd):not(:only-child):not(#ag):not(#ag) { grid-column: 1 / -1 !important; }
+}
+.ag-rooms > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+/* The jump to a page stands where the page size does. */
+.ag-pagination > div:has(> input) { grid-column: 3; grid-row: 1; justify-self: end; }
+:root body .ag-pagination .input:not(#ag):not(#ag):not(#ag) { height: var(--ag-control-sm); min-height: var(--ag-control-sm); }
+/* A state is as tall as its line, so its word stands where plain words stand, whatever the size of its mark. */
+:root body .badge:not(:is(a, button)):not(#ag) { vertical-align: top; }
+.ag-set > .fixed { background: transparent; }
+@media (max-width: 767px) {
+  /* Marks, unlike words, fit three in a row. */
+  .ag-floor[data-marks]:has(> :nth-child(3):last-child) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* The two halves of a card stand on the same lines from card to card. */
+  :root body .data-card-roles > [data-mobile-role='pair']:not(#ag):not(#ag) { flex: 1 1 calc(50% - var(--ag-g-15) / 2); min-width: 0; }
+}
+@media (max-width: 639px) {
+  /* On a phone the pages say the place themselves; the count is read out, not shown. */
+  :root body .ag-pagination:not([data-single]):not(#ag) { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .ag-pagination:not([data-single]) > .ag-pagination-pages { grid-column: 1; }
+  :root body .ag-pagination:not([data-single]) > .ag-pagination-count:not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* A list with every column switched on is as wide as its words: shares of a frame mean nothing there. */
+:root body :is(.ag-set, .ag-sections) .table-wrapper table:has(th:nth-child(10)) tr > [data-column]:not([data-column='select'], [data-column='actions']):not(#ag):not(#ag) { width: auto; padding-inline-end: 12px !important; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper table:has(th:nth-child(10)) tr > [data-column]:not(:first-child, [data-column='select'], [data-column='actions']):not(#ag):not(#ag) { padding-inline-start: 12px !important; }
+:root body .ag-chart-key-cell-value > small:not(#ag) { line-height: 16px; }
+/* Four filters on a tablet take the caption size, like five on a laptop. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  :root body .ag-record-filters:has(> :nth-child(4), .ag-phone-filters-body > :nth-child(4)) :is(.input, .select-trigger):not(#ag):not(#ag) { padding-inline: 12px 28px !important; font-size: var(--ag-type-caption) !important; }
+  :root body .ag-record-filters:has(> :nth-child(4), .ag-phone-filters-body > :nth-child(4)) .select-icon:not(#ag):not(#ag) { right: 6px; }
+}
+/* A tick that stands for a whole section fills its quarter; the quarter is its target. */
+.ag-title-side > .ag-title-check { display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--ag-band); cursor: pointer; }
+:root body .ag-title-side > .ag-title-check:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+@media (max-width: 767px) {
+  /* A date with its time needs the whole width; its quick values stand under it. */
+  .ag-quick:has(> input[type='datetime-local']) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ag-quick > input[type='datetime-local'] { grid-column: 1 / -1; }
+}
+@media (min-width: 768px) and (max-width: 1023px) { .ag-quick { grid-auto-columns: 60px; } }
+/* What an opened card adds is a ledger: the field's name at the left wall, its value at the right one. */
+:root body .data-card-roles > [data-mobile-role='more']:not(#ag) { align-items: center; min-height: calc(var(--ag-control) + 1px); padding: 4px 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .data-card-roles > [data-mobile-role='more'] ~ [data-mobile-role='more']:not(#ag) { margin-top: calc(var(--ag-g-12) * -1); }
+:root body .data-card-roles > [data-mobile-role='more'] > .data-card-label:not(#ag) { flex: none; }
+:root body .data-card-roles > [data-mobile-role='more'] > .data-card-value:not(#ag):not(#ag) { width: auto; font-size: var(--ag-type-caption); line-height: 20px; text-align: right; }
+:root body .data-card-roles > [data-mobile-role='more'] .ag-cell-lines:not(#ag) { justify-items: end; }
+/* One page of results that still offers a page size keeps the three columns of the foot, so its count stays on the axis. */
+:root body .ag-pagination[data-single]:has(> .ag-pagination-size):not(#ag) { display: grid; }
+.ag-pagination[data-single]:has(> .ag-pagination-size) > .ag-pagination-count { grid-column: 2; }
+/* Five filters on a narrow tablet stand in two full rows: three and two. */
+@media (min-width: 640px) and (max-width: 767px) {
+  :root body .ag-record-filters:has(> :nth-child(5):last-child, .ag-phone-filters-body > :nth-child(5):last-child):not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  :root body .ag-record-filters:has(> :nth-child(5):last-child) > *:not(#ag):not(#ag), :root body .ag-record-filters .ag-phone-filters-body:has(> :nth-child(5):last-child) > *:not(#ag):not(#ag) { grid-column: span 2 !important; }
+  :root body .ag-record-filters:has(> :nth-child(5):last-child) > :nth-child(n + 4):not(#ag):not(#ag), :root body .ag-record-filters .ag-phone-filters-body:has(> :nth-child(5):last-child) > :nth-child(n + 4):not(#ag):not(#ag) { grid-column: span 3 !important; }
+}
+/* The tabs of sibling pages stand on top of the list's frame: one band and its line. */
+.ag-workspace:has(.ag-hub-tabs) { --ag-above-list: calc(var(--ag-band) + 1px); }
+/* The way out of a search is our cross, not the browser's blue one. */
+input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; margin: 0; cursor: pointer; background: linear-gradient(45deg, transparent calc(50% - .8px), var(--ag-ink) calc(50% - .8px) calc(50% + .8px), transparent calc(50% + .8px)) center / 14px 14px no-repeat, linear-gradient(-45deg, transparent calc(50% - .8px), var(--ag-ink) calc(50% - .8px) calc(50% + .8px), transparent calc(50% + .8px)) center / 14px 14px no-repeat; }
+/* From 1024 to 1279px the open index leaves the page a tablet's width: twin title cards take two lines there too. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .account-room > .ag-title-card { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  :root body .account-room > .ag-title-card:not(#ag):not(#ag) { height: calc(var(--ag-band) * 2 + 2px); }
+  :root body .account-room > .ag-title-card > :is(h2, h3, h4):not(#ag):not(#ag) { grid-row: 1; grid-column: 1 / -1; }
+}
+/* The keyboard's ring lies inside the room it belongs to. */
+:root body :is(.ag-title-side, .ag-floor, .modal-footer) > .btn:focus-visible:not(#ag):not(#ag) { outline: 2px solid currentColor; outline-offset: -5px; }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  /* There a tool is its mark; its word stays its name. */
+  :root body .ag-record-tools .btn:has(> svg) { gap: 0; }
+  :root body .ag-record-tools .btn:has(> svg) > span:not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* An act that ends something wears its ink wherever it stands. */
+:root body :is(.ag-floor, .ag-title-side) > .btn[data-tone='crit']:not(:disabled):not(#ag):not(#ag) { color: var(--ag-crit-ink) !important; }
+/* GlitchValue counts the signs (--ag-digits, one more than there are): a long figure takes the size at which its room holds it. */
+/* Only rooms with a counted figure are containers: a container cannot share its neighbours' lines (subgrid). */
+:root body .ag-figures > div:has(> dd .ag-gv):not(#ag) { container-type: inline-size; }
+:root body .ag-figures > div > dd:not(.ag-figure-note) .ag-gv:not(#ag) { font-size: min(1em, 166cqi / (var(--ag-digits, 2) - 1)); }
+:root body .ag-chart-tooltip > p:has(> .ag-chart-tooltip-key):not(#ag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* On a phone a sentence is body type (owner, 10 December 2026); a caption is for a word beside a figure. */
+@media (max-width: 639px) { :root body .ag-nodata .ag-nodata-body > p.ag-nodata-note:not(#ag):not(#ag), :root body p.account-caption[role='status']:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }

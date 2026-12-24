@@ -1,59 +1,40 @@
 <template>
-  <div class="space-y-4">
-    <button type="button" :disabled="buttonDisabled" class="btn btn-secondary w-full" @click="startLogin">
-      <span
-        class="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-green-100 text-xs font-semibold text-green-700 dark:bg-green-900/30 dark:text-green-300"
-      >
-        W
-      </span>
-      {{ t('auth.oidc.signIn', { providerName }) }}
-    </button>
-
-    <p
-      v-if="disabledHint"
-      data-testid="wechat-oauth-hint"
-      class="text-sm text-amber-600 dark:text-amber-400"
-    >
-      {{ disabledHint }}
-    </p>
-
-    <div v-if="showDivider" class="flex items-center gap-3">
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-      <span class="text-xs text-gray-500 dark:text-dark-400">
-        {{ t('auth.oauthOrContinue') }}
-      </span>
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-    </div>
-  </div>
+  <button
+    type="button"
+    :disabled="buttonDisabled"
+    class="btn btn-secondary ag-auth-door"
+    :aria-label="t('auth.oidc.signIn', { providerName })"
+    :aria-describedby="disabledHint ? hintId : undefined"
+    @click="startLogin"
+  >
+    <span class="ag-auth-letter" data-letter="W" aria-hidden="true" />
+    {{ providerName }}
+  </button>
+  <!-- Why the room is shut: a line under the whole row. -->
+  <p v-if="disabledHint" :id="hintId" data-testid="wechat-oauth-hint" class="ag-auth-door-note">{{ disabledHint }}</p>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, useId } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { resolveWeChatOAuthStart, type OAuthLoginStart } from '@/api/auth'
 import { useAppStore } from '@/stores'
 import { resolveAffiliateReferralCode, storeOAuthAffiliateCode } from '@/utils/oauthAffiliate'
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   disabled?: boolean
   affCode?: string
-  showDivider?: boolean
-}>(), {
-  showDivider: true,
-})
+}>()
 const emit = defineEmits<{
   start: [request: OAuthLoginStart]
 }>()
 
+const hintId = useId()
 const appStore = useAppStore()
 const route = useRoute()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const providerName = computed(() => t('auth.wechatProviderName'))
-
-function localizeWeChatHint(zh: string, en: string): string {
-  return locale.value.startsWith('zh') ? zh : en
-}
 
 const resolvedStart = computed(() => resolveWeChatOAuthStart(appStore.cachedPublicSettings))
 const buttonDisabled = computed(() => props.disabled || resolvedStart.value.mode === null)
@@ -67,10 +48,7 @@ const disabledHint = computed(() => {
     case 'wechat_browser_required':
       return t('auth.oauthFlow.wechatBrowserOnly')
     case 'native_app_required':
-      return localizeWeChatHint(
-        '当前仅配置微信移动应用登录，需要在原生 App 中通过微信 SDK 发起授权。',
-        'This site only has WeChat mobile app login configured. Continue from the native app through the WeChat SDK.',
-      )
+      return t('auth.oauthFlow.wechatNativeAppOnly')
     case 'not_configured':
       return t('auth.oauthFlow.wechatNotConfigured')
     default:

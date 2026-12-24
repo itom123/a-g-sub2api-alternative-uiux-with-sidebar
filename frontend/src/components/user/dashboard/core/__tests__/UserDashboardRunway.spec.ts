@@ -18,7 +18,7 @@ describe('UserDashboardRunway', () => {
   beforeEach(() => { localStorage.clear(); currencyRate.value = null; vi.useFakeTimers(); vi.setSystemTime(now) })
   afterEach(() => { vi.useRealTimers() })
 
-  it('measures the balance against the user\'s own wallet and pace, not a 90-day bar', () => {
+  it('measures the balance against the user\'s own wallet and pace, not a 90-day bar', async () => {
     const w = mount(UserDashboardRunway, { props: habit })
     // $5.25 at $7 a day of use lasts 18 hours, three quarters of the usual 24-hour wallet.
     expect(w.get('[data-testid="runway-days"]').text()).toContain('accountInsights.runway.span.hours:{"count":18}')
@@ -26,6 +26,11 @@ describe('UserDashboardRunway', () => {
     const meter = w.get('[data-testid="runway-meter"]')
     expect(meter.attributes('data-tone')).toBe('good')
     expect(meter.get('.ag-meter-fill').attributes('style')).toBe('width: 75%;')
+    // What a full bar means waits with the rest of the estimate, behind "how this is estimated".
+    expect(meter.text()).not.toContain('accountInsights.runway.fullAt')
+    const how = w.get('[data-testid="runway-how"]')
+    ;(how.element as HTMLDetailsElement).open = true
+    await how.trigger('toggle')
     expect(meter.text()).toContain('accountInsights.runway.fullAt:{"span":"accountInsights.runway.short.hours:{\\"count\\":24}"}')
     expect(w.get('[data-testid="runway-note"]').text()).toContain('accountInsights.runway.paceBases.habit')
     expect(w.get('[data-testid="runway-note"]').text()).toContain('accountInsights.runway.usualWallet')

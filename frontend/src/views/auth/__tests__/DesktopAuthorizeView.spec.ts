@@ -22,6 +22,7 @@ const { post, getAvailable, query, account } = vi.hoisted(() => ({
   post: vi.fn(), getAvailable: vi.fn(), query: {} as Record<string, unknown>,
   account: { user: null as null | { id: number; email?: string; username?: string } }
 }))
+vi.mock('@/components/layout', () => ({ AuthLayout: { props: ['title'], template: '<main><h1>{{ title }}</h1><slot /></main>' } }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ query }) }))
 vi.mock('@/api/client', () => ({ apiClient: { post } }))
 vi.mock('@/api/groups', () => ({ getAvailable }))
@@ -33,7 +34,7 @@ const valid = {
   redirect_uri: 'http://127.0.0.1:32101/ag/callback',
   code_challenge: 'x'.repeat(43), code_challenge_method: 'S256'
 }
-const render = () => mount(DesktopAuthorizeView, { global: { stubs: { AgGlitchMark: true, Select: true } } })
+const render = () => mount(DesktopAuthorizeView, { global: { stubs: { Select: true } } })
 beforeEach(() => {
   vi.resetAllMocks()
   post.mockResolvedValue({ data: { status: 'available' } })

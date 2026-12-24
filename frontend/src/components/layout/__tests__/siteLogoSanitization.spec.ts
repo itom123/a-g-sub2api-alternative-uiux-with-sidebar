@@ -20,8 +20,13 @@ const surfaces = {
 }
 
 describe('site_logo sanitization', () => {
+  it('the public sheet draws the mark itself', () => {
+    expect(surfaces.AuthLayout).toContain('<AgGlitchMark')
+  })
+
   it.each(Object.entries(surfaces))('%s draws the AG mark and renders no site_logo URL', (_, source) => {
-    expect(source).toContain('<AgGlitchMark')
+    // The mark itself, or the public sheet that carries it (AuthLayout is a surface of this list).
+    expect(source).toMatch(/<AgGlitchMark|<AuthLayout/)
     expect(source).not.toMatch(/:src="[^"]*(siteLogo|site_logo)/)
   })
 

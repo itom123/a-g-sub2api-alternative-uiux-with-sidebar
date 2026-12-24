@@ -1,114 +1,56 @@
 <template>
-  <div class="flex min-h-0 flex-1 flex-col">
-    <div class="card flex min-h-0 flex-1 flex-col overflow-hidden">
-      <IpGeoBatchToolbar :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
+  <!-- One failed request a row: what was asked, with which key, what went wrong. A row opens the whole answer. -->
+  <div ref="frame" class="ag-rooms usage-errors" style="--ag-rooms: 1">
+    <IpGeoBatchToolbar v-if="columns.some((column) => column.key === 'client_ip')" :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
+    <DataTable
+      :cards="compactCards"
+      :columns="columns"
+      :data="rows"
+      :loading="loading"
+      :show-mobile-field="(key, row) => key !== 'message' || !!row.message"
+      clickable-rows
+      server-side-sort
+      default-sort-key="created_at"
+      default-sort-order="desc"
+      @sort="onSort"
+      @rowClick="(row) => openDetail(row.id)"
+    >
+      <template #cell-model="{ row }">
+        <span v-if="row.model" class="ag-cell-link usage-errors-line" :title="row.model">{{ row.model }}</span>
+        <template v-else>—</template>
+      </template>
+      <template #cell-key_name="{ row }">
+        <span class="ag-cell-lines">
+          <span class="usage-errors-line" :title="row.key_name || undefined">{{ row.key_name || '—' }}</span>
+          <span v-if="row.key_deleted">{{ t('usage.errors.keyDeleted') }}</span>
+        </span>
+      </template>
+      <template #cell-category="{ row }">{{ t('usage.errors.categories.' + row.category) }}</template>
+      <template #cell-status="{ row }">
+        <span v-if="row.status_code" class="badge" :class="statusMark(row.status_code)">{{ row.status_code }}</span>
+        <template v-else>—</template>
+      </template>
+      <template #cell-message="{ row, mobile }">
+        <span class="usage-errors-clamp" :class="{ 'whitespace-pre-line': mobile }" :title="row.message || undefined">{{ row.message || '—' }}</span>
+      </template>
+      <template #cell-created_at="{ row }"><TimeCell :value="row.created_at" /></template>
+      <template #cell-endpoint="{ row }"><span class="usage-errors-line" :title="row.inbound_endpoint?.trim() || undefined">{{ row.inbound_endpoint?.trim() || '—' }}</span></template>
+      <template #cell-group="{ row }"><span class="usage-errors-line" :title="row.group_name">{{ row.group_name || '—' }}</span></template>
+      <template #cell-type="{ row }">{{ requestType(row) }}</template>
+      <template #cell-platform="{ row }">{{ row.platform || '—' }}</template>
+      <template #cell-client_ip="{ row }">
+        <div v-if="row.client_ip" @click.stop>
+          <span class="font-mono">{{ row.client_ip }}</span>
+          <IpGeoCell :ip="row.client_ip" />
+        </div>
+        <template v-else>—</template>
+      </template>
+      <template #cell-user_agent="{ row }"><span class="usage-errors-line" :title="row.user_agent">{{ row.user_agent || '—' }}</span></template>
+      <template #empty><EmptyState :message="t('usage.errors.empty')" /></template>
+    </DataTable>
 
-      <DataTable
-        :columns="columns"
-        :data="rows"
-        :loading="loading"
-        clickable-rows
-        server-side-sort
-        default-sort-key="created_at"
-        default-sort-order="desc"
-        @sort="onSort"
-        @rowClick="(row) => openDetail(row.id)"
-      >
-        <template #cell-model="{ row }">
-          <span v-if="row.model" class="text-sm font-medium text-gray-900 dark:text-white">{{ row.model }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
-        </template>
-
-        <template #cell-key_name="{ row }">
-          <div class="text-sm">
-            <span class="text-gray-900 dark:text-white">{{ row.key_name || '-' }}</span>
-            <span
-              v-if="row.key_deleted"
-              class="ml-1 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30"
-            >{{ t('usage.errors.keyDeleted') }}</span>
-          </div>
-        </template>
-
-        <template #cell-endpoint="{ row }">
-          <div class="max-w-[320px] text-xs">
-            <div class="break-all text-gray-700 dark:text-gray-300">
-              <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.inbound') }}:</span>
-              <span class="ml-1">{{ row.inbound_endpoint?.trim() || '-' }}</span>
-            </div>
-          </div>
-        </template>
-
-        <template #cell-status="{ row }">
-          <span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="statusClass(row.status_code)">
-            {{ row.status_code || '-' }}
-          </span>
-        </template>
-
-        <template #cell-category="{ row }">
-          <span class="text-sm text-gray-900 dark:text-white">{{ t('usage.errors.categories.' + row.category) }}</span>
-        </template>
-
-        <template #cell-message="{ row, mobile }">
-          <span
-            v-if="row.message"
-            class="block text-sm text-gray-600 dark:text-gray-400"
-            :class="mobile ? 'whitespace-pre-line' : 'max-w-[280px] truncate'"
-            :title="row.message"
-          >{{ row.message }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
-        </template>
-
-        <template #cell-group="{ row }">
-          <span
-            v-if="row.group_name"
-            class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200"
-          >{{ row.group_name }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
-        </template>
-
-        <template #cell-type="{ row }">
-          <span
-            v-if="requestTypeBadge(row)"
-            class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium"
-            :class="requestTypeBadge(row)!.className"
-          >{{ requestTypeBadge(row)!.label }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
-        </template>
-
-        <template #cell-platform="{ row }">
-          <span class="text-sm text-gray-900 dark:text-white">{{ row.platform || '-' }}</span>
-        </template>
-
-        <template #cell-client_ip="{ row }">
-          <div @click.stop>
-            <div v-if="row.client_ip">
-              <span class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ row.client_ip }}</span>
-              <IpGeoCell :ip="row.client_ip" />
-            </div>
-            <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
-          </div>
-        </template>
-
-        <template #cell-created_at="{ row }">
-          <span class="text-sm text-gray-600 dark:text-gray-400">{{ formatDateTime(row.created_at) }}</span>
-        </template>
-
-        <template #cell-user_agent="{ row }">
-          <span
-            v-if="row.user_agent"
-            class="block max-w-[320px] truncate text-sm text-gray-600 dark:text-gray-400"
-            :title="row.user_agent"
-          >{{ row.user_agent }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
-        </template>
-
-        <template #empty><EmptyState :message="t('usage.errors.empty')" /></template>
-      </DataTable>
-    </div>
-
-    <div class="flex-shrink-0">
+    <div v-if="total > 0">
       <Pagination
-        v-if="total > 0"
         :page="page"
         :page-size="pageSize"
         :total="total"
@@ -124,20 +66,16 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useCompactCards } from '@/composables/useCompactCards'
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import UserErrorDetailModal from '@/components/user/UserErrorDetailModal.vue'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
-import { formatDateTime } from '@/utils/format'
-import {
-  mapErrorSortKey,
-  numericRequestTypeKind,
-  requestTypeBadgeClass,
-  requestTypeLabelKey,
-  statusCodeBadgeClass,
-} from '@/utils/errorBadges'
+import { mapErrorSortKey, numericRequestTypeKind, requestTypeLabelKey } from '@/utils/errorBadges'
+import TimeCell from './TimeCell.vue'
+import { statusMark } from './errorStatus'
 import type { UserErrorRequest } from '@/types'
 import type { Column } from '@/components/common/types'
 
@@ -163,24 +101,26 @@ function onSort(key: string, order: 'asc' | 'desc') {
 }
 
 const { t } = useI18n()
+/** From 1024 to 1220px the open index leaves the list less room than a tablet does. */
+const frame = ref<HTMLElement | null>(null)
+const compactCards = useCompactCards(frame)
 
-// 列序对齐用户端用量明细:Key → 模型 → 端点 → IP → 分组 → 类型 → 平台 → 分类
-// → 结果(状态→消息)→ 时间 → UA(用量明细 UA 同在时间之后的尾部)
+// 列序对齐用户端用量明细:模型 → Key → 端点 → IP → 分组 → 类型 → 平台 → 分类 → 结果(状态→消息)→ 时间 → UA
 const allColumns = computed<Column[]>(() => [
   // Phone card (owner, 7 December 2026): the model and status on the first line, the time under them, the message in
-  // full; the remaining diagnostics keep their rows.
-  { key: 'key_name', label: t('usage.errors.keyName'), mobileRole: 'pair' },
+  // full; the remaining diagnostics wait behind More.
   { key: 'model', label: t('usage.errors.model'), sortable: true, mobileRole: 'title' },
-  { key: 'endpoint', label: t('usage.errors.endpoint') },
-  { key: 'client_ip', label: 'IP' },
-  { key: 'group', label: t('admin.usage.group') },
-  { key: 'type', label: t('usage.type') },
-  { key: 'platform', label: t('usage.errors.platform') },
-  { key: 'category', label: t('usage.errors.category') },
+  { key: 'key_name', label: t('usage.errors.keyName'), mobileRole: 'pair' },
+  { key: 'endpoint', label: t('usage.errors.endpoint'), mobileRole: 'more' },
+  { key: 'client_ip', label: 'IP', mobileRole: 'more' },
+  { key: 'group', label: t('admin.usage.group'), mobileRole: 'more' },
+  { key: 'type', label: t('usage.type'), mobileRole: 'more' },
+  { key: 'platform', label: t('usage.errors.platform'), mobileRole: 'more' },
+  { key: 'category', label: t('usage.errors.category'), mobileRole: 'pair' },
   { key: 'status', label: t('usage.errors.status'), sortable: true, mobileRole: 'corner' },
   { key: 'message', label: t('usage.errors.message'), mobileLayout: 'stacked', mobileRole: 'block' },
   { key: 'created_at', label: t('usage.errors.time'), sortable: true, mobileRole: 'lead' },
-  { key: 'user_agent', label: t('usage.userAgent') },
+  { key: 'user_agent', label: t('usage.userAgent'), mobileRole: 'more' },
 ])
 
 const columns = computed<Column[]>(() =>
@@ -189,10 +129,9 @@ const columns = computed<Column[]>(() =>
     : allColumns.value
 )
 
-function requestTypeBadge(row: UserErrorRequest): { label: string; className: string } | null {
+function requestType(row: UserErrorRequest): string {
   const kind = numericRequestTypeKind(row.request_type, row.stream)
-  if (!kind) return null
-  return { label: t(requestTypeLabelKey(kind)), className: requestTypeBadgeClass(kind) }
+  return kind ? t(requestTypeLabelKey(kind)) : '—'
 }
 
 const showDetail = ref(false)
@@ -202,6 +141,17 @@ function openDetail(id: number) {
   selectedId.value = id
   showDetail.value = true
 }
-
-const statusClass = statusCodeBadgeClass
 </script>
+
+<style scoped>
+/* A name takes one line on the wide list, what went wrong takes two; a card shows its words whole. */
+.table-wrapper .usage-errors-clamp { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.table-wrapper .usage-errors-line { display: block; width: fit-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table-wrapper .ag-cell-lines { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
+.table-wrapper td:not(:first-child) .usage-errors-line { margin-inline: auto; }
+/* The model and what went wrong need the room. From ten columns on the list scrolls sideways, each column as wide as what
+   it holds, words at most 240px. */
+:root body .usage-errors :deep(.table-wrapper table:not(:has(th:nth-child(10))) tr > [data-column='model']:first-child):not(#ag):not(#ag) { width: 26%; }
+:root body .usage-errors :deep(.table-wrapper table:not(:has(th:nth-child(10))) tr > [data-column='message']):not(#ag):not(#ag) { width: 24%; }
+:root body .usage-errors :deep(.table-wrapper table:has(th:nth-child(10)) :is(.usage-errors-line, .usage-errors-clamp)):not(#ag) { max-width: 240px; }
+</style>

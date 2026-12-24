@@ -1,98 +1,68 @@
 <template>
+  <!-- Two views of one job: what to remove, and what has been removed. What it does stands above the button that does it.
+       Both views lie in one cell, so the dialog has one height and its tabs stay under the pointer. -->
   <BaseDialog :show="show" :title="t('admin.usage.cleanup.title')" width="wide" @close="handleClose">
-    <div class="space-y-4">
-      <p class="break-words text-sm text-gray-700 dark:text-gray-200">{{ cleanupScope }}</p>
-      <UsageFilters
-        v-model="localFilters"
-        :model-options="cleanupModelOptions"
-        v-model:startDate="localStartDate"
-        v-model:endDate="localEndDate"
-        mode="cleanup"
-        :exporting="false"
-        :show-actions="false"
-        @change="noop"
-      />
+    <div class="ag-sections">
+      <ViewTabs v-model="view" id-base="usage-cleanup" :tabs="views" :label="t('admin.usage.cleanup.title')" />
 
-      <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-        {{ t('admin.usage.cleanup.warning') }}
+      <div class="usage-cleanup-views">
+      <div id="usage-cleanup-panel-scope" class="usage-cleanup-view" :data-away="view !== 'scope' || undefined" role="tabpanel" aria-labelledby="usage-cleanup-tab-scope">
+        <UsageFilters
+          v-model="localFilters"
+          :model-options="cleanupModelOptions"
+          :start-date="localStartDate"
+          :end-date="localEndDate"
+          mode="cleanup"
+        />
+        <div class="usage-cleanup-effect">
+          <CleanupScope :parts="cleanupScope" />
+          <p class="usage-cleanup-warning">{{ t('admin.usage.cleanup.warning') }}</p>
+        </div>
       </div>
 
-      <div class="rounded-xl border border-gray-200 p-4 dark:border-dark-700">
-        <div class="flex items-center justify-between">
-          <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-200">
-            {{ t('admin.usage.cleanup.recentTasks') }}
-          </h4>
-          <button type="button" class="btn btn-ghost btn-sm" @click="loadTasks">
-            {{ t('common.refresh') }}
-          </button>
+      <div id="usage-cleanup-panel-tasks" class="usage-cleanup-view" :data-away="view !== 'tasks' || undefined" role="tabpanel" aria-labelledby="usage-cleanup-tab-tasks">
+        <DataTable :columns="taskColumns" :data="tasks" :loading="tasksLoading && !tasks.length" row-key="id">
+          <template #cell-status="{ row }">
+            <span class="ag-cell-lines">
+              <span class="badge" :class="STATUS_MARK[row.status] ?? 'badge-gray'">{{ statusLabel(row.status) }}</span>
+              <span class="usage-cleanup-note" :title="row.error_message || undefined">#{{ row.id }}<template v-if="row.error_message"> · {{ row.error_message }}</template></span>
+            </span>
+          </template>
+          <template #cell-range="{ row }">
+            <span class="ag-cell-lines usage-cleanup-span"><span>{{ moment(row.filters.start_time) }}</span><span>{{ moment(row.filters.end_time) }}</span></span>
+          </template>
+          <template #cell-deleted_rows="{ row }"><span class="tabular-nums">{{ row.deleted_rows.toLocaleString() }}</span></template>
+          <template #cell-created_at="{ row }"><TimeCell :value="row.created_at" /></template>
+          <template #cell-actions="{ row, mobile }">
+            <RowActions v-if="canCancel(row)" :mobile="mobile" :actions="[{ key: 'cancel', icon: 'x', label: t('admin.usage.cleanup.cancel'), tone: 'danger', onSelect: () => openCancelConfirm(row) }]" />
+          </template>
+          <template #empty><EmptyState :title="t('admin.usage.cleanup.noTasks')" /></template>
+        </DataTable>
+        <div v-if="tasksTotal > tasksPageSize">
+          <Pagination
+            :total="tasksTotal"
+            :page="tasksPage"
+            :page-size="tasksPageSize"
+            :page-size-options="[5]"
+            :show-page-size-selector="false"
+            :show-jump="tasksTotal > tasksPageSize * 7"
+            @update:page="handleTaskPageChange"
+            @update:pageSize="handleTaskPageSizeChange"
+          />
         </div>
-
-        <div class="mt-3 space-y-2">
-          <div v-if="tasksLoading" class="text-sm text-gray-500 dark:text-gray-400">
-            {{ t('admin.usage.cleanup.loadingTasks') }}
-          </div>
-          <div v-else-if="tasks.length === 0" class="text-sm text-gray-500 dark:text-gray-400">
-            {{ t('admin.usage.cleanup.noTasks') }}
-          </div>
-          <div v-else class="space-y-2">
-            <div
-              v-for="task in tasks"
-              :key="task.id"
-              class="flex flex-col gap-2 rounded-lg border border-gray-100 px-3 py-2 text-sm text-gray-600 dark:border-dark-700 dark:text-gray-300"
-            >
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span :class="statusClass(task.status)" class="rounded-full px-2 py-0.5 text-xs font-semibold">
-                    {{ statusLabel(task.status) }}
-                  </span>
-                  <span class="text-xs text-gray-400">#{{ task.id }}</span>
-                  <button
-                    v-if="canCancel(task)"
-                    type="button"
-                    class="btn btn-ghost btn-xs text-rose-600 hover:text-rose-700 dark:text-rose-300"
-                    @click="openCancelConfirm(task)"
-                  >
-                    {{ t('admin.usage.cleanup.cancel') }}
-                  </button>
-                </div>
-                <div class="text-xs text-gray-400">
-                  {{ formatDateTime(task.created_at) }}
-                </div>
-              </div>
-              <div class="flex flex-wrap items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
-                <span>{{ t('admin.usage.cleanup.range') }}: {{ formatRange(task) }}</span>
-                <span>{{ t('admin.usage.cleanup.deletedRows') }}: {{ task.deleted_rows.toLocaleString() }}</span>
-              </div>
-              <div v-if="task.error_message" class="text-xs text-rose-500">
-                {{ task.error_message }}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <Pagination
-          v-if="tasksTotal > tasksPageSize"
-          class="mt-4"
-          :total="tasksTotal"
-          :page="tasksPage"
-          :page-size="tasksPageSize"
-          :page-size-options="[5]"
-          :show-page-size-selector="false"
-          :show-jump="true"
-          @update:page="handleTaskPageChange"
-          @update:pageSize="handleTaskPageSizeChange"
-        />
+      </div>
       </div>
     </div>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
+      <div data-ag-keep-labels>
         <button type="button" class="btn btn-secondary" @click="handleClose">
-          {{ t('common.cancel') }}
+          {{ view === 'scope' ? t('common.cancel') : t('common.close') }}
         </button>
-        <button type="button" class="btn btn-danger" :disabled="submitting" @click="openConfirm">
+        <button v-if="view === 'scope'" type="button" class="btn btn-danger" :disabled="submitting" @click="openConfirm">
           {{ submitting ? t('admin.usage.cleanup.submitting') : t('admin.usage.cleanup.submit') }}
         </button>
+        <button v-else type="button" class="btn btn-secondary" @click="loadTasks">{{ t('common.refresh') }}</button>
       </div>
     </template>
   </BaseDialog>
@@ -106,7 +76,7 @@
     @confirm="submitCleanup"
     @cancel="confirmVisible = false"
   >
-    <p class="break-words text-sm text-gray-700 dark:text-gray-200">{{ cleanupScope }}</p>
+    <CleanupScope :parts="cleanupScope" />
   </ConfirmDialog>
 
   <ConfirmDialog
@@ -126,11 +96,20 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'
+import RowActions from '@/components/common/RowActions.vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
+import CleanupScope from '@/components/admin/usage/CleanupScope.vue'
 import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
+import TimeCell from '@/components/user/TimeCell.vue'
+import type { Column } from '@/components/common/types'
 import { adminUsageAPI } from '@/api/admin/usage'
 import type { AdminUsageQueryParams, UsageCleanupTask, CreateUsageCleanupTaskRequest } from '@/api/admin/usage'
+import { getLocale } from '@/i18n'
 import { requestTypeLabelKey } from '@/utils/errorBadges'
+import { formatDateTime } from '@/utils/format'
 import { requestTypeToLegacyStream, resolveUsageRequestType } from '@/utils/usageRequestType'
 
 interface Props {
@@ -169,7 +148,19 @@ const cancelTarget = ref<UsageCleanupTask | null>(null)
 let pollTimer: number | null = null
 let taskRequestId = 0
 
-const noop = () => {}
+const view = ref<'scope' | 'tasks'>('scope')
+/** Work in progress is counted on the tab that hides it. */
+const views = computed(() => [
+  { value: 'scope' as const, label: t('admin.usage.cleanup.scope') },
+  { value: 'tasks' as const, label: t('admin.usage.cleanup.recentTasks'), count: tasks.value.filter(canCancel).length },
+])
+const taskColumns = computed<Column[]>(() => [
+  { key: 'status', label: t('common.status'), mobileRole: 'title' },
+  { key: 'range', label: t('admin.usage.cleanup.range'), mobileRole: 'block' },
+  { key: 'deleted_rows', label: t('admin.usage.cleanup.deletedRows'), mobileRole: 'pair' },
+  { key: 'created_at', label: t('usage.time'), mobileRole: 'pair' },
+  { key: 'actions', label: t('common.actions') },
+])
 
 const resetFilters = () => {
   localStartDate.value = props.startDate
@@ -226,29 +217,9 @@ const statusLabel = (status: string) => {
   return map[status] || status
 }
 
-const statusClass = (status: string) => {
-  const map: Record<string, string> = {
-    pending: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-200',
-    running: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-200',
-    succeeded: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200',
-    failed: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200',
-    canceled: 'bg-gray-200 text-gray-600 dark:bg-dark-600 dark:text-gray-300'
-  }
-  return map[status] || 'bg-gray-100 text-gray-600'
-}
-
-const formatDateTime = (value?: string | null) => {
-  if (!value) return '--'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString()
-}
-
-const formatRange = (task: UsageCleanupTask) => {
-  const start = formatDateTime(task.filters.start_time)
-  const end = formatDateTime(task.filters.end_time)
-  return `${start} ~ ${end}`
-}
+/** The words tell a task's state apart; the mark is filled while something was or is being removed, crossed when it failed. */
+const STATUS_MARK: Record<string, string> = { running: 'badge-success', succeeded: 'badge-success', failed: 'badge-danger' }
+const moment = (value?: string | null) => value ? formatDateTime(value) : '—'
 
 const getUserTimezone = () => {
   try {
@@ -301,7 +272,7 @@ const openConfirm = () => {
   confirmVisible.value = true
 }
 
-const canCancel = (task: UsageCleanupTask) => {
+function canCancel(task: UsageCleanupTask) {
   return task.status === 'pending' || task.status === 'running'
 }
 
@@ -350,21 +321,23 @@ const cleanupPayload = computed<CreateUsageCleanupTaskRequest | null>(() => {
   return payload
 })
 
-const cleanupScope = computed(() => {
+/** What the task will remove, one condition a part. */
+const cleanupScope = computed<string[]>(() => {
   const payload = cleanupPayload.value
-  if (!payload) return t('admin.usage.cleanup.missingRange')
+  if (!payload) return [t('admin.usage.cleanup.missingRange')]
   const hasRequestType = payload.request_type != null || payload.stream != null
   const billingTypes = [t('admin.usage.billingTypeBalance'), t('admin.usage.billingTypeSubscription')]
+  const colon = getLocale() === 'zh' ? '：' : ': '
   return [
-    `${t('admin.usage.cleanup.range')}: ${payload.start_date} – ${payload.end_date} (${payload.timezone})`,
-    `${t('usage.model')}: ${payload.model?.trim() || t('admin.usage.allModels')}`,
+    `${t('admin.usage.cleanup.range')}${colon}${payload.start_date} – ${payload.end_date} (${payload.timezone})`,
+    `${t('usage.model')}${colon}${payload.model?.trim() || t('admin.usage.allModels')}`,
     payload.user_id && `${t('admin.usage.userFilter')} #${payload.user_id}`,
     payload.api_key_id && `${t('usage.apiKeyFilter')} #${payload.api_key_id}`,
     payload.account_id && `${t('admin.usage.account')} #${payload.account_id}`,
     payload.group_id && `${t('admin.usage.group')} #${payload.group_id}`,
-    hasRequestType && `${t('usage.type')}: ${t(requestTypeLabelKey(resolveUsageRequestType(payload)))}`,
-    payload.billing_type != null && `${t('admin.usage.billingType')}: ${billingTypes[payload.billing_type] ?? payload.billing_type}`
-  ].filter(Boolean).join(' · ')
+    hasRequestType && `${t('usage.type')}${colon}${t(requestTypeLabelKey(resolveUsageRequestType(payload)))}`,
+    payload.billing_type != null && `${t('admin.usage.billingType')}${colon}${billingTypes[payload.billing_type] ?? payload.billing_type}`
+  ].filter((part): part is string => !!part)
 })
 
 const submitCleanup = async () => {
@@ -379,6 +352,7 @@ const submitCleanup = async () => {
   try {
     await adminUsageAPI.createCleanupTask(payload)
     appStore.showSuccess(t('admin.usage.cleanup.submitSuccess'))
+    view.value = 'tasks'
     loadTasks()
   } catch (error) {
     console.error('Failed to create cleanup task:', error)
@@ -413,6 +387,7 @@ watch(
   () => props.show,
   (show) => {
     if (show) {
+      view.value = 'scope'
       resetFilters()
       loadTasks()
       startPolling()
@@ -428,3 +403,26 @@ onUnmounted(() => {
   stopPolling()
 })
 </script>
+
+<style scoped>
+.usage-cleanup-view { display: grid; gap: 1px; background: var(--ag-rule); }
+@media (max-width: 767px) { .usage-cleanup-view[data-away] { display: none; } }
+@media (min-width: 768px) {
+  .usage-cleanup-views { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .usage-cleanup-view { grid-area: 1 / 1; }
+  .usage-cleanup-view[data-away] { visibility: hidden; }
+  /* What is above the last room takes the height that is free, so the pager and the warning keep the floor. */
+  .usage-cleanup-view:has(> :nth-child(2)) { grid-template-rows: minmax(0, 1fr) auto; }
+  /* Without a task the list has the room to itself, and its word stands in the middle of it. */
+  :root body .usage-cleanup-view :deep(.table-wrapper > table:has(.ag-nodata)):not(#ag) { height: 100%; }
+}
+.usage-cleanup-view > * { min-width: 0; background: var(--ag-paper); }
+.usage-cleanup-effect { display: grid; justify-items: center; gap: 4px; padding: var(--ag-u) calc(var(--ag-u) * 1.5); text-align: center; }
+:root body .usage-cleanup-effect > p:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .usage-cleanup-effect > .usage-cleanup-warning:not(#ag) { font-weight: 600; color: var(--ag-crit-ink) !important; }
+.usage-cleanup-warning { text-wrap: balance; }
+.usage-cleanup-warning::before { content: '▲ '; }
+/* The two ends of a range are equals. */
+:root body .usage-cleanup-span > span:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-caption) !important; font-weight: 400; line-height: 20px; font-variant-numeric: tabular-nums; color: inherit; }
+.table-wrapper .usage-cleanup-note { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>

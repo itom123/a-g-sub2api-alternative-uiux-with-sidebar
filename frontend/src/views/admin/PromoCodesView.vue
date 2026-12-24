@@ -1,21 +1,23 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <TablePageLayout ref="listPage" :cards="compactCards">
       <template #filters>
         <RecordToolbar>
+          <template #search>
+            <SearchInput
+              v-model="searchQuery"
+              :short-prompt="t('common.search')"
+              :placeholder="t('admin.promo.searchCodes')"
+              @update:model-value="handleSearch"
+            />
+          </template>
+          <template #primary>
+            <button @click="openCreate" class="btn btn-primary">
+              <Icon name="plus" size="md" />
+              {{ t('admin.promo.createCode') }}
+            </button>
+          </template>
           <template #fields>
-            <div class="min-w-[12rem] flex-1 sm:max-w-64">
-              <input
-                v-model="searchQuery"
-                type="text"
-                :placeholder="t('admin.promo.searchCodes')"
-                :aria-label="t('admin.promo.searchCodes')"
-                :title="t('admin.promo.searchCodes')"
-                :data-ag-short-prompt="t('common.search')"
-                class="input"
-                @input="handleSearch"
-              />
-            </div>
             <Select
               v-model="filters.status"
               :aria-label="t('admin.promo.columns.status')"
@@ -33,16 +35,13 @@
             >
               <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
             </button>
-            <button @click="showCreateDialog = true" class="btn btn-primary">
-              <Icon name="plus" size="md" class="mr-1" />
-              {{ t('admin.promo.createCode') }}
-            </button>
           </template>
         </RecordToolbar>
       </template>
 
       <template #table>
         <DataTable
+          :cards="compactCards"
           :columns="columns"
           :data="codes"
           :loading="loading"
@@ -51,71 +50,50 @@
           default-sort-order="desc"
           @sort="handleSort"
         >
-          <template #cell-code="{ value }">
-            <div class="flex items-center space-x-2">
-              <code class="font-mono text-sm text-gray-900 dark:text-gray-100">{{ value }}</code>
+          <template #cell-code="{ value, mobile }">
+            <div class="flex w-full min-w-0 items-center gap-2">
+              <code class="min-w-0 flex-1" :class="mobile ? 'break-all' : 'truncate'" :title="value">{{ value }}</code>
               <button
-                @click="copyToClipboard(value)"
-                :class="[
-                  'flex items-center transition-colors',
-                  copiedCode === value
-                    ? 'text-green-500'
-                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                ]"
+                type="button"
+                class="ag-row-action"
+                :class="{ '-my-1': mobile }"
                 :title="copiedCode === value ? t('admin.promo.copied') : t('keys.copyToClipboard')"
+                :aria-label="copiedCode === value ? t('admin.promo.copied') : t('keys.copyToClipboard')"
+                @click="copyToClipboard(value)"
               >
-                <Icon v-if="copiedCode !== value" name="copy" size="sm" />
-                <Icon name="check" size="sm" v-else />
+                <Icon :name="copiedCode === value ? 'check' : 'copy'" size="sm" aria-hidden="true" />
               </button>
             </div>
           </template>
 
-          <template #cell-bonus_amount="{ value }">
-            <span class="text-sm font-medium text-gray-900 dark:text-white">
-              ¥{{ cnyNumber(value, 2) }}
-            </span>
-          </template>
+          <template #cell-bonus_amount="{ value }">{{ formatCny(value) }}</template>
 
-          <template #cell-usage="{ row }">
-            <span class="text-sm text-gray-600 dark:text-gray-300">
-              {{ row.used_count }} / {{ row.max_uses === 0 ? '∞' : row.max_uses }}
-            </span>
-          </template>
+          <template #cell-usage="{ row }">{{ row.used_count }} / {{ row.max_uses === 0 ? '∞' : row.max_uses }}</template>
 
+          <!-- No state of a code asks for action: a filled mark can be used, an empty one cannot. -->
           <template #cell-status="{ value, row }">
-            <span
-              :class="[
-                'badge',
-                getStatusClass(value, row)
-              ]"
-            >
-              {{ getStatusLabel(value, row) }}
-            </span>
+            <span class="badge" :class="isUsable(row) ? 'badge-success' : 'badge-gray'">{{ getStatusLabel(value, row) }}</span>
           </template>
 
-          <template #cell-expires_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">
-              {{ value ? formatDateTime(value) : t('admin.promo.neverExpires') }}
-            </span>
-          </template>
+          <template #cell-expires_at="{ value, mobile }"><RecordTime :value="value" :line="mobile" :none="t('admin.promo.neverExpires')" /></template>
 
-          <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">
-              {{ formatDateTime(value) }}
-            </span>
-          </template>
+          <template #cell-created_at="{ value, mobile }"><RecordTime :value="value" :line="mobile" /></template>
 
           <template #cell-actions="{ row, mobile }">
             <RowActions
               :mobile="mobile"
               :label="`${t('common.actions')} · ${row.code}`"
               :actions="[
-                { key: 'link', icon: 'link', label: t('admin.promo.copyRegisterLink'), onSelect: () => copyRegisterLink(row) },
-                { key: 'usages', icon: 'eye', label: t('admin.promo.viewUsages'), onSelect: () => handleViewUsages(row) },
                 { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => handleEdit(row) },
+                { key: 'link', icon: 'link', label: mobile ? t('admin.promo.linkShort') : t('admin.promo.copyRegisterLink'), title: t('admin.promo.copyRegisterLink'), onSelect: () => copyRegisterLink(row) },
+                { key: 'usages', icon: 'clock', label: t('admin.promo.usageRecords'), onSelect: () => handleViewUsages(row) },
                 { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => handleDelete(row) }
               ]"
             />
+          </template>
+
+          <template #empty>
+            <EmptyState :title="t(loadFailed ? 'admin.promo.failedToLoad' : searchQuery.trim() || filters.status ? 'admin.promo.noMatches' : 'admin.promo.noCodesYet')" />
           </template>
         </DataTable>
       </template>
@@ -132,160 +110,77 @@
       </template>
     </TablePageLayout>
 
-    <!-- Create Dialog -->
+    <!-- Create and edit ask the same questions; only an existing code can be switched off. -->
     <BaseDialog
-      :show="showCreateDialog"
-      :title="t('admin.promo.createCode')"
+      :show="showFormDialog"
+      :title="editing ? t('admin.promo.editCode') : t('admin.promo.createCode')"
       width="normal"
-      @close="showCreateDialog = false"
+      @close="closeForm"
     >
-      <form id="create-promo-form" @submit.prevent="handleCreate" class="space-y-4">
-        <div>
-          <label :for="`${fieldId}-create-form-code`" class="input-label">
-            {{ t('admin.promo.code') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('admin.promo.autoGenerate') }})</span>
-          </label>
-          <input :id="`${fieldId}-create-form-code`"
-            v-model="createForm.code"
-            type="text"
-            class="input font-mono uppercase"
-            :placeholder="t('admin.promo.codePlaceholder')"
-          />
-        </div>
-        <div>
-          <label :for="`${fieldId}-create-form-bonus-amount`" class="input-label">{{ t('admin.promo.bonusAmount') }}</label>
-          <CurrencyInput :id="`${fieldId}-create-form-bonus-amount`"
-            v-model.number="createForm.bonus_amount"
-            type="number"
-            step="0.01"
-            min="0"
-            required
-            class="input"
-          />
-        </div>
-        <div>
-          <label :for="`${fieldId}-create-form-max-uses`" class="input-label">
-            {{ t('admin.promo.maxUses') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('admin.promo.zeroUnlimited') }})</span>
-          </label>
-          <input :id="`${fieldId}-create-form-max-uses`"
-            v-model.number="createForm.max_uses"
-            type="number"
-            min="0"
-            class="input"
-          />
-        </div>
-        <div>
-          <label :for="`${fieldId}-create-form-expires-at-str`" class="input-label">
-            {{ t('admin.promo.expiresAt') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('common.optional') }})</span>
-          </label>
-          <input :id="`${fieldId}-create-form-expires-at-str`"
-            v-model="createForm.expires_at_str"
-            type="datetime-local"
-            class="input"
-          />
-        </div>
-        <div>
-          <label :for="`${fieldId}-create-form-notes`" class="input-label">
-            {{ t('admin.promo.notes') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('common.optional') }})</span>
-          </label>
-          <textarea :id="`${fieldId}-create-form-notes`"
-            v-model="createForm.notes"
-            rows="2"
-            class="input"
-            :placeholder="t('admin.promo.notesPlaceholder')"
-          ></textarea>
+      <form :id="`${fieldId}-form`" @submit.prevent="editing ? handleUpdate() : handleCreate()">
+        <div class="ag-sections">
+          <div class="ag-form">
+            <div>
+              <label :for="`${fieldId}-code`" class="input-label">{{ t('admin.promo.code') }}</label>
+              <input :id="`${fieldId}-code`"
+                v-model="form.code"
+                type="text"
+                class="input uppercase placeholder:normal-case"
+                :placeholder="editing ? undefined : t('admin.promo.autoGenerate')"
+              />
+            </div>
+            <div>
+              <label :for="`${fieldId}-bonus-amount`" class="input-label">{{ t('admin.promo.bonusAmount') }}</label>
+              <MoneyField :id="`${fieldId}-bonus-amount`" v-model.number="form.bonus_amount" step="0.01" min="0" required />
+            </div>
+            <div>
+              <label :for="`${fieldId}-max-uses`" class="input-label">{{ t('admin.promo.maxUses') }}</label>
+              <input :id="`${fieldId}-max-uses`"
+                v-model.number="form.max_uses"
+                type="number"
+                min="0"
+                class="input"
+              />
+              <p class="input-hint">{{ t('admin.promo.zeroUnlimited') }}</p>
+            </div>
+            <div>
+              <label :for="`${fieldId}-expires-at`" class="input-label">{{ t('admin.promo.expiresAt') }}</label>
+              <input :id="`${fieldId}-expires-at`"
+                v-model="form.expires_at_str"
+                type="datetime-local"
+                class="input"
+              />
+              <p class="input-hint">{{ t('admin.promo.emptyNeverExpires') }}</p>
+            </div>
+            <SettingRow v-if="editing" class="ag-wide" :label="t('admin.promo.statusActive')" :control-id="`${fieldId}-status`">
+              <Toggle
+                :id="`${fieldId}-status`"
+                compact
+                :aria-label="t('admin.promo.statusActive')"
+                :model-value="form.status === 'active'"
+                @update:model-value="form.status = $event ? 'active' : 'disabled'"
+              />
+            </SettingRow>
+            <div class="ag-wide">
+              <label :for="`${fieldId}-notes`" class="input-label">{{ t('admin.promo.notes') }}</label>
+              <textarea :id="`${fieldId}-notes`"
+                v-model="form.notes"
+                rows="2"
+                class="input"
+                :placeholder="t('common.optional')"
+              ></textarea>
+            </div>
+          </div>
         </div>
       </form>
       <template #footer>
-        <div class="flex justify-end gap-3">
-          <button type="button" @click="showCreateDialog = false" class="btn btn-secondary">
-            {{ t('common.cancel') }}
-          </button>
-          <button type="submit" form="create-promo-form" :disabled="creating" class="btn btn-primary">
-            {{ creating ? t('common.creating') : t('common.create') }}
-          </button>
-        </div>
-      </template>
-    </BaseDialog>
-
-    <!-- Edit Dialog -->
-    <BaseDialog
-      :show="showEditDialog"
-      :title="t('admin.promo.editCode')"
-      width="normal"
-      @close="closeEditDialog"
-    >
-      <form id="edit-promo-form" @submit.prevent="handleUpdate" class="space-y-4">
-        <div>
-          <label :for="`${fieldId}-edit-form-code`" class="input-label">{{ t('admin.promo.code') }}</label>
-          <input :id="`${fieldId}-edit-form-code`"
-            v-model="editForm.code"
-            type="text"
-            class="input font-mono uppercase"
-          />
-        </div>
-        <div>
-          <label :for="`${fieldId}-edit-form-bonus-amount`" class="input-label">{{ t('admin.promo.bonusAmount') }}</label>
-          <CurrencyInput :id="`${fieldId}-edit-form-bonus-amount`"
-            v-model.number="editForm.bonus_amount"
-            type="number"
-            step="0.01"
-            min="0"
-            required
-            class="input"
-          />
-        </div>
-        <div>
-          <label :for="`${fieldId}-edit-form-max-uses`" class="input-label">
-            {{ t('admin.promo.maxUses') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('admin.promo.zeroUnlimited') }})</span>
-          </label>
-          <input :id="`${fieldId}-edit-form-max-uses`"
-            v-model.number="editForm.max_uses"
-            type="number"
-            min="0"
-            class="input"
-          />
-        </div>
-        <div>
-          <label :for="`${fieldId}-edit-form-status`" class="input-label">{{ t('admin.promo.status') }}</label>
-          <Select :id="`${fieldId}-edit-form-status`" v-model="editForm.status" :options="statusOptions" />
-        </div>
-        <div>
-          <label :for="`${fieldId}-edit-form-expires-at-str`" class="input-label">
-            {{ t('admin.promo.expiresAt') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('common.optional') }})</span>
-          </label>
-          <input :id="`${fieldId}-edit-form-expires-at-str`"
-            v-model="editForm.expires_at_str"
-            type="datetime-local"
-            class="input"
-          />
-        </div>
-        <div>
-          <label :for="`${fieldId}-edit-form-notes`" class="input-label">
-            {{ t('admin.promo.notes') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('common.optional') }})</span>
-          </label>
-          <textarea :id="`${fieldId}-edit-form-notes`"
-            v-model="editForm.notes"
-            rows="2"
-            class="input"
-          ></textarea>
-        </div>
-      </form>
-      <template #footer>
-        <div class="flex justify-end gap-3">
-          <button type="button" @click="closeEditDialog" class="btn btn-secondary">
-            {{ t('common.cancel') }}
-          </button>
-          <button type="submit" form="edit-promo-form" :disabled="updating" class="btn btn-primary">
-            {{ updating ? t('common.saving') : t('common.save') }}
-          </button>
-        </div>
+        <button type="button" class="btn btn-secondary" @click="closeForm">
+          {{ t('common.cancel') }}
+        </button>
+        <button type="submit" :form="`${fieldId}-form`" :disabled="saving" class="btn btn-primary">
+          <template v-if="editing">{{ saving ? t('common.saving') : t('common.save') }}</template>
+          <template v-else>{{ saving ? t('common.creating') : t('common.create') }}</template>
+        </button>
       </template>
     </BaseDialog>
 
@@ -296,39 +191,21 @@
       width="wide"
       @close="showUsagesDialog = false"
     >
-      <div v-if="usagesLoading" class="flex items-center justify-center py-8">
-        <Icon name="refresh" size="lg" class="animate-spin text-gray-400" />
-      </div>
-      <div v-else-if="usages.length === 0" class="py-8 text-center text-gray-500 dark:text-gray-400">
-        {{ t('admin.promo.noUsages') }}
-      </div>
-      <div v-else class="space-y-3">
-        <div
-          v-for="usage in usages"
-          :key="usage.id"
-          class="flex items-center justify-between rounded-lg border border-gray-200 p-3 dark:border-dark-600"
-        >
-          <div class="flex items-center gap-3">
-            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
-              <Icon name="user" size="sm" class="text-green-600 dark:text-green-400" />
-            </div>
-            <div>
-              <p class="text-sm font-medium text-gray-900 dark:text-white">
-                {{ usage.user?.email || t('admin.promo.userPrefix', { id: usage.user_id }) }}
-              </p>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
-                {{ formatDateTime(usage.used_at) }}
-              </p>
-            </div>
-          </div>
-          <div class="text-right">
-            <span class="text-sm font-medium text-green-600 dark:text-green-400">
-              +¥{{ cnyNumber(usage.bonus_amount, 2) }}
+      <div class="ag-sections">
+        <SetSection :title="currentViewingCode?.code || ''" :level="4" />
+        <DataTable class="promo-usages" :columns="usageColumns" :data="usages" :loading="usagesLoading" row-key="id">
+          <template #cell-user="{ row, mobile }">
+            <span class="block" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.user?.email">
+              <BreakingText :text="row.user?.email || t('admin.promo.userPrefix', { id: row.user_id })" />
             </span>
-          </div>
-        </div>
-        <!-- Usages Pagination -->
-        <div v-if="usagesTotal > usagesPageSize" class="mt-4">
+          </template>
+          <template #cell-used_at="{ value }"><RecordTime :value="value" line /></template>
+          <template #cell-bonus_amount="{ value }">{{ formatCny(value) }}</template>
+          <template #empty>
+            <EmptyState :title="usagesFailed ? t('admin.promo.failedToLoadUsages') : t('admin.promo.noUsages')" />
+          </template>
+        </DataTable>
+        <div v-if="usagesTotal > 0">
           <Pagination
             :page="usagesPage"
             :total="usagesTotal"
@@ -338,13 +215,6 @@
           />
         </div>
       </div>
-      <template #footer>
-        <div class="flex justify-end">
-          <button type="button" @click="showUsagesDialog = false" class="btn btn-secondary">
-            {{ t('common.close') }}
-          </button>
-        </div>
-      </template>
     </BaseDialog>
 
     <!-- Delete Confirmation Dialog -->
@@ -352,6 +222,7 @@
       :show="showDeleteDialog"
       :title="t('admin.promo.deleteCode')"
       :message="t('admin.promo.deleteCodeConfirm')"
+      :subject="deletingCode?.code"
       :confirm-text="t('common.delete')"
       :cancel-text="t('common.cancel')"
       danger
@@ -362,17 +233,14 @@
 </template>
 
 <script setup lang="ts">
-import CurrencyInput from '@/components/common/CurrencyInput.vue'
-
-import { cnyNumber } from '@/utils/currency'
-
 import { useId, ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useClipboard } from '@/composables/useClipboard'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { adminAPI } from '@/api/admin'
-import { formatDateTime, formatDateTimeLocalInput } from '@/utils/format'
+import { formatCny } from '@/utils/currency'
+import { formatDateTimeLocalInput } from '@/utils/format'
 import type { PromoCode, PromoCodeUsage } from '@/types'
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -383,8 +251,17 @@ import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import Select from '@/components/common/Select.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
+import Toggle from '@/components/common/Toggle.vue'
+import MoneyField from '@/components/admin/MoneyField.vue'
+import BreakingText from '@/components/common/BreakingText.vue'
+import RecordTime from '@/components/admin/RecordTime.vue'
 import Icon from '@/components/icons/Icon.vue'
+import { useCompactCards } from '@/composables/useCompactCards'
 
 const fieldId = useId()
 
@@ -395,8 +272,9 @@ const { copyToClipboard: clipboardCopy } = useClipboard()
 // State
 const codes = ref<PromoCode[]>([])
 const loading = ref(false)
-const creating = ref(false)
-const updating = ref(false)
+/** The last load failed: an empty table must not claim there is nothing. */
+const loadFailed = ref(false)
+const saving = ref(false)
 const searchQuery = ref('')
 const copiedCode = ref<string | null>(null)
 
@@ -415,8 +293,9 @@ const sortState = reactive({
 })
 
 // Dialogs
-const showCreateDialog = ref(false)
-const showEditDialog = ref(false)
+const showFormDialog = ref(false)
+/** Kept while the dialog closes, so its words do not change on the way out. */
+const editing = ref(false)
 const showDeleteDialog = ref(false)
 const showUsagesDialog = ref(false)
 
@@ -426,6 +305,7 @@ const deletingCode = ref<PromoCode | null>(null)
 // Usages
 const usages = ref<PromoCodeUsage[]>([])
 const usagesLoading = ref(false)
+const usagesFailed = ref(false)
 const currentViewingCode = ref<PromoCode | null>(null)
 const usagesPage = ref(1)
 const usagesPageSize = ref(20)
@@ -436,6 +316,7 @@ const createForm = reactive({
   code: '',
   bonus_amount: 1,
   max_uses: 0,
+  status: 'active' as 'active' | 'disabled',
   expires_at_str: '',
   notes: ''
 })
@@ -449,6 +330,8 @@ const editForm = reactive({
   notes: ''
 })
 
+const form = computed(() => (editing.value ? editForm : createForm))
+
 // Options
 const filterStatusOptions = computed(() => [
   { value: '', label: t('admin.promo.allStatus') },
@@ -456,39 +339,33 @@ const filterStatusOptions = computed(() => [
   { value: 'disabled', label: t('admin.promo.statusDisabled') }
 ])
 
-const statusOptions = computed(() => [
-  { value: 'active', label: t('admin.promo.statusActive') },
-  { value: 'disabled', label: t('admin.promo.statusDisabled') }
-])
-
 const columns = computed<Column[]>(() => [
-  { key: 'code', label: t('admin.promo.columns.code') },
-  { key: 'bonus_amount', label: t('admin.promo.columns.bonusAmount'), sortable: true },
-  { key: 'usage', label: t('admin.promo.columns.usage') },
-  { key: 'status', label: t('admin.promo.columns.status'), sortable: true },
-  { key: 'expires_at', label: t('admin.promo.columns.expiresAt'), sortable: true },
-  { key: 'created_at', label: t('admin.promo.columns.createdAt'), sortable: true },
+  { key: 'code', label: t('admin.promo.columns.code'), mobileRole: 'title' },
+  { key: 'bonus_amount', label: t('admin.promo.columns.bonusAmount'), sortable: true, mobileRole: 'pair' },
+  { key: 'usage', label: t('admin.promo.columns.usage'), mobileRole: 'pair' },
+  { key: 'expires_at', label: t('admin.promo.columns.expiresAt'), sortable: true, mobileRole: 'pair' },
+  { key: 'created_at', label: t('admin.promo.columns.createdAt'), sortable: true, mobileRole: 'pair' },
+  { key: 'status', label: t('admin.promo.columns.status'), sortable: true, mobileRole: 'corner' },
   { key: 'actions', label: t('admin.promo.columns.actions') }
 ])
+const usageColumns = computed<Column[]>(() => [
+  { key: 'user', label: t('admin.promo.columns.user'), mobileRole: 'title' },
+  { key: 'used_at', label: t('admin.promo.columns.usedAt'), mobileRole: 'lead' },
+  { key: 'bonus_amount', label: t('admin.promo.columns.bonusAmount'), mobileRole: 'corner' }
+])
+
+// On a small laptop beside the open sidebar the records stand as cards.
+const listPage = ref<InstanceType<typeof TablePageLayout> | null>(null)
+const compactCards = useCompactCards(listPage)
 
 // Helpers
-const getStatusClass = (status: string, row: PromoCode) => {
-  if (row.expires_at && new Date(row.expires_at) < new Date()) {
-    return 'badge-danger'
-  }
-  if (row.max_uses > 0 && row.used_count >= row.max_uses) {
-    return 'badge-gray'
-  }
-  return status === 'active' ? 'badge-success' : 'badge-gray'
-}
+const isExpired = (row: PromoCode) => Boolean(row.expires_at && new Date(row.expires_at) < new Date())
+const isUsedUp = (row: PromoCode) => row.max_uses > 0 && row.used_count >= row.max_uses
+const isUsable = (row: PromoCode) => row.status === 'active' && !isExpired(row) && !isUsedUp(row)
 
 const getStatusLabel = (status: string, row: PromoCode) => {
-  if (row.expires_at && new Date(row.expires_at) < new Date()) {
-    return t('admin.promo.statusExpired')
-  }
-  if (row.max_uses > 0 && row.used_count >= row.max_uses) {
-    return t('admin.promo.statusMaxUsed')
-  }
+  if (isExpired(row)) return t('admin.promo.statusExpired')
+  if (isUsedUp(row)) return t('admin.promo.statusMaxUsed')
   return status === 'active' ? t('admin.promo.statusActive') : t('admin.promo.statusDisabled')
 }
 
@@ -518,6 +395,7 @@ const loadCodes = async () => {
     if (currentController.signal.aborted || abortController !== currentController) return
 
     codes.value = response.items
+    loadFailed.value = false
     pagination.total = response.total
   } catch (error: any) {
     if (
@@ -528,6 +406,7 @@ const loadCodes = async () => {
     ) {
       return
     }
+    loadFailed.value = true
     appStore.showError(t('admin.promo.failedToLoad'))
     console.error('Error loading promo codes:', error)
   } finally {
@@ -576,8 +455,18 @@ const copyToClipboard = async (text: string) => {
 }
 
 // Create
+const openCreate = () => {
+  editing.value = false
+  showFormDialog.value = true
+}
+
+const closeForm = () => {
+  showFormDialog.value = false
+  editingCode.value = null
+}
+
 const handleCreate = async () => {
-  creating.value = true
+  saving.value = true
   try {
     await adminAPI.promo.create({
       code: createForm.code || undefined,
@@ -587,13 +476,13 @@ const handleCreate = async () => {
       notes: createForm.notes || undefined
     })
     appStore.showSuccess(t('admin.promo.codeCreated'))
-    showCreateDialog.value = false
+    closeForm()
     resetCreateForm()
     loadCodes()
   } catch (error: any) {
     appStore.showError(error.response?.data?.detail || t('admin.promo.failedToCreate'))
   } finally {
-    creating.value = false
+    saving.value = false
   }
 }
 
@@ -616,18 +505,14 @@ const handleEdit = (code: PromoCode) => {
     ? formatDateTimeLocalInput(Math.floor(new Date(code.expires_at).getTime() / 1000))
     : ''
   editForm.notes = code.notes || ''
-  showEditDialog.value = true
-}
-
-const closeEditDialog = () => {
-  showEditDialog.value = false
-  editingCode.value = null
+  editing.value = true
+  showFormDialog.value = true
 }
 
 const handleUpdate = async () => {
   if (!editingCode.value) return
 
-  updating.value = true
+  saving.value = true
   try {
     await adminAPI.promo.update(editingCode.value.id, {
       code: editForm.code,
@@ -638,12 +523,12 @@ const handleUpdate = async () => {
       notes: editForm.notes
     })
     appStore.showSuccess(t('admin.promo.codeUpdated'))
-    closeEditDialog()
+    closeForm()
     loadCodes()
   } catch (error: any) {
     appStore.showError(error.response?.data?.detail || t('admin.promo.failedToUpdate'))
   } finally {
-    updating.value = false
+    saving.value = false
   }
 }
 
@@ -698,6 +583,7 @@ const handleViewUsages = async (code: PromoCode) => {
 const loadUsages = async () => {
   if (!currentViewingCode.value) return
   usagesLoading.value = true
+  usagesFailed.value = false
   usages.value = []
 
   try {
@@ -709,6 +595,7 @@ const loadUsages = async () => {
     usages.value = response.items
     usagesTotal.value = response.total
   } catch (error: any) {
+    usagesFailed.value = true
     appStore.showError(error.response?.data?.detail || t('admin.promo.failedToLoadUsages'))
   } finally {
     usagesLoading.value = false
@@ -729,3 +616,8 @@ onUnmounted(() => {
   abortController?.abort()
 })
 </script>
+
+<style scoped>
+/* Who takes half, so that an address is read whole; when and how much a quarter each. */
+:root body .promo-usages.table-wrapper:not(#ag) :deep(tr > [data-column='user']:first-child) { width: 50%; }
+</style>

@@ -5,144 +5,95 @@
     width="normal"
     @close="handleClose"
   >
-    <form class="space-y-4" @submit.prevent="submit">
-      <div>
-        <label class="input-label">{{ t('admin.affiliates.withdraw.user') }}</label>
-        <div
-          v-if="selectedUser"
-          class="flex items-center justify-between gap-3 rounded-md border border-primary-200 bg-primary-50 px-3 py-2 dark:border-primary-700/50 dark:bg-primary-900/20"
-          data-test="withdraw-selected-user"
-        >
-          <div class="min-w-0 truncate text-sm">
-            <span class="font-mono text-gray-500 dark:text-dark-400">#{{ selectedUser.id }}</span>
-            <span class="ml-2 font-medium text-gray-900 dark:text-white">{{ selectedUser.email }}</span>
-            <span v-if="selectedUser.username" class="ml-1 text-xs text-gray-500 dark:text-dark-400">({{ selectedUser.username }})</span>
-          </div>
-          <button
-            type="button"
-            class="text-lg leading-none text-gray-400 hover:text-red-600 disabled:opacity-50"
-            :title="t('admin.affiliates.withdraw.changeUser')"
-            :disabled="submitting || outcomeUncertain"
-            data-test="withdraw-clear-user"
-            @click="clearUser"
-          >
-            ×
-          </button>
-        </div>
-        <template v-else>
-          <input
-            :aria-label="t('admin.affiliates.withdraw.user')"
-            v-model="userQuery"
-            type="text"
-            class="input"
+    <form @submit.prevent="submit">
+      <div class="ag-sections">
+        <div class="ag-form">
+          <!-- The same field finds a person here as everywhere: the matches hang over the form, the choice stands in the field. -->
+          <AdminSearchField
+            :id="`${fieldId}-user`"
+            class="ag-wide"
+            test-prefix="withdraw-user"
+            :model-value="selectedUser?.id"
+            :label="t('admin.affiliates.withdraw.user')"
             :placeholder="t('admin.affiliates.withdraw.userPlaceholder')"
-            data-test="withdraw-user-search"
-            @input="onUserQueryInput"
+            :clear-label="t('admin.affiliates.withdraw.changeUser')"
+            :empty-label="t('admin.affiliates.withdraw.noUserFound')"
+            :search="findUsers"
+            :disabled="submitting || outcomeUncertain"
+            clear-on-edit
+            @change="chooseUser"
           />
-          <div
-            v-if="userResults.length > 0"
-            class="mt-1 max-h-40 overflow-y-auto rounded border border-gray-200 dark:border-dark-700"
-          >
-            <button
-              v-for="user in userResults"
-              :key="user.id"
-              type="button"
-              class="w-full px-3 py-1.5 text-left text-sm text-gray-900 hover:bg-gray-100 dark:text-white dark:hover:bg-dark-800"
-              data-test="withdraw-user-option"
-              @click="selectUser(user)"
+
+          <SettingRow class="ag-wide" :label="t('admin.affiliates.withdraw.availableQuota')" :hint="t('admin.affiliates.withdraw.frozenHint')">
+            <LoadingSpinner v-if="overviewLoading" size="sm" />
+            <strong v-else data-test="withdraw-available-quota">{{ selectedUser ? `¥${formatPreciseAmount(availableQuota)}` : '—' }}</strong>
+          </SettingRow>
+
+          <div class="ag-wide">
+            <!-- What is wrong with the amount stands on the line of its name, so the dialog keeps its size. -->
+            <div class="withdraw-amount-line">
+              <label :for="`${fieldId}-amount`" class="input-label">{{ t('admin.affiliates.withdraw.amount') }}</label>
+              <p v-if="amountError" class="input-error-text" role="alert" data-test="withdraw-amount-error">{{ amountError }}</p>
+            </div>
+            <MoneyField
+              :id="`${fieldId}-amount`"
+              v-model="amount"
+              min="0"
+              step="any"
+              inputmode="decimal"
+              :disabled="!selectedUser || overviewLoading || submitting || outcomeUncertain"
+              data-test="withdraw-amount"
             >
-              {{ user.email }} <span class="text-xs text-gray-500 dark:text-dark-400">({{ user.username }})</span>
-            </button>
+              <button
+                type="button"
+                :disabled="!selectedUser || overviewLoading || submitting || outcomeUncertain || availableQuota <= 0"
+                data-test="withdraw-fill-all"
+                @click="fillAll"
+              >
+                {{ t('admin.affiliates.withdraw.fillAll') }}
+              </button>
+            </MoneyField>
           </div>
-          <p v-else-if="searched" class="input-hint">{{ t('admin.affiliates.withdraw.noUserFound') }}</p>
-        </template>
-      </div>
-
-      <div
-        v-if="selectedUser"
-        class="rounded-lg border border-gray-100 bg-gray-50 p-3 dark:border-dark-700 dark:bg-dark-800"
-      >
-        <div class="flex items-center justify-between text-sm">
-          <span class="text-gray-500 dark:text-dark-400">{{ t('admin.affiliates.withdraw.availableQuota') }}</span>
-          <LoadingSpinner v-if="overviewLoading" size="sm" />
-          <span v-else class="font-semibold text-gray-900 dark:text-white" data-test="withdraw-available-quota">
-            ¥{{ formatPreciseAmount(availableQuota) }}
-          </span>
         </div>
-        <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.affiliates.withdraw.frozenHint') }}</p>
-      </div>
-
-      <div>
-        <label :for="`${fieldId}-amount`" class="input-label">{{ t('admin.affiliates.withdraw.amount') }}</label>
-        <div class="flex gap-2">
-          <CurrencyInput :id="`${fieldId}-amount`"
-            v-model="amount"
-            type="number"
-            min="0"
-            step="any"
-            inputmode="decimal"
-            class="input"
-            :disabled="!selectedUser || overviewLoading || submitting || outcomeUncertain"
-            data-test="withdraw-amount"
-          />
-          <button
-            type="button"
-            class="btn btn-secondary shrink-0"
-            :disabled="!selectedUser || overviewLoading || submitting || outcomeUncertain || availableQuota <= 0"
-            data-test="withdraw-fill-all"
-            @click="fillAll"
-          >
-            {{ t('admin.affiliates.withdraw.fillAll') }}
-          </button>
-        </div>
-        <p v-if="amountError" class="input-error-text" data-test="withdraw-amount-error">{{ amountError }}</p>
-        <p v-else class="input-hint">{{ t('admin.affiliates.withdraw.amountHint') }}</p>
-      </div>
-
-      <div
-        v-if="outcomeUncertain"
-        class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-700/50 dark:bg-blue-900/20 dark:text-blue-300"
-        data-test="withdraw-uncertain-hint"
-      >
-        {{ t('admin.affiliates.withdraw.uncertainHint') }}
-      </div>
-
-      <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-300">
-        {{ t('admin.affiliates.withdraw.warning') }}
       </div>
     </form>
 
+    <!-- What it does cannot be undone, so it is said right above the two answers. -->
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button type="button" class="btn btn-secondary" :disabled="submitting" @click="handleClose">
-          {{ t('common.cancel') }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-primary"
-          :disabled="!canSubmit"
-          data-test="withdraw-submit"
-          @click="submit"
-        >
-          {{ submitting ? t('admin.affiliates.withdraw.submitting') : t('admin.affiliates.withdraw.submit') }}
-        </button>
-      </div>
+      <p v-if="outcomeUncertain" role="status" data-test="withdraw-uncertain-hint">
+        <span v-for="line in t('admin.affiliates.withdraw.uncertainHint').split('\n')" :key="line" class="withdraw-line">{{ line }}</span>
+      </p>
+      <p>
+        <span v-for="line in t('admin.affiliates.withdraw.warning').split('\n')" :key="line" class="withdraw-line">{{ line }}</span>
+      </p>
+      <button type="button" class="btn btn-secondary" :disabled="submitting" @click="handleClose">
+        {{ t('common.cancel') }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        :disabled="!canSubmit"
+        data-test="withdraw-submit"
+        @click="submit"
+      >
+        {{ submitting ? t('admin.affiliates.withdraw.submitting') : t('admin.affiliates.withdraw.submit') }}
+      </button>
     </template>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import CurrencyInput from '@/components/common/CurrencyInput.vue'
-
-import { cnyPreciseNumber } from '@/utils/currency'
-
-import { useId, computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useId, computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
+import AdminSearchField, { type AdminSuggestion } from '@/components/admin/AdminSearchField.vue'
+import MoneyField from '@/components/admin/MoneyField.vue'
 import { useAppStore } from '@/stores/app'
-import { affiliatesAPI, type AffiliateWithdrawResult, type SimpleUser } from '@/api/admin/affiliates'
+import { affiliatesAPI, type AffiliateWithdrawResult } from '@/api/admin/affiliates'
 import { extractApiErrorCode, extractI18nErrorMessage } from '@/utils/apiError'
+import { cnyPreciseNumber } from '@/utils/currency'
 import {
   completeAffiliateWithdrawOperation,
   prepareAffiliateWithdrawOperation,
@@ -166,10 +117,7 @@ const LEDGER_SCALE = 1e8
 const { t } = useI18n()
 const appStore = useAppStore()
 
-const userQuery = ref('')
-const userResults = ref<SimpleUser[]>([])
-const searched = ref(false)
-const selectedUser = ref<SimpleUser | null>(null)
+const selectedUser = ref<{ id: number } | null>(null)
 const availableQuota = ref(0)
 const overviewLoading = ref(false)
 const amount = ref<number | string>('')
@@ -178,8 +126,6 @@ const submitting = ref(false)
 const pendingOperation = ref<AffiliateWithdrawOperation | null>(null)
 const outcomeUncertain = computed(() => pendingOperation.value?.outcomeUncertain === true)
 
-let searchTimer: ReturnType<typeof setTimeout> | null = null
-let searchSeq = 0
 let overviewSeq = 0
 
 const amountText = computed(() => String(amount.value ?? '').trim())
@@ -212,38 +158,14 @@ function showError(error: unknown) {
   appStore.showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')))
 }
 
-function clearSearchTimer() {
-  if (searchTimer) {
-    clearTimeout(searchTimer)
-    searchTimer = null
-  }
+async function findUsers(term: string): Promise<AdminSuggestion[]> {
+  const users = await affiliatesAPI.lookupUsers(term)
+  return (users || []).map((user) => ({ id: user.id, label: user.email, note: user.username || undefined }))
 }
 
-function onUserQueryInput() {
-  clearSearchTimer()
-  searched.value = false
-  const query = userQuery.value.trim()
-  if (!query) {
-    searchSeq++
-    userResults.value = []
-    return
-  }
-  searchTimer = setTimeout(() => {
-    void searchUsers(query)
-  }, 300)
-}
-
-async function searchUsers(query: string) {
-  const seq = ++searchSeq
-  try {
-    const users = await affiliatesAPI.lookupUsers(query)
-    if (seq !== searchSeq) return
-    userResults.value = users || []
-    searched.value = true
-  } catch (error) {
-    if (seq !== searchSeq) return
-    showError(error)
-  }
+function chooseUser(id?: number) {
+  if (id === undefined) clearUser()
+  else selectUser(id)
 }
 
 async function loadAvailableQuota(userId: number) {
@@ -265,16 +187,11 @@ async function loadAvailableQuota(userId: number) {
   }
 }
 
-function selectUser(user: SimpleUser) {
-  clearSearchTimer()
-  searchSeq++
-  selectedUser.value = user
-  userQuery.value = ''
-  userResults.value = []
-  searched.value = false
+function selectUser(id: number) {
+  selectedUser.value = { id }
   availableQuota.value = 0
   amount.value = ''
-  void loadAvailableQuota(user.id)
+  void loadAvailableQuota(id)
 }
 
 function clearUser() {
@@ -290,12 +207,7 @@ function fillAll() {
 }
 
 function resetForm() {
-  clearSearchTimer()
-  searchSeq++
   overviewSeq++
-  userQuery.value = ''
-  userResults.value = []
-  searched.value = false
   selectedUser.value = null
   availableQuota.value = 0
   overviewLoading.value = false
@@ -357,5 +269,11 @@ watch(
   { immediate: true },
 )
 
-onBeforeUnmount(clearSearchTimer)
 </script>
+
+<style scoped>
+/* A sentence is a line, and a long one breaks in its middle. */
+.withdraw-line { display: block; text-wrap: balance; }
+.withdraw-amount-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-u); }
+:root body .withdraw-amount-line > .input-error-text:not(#ag) { margin: 0; text-align: right; }
+</style>

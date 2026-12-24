@@ -1,18 +1,57 @@
 <template>
-  <form class="space-y-3" @submit.prevent="handleSubmit">
-    <OAuthField
-      v-model="email"
-      kind="email"
-      :data-testid="`${testIdPrefix}-create-account-email`"
-      :disabled="isSubmitting || isSendingCode"
-    />
-    <OAuthField
-      v-model="password"
-      kind="new-password"
-      :data-testid="`${testIdPrefix}-create-account-password`"
-      :disabled="isSubmitting"
-    />
-    <div v-if="captchaEnabled" class="space-y-2">
+  <form class="ag-auth-step" @submit.prevent="handleSubmit">
+    <div class="ag-form ag-auth-body">
+      <OAuthField
+        v-model="email"
+        kind="email"
+        :data-testid="`${testIdPrefix}-create-account-email`"
+        :disabled="isSubmitting || isSendingCode"
+      />
+      <OAuthField
+        v-model="password"
+        kind="new-password"
+        :hint="t('auth.passwordHint')"
+        :data-testid="`${testIdPrefix}-create-account-password`"
+        :disabled="isSubmitting"
+      />
+      <!--
+        第三方首登建号时后端无条件校验本地邮箱验证码（VerifyOAuthEmailCode 有意独立于
+        全局 email_verify_enabled 开关，防止把他人邮箱绑进新账号），发码端点同样不看该开关。
+        因此这里不能按全局开关隐藏发码入口，否则关闭邮箱验证后用户无法完成建号。
+      -->
+      <OAuthField
+        v-model="verifyCode"
+        kind="code"
+        :hint="t('auth.verificationCodeHint')"
+        :data-testid="`${testIdPrefix}-create-account-verify-code`"
+        :disabled="isSubmitting"
+      />
+      <button
+        :data-testid="`${testIdPrefix}-create-account-send-code`"
+        type="button"
+        class="btn btn-secondary ag-auth-twin"
+        :disabled="isSubmitting || isSendingCode || countdown > 0 || !email.trim() || (turnstileEnabled && !turnstileToken)"
+        @click="handleSendCode"
+      >
+        {{
+          isSendingCode
+            ? t('auth.sendingCode')
+            : countdown > 0
+              ? t('auth.resendCountdown', { countdown })
+              : t('auth.sendCode')
+        }}
+      </button>
+      <OAuthField
+        v-if="invitationCodeEnabled"
+        v-model="invitationCode"
+        class="ag-wide"
+        kind="invitation"
+        :data-testid="`${testIdPrefix}-create-account-invitation-code`"
+        :disabled="isSubmitting"
+      />
+      <p v-if="sendCodeSuccess" class="ag-auth-line" role="status">{{ t('auth.codeSentTo') }} <strong>{{ email.trim() }}</strong></p>
+    </div>
+    <div v-if="captchaEnabled" class="ag-auth-captcha">
       <TurnstileWidget
         ref="turnstileRef"
         :site-key="turnstileSiteKey"
@@ -30,63 +69,20 @@
         @error="onTurnstileError"
       />
     </div>
-    <!--
-      第三方首登建号时后端无条件校验本地邮箱验证码（VerifyOAuthEmailCode 有意独立于
-      全局 email_verify_enabled 开关，防止把他人邮箱绑进新账号），发码端点同样不看该开关。
-      因此这里不能按全局开关隐藏发码入口，否则关闭邮箱验证后用户无法完成建号。
-    -->
-    <OAuthField
-      v-model="verifyCode"
-      kind="code"
-      :data-testid="`${testIdPrefix}-create-account-verify-code`"
-      :disabled="isSubmitting"
-    >
-      <button
-        :data-testid="`${testIdPrefix}-create-account-send-code`"
-        type="button"
-        class="btn btn-secondary shrink-0"
-        :disabled="isSubmitting || isSendingCode || countdown > 0 || !email.trim() || (turnstileEnabled && !turnstileToken)"
-        @click="handleSendCode"
-      >
-        {{
-          isSendingCode
-            ? t('auth.sendingCode')
-            : countdown > 0
-              ? t('auth.resendCountdown', { countdown })
-              : t('auth.sendCode')
-        }}
+    <div class="ag-floor">
+      <button type="button" class="btn btn-secondary" :disabled="isSubmitting" @click="emitSwitchToBind">
+        {{ t('auth.oauthFlow.bindExistingAccount') }}
       </button>
-    </OAuthField>
-    <p v-if="sendCodeSuccess" class="text-sm text-green-600 dark:text-green-400">
-      {{ t('auth.codeSentSuccess') }}
-    </p>
-    <p v-else class="text-xs text-gray-500 dark:text-dark-400">
-      {{ t('auth.verificationCodeHint') }}
-    </p>
-    <OAuthField
-      v-if="invitationCodeEnabled"
-      v-model="invitationCode"
-      kind="invitation"
-      :data-testid="`${testIdPrefix}-create-account-invitation-code`"
-      :disabled="isSubmitting"
-    />
-    <button
-      :data-testid="`${testIdPrefix}-create-account-submit`"
-      type="button"
-      class="btn btn-primary w-full"
-      :disabled="isSubmitting || !email.trim() || password.length < 6 || (invitationCodeEnabled && !invitationCode.trim()) || (turnstileEnabled && !turnstileToken)"
-      @click="handleSubmit"
-    >
-      {{ isSubmitting ? t('common.processing') : t('auth.createAccount') }}
-    </button>
-    <button
-      type="button"
-      class="btn btn-secondary w-full"
-      :disabled="isSubmitting"
-      @click="emitSwitchToBind"
-    >
-      {{ t('auth.alreadyHaveAccount') }}
-    </button>
+      <button
+        :data-testid="`${testIdPrefix}-create-account-submit`"
+        type="button"
+        class="btn btn-primary"
+        :disabled="isSubmitting || !email.trim() || password.length < 6 || (invitationCodeEnabled && !invitationCode.trim()) || (turnstileEnabled && !turnstileToken)"
+        @click="handleSubmit"
+      >
+        {{ isSubmitting ? t('common.processing') : t('auth.createAccount') }}
+      </button>
+    </div>
   </form>
 </template>
 
@@ -375,16 +371,3 @@ onUnmounted(() => {
   clearCountdown()
 })
 </script>
-
-<style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-</style>

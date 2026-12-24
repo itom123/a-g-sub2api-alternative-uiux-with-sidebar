@@ -16,12 +16,18 @@ vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: vi.fn().mockResolvedValu
 vi.mock('@/api/admin/ops', () => ({ opsAPI: { listAlertRules: vi.fn().mockResolvedValue([]), createAlertRule } }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: vi.fn(), showSuccess: vi.fn() }) }))
 
-async function openRule() {
+async function openBlankRule() {
+  const pass = { template: '<div><slot name="search" /><slot name="tools" /><slot /></div>' }
   const wrapper = shallowMount(OpsAlertRulesCard, {
-    global: { stubs: { BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' } } },
+    props: { show: true },
+    global: { stubs: { RecordToolbar: pass, SetSection: pass, BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' } } },
   })
   await flushPromises()
   await wrapper.findAll('button').find(b => b.text().includes('admin.ops.alertRules.create'))!.trigger('click')
+  return wrapper
+}
+async function openRule() {
+  const wrapper = await openBlankRule()
   await wrapper.find('input[type="text"]').setValue('Error rate')
   return wrapper
 }
@@ -34,6 +40,13 @@ describe('alert rule integer durations', () => {
     const save = wrapper.findAll('button').find(b => b.text() === 'common.save')!
     expect(wrapper.text()).toContain(value === '1.5' ? 'admin.ops.alertRules.validation.sustainedRange' : 'admin.ops.alertRules.validation.cooldownRange')
     await save.trigger('click')
+    expect(createAlertRule).not.toHaveBeenCalled()
+  })
+  it('says what a blank rule lacks once a save was tried, not before', async () => {
+    const wrapper = await openBlankRule()
+    expect(wrapper.text()).not.toContain('admin.ops.alertRules.validation.nameRequired')
+    await wrapper.findAll('button').find(b => b.text() === 'common.save')!.trigger('click')
+    expect(wrapper.text()).toContain('admin.ops.alertRules.validation.nameRequired')
     expect(createAlertRule).not.toHaveBeenCalled()
   })
   it('allows whole-minute boundaries and a fractional metric threshold', async () => {

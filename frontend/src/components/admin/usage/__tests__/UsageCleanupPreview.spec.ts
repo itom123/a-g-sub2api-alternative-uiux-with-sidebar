@@ -10,6 +10,7 @@ vi.mock('@/api/admin/usage', () => ({
 }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showSuccess: vi.fn() }) }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 enableAutoUnmount(afterEach)
 afterEach(() => { vi.restoreAllMocks() })
 

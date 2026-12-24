@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import Pagination from '@/components/common/Pagination.vue'
 import RedeemView from '../RedeemView.vue'
 
 const { redeem, getHistory, refreshUser, fetchActiveSubscriptions, showError, showWarning, showSuccess } = vi.hoisted(() => ({
@@ -84,119 +85,122 @@ describe('RedeemView refresh after redemption', () => {
     }
   )
 
-  it('pages on the server, changes size, and resets page and total after redeeming', async () => {
-    getHistory.mockResolvedValue({ items: [], total: 101 })
+  const mountPage = async () => {
     const wrapper = mount(RedeemView, {
       global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } },
     })
     await flushPromises()
-    const button = (text: string) => wrapper.findAll('button').find(b => b.text() === text)!
+    const foot = () => wrapper.getComponent(Pagination)
+    const button = (name: string) => wrapper.get(`button[aria-label="pagination.${name}"]`)
+    // The size is chosen in the shared select; its choice arrives as this event.
+    const chooseSize = async (size: number) => { foot().vm.$emit('update:pageSize', size); await wrapper.vm.$nextTick() }
+    return { wrapper, foot, button, chooseSize }
+  }
+
+  it('pages on the server, changes size, and resets page and total after redeeming', async () => {
+    getHistory.mockResolvedValue({ items: [], total: 101 })
+    const { wrapper, foot, button, chooseSize } = await mountPage()
     expect(getHistory).toHaveBeenLastCalledWith(1, 20)
-    expect(button('pagination.previous').attributes('disabled')).toBeDefined()
-    await button('pagination.next').trigger('click')
+    expect(button('previous').attributes('disabled')).toBeDefined()
+    await button('next').trigger('click')
     await flushPromises()
     expect(getHistory).toHaveBeenLastCalledWith(2, 20)
-    await button('pagination.previous').trigger('click')
+    await button('previous').trigger('click')
     await flushPromises()
     expect(getHistory).toHaveBeenLastCalledWith(1, 20)
-    expect(wrapper.findAll('select option').map(o => o.text())).toEqual(['20', '50', '100'])
-    await wrapper.get('select').setValue('50')
+    await chooseSize(50)
     await flushPromises()
     expect(getHistory).toHaveBeenLastCalledWith(1, 50)
-    await wrapper.get('select').setValue('100')
+    await chooseSize(100)
     await flushPromises()
-    await button('pagination.next').trigger('click')
+    await button('next').trigger('click')
     await flushPromises()
     expect(getHistory).toHaveBeenLastCalledWith(2, 100)
-    expect(button('pagination.next').attributes('disabled')).toBeDefined()
+    expect(button('next').attributes('disabled')).toBeDefined()
     getHistory.mockResolvedValue({ items: [], total: 102 })
     await wrapper.get('input#code').setValue('NEW-CODE')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(getHistory).toHaveBeenLastCalledWith(1, 100)
     expect(wrapper.text()).toContain('102')
-    expect(button('pagination.previous').attributes('disabled')).toBeDefined()
+    expect(foot().props('page')).toBe(1)
+    expect(button('previous').attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
 
   it('restores the loaded size and keeps rows and navigation usable after a size request fails', async () => {
     const item = { id: 1, code: 'OLD-ROWS', type: 'balance', value: 20, used_at: '2026-03-08T00:00:00Z' }
     getHistory.mockResolvedValue({ items: [item], total: 61 })
-    const wrapper = mount(RedeemView, {
-      global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } },
-    })
-    await flushPromises()
-    const button = (text: string) => wrapper.findAll('button').find(b => b.text() === text)!
-    await button('pagination.next').trigger('click')
+    const { wrapper, foot, button, chooseSize } = await mountPage()
+    await button('next').trigger('click')
     await flushPromises()
     let rejectRequest!: (error: Error) => void
     getHistory.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectRequest = reject }))
-    await wrapper.get('select').setValue('50')
+    await chooseSize(50)
     expect(getHistory).toHaveBeenLastCalledWith(1, 50)
-    expect(button('pagination.next').attributes('disabled')).toBeDefined()
+    // While the answer is on its way the old rows stay, and the list does not turn.
+    expect(wrapper.text()).toContain('OLD-ROWS')
+    const calls = getHistory.mock.calls.length
+    foot().vm.$emit('update:page', 3)
+    foot().vm.$emit('update:pageSize', 100)
+    await flushPromises()
+    expect(getHistory).toHaveBeenCalledTimes(calls)
     rejectRequest(new Error('Network error'))
     await flushPromises()
-    expect(wrapper.get('select').element.value).toBe('20')
+    expect(foot().props('pageSize')).toBe(20)
     expect(wrapper.text()).toContain('OLD-ROWS')
     expect(wrapper.text()).toContain('61')
-    expect(button('pagination.previous').attributes('disabled')).toBeUndefined()
-    expect(button('pagination.next').attributes('disabled')).toBeUndefined()
+    expect(button('previous').attributes('disabled')).toBeUndefined()
+    expect(button('next').attributes('disabled')).toBeUndefined()
     expect(showError).toHaveBeenCalledWith('redeem.historyLoadFailed')
-    await button('pagination.next').trigger('click')
+    await button('next').trigger('click')
     await flushPromises()
     expect(getHistory).toHaveBeenLastCalledWith(3, 20)
-    await wrapper.get('select').setValue('50')
+    await chooseSize(50)
     await flushPromises()
     expect(getHistory).toHaveBeenLastCalledWith(1, 50)
-    expect(wrapper.get('select').element.value).toBe('50')
-    expect(button('pagination.previous').attributes('disabled')).toBeDefined()
+    expect(foot().props('pageSize')).toBe(50)
+    expect(button('previous').attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
 
-  it.each(['success', 'failure'])('ignores a stale history %s after a newer size request succeeds', async (outcome) => {
+  it.each(['success', 'failure'])('ignores a stale history %s after a newer request succeeds', async (outcome) => {
     let resolveOld!: (value: unknown) => void
     let rejectOld!: (error: Error) => void
     getHistory.mockImplementationOnce(() => new Promise((resolve, reject) => {
       resolveOld = resolve
       rejectOld = reject
     }))
-    const wrapper = mount(RedeemView, {
-      global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } },
-    })
+    const { wrapper, foot, button } = await mountPage()
     getHistory.mockResolvedValue({ items: [{
       id: 2, code: 'NEW-ROWS', type: 'balance', value: 30, used_at: '2026-03-08T00:00:00Z',
     }], total: 61 })
-    // Force overlapping requests to exercise responses arriving out of order.
-    await wrapper.get('select').setValue('50')
+    // A redemption asks for the list again while the first answer is still on its way: the two can arrive out of order.
+    await wrapper.get('input#code').setValue('NEW-CODE')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
-    const button = (text: string) => wrapper.findAll('button').find(b => b.text() === text)!
-    await button('pagination.next').trigger('click')
+    await button('next').trigger('click')
     await flushPromises()
-    expect(getHistory).toHaveBeenLastCalledWith(2, 50)
+    expect(getHistory).toHaveBeenLastCalledWith(2, 20)
     if (outcome === 'success') {
       resolveOld({ items: [], total: 0 })
     } else {
       rejectOld(new Error('Stale network error'))
     }
     await flushPromises()
-    expect(wrapper.get('select').element.value).toBe('50')
+    expect(foot().props()).toMatchObject({ page: 2, pageSize: 20, total: 61 })
     expect(wrapper.text()).toContain('NEW-ROWS')
-    expect(wrapper.text()).toContain('61')
-    expect(button('pagination.previous').attributes('disabled')).toBeUndefined()
-    expect(button('pagination.next').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('select').attributes('disabled')).toBeUndefined()
     expect(showError).not.toHaveBeenCalled()
-    await button('pagination.previous').trigger('click')
+    await button('previous').trigger('click')
     await flushPromises()
-    expect(getHistory).toHaveBeenLastCalledWith(1, 50)
+    expect(getHistory).toHaveBeenLastCalledWith(1, 20)
     wrapper.unmount()
   })
 
-  it('disables both paging buttons for empty history', async () => {
+  it('draws no paging for an empty history', async () => {
     const wrapper = await submitCode()
-    for (const button of wrapper.findAll('button').filter(b => b.text().startsWith('pagination.'))) {
-      expect(button.attributes('disabled')).toBeDefined()
-    }
+    expect(wrapper.findComponent(Pagination).exists()).toBe(false)
+    expect(wrapper.text()).toContain('redeem.historyWillAppear')
     wrapper.unmount()
   })
 
@@ -220,6 +224,38 @@ describe('RedeemView refresh after redemption', () => {
     expect(showError).not.toHaveBeenCalled()
     expect(showSuccess).toHaveBeenCalledWith('redeem.codeRedeemSuccess')
     expect(getHistory).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  // What the server really answers: the code itself, its group and its days, without a message or new totals.
+  it('confirms in its own words and names the subscription when the server sends only the code', async () => {
+    redeem.mockResolvedValue({ id: 7, code: 'REDEEM-CODE', type: 'subscription', value: 0, status: 'used', validity_days: 30, group: { id: 2, name: 'Studio' } })
+    const wrapper = await submitCode()
+    expect(wrapper.get('.redeem-done').text()).toBe('redeem.redeemSuccess')
+    expect(wrapper.text()).toContain('Studio · redeem.subscriptionDays')
+    wrapper.unmount()
+  })
+
+  it('says why a code was refused, and keeps the general advice for the rest', async () => {
+    redeem.mockRejectedValueOnce({ status: 409, code: 409, reason: 'REDEEM_CODE_USED', message: 'redeem code already used' })
+    const used = await submitCode()
+    expect(used.get('#code-note').text()).toBe('redeem.errors.REDEEM_CODE_USED')
+    used.unmount()
+    redeem.mockRejectedValueOnce({ status: 500, code: 500, message: 'internal error' })
+    const other = await submitCode()
+    expect(other.get('#code-note').text()).toBe('redeem.failedToRedeem')
+    other.unmount()
+  })
+
+  it('says that the history did not load instead of calling it empty, and reads it again', async () => {
+    getHistory.mockReset().mockRejectedValueOnce(new Error('Network Error')).mockResolvedValue({ items: [], total: 0 })
+    const wrapper = mount(RedeemView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('redeem.historyLoadFailed')
+    expect(wrapper.text()).not.toContain('redeem.historyWillAppear')
+    await wrapper.findAll('button').find(button => button.text() === 'subscriptionProgress.retry')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('redeem.historyWillAppear')
     wrapper.unmount()
   })
 

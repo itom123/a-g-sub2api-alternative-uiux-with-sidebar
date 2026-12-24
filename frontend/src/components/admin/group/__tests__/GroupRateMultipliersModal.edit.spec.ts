@@ -19,7 +19,7 @@ async function openEditor() {
   const wrapper = mount(GroupRateMultipliersModal, {
     props: { show: false, group: { id: 1, name: 'Group', platform: 'openai', rate_multiplier: 1 } as AdminGroup },
     global: { stubs: {
-      BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
+      BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' },
       Icon: true, PlatformIcon: true, Pagination: true
     } }
   })
@@ -32,7 +32,7 @@ describe('group rate multiplier edits', () => {
   it.each(['0', '-1'])('does not stage invalid custom rate %s', async (value) => {
     const wrapper = await openEditor()
     await wrapper.get('tbody input[type="number"]').setValue(value)
-    expect(wrapper.findAll('button').some(button => button.text() === 'common.save')).toBe(false)
+    expect(wrapper.findAll('button').find(button => button.text() === 'common.save')!.attributes('disabled')).toBeDefined()
     expect(mocks.batchSetGroupRateMultipliers).not.toHaveBeenCalled()
   })
 

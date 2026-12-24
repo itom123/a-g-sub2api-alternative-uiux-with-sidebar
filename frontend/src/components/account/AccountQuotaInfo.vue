@@ -1,36 +1,19 @@
 <template>
-  <div v-if="shouldShowQuota">
-    <!-- First line: Platform + Tier Badge -->
-    <div class="mb-1 flex items-center gap-1">
-      <span :class="['badge text-xs px-2 py-0.5 rounded font-medium', tierBadgeClass]">
-        {{ tierLabel }}
-      </span>
+  <dl v-if="shouldShowQuota" class="ag-figures ag-rooms" data-word style="--ag-rooms: 2">
+    <!-- Tier and flow: two facts, two rooms. -->
+    <div><dt>{{ t('admin.accounts.columns.type') }}</dt><dd>{{ tierLabel }}</dd></div>
+    <div>
+      <dt>{{ t('admin.accounts.columns.status') }}</dt>
+      <dd :class="{ 'ag-figure-alert': isUrgent }">{{ isRateLimited ? t('admin.accounts.gemini.rateLimit.limited', { time: resetCountdown }) : t('admin.accounts.gemini.rateLimit.unlimited') }}</dd>
     </div>
-
-    <!-- Usage status: unlimited flow or rate limit -->
-    <div class="text-xs text-gray-400 dark:text-gray-500">
-      <span v-if="!isRateLimited">
-        {{ t('admin.accounts.gemini.rateLimit.unlimited') }}
-      </span>
-      <span
-        v-else
-        :class="[
-          'font-medium',
-          isUrgent
-            ? 'text-red-600 dark:text-red-400 animate-pulse'
-            : 'text-amber-600 dark:text-amber-400'
-        ]"
-      >
-        {{ t('admin.accounts.gemini.rateLimit.limited', { time: resetCountdown }) }}
-      </span>
-    </div>
-  </div>
+  </dl>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Account, GeminiCredentials } from '@/types'
+import { useUsageNote } from './usageSummary'
 
 const props = defineProps<{
   account: Account
@@ -95,39 +78,6 @@ const tierLabel = computed(() => {
   return 'AI Studio'
 })
 
-// Tier Badge 样式（统一样式）
-const tierBadgeClass = computed(() => {
-  const creds = props.account.credentials as GeminiCredentials | undefined
-
-  if (isCodeAssist.value) {
-    const tier = (creds?.tier_id || '').toString().trim().toLowerCase()
-    if (tier === 'gcp_enterprise') return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
-    if (tier === 'gcp_standard') return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
-    // Backward compatibility
-    const upper = (creds?.tier_id || '').toString().trim().toUpperCase()
-    if (upper.includes('ULTRA') || upper.includes('ENTERPRISE')) return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
-    return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
-  }
-
-  if (isGoogleOne.value) {
-    const tier = (creds?.tier_id || '').toString().trim().toLowerCase()
-    if (tier === 'google_ai_ultra') return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
-    if (tier === 'google_ai_pro') return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
-    if (tier === 'google_one_free') return 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
-    // Backward compatibility
-    const upper = (creds?.tier_id || '').toString().trim().toUpperCase()
-    if (upper === 'GOOGLE_ONE_UNLIMITED') return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
-    if (upper === 'AI_PREMIUM') return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
-    return 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
-  }
-
-  // AI Studio 默认样式：蓝色
-  const tier = (creds?.tier_id || '').toString().trim().toLowerCase()
-  if (tier === 'aistudio_paid') return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
-  if (tier === 'aistudio_free') return 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
-  return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
-})
-
 // 是否限流
 const isRateLimited = computed(() => {
   if (!props.account.rate_limit_reset_at) return false
@@ -170,6 +120,9 @@ const isUrgent = computed(() => {
   const diffMs = resetTime - now.value.getTime()
   return diffMs > 0 && diffMs < 60000
 })
+
+useUsageNote(() => shouldShowQuota.value && isRateLimited.value && { text: t('admin.accounts.gemini.rateLimit.limited', { time: resetCountdown.value }), tone: 'warn' })
+useUsageNote(() => shouldShowQuota.value && !isRateLimited.value && { text: t('admin.accounts.gemini.rateLimit.unlimited') })
 
 // 监听限流状态，动态启动/停止定时器
 watch(

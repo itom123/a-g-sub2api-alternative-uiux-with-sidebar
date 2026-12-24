@@ -175,11 +175,22 @@ for (const layoutTheme of ['light', 'dark'] as const) test(`compact layouts rema
     await page.getByTestId('pricing-view-table').click()
     await expect(page.getByTestId('pricing-detail-tables')).toBeVisible()
     await noOverflow(page)
-    if (width >= 1024) {
-      const table = page.locator('table[aria-label="模型实付价格"]').first()
+    const table = page.locator('table[aria-label="模型实付价格"]').first()
+    if (width >= 1280) {
       const tableWidth = (await table.boundingBox())!.width
       const identityWidth = (await table.locator('tbody td').first().boundingBox())!.width
       expect(identityWidth / tableWidth).toBeLessThan(.28)
+    } else {
+      // Half a page and less: the name has its own line, the three prices stand under it in equal thirds.
+      const [identity, ...prices] = await table.locator('tbody tr').first().locator('td:visible').evaluateAll(cells => cells.map(cell => {
+        const box = cell.getBoundingClientRect()
+        return { top: box.top, bottom: box.bottom, width: box.width }
+      }))
+      expect(prices).toHaveLength(3)
+      for (const price of prices) {
+        expect(price.top).toBeGreaterThanOrEqual(identity!.bottom)
+        expect(Math.abs(price.width - prices[0]!.width)).toBeLessThanOrEqual(1)
+      }
     }
     await page.screenshot({ path: info.outputPath(`compact-table-${layoutTheme}-${width}.png`), fullPage: true })
   }
@@ -198,10 +209,12 @@ for (const theme of ['light', 'dark'] as const) {
     await prepare(page, theme, true, 'user', 'zh')
     const observations = await fixtures(page, portraitGroups(), true)
     await page.goto('/model-plaza')
-    for (const name of ['供应商筛选', '分组筛选', '倍率筛选']) await expect(page.getByRole('combobox', { name })).toBeVisible()
+    if (info.project.name === 'phone') await page.locator('.ag-phone-filters-toggle').click()
+    for (const name of ['供应商筛选', '分组筛选', '倍率筛选']) await expect(page.getByRole('button', { name })).toBeVisible()
     const picker = page.getByTestId('comparison-model-picker')
-    await picker.locator('summary').click()
-    const search = page.getByTestId('comparison-model-search')
+    await expect(picker).toBeHidden()
+    await page.getByTestId('comparison-open-picker').click()
+    const search = page.getByTestId('comparison-model-search').locator('input')
     await search.fill(longModel)
     await expect(page.getByTestId('comparison-model-option')).toHaveCount(9)
     await page.getByTestId('comparison-selection-clear').click()
@@ -214,17 +227,19 @@ for (const theme of ['light', 'dark'] as const) {
     for (const selector of ['.cmp-picker-tools', '.cmp-options', '.cmp-option']) {
       expect(await picker.locator(selector).evaluateAll(elements => elements.every(element => element.scrollWidth <= element.clientWidth + 1))).toBe(true)
     }
-    await page.getByTestId('comparison-exact-data').locator('summary').click()
+    await page.getByTestId('comparison-open-exact').click()
     await expect(page.getByTestId('comparison-exact-data')).toContainText(longGroup)
     expect(await page.locator('.cmp-data li').evaluateAll(elements => elements.every(element => element.scrollWidth <= element.clientWidth + 1))).toBe(true)
     await page.getByTestId('comparison-mode-3d').click()
     const diagramBox = (await page.locator('.cmp-diagram').boundingBox())!
     const inspectorBox = (await page.getByTestId('comparison-selection-panel').boundingBox())!
-    expect(inspectorBox.y).toBeGreaterThanOrEqual(diagramBox.y + diagramBox.height - 1)
-    const legendDensity = await page.getByTestId('comparison-legend-item').first().evaluate(element => ({
-      height: element.getBoundingClientRect().height,
-      contentHeight: element.lastElementChild!.getBoundingClientRect().height
-    }))
+    // The chosen model's prices stand over the diagram, on the lines of its columns.
+    expect(inspectorBox.y + inspectorBox.height).toBeLessThanOrEqual(diagramBox.y + 2)
+    const legendDensity = await page.getByTestId('comparison-legend-item').first().evaluate(element => {
+      const words = document.createRange()
+      words.selectNodeContents(element.firstChild!)
+      return { height: element.getBoundingClientRect().height, contentHeight: words.getBoundingClientRect().height }
+    })
     expect(legendDensity.height - legendDensity.contentHeight).toBeLessThanOrEqual(16)
     await noOverflow(page)
     await page.screenshot({ path: info.outputPath(`portrait-expanded-comparison-${theme}.png`), fullPage: true })
@@ -234,12 +249,13 @@ for (const theme of ['light', 'dark'] as const) {
     const row = priceTable.locator('tbody tr').first()
     await row.locator('.pricing-cache-details summary').first().click()
     await expect(row.locator('.pricing-cache-details').first()).toHaveAttribute('open', '')
-    await priceTable.getByRole('button', { name: '查看参考价', exact: true }).click()
+    // One panel is open at a time, and it says every tier it covers.
+    await expect(row).toContainText('272K')
+    await page.locator('section').filter({ has: priceTable }).getByRole('button', { name: '查看参考价', exact: true }).first().click()
     await row.locator('.pricing-cache-details summary').last().click()
     await expect(row.locator('.pricing-cache-details').last()).toHaveAttribute('open', '')
-    await expect(row).toContainText('272K')
     expect(await row.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
-    const labelSize = await row.locator('td[data-label]').first().evaluate(element => parseFloat(getComputedStyle(element, '::before').fontSize))
+    const labelSize = await row.locator('td[data-head]').first().evaluate(element => parseFloat(getComputedStyle(element, '::before').fontSize))
     expect(labelSize).toBeGreaterThanOrEqual(12)
     await noOverflow(page)
     await page.screenshot({ path: info.outputPath(`portrait-expanded-cache-${theme}.png`), fullPage: true })
@@ -273,7 +289,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(controls.getByRole('switch').first()).toHaveAttribute('aria-checked', 'true')
       await noOverflow(page)
       await page.screenshot({ path: info.outputPath(`portrait-admin-${path.slice(1)}-${theme}.png`), fullPage: true })
-      expect(await controls.locator('summary small').evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(12)
+      expect(await controls.locator('summary').evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(12)
       for (const button of await controls.getByRole('switch').all()) {
         expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(39)
       }

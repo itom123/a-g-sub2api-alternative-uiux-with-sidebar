@@ -5,11 +5,16 @@ import { PAYMENT_RECOVERY_STORAGE_KEY } from '@/components/payment/paymentFlow'
 import { formatPaymentAmount } from '@/components/payment/currency'
 import PaymentStatusPanel from '@/components/payment/PaymentStatusPanel.vue'
 import AmountInput from '@/components/payment/AmountInput.vue'
+import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
 import SubscriptionPlanCard from '@/components/payment/SubscriptionPlanCard.vue'
 import en from '@/i18n/locales/en'
 import zh from '@/i18n/locales/zh'
+import { currencyRate } from '@/utils/currency'
 import type { CheckoutInfoResponse, MethodLimit, SubscriptionPlan } from '@/types/payment'
+
+// The page's own rooms (tabs, facts, states, sections) are part of what these checks read; only the big parts stay stubbed.
+const rooms = { ViewTabs: false, PaymentFacts: false, PaymentState: false, EmptyState: false, SetSection: false, TitleCard: false }
 
 const routeState = vi.hoisted(() => ({
   path: '/purchase',
@@ -275,6 +280,7 @@ async function mountSubscriptionConfirm(options: Parameters<typeof checkoutInfoW
   const wrapper = shallowMount(PaymentView, {
     global: {
       stubs: {
+        ...rooms,
         AppLayout: {
           template: '<div><slot /></div>',
         },
@@ -315,6 +321,7 @@ async function mountSubscriptionPlanList(planCount: number, path = '/purchase') 
   const wrapper = shallowMount(PaymentView, {
     global: {
       stubs: {
+        ...rooms,
         AppLayout: {
           template: '<div><slot /></div>',
         },
@@ -342,6 +349,7 @@ describe('PaymentView help text', () => {
     const wrapper = shallowMount(PaymentView, {
       global: {
         stubs: {
+          ...rooms,
           AppLayout: { template: '<div><slot /></div>' },
           Teleport: true,
           Transition: false,
@@ -392,17 +400,21 @@ describe('PaymentView help text', () => {
 })
 
 describe('PaymentView subscription plan grid', () => {
-  it.each([3, 4, 6])('keeps %i plans on the existing mobile/tablet/desktop grid', async (planCount) => {
+  it.each([
+    [3, 3, 3],
+    [4, 4, 2],
+    [6, 3, 3],
+  ])('stands %i plans in full rows: %i abreast on a wide window, %i on a narrow one', async (planCount, columns, narrow) => {
     const wrapper = await mountSubscriptionPlanList(planCount)
     const cards = wrapper.findAllComponents(SubscriptionPlanCard)
 
     expect(cards).toHaveLength(planCount)
-    expect([...(cards[0].element.parentElement?.classList ?? [])]).toEqual(expect.arrayContaining([
-      'grid',
-      'grid-cols-1',
-      'sm:grid-cols-2',
-      'lg:grid-cols-3',
-    ]))
+    const grid = cards[0].element.parentElement!
+    expect([...grid.classList]).toEqual(expect.arrayContaining(['ag-rooms', 'pay-plans']))
+    expect(grid.style.getPropertyValue('--ag-rooms')).toBe(String(columns))
+    expect(grid.style.getPropertyValue('--pay-narrow')).toBe(String(narrow))
+    // Every card knows its neighbours, so all of them draw the same rows.
+    expect(cards.every(card => (card.props('siblings') as unknown[]).length === planCount)).toBe(true)
   })
 })
 
@@ -424,6 +436,7 @@ describe('PaymentView recharge rate preview', () => {
     const wrapper = shallowMount(PaymentView, {
       global: {
         stubs: {
+          ...rooms,
           AppLayout: { template: '<div><slot /></div>' },
           Teleport: true,
           Transition: false,
@@ -440,6 +453,53 @@ describe('PaymentView recharge rate preview', () => {
     })
     expect(en.payment.rechargeRatePreview).toBe('Current rate: 1 {currency} = {usd} CNY')
     expect(zh.payment.rechargeRatePreview).toBe('当前倍率：1 {currency} = {usd} CNY')
+  })
+
+  async function mountRecharge(checkout: Record<string, unknown>, amount: number) {
+    translate.mockClear()
+    routeState.path = '/purchase'
+    routeState.query = {}
+    getCheckoutInfo.mockReset().mockResolvedValue(checkoutInfoFixture(checkout))
+    const wrapper = shallowMount(PaymentView, { global: { stubs: { ...rooms, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+    await flushPromises()
+    wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', amount)
+    await flushPromises()
+    return wrapper
+  }
+
+  // The multiplier counts ledger dollars and the balance is shown in yuan: at 7 yuan a dollar, 200 yuan at 0.5 credit
+  // ¥700, so one yuan credits 3.50, not 0.50 as the sentence once said beside that very figure.
+  it('states the rate in the same money as the credited sum beside it', async () => {
+    const before = currencyRate.value
+    currencyRate.value = { ...before!, cnyPerUsd: 7 }
+    try {
+      const wrapper = await mountRecharge({ balance_recharge_multiplier: 0.5 }, 200)
+      expect(wrapper.get('[data-testid="recharge-credited-row"]').text()).toBe('¥700.00')
+      expect(translate).toHaveBeenCalledWith('payment.rechargeRatePreview', { currency: 'CNY', usd: '3.50' })
+      wrapper.unmount()
+
+      // One yuan for one yuan is no rate: the credited sum stands alone.
+      const even = await mountRecharge({ balance_recharge_multiplier: 0.142857 }, 200)
+      expect(even.get('[data-testid="recharge-credited-row"]').text()).toBe('¥200.00')
+      expect(translate).not.toHaveBeenCalledWith('payment.rechargeRatePreview', expect.anything())
+      even.unmount()
+    } finally { currencyRate.value = before }
+  })
+
+  it('says how little or how much can be paid when no method takes the sum', async () => {
+    const wxpay = { ...checkoutInfoFixture().data.methods.wxpay, currency: 'CNY', single_min: 10, single_max: 1000 }
+    const low = await mountRecharge({ methods: { wxpay } }, 5)
+    expect(low.getComponent(AmountInput).props('error')).toBe('payment.amountTooLow')
+    expect(translate).toHaveBeenCalledWith('payment.amountTooLow', { min: formatPaymentAmount(10, 'CNY') })
+    low.unmount()
+    const high = await mountRecharge({ methods: { wxpay } }, 5000)
+    expect(high.getComponent(AmountInput).props('error')).toBe('payment.amountTooHigh')
+    expect(translate).toHaveBeenCalledWith('payment.amountTooHigh', { max: formatPaymentAmount(1000, 'CNY') })
+    high.unmount()
+    // Between two methods neither limit is the reason.
+    const between = await mountRecharge({ methods: { wxpay, alipay: { ...wxpay, single_min: 3000, single_max: 5000 } } }, 2000)
+    expect(between.getComponent(AmountInput).props('error')).toBe('payment.amountNoMethod')
+    between.unmount()
   })
 })
 
@@ -591,6 +651,7 @@ describe('PaymentView payment recovery', () => {
     const wrapper = shallowMount(PaymentView, {
       global: {
         stubs: {
+          ...rooms,
           AppLayout: {
             template: '<div><slot /></div>',
           },
@@ -648,6 +709,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
     shallowMount(PaymentView, {
       global: {
         stubs: {
+          ...rooms,
           Teleport: true,
           Transition: false,
         },
@@ -677,6 +739,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
     shallowMount(PaymentView, {
       global: {
         stubs: {
+          ...rooms,
           Teleport: true,
           Transition: false,
         },
@@ -698,6 +761,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
     const wrapper = shallowMount(PaymentView, {
       global: {
         stubs: {
+          ...rooms,
           Teleport: true,
           Transition: false,
         },
@@ -742,6 +806,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
     shallowMount(PaymentView, {
       global: {
         stubs: {
+          ...rooms,
           Teleport: true,
           Transition: false,
         },
@@ -780,6 +845,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
     shallowMount(PaymentView, {
       global: {
         stubs: {
+          ...rooms,
           Teleport: true,
           Transition: false,
         },
@@ -828,6 +894,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
     shallowMount(PaymentView, {
       global: {
         stubs: {
+          ...rooms,
           Teleport: true,
           Transition: false,
         },
@@ -1220,10 +1287,12 @@ it('pauses payment if saved bills cannot be loaded and recovers the settled bill
  await pay.trigger('click')
  expect(createOrder).not.toHaveBeenCalled()
  getMyPaymentSessions.mockResolvedValue({data:[{id:42,plan_id:1,plan_name:'Settled bill',subscription_group_id:3,target_amount:13,paid_amount:13,currency:'CNY',status:'FULFILLED',created_at:'2026-10-20T12:00:00Z',orders:[]}]})
- await wrapper.findAll('button').find(button=>button.text().includes('common.tryAgain'))!.trigger('click')
+ await wrapper.findAll('button').find(button=>button.text().includes('subscriptionProgress.retry'))!.trigger('click')
  await flushPromises()
  expect(wrapper.text()).not.toContain('purchase.bill.loadFailed')
- expect(wrapper.text()).toContain('purchase.installment.allocated')
+ const settled = wrapper.get('[data-testid="subscription-bill-history"] li')
+ expect(settled.text()).toContain('Settled bill')
+ expect(settled.getComponent(OrderStatusBadge).props('status')).toBe('COMPLETED')
  expect(createOrder).not.toHaveBeenCalled()
  wrapper.unmount()
 })

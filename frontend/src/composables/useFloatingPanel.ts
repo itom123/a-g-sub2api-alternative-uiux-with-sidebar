@@ -20,7 +20,7 @@ export interface UseFloatingPanelOptions {
   /** Pixels; 'anchor' for at least the trigger's width; 'content' for the panel's own width. Always clamped to the screen. */
   width?: MaybeRefOrGetter<FloatingWidth>
   minWidth?: MaybeRefOrGetter<number | undefined>
-  align?: MaybeRefOrGetter<'start' | 'end'>
+  align?: MaybeRefOrGetter<'start' | 'end' | 'center'>
   preferSide?: boolean
   maxHeight?: MaybeRefOrGetter<number | undefined>
   gap?: number
@@ -30,6 +30,19 @@ export interface UseFloatingPanelOptions {
 }
 
 const POSITION_PROPERTIES = ['position', 'left', 'top', 'right', 'bottom', 'width', 'min-width', 'max-width', 'max-height', 'visibility']
+
+/**
+ * A panel shares the wall of what it hangs from (ag-overlays.css §2). A room of a frame has its walls around it, one pixel
+ * outside; a field carries its own border; an icon alone keeps a small distance.
+ */
+function readAnchor(anchor: HTMLElement): { rect: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width'>, gap: number, room: boolean } {
+  const box = anchor.getBoundingClientRect()
+  if (anchor.closest('.ag-tool-room, .ag-title-side, .ag-fill')) {
+    return { rect: { left: box.left - 1, right: box.right + 1, top: box.top, bottom: box.bottom, width: box.width + 2 }, gap: 0, room: true }
+  }
+  const trigger = anchor.matches('button') ? anchor : anchor.querySelector<HTMLElement>('button') ?? anchor
+  return { rect: box, gap: parseFloat(getComputedStyle(trigger).borderTopWidth) > 0 ? -1 : FLOATING_GAP, room: false }
+}
 
 /**
  * Keeps a floating panel inside the visible screen while it is open: placed on open, and placed again when the page or
@@ -51,6 +64,7 @@ export function useFloatingPanel(options: UseFloatingPanelOptions) {
   const release = (panel: HTMLElement) => {
     for (const property of POSITION_PROPERTIES) panel.style.removeProperty(property)
     delete panel.dataset.side
+    panel.removeAttribute('data-room')
   }
 
   const update = () => {
@@ -64,7 +78,9 @@ export function useFloatingPanel(options: UseFloatingPanelOptions) {
     }
 
     const { visible, bounds } = readViewportBounds(options.inset ?? FLOATING_INSET)
-    const rect = anchor.getBoundingClientRect()
+    const { rect, gap, room } = readAnchor(anchor)
+    // In a room words stand on the axis, in a field at its left edge; the list keeps to what it hangs from.
+    panel.toggleAttribute('data-room', room)
     const usableWidth = Math.max(0, bounds.right - bounds.left)
     const width = toValue(options.width) ?? 'content'
     const minWidth = Math.min(toValue(options.minWidth) ?? 0, usableWidth)
@@ -89,17 +105,27 @@ export function useFloatingPanel(options: UseFloatingPanelOptions) {
     const naturalHeight = panel.offsetHeight - (body === panel ? panel.clientHeight : body.clientHeight) + bodyNatural
 
     const box = options.preferSide ? panel.getBoundingClientRect() : null
+    // A panel wider than its room keeps inside the frame the room belongs to, flush with the frame's wall.
+    const frameRect = anchor.closest('.ag-set, .modal-content')?.getBoundingClientRect()
+    const drawn = box?.width ?? panel.offsetWidth
+    if (frameRect && frameRect.width >= drawn) {
+      bounds.left = Math.max(bounds.left, frameRect.left)
+      bounds.right = Math.min(bounds.right, frameRect.right)
+    }
     const placement = placeFloatingPanel({
       anchor: rect,
-      width: box?.width ?? panel.offsetWidth,
+      width: drawn,
       naturalHeight: Math.max(naturalHeight, box?.height ?? 0),
       preferSide: options.preferSide,
       bounds,
       align: toValue(options.align) ?? 'end',
-      gap: options.gap ?? FLOATING_GAP,
+      gap: options.gap ?? gap,
       maxHeight: toValue(options.maxHeight)
     })
-    style.left = `${Math.round(placement.left)}px`
+    // A page that keeps a scrollbar gutter on both sides (the sign-in pages) starts its fixed boxes behind the left one.
+    const root = document.documentElement
+    const gutter = getComputedStyle(root).getPropertyValue('scrollbar-gutter').includes('both-edges') ? root.getBoundingClientRect().left : 0
+    style.left = `${Math.round(placement.left - gutter)}px`
     style.top = `${Math.round(placement.top)}px`
     style.maxHeight = `${Math.floor(placement.maxHeight)}px`
 

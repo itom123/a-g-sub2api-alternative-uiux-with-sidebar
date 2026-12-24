@@ -110,6 +110,9 @@ describe('BulkEditUserModal', () => {
     await wrapper.get('[data-test="rpm-limit-input"]').setValue('0')
     expect(wrapper.text()).toContain('admin.users.bulkLimits.unlimited')
     await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    // The question names the new limits first and, under them, whom they reach.
+    expect(wrapper.getComponent({ name: 'ActionDialog' }).props('request').subject).toBe('admin.users.bulkLimits.rpmUnlimitedValue')
     const message = await answerAction(wrapper)
     await flushPromises()
 
@@ -118,7 +121,7 @@ describe('BulkEditUserModal', () => {
       all: false,
       rpm_limit: 0
     })
-    expect(message).toContain('admin.users.bulkLimits.rpmUnlimitedValue')
+    expect(message).toContain('admin.users.bulkLimits.confirm:{"count":2}')
     expect(wrapper.emitted('success')).toEqual([[2]])
   })
 

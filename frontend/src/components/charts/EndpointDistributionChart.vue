@@ -1,160 +1,40 @@
 <template>
-  <div class="card p-4">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-        {{ title || t('usage.endpointDistribution') }}
-      </h3>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <div
-          v-if="showSourceToggle"
-          class="ag-segmented ag-segmented-sm"
-        >
-          <button
-            type="button"
-            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :aria-pressed="source === 'inbound'"
-            :class="source === 'inbound'
-              ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-              : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-            @click="emit('update:source', 'inbound')"
-          >
-            {{ t('usage.inbound') }}
-          </button>
-          <button
-            type="button"
-            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :aria-pressed="source === 'upstream'"
-            :class="source === 'upstream'
-              ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-              : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-            @click="emit('update:source', 'upstream')"
-          >
-            {{ t('usage.upstream') }}
-          </button>
-          <button
-            type="button"
-            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :aria-pressed="source === 'path'"
-            :class="source === 'path'
-              ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-              : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-            @click="emit('update:source', 'path')"
-          >
-            {{ t('usage.path') }}
-          </button>
-        </div>
-
-        <div
-          v-if="showMetricToggle"
-          class="ag-segmented ag-segmented-sm"
-        >
-          <button
-            type="button"
-            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :aria-pressed="metric === 'tokens'"
-            :class="metric === 'tokens'
-              ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-              : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-            @click="emit('update:metric', 'tokens')"
-          >
-            {{ t('admin.dashboard.metricTokens') }}
-          </button>
-          <button
-            type="button"
-            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :aria-pressed="metric === 'actual_cost'"
-            :class="metric === 'actual_cost'
-              ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-              : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-            @click="emit('update:metric', 'actual_cost')"
-          >
-            {{ t('admin.dashboard.metricActualCost') }}
-          </button>
-        </div>
-      </div>
-    </div>
-    <div v-if="loading" class="flex h-48 items-center justify-center">
-      <LoadingSpinner />
-    </div>
-    <div v-else-if="displayEndpointStats.length > 0 && chartData" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-      <div class="h-48 w-48 shrink-0">
-        <Doughnut :aria-label="title || t('usage.endpointDistribution')" :data="chartData" :options="doughnutOptions" />
-      </div>
-      <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
-        <table class="w-full text-xs">
-          <thead>
-            <tr class="text-gray-500 dark:text-gray-400">
-              <th class="pb-2 text-left">{{ t('usage.endpoint') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
-              <th v-if="showAccountCost" class="pb-2 text-right">{{ t('admin.dashboard.accountCost') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-for="(item, index) in displayEndpointStats" :key="item.endpoint">
-              <tr
-                class="border-t border-gray-100 transition-colors dark:border-dark-700"
-                :class="enableBreakdown ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
-                @click="enableBreakdown && toggleBreakdown(item.endpoint)"
-              >
-                <td class="max-w-[180px] truncate py-1.5 font-medium" :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'" :title="item.endpoint">
-                  <span class="inline-flex items-center gap-1">
-                    <SliceKey :index="index" />
-                    <Icon name="chevronDown" size="xs" v-if="enableBreakdown && expandedKey === item.endpoint" class="shrink-0" />
-                    <Icon name="chevronRight" size="xs" v-else-if="enableBreakdown" class="shrink-0" />
-                    {{ item.endpoint }}
-                  </span>
-                </td>
-                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400">
-                  {{ formatNumber(item.requests) }}
-                </td>
-                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400">
-                  {{ formatTokens(item.total_tokens) }}
-                </td>
-                <td class="py-1.5 text-right text-green-600 dark:text-green-400">
-                  ¥{{ formatCost(item.actual_cost) }}
-                </td>
-                <td v-if="showAccountCost" class="py-1.5 text-right text-orange-500 dark:text-orange-400">
-                  ¥{{ formatCost(item.account_cost ?? 0) }}
-                </td>
-                <td class="py-1.5 text-right text-gray-400 dark:text-gray-500">
-                  ¥{{ formatCost(item.cost) }}
-                </td>
-              </tr>
-              <UserBreakdownSubTable
-                v-if="expandedKey === item.endpoint"
-                :items="breakdownItems"
-                :loading="breakdownLoading"
-                :show-account-cost="showAccountCost"
-              />
-            </template>
-          </tbody>
-        </table>
-      </div>
-    </div>
-    <div v-else class="h-48"><EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" /></div>
-  </div>
+  <section class="card ag-plot-room">
+    <TitleCard
+      :title="title || t('usage.endpointDistribution')"
+      :left="showSourceToggle ? { value: source, label: t('usage.endpoint'), options: [{ value: 'inbound', label: t('usage.inbound') }, { value: 'upstream', label: t('usage.upstream') }, { value: 'path', label: t('usage.path') }] } : undefined"
+      :right="showMetricToggle ? { value: metric, label: t('admin.dashboard.metricMeasure'), options: [{ value: 'tokens', label: t('admin.dashboard.metricTokens') }, { value: 'actual_cost', label: t('admin.dashboard.metricActualCost') }] } : undefined"
+      @update:left="emit('update:source', $event as EndpointSource)"
+      @update:right="emit('update:metric', $event as DistributionMetric)"
+    />
+    <div v-if="loading" class="ag-room-state"><LoadingSpinner /></div>
+    <DistributionList
+      v-else-if="displayEndpointStats.length"
+      :rows="rows"
+      :name-head="t('usage.endpoint')"
+      :share-head="t('admin.dashboard.modelShare')"
+      :heads="heads"
+      :expanded="expandedKey"
+      @toggle="toggleBreakdown"
+    >
+      <template #breakdown><UserBreakdownSubTable :items="breakdownItems" :loading="breakdownLoading" :show-account-cost="showAccountCost" :label-colspan="2" /></template>
+    </DistributionList>
+    <div v-else class="ag-room-state"><EmptyState shape="rows" compact :title="t('admin.dashboard.noDataAvailable')" /></div>
+  </section>
 </template>
 
 <script setup lang="ts">
 import EmptyState from '@/components/common/EmptyState.vue'
-import Icon from '@/components/icons/Icon.vue'
-import SliceKey from './SliceKey.vue'
 import { cnyCost } from '@/utils/currency'
 
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { agSeriesColors, useAgChartPalette } from '@/composables/useAgChartPalette'
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
-import { Doughnut } from '@/components/charts/runtime'
+import DistributionList from './DistributionList.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import type { EndpointStat, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
-
-ChartJS.register(ArcElement, Tooltip, Legend)
 
 const { t } = useI18n()
 
@@ -225,9 +105,6 @@ const toggleBreakdown = async (endpoint: string) => {
   }
 }
 
-const chartPalette = useAgChartPalette()
-const chartColors = computed(() => agSeriesColors(chartPalette.value, 12))
-
 const displayEndpointStats = computed(() => {
   const sourceStats = props.source === 'upstream'
     ? props.upstreamEndpointStats
@@ -240,45 +117,18 @@ const displayEndpointStats = computed(() => {
   return [...sourceStats].sort((a, b) => b[metricKey] - a[metricKey])
 })
 
-const chartData = computed(() => {
-  if (!displayEndpointStats.value?.length) return null
-
-  return {
-    labels: displayEndpointStats.value.map((item) => item.endpoint),
-    datasets: [
-      {
-        data: displayEndpointStats.value.map((item) =>
-          props.metric === 'actual_cost' ? item.actual_cost : item.total_tokens
-        ),
-        backgroundColor: chartColors.value.slice(0, displayEndpointStats.value.length),
-        borderWidth: 0
-      }
-    ]
-  }
-})
-
-const doughnutOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false
-    },
-    tooltip: {
-      callbacks: {
-        label: (context: any) => {
-          const value = context.raw as number
-          const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-          const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-          const formattedValue = props.metric === 'actual_cost'
-            ? `¥${formatCost(value)}`
-            : formatTokens(value)
-          return `${context.label}: ${formattedValue} (${percentage}%)`
-        }
-      }
+const heads = computed(() => [t('admin.dashboard.requests'), t('admin.dashboard.tokens'), t('admin.dashboard.actual'), ...(props.showAccountCost ? [t('admin.dashboard.accountCost')] : []), t('admin.dashboard.standard')])
+const value = (item: EndpointStat) => Math.max(0, Number(props.metric === 'actual_cost' ? item.actual_cost : item.total_tokens) || 0)
+const rows = computed(() => {
+  const total = displayEndpointStats.value.reduce((sum, item) => sum + value(item), 0)
+  return displayEndpointStats.value.map((item) => {
+    const share = total > 0 ? value(item) / total * 100 : 0
+    return {
+      key: item.endpoint, name: item.endpoint, share, shareText: share > 0 && share < 0.1 ? '<0.1%' : `${share.toFixed(1)}%`, expandable: props.enableBreakdown,
+      cells: [formatNumber(item.requests), formatTokens(item.total_tokens), money(item.actual_cost), ...(props.showAccountCost ? [money(item.account_cost)] : []), money(item.cost)],
     }
-  }
-}))
+  })
+})
 
 const formatTokens = (value: number): string => {
   if (value >= 1_000_000_000) {
@@ -295,7 +145,5 @@ const formatNumber = (value: number): string => {
   return value.toLocaleString()
 }
 
-const formatCost = (value: number): string => {
-  return cnyCost(value)
-}
+const money = (value: number | null | undefined): string => value == null ? '—' : `¥${cnyCost(value)}`
 </script>

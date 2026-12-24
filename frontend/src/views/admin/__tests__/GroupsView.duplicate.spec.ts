@@ -178,6 +178,13 @@ function mountView() {
   })
 }
 
+/** Actions after the first two wait in the row's More menu. */
+async function openMore(wrapper: ReturnType<typeof mountView>) {
+  await wrapper.get('[data-testid="row-actions-more"]').trigger('click')
+  await wrapper.vm.$nextTick()
+  return wrapper.get('[data-testid="group-duplicate"]')
+}
+
 describe('GroupsView duplicate action', () => {
   beforeEach(() => {
     authState.isSimpleMode = false
@@ -224,7 +231,7 @@ describe('GroupsView duplicate action', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    await wrapper.get('[data-testid="group-duplicate"]').trigger('click')
+    await (await openMore(wrapper)).trigger('click')
     await flushPromises()
 
     expect(duplicateGroup).toHaveBeenCalledTimes(1)
@@ -256,14 +263,18 @@ describe('GroupsView duplicate action', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const button = wrapper.get('[data-testid="group-duplicate"]')
-    void button.trigger('click')
-    void button.trigger('click')
+    const item = await openMore(wrapper)
+    void item.trigger('click')
+    void item.trigger('click')
     await wrapper.vm.$nextTick()
-
     expect(duplicateGroup).toHaveBeenCalledTimes(1)
-    expect(button.attributes('disabled')).toBeDefined()
-    expect(button.attributes('title')).toBe('admin.groups.duplicating')
+
+    // The menu closed with the first click; opened again, the action says it is running and takes no click.
+    const running = await openMore(wrapper)
+    expect(running.attributes('disabled')).toBeDefined()
+    expect(running.text()).toBe('admin.groups.duplicating')
+    await running.trigger('click')
+    expect(duplicateGroup).toHaveBeenCalledTimes(1)
 
     resolveDuplicate({ ...sourceGroup, id: 43, name: 'Primary (Copy)', status: 'inactive' })
     await flushPromises()
@@ -276,11 +287,11 @@ describe('GroupsView duplicate action', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    await wrapper.get('[data-testid="group-duplicate"]').trigger('click')
+    await (await openMore(wrapper)).trigger('click')
     await flushPromises()
 
     expect(showError).toHaveBeenCalledWith('duplicate failed')
-    expect(wrapper.get('[data-testid="group-duplicate"]').attributes('disabled')).toBeUndefined()
+    expect((await openMore(wrapper)).attributes('disabled')).toBeUndefined()
     wrapper.unmount()
   })
 
@@ -297,7 +308,7 @@ describe('GroupsView duplicate action', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    await wrapper.get('[data-testid="group-duplicate"]').trigger('click')
+    await (await openMore(wrapper)).trigger('click')
     await flushPromises()
 
     expect(showSuccess).toHaveBeenCalledWith('admin.groups.duplicateSuccess')
@@ -335,7 +346,7 @@ describe('GroupsView duplicate action', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="group-duplicate"]').attributes('disabled')).toBeDefined()
+    expect((await openMore(wrapper)).attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-testid="group-rate-multipliers"]').attributes('disabled')).toBeDefined()
     await wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'common.edit')!.trigger('click')
     await flushPromises()
@@ -477,4 +488,29 @@ describe('GroupsView duplicate action', () => {
     }
   })
 
+  it('keeps the routing rules of one group out of another group opened after it', async () => {
+    const routed: AdminGroup = { ...sourceGroup, id: 50, name: 'Routed', platform: 'anthropic', model_routing: { 'claude-*': [7] }, model_routing_enabled: true }
+    const plain: AdminGroup = { ...sourceGroup, id: 51, name: 'Plain', platform: 'anthropic', model_routing: null, model_routing_enabled: true }
+    listGroups.mockResolvedValue({ items: [routed, plain], total: 2, page: 1, page_size: 20, pages: 1 })
+    updateGroup.mockResolvedValue(plain)
+    let answer = (_account: { id: number; name: string }) => {}
+    vi.mocked(adminAPI.accounts.getById).mockImplementation(() => new Promise(resolve => { answer = resolve as typeof answer }))
+    const wrapper = mountView()
+    await flushPromises()
+
+    const [first, second] = wrapper.findAll('[data-testid="group-edit"]')
+    await first.trigger('click')
+    await second.trigger('click')
+    await flushPromises()
+    answer({ id: 7, name: 'Late account' })
+    await flushPromises()
+
+    expect(wrapper.html()).not.toContain('Late account')
+    await wrapper.get('#edit-group-form').trigger('submit')
+    await flushPromises()
+    expect(updateGroup).toHaveBeenCalledTimes(1)
+    expect(updateGroup.mock.calls[0][0]).toBe(51)
+    expect(JSON.stringify(updateGroup.mock.calls[0][1].model_routing ?? null)).not.toContain('claude-')
+    wrapper.unmount()
+  })
 })

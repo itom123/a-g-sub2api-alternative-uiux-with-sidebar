@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import UsageProgressBar from '../UsageProgressBar.vue'
 
 vi.mock('vue-i18n', async () => {
@@ -32,11 +33,12 @@ describe('UsageProgressBar', () => {
   it.each([
     [18, false, 'good'], [74, false, 'good'], [75, false, 'warn'], [89, false, 'warn'], [90, false, 'crit'], [130, false, 'crit'],
     [80, true, 'good'], [50, true, 'warn'], [21, true, 'warn'], [20, true, 'crit'],
-  ] as const)('judges a detailed %s%% window (remaining: %s) as %s, with the signal icon only past healthy', (utilization, remainingCapacity, tone) => {
+  ] as const)('judges a detailed %s%% window (remaining: %s) as %s, with the signal mark only past healthy', (utilization, remainingCapacity, tone) => {
     const wrapper = mount(UsageProgressBar, { props: { label: '5h', utilization, color: 'indigo', detailed: true, remainingCapacity } })
     expect(wrapper.get('.ag-usage-meter').attributes('data-tone')).toBe(tone)
     expect(wrapper.get('.ag-usage-window-reading').attributes('data-tone')).toBe(tone)
-    expect(wrapper.find('.ag-usage-window-reading svg').exists()).toBe(tone !== 'good')
+    const marks = { good: [], warn: ['badge badge-warning'], crit: ['badge badge-danger'] }
+    expect(wrapper.findAll('.ag-usage-window-reading > .badge').map(mark => mark.classes().join(' '))).toEqual(marks[tone])
     wrapper.unmount()
   })
 
@@ -93,7 +95,9 @@ describe('UsageProgressBar', () => {
       props: { label: '7d', utilization, resetsAt: null, color: 'emerald', detailed: true, expireAtReset: true },
     })
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe(String(Math.min(utilization, 100)))
-    expect(wrapper.text()).toContain('admin.accounts.usageWindow.notReported')
+    // Without a reset time the line has a dash, and its hint says that the provider reported none.
+    expect(wrapper.get('.ag-usage-recovery').text()).toBe('admin.accounts.usageWindow.automaticRecovery —')
+    expect(wrapper.getComponent(HelpTooltip).props('content')).toContain('admin.accounts.usageWindow.recoveryTime:admin.accounts.usageWindow.notReported')
     expect(wrapper.text()).not.toContain('usage.resetPending')
     wrapper.unmount()
   })
@@ -329,7 +333,7 @@ describe('UsageProgressBar', () => {
     const meter = wrapper.get('[role="progressbar"]')
     expect(meter.attributes('aria-valuenow')).toBe('100')
     expect(meter.attributes('aria-label')).toContain('admin.accounts.usageWindow.remaining')
-    expect(wrapper.text()).toContain('admin.accounts.usageWindow.notReported')
+    expect(wrapper.get('.ag-usage-recovery').text()).toContain('—')
     wrapper.unmount()
   })
 

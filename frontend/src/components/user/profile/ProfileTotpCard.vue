@@ -1,89 +1,43 @@
 <template>
-  <div class="card">
-    <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-      <h2 class="text-lg font-medium text-gray-900 dark:text-white">
-        {{ t('profile.totp.title') }}
-      </h2>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-        {{ t('profile.totp.description') }}
-      </p>
-    </div>
-    <div class="px-6 py-6">
-      <!-- Loading state -->
-      <div v-if="loading" class="flex items-center justify-center py-8">
-        <LoadingSpinner size="xl" />
-      </div>
-
-      <div v-else-if="!status" role="alert" class="flex flex-wrap items-center justify-between gap-3">
-        <p>{{ t('profile.totp.loadFailed') }}</p>
-        <button type="button" class="btn btn-secondary" @click="loadStatus">
-          {{ t('common.refresh') }}
-        </button>
-      </div>
-      <div v-else-if="!status.feature_enabled" class="flex items-start gap-3">
-        <Icon name="exclamationTriangle" size="lg" class="shrink-0 text-gray-400" />
-        <div class="min-w-0">
-          <p class="font-medium text-gray-700 dark:text-gray-300">
-            {{ t('profile.totp.featureDisabled') }}
-          </p>
-          <p class="text-sm text-gray-500 dark:text-gray-400">
-            {{ t('profile.totp.featureDisabledHint') }}
-          </p>
-        </div>
-      </div>
-      <div v-else class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex min-w-0 flex-[1_1_16rem] items-start gap-3">
-          <Icon name="shield" size="lg" class="shrink-0" :class="status.enabled ? 'text-green-600 dark:text-green-400' : 'text-gray-400'" />
-          <div class="min-w-0">
-            <p class="font-medium text-gray-900 dark:text-white">
-              {{ status.enabled ? t('profile.totp.enabled') : t('profile.totp.notEnabled') }}
-            </p>
-            <p v-if="status.enabled && status.enabled_at" class="text-sm text-gray-500 dark:text-gray-400">
-              {{ t('profile.totp.enabledAt') }}
-              {{ formatDateTimeToMinute(new Date(status.enabled_at * 1000), locale) }}
-            </p>
-            <p v-else-if="!status.enabled" class="text-sm text-gray-500 dark:text-gray-400">
-              {{ t('profile.totp.notEnabledHint') }}
-            </p>
-          </div>
-        </div>
-        <button
-          v-if="status.enabled"
-          type="button"
-          class="btn btn-outline-danger"
-          @click="showDisableDialog = true"
-        >
-          {{ t('profile.totp.disable') }}
-        </button>
-        <button v-else type="button" class="btn btn-primary" @click="showSetupModal = true">
-          {{ t('profile.totp.enable') }}
-        </button>
-      </div>
+  <SetSection :title="t('profile.totp.title')" bare>
+    <div class="ag-room profile-state">
+      <LoadingSpinner v-if="loading" size="xl" />
+      <p v-else-if="!status" role="alert">{{ t('profile.totp.loadFailed') }}</p>
+      <p v-else-if="!status.feature_enabled">{{ t('profile.totp.featureDisabledHint') }}</p>
+      <template v-else>
+        <span :class="['badge', status.enabled ? 'badge-success' : 'badge-gray']">
+          {{ status.enabled ? t('profile.totp.enabled') : t('profile.totp.notEnabled') }}
+        </span>
+        <time v-if="status.enabled && status.enabled_at" class="account-caption" :datetime="new Date(status.enabled_at * 1000).toISOString()" :title="formatDateTimeToMinute(new Date(status.enabled_at * 1000), locale)">
+          {{ t('profile.totp.enabledAt', { date: formatDateOnly(new Date(status.enabled_at * 1000)) }) }}
+        </time>
+        <!-- What it will ask for at every sign-in is said before it is switched on, and nowhere else. -->
+        <p v-else-if="!status.enabled" class="account-caption">{{ t('profile.totp.description') }}</p>
+      </template>
     </div>
 
-    <!-- Setup Modal -->
-    <TotpSetupModal
-      v-if="showSetupModal"
-      @close="showSetupModal = false"
-      @success="handleSetupSuccess"
-    />
+    <template v-if="!loading && (!status || status.feature_enabled)" #foot>
+      <button v-if="!status" type="button" class="btn btn-secondary" @click="loadStatus">{{ t('accountInsights.common.retry') }}</button>
+      <button v-else-if="status.enabled" type="button" class="btn btn-secondary" aria-haspopup="dialog" @click="showDisableDialog = true">
+        {{ t('profile.totp.disable') }}
+      </button>
+      <button v-else type="button" class="btn btn-secondary" aria-haspopup="dialog" @click="showSetupModal = true">
+        {{ t('profile.totp.enable') }}
+      </button>
+    </template>
+  </SetSection>
 
-    <!-- Disable Dialog -->
-    <TotpDisableDialog
-      v-if="showDisableDialog"
-      @close="showDisableDialog = false"
-      @success="handleDisableSuccess"
-    />
-  </div>
+  <TotpSetupModal v-if="showSetupModal" @close="showSetupModal = false" @success="handleSetupSuccess" />
+  <TotpDisableDialog v-if="showDisableDialog" @close="showDisableDialog = false" @success="handleDisableSuccess" />
 </template>
 
 <script setup lang="ts">
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import Icon from '@/components/icons/Icon.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { totpAPI } from '@/api'
-import { formatDateTimeToMinute } from '@/utils/format'
+import { formatDateOnly, formatDateTimeToMinute } from '@/utils/format'
 import type { TotpStatus } from '@/types'
 import TotpSetupModal from './TotpSetupModal.vue'
 import TotpDisableDialog from './TotpDisableDialog.vue'
@@ -120,3 +74,7 @@ onMounted(() => {
   loadStatus()
 })
 </script>
+
+<style scoped>
+.profile-state { gap: 4px; height: 100%; min-height: calc(var(--ag-u) * 6); text-wrap: balance; }
+</style>

@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Channel, CreateChannelRequest, UpdateChannelRequest } from '@/api/admin/channels'
 import ChannelsView from '@/views/admin/ChannelsView.vue'
-import { channelRoute, channelRows } from './channelViewFixtures'
+import { channelRoute, channelRows, openPlatform } from './channelViewFixtures'
 
 const { listChannels, createChannel, updateChannel, getGroups, showSuccess, showError } = vi.hoisted(() => ({
   listChannels: vi.fn(),
@@ -116,7 +116,7 @@ describe('ChannelsView Codex video_read bridge', () => {
     await clickButton(wrapper, 'admin.channels.createChannel')
     await wrapper.get('input[required]').setValue('OpenAI video channel')
     await platformCheckbox(wrapper, 'openai').setValue(true)
-    await clickButton(wrapper, 'admin.groups.platforms.openai')
+    await openPlatform(wrapper, 'openai')
     await wrapper.findAll('label').find(label => label.text().includes('OpenAI group'))!
       .get('input[type="checkbox"]').setValue(true)
 
@@ -131,7 +131,7 @@ describe('ChannelsView Codex video_read bridge', () => {
     expect(createChannel.mock.calls[0][0].features_config).not.toHaveProperty('codex_video_read_bridge')
 
     await clickButton(wrapper, 'common.edit')
-    await clickButton(wrapper, 'admin.groups.platforms.openai')
+    await openPlatform(wrapper, 'openai')
     await wrapper.get('[data-testid="channel-codex-video-read-bridge-select"]').setValue('enabled')
     await wrapper.get('#channel-form').trigger('submit')
     await flushPromises()
@@ -140,7 +140,7 @@ describe('ChannelsView Codex video_read bridge', () => {
 
     updateChannel.mockClear()
     await clickButton(wrapper, 'common.edit')
-    await clickButton(wrapper, 'admin.groups.platforms.openai')
+    await openPlatform(wrapper, 'openai')
     expect(
       (wrapper.get('[data-testid="channel-codex-video-read-bridge-select"]').element as HTMLSelectElement).value
     ).toBe('enabled')
@@ -151,7 +151,7 @@ describe('ChannelsView Codex video_read bridge', () => {
 
     updateChannel.mockClear()
     await clickButton(wrapper, 'common.edit')
-    await clickButton(wrapper, 'admin.groups.platforms.openai')
+    await openPlatform(wrapper, 'openai')
     await wrapper.get('[data-testid="channel-codex-video-read-bridge-select"]').setValue('inherit')
     await wrapper.get('#channel-form').trigger('submit')
     await flushPromises()
@@ -164,7 +164,7 @@ describe('ChannelsView Codex video_read bridge', () => {
     const wrapper = mountView()
     await flushPromises()
     await clickButton(wrapper, 'common.edit')
-    await clickButton(wrapper, 'admin.groups.platforms.openai')
+    await openPlatform(wrapper, 'openai')
     expect(
       (wrapper.get('[data-testid="channel-codex-video-read-bridge-select"]').element as HTMLSelectElement).value
     ).toBe('enabled')

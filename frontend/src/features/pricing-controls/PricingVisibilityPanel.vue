@@ -1,37 +1,57 @@
 <template>
-  <details class="price-visibility" data-testid="provider-pricing-controls">
-    <summary><span>{{ zh ? '供应商报价展示' : 'Provider price visibility' }}</span><small>{{ loading ? (zh ? '读取中…' : 'Loading…') : zh ? '管理员 · 服务端设置' : 'Admin · server settings' }}</small></summary>
+  <!-- Whose prices the plaza and the group pages show. On the pricing page it is a view of its own (`open`); elsewhere it
+       waits behind its name. Each provider is a setting: name at the left wall, switch at the right. -->
+  <component :is="open ? 'section' : 'details'" class="price-visibility" data-testid="provider-pricing-controls" :aria-label="open ? (zh ? '供应商报价展示' : 'Provider price visibility') : undefined">
+    <summary v-if="!open">{{ zh ? '供应商报价展示' : 'Provider price visibility' }}<Icon name="chevronDown" size="xs" aria-hidden="true" /></summary>
     <div class="price-visibility-body">
-      <p>{{ zh ? '控制模型广场与模型分组中的价格展示。关闭后保留模型名称与调用权限，隐藏报价；不会修改渠道单价或计费。' : 'Control price disclosure in the model plaza and groups. Hiding quotes keeps model names and access unchanged, without changing billing.' }}</p>
-      <p v-if="error" role="alert">{{ zh ? '设置未能读取或保存，请重试。当前显示的是上次确认的状态。' : 'Settings could not be read or saved. The last confirmed state is retained.' }} <button class="btn btn-secondary" @click="load">{{ zh ? '重试' : 'Retry' }}</button></p>
-      <div class="price-visibility-providers">
-        <div v-for="provider in providers" :key="provider.id" class="price-visibility-provider">
-          <span>{{ platformLabel(provider.id) }}</span>
+      <!-- A switch here acts at once and for every customer: what it does is said before it is pressed. -->
+      <p class="price-visibility-line">{{ t('admin.channels.catalog.visibilityHint') }}</p>
+      <div v-if="error" role="alert" class="ag-title-card">
+        <div class="ag-title-side" />
+        <p>{{ zh ? '设置未能读取或保存，显示的是上次确认的状态。' : 'Settings could not be read or saved. The last confirmed state is shown.' }}</p>
+        <div class="ag-title-side"><button type="button" class="btn btn-secondary" :disabled="loading" @click="load">{{ zh ? '重试' : 'Retry' }}</button></div>
+      </div>
+      <p v-if="loading && !providers.length" class="price-visibility-line" role="status">{{ t('common.loading') }}</p>
+      <div v-if="providers.length" class="ag-rooms price-visibility-providers" :data-odd="providers.length % columns ? '' : undefined" :style="{ '--ag-rooms': columns }">
+        <SettingRow
+          v-for="provider in providers"
+          :key="provider.id"
+          class="price-visibility-provider"
+          :label="platformLabel(provider.id)"
+          :control-id="`${fieldId}-${provider.id}`"
+        >
           <Toggle
+            :id="`${fieldId}-${provider.id}`"
+            compact
             :model-value="!policy.hidden_providers.includes(provider.id)"
             :aria-label="`${platformLabel(provider.id)} ${zh ? '展示报价' : 'show prices'}`"
-            :disabled="saving || loading"
+            :disabled="loading"
+            :aria-busy="saving || undefined"
             @update:model-value="toggle(provider.id)"
-          >
-            {{ !policy.hidden_providers.includes(provider.id) ? (zh ? '报价已展示' : 'Prices visible') : (zh ? '报价已隐藏' : 'Prices hidden') }}
-          </Toggle>
-        </div>
+          />
+        </SettingRow>
       </div>
-      <p v-if="policy.updated_at" class="price-visibility-saved" role="status">{{ zh ? '上次保存' : 'Last saved' }} {{ new Date(policy.updated_at).toLocaleString(locale) }}</p>
+      <p v-if="policy.updated_at" class="price-visibility-line" role="status">{{ zh ? '上次保存' : 'Last saved' }} {{ new Date(policy.updated_at).toLocaleString(locale) }}</p>
     </div>
-  </details>
+  </component>
 </template>
 <script setup lang="ts">
+import Icon from '@/components/icons/Icon.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
 import Toggle from '@/components/common/Toggle.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { platformLabel } from '@/utils/platformColors'
 import { getPricingVisibility, setPricingVisibility, type PricingVisibility } from './api'
 const emit = defineEmits<{ changed: [] }>()
-const { locale } = useI18n()
+defineProps<{ open?: boolean }>()
+const { t, locale } = useI18n()
+const fieldId = useId()
 const zh = computed(() => locale.value.startsWith('zh'))
 const policy = ref<PricingVisibility>({ hidden_providers: [] })
 const providers = ref<Array<{ id: string; visible: boolean }>>([])
+// Every row is full: thirds or quarters when the providers divide so, else halves with the last one across.
+const columns = computed(() => providers.value.length % 4 === 0 ? 4 : providers.value.length % 3 === 0 ? 3 : 2)
 const loading = ref(false)
 const saving = ref(false)
 const error = ref(false)
@@ -42,6 +62,7 @@ async function load() {
   finally { loading.value = false }
 }
 async function toggle(provider: string) {
+  // A press while the last one is being saved does nothing. The switches are not disabled for it: the pressed one would lose the focus.
   if (saving.value || loading.value) return
   saving.value = true
   try { const saved = await setPricingVisibility(provider, policy.value.hidden_providers.includes(provider)); if (!Array.isArray(saved?.hidden_providers)) throw new Error('Invalid visibility response'); policy.value = saved; error.value = false; emit('changed') }
@@ -51,16 +72,19 @@ async function toggle(provider: string) {
 onMounted(load)
 </script>
 <style scoped>
-.price-visibility { border: 1px solid var(--ag-rule); min-width: 0; }
-.price-visibility summary { display: flex; flex-wrap: wrap; gap: 7px 19px; justify-content: space-between; padding: 15px 19px; cursor: pointer; font-size: 15px; font-weight: 600; }
-.price-visibility summary::before { content: '+'; margin-right: 5px; }
-.price-visibility[open] summary::before { content: '−'; }
-.price-visibility summary small { margin-left: auto; font-size: 11px; font-weight: 400; opacity: .72; }
-.price-visibility-body { border-top: 1px solid var(--ag-rule); padding: 19px; }
-.price-visibility-body > p { max-width: 85ch; font-size: 12px; line-height: 19px; margin-bottom: 15px; }
-.price-visibility-providers { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 0 24px; }
-.price-visibility-provider { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share, 18%), transparent); font-size: 13px; min-width: 0; }
-.price-visibility-provider { --ag-switch-target: var(--ag-control, 39px); }
-.price-visibility-provider > span { overflow-wrap: anywhere; min-width: 0; }
-.price-visibility-saved { margin-top: 15px; margin-bottom: 0 !important; opacity: .72; }
+.price-visibility { min-width: 0; background: var(--ag-paper); }
+:root body .price-visibility:not(.ag-set > *):not(#ag) { border: 1px solid var(--ag-rule); }
+.price-visibility-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
+.price-visibility[open] > .price-visibility-body { border-top: 1px solid var(--ag-rule); }
+/* It opens like every other fold of these pages: its word on the axis, a chevron after it. */
+:root body .price-visibility > summary:not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); padding: 0 var(--ag-u); font-size: var(--ag-type-body); font-weight: 400; cursor: pointer; list-style: none; }
+:root body .price-visibility > summary:not(#ag):not(#ag)::before, .price-visibility > summary::-webkit-details-marker { content: none; display: none; }
+:root body .price-visibility > summary:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.price-visibility[open] > summary > svg { transform: rotate(180deg); }
+:root body .price-visibility-provider:not(#ag) { min-height: var(--ag-band); padding: 4px calc(var(--ag-u) * 1.5); }
+/* Fours, threes, else pairs: only pairs can leave one over, and it takes its row. */
+.price-visibility-providers[data-odd] > :last-child { grid-column: 1 / -1; }
+:root body .price-visibility-line:not(#ag), :root body .price-visibility .ag-title-card > p:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 8px var(--ag-u); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+:root body .price-visibility .ag-title-card > p:not(#ag) { font-size: var(--ag-type-body); color: var(--ag-crit-ink) !important; }
+@media (max-width: 767px) { .price-visibility-providers { grid-template-columns: minmax(0, 1fr); } :root body .price-visibility-provider:not(#ag) { padding-inline: var(--ag-u); } }
 </style>

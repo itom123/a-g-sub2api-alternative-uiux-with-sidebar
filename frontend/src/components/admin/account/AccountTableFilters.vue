@@ -1,5 +1,6 @@
 <template>
   <SearchInput
+    v-if="part !== 'filters'"
     :model-value="searchQuery"
     :short-prompt="t('common.search')"
     :placeholder="t('admin.accounts.searchAccounts')"
@@ -7,7 +8,7 @@
     @update:model-value="$emit('update:searchQuery', $event)"
     @search="$emit('change')"
   />
-  <PhoneFilterDisclosure :active-count="activeFilterCount">
+  <PhoneFilterDisclosure v-if="part !== 'search'" :active-count="activeFilterCount">
     <Select :aria-label="t('admin.accounts.columns.platform')" :model-value="filters.platform" class="min-w-0 sm:w-40" :options="pOpts" @update:model-value="updatePlatform" @change="$emit('change')" />
     <Select :aria-label="t('admin.accounts.columns.type')" :model-value="filters.type" class="min-w-0 sm:w-40" :options="tOpts" @update:model-value="updateType" @change="$emit('change')" />
     <Select :aria-label="t('admin.accounts.columns.status')" :model-value="filters.status" class="min-w-0 sm:w-40" :options="sOpts" @update:model-value="updateStatus" @change="$emit('change')" />
@@ -21,7 +22,7 @@ import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue
 import { computed } from 'vue'; import { useI18n } from 'vue-i18n'; import Select from '@/components/common/Select.vue'; import SearchInput from '@/components/common/SearchInput.vue'
 import type { AdminGroup } from '@/types'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
-const props = defineProps<{ searchQuery: string; filters: Record<string, any>; groups?: AdminGroup[] }>()
+const props = defineProps<{ searchQuery: string; filters: Record<string, any>; groups?: AdminGroup[]; part?: 'search' | 'filters' }>()
 const emit = defineEmits(['update:searchQuery', 'update:filters', 'change']); const { t } = useI18n()
 const updatePlatform = (value: string | number | boolean | null) => { emit('update:filters', { ...props.filters, platform: value }) }
 const updateType = (value: string | number | boolean | null) => { emit('update:filters', { ...props.filters, type: value }) }

@@ -1,55 +1,73 @@
 <template>
-  <section ref="reader" class="glaud-reader" :aria-label="t('glaud.transcript')">
-    <button type="button" class="btn btn-secondary btn-sm" @click="emit('close')">{{ t('glaud.back') }}</button>
-    <div v-if="error" role="alert">{{ error }}</div>
-    <button v-if="error && !job" class="btn btn-secondary" @click="load">{{ t('glaud.retry') }}</button>
-    <p v-if="!job && !error" role="status">{{ t('glaud.loading') }}</p>
-    <template v-if="job">
-      <header class="glaud-reader-heading"><p class="glaud-eyebrow">{{ t('glaud.transcript') }}</p><h2 ref="heading" tabindex="-1">{{ job.name || t('glaud.untitled') }}</h2>
-        <p>{{ t('glaud.jobStates.' + job.status) }}</p>
-        <p v-if="job.expires_at">{{ t('glaud.expiry', {date: new Date(job.expires_at).toLocaleString(locale)}) }}</p>
-      </header>
-      <template v-if="job.status === 'done'">
-        <form class="glaud-actions glaud-export" @submit.prevent="download">
-          <label>{{ t('glaud.format') }}
-            <select v-model="format"><option v-for="f in formats" :key="f" :value="f">{{ t('glaud.' + f) }}</option></select>
-          </label>
-          <button class="btn btn-primary" :disabled="busy">{{ t('glaud.download') }}</button>
-        </form>
-      </template>
-      <p v-if="job.status === 'failed'" role="alert">{{ t('glaud.jobFailed') }}</p>
-      <p v-else-if="job.status !== 'done'" role="status">{{ t('glaud.processing') }}</p>
+  <!-- One recording: its name between the way back and the way out; find; who is speaking and the file to take away; the
+       words; the day they are deleted. Its bands stand on the lines of the list beside it. -->
+  <section ref="reader" class="ag-section glaud-reader" :aria-label="t('glaud.transcript')">
+    <header class="ag-title-card">
+      <div class="ag-title-side">
+        <button type="button" class="btn btn-secondary" :aria-label="t('glaud.back')" :title="t('glaud.back')" @click="emit('close')"><Icon name="arrowLeft" size="md" /></button>
+      </div>
+      <h2 ref="heading" data-plain tabindex="-1" :title="job?.name || undefined"><span>{{ job ? job.name || t('glaud.untitled') : t('glaud.transcript') }}</span></h2>
+      <div class="ag-title-side">
+        <button v-if="job && !confirming" ref="bin" type="button" class="btn btn-secondary" :aria-label="t('glaud.delete')" :title="t('glaud.delete')" :disabled="busy" @click="ask(true)"><Icon name="trash" size="md" /></button>
+      </div>
+    </header>
+
+    <div v-if="job?.status === 'done'" class="ag-tool-room">
+      <input v-model="search" type="search" class="input" :aria-label="t('glaud.search')" :placeholder="t('glaud.search')" />
+    </div>
+
+    <div class="glaud-reader-body">
+      <form v-if="job?.status === 'done'" class="ag-tool-room glaud-reader-tools" @submit.prevent="download">
+        <button v-if="speakers.length" type="button" class="btn btn-secondary" :aria-expanded="labelling" aria-controls="glaud-speakers" @click="labelling = !labelling">{{ t('glaud.speakers') }}</button>
+        <Select v-model="format" :options="formatOptions" :searchable="false" :aria-label="t('glaud.format')" />
+        <button class="btn btn-primary" :disabled="busy">{{ t('glaud.download') }}</button>
+      </form>
+      <div v-if="confirming" class="ag-sections" @keydown.esc.stop="busy || ask(false)">
+        <p class="glaud-note" role="alert">{{ t('glaud.confirmDelete') }}</p>
+        <div class="ag-floor">
+          <button ref="keep" type="button" class="btn btn-secondary" :disabled="busy" @click="ask(false)">{{ t('glaud.cancel') }}</button>
+          <button type="button" class="btn btn-danger" :disabled="busy" @click="remove">{{ t('glaud.delete') }}</button>
+        </div>
+      </div>
+      <p v-if="error && job" class="glaud-note" role="alert">{{ error }}</p>
+      <p v-if="notice" class="glaud-note" role="status">{{ notice }}</p>
+
+      <div v-if="!job" class="ag-room-state">
+        <p v-if="!error" role="status">{{ t('glaud.loading') }}</p>
+        <div v-else class="ag-ask">
+          <p role="alert">{{ error }}</p>
+          <button type="button" class="btn btn-secondary" @click="load">{{ t('glaud.retry') }}</button>
+        </div>
+      </div>
+      <div v-else-if="job.status !== 'done'" class="ag-room-state">
+        <div class="ag-ask">
+          <!-- On a phone the list, which says how far it is, is not on the screen. -->
+          <span v-if="job.status !== 'failed'" class="badge badge-gray glaud-reader-state">{{ t('glaud.jobStates.' + job.status) }}</span>
+          <p :role="job.status === 'failed' ? 'alert' : 'status'">{{ t(job.status === 'failed' ? 'glaud.jobFailed' : 'glaud.processing') }}</p>
+        </div>
+      </div>
       <template v-else>
-        <details v-if="speakers.length">
-          <summary>{{ t('glaud.speakers') }}</summary>
-          <form class="glaud-form" @submit.prevent="rename">
-            <label v-for="speaker in speakers" :key="speaker">{{ speaker }}
-              <input v-model="labels[speaker]" list="glaud-speaker-suggestions" maxlength="40" />
-            </label>
-            <datalist id="glaud-speaker-suggestions"><option v-for="name in preferences.speaker_names" :key="name" :value="name" /></datalist>
-            <button class="btn btn-secondary" :disabled="busy">{{ t('glaud.saveSpeakers') }}</button>
-          </form>
-        </details>
-        <label class="glaud-search">{{ t('glaud.search') }}<input v-model="search" type="search" /></label>
+        <form v-if="labelling && speakers.length" id="glaud-speakers" class="ag-section glaud-speakers" @submit.prevent="rename">
+          <div class="ag-form">
+            <div v-for="(speaker, i) in speakers" :key="speaker">
+              <label :for="`glaud-speaker-${i}`" class="input-label">{{ speaker }}</label>
+              <input :id="`glaud-speaker-${i}`" v-model="labels[speaker]" class="input" list="glaud-speaker-suggestions" maxlength="40" />
+            </div>
+          </div>
+          <datalist id="glaud-speaker-suggestions"><option v-for="name in preferences.speaker_names" :key="name" :value="name" /></datalist>
+          <div class="ag-floor"><button class="btn btn-primary" :disabled="busy || !relabelled">{{ t('glaud.saveSpeakers') }}</button></div>
+        </form>
         <ol v-if="matches.length" class="glaud-passages">
-          <li v-for="(line,i) in matches" :key="i">
+          <li v-for="(line, i) in matches" :key="i">
             <span class="glaud-timestamp">{{ clock(line.start) }}</span>
             <div><strong>{{ line.display || line.speaker }}</strong><p>{{ line.text }}</p></div>
           </li>
         </ol>
-        <p v-else>{{ t(search.trim() ? 'glaud.noMatches' : 'glaud.noSpeech') }}</p>
-
+        <p v-else class="ag-room-state" role="status">{{ t(search.trim() ? 'glaud.noMatches' : 'glaud.noSpeech') }}</p>
       </template>
-      <p v-if="notice" role="status">{{ notice }}</p>
-      <div v-if="confirming" class="glaud-form">
-        <p>{{ t('glaud.confirmDelete') }}</p>
-        <div class="glaud-actions">
-          <button class="btn btn-danger" :disabled="busy" @click="remove">{{ t('glaud.delete') }}</button>
-          <button class="btn btn-secondary" :disabled="busy" @click="confirming = false">{{ t('glaud.cancel') }}</button>
-        </div>
-      </div>
-      <button v-else class="btn btn-secondary" :disabled="busy" @click="confirming = true">{{ t('glaud.delete') }}</button>
-    </template>
+    </div>
+
+    <p v-if="job?.expires_at" class="glaud-note glaud-expiry">{{ t('glaud.expiry', { date: formatDateTimeToMinute(job.expires_at, locale) }) }}</p>
   </section>
 </template>
 
@@ -57,6 +75,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { saveAs } from 'file-saver'
+import Icon from '@/components/icons/Icon.vue'
+import Select from '@/components/common/Select.vue'
+import { formatDateTimeToMinute } from '@/utils/format'
 import { glaudAPI, httpFailure, isAccessDenied, type Preferences, type Transcript } from '@/api/glaud'
 
 const { t, locale } = useI18n({useScope: 'parent'})
@@ -66,6 +87,7 @@ const job = ref<Transcript>()
 const search = ref('')
 const labels = ref<Record<string,string>>({})
 const speakers = computed(() => Object.keys(labels.value))
+const relabelled = computed(() => speakers.value.some(key => labels.value[key].trim() !== (job.value?.speaker_names?.[key] || '')))
 const matches = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
   return (job.value?.utterances || []).filter(line => !query ||
@@ -77,8 +99,12 @@ const error = ref('')
 const notice = ref('')
 const busy = ref(false)
 const confirming = ref(false)
+const labelling = ref(false)
+const formatOptions = computed(() => formats.map(value => ({ value, label: '.' + value })))
 const heading = ref<HTMLElement>()
 const reader = ref<HTMLElement>()
+const bin = ref<HTMLButtonElement>()
+const keep = ref<HTMLButtonElement>()
 const abort = new AbortController()
 let poll: ReturnType<typeof setTimeout>
 
@@ -136,6 +162,12 @@ function download() {
     const result = await glaudAPI.export(props.id, selectedFormat)
     if (!abort.signal.aborted) saveAs(result, (job.value?.name || 'Glaud') + '.' + selectedFormat)
   })
+}
+/** The question takes the place of the mark that asked it, so the focus goes there and back. */
+async function ask(open: boolean) {
+  confirming.value = open
+  await nextTick()
+  ;(open ? keep : bin).value?.focus()
 }
 function remove() {
   void action(async () => { await glaudAPI.remove(props.id); if (!abort.signal.aborted) emit('removed') })

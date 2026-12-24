@@ -1,317 +1,42 @@
 <template>
-  <AuthLayout>
-    <div class="space-y-6">
-      <div class="text-center">
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
-          {{ t('auth.oidc.callbackTitle', { providerName }) }}
-        </h2>
-        <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-          {{
-            isProcessing
-              ? t('auth.oidc.callbackProcessing', { providerName })
-              : t('auth.oidc.callbackHint')
-          }}
-        </p>
-      </div>
-
-      <transition name="fade">
-        <div
-          v-if="
-            needsInvitation ||
-            needsChooser ||
-            needsAdoptionConfirmation ||
-            needsCreateAccount ||
-            needsBindLogin ||
-            needsTotpChallenge
-          "
-          class="space-y-4"
-        >
-          <div
-            v-if="adoptionRequired && (suggestedDisplayName || suggestedAvatarUrl)"
-            class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-dark-600 dark:bg-dark-800/60"
-          >
-            <div class="space-y-3">
-              <div class="space-y-1">
-                <p class="text-sm font-medium text-gray-900 dark:text-white">
-                  {{ t('auth.oauthFlow.profileDetailsTitle', { providerName }) }}
-                </p>
-                <p class="text-xs text-gray-500 dark:text-dark-400">
-                  {{ t('auth.oauthFlow.profileDetailsDescription', { providerName }) }}
-                </p>
-              </div>
-
-              <label
-                v-if="suggestedDisplayName"
-                class="flex items-start gap-3 rounded-lg border border-gray-200 bg-white p-3 text-sm dark:border-dark-600 dark:bg-dark-900/50"
-              >
-                <input v-model="adoptDisplayName" type="checkbox" class="mt-1 h-4 w-4" />
-                <span class="space-y-1">
-                  <span class="block font-medium text-gray-900 dark:text-white">
-                    {{ t('auth.oauthFlow.useDisplayName') }}
-                  </span>
-                  <span class="block text-gray-500 dark:text-dark-400">
-                    {{ suggestedDisplayName }}
-                  </span>
-                </span>
-              </label>
-
-              <label
-                v-if="suggestedAvatarUrl"
-                class="flex items-start gap-3 rounded-lg border border-gray-200 bg-white p-3 text-sm dark:border-dark-600 dark:bg-dark-900/50"
-              >
-                <input v-model="adoptAvatar" type="checkbox" class="mt-1 h-4 w-4" />
-                <img
-                  :src="suggestedAvatarUrl"
-                  :alt="t('auth.oauthFlow.avatarAlt', { providerName })"
-                  class="h-10 w-10 rounded-full border border-gray-200 object-cover dark:border-dark-600"
-                />
-                <span class="space-y-1">
-                  <span class="block font-medium text-gray-900 dark:text-white">
-                    {{ t('auth.oauthFlow.useAvatar') }}
-                  </span>
-                  <span class="block break-all text-gray-500 dark:text-dark-400">
-                    {{ suggestedAvatarUrl }}
-                  </span>
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <template v-if="needsInvitation">
-            <p class="text-sm text-gray-700 dark:text-gray-300">
-              {{ t('auth.oidc.invitationRequired', { providerName }) }}
-            </p>
-            <div>
-              <OAuthField
-                v-model="invitationCode"
-                kind="invitation"
-                :disabled="isSubmitting"
-                @keyup.enter="handleSubmitInvitation"
-              />
-            </div>
-            <button
-              class="btn btn-primary w-full"
-              :disabled="isSubmitting || !invitationCode.trim()"
-              @click="handleSubmitInvitation"
-            >
-              {{
-                isSubmitting
-                  ? t('auth.oidc.completing')
-                : t('auth.oidc.completeRegistration')
-              }}
-            </button>
-
-            <div
-              class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-dark-600 dark:bg-dark-800/60"
-            >
-              <div class="space-y-3">
-                <div class="space-y-1">
-                  <p class="text-sm font-medium text-gray-900 dark:text-white">
-                    {{ t('auth.alreadyHaveAccount') }}
-                  </p>
-                  <p class="text-xs text-gray-500 dark:text-dark-400">
-                    {{
-                      hasCurrentAuthToken
-                        ? t('auth.oauthFlow.bindCurrentAccountDescription', { providerName })
-                        : t('auth.oauthFlow.signInThenBindDescription', { providerName })
-                    }}
-                  </p>
-                </div>
-
-                <OAuthField
-                  v-if="!hasCurrentAuthToken"
-                  v-model="existingAccountEmail"
-                  kind="email"
-                  data-testid="existing-account-email"
-                  :disabled="isSubmitting"
-                />
-
-                <button
-                  data-testid="existing-account-submit"
-                  type="button"
-                  class="btn btn-secondary w-full"
-                  :disabled="isSubmitting"
-                  @click="handleExistingAccountBinding"
-                >
-                  {{ hasCurrentAuthToken ? t('auth.oauthFlow.bindCurrentAccount') : t('auth.signIn') }}
-                </button>
-              </div>
-            </div>
-          </template>
-
-          <template v-else-if="needsChooser">
-            <div
-              class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-dark-600 dark:bg-dark-800/60"
-            >
-              <div class="space-y-4">
-                <div class="space-y-1">
-                  <p class="text-sm font-medium text-gray-900 dark:text-white">
-                    {{ t('auth.oauthFlow.chooseHowToContinue') }}
-                  </p>
-                  <p class="text-xs text-gray-500 dark:text-dark-400">
-                    {{ t('auth.oauthFlow.chooseAccountActionHint') }}
-                  </p>
-                </div>
-
-                <button
-                  data-testid="wechat-choice-bind-existing"
-                  type="button"
-                  class="btn btn-primary w-full"
-                  :disabled="isSubmitting"
-                  @click="switchToBindLoginMode()"
-                >
-                  {{ t('auth.oauthFlow.bindExistingAccount') }}
-                </button>
-
-                <button
-                  data-testid="wechat-choice-create-account"
-                  type="button"
-                  class="btn btn-secondary w-full"
-                  :disabled="isSubmitting"
-                  @click="switchToCreateAccountMode()"
-                >
-                  {{ t('auth.oauthFlow.createNewAccount') }}
-                </button>
-              </div>
-            </div>
-          </template>
-
-          <template v-else-if="needsAdoptionConfirmation">
-            <p class="text-sm text-gray-700 dark:text-gray-300">
-              {{ t('auth.oauthFlow.reviewProfileBeforeContinue', { providerName }) }}
-            </p>
-            <button class="btn btn-primary w-full" :disabled="isSubmitting" @click="handleContinueLogin">
-              {{ isSubmitting ? t('common.processing') : t('auth.continue') }}
-            </button>
-          </template>
-
-          <template v-else-if="needsCreateAccount">
-            <p class="text-sm text-gray-700 dark:text-gray-300">
-              {{ t('auth.oauthFlow.createAccountHint') }}
-            </p>
-            <PendingOAuthCreateAccountForm
-              test-id-prefix="wechat"
-              :initial-email="pendingAccountEmail"
-              :is-submitting="isSubmitting"
-              :error-message="accountActionError"
-              @submit="handleCreateAccount"
-              @switch-to-bind="switchToBindLoginMode"
-            />
-            <button
-              v-if="showBackToChooser"
-              class="btn btn-secondary w-full"
-              :disabled="isSubmitting"
-              @click="switchToCreateAccountMode()"
-            >
-              {{ t('auth.oauthFlow.createNewAccount') }}
-            </button>
-          </template>
-
-          <template v-else-if="needsBindLogin">
-            <p class="text-sm text-gray-700 dark:text-gray-300">
-              {{ t('auth.oauthFlow.bindSignInToExistingAccount', { providerName }) }}
-            </p>
-            <div
-              v-if="hasCurrentAuthToken"
-              class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-dark-600 dark:bg-dark-800/60"
-            >
-              <div class="space-y-3">
-                <div class="space-y-1">
-                  <p class="text-sm font-medium text-gray-900 dark:text-white">
-                    {{ t('auth.oauthFlow.bindCurrentAccountTitle') }}
-                  </p>
-                  <p class="text-xs text-gray-500 dark:text-dark-400">
-                    {{ t('auth.oauthFlow.bindCurrentAccountDescription', { providerName }) }}
-                  </p>
-                </div>
-
-                <button
-                  data-testid="existing-account-submit"
-                  type="button"
-                  class="btn btn-primary w-full"
-                  :disabled="isSubmitting"
-                  @click="handleBindCurrentAccount"
-                >
-                  {{ isSubmitting ? t('common.processing') : t('auth.oauthFlow.bindCurrentAccount') }}
-                </button>
-              </div>
-            </div>
-            <div v-else class="space-y-3">
-              <OAuthField
-                v-model="bindLoginEmail"
-                kind="email"
-                data-testid="wechat-bind-login-email"
-                :disabled="isSubmitting"
-                @keyup.enter="handleBindLogin"
-              />
-              <OAuthField
-                v-model="bindLoginPassword"
-                kind="password"
-                data-testid="wechat-bind-login-password"
-                :disabled="isSubmitting"
-                @keyup.enter="handleBindLogin"
-              />
-              <button
-                data-testid="wechat-bind-login-submit"
-                class="btn btn-primary w-full"
-                :disabled="isSubmitting || !bindLoginEmail.trim() || !bindLoginPassword"
-                @click="handleBindLogin"
-              >
-                {{ isSubmitting ? t('common.processing') : t('auth.oauthFlow.logInAndBind') }}
-              </button>
-            </div>
-            <button
-              v-if="showBackToChooser"
-              class="btn btn-secondary w-full"
-              :disabled="isSubmitting"
-              @click="switchToCreateAccountMode()"
-            >
-              {{ t('auth.oauthFlow.createNewAccount') }}
-            </button>
-          </template>
-
-          <template v-else-if="needsTotpChallenge">
-            <p class="text-sm text-gray-700 dark:text-gray-300">
-              {{
-                t('auth.oauthFlow.totpHint', {
-                  providerName,
-                  account: totpUserEmailMasked || t('auth.oauthFlow.yourAccount')
-                })
-              }}
-            </p>
-            <div class="space-y-3">
-              <OAuthField
-                v-model="totpCode"
-                kind="code"
-                data-testid="wechat-bind-login-totp"
-                :disabled="isSubmitting"
-                @keyup.enter="handleSubmitTotpChallenge"
-              />
-              <button
-                data-testid="wechat-bind-login-totp-submit"
-                class="btn btn-primary w-full"
-                :disabled="isSubmitting || totpCode.trim().length !== 6"
-                @click="handleSubmitTotpChallenge"
-              >
-                {{ isSubmitting ? t('common.processing') : t('auth.oauthFlow.verifyAndContinue') }}
-              </button>
-            </div>
-          </template>
-        </div>
-      </transition>
-    </div>
-  </AuthLayout>
+  <OAuthAccountSteps
+    v-model:invitation-code="invitationCode"
+    v-model:bind-email="bindLoginEmail"
+    v-model:bind-password="bindLoginPassword"
+    v-model:totp-code="totpCode"
+    v-model:adopt-display-name="adoptDisplayName"
+    v-model:adopt-avatar="adoptAvatar"
+    provider="wechat"
+    :step="step"
+    :provider-name="providerName"
+    :submitting="isSubmitting"
+    :error="errorMessage"
+    :account-error="accountActionError"
+    :pending-email="pendingAccountEmail"
+    :totp-account="totpUserEmailMasked"
+    :display-name="adoptionRequired ? suggestedDisplayName : ''"
+    :avatar-url="adoptionRequired ? suggestedAvatarUrl : ''"
+    v-model:existing-email="existingAccountEmail"
+    :can-create="showBackToChooser"
+    :existing="hasCurrentAuthToken ? 'signed-in' : 'sign-in'"
+    @use-existing="handleExistingAccountBinding"
+    @submit-invitation="handleSubmitInvitation"
+    @continue="handleContinueLogin"
+    @bind-mode="switchToBindLoginMode"
+    @create-mode="switchToCreateAccountMode"
+    @create="handleCreateAccount"
+    @bind="handleBindLogin"
+    @submit-totp="handleSubmitTotpChallenge"
+  />
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { AuthLayout } from '@/components/layout'
-import OAuthField from '@/components/auth/OAuthField.vue'
-import PendingOAuthCreateAccountForm, {
-  type PendingOAuthCreateAccountPayload
-} from '@/components/auth/PendingOAuthCreateAccountForm.vue'
+import OAuthAccountSteps from '@/components/auth/OAuthAccountSteps.vue'
+import type { PendingOAuthCreateAccountPayload } from '@/components/auth/PendingOAuthCreateAccountForm.vue'
+import { oauthStep } from '@/components/auth/oauthStep'
 import { apiClient } from '@/api/client'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
@@ -384,6 +109,16 @@ const showBackToChooser = computed(
 const needsCreateAccount = computed(() => pendingAccountAction.value === 'create_account')
 const needsBindLogin = computed(() => pendingAccountAction.value === 'bind_login')
 const hasCurrentAuthToken = computed(() => Boolean(getAuthToken()))
+const step = computed(() => oauthStep({
+  // An accepted form has nothing more to ask while the account loads: that is still waiting, not a failure.
+  processing: isProcessing.value || isSubmitting.value,
+  invitation: needsInvitation.value,
+  profile: needsAdoptionConfirmation.value,
+  choose: needsChooser.value,
+  create: needsCreateAccount.value,
+  bind: needsBindLogin.value,
+  totp: needsTotpChallenge.value
+}))
 
 watch(invitationError, value => {
   if (value) {
@@ -403,8 +138,9 @@ watch(totpError, value => {
   }
 })
 
+// The step that ends the sign-in says why by itself; a toast would say it twice.
 watch(errorMessage, value => {
-  if (value) {
+  if (value && step.value !== 'failed') {
     appStore.showError(value)
   }
 })
@@ -506,7 +242,7 @@ function resolveWeChatOAuthUnavailableMessage(): string {
     case 'wechat_browser_required':
       return t('auth.oauthFlow.wechatBrowserOnly')
     case 'native_app_required':
-      return 'This WeChat sign-in flow is only available from the native mobile app.'
+      return t('auth.oauthFlow.wechatNativeAppOnly')
     case 'not_configured':
       return t('auth.oauthFlow.wechatNotConfigured')
     default:
@@ -611,6 +347,7 @@ async function handleBindCurrentAccount() {
   const startURL = resolveWeChatStartURL('bind_current_user')
   if (!startURL) {
     errorMessage.value = unavailableMessage || resolveWeChatOAuthUnavailableMessage()
+    isProcessing.value = false
     return
   }
 
@@ -619,6 +356,7 @@ async function handleBindCurrentAccount() {
     window.location.href = startURL
   } catch (e: unknown) {
     errorMessage.value = getRequestErrorMessage(e, t('auth.loginFailed'))
+    isProcessing.value = false
   }
 }
 
@@ -1090,16 +828,3 @@ onMounted(async () => {
   }
 })
 </script>
-
-<style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-</style>

@@ -6,7 +6,7 @@ import type { OpenAIReferralEligibility, OpenAIReferralRefreshResult } from '@/t
 import { refreshOpenAIReferrals, sendOpenAIReferralInvite } from '@/api/admin/accounts'
 
 vi.mock('@/api/admin/accounts', () => ({ refreshOpenAIReferrals: vi.fn(), sendOpenAIReferralInvite: vi.fn() }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${Object.values(params).join(',')}` : key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({ ...await importOriginal<typeof import('vue-i18n')>(), useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${Object.values(params).join(',')}` : key }) }))
 
 const eligibility: OpenAIReferralEligibility = {
   should_show: true, remaining_send_capacity: 3, remaining_reward_capacity: 2,
@@ -135,7 +135,8 @@ describe('OpenAIReferralCell', () => {
     await wrapper.setProps({ account: account({ id: 2 }) })
     resolve({ eligibility, cache_persisted: true })
     await flushPromises()
-    expect(wrapper.get('[data-testid="referral-count"]').text()).toContain('—')
+    // The new account was never asked; the old answer must not stand in for it.
+    expect(wrapper.get('[data-testid="referral-count"]').text()).toContain('admin.accounts.usageWindow.notQueried')
     wrapper.unmount()
   })
 })

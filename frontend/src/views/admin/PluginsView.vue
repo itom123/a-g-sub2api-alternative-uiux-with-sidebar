@@ -1,29 +1,9 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <section
-        class="flex flex-col gap-4 border-b border-gray-200 pb-5 dark:border-dark-700 sm:flex-row sm:items-end sm:justify-between"
-      >
-        <div class="min-w-0">
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-            {{ t("admin.plugins.title") }}
-          </h2>
-          <p class="mt-1 max-w-3xl text-sm text-gray-500 dark:text-gray-400">
-            {{ t("admin.plugins.description") }}
-          </p>
-          <div
-            class="mt-3 flex flex-wrap gap-2 text-xs text-gray-600 dark:text-gray-300"
-          >
-            <span class="rounded bg-gray-100 px-2 py-1 dark:bg-dark-700">{{
-              t("admin.plugins.onlyOpenAI")
-            }}</span>
-            <span class="rounded bg-gray-100 px-2 py-1 dark:bg-dark-700">{{
-              t("admin.plugins.noAccountCoupling")
-            }}</span>
-          </div>
-        </div>
-
-        <div class="flex flex-shrink-0 items-center gap-2">
+    <div class="ag-set">
+      <header class="ag-title-card plugins-head">
+        <div class="ag-title-side" />
+        <div class="ag-floor gap-px">
           <input
             :aria-label="t('admin.plugins.upload')"
             ref="fileInput"
@@ -32,254 +12,101 @@
             accept=".s2plugin,application/zip"
             @change="handleFileSelected"
           />
-          <button
-            type="button"
-            class="btn btn-primary"
-            :disabled="uploading"
-            @click="fileInput?.click()"
-          >
+          <button type="button" class="btn btn-primary" :disabled="uploading" :title="t('admin.plugins.uploadHint')" @click="fileInput?.click()">
             <Icon name="upload" size="sm" />
             {{ uploading ? t("common.processing") : t("admin.plugins.upload") }}
           </button>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            :disabled="loading"
-            :title="t('common.refresh')"
-            @click="loadPlugins"
-          >
-            <Icon name="refresh" size="sm" />
-            <span class="sr-only">{{ t("common.refresh") }}</span>
-          </button>
         </div>
-      </section>
+        <div class="ag-title-side"><RefreshButton class="ag-side-centre" :loading="loading" :disabled="loading" @refresh="loadPlugins" /></div>
+      </header>
 
-      <p class="text-xs text-gray-500 dark:text-gray-400">
-        {{ t("admin.plugins.uploadHint") }}
-      </p>
+      <PageLoading v-if="loading && !plugins.length" />
+      <p v-else-if="loadError" class="ag-room-state" role="alert">{{ loadError }}</p>
+      <EmptyState v-else-if="!plugins.length" :title="t('admin.plugins.empty')" :description="t('admin.plugins.uploadHint')" />
 
-      <div
-        class="border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200"
+      <!-- One plugin, one part of the page: what it is across the top, how it stands in four rooms, what can be done as
+           the floor. Its papers wait behind 详情. -->
+      <section
+        v-for="plugin in plugins"
+        :key="plugin.id"
+        class="ag-section"
+        :aria-labelledby="`plugin-${plugin.id}`"
+        data-testid="plugin"
       >
-        <p>{{ t("admin.plugins.runtimeNotice") }}</p>
-        <p class="mt-1">{{ t("admin.plugins.menuNotice") }}</p>
-      </div>
+        <TitleCard :level="2" plain :title="plugin.name" :title-id="`plugin-${plugin.id}`">
+          <template #left><span class="badge" :class="stateTone(stateOf(plugin))">{{ t(`admin.plugins.${stateOf(plugin)}`) }}</span></template>
+          <template #right><span class="ag-title-word">v{{ plugin.version }}</span></template>
+        </TitleCard>
 
-      <PageLoading v-if="loading" />
+        <p v-if="plugin.last_error" class="plugin-notice" role="alert">{{ plugin.last_error }}</p>
 
-      <div
-        v-else-if="plugins.length === 0"
-        class="flex min-h-56 flex-col items-center justify-center border border-dashed border-gray-300 px-6 text-center dark:border-dark-600"
-      >
-        <Icon name="cube" size="xl" class="text-gray-400" />
-        <p class="mt-3 font-medium text-gray-800 dark:text-gray-200">
-          {{ t("admin.plugins.empty") }}
-        </p>
-        <p class="mt-1 max-w-lg text-sm text-gray-500 dark:text-gray-400">
-          {{ t("admin.plugins.emptyHint") }}
-        </p>
-      </div>
-
-      <div v-else class="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <article
-          v-for="plugin in plugins"
-          :key="plugin.id"
-          class="card overflow-hidden border border-gray-200 dark:border-dark-700"
-        >
-          <div
-            class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 p-5 dark:border-dark-700"
-          >
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <h3
-                  class="truncate text-base font-semibold text-gray-900 dark:text-white"
-                >
-                  {{ plugin.name }}
-                </h3>
-                <span class="font-mono text-xs text-gray-500"
-                  >v{{ plugin.version }}</span
-                >
-                <span
-                  class="rounded px-2 py-0.5 text-xs font-medium"
-                  :class="stateClass(plugin.state)"
-                >
-                  {{ t(`admin.plugins.${plugin.state}`) }}
-                </span>
-              </div>
-              <p class="mt-1 text-xs text-gray-500">
-                {{ plugin.plugin_key
-                }}<span v-if="plugin.author"> · {{ plugin.author }}</span>
-              </p>
-              <p
-                v-if="plugin.description"
-                class="mt-2 text-sm text-gray-600 dark:text-gray-300"
-              >
-                {{ plugin.description }}
-              </p>
-            </div>
-            <button
-              type="button"
-              class="btn btn-secondary btn-sm"
-              @click="openConfiguration(plugin)"
-            >
-              <Icon name="cog" size="sm" />
-              {{ t("admin.plugins.configure") }}
-            </button>
+        <dl class="ag-rooms ag-figures plugin-readings" data-words data-pair style="--ag-rooms: 4">
+          <div>
+            <dt>{{ t("admin.plugins.compatibility") }}</dt>
+            <dd :data-tone="compatibilityTone(plugin)">{{ t(`admin.plugins.${plugin.compatibility.status}`) }}</dd>
           </div>
-
-          <div class="grid grid-cols-1 gap-x-6 gap-y-4 p-5 md:grid-cols-2">
-            <div>
-              <p class="text-xs font-medium uppercase text-gray-500">
-                {{ t("admin.plugins.compatibility") }}
-              </p>
-              <div class="mt-2 flex items-center gap-2">
-                <span
-                  class="rounded px-2 py-0.5 text-xs font-medium"
-                  :class="compatibilityClass(plugin.compatibility.status)"
-                >
-                  {{ t(`admin.plugins.${plugin.compatibility.status}`) }}
-                </span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
-                  plugin.compatibility.message
-                }}</span>
-              </div>
-              <dl
-                class="mt-3 grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-xs"
-              >
-                <dt class="text-gray-500">
-                  {{ t("admin.plugins.currentVersion") }}
-                </dt>
-                <dd class="font-mono text-gray-800 dark:text-gray-200">
-                  {{ plugin.compatibility.current_sub2api_version }}
-                </dd>
-                <dt class="text-gray-500">
-                  {{ t("admin.plugins.requiredVersion") }}
-                </dt>
-                <dd class="font-mono text-gray-800 dark:text-gray-200">
-                  {{ plugin.compatibility.required_sub2api_version }}
-                </dd>
-                <dt class="text-gray-500">
-                  {{ t("admin.plugins.recommendedVersion") }}
-                </dt>
-                <dd class="font-mono text-gray-800 dark:text-gray-200">
-                  {{ plugin.compatibility.recommended_sub2api_version || "-" }}
-                </dd>
-              </dl>
-            </div>
-
-            <div>
-              <p class="text-xs font-medium uppercase text-gray-500">
-                {{ t("admin.plugins.runtime") }}
-              </p>
-              <div class="mt-2 flex flex-wrap gap-2 text-xs">
-                <span
-                  class="rounded px-2 py-0.5"
-                  :class="
-                    plugin.runtime_healthy
-                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                      : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'
-                  "
-                >
-                  {{
-                    plugin.runtime_healthy
-                      ? t("admin.plugins.healthy")
-                      : t("admin.plugins.unhealthy")
-                  }}
-                </span>
-                <span
-                  class="rounded bg-gray-100 px-2 py-0.5 text-gray-600 dark:bg-dark-700 dark:text-gray-300"
-                >
-                  {{ t("admin.plugins.signature") }}:
-                  {{ t(`admin.plugins.${plugin.signature_status}`) }}
-                </span>
-              </div>
-              <p
-                v-if="plugin.last_error"
-                class="mt-3 break-words text-xs text-red-600 dark:text-red-400"
-              >
-                {{ plugin.last_error }}
-              </p>
-              <p
-                v-else-if="plugin.runtime_message"
-                class="mt-3 break-words text-xs text-gray-500"
-              >
-                {{ plugin.runtime_message }}
-              </p>
-            </div>
-
-            <div class="md:col-span-2">
-              <label
-                class="flex items-center justify-between gap-4 text-xs font-medium text-gray-600 dark:text-gray-300"
-              >
-                <span>{{ t("admin.plugins.rollout") }}</span>
-                <span class="w-11 text-right font-mono"
-                  >{{
-                    rolloutValues[plugin.id] ?? currentRollout(plugin)
-                  }}%</span
-                >
-              </label>
+          <div>
+            <dt>{{ t("admin.plugins.runtime") }}</dt>
+            <dd v-if="plugin.runtime_healthy">{{ t("admin.plugins.healthy") }}</dd>
+            <dd v-else-if="hasEnabledBinding(plugin) && plugin.state !== 'starting'" data-tone="crit">{{ t("admin.plugins.unhealthy") }}</dd>
+            <dd v-else>—</dd>
+          </div>
+          <div>
+            <dt>{{ t("admin.plugins.signature") }}</dt>
+            <dd :data-tone="plugin.signature_status === 'unsigned' ? 'warn' : undefined">{{ t(`admin.plugins.${plugin.signature_status}`) }}</dd>
+          </div>
+          <div>
+            <dt>{{ t("admin.plugins.rollout") }}</dt>
+            <dd class="plugin-rollout">
+              <!-- The share is chosen before the plugin is switched on; while it runs the same line only reads it. -->
+              <span v-if="hasEnabledBinding(plugin)" class="ag-meter" aria-hidden="true"><span class="ag-meter-track"><span class="ag-meter-fill" :style="{ width: `${rolloutOf(plugin)}%` }" /></span></span>
               <input
+                v-else
+                class="plugin-range"
                 :aria-label="t('admin.plugins.rollout') + ' · ' + plugin.name"
-                :value="rolloutValues[plugin.id] ?? currentRollout(plugin)"
+                :value="rolloutOf(plugin)"
+                :style="{ '--fill': `${rolloutOf(plugin)}%` }"
                 type="range"
                 min="1"
                 max="100"
                 step="1"
-                class="mt-2 w-full accent-primary-600"
-                :disabled="hasEnabledBinding(plugin)"
                 @input="setRollout(plugin.id, $event)"
               />
-            </div>
+              <span>{{ rolloutOf(plugin) }}%</span>
+            </dd>
           </div>
+        </dl>
 
-          <div
-            class="flex flex-wrap justify-end gap-2 border-t border-gray-100 px-5 py-4 dark:border-dark-700"
-          >
+        <div class="ag-floor gap-px plugin-floor">
+          <button type="button" class="btn btn-secondary" :aria-expanded="opened.has(plugin.id)" :aria-controls="`plugin-details-${plugin.id}`" @click="toggleDetails(plugin.id)">
+            {{ t("admin.plugins.details") }}
+            <Icon :name="opened.has(plugin.id) ? 'chevronUp' : 'chevronDown'" size="sm" aria-hidden="true" />
+          </button>
+          <button type="button" class="btn btn-secondary" :disabled="busyID === plugin.id" @click="testPlugin(plugin)">{{ t("admin.plugins.test") }}</button>
+          <button type="button" class="btn btn-secondary" @click="openConfiguration(plugin)">{{ t("admin.plugins.configure") }}</button>
+          <button v-if="hasEnabledBinding(plugin)" type="button" class="btn btn-secondary" :disabled="busyID === plugin.id" @click="disablePlugin(plugin)">{{ t("admin.plugins.disable") }}</button>
+          <button
+            v-else
+            type="button"
+            class="btn btn-primary"
+            :disabled="busyID === plugin.id || plugin.state === 'starting' || !plugin.compatibility.compatible"
+            @click="enablePlugin(plugin)"
+          >{{ t("admin.plugins.enable") }}</button>
+        </div>
+
+        <div v-if="opened.has(plugin.id)" :id="`plugin-details-${plugin.id}`" data-testid="plugin-details">
+          <FactList :facts="factsOf(plugin)" />
+          <div class="ag-floor gap-px plugin-details-floor">
             <button
               type="button"
-              class="btn btn-secondary btn-sm"
-              :disabled="busyID === plugin.id"
-              @click="testPlugin(plugin)"
-            >
-              <Icon name="beaker" size="sm" />
-              {{ t("admin.plugins.test") }}
-            </button>
-            <button
-              v-if="hasEnabledBinding(plugin)"
-              type="button"
-              class="btn btn-secondary btn-sm"
-              :disabled="busyID === plugin.id"
-              @click="disablePlugin(plugin)"
-            >
-              <Icon name="ban" size="sm" />
-              {{ t("admin.plugins.disable") }}
-            </button>
-            <button
-              v-else
-              type="button"
-              class="btn btn-primary btn-sm"
-              :disabled="
-                busyID === plugin.id ||
-                plugin.state === 'starting' ||
-                !plugin.compatibility.compatible
-              "
-              @click="enablePlugin(plugin)"
-            >
-              <Icon name="play" size="sm" />
-              {{ t("admin.plugins.enable") }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-danger btn-sm"
+              class="btn btn-secondary plugin-uninstall"
               :disabled="busyID === plugin.id || hasEnabledBinding(plugin)"
+              :title="hasEnabledBinding(plugin) ? t('admin.plugins.uninstallFirst') : undefined"
               @click="uninstallPlugin(plugin)"
-            >
-              <Icon name="trash" size="sm" />
-              {{ t("admin.plugins.uninstall") }}
-            </button>
+            >{{ t("admin.plugins.uninstall") }}</button>
           </div>
-        </article>
-      </div>
+        </div>
+      </section>
 
       <BaseDialog
         :show="configPlugin !== null"
@@ -289,38 +116,25 @@
         width="full"
         @close="closeConfiguration"
       >
-        <div
-          class="relative min-h-[520px] overflow-hidden bg-gray-50 dark:bg-dark-900"
-          :style="{ height: `${iframeHeight}px` }"
-        >
-          <div
-            v-if="uiLoading"
-            class="absolute inset-0 z-10 flex items-center justify-center text-sm text-gray-500"
-          >
-            {{ t("admin.plugins.loadingUI") }}
+        <div class="ag-sections">
+          <div class="plugin-frame" :style="{ height: `${iframeHeight}px` }">
+            <p v-if="uiLoading" class="plugin-frame-state" role="status">{{ t("admin.plugins.loadingUI") }}</p>
+            <div v-if="uiError" class="plugin-frame-state" role="alert">
+              <strong>{{ t("admin.plugins.uiUnavailable") }}</strong>
+              <p>{{ uiError }}</p>
+            </div>
+            <iframe
+              v-if="uiSession"
+              ref="pluginFrame"
+              :src="uiSession.url"
+              sandbox="allow-scripts"
+              referrerpolicy="no-referrer"
+              :title="
+                t('admin.plugins.configTitle', { name: configPlugin?.name || '' })
+              "
+              @load="handlePluginFrameLoad"
+            />
           </div>
-          <div
-            v-if="uiError"
-            class="absolute inset-0 z-20 flex flex-col items-center justify-center p-8 text-center"
-          >
-            <Icon name="exclamationTriangle" size="xl" class="text-amber-500" />
-            <p class="mt-3 font-medium text-gray-800 dark:text-gray-200">
-              {{ t("admin.plugins.uiUnavailable") }}
-            </p>
-            <p class="mt-1 max-w-xl text-sm text-gray-500">{{ uiError }}</p>
-          </div>
-          <iframe
-            v-if="uiSession"
-            ref="pluginFrame"
-            :src="uiSession.url"
-            sandbox="allow-scripts"
-            referrerpolicy="no-referrer"
-            class="h-full w-full border-0 bg-white dark:bg-dark-900"
-            :title="
-              t('admin.plugins.configTitle', { name: configPlugin?.name || '' })
-            "
-            @load="handlePluginFrameLoad"
-          />
         </div>
       </BaseDialog>
 
@@ -331,10 +145,14 @@
 </template>
 
 <script setup lang="ts">
+import RefreshButton from '@/components/common/RefreshButton.vue'
 import ActionDialog from "@/components/common/ActionDialog.vue";
 import { useActionDialog } from "@/composables/useActionDialog";
 import PageLoading from '@/components/common/PageLoading.vue'
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import EmptyState from '@/components/common/EmptyState.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
+import FactList, { type Fact } from '@/components/common/FactList.vue'
+import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   adminAPI,
@@ -370,6 +188,9 @@ const appStore = useAppStore();
 const pluginStepUp = useStepUp();
 const plugins = ref<PluginInstallation[]>([]);
 const loading = ref(false);
+const loadError = ref("");
+/** Plugins whose papers are open. */
+const opened = reactive(new Set<number>());
 const uploading = ref(false);
 const busyID = ref<number | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -410,14 +231,35 @@ async function loadPlugins(): Promise<void> {
   loading.value = true;
   try {
     plugins.value = await adminAPI.plugins.list();
+    loadError.value = "";
     for (const plugin of plugins.value) {
       rolloutValues.value[plugin.id] = currentRollout(plugin);
     }
   } catch (error: unknown) {
-    appStore.showError(errorMessage(error));
+    // A failed first read is the page's own state: "nothing installed" would be untrue.
+    if (plugins.value.length) appStore.showError(errorMessage(error));
+    else loadError.value = errorMessage(error);
   } finally {
     loading.value = false;
   }
+}
+
+function toggleDetails(id: number): void {
+  if (!opened.delete(id)) opened.add(id);
+}
+
+function factsOf(plugin: PluginInstallation): Array<Fact | false> {
+  const { compatibility } = plugin;
+  return [
+    !!plugin.description && { label: t("admin.plugins.about"), value: plugin.description, wide: true },
+    { label: t("admin.plugins.package"), value: plugin.plugin_key },
+    { label: t("admin.plugins.author"), value: plugin.author },
+    { label: t("admin.plugins.currentVersion"), value: compatibility.current_sub2api_version },
+    { label: t("admin.plugins.requiredVersion"), value: compatibility.required_sub2api_version },
+    { label: t("admin.plugins.recommendedVersion"), value: compatibility.recommended_sub2api_version },
+    { label: t("admin.plugins.runtimeMessage"), value: plugin.runtime_message },
+    !!compatibility.message && { label: t("admin.plugins.compatibility"), value: compatibility.message, wide: true },
+  ];
 }
 
 async function handleFileSelected(event: Event): Promise<void> {
@@ -446,6 +288,10 @@ function currentRollout(plugin: PluginInstallation): number {
       (binding) => binding.capability === "openai.oauth.outbound_transport.v1",
     )?.rollout_percent || 100
   );
+}
+
+function rolloutOf(plugin: PluginInstallation): number {
+  return rolloutValues.value[plugin.id] ?? currentRollout(plugin);
 }
 
 function hasEnabledBinding(plugin: PluginInstallation): boolean {
@@ -722,24 +568,19 @@ async function handleBridgeMessage(event: MessageEvent): Promise<void> {
   }
 }
 
-function stateClass(state: PluginInstallation["state"]): string {
-  if (state === "enabled")
-    return "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300";
-  if (state === "error" || state === "incompatible")
-    return "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300";
-  if (state === "starting")
-    return "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300";
-  return "bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300";
+/** Off is off: why it cannot be switched on is said once, under compatibility. */
+function stateOf(plugin: PluginInstallation): PluginInstallation["state"] {
+  return plugin.state === "incompatible" && !hasEnabledBinding(plugin) ? "disabled" : plugin.state;
 }
 
-function compatibilityClass(
-  status: PluginInstallation["compatibility"]["status"],
-): string {
-  if (status === "compatible")
-    return "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300";
-  if (status === "untested")
-    return "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300";
-  return "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300";
+function stateTone(state: PluginInstallation["state"]): string {
+  if (state === "enabled") return "badge-success";
+  return state === "error" || state === "incompatible" ? "badge-danger" : "badge-gray";
+}
+
+function compatibilityTone(plugin: PluginInstallation): "warn" | "crit" | undefined {
+  const { status } = plugin.compatibility;
+  return status === "compatible" ? undefined : status === "untested" ? "warn" : "crit";
 }
 
 onMounted(() => {
@@ -752,3 +593,31 @@ onBeforeUnmount(() => {
   closeConfiguration();
 });
 </script>
+
+<style scoped>
+:root body .plugin-notice:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; overflow-wrap: anywhere; }
+:root body .plugin-readings dd[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .plugin-notice:not(#ag), :root body .plugin-readings dd[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
+.plugin-readings dd[data-tone]::before { content: '▲ '; }
+/* The share of traffic: a line to pull, or the same line filled in, and its figure at the right. */
+.plugin-rollout { display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: center; gap: 12px; width: 100%; }
+.plugin-rollout > :last-child { text-align: right; }
+:root body .plugin-range:not(#ag) { appearance: none; width: 100%; height: 24px; margin: 0; padding: 0; border: 0 !important; background: transparent !important; cursor: ew-resize; }
+.plugin-range::-webkit-slider-runnable-track { height: 12px; border: 1px solid var(--ag-rule); background: linear-gradient(to right, var(--ag-series-1) var(--fill), var(--ag-paper) var(--fill)); }
+.plugin-range::-moz-range-track { height: 10px; border: 1px solid var(--ag-rule); background: linear-gradient(to right, var(--ag-series-1) var(--fill), var(--ag-paper) var(--fill)); }
+.plugin-range::-webkit-slider-thumb { appearance: none; width: 8px; height: 24px; margin-top: -7px; border: 0; border-radius: 0; background: var(--ag-ink); }
+.plugin-range::-moz-range-thumb { width: 8px; height: 24px; border: 0; border-radius: 0; background: var(--ag-ink); }
+.plugin-details-floor { margin: 0; border-top: 1px solid var(--ag-rule); padding: 0; }
+:root body .plugin-uninstall:not(:disabled):not(#ag) { color: var(--ag-crit-ink) !important; }
+.plugin-frame { position: relative; min-height: 520px; overflow: hidden; }
+.plugin-frame > iframe { display: block; width: 100%; height: 100%; border: 0; }
+.plugin-frame-state { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 8px; padding: calc(var(--ag-u) * 2); text-align: center; text-wrap: balance; }
+@media (max-width: 1023px) { :root body .plugin-readings[data-words] dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); } }
+@media (max-width: 767px) {
+  /* A finger's height for the line to pull; the room does not grow by it. */
+  :root body .plugin-range:not(#ag):not(#ag) { height: var(--ag-control); margin-block: -8px; }
+  .plugin-floor { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root body .plugins-head:not(#ag) { grid-template-columns: 80px minmax(0, 1fr) 80px; }
+  :root body .plugins-head > :is(.ag-title-side, .ag-floor):not(#ag) { display: flex; grid-row: 1; grid-column: auto; }
+}
+</style>

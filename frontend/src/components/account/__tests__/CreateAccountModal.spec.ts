@@ -232,7 +232,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     await wrapper.get('form input[type="password"]').setValue('test-key')
     previewUpstreamGroup.mockResolvedValue({ name: '标准组', notes: '共享账号' })
 
-    await selectButtonByText(wrapper, 'admin.accounts.upstreamBilling.syncGroup')
+    await wrapper.get('button[aria-label="admin.accounts.upstreamBilling.syncGroup"]').trigger('click')
     await flushPromises()
 
     expect(previewUpstreamGroup).toHaveBeenCalledWith({
@@ -271,7 +271,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     await wrapper.get('form#create-account-form input[type="text"]').setValue('filtered passthrough')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('synthetic-key')
     await wrapper.get('[data-testid="create-openai-passthrough-toggle"]').trigger('click')
-    await wrapper.get('[data-testid="create-openai-passthrough-model-filter"]').setValue(true)
+    await wrapper.get('[data-testid="create-openai-passthrough-model-filter"]').trigger('click')
     wrapper.getComponent(ModelWhitelistSelectorStub).vm.$emit('update:modelValue', ['qwen3.8-max'])
     await wrapper.get('form#create-account-form').trigger('submit.prevent')
     await flushPromises()
@@ -633,7 +633,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
       const wrapper = mountModal()
       await selectButtonByText(wrapper, 'OpenAI')
       await selectButtonByText(wrapper, 'API Key')
-      await wrapper.get(enabledSelector).setValue(true)
+      await wrapper.get(enabledSelector).trigger('click')
       await wrapper.get(valueSelector).setValue(80)
       await wrapper.get('form#create-account-form input[type="text"]').setValue('threshold account')
       await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
@@ -648,7 +648,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
       const wrapper = mountModal()
       await selectButtonByText(wrapper, 'OpenAI')
       await selectButtonByText(wrapper, 'API Key')
-      await wrapper.get(enabledSelector).setValue(true)
+      await wrapper.get(enabledSelector).trigger('click')
       await wrapper.get(valueSelector).setValue(80)
 
       await wrapper.setProps({ show: false })
@@ -656,8 +656,8 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
       await selectButtonByText(wrapper, 'OpenAI')
       await selectButtonByText(wrapper, 'API Key')
 
-      expect((wrapper.get(enabledSelector).element as HTMLInputElement).checked).toBe(false)
-      await wrapper.get(enabledSelector).setValue(true)
+      expect(wrapper.get(enabledSelector).attributes('aria-checked')).toBe('false')
+      await wrapper.get(enabledSelector).trigger('click')
       expect((wrapper.get(valueSelector).element as HTMLInputElement).value).toBe('100')
     })
   })
@@ -1039,9 +1039,10 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     await selectButtonByText(wrapper, 'Antigravity')
     await wrapper.get('#create-account-form input[type="text"]').setValue('Antigravity import')
     for (const option of ['mixedScheduling', 'allowOverages']) {
-      const label = wrapper.findAll('label').find(label => label.text() === `admin.accounts.${option}`)
-      if (!label) throw new Error(`Missing ${option} checkbox`)
-      await label.get('input').setValue(true)
+      const toggle = wrapper.get(`button[role="switch"][aria-label="admin.accounts.${option}"]`)
+      expect(wrapper.get(`label[for="${toggle.attributes('id')}"]`).text()).toBe(`admin.accounts.${option}`)
+      await toggle.trigger('click')
+      expect(toggle.attributes('aria-checked')).toBe('true')
     }
     await wrapper.get('[data-testid="upstream-request-id-header"]').setValue('x-trace-id')
     await wrapper.get('#create-account-form').trigger('submit.prevent')
@@ -1089,7 +1090,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     // 也必须与其余 API-key 平台一样默认开启探测并传递开关。
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'Antigravity')
-    await selectButtonByText(wrapper, 'admin.accounts.types.antigravityApikey')
+    await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('antigravity relay')
     const baseInput = wrapper
       .findAll('input')

@@ -156,6 +156,21 @@ describe('RegisterView', () => {
     expect(wrapper.find('form').exists()).toBe(false)
   })
 
+  it('offers neither terms nor another provider while registration is switched off', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings,
+      registration_enabled: false,
+      github_oauth_enabled: true,
+      login_agreement_enabled: true,
+      login_agreement_mode: 'modal',
+      login_agreement_documents: [{ id: 'terms', title: 'Terms', content_md: '' }]
+    })
+    const wrapper = mountRegister({ acknowledge: false })
+    await flushPromises()
+    expect(wrapper.text()).toContain('auth.registrationDisabled')
+    expect(wrapper.text()).not.toContain('legal.loginAgreementPrompt.accept')
+    expect(wrapper.find('.ag-auth-doors').exists()).toBe(false)
+  })
 
   it('does not flash the promo-code field before disabled settings finish loading', async () => {
     let resolveSettings!: (settings: typeof publicSettings) => void

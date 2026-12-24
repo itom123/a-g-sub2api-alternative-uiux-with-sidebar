@@ -1,47 +1,57 @@
 <script setup lang="ts">
 import EmptyState from '@/components/common/EmptyState.vue'
-import Icon from '@/components/icons/Icon.vue'
-import { useId, computed, onMounted, ref } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
+import { useId, computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
+import Toggle from '@/components/common/Toggle.vue'
+import type { Column } from '@/components/common/types'
 import { adminAPI } from '@/api'
 import { opsAPI } from '@/api/admin/ops'
 import type { AlertRule, MetricType, Operator } from '../types'
 import type { OpsSeverity } from '@/api/admin/ops'
 import { formatDateTime } from '../utils/opsFormatters'
 
+const props = defineProps<{ show: boolean }>()
+const emit = defineEmits<{ close: [] }>()
 const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()
 
-// 与 DataTable 一致：< 768px 切换为卡片视图，避免宽表在移动端被截断。
-const isDesktopViewport = useMediaQuery('(min-width: 768px)')
-
 const loading = ref(false)
+/** The rules could not be read: not the same as no rules. */
+const failed = ref(false)
 const rules = ref<AlertRule[]>([])
 
 async function load() {
   loading.value = true
   try {
     rules.value = await opsAPI.listAlertRules()
+    failed.value = false
   } catch (err: any) {
     console.error('[OpsAlertRulesCard] Failed to load rules', err)
     appStore.showError(err?.response?.data?.detail || t('admin.ops.alertRules.loadFailed'))
     rules.value = []
+    failed.value = true
   } finally {
     loading.value = false
   }
 }
 
-onMounted(() => {
+// Read again each time it opens: a rule may have been changed elsewhere.
+watch(() => props.show, (show) => {
+  if (!show) return
   load()
   loadGroups()
-})
+}, { immediate: true })
 
 const sortedRules = computed(() => {
   return [...rules.value].sort((a, b) => (b.id || 0) - (a.id || 0))
@@ -248,6 +258,16 @@ const metricDefinitions = computed(() => {
   ] satisfies MetricDefinition[]
 })
 
+const metricLabel = (type: MetricType) => metricDefinitions.value.find((metric) => metric.type === type)?.label ?? type
+const columns = computed<Column[]>(() => [
+  { key: 'name', label: t('admin.ops.alertRules.table.name'), mobileRole: 'title' },
+  { key: 'metric', label: t('admin.ops.alertRules.table.metric'), mobileRole: 'block' },
+  { key: 'severity', label: t('admin.ops.alertRules.table.severity'), mobileRole: 'pair' },
+  { key: 'enabled', label: t('admin.ops.alertRules.table.state'), mobileRole: 'corner' },
+  { key: 'updated_at', label: t('admin.ops.alertRules.table.updated'), mobileRole: 'pair' },
+  { key: 'actions', label: t('admin.ops.alertRules.table.actions') }
+])
+
 const selectedMetricDefinition = computed(() => {
   const metricType = draft.value?.metric_type
   if (!metricType) return null
@@ -285,7 +305,7 @@ const severityOptions = computed(() => {
 
 const windowOptions = computed(() => {
   const windows = [1, 5, 60]
-  return windows.map((m) => ({ value: m, label: `${m}m` }))
+  return windows.map((m) => ({ value: m, label: String(m) }))
 })
 
 function newRuleDraft(): AlertRule {
@@ -304,16 +324,25 @@ function newRuleDraft(): AlertRule {
   }
 }
 
+/** A blank rule is not told off: what is missing is said once a field changed or a save was tried. */
+const openedDraft = ref('')
+const saveTried = ref(false)
+function openEditor() {
+  openedDraft.value = JSON.stringify(draft.value)
+  saveTried.value = false
+  showEditor.value = true
+}
+
 function openCreate() {
   editingId.value = null
   draft.value = newRuleDraft()
-  showEditor.value = true
+  openEditor()
 }
 
 function openEdit(rule: AlertRule) {
   editingId.value = rule.id ?? null
   draft.value = JSON.parse(JSON.stringify(rule))
-  showEditor.value = true
+  openEditor()
 }
 
 const editorValidation = computed(() => {
@@ -340,8 +369,11 @@ const editorValidation = computed(() => {
   return { valid: errors.length === 0, errors }
 })
 
+const showMissing = computed(() => !editorValidation.value.valid && (saveTried.value || JSON.stringify(draft.value) !== openedDraft.value))
+
 async function save() {
   if (!draft.value) return
+  saveTried.value = true
   if (!editorValidation.value.valid) {
     appStore.showError(editorValidation.value.errors[0] || t('admin.ops.alertRules.validation.invalid'))
     return
@@ -395,239 +427,141 @@ function cancelDelete() {
 </script>
 
 <template>
-  <div class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700">
-    <div class="mb-4 flex flex-wrap items-start justify-between gap-3 sm:gap-4">
-      <div>
-        <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{ t('admin.ops.alertRules.title') }}</h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.alertRules.description') }}</p>
-      </div>
+  <BaseDialog :show="show" :title="t('admin.ops.alertRules.title')" width="extra-wide" @close="emit('close')">
+    <div class="ag-sections" data-testid="ops-alert-rules">
+      <!-- Refresh in the left quarter, the one thing to make on the axis, the right quarter its empty answer (as on admin/orders/plans) -->
+      <header class="ag-title-card">
+        <div class="ag-title-side"><RefreshButton :loading="loading" :disabled="loading" @refresh="load" /></div>
+        <div class="ag-tool-room rules-make"><button type="button" class="btn btn-primary" :disabled="loading" @click="openCreate">{{ t('admin.ops.alertRules.create') }}</button></div>
+        <div class="ag-title-side"></div>
+      </header>
+      <DataTable :columns="columns" :data="sortedRules" :loading="loading" row-key="id">
+        <template #cell-name="{ row, mobile }">
+          <span class="ops-line" :data-wrap="mobile || undefined" :title="row.name">{{ row.name }}</span>
+          <small v-if="row.description" class="ops-line" :data-wrap="mobile || undefined" :title="row.description">{{ row.description }}</small>
+        </template>
+        <template #cell-metric="{ row }"><span class="ops-condition" :title="row.metric_type">{{ metricLabel(row.metric_type) }} {{ row.operator }} {{ row.threshold }}</span></template>
+        <template #cell-severity="{ row }">{{ row.severity }}</template>
+        <template #cell-enabled="{ row }"><span class="badge" :class="row.enabled ? 'badge-success' : 'badge-gray'">{{ row.enabled ? t('common.enabled') : t('common.disabled') }}</span></template>
+        <template #cell-updated_at="{ row }">{{ row.updated_at ? formatDateTime(row.updated_at) : '—' }}</template>
+        <template #cell-actions="{ row, mobile }">
+          <RowActions
+            :mobile="mobile"
+            :label="row.name"
+            :actions="[
+              { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => openEdit(row) },
+              { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => requestDelete(row) }
+            ]"
+          />
+        </template>
+        <template #empty><EmptyState :title="t(failed ? 'admin.ops.alertRules.loadFailed' : 'admin.ops.alertRules.empty')" /></template>
+      </DataTable>
+    </div>
+  </BaseDialog>
 
-      <div class="flex items-center gap-2">
-        <button class="btn btn-sm btn-primary" :disabled="loading" @click="openCreate">
-          {{ t('admin.ops.alertRules.create') }}
-        </button>
-        <button
-          class="flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition-colors hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-dark-700 dark:text-gray-300 dark:hover:bg-dark-600"
-          :disabled="loading"
-          @click="load"
-        >
-          <Icon name="refresh" size="compact" :class="{ 'animate-spin': loading }" />
-          {{ t('common.refresh') }}
-        </button>
+  <BaseDialog
+    :show="showEditor"
+    :title="editingId ? t('admin.ops.alertRules.editTitle') : t('admin.ops.alertRules.createTitle')"
+    width="wide"
+    @close="showEditor = false"
+  >
+    <div v-if="draft" class="ag-sections">
+      <!-- What it watches. -->
+      <div class="ag-form">
+        <div>
+          <label class="input-label" :for="`${fieldId}-name`">{{ t('admin.ops.alertRules.form.name') }}</label>
+          <input :id="`${fieldId}-name`" v-model="draft.name" class="input" type="text" />
+        </div>
+        <div>
+          <label class="input-label" :for="`${fieldId}-description`">{{ t('admin.ops.alertRules.form.description') }}</label>
+          <input :id="`${fieldId}-description`" v-model="draft.description" class="input" type="text" />
+        </div>
       </div>
+      <SetSection :title="t('admin.ops.alertRules.sections.condition')">
+        <div>
+          <label class="input-label" :for="`${fieldId}-metric`">{{ t('admin.ops.alertRules.form.metric') }}</label>
+          <Select :id="`${fieldId}-metric`" v-model="draft.metric_type" :options="metricOptions" />
+          <p v-if="selectedMetricDefinition" class="input-hint">
+            {{ selectedMetricDefinition.description }}
+            {{
+              t('admin.ops.alertRules.hints.recommended', {
+                operator: selectedMetricDefinition.recommendedOperator,
+                threshold: selectedMetricDefinition.recommendedThreshold,
+                unit: selectedMetricDefinition.unit || ''
+              })
+            }}
+          </p>
+        </div>
+        <div>
+          <label :for="`${fieldId}-draft-group-id`" class="input-label">
+            {{ t('admin.ops.alertRules.form.groupId') }}<span v-if="isGroupMetricSelected" aria-hidden="true"> *</span>
+          </label>
+          <Select :id="`${fieldId}-draft-group-id`"
+            v-model="draftGroupId"
+            :options="groupOptions"
+            searchable
+            :placeholder="t('admin.ops.alertRules.form.groupPlaceholder')"
+            :error="isGroupMetricSelected && !draftGroupId"
+          />
+        </div>
+        <div>
+          <label class="input-label" :for="`${fieldId}-operator`">{{ t('admin.ops.alertRules.form.operator') }}</label>
+          <Select :id="`${fieldId}-operator`" v-model="draft.operator" :options="operatorOptions" :searchable="false" />
+        </div>
+        <div>
+          <label class="input-label" :for="`${fieldId}-threshold`">{{ t('admin.ops.alertRules.form.threshold') }}</label>
+          <input :id="`${fieldId}-threshold`" v-model.number="draft.threshold" class="input" type="number" step="any" />
+        </div>
+        <div>
+          <label class="input-label" :for="`${fieldId}-window`">{{ t('admin.ops.alertRules.form.window') }}</label>
+          <Select :id="`${fieldId}-window`" v-model="draft.window_minutes" :options="windowOptions" />
+        </div>
+        <div>
+          <label class="input-label" :for="`${fieldId}-sustained`">{{ t('admin.ops.alertRules.form.sustained') }}</label>
+          <input :id="`${fieldId}-sustained`" v-model.number="draft.sustained_minutes" class="input" type="number" min="1" max="1440" />
+        </div>
+      </SetSection>
+      <SetSection :title="t('admin.ops.alertRules.sections.notice')">
+        <div>
+          <label class="input-label" :for="`${fieldId}-severity`">{{ t('admin.ops.alertRules.form.severity') }}</label>
+          <Select :id="`${fieldId}-severity`" v-model="draft.severity" :options="severityOptions" />
+        </div>
+        <div>
+          <label class="input-label" :for="`${fieldId}-cooldown`">{{ t('admin.ops.alertRules.form.cooldown') }}</label>
+          <input :id="`${fieldId}-cooldown`" v-model.number="draft.cooldown_minutes" class="input" type="number" min="0" max="1440" />
+        </div>
+        <SettingRow :label="t('admin.ops.alertRules.form.notifyEmail')"><Toggle v-model="draft.notify_email" compact :aria-label="t('admin.ops.alertRules.form.notifyEmail')" /></SettingRow>
+        <SettingRow :label="t('admin.ops.alertRules.form.enabled')"><Toggle v-model="draft.enabled" compact :aria-label="t('admin.ops.alertRules.form.enabled')" /></SettingRow>
+      </SetSection>
     </div>
 
-    <div v-if="loading" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
-      {{ t('admin.ops.alertRules.loading') }}
-    </div>
+    <template #footer>
+      <p v-if="showMissing" class="ops-invalid" role="status">{{ editorValidation.errors.join(' · ') }}</p>
+      <button type="button" class="btn btn-secondary" :disabled="saving" @click="showEditor = false">{{ t('common.cancel') }}</button>
+      <button type="button" class="btn btn-primary" :disabled="saving" @click="save">{{ saving ? t('common.saving') : t('common.save') }}</button>
+    </template>
+  </BaseDialog>
 
-    <EmptyState v-else-if="sortedRules.length === 0" :title="t('admin.ops.alertRules.empty')" />
-
-    <div v-else class="max-h-[520px] overflow-hidden rounded-xl border border-gray-200 dark:border-dark-700">
-      <div class="max-h-[520px] overflow-y-auto">
-        <div v-if="!isDesktopViewport" class="divide-y divide-gray-100 dark:divide-dark-800">
-          <div v-for="row in sortedRules" :key="row.id" class="space-y-2 p-4">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-gray-900 dark:text-white">{{ row.name }}</div>
-                <div v-if="row.description" class="mt-0.5 line-clamp-2 text-[11px] text-gray-500 dark:text-gray-400">
-                  {{ row.description }}
-                </div>
-              </div>
-              <span class="shrink-0 text-xs font-bold text-gray-700 dark:text-gray-200">{{ row.severity }}</span>
-            </div>
-            <div class="text-xs text-gray-700 dark:text-gray-200">
-              <span class="font-mono">{{ row.metric_type }}</span>
-              <span class="mx-1 text-gray-400">{{ row.operator }}</span>
-              <span class="font-mono">{{ row.threshold }}</span>
-            </div>
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs text-gray-700 dark:text-gray-200">
-                {{ row.enabled ? t('common.enabled') : t('common.disabled') }}
-              </span>
-              <div class="flex items-center gap-2">
-                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">{{ t('common.edit') }}</button>
-                <button class="btn btn-sm btn-danger" @click="requestDelete(row)">{{ t('common.delete') }}</button>
-              </div>
-            </div>
-            <div v-if="row.updated_at" class="text-[10px] text-gray-400">
-              {{ formatDateTime(row.updated_at) }}
-            </div>
-          </div>
-        </div>
-        <table v-else class="min-w-full divide-y divide-gray-200 dark:divide-dark-700">
-          <thead class="sticky top-0 z-10 bg-gray-50 dark:bg-dark-900">
-            <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertRules.table.name') }}
-              </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertRules.table.metric') }}
-              </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertRules.table.severity') }}
-              </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertRules.table.enabled') }}
-              </th>
-              <th class="px-4 py-3 text-right text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertRules.table.actions') }}
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-800">
-            <tr v-for="row in sortedRules" :key="row.id" class="hover:bg-gray-50 dark:hover:bg-dark-700/50">
-              <td class="px-4 py-3">
-                <div class="text-xs font-bold text-gray-900 dark:text-white">{{ row.name }}</div>
-                <div v-if="row.description" class="mt-0.5 line-clamp-2 text-[11px] text-gray-500 dark:text-gray-400">
-                  {{ row.description }}
-                </div>
-                <div v-if="row.updated_at" class="mt-1 text-[10px] text-gray-400">
-                  {{ formatDateTime(row.updated_at) }}
-                </div>
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-xs text-gray-700 dark:text-gray-200">
-                <span class="font-mono">{{ row.metric_type }}</span>
-                <span class="mx-1 text-gray-400">{{ row.operator }}</span>
-                <span class="font-mono">{{ row.threshold }}</span>
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-200">
-                {{ row.severity }}
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-xs text-gray-700 dark:text-gray-200">
-                {{ row.enabled ? t('common.enabled') : t('common.disabled') }}
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-right text-xs">
-                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">{{ t('common.edit') }}</button>
-                <button class="ml-2 btn btn-sm btn-danger" @click="requestDelete(row)">{{ t('common.delete') }}</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <BaseDialog
-      :show="showEditor"
-      :title="editingId ? t('admin.ops.alertRules.editTitle') : t('admin.ops.alertRules.createTitle')"
-      width="wide"
-      @close="showEditor = false"
-    >
-      <div class="space-y-4">
-        <div v-if="!editorValidation.valid" class="rounded-xl bg-red-50 p-4 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">
-          <div class="font-bold">{{ t('admin.ops.alertRules.validation.title') }}</div>
-          <ul class="mt-1 list-disc pl-5">
-            <li v-for="e in editorValidation.errors" :key="e">{{ e }}</li>
-          </ul>
-        </div>
-
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div class="md:col-span-2">
-            <label class="input-label">{{ t('admin.ops.alertRules.form.name') }}</label>
-            <input :aria-label="t('admin.ops.alertRules.form.name')" v-model="draft!.name" class="input" type="text" />
-          </div>
-
-          <div class="md:col-span-2">
-            <label class="input-label">{{ t('admin.ops.alertRules.form.description') }}</label>
-            <input :aria-label="t('admin.ops.alertRules.form.description')" v-model="draft!.description" class="input" type="text" />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.metric') }}</label>
-            <Select :aria-label="t('admin.ops.alertRules.form.metric')" v-model="draft!.metric_type" :options="metricOptions" />
-            <div v-if="selectedMetricDefinition" class="mt-1 space-y-0.5 text-xs text-gray-500 dark:text-gray-400">
-              <p>{{ selectedMetricDefinition.description }}</p>
-              <p>
-                {{
-                  t('admin.ops.alertRules.hints.recommended', {
-                    operator: selectedMetricDefinition.recommendedOperator,
-                    threshold: selectedMetricDefinition.recommendedThreshold,
-                    unit: selectedMetricDefinition.unit || ''
-                  })
-                }}
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.operator') }}</label>
-            <Select :aria-label="t('admin.ops.alertRules.form.operator')" v-model="draft!.operator" :options="operatorOptions" />
-          </div>
-
-          <div class="md:col-span-2">
-            <label :for="`${fieldId}-draft-group-id`" class="input-label">
-              {{ t('admin.ops.alertRules.form.groupId') }}
-              <span v-if="isGroupMetricSelected" class="ml-1 text-red-500">*</span>
-            </label>
-            <Select :id="`${fieldId}-draft-group-id`"
-              v-model="draftGroupId"
-              :options="groupOptions"
-              searchable
-              :placeholder="t('admin.ops.alertRules.form.groupPlaceholder')"
-              :error="isGroupMetricSelected && !draftGroupId"
-            />
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ isGroupMetricSelected ? t('admin.ops.alertRules.hints.groupRequired') : t('admin.ops.alertRules.hints.groupOptional') }}
-            </p>
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.threshold') }}</label>
-            <input :aria-label="t('admin.ops.alertRules.form.threshold')" v-model.number="draft!.threshold" class="input" type="number" />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.severity') }}</label>
-            <Select :aria-label="t('admin.ops.alertRules.form.severity')" v-model="draft!.severity" :options="severityOptions" />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.window') }}</label>
-            <Select :aria-label="t('admin.ops.alertRules.form.window')" v-model="draft!.window_minutes" :options="windowOptions" />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.sustained') }}</label>
-            <input :aria-label="t('admin.ops.alertRules.form.sustained')" v-model.number="draft!.sustained_minutes" class="input" type="number" min="1" max="1440" />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.cooldown') }}</label>
-            <input :aria-label="t('admin.ops.alertRules.form.cooldown')" v-model.number="draft!.cooldown_minutes" class="input" type="number" min="0" max="1440" />
-          </div>
-
-          <div class="flex items-center justify-between rounded-xl bg-gray-50 px-4 py-3 dark:bg-dark-800/50 md:col-span-2">
-            <span class="text-xs font-bold text-gray-700 dark:text-gray-200">{{ t('admin.ops.alertRules.form.enabled') }}</span>
-            <input :aria-label="t('admin.ops.alertRules.form.enabled')" v-model="draft!.enabled" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
-          </div>
-
-          <div class="flex items-center justify-between rounded-xl bg-gray-50 px-4 py-3 dark:bg-dark-800/50 md:col-span-2">
-            <span class="text-xs font-bold text-gray-700 dark:text-gray-200">{{ t('admin.ops.alertRules.form.notifyEmail') }}</span>
-            <input :aria-label="t('admin.ops.alertRules.form.notifyEmail')" v-model="draft!.notify_email" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
-          </div>
-        </div>
-      </div>
-
-      <template #footer>
-        <div class="flex items-center justify-end gap-2">
-          <button class="btn btn-secondary" :disabled="saving" @click="showEditor = false">
-            {{ t('common.cancel') }}
-          </button>
-          <button class="btn btn-primary" :disabled="saving" @click="save">
-            {{ saving ? t('common.saving') : t('common.save') }}
-          </button>
-        </div>
-      </template>
-    </BaseDialog>
-
-    <ConfirmDialog
-      :show="showDeleteConfirm"
-      :title="t('admin.ops.alertRules.deleteConfirmTitle')"
-      :message="t('admin.ops.alertRules.deleteConfirmMessage')"
-      :confirmText="t('common.delete')"
-      :cancelText="t('common.cancel')"
-      @confirm="confirmDelete"
-      @cancel="cancelDelete"
-    />
-  </div>
+  <ConfirmDialog
+    :show="showDeleteConfirm"
+    :title="t('admin.ops.alertRules.deleteConfirmTitle')"
+    :subject="pendingDelete?.name"
+    :message="t('admin.ops.alertRules.deleteConfirmMessage')"
+    :confirmText="t('common.delete')"
+    :cancelText="t('common.cancel')"
+    danger
+    @confirm="confirmDelete"
+    @cancel="cancelDelete"
+  />
 </template>
+
+<style scoped>
+.rules-make { grid-area: 1 / 2; }
+:root body .ops-line:not(#ag) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A card has the room for the words themselves. */
+:root body .ops-line[data-wrap]:not(#ag) { white-space: normal; overflow-wrap: anywhere; }
+:root body small.ops-line:not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+.ops-condition { overflow-wrap: anywhere; }
+:root body [data-testid='ops-alert-rules'] :deep(.table-wrapper tr > [data-column='name']):not(#ag):not(#ag) { width: 34%; }
+:root body .ops-invalid:not(#ag) { font-size: var(--ag-type-caption); line-height: 20px; color: var(--ag-crit-ink) !important; }
+</style>

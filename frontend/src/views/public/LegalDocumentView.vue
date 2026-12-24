@@ -1,106 +1,34 @@
 <template>
-  <div class="min-h-screen bg-gray-50 text-gray-900 dark:bg-dark-950 dark:text-white">
-    <header class="ag-public-header sticky top-0 z-30 border-y border-gray-200 bg-white/95 dark:border-dark-800 dark:bg-dark-900/95">
-      <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-        <RouterLink to="/home" class="flex min-w-0 items-center gap-3">
-          <template v-if="settings">
-            <!-- The mark is the letters AG: no wordmark beside it (owner, 6 December 2026); the name stays for screen readers. -->
-            <AgGlitchMark class="flex-shrink-0" :size="52" :label="siteName" />
-            <span class="sr-only">{{ siteName }}</span>
-          </template>
-          <template v-else>
-            <span class="h-10 w-10 flex-shrink-0 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700" aria-hidden="true"></span>
-            <span class="h-5 w-28 animate-pulse rounded bg-gray-200 dark:bg-dark-700" aria-hidden="true"></span>
-          </template>
-        </RouterLink>
-        <RouterLink
-          to="/login"
-          class="inline-flex flex-shrink-0 items-center justify-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-primary-600/20 transition hover:bg-primary-700"
-        >
-          {{ t('home.login') }}
-        </RouterLink>
+  <AuthLayout :title="pageTitle" :log="false" class="ag-legal">
+    <div class="ag-auth-step">
+      <div v-if="loading" class="ag-auth-body ag-auth-say"><LoadingSpinner /></div>
+      <div v-else-if="notice" class="ag-auth-body ag-auth-say"><p :role="loadError ? 'alert' : 'status'"><Sentences :text="notice" /></p></div>
+      <template v-else>
+        <p v-if="updatedAt" class="ag-auth-note">{{ t('legal.updatedAt', { date: updatedAt }) }}</p>
+        <article class="ag-auth-body legal-document-content" v-html="renderedHtml"></article>
+      </template>
+      <div class="ag-floor">
+        <RouterLink to="/home" class="btn btn-secondary">{{ t('nav.palette.home') }}</RouterLink>
+        <RouterLink to="/login" class="btn btn-secondary">{{ t('home.login') }}</RouterLink>
       </div>
-    </header>
-
-    <main class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
-      <PageLoading v-if="loading" />
-
-      <section
-        v-else-if="loadError"
-        class="rounded-lg border border-red-200 bg-red-50 p-6 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
-      >
-        <h1 class="text-lg font-semibold">{{ t('legal.loadFailed') }}</h1>
-        <p class="mt-2 text-sm">{{ t('legal.retryLater') }}</p>
-      </section>
-
-      <section
-        v-else-if="!currentDocument"
-        class="rounded-lg border border-gray-200 bg-white p-6 dark:border-dark-700 dark:bg-dark-900"
-      >
-        <div class="flex items-start gap-3">
-          <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md bg-gray-100 text-gray-600 dark:bg-dark-800 dark:text-dark-300">
-            <Icon name="document" size="sm" />
-          </span>
-          <div>
-            <h1 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('legal.notFound') }}</h1>
-            <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-dark-300">
-              {{ t('legal.notFoundDescription') }}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <article v-else>
-        <div class="mb-8 border-b border-gray-200 pb-6 dark:border-dark-700">
-          <div class="flex items-start gap-4">
-            <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-md bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
-              <Icon :name="documentIcon" size="md" />
-            </span>
-            <div class="min-w-0">
-              <p class="text-sm font-medium text-primary-700 dark:text-primary-300">{{ documentTypeLabel }}</p>
-              <h1 class="mt-2 break-words text-2xl font-bold tracking-normal text-gray-950 dark:text-white sm:text-3xl">
-                {{ currentDocument.title }}
-              </h1>
-              <p v-if="updatedAt" class="mt-3 text-sm text-gray-500 dark:text-dark-400">
-                {{ t('legal.updatedAt', { date: updatedAt }) }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div
-          v-if="hasContent"
-          class="legal-document-content"
-          v-html="renderedHtml"
-        ></div>
-        <div
-          v-else
-          class="rounded-lg border border-dashed border-gray-300 bg-white px-6 py-14 text-center text-sm text-gray-500 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-400"
-        >
-          {{ t('legal.empty') }}
-        </div>
-      </article>
-    </main>
-  </div>
+    </div>
+  </AuthLayout>
 </template>
 
 <script setup lang="ts">
-import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
-import PageLoading from '@/components/common/PageLoading.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { useI18n } from 'vue-i18n'
-import Icon from '@/components/icons/Icon.vue'
 import { getLocale } from '@/i18n'
-import { DEFAULT_SITE_NAME } from '@/utils/branding'
+import { AuthLayout } from '@/components/layout'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import Sentences from '@/components/auth/Sentences.vue'
 import { useAppStore } from '@/stores/app'
 import type { LoginAgreementDocument } from '@/types'
 import zhAdminCompliance from '../../../../docs/legal/admin-compliance.zh.md?raw'
 import enAdminCompliance from '../../../../docs/legal/admin-compliance.en.md?raw'
-
-type LegalDocumentIcon = 'document' | 'shield' | 'globe' | 'cog'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -117,19 +45,15 @@ marked.setOptions({
 const documentId = computed(() => String(route.params.documentId || ''))
 const isAdminComplianceDocument = computed(() => documentId.value === 'admin-compliance')
 const documents = computed(() => settings.value?.login_agreement_documents ?? [])
-const siteName = computed(() => settings.value?.site_name || DEFAULT_SITE_NAME)
 const updatedAt = computed(() =>
   isAdminComplianceDocument.value ? '' : settings.value?.login_agreement_updated_at || ''
-)
-const documentTypeLabel = computed(() =>
-  isAdminComplianceDocument.value ? t('legal.adminCompliance') : t('legal.loginAgreement')
 )
 
 const currentDocument = computed<LoginAgreementDocument | null>(() => {
   if (isAdminComplianceDocument.value) {
     return {
       id: 'admin-compliance',
-      title: t('adminCompliance.title'),
+      title: t('legal.adminCompliance'),
       content_md: getLocale() === 'zh' ? zhAdminCompliance : enAdminCompliance
     }
   }
@@ -140,30 +64,27 @@ const currentDocument = computed<LoginAgreementDocument | null>(() => {
   return documents.value.find((doc) => doc.id === id) ?? null
 })
 
-const hasContent = computed(() => Boolean(currentDocument.value?.content_md?.trim()))
-
-const renderedHtml = computed(() => {
-  const content = currentDocument.value?.content_md?.trim() || ''
-  if (!content) {
-    return ''
-  }
-  const html = marked.parse(content) as string
-  return DOMPurify.sanitize(html)
+const pageTitle = computed(() => {
+  if (loading.value) return t('legal.loginAgreement')
+  if (loadError.value) return t('legal.loadFailed')
+  return currentDocument.value?.title || t('legal.notFound')
 })
 
-const documentIcon = computed<LegalDocumentIcon>(() => {
+// A document that begins with its own name does not say it twice: the frame's head has it.
+const content = computed(() => {
+  const text = currentDocument.value?.content_md?.trim() || ''
+  const heading = /^#[ \t]+(.+?)[ \t]*(?:\r?\n|$)/.exec(text)
   const title = currentDocument.value?.title || ''
-  if (title.includes('政策') || title.includes('隐私')) {
-    return 'shield'
-  }
-  if (title.includes('国家') || title.includes('地区')) {
-    return 'globe'
-  }
-  if (title.includes('特定')) {
-    return 'cog'
-  }
-  return 'document'
+  return heading && (title.includes(heading[1]!) || heading[1]!.includes(title)) ? text.slice(heading[0].length).trim() : text
 })
+
+const notice = computed(() => {
+  if (loadError.value) return t('legal.retryLater')
+  if (!currentDocument.value) return t('legal.notFoundDescription')
+  return content.value ? '' : t('legal.empty')
+})
+
+const renderedHtml = computed(() => (content.value ? DOMPurify.sanitize(marked.parse(content.value) as string) : ''))
 
 onMounted(async () => {
   loadError.value = false
@@ -176,84 +97,22 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.legal-document-content {
-  line-height: 1.75;
-  overflow-wrap: anywhere;
-  color: inherit;
-}
-
-.legal-document-content :deep(h1) {
-  @apply mb-4 mt-8 border-b border-gray-200 pb-3 text-3xl font-bold dark:border-dark-700;
-}
-
-.legal-document-content :deep(h2) {
-  @apply mb-3 mt-7 text-2xl font-bold;
-}
-
-.legal-document-content :deep(h3) {
-  @apply mb-2 mt-6 text-xl font-semibold;
-}
-
-.legal-document-content :deep(h4) {
-  @apply mb-2 mt-5 text-lg font-semibold;
-}
-
-.legal-document-content :deep(p) {
-  @apply mb-4 text-gray-700 dark:text-dark-200;
-}
-
-.legal-document-content :deep(a) {
-  @apply text-primary-600 underline underline-offset-4 hover:text-primary-700 dark:text-primary-300 dark:hover:text-primary-200;
-}
-
-.legal-document-content :deep(ul) {
-  @apply mb-4 list-disc pl-6;
-}
-
-.legal-document-content :deep(ol) {
-  @apply mb-4 list-decimal pl-6;
-}
-
-.legal-document-content :deep(li) {
-  @apply mb-1 text-gray-700 dark:text-dark-200;
-}
-
-.legal-document-content :deep(blockquote) {
-  @apply my-5 border-l-4 border-gray-300 pl-4 text-gray-600 dark:border-dark-600 dark:text-dark-300;
-}
-
-.legal-document-content :deep(code) {
-  @apply rounded bg-gray-100 px-1.5 py-0.5 font-mono text-sm dark:bg-dark-800;
-}
-
-.legal-document-content :deep(pre) {
-  @apply my-5 overflow-x-auto rounded-lg p-4;
-  background: var(--ag-paper);
-  color: var(--ag-ink);
-  border: 1px solid var(--ag-rule);
-}
-
-.legal-document-content :deep(pre code) {
-  @apply bg-transparent p-0 text-inherit;
-}
-
-.legal-document-content :deep(table) {
-  @apply my-5 block w-full overflow-x-auto border-collapse;
-}
-
-.legal-document-content :deep(th) {
-  @apply border border-gray-300 bg-gray-50 px-3 py-2 text-left font-semibold dark:border-dark-600 dark:bg-dark-800;
-}
-
-.legal-document-content :deep(td) {
-  @apply border border-gray-300 px-3 py-2 dark:border-dark-600;
-}
-
-.legal-document-content :deep(img) {
-  @apply my-5 h-auto max-w-full rounded-lg;
-}
-
-.legal-document-content :deep(hr) {
-  @apply my-7 border-gray-200 dark:border-dark-700;
-}
+/* A document is read, not answered: its lines keep the left margin, its blocks keep the frame's. */
+.legal-document-content { align-content: start !important; padding: calc(var(--ag-u) * 1.5); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+.legal-document-content :deep(> :first-child) { margin-top: 0 !important; }
+.legal-document-content :deep(> :last-child) { margin-bottom: 0 !important; }
+:root body .legal-document-content :deep(:is(h1, h2, h3, h4, h5, h6):not(#ag)) { margin: calc(var(--ag-u) * 2) 0 var(--ag-u); font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
+:root body .legal-document-content :deep(:is(h1, h2):not(#ag)) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
+.legal-document-content :deep(:is(p, ul, ol, blockquote, pre, table, img)) { margin: 0 0 var(--ag-u); }
+.legal-document-content :deep(ul) { padding-left: 24px; list-style: square; }
+.legal-document-content :deep(ol) { padding-left: 32px; list-style: decimal; }
+.legal-document-content :deep(li) { margin-bottom: 8px; }
+.legal-document-content :deep(a) { text-decoration: underline; text-underline-offset: 4px; }
+.legal-document-content :deep(blockquote) { padding-left: var(--ag-u); border-left: 1px solid var(--ag-rule); }
+.legal-document-content :deep(pre) { overflow-x: auto; padding: var(--ag-u); border: 1px solid var(--ag-rule); }
+.legal-document-content :deep(table) { display: block; overflow-x: auto; border-collapse: collapse; }
+.legal-document-content :deep(:is(th, td)) { padding: 8px 12px; border: 1px solid var(--ag-rule); text-align: left; }
+.legal-document-content :deep(img) { height: auto; max-width: 100%; }
+.legal-document-content :deep(hr) { margin: calc(var(--ag-u) * 2) 0; border: 0; border-top: 1px solid var(--ag-rule); }
+@media (max-width: 767px) { .legal-document-content { padding: var(--ag-u); } }
 </style>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import SettingRow from '@/components/common/SettingRow.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 import { QUOTA_THRESHOLD_TYPE_FIXED, QUOTA_THRESHOLD_TYPE_PERCENTAGE, type QuotaThresholdType } from '@/constants/account'
@@ -20,35 +21,50 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="flex items-center gap-1.5">
-    <Toggle
-      :model-value="enabled"
-      @update:model-value="emit('update:enabled', $event)"
-      :aria-label="t('admin.accounts.quotaNotify.enabled')"
-      compact
-    />
-    <template v-if="enabled">
+  <div class="quota-notify">
+    <SettingRow :label="t('admin.accounts.quotaNotify.alert')">
+      <Toggle
+        :model-value="enabled"
+        compact
+        :aria-label="t('admin.accounts.quotaNotify.enabled')"
+        @update:model-value="emit('update:enabled', $event)"
+      />
+    </SettingRow>
+    <div v-if="enabled" class="quota-pair">
       <input
         v-if="thresholdType === QUOTA_THRESHOLD_TYPE_PERCENTAGE"
         :aria-label="t('admin.accounts.quotaNotify.percent')"
         :value="threshold"
-        @input="emit('update:threshold', parseFloat(($event.target as HTMLInputElement).value) || null)"
         type="number"
         min="0"
-        :max="thresholdType === QUOTA_THRESHOLD_TYPE_PERCENTAGE ? 100 : undefined"
-        :step="thresholdType === QUOTA_THRESHOLD_TYPE_PERCENTAGE ? 1 : 0.01"
-        class="input py-1 text-sm flex-1 min-w-0"
+        max="100"
+        step="1"
+        class="input"
+        @input="emit('update:threshold', parseFloat(($event.target as HTMLInputElement).value) || null)"
       />
-      <CurrencyInput v-else :aria-label="t('admin.accounts.quotaNotify.threshold')" :model-value="threshold" @update:model-value="emit('update:threshold', $event === '' ? null : $event)" min="0" step="0.01" class="input py-1 text-sm flex-1 min-w-0" />
+      <CurrencyInput
+        v-else
+        :aria-label="t('admin.accounts.quotaNotify.threshold')"
+        :model-value="threshold"
+        min="0"
+        step="0.01"
+        class="input"
+        @update:model-value="emit('update:threshold', $event === '' ? null : $event)"
+      />
       <select
         :aria-label="t('admin.accounts.quotaNotify.unit')"
         :value="thresholdType || QUOTA_THRESHOLD_TYPE_FIXED"
+        class="input"
         @change="emit('update:thresholdType', ($event.target as HTMLSelectElement).value as QuotaThresholdType)"
-        class="input py-1 text-xs w-[4.5rem] flex-shrink-0 text-center"
       >
         <option :value="QUOTA_THRESHOLD_TYPE_FIXED">¥</option>
         <option :value="QUOTA_THRESHOLD_TYPE_PERCENTAGE">%</option>
       </select>
-    </template>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.quota-notify { display: grid; gap: 8px; }
+.quota-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+</style>

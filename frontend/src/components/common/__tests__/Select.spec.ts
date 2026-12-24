@@ -104,17 +104,17 @@ describe('Select dropdown viewport constraints', () => {
     }
   })
 
-  it('keeps the 200px minimum width and lines up with the trigger when there is room', async () => {
+  it('takes the width of its trigger and hangs on the same axis when there is room', async () => {
     setViewport(1024)
     mockTriggerRect(20, 80)
-    mockListBox()
+    mockListBox({ width: 80 })
 
     const dropdown = await openSelect()
 
     expect(dropdown).not.toBeNull()
     expect(dropdown?.style.position).toBe('fixed')
     expect(dropdown?.style.left).toBe('20px')
-    expect(dropdown?.style.minWidth).toBe('200px')
+    expect(dropdown?.style.minWidth).toBe('80px')
     expect(dropdown?.style.maxWidth).toBe('1000px')
   })
 
@@ -125,7 +125,7 @@ describe('Select dropdown viewport constraints', () => {
 
     const dropdown = await openSelect()
 
-    expect(dropdown?.style.minWidth).toBe('200px')
+    expect(dropdown?.style.minWidth).toBe('80px')
     expect(dropdown?.style.maxWidth).toBe('296px')
     expect(dropdown?.style.left).toBe('108px')
   })
@@ -138,8 +138,34 @@ describe('Select dropdown viewport constraints', () => {
     const dropdown = await openSelect()
 
     expect(dropdown?.style.left).toBe('12px')
-    expect(dropdown?.style.minWidth).toBe('200px')
+    expect(dropdown?.style.minWidth).toBe('80px')
     expect(dropdown?.style.maxWidth).toBe('296px')
+  })
+
+  it('hangs a list that is wider than its field by the left edge', async () => {
+    setViewport(1024)
+    mockTriggerRect(400, 80)
+    mockListBox({ width: 200 })
+
+    const dropdown = await openSelect()
+
+    expect(dropdown?.style.left).toBe('400px')
+  })
+
+  it('hangs a list that is wider than its room on the axis of the room', async () => {
+    setViewport(1024)
+    mockTriggerRect(400, 80)
+    mockListBox({ width: 200 })
+    const room = document.createElement('div')
+    room.className = 'ag-title-side'
+    document.body.append(room)
+    const wrapper = mount(Select, { attachTo: room, props: { modelValue: 'a', options: [{ value: 'a', label: 'A' }] } })
+    unmountWrapper = () => wrapper.unmount()
+    await wrapper.get('button').trigger('click')
+    await nextTick()
+
+    // Axis 440, list 200 wide: 340 to 540.
+    expect(document.querySelector<HTMLElement>('.select-dropdown-portal')?.style.left).toBe('340px')
   })
 
   it('keeps the list of an offscreen-right trigger inside the screen', async () => {
@@ -162,8 +188,9 @@ describe('Select dropdown viewport constraints', () => {
     const dropdown = await openSelect()
 
     expect(dropdown?.dataset.side).toBe('bottom')
-    expect(dropdown?.style.top).toBe('249px')
-    expect(dropdown?.style.maxHeight).toBe('219px')
+    // The list shares the field's lower border: 245 less that one pixel.
+    expect(dropdown?.style.top).toBe('244px')
+    expect(dropdown?.style.maxHeight).toBe('224px')
   })
 
   it('opens above the trigger when only the room above holds the list', async () => {
@@ -174,8 +201,8 @@ describe('Select dropdown viewport constraints', () => {
     const dropdown = await openSelect()
 
     expect(dropdown?.dataset.side).toBe('top')
-    expect(dropdown?.style.top).toBe('196px')
-    expect(dropdown?.style.maxHeight).toBe('484px')
+    expect(dropdown?.style.top).toBe('201px')
+    expect(dropdown?.style.maxHeight).toBe('489px')
   })
 })
 

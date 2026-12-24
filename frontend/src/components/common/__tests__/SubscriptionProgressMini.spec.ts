@@ -62,7 +62,7 @@ describe('subscription header allowance', () => {
   it.each(['en', 'zh'])('names the selected plan, period and real zero in %s', (locale) => {
     seed()
     const wrapper = render(locale)
-    expect(wrapper.text()).toContain('Studio plan')
+    // The readout says the period and what is left; the plan's name is its accessible name and heads the panel.
     expect(wrapper.get('[data-testid="subscription-mini-remaining"]').text()).toContain('¥210.00')
     expect(wrapper.text()).toContain(locale === 'en' ? 'Weekly' : '每周')
     expect(wrapper.get('button').attributes('aria-label')).toContain('Studio plan')
@@ -71,8 +71,8 @@ describe('subscription header allowance', () => {
   it('uses stable urgency order and exposes every plan and period without pooling', async () => {
     seed([plan({ id: 9 }), plan({ id: 2, group: { name: 'Other plan', daily_limit_usd: 10, weekly_limit_usd: 100, monthly_limit_usd: 25 } as Group })])
     const wrapper = render()
-    expect(wrapper.text()).toContain('Other plan')
-    expect(wrapper.get('.subscription-mini-more').text()).toBe('+1 plan')
+    expect(wrapper.get('button').attributes('aria-label')).toContain('Other plan')
+    expect(wrapper.get('button').attributes('aria-label')).toContain('+1 plan')
     await wrapper.get('button').trigger('click')
     expect(wrapper.findAll('[data-plan-id]').map((node) => node.attributes('data-plan-id'))).toEqual(['2', '9'])
     expect(wrapper.get('[role="dialog"]').text()).toContain('Weekly')

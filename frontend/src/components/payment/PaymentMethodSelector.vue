@@ -1,44 +1,24 @@
 <template>
-  <div>
-    <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-      {{ t('payment.paymentMethod') }}
-    </label>
-    <div
-      data-testid="payment-method-grid"
-      class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+  <!-- The ways to pay, one room each: the wallet's own mark and its name. A single way is a fact, not a choice. -->
+  <div class="ag-rooms" data-pair role="group" :aria-label="t('payment.paymentMethod')" data-testid="payment-method-grid" :style="{ '--ag-rooms': columns }">
+    <component
+      :is="sortedMethods.length > 1 ? PaymentChoice : 'p'"
+      v-for="(method, index) in sortedMethods"
+      :key="method.type"
+      class="min-w-0"
+      :class="{ 'pay-method-only': sortedMethods.length === 1 }"
+      :title="methodLabel(method)"
+      v-bind="sortedMethods.length > 1 ? { pressed: selected === method.type, disabled: !method.available } : {}"
+      :style="lastRoom(index, sortedMethods.length, columns)"
+      @click="method.available && emit('select', method.type)"
     >
-      <button
-        v-for="method in sortedMethods"
-        :key="method.type"
-        type="button"
-        :title="methodLabel(method)"
-        :disabled="!method.available"
-        :class="[
-          'relative flex h-[60px] min-w-0 flex-col items-center justify-center rounded-lg border px-3 transition-all',
-          !method.available
-            ? 'cursor-not-allowed border-gray-200 bg-gray-50 opacity-50 dark:border-dark-700 dark:bg-dark-800/50'
-            : selected === method.type
-              ? methodSelectedClass(method.type)
-              : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200 dark:hover:border-dark-500',
-        ]"
-        @click="method.available && emit('select', method.type)"
-      >
-        <span class="flex w-full min-w-0 items-center justify-center gap-2">
-          <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-7 w-7 shrink-0 object-contain" />
-          <span class="flex min-w-0 flex-col items-start leading-none">
-            <span data-testid="payment-method-label" class="block w-full truncate text-base font-semibold">
-              {{ methodLabel(method) }}
-            </span>
-            <span
-              v-if="method.fee_rate > 0"
-              class="text-[10px] tracking-wide text-gray-500 dark:text-dark-400"
-            >
-              {{ t('payment.fee') }} {{ method.fee_rate }}%
-            </span>
-          </span>
-        </span>
-      </button>
-    </div>
+      <span class="pay-method">
+        <img :src="methodIcon(method.type)" alt="" />
+        <span data-testid="payment-method-label" class="truncate">{{ methodLabel(method) }}</span>
+        <!-- One way with a fee makes the fee part of the choice: every room then says its own, on one line. -->
+        <span v-if="sortedMethods.some(item => item.fee_rate > 0)" class="pay-method-fee">{{ t('payment.fee') }} {{ method.fee_rate }}%</span>
+      </span>
+    </component>
   </div>
 </template>
 
@@ -51,6 +31,8 @@ import wxpayIcon from '@/assets/icons/wxpay.svg'
 import stripeIcon from '@/assets/icons/stripe.svg'
 import airwallexIcon from '@/assets/icons/airwallex.svg'
 import paymentIcon from '@/assets/icons/payment.svg'
+import PaymentChoice from './PaymentChoice.vue'
+import { lastRoom, roomColumns } from './rooms'
 
 export interface PaymentMethodOption {
   type: string
@@ -87,6 +69,8 @@ const sortedMethods = computed(() => {
   })
 })
 
+const columns = computed(() => roomColumns(sortedMethods.value.length))
+
 function methodIcon(type: string): string {
   if (isBuiltInAlipayMethod(type)) return METHOD_ICONS.alipay
   if (isBuiltInWxpayMethod(type)) return METHOD_ICONS.wxpay
@@ -97,12 +81,12 @@ function methodIcon(type: string): string {
 function methodLabel(method: PaymentMethodOption): string {
   return method.display_name || t(`payment.methods.${method.type}`, method.type)
 }
-
-function methodSelectedClass(type: string): string {
-  if (isBuiltInAlipayMethod(type)) return 'border-[#02A9F1] bg-blue-50 text-gray-900 shadow-sm dark:bg-blue-950 dark:text-gray-100'
-  if (isBuiltInWxpayMethod(type)) return 'border-[#09BB07] bg-green-50 text-gray-900 shadow-sm dark:bg-green-950 dark:text-gray-100'
-  if (type === 'stripe') return 'border-[#676BE5] bg-indigo-50 text-gray-900 shadow-sm dark:bg-indigo-950 dark:text-gray-100'
-  if (type === 'airwallex') return 'border-[#FF6B3D] bg-orange-50 text-gray-900 shadow-sm dark:border-[#FF8E3C] dark:bg-orange-950 dark:text-gray-100'
-  return 'border-primary-500 bg-primary-50 text-gray-900 shadow-sm dark:bg-primary-950 dark:text-gray-100'
-}
 </script>
+
+<style scoped>
+.pay-method { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; max-width: 100%; }
+.pay-method > img { flex: none; width: 24px; height: 24px; object-fit: contain; }
+:root body .pay-choice:disabled .pay-method > img:not(#ag) { filter: grayscale(1); opacity: .5; }
+:root body .pay-method-fee:not(#ag) { flex: 1 0 100%; font-size: var(--ag-type-caption); font-weight: 400; line-height: 16px; text-align: center; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.pay-method-only { display: grid; place-items: center; min-height: calc(var(--ag-u) * 4); margin: 0; }
+</style>

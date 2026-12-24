@@ -104,15 +104,56 @@ async function expectReadable(page: Page) {
   return report
 }
 
+test('payment overview: a wide chart writes 200,000,000 in full and has room for it, through a resize', async ({ page }, info) => {
+  await prepare(page, 'light', true, 'admin', 'zh')
+  const daily = Array.from({ length: 30 }, (_, day) => ({ date: new Date(Date.UTC(2026, 10, 12 + day)).toISOString().slice(0, 10), amount: { CNY: 205_000_000 - day * 3_000_000 }, count: 2 }))
+  const total = daily.reduce((sum, day) => sum + day.amount.CNY, 0)
+  await page.route('**/api/v1/admin/payment/dashboard**', route => route.fulfill(ok({ today_amount: daily.at(-1)!.amount, total_amount: { CNY: total }, avg_amount: { CNY: total / 60 }, total_count: 60, today_count: 2, daily_series: daily, payment_methods: [], top_users: {} })))
+  await page.goto('/admin/orders/dashboard', { waitUntil: 'networkidle' })
+  const report = await expectReadable(page)
+  // A phone's compact axis prints 200M, which fits either way.
+  if (info.project.name === 'desktop') expect(report.axes.some((axis) => axis.need > 56), 'the figures need more than the old 56px gutter').toBe(true)
+  const size = page.viewportSize()!
+  await page.setViewportSize({ width: Math.max(360, Math.round(size.width * 0.7)), height: size.height })
+  await expectReadable(page)
+  await page.setViewportSize(size)
+  await expectReadable(page)
+})
+
+// The owner, 5 December: "keep everything vertically comparable … cross-referencing each other".
+test('operations page: a moment stands at one place in both trends, one above the other', async ({ page }) => {
+  await prepare(page, 'light', true, 'admin', 'zh')
+  const minutes = Array.from({ length: 60 }, (_, minute) => new Date(Date.UTC(2026, 11, 7, 9, minute)).toISOString())
+  await page.route('**/api/v1/admin/ops/dashboard/snapshot-v2**', route => route.fulfill(ok({
+    ...(fixtureResponse('/admin/ops/dashboard/snapshot-v2') as object),
+    throughput_trend: { bucket: '1m', points: minutes.map((bucket_start, minute) => ({ bucket_start, request_count: 40 + minute, token_consumed: 9000, qps: 1 + minute / 20, tps: 9000 + minute * 90 })) },
+    error_trend: { bucket: '1m', points: minutes.map((bucket_start, minute) => ({ bucket_start, error_count_total: minute % 3, business_limited_count: 0, error_count_sla: minute % 3, upstream_error_count_excl_429_529: minute % 2, upstream_429_count: 0, upstream_529_count: 0 })) },
+  })))
+  await page.goto('/admin/ops', { waitUntil: 'networkidle' })
+  await expect(page.getByTestId('ops-throughput').locator('canvas')).toBeVisible()
+  await expect(page.getByTestId('ops-error-trend').locator('canvas')).toBeVisible()
+  await expectReadable(page)
+  const charts = await withChartLibrary(page, Chart => (Object.values(Chart.instances) as any[])
+    .filter(chart => chart.canvas?.closest('[data-ag-time-group="ops-trends"]'))
+    .map(chart => {
+      const box = chart.canvas.getBoundingClientRect()
+      return { name: chart.canvas.closest('[data-testid]')!.dataset.testid as string, top: box.top, bottom: box.bottom, at: [0, 30, 59].map(minute => box.left + chart.scales.x.getPixelForValue(minute)) }
+    }))
+  const [traffic, errors] = ['ops-throughput', 'ops-error-trend'].map(name => charts.find(chart => chart.name === name)!)
+  expect(errors!.top, 'errors stand under the traffic').toBeGreaterThan(traffic!.bottom)
+  for (const [index, x] of traffic!.at.entries()) expect(Math.abs(errors!.at[index]! - x), 'the same minute, the same place').toBeLessThanOrEqual(1)
+})
+
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme} admin dashboard: 200M tick labels fit their linked gutter, through a resize`, async ({ page }, info) => {
+  test(`${theme} admin dashboard: 200M tick labels fit their linked gutter, through a resize`, async ({ page }) => {
     await prepare(page, theme, true, 'admin', 'zh')
     await page.route('**/api/v1/admin/dashboard/snapshot-v2**', (route) => route.fulfill(ok({ ...(fixtureResponse('/admin/dashboard/snapshot-v2') as object), trend: bigTrend, granularity: 'hour' })))
     await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
     const report = await expectReadable(page)
-    // On a wide chart these figures print in full (200.00M) and need more than the old fixed 56px; a phone's compact axes
-    // print 200M, which fits either way.
-    if (info.project.name === 'desktop') expect(report.axes.some((axis) => axis.need > 56), 'the figures need more than the old 56px gutter').toBe(true)
+    // Since 23 December 2026 a trend and its key are halves of one frame, so no window makes this chart wider than 640px and
+    // its axis prints the short 200M, which fits the gutter's floor. A wide chart, whose figures need more than the old fixed
+    // 56px, is the payment overview's (below).
+    expect(report.axes.some((axis) => axis.need > 36), 'the figures were drawn and measured').toBe(true)
     const size = page.viewportSize()!
     await page.setViewportSize({ width: Math.max(360, Math.round(size.width * 0.7)), height: size.height })
     await expectReadable(page)

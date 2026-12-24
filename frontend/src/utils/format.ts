@@ -149,7 +149,7 @@ export function formatDateTime(
   options?: Intl.DateTimeFormatOptions,
   localeOverride?: string
 ): string {
-  return formatDate(date, options, localeOverride)
+  return formatDate(date, options, localeOverride).replace(', ', ' ')
 }
 
 /**
@@ -170,7 +170,7 @@ export function formatDateTimeToMinute(
       hour12: false
     },
     localeOverride
-  )
+  ).replace(', ', ' ')
 }
 
 /**

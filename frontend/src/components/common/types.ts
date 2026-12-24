@@ -19,8 +19,9 @@ export interface Column {
    *   lead   – a full-width line under the title (label for screen readers only)
    *   pair   – a small figure that shares a line with its neighbours, label above
    *   block  – a full-width section, label above
+   *   more   – shown once the reader opens the card
    */
-  mobileRole?: 'select' | 'title' | 'corner' | 'lead' | 'pair' | 'block'
+  mobileRole?: 'select' | 'title' | 'corner' | 'lead' | 'pair' | 'block' | 'more'
   sortable?: boolean
   class?: string
   formatter?: (value: any, row: any) => string

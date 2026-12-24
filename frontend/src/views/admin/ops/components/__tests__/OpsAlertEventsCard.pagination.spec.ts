@@ -25,7 +25,8 @@ const rows = (first: number, count = 10) => Array.from({ length: count }, (_, i)
 }))
 type View = { events: ReturnType<typeof rows>; loading: boolean; loadingMore: boolean; hasMore: boolean; loadMore: () => Promise<void> }
 function mountCard() {
-  const wrapper = shallowMount(OpsAlertEventsCard)
+  // The filters stand in the shared phone disclosure, which only passes its slot on.
+  const wrapper = shallowMount(OpsAlertEventsCard, { global: { stubs: { PhoneFilterDisclosure: { template: '<div><slot /></div>' } } } })
   return { wrapper, vm: wrapper.vm as unknown as View }
 }
 
@@ -68,5 +69,25 @@ describe('alert events filtered pagination', () => {
     await nextLoad
     expect(vm.events.map(row => row.id)).toEqual([...rows(100), ...rows(110, 1)].map(row => row.id))
     expect(vm.hasMore).toBe(false)
+  })
+
+  it('follows the page refresh without a notice, and keeps older pages open', async () => {
+    listAlertEvents.mockResolvedValueOnce(rows(100)).mockResolvedValueOnce(rows(110, 3))
+    const { wrapper, vm } = mountCard()
+    await flushPromises()
+    await vm.loadMore()
+    expect(vm.events).toHaveLength(13)
+    // Ten newest: one new alert on top, the first nine known already and one of them over.
+    listAlertEvents.mockResolvedValueOnce([{ ...rows(99, 1)[0]! }, { ...rows(100, 1)[0]!, status: 'resolved' }, ...rows(101, 8)])
+    await wrapper.setProps({ refreshToken: 1 })
+    await flushPromises()
+    expect(vm.events.map(row => row.id)).toEqual([99, ...rows(100).map(row => row.id), 110, 111, 112])
+    expect(vm.events[1]!.status).toBe('resolved')
+    expect(wrapper.emitted('firing')).toEqual([[10], [9]])
+    listAlertEvents.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.setProps({ refreshToken: 2 })
+    await flushPromises()
+    expect(showError).not.toHaveBeenCalled()
+    expect(vm.events).toHaveLength(14)
   })
 })

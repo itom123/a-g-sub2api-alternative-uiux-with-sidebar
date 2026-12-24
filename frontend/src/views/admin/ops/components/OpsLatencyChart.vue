@@ -5,14 +5,17 @@ import { Chart as ChartJS, BarElement, CategoryScale, Legend, LinearScale, Toolt
 import { Bar } from '@/components/charts/runtime'
 import type { OpsLatencyHistogramResponse } from '@/api/admin/ops'
 import type { ChartState } from '../types'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend)
 
 interface Props {
   latencyData: OpsLatencyHistogramResponse | null
   loading: boolean
+  /** Nothing could be read: not the same as no requests. */
+  failed?: boolean
 }
 
 const props = defineProps<Props>()
@@ -32,6 +35,14 @@ const state = computed<ChartState>(() => {
   if (props.loading) return 'loading'
   return 'empty'
 })
+
+/** A bar is named by where it ends: 1000-2000ms is ≤2K, 2000ms+ is >2K. The whole range stays in its tooltip. */
+function shortRange(range: string): string {
+  const ends = range.match(/\d+/g)?.map(Number)
+  if (!ends?.length) return range
+  const last = ends[ends.length - 1]!
+  return `${ends.length > 1 ? '≤' : '>'}${last >= 1000 ? `${last / 1000}K` : last}`
+}
 
 const chartData = computed(() => {
   if (!props.latencyData || !hasData.value) return null
@@ -61,7 +72,7 @@ const options = computed(() => {
     scales: {
       x: {
         grid: { display: false },
-        ticks: { color: c.text, font: { size: 10 } }
+        ticks: { color: c.text, font: { size: 10 }, maxRotation: 0, autoSkip: false, callback: (_: unknown, index: number) => shortRange(props.latencyData?.buckets[index]?.range ?? '') }
       },
       y: {
         beginAtZero: true,
@@ -74,20 +85,23 @@ const options = computed(() => {
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700">
-    <div class="mb-4 flex items-center justify-between">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-        {{ t('admin.ops.latencyHistogram') }}
-        <HelpTooltip :content="t('admin.ops.tooltips.latencyHistogram')" />
-      </h3>
+  <section class="ag-plot-room" data-testid="ops-histogram">
+    <TitleCard :title="`${t('admin.ops.latencyHistogram')} · ms`" />
+    <div v-if="state === 'ready' && chartData" class="ag-plot-body ops-histogram"><div>
+      <Bar :aria-label="t('admin.ops.latencyHistogram')" :data="chartData" :options="options" />
+    </div></div>
+    <div v-else class="ag-room-state">
+      <LoadingSpinner v-if="state === 'loading'" size="md" />
+      <EmptyState v-else shape="plot" compact :title="props.failed ? '—' : t('admin.ops.charts.emptyRequest')" />
     </div>
-
-    <div class="min-h-0 flex-1">
-      <Bar :aria-label="t('admin.ops.latencyHistogram')" v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
-      <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else shape="plot" :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
-      </div>
-    </div>
-  </div>
+    <p class="ops-foot">{{ t('admin.ops.tooltips.latencyHistogram') }}</p>
+  </section>
 </template>
+
+<style scoped>
+/* The bars fill the room their twin sets. */
+.ops-histogram { flex: 1; }
+.ops-histogram > div { position: relative; flex: 1; min-height: 208px; }
+.ops-histogram canvas { position: absolute; inset: 0; }
+:root body .ops-foot:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 0 var(--ag-u); border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; }
+</style>

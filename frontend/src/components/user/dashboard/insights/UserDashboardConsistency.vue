@@ -1,50 +1,37 @@
 <template>
-  <section class="card account-card account-consistency min-w-0" data-testid="account-consistency">
-    <!-- The subtitle sits under the title (owner, 6 December: alone in the top-right corner it was "错位" against the
-         figures below), and the 7-day bars run on the figures' own four columns (ag-system.css, account consistency). -->
-    <header class="account-section-head">
-      <div>
-        <h3 class="account-section-title">{{ t('accountInsights.consistency.title') }}</h3>
-        <p class="account-section-meta">{{ t('accountInsights.consistency.subtitle') }}</p>
-      </div>
-    </header>
-    <LoadingSpinner v-if="loading" class="mx-auto" />
-    <template v-else-if="summary">
-      <div class="account-consistency-metrics account-metric-strip">
-        <AccountMetric
-          v-for="metric in metrics"
-          :key="metric.key"
-          :data-testid="`consistency-${metric.key}`"
-          :label="metric.label"
-          :value="metric.value"
-          :exact="metric.exact"
-        />
-      </div>
-      <!-- The last 7 days against the 7 before, as bars on one scale: the card ends in information, not blank space. -->
-      <div class="account-share" data-testid="consistency-rhythm">
-        <p class="account-control-label">{{ t('accountInsights.consistency.sevenDayTrend') }}</p>
-        <div class="account-share-rows">
-          <div v-for="row in rhythm" :key="row.key" class="account-share-row account-share-row-count" :data-rhythm="row.key">
-            <span class="account-share-name" :title="row.label">{{ row.label }}</span>
-            <div class="ag-usage-meter" style="margin: 0" aria-hidden="true"><span :style="{ width: `${row.share * 100}%` }" /></div>
-            <span class="account-share-value" :title="row.exact"><GlitchValue :value="row.value" /></span>
-          </div>
+  <!-- How steady the account has been over thirty days, then the last seven days against the seven before on one scale. The
+       page above is set to another range, so the title says the period (owner, 6 December: alone in the top-right corner it
+       was "错位" against the figures below). -->
+  <SetSection bare data-testid="account-consistency" :title="`${t('accountInsights.consistency.title')} · ${t('accountInsights.runway.bases.rolling30')}`">
+    <div v-if="loading" class="ag-room-state"><LoadingSpinner /></div>
+    <div v-else-if="summary" class="ag-rooms" style="--ag-rooms: 1">
+      <!-- Eight figures with the thirty days' totals, six without them: full rows either way. -->
+      <dl class="ag-rooms ag-figures account-consistency-metrics" data-pair :style="{ '--ag-rooms': metrics.length % 4 ? 3 : 4 }">
+        <div v-for="metric in metrics" :key="metric.key" :data-testid="`consistency-${metric.key}`">
+          <dt>{{ metric.label }}</dt>
+          <dd :title="metric.exact && `${metric.label}: ${metric.exact}`"><GlitchValue :value="metric.value" /></dd>
         </div>
-      </div>
-    </template>
-    <EmptyState v-else :title="t('accountInsights.consistency.noData')" />
-  </section>
+      </dl>
+      <ul class="ag-rooms account-bars" data-stack style="--ag-rooms: 2" data-testid="consistency-rhythm" :aria-label="t('accountInsights.consistency.sevenDayTrend')">
+        <li v-for="row in rhythm" :key="row.key" :data-rhythm="row.key">
+          <span class="account-bar-name">{{ row.label }}</span><span class="account-bar-value" :title="row.exact"><GlitchValue :value="row.value" /></span>
+          <span class="ag-usage-meter" aria-hidden="true"><span :style="{ width: `${row.share * 100}%` }" /></span>
+        </li>
+      </ul>
+    </div>
+    <div v-else class="ag-room-state"><EmptyState compact :title="t('accountInsights.consistency.noData')" /></div>
+  </SetSection>
 </template>
 <script setup lang="ts">
 import EmptyState from '@/components/common/EmptyState.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import type { DashboardConsistency } from './types'
-import { formatUsageCount, formatUsageInteger } from '@/utils/usageDisplay'
-import AccountMetric from '../AccountMetric.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import type { DashboardConsistency, DashboardRolling30d } from './types'
+import { formatUsageCount, formatUsageInteger, formatUsageMoney } from '@/utils/usageDisplay'
 import GlitchValue from '@/components/common/GlitchValue.vue'
-const props = defineProps<{ summary: DashboardConsistency | null; loading: boolean }>()
+const props = defineProps<{ summary: DashboardConsistency | null; rolling?: DashboardRolling30d | null; loading: boolean }>()
 const { t } = useI18n()
 const display = (value: number | null | undefined) => formatUsageCount(value)
 // The exact figure, only where the shown one is shortened.
@@ -59,14 +46,17 @@ const metrics = computed(() => {
     activeRate,
     callsPerActiveDay: display(summary.callsPerActiveDay),
     tokensPerCall: display(summary.tokensPerCall),
-    recentCalls: display(summary.recentCalls),
-    priorCalls: display(summary.priorCalls),
     sevenDayTrend: t(`accountInsights.consistency.${summary.trend7d === 'no_data' ? 'noData' : summary.trend7d}`),
   }
-  return Object.entries(values).map(([key, value]) => {
+  // The same thirty days' money and tokens open the strip; they used to be a card of their own beside four repeats.
+  const totals = props.rolling ? [
+    { key: 'spend', label: t('accountInsights.rolling.spend'), value: formatUsageMoney(props.rolling.actualCostUsd), exact: undefined },
+    { key: 'tokens', label: t('accountInsights.rolling.tokens'), value: display(props.rolling.totalTokens), exact: exactOf(props.rolling.totalTokens) },
+  ] : []
+  return [...totals, ...Object.entries(values).map(([key, value]) => {
     const label = t(`accountInsights.consistency.${key}`)
     return { key, label, value, exact: exactOf((summary as unknown as Record<string, unknown>)[key === 'activeDays' ? 'activeDays30' : key]) }
-  })
+  })]
 })
 const calls = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? 0 : Math.max(0, value)
 const rhythm = computed(() => {
@@ -82,7 +72,8 @@ const rhythm = computed(() => {
   }))
 })
 </script>
+
 <style scoped>
-.account-consistency-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (min-width: 768px) { .account-consistency-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* "Calls per active day" keeps to one line in a quarter of a narrow frame, so the figures of a row stand on one line. */
+:root body .account-consistency-metrics > div:not(#ag):not(#ag) { padding-inline: 8px; }
 </style>

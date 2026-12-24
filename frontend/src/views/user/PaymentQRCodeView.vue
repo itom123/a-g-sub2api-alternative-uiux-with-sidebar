@@ -1,39 +1,30 @@
 <template>
   <AppLayout>
-    <div class="mx-auto flex max-w-md flex-col items-center space-y-6 py-8">
-      <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
-        {{ qrUrl ? scanTitle : t('payment.qr.payInNewWindow') }}
-      </h2>
-      <div v-if="qrUrl" class="rounded-2xl bg-white p-6 shadow-lg dark:bg-dark-800">
-        <canvas ref="qrCanvas" class="mx-auto"></canvas>
+    <div class="ag-set">
+      <PaymentState v-if="expired" mark="late" :title="t('payment.qr.expired')" />
+      <PaymentState v-else mark="wait" :title="waitingTitle">
+        <template v-if="qrUrl" #code><PaymentQrCode :value="qrUrl" :method="paymentType" /></template>
+        <span class="sr-only">{{ t('payment.qr.waitingPayment') }}</span>
+      </PaymentState>
+      <PaymentFacts v-if="!expired" :facts="[{ key: 'left', label: t('payment.qr.expiresIn'), value: countdownDisplay }]" />
+      <div v-if="expired" class="ag-floor">
+        <button class="btn btn-primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
       </div>
-      <!-- Scan prompt for QR code -->
-      <p v-if="qrUrl && !expired && scanHint" class="text-center text-sm text-gray-500 dark:text-gray-400">
-        {{ scanHint }}
-      </p>
-      <div v-if="expired" class="text-center">
-        <p class="text-lg font-medium text-red-500">{{ t('payment.qr.expired') }}</p>
-        <button class="btn btn-primary mt-4" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
+      <!-- Cancel left, the provider's page right. -->
+      <div v-else-if="orderId || (payUrl && !qrUrl)" class="ag-floor">
+        <button v-if="orderId" class="btn btn-secondary" :disabled="cancelling" @click="handleCancel">
+          {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
+        </button>
+        <a v-if="payUrl && !qrUrl" :href="payUrl" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+          {{ t('payment.qr.openPayWindow') }}
+        </a>
       </div>
-      <div v-else class="text-center">
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{ qrUrl ? t('payment.qr.expiresIn') : t('payment.qr.payInNewWindowHint') }}</p>
-        <p class="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{{ countdownDisplay }}</p>
-        <p class="mt-2 text-sm text-gray-400 dark:text-gray-500">{{ t('payment.qr.waitingPayment') }}</p>
-      </div>
-      <a v-if="payUrl && !qrUrl && !expired" :href="payUrl" target="_blank" rel="noopener noreferrer"
-        class="btn btn-primary w-full py-3">
-        {{ t('payment.qr.openPayWindow') }}
-      </a>
-      <!-- Cancel button -->
-      <button v-if="!expired && orderId" class="btn btn-secondary w-full" :disabled="cancelling" @click="handleCancel">
-        {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
-      </button>
     </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -42,9 +33,9 @@ import { paymentAPI } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { useAppStore } from '@/stores'
 import { isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
-import QRCode from 'qrcode'
-import alipayIcon from '@/assets/icons/alipay.svg'
-import wxpayIcon from '@/assets/icons/wxpay.svg'
+import PaymentState from '@/components/payment/PaymentState.vue'
+import PaymentFacts from '@/components/payment/PaymentFacts.vue'
+import PaymentQrCode from '@/components/payment/PaymentQrCode.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -52,7 +43,6 @@ const router = useRouter()
 const paymentStore = usePaymentStore()
 const appStore = useAppStore()
 
-const qrCanvas = ref<HTMLCanvasElement | null>(null)
 const qrUrl = ref('')
 const payUrl = ref('')
 const orderId = ref(0)
@@ -73,64 +63,13 @@ const countdownDisplay = computed(() => {
 const isAlipay = computed(() => isBuiltInAlipayMethod(paymentType.value))
 const isWxpay = computed(() => isBuiltInWxpayMethod(paymentType.value))
 
-const scanTitle = computed(() => {
+/** The header already says "scan to pay"; the state names the wallet, or the window that waits. */
+const waitingTitle = computed(() => {
+  if (!qrUrl.value) return t('payment.qr.payInNewWindow')
   if (isAlipay.value) return t('payment.qr.scanAlipay')
   if (isWxpay.value) return t('payment.qr.scanWxpay')
-  return t('payment.qr.scanToPay')
-})
-
-const scanHint = computed(() => {
-  if (isAlipay.value) return t('payment.qr.scanAlipayHint')
-  if (isWxpay.value) return t('payment.qr.scanWxpayHint')
   return ''
 })
-
-function getLogoForType(): string | null {
-  if (isAlipay.value) return alipayIcon
-  if (isWxpay.value) return wxpayIcon
-  return null
-}
-
-async function renderQR() {
-  await nextTick()
-  if (!qrCanvas.value || !qrUrl.value) return
-
-  // Use medium error correction to support logo overlay while keeping QR code scannable
-  const logoSrc = getLogoForType()
-  await QRCode.toCanvas(qrCanvas.value, qrUrl.value, {
-    width: 256,
-    margin: 2,
-    errorCorrectionLevel: logoSrc ? 'M' : 'L',
-  })
-
-  if (!logoSrc) return
-
-  // Draw logo in center of QR code
-  const canvas = qrCanvas.value
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
-
-  const img = new Image()
-  img.src = logoSrc
-  img.onload = () => {
-    const logoSize = 48
-    const x = (canvas.width - logoSize) / 2
-    const y = (canvas.height - logoSize) / 2
-    // White background with rounded corners
-    const pad = 5
-    ctx.fillStyle = '#FFFFFF'
-    ctx.beginPath()
-    const r = 6
-    ctx.moveTo(x - pad + r, y - pad)
-    ctx.arcTo(x + logoSize + pad, y - pad, x + logoSize + pad, y + logoSize + pad, r)
-    ctx.arcTo(x + logoSize + pad, y + logoSize + pad, x - pad, y + logoSize + pad, r)
-    ctx.arcTo(x - pad, y + logoSize + pad, x - pad, y - pad, r)
-    ctx.arcTo(x - pad, y - pad, x + logoSize + pad, y - pad, r)
-    ctx.fill()
-    // Draw logo
-    ctx.drawImage(img, x, y, logoSize, logoSize)
-  }
-}
 
 let pollInFlight = false
 async function pollStatus() {
@@ -190,8 +129,6 @@ function cleanup() {
   if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null }
 }
 
-watch(qrUrl, () => renderQR())
-
 onMounted(() => {
   orderId.value = Number(route.query.order_id) || 0
   qrUrl.value = String(route.query.qr || '')
@@ -208,7 +145,6 @@ onMounted(() => {
   }
   startCountdown(seconds)
   pollTimer = setInterval(pollStatus, 3000)
-  renderQR()
 })
 
 onUnmounted(() => cleanup())

@@ -9,8 +9,9 @@ const source = readFileSync(
 
 describe('CreateAccountModal Grok account types', () => {
   it('offers API-key setup alongside OAuth with the official xAI default', () => {
-    expect(source).toContain('data-testid="grok-account-type-api-key"')
-    expect(source).toContain("@click=\"accountCategory = 'apikey'\"")
+    expect(source).toContain("category('oauth-based', 'OAuth'), category('apikey', 'API Key', { testId: 'grok-account-type-api-key' })")
+    expect(source).toContain(':data-testid="choice.testId"')
+    expect(source).toContain('select: () => { accountCategory.value = value }')
     expect(source).toContain("newPlatform === 'grok'")
     expect(source).toContain("? 'https://api.x.ai/v1'")
     expect(source).toContain("form.platform === 'grok'")

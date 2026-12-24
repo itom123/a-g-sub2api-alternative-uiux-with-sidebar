@@ -1,21 +1,11 @@
 <template>
-  <div>
-    <!-- Tags display -->
-    <div class="flex flex-wrap gap-1.5 rounded-lg border border-gray-200 bg-white p-2 dark:border-dark-600 dark:bg-dark-800 min-h-[2.5rem]">
-      <span
-        v-for="(model, idx) in models"
-        :key="idx"
-        class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-sm"
-        :class="getPlatformTagClass(props.platform || '')"
-      >
-        {{ model }}
-        <button
-          :aria-label="t('common.removeValue', { value: model })"
-          type="button"
-          @click="removeModel(idx)"
-          class="ml-0.5 rounded-full p-0.5 hover:bg-primary-200 dark:hover:bg-primary-800"
-        >
-          <Icon name="x" size="xs" />
+  <!-- Models as words with their own remove mark; typing goes on after the last one. `bare` when the room is the field. -->
+  <div class="model-tags-field">
+    <div class="model-tags" :data-bare="bare || undefined" @click.self="inputRef?.focus()">
+      <span v-for="(model, idx) in models" :key="idx" class="model-tag">
+        <span>{{ model }}</span>
+        <button :aria-label="t('common.removeValue', { value: model })" type="button" @click="removeModel(idx)">
+          <Icon name="x" size="xs" aria-hidden="true" />
         </button>
       </span>
       <input
@@ -23,8 +13,7 @@
         ref="inputRef"
         v-model="inputValue"
         type="text"
-        class="flex-1 min-w-[120px] border-none bg-transparent text-sm outline-none placeholder:text-gray-400 dark:text-white"
-        :placeholder="models.length === 0 ? placeholder : ''"
+        :placeholder="models.length === 0 ? placeholder : bare ? '+' : ''"
         @keydown.enter="handleEnter"
         @keydown.tab="handleTab"
         @keydown.backspace="handleBackspace"
@@ -32,9 +21,7 @@
         @blur="addModel"
       />
     </div>
-    <p class="mt-1 text-xs text-gray-400">
-      {{ t('admin.channels.form.modelInputHint', 'Press Enter to add, supports paste for batch import.') }}
-    </p>
+    <p class="input-hint">{{ t('admin.channels.form.modelInputHint', 'Press Enter to add, supports paste for batch import.') }}</p>
   </div>
 </template>
 
@@ -42,7 +29,6 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
-import { getPlatformTagClass } from './types'
 
 const { t } = useI18n()
 
@@ -50,6 +36,7 @@ const props = defineProps<{
   models: string[]
   placeholder?: string
   platform?: string
+  bare?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -103,3 +90,20 @@ function handlePaste(e: ClipboardEvent) {
   inputValue.value = ''
 }
 </script>
+
+<style scoped>
+.model-tags { cursor: text; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: var(--ag-control); padding: 3px 12px; border: 1px solid var(--ag-rule); background: var(--ag-paper); }
+.model-tags[data-bare] + .input-hint { text-align: center; }
+.model-tags[data-bare] { justify-content: center; min-height: var(--ag-band); padding: 8px calc(var(--ag-u) * 1.5); border: 0; }
+.model-tag { display: inline-flex; align-items: center; max-width: 100%; min-height: 32px; font-size: var(--ag-type-body); line-height: 20px; }
+.model-tag > span { min-width: 0; overflow-wrap: anywhere; }
+.model-tag > button { flex: none; display: grid; place-items: center; width: 32px; height: 32px; }
+:root body .model-tag > button > svg:not(#ag) { width: 16px; height: 16px; }
+.model-tag > button:hover { outline: 1px solid currentColor; outline-offset: -6px; }
+:root body .model-tags > input:not(#ag) { flex: 1 1 120px; min-width: 0; height: 32px; padding: 0; border: 0 !important; outline: 0 !important; background: transparent !important; font-size: var(--ag-type-body); }
+/* In a room the words stand on the axis: the field is only as wide as what it says. */
+:root body .model-tags[data-bare] > input:not(#ag) { flex: 0 1 auto; width: 12ch; min-width: 24px; max-width: 100%; text-align: center; }
+@supports (field-sizing: content) { :root body .model-tags[data-bare] > input:not(#ag) { width: auto; field-sizing: content; } }
+.model-tags:focus-within { outline: 1px solid var(--ag-ink); outline-offset: 1px; }
+.model-tags[data-bare]:focus-within { outline-offset: -5px; }
+</style>

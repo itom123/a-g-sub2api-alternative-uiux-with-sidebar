@@ -1,165 +1,72 @@
 <template>
-  <div v-if="visible" class="ag-usage-reset-controls space-y-1">
-    <!--
-      Unified action row. Parents that already render their own "local query"
-      affordance (e.g. AccountUsageCell's active-sampling refresh) pass it in
-      via the #pre-actions slot so the user sees a single row of related
-      buttons rather than two near-duplicate "查询" rows.
+  <div v-if="visible" class="ag-usage-stack">
+    <!-- Three figures over three actions, column by column: points and the refresh of the windows (the parent's
+         #pre-actions), reset credits and the reset, invitations and the invitation. A figure is its own query. What was
+         found out stands above in bands, said once each.
 
-      The 5h / 7d window bars are deliberately NOT rendered here — the local
-      active-sampling display (UsageProgressBar in AccountUsageCell) already
-      owns that real estate. This cell queries Codex points and reset credits,
-      and lets the operator consume a reset credit if needed.
-    -->
-    <p class="ag-usage-section-label">{{ t('admin.accounts.usageWindow.resetCredits') }}</p>
-    <div class="ag-usage-actions flex flex-wrap items-center gap-1.5">
-      <slot name="pre-actions" />
+         The 5h / 7d windows are deliberately NOT rendered here: the local active-sampling display (UsageProgressBar in
+         AccountUsageCell) already owns that real estate. -->
+    <p class="ag-usage-band" aria-live="polite" data-testid="reset-availability" :hidden="!availability">{{ availability }}</p>
+    <p v-if="creditsCacheWarning" class="ag-usage-band" role="alert" data-tone="warn">{{ t('admin.accounts.openaiQuotaReset.pointsCachePersistFailed') }}</p>
 
-      <HelpTooltip :content="countButtonTitle" width-class="w-80" class="ag-usage-action-help">
-        <template #trigger>
-          <button
-            type="button"
-            data-testid="openai-reset-count"
-            class="ag-usage-action inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-blue-600 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
-            :disabled="loading || resetting"
-            :title="countButtonTitle"
-            @click="handleQuery()"
-          >
-            <Icon name="refresh" size="2xs" :class="{ 'animate-spin': loading }" />
-            {{ t('admin.accounts.openaiQuotaReset.count') }}<span> {{ data ? availableResetCount : t('admin.accounts.usageWindow.notQueried') }}</span>
-          </button>
-        </template>
-      </HelpTooltip>
-
-      <HelpTooltip :content="resetButtonTitle" width-class="w-80" class="ag-usage-action-help ag-usage-reset-help">
-        <template #trigger>
-          <button
-            type="button"
-            data-testid="openai-reset-action"
-            class="ag-usage-action ag-usage-reset-action inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-orange-600 transition-colors hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-orange-400 dark:hover:bg-orange-900/30"
-            :disabled="resetting || loading || !canReset"
-            :title="resetButtonTitle"
-            @click="openResetConfirm"
-          >
-            <Icon name="refresh" size="2xs" :class="{ 'animate-spin': resetting }" />
-            {{ t('admin.accounts.openaiQuotaReset.reset') }}
-          </button>
-        </template>
-      </HelpTooltip>
-
-      <HelpTooltip :content="creditsButtonTitle" width-class="w-80" class="ag-usage-action-help ag-usage-credit-help">
-        <template #trigger>
-          <button
-            type="button"
-            data-testid="codex-credits"
-            class="ag-usage-action inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-emerald-400 dark:hover:bg-emerald-900/30"
-            :disabled="loading || resetting"
-            :title="creditsButtonTitle"
-            @click="handleQuery()"
-          >
-            {{ t('admin.accounts.openaiQuotaReset.points') }}
-            <span class="truncate tabular-nums">{{ creditsDisplay }}</span>
-          </button>
-        </template>
-      </HelpTooltip>
-    </div>
-    <p class="ag-usage-note" aria-live="polite" data-testid="reset-availability">
-      {{ loading ? t('admin.accounts.usageWindow.checkingCredits') : resetting ? t('admin.accounts.usageWindow.resettingWindow') : resetButtonTitle }}
+    <p v-if="autoResetState" class="ag-usage-band" data-testid="auto-reset-credit-state" :data-tone="autoResetTone">
+      <span>{{ t('admin.accounts.usageWindow.autoResetState') }}</span>
+      <strong>{{ autoResetStateLabel }}</strong>
+      <span v-if="autoResetState.trigger_window">{{ autoResetState.trigger_window }}</span>
+      <span v-if="autoResetState.checked_at">{{ formatResetCreditExpiry(autoResetState.checked_at, 'short') }}</span>
+      <span v-if="autoResetState.error_code">{{ autoResetState.error_code }}</span>
     </p>
 
-
-    <div v-if="creditsCacheWarning" class="text-[10px] text-amber-600 dark:text-amber-400">
-      {{ t('admin.accounts.openaiQuotaReset.pointsCachePersistFailed') }}
+    <div v-if="primaryResetCreditExpiry" class="ag-usage-band">
+      <span :title="t('admin.accounts.openaiQuotaReset.expiresAtFull', { time: formatResetCreditExpiry(primaryResetCreditExpiry, 'full') })">
+        {{ t('admin.accounts.openaiQuotaReset.expiresAt', { time: formatResetCreditExpiry(primaryResetCreditExpiry, 'short') }) }}
+      </span>
+      <button
+        v-if="hiddenResetCreditCount > 0"
+        type="button"
+        data-testid="reset-credit-expiry-toggle"
+        :aria-expanded="showResetCreditDetails"
+        :aria-label="resetCreditDetailsToggleLabel"
+        :title="resetCreditDetailsTitle"
+        @click="toggleResetCreditDetails"
+      >
+        {{ showResetCreditDetails ? t('admin.accounts.usageWindow.hideExpirations') : t('admin.accounts.usageWindow.showExpirations', { count: hiddenResetCreditCount }) }}
+      </button>
     </div>
-
-    <div
-      v-if="autoResetState"
-      class="flex flex-wrap items-center gap-1 text-[10px]"
-      data-testid="auto-reset-credit-state"
+    <ul
+      v-if="showResetCreditDetails && resetCreditExpirations.length > 1"
+      class="ag-usage-band"
+      data-testid="reset-credit-expiry-details"
+      :aria-label="t('admin.accounts.openaiQuotaReset.expirationDetails')"
     >
-      <span
-        class="inline-flex items-center rounded px-1.5 py-0.5 font-medium"
-        :class="autoResetStateClass"
-      >
-        {{ t('admin.accounts.usageWindow.autoResetState') }}: {{ autoResetStateLabel }}
-        <span v-if="autoResetState.trigger_window" class="ml-1 tabular-nums">
-          {{ autoResetState.trigger_window }}
-        </span>
-      </span>
-      <span v-if="autoResetState.checked_at" class="text-gray-500 dark:text-gray-400">
-        {{ formatResetCreditExpiry(autoResetState.checked_at, 'short') }}
-      </span>
-      <span
-        v-if="autoResetState.error_code"
-        class="max-w-full truncate text-red-600 dark:text-red-400"
-        :title="autoResetState.error_code"
-      >
-        {{ autoResetState.error_code }}
-      </span>
-    </div>
-
-    <div v-if="primaryResetCreditExpiry" class="space-y-1">
-      <div class="flex flex-wrap items-center gap-1">
-        <span
-          class="inline-flex max-w-full items-center rounded bg-gray-100 px-1.5 py-0.5 text-[10px] leading-4 text-gray-600 tabular-nums dark:bg-dark-800 dark:text-gray-300"
-          :title="t('admin.accounts.openaiQuotaReset.expiresAtFull', { time: formatResetCreditExpiry(primaryResetCreditExpiry, 'full') })"
-        >
-          {{ t('admin.accounts.openaiQuotaReset.expiresAt', { time: formatResetCreditExpiry(primaryResetCreditExpiry, 'short') }) }}
-        </span>
-        <button
-          v-if="hiddenResetCreditCount > 0"
-          type="button"
-          data-testid="reset-credit-expiry-toggle"
-          class="inline-flex items-center rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-gray-600 transition-colors hover:bg-gray-200 dark:bg-dark-800 dark:text-gray-300 dark:hover:bg-dark-700"
-          :aria-expanded="showResetCreditDetails"
-          :aria-label="resetCreditDetailsToggleLabel"
-          :title="resetCreditDetailsTitle"
-          @click="toggleResetCreditDetails"
-        >
-          {{ showResetCreditDetails ? t('admin.accounts.usageWindow.hideExpirations') : t('admin.accounts.usageWindow.showExpirations', { count: hiddenResetCreditCount }) }}
-        </button>
-      </div>
-
-      <div
-        v-if="showResetCreditDetails && resetCreditExpirations.length > 1"
-        data-testid="reset-credit-expiry-details"
-        class="inline-grid max-w-full gap-0.5 rounded border border-gray-200 bg-white px-1.5 py-1 text-[10px] leading-4 text-gray-600 shadow-sm dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300"
-      >
-        <span class="sr-only">{{ t('admin.accounts.openaiQuotaReset.expirationDetails') }}</span>
-        <span
-          v-for="(expiresAt, index) in resetCreditExpirations"
-          :key="`${expiresAt}-${index}`"
-          class="flex min-w-0 items-center gap-1 tabular-nums"
-          :title="t('admin.accounts.openaiQuotaReset.expiresAtFull', { time: formatResetCreditExpiry(expiresAt, 'full') })"
-        >
-          <span class="h-1 w-1 shrink-0 rounded-full bg-gray-400 dark:bg-dark-500" />
-          <span class="truncate">{{ formatResetCreditExpiry(expiresAt, 'short') }}</span>
-        </span>
-      </div>
-    </div>
+      <li
+        v-for="(expiresAt, index) in resetCreditExpirations"
+        :key="`${expiresAt}-${index}`"
+        :title="t('admin.accounts.openaiQuotaReset.expiresAtFull', { time: formatResetCreditExpiry(expiresAt, 'full') })"
+      >{{ formatResetCreditExpiry(expiresAt, 'short') }}</li>
+    </ul>
 
     <!-- Error / success feedback -->
-    <div
-      v-if="error"
-      class="text-[10px] text-red-600 dark:text-red-400"
-      :title="error"
-    >
-      {{ truncatedError }}
-    </div>
-    <div
-      v-else-if="resetWarning"
-      class="text-[10px] text-amber-600 dark:text-amber-400"
-    >
-      {{ resetWarning }}
-    </div>
-    <div
-      v-else-if="resetMessage"
-      class="text-[10px] text-emerald-600 dark:text-emerald-400"
-    >
-      {{ resetMessage }}
-    </div>
+    <p v-if="error" class="ag-usage-band" role="alert" data-tone="crit" :title="error">{{ truncatedError }}</p>
+    <p v-else-if="resetWarning" class="ag-usage-band" role="alert" data-tone="warn">{{ resetWarning }}</p>
+    <p v-else-if="resetMessage" class="ag-usage-band" role="status">{{ resetMessage }}</p>
 
-    <OpenAIReferralCell :account="account" />
+    <p v-if="referralNotice" class="ag-usage-band" role="alert" :data-tone="referralNotice.tone">{{ referralNotice.text }}</p>
+
+    <div class="ag-usage-grid">
+      <button type="button" class="ag-usage-fact" data-testid="codex-credits" :disabled="loading || resetting" :title="creditsButtonTitle" @click="handleQuery()">
+        <span>{{ t('admin.accounts.openaiQuotaReset.points') }}</span><strong>{{ creditsDisplay }}</strong>
+      </button>
+      <slot name="pre-actions" />
+      <button type="button" class="ag-usage-fact" data-testid="openai-reset-count" :disabled="loading || resetting" :title="countButtonTitle" @click="handleQuery()">
+        <span>{{ t('admin.accounts.openaiQuotaReset.count') }}</span><strong>{{ data ? availableResetCount : t('admin.accounts.usageWindow.notQueried') }}</strong>
+      </button>
+      <button type="button" class="btn btn-primary" data-testid="openai-reset-action" :disabled="resetting || loading || !canReset" :title="resetButtonTitle" @click="openResetConfirm">
+        <Icon v-if="resetting" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+        {{ t('admin.accounts.openaiQuotaReset.reset') }}
+      </button>
+      <OpenAIReferralCell :account="account" @notice="referralNotice = $event" />
+    </div>
 
     <ConfirmDialog
       :show="showResetConfirm"
@@ -187,8 +94,8 @@ import {
   type OpenAIQuotaResetResult
 } from '@/api/admin/accounts'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import OpenAIReferralCell from '@/components/account/OpenAIReferralCell.vue'
+import { formatDateTime, formatDateTimeToMinute } from '@/utils/format'
 
 const props = defineProps<{
   account: Account
@@ -212,6 +119,7 @@ const cachedData = ref<OpenAIQuotaUsage | null>(null)
 const resetMessage = ref<string | null>(null)
 const resetWarning = ref<string | null>(null)
 const showResetConfirm = ref(false)
+const referralNotice = ref<{ text: string; tone: 'warn' | 'crit' } | null>(null)
 const showResetCreditDetails = ref(false)
 const creditsCacheWarning = ref(false)
 
@@ -225,7 +133,7 @@ const readCachedCredits = (account: Account) => {
 const creditsData = ref(readCachedCredits(props.account))
 const creditsDisplay = computed(() => {
   const credits = creditsData.value?.credits
-  if (!credits) return '—'
+  if (!credits) return data.value ? '—' : t('admin.accounts.usageWindow.notQueried')
   if (credits.unlimited) return t('admin.accounts.openaiQuotaReset.pointsUnlimited')
   if (!credits.has_credits) return '0'
   const balance = credits.balance?.trim()
@@ -238,7 +146,7 @@ const creditsButtonTitle = computed(() => {
   const refresh = t('admin.accounts.openaiQuotaReset.pointsTooltip')
   if (!fetchedAt || !Number.isFinite(fetchedAt)) return refresh
   return `${refresh}\n${t('admin.accounts.openaiQuotaReset.pointsUpdatedAt', {
-    time: new Date(fetchedAt * 1000).toLocaleString()
+    time: formatDateTime(new Date(fetchedAt * 1000))
   })}`
 })
 
@@ -266,21 +174,7 @@ const autoResetStateLabel = computed(() => {
   }
   return t(`admin.accounts.openaiQuotaReset.autoStatus.${keyByStatus[autoResetState.value.status]}`)
 })
-const autoResetStateClass = computed(() => {
-  switch (autoResetState.value?.status) {
-    case 'available':
-      return 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
-    case 'success':
-      return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-    case 'no_credit':
-    case 'failed':
-      return 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-    case 'resetting':
-      return 'bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300'
-    default:
-      return 'bg-gray-100 text-gray-600 dark:bg-dark-800 dark:text-gray-300'
-  }
-})
+const autoResetTone = computed(() => (['no_credit', 'failed'].includes(String(autoResetState.value?.status)) ? 'crit' : undefined))
 
 // Rehydrate the card from the persisted snapshot. Credits that already expired
 // are dropped and the count is clamped to what remains: the snapshot has no
@@ -367,6 +261,10 @@ const resetButtonTitle = computed(() => {
   return t('admin.accounts.openaiQuotaReset.resetTooltipReady')
 })
 
+// Said only when there is something to say: work in hand, a shadow account, or a known count of none. Before a query the
+// figure itself says that it is not known; a reset that can be used says so by being enabled.
+const availability = computed(() => (loading.value || resetting.value || isShadow.value || (data.value && !canReset.value) ? resetButtonTitle.value : ''))
+
 // "次数" button doubles as the upstream-query trigger and the count display.
 // Tooltip differs between "click to load" (no data yet) and "click to refresh".
 const countButtonTitle = computed(() => {
@@ -394,17 +292,7 @@ const formatResetCreditExpiry = (value: string, style: 'short' | 'full'): string
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
 
-  const options: Intl.DateTimeFormatOptions = {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  }
-  if (style === 'full') {
-    options.year = 'numeric'
-  }
-
-  return new Intl.DateTimeFormat(undefined, options).format(date)
+  return style === 'full' ? formatDateTimeToMinute(date) : formatDateTime(date, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace(', ', ' ')
 }
 
 const extractErrorMessage = (e: unknown): string => {
@@ -542,6 +430,7 @@ watch(
     resetting.value = false
     showResetConfirm.value = false
     showResetCreditDetails.value = false
+    referralNotice.value = null
   }
 )
 

@@ -1,29 +1,39 @@
 <template>
-  <section class="glaud-upload">
-    <div class="glaud-upload-heading"><div><h2>{{ t('glaud.uploadTitle') }}</h2><p class="glaud-muted">{{ t('glaud.uploadHint') }}</p></div></div>
-    <form class="glaud-upload-form" @submit.prevent="upload">
-      <label>{{ t('glaud.file') }}
-        <input ref="picker" type="file" :accept="extensions" :disabled="!!uploadID || busy" @change="choose" />
-      </label>
-      <div v-if="file && (busy || uploadID)" class="glaud-progress" role="status">
-        <progress :value="offset" :max="file.size" :aria-label="t('glaud.upload')" />
-        {{ offset === file.size && busy ? t('glaud.finishing') : t('glaud.uploading', {percent: Math.floor(offset / file.size * 100)}) }}
+  <!-- What will be sent, and sending it: the next step is the one in ink, and while a file is sent its room fills along the
+       floor. The band under them says one thing at a time and never moves the page: how large a file may be and how long it
+       is kept, where that is decided; then what to do meanwhile, what went wrong, what has just happened. -->
+  <form class="ag-sections" @submit.prevent="upload">
+    <div class="ag-rooms glaud-upload" data-stack>
+      <div class="glaud-file">
+        <label class="btn" :class="file ? 'btn-secondary' : 'btn-primary'" :data-disabled="!!uploadID || busy || undefined">
+          <input ref="picker" type="file" class="glaud-picker" title="" :accept="extensions" :aria-label="t('glaud.file')" aria-describedby="glaud-upload-note" :disabled="!!uploadID || busy" @change="choose" />
+          <Icon v-if="!file" name="plus" size="md" aria-hidden="true" />
+          <span>{{ file ? file.name : t('glaud.file') }}</span>
+          <strong v-if="file && (busy || uploadID)" role="status">{{ !busy ? `${percent}%` : offset === file.size ? t('glaud.finishing') : t('glaud.uploading', { percent }) }}</strong>
+        </label>
+        <progress v-if="file && (busy || uploadID)" :value="offset" :max="file.size" :aria-label="t('glaud.upload')" />
       </div>
-      <div class="glaud-actions">
-        <button :disabled="busy || !file" class="btn btn-primary">{{ t(uploadID ? 'glaud.resume' : 'glaud.upload') }}</button>
+      <div class="ag-floor">
         <button v-if="uploadID && offset < (file?.size || 0)" type="button" class="btn btn-secondary" @click="cancel">{{ t('glaud.cancel') }}</button>
+        <button :disabled="busy || !file" class="btn btn-primary">{{ t(uploadID ? 'glaud.resume' : 'glaud.upload') }}</button>
       </div>
-      <p v-if="message" role="alert">{{ message }}</p>
-    </form>
-  </section>
+    </div>
+    <p v-if="message || problem" class="glaud-note" role="alert">{{ message || problem }}</p>
+    <p v-else-if="busy && uploadID" class="glaud-note" role="status">{{ t('glaud.uploadHint') }}</p>
+    <p v-else-if="notice && !file" class="glaud-note" role="status">{{ notice }}</p>
+    <p v-else id="glaud-upload-note" class="glaud-note">{{ t('glaud.fileMax') }}{{ locale === 'zh' ? '' : ' ' }}{{ t('glaud.retention') }}</p>
+  </form>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import Icon from '@/components/icons/Icon.vue'
 import { glaudAPI, httpFailure, isAccessDenied } from '@/api/glaud'
 
-const { t, te } = useI18n({ useScope: 'parent' })
+const { t, te, locale } = useI18n({ useScope: 'parent' })
+/** What the list has to say (it could not be read again; a recording was deleted) stands in the same band. */
+defineProps<{ notice?: string; problem?: string }>()
 const emit = defineEmits<{ queued: [string]; denied: [] }>()
 const extensions = '.wav,.mp3,.m4a,.aac,.flac,.ogg,.oga,.opus,.webm,.mkv,.mp4,.mov,.3gp,.wma,.amr'
 const maxChunk = 4 * 1024 * 1024
@@ -33,6 +43,7 @@ const uploadID = ref('')
 const offset = ref(0)
 const busy = ref(false)
 const message = ref('')
+const percent = computed(() => file.value ? Math.floor(offset.value / file.value.size * 100) : 0)
 let requestKey = ''
 let chunkSize = maxChunk
 let controller: AbortController | undefined

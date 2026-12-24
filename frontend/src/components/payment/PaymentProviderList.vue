@@ -1,61 +1,31 @@
 <template>
-  <div class="card">
-    <!-- Header -->
-    <div class="border-b border-gray-100 px-4 py-3 dark:border-dark-700">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-            {{ t('admin.settings.payment.providerManagement') }}
-          </h2>
-          <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.settings.payment.providerManagementDesc') }}
-          </p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            @click="emit('refresh')"
-            :disabled="loading"
-            class="btn btn-secondary btn-sm"
-            :title="t('common.refresh')"
-          >
-            <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
-          </button>
-          <button
-            type="button"
-            @click="emit('create')"
-            :disabled="!canCreate"
-            :class="canCreate
-              ? 'btn btn-primary btn-sm'
-              : 'btn btn-secondary btn-sm cursor-not-allowed opacity-50'"
-          >
-            {{ t('admin.settings.payment.createProvider') }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- List -->
-    <div class="p-4">
-      <!-- Loading -->
-      <div v-if="loading && !providers.length" class="flex items-center justify-center py-6">
-        <LoadingSpinner size="md" />
-      </div>
-
-      <!-- Provider cards (draggable) -->
-      <VueDraggable
-        v-if="providers.length"
-        v-model="localProviders"
-        :animation="200"
-        handle=".drag-handle"
-        class="space-y-3"
-        @end="onDragEnd"
-      >
-        <div v-for="p in localProviders" :key="p.id" class="flex items-start gap-2">
-          <div class="drag-handle mt-3 flex cursor-grab items-center text-gray-300 hover:text-gray-500 active:cursor-grabbing dark:text-dark-600 dark:hover:text-dark-400">
-            <Icon name="grip" size="md" aria-hidden="true" />
+  <SetSection bare :level="2" :title="t('admin.settings.payment.providerManagement')">
+    <template #left>
+      <RefreshButton :loading="loading" @refresh="!loading && emit('refresh')" />
+    </template>
+    <template #right>
+      <button type="button" class="btn btn-secondary" :disabled="!canCreate" @click="emit('create')">
+        <Icon name="plus" size="sm" aria-hidden="true" />
+        {{ t('admin.settings.payment.createProvider') }}
+      </button>
+    </template>
+    <div class="provider-list">
+      <div v-if="loading && !providers.length" class="provider-state"><LoadingSpinner size="md" /></div>
+      <template v-else-if="providers.length">
+        <div class="provider-line provider-head" aria-hidden="true">
+          <span></span>
+          <div class="provider-heads">
+            <span>{{ t('admin.settings.payment.providerName') }}</span>
+            <span>{{ t('admin.settings.payment.supportedTypes') }}</span>
+            <span>{{ t('common.enabled') }}</span>
+            <span>{{ t('admin.settings.payment.refundEnabled') }}</span>
+            <span>{{ t('admin.settings.payment.allowUserRefund') }}</span>
+            <span>{{ t('common.actions') }}</span>
           </div>
-          <div class="min-w-0 flex-1">
+        </div>
+        <VueDraggable v-model="localProviders" :animation="200" handle=".drag-handle" class="provider-rows" @end="onDragEnd">
+          <div v-for="p in localProviders" :key="p.id" class="provider-line">
+            <div class="drag-handle cursor-grab active:cursor-grabbing"><Icon name="grip" size="md" aria-hidden="true" /></div>
             <ProviderCard
               :provider="p"
               :enabled="isEnabled(p.provider_key)"
@@ -66,31 +36,22 @@
               @delete="emit('delete', p)"
             />
           </div>
-        </div>
-      </VueDraggable>
-
-      <!-- Empty -->
-      <div v-else-if="!loading" class="py-6 text-center">
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ canCreate
-            ? t('admin.settings.payment.noProviders')
-            : t('admin.settings.payment.enableTypesFirst') }}
-        </p>
-        <button
-          type="button"
-          v-if="canCreate"
-          @click="emit('create')"
-          class="btn btn-primary btn-sm mt-2"
-        >
-          {{ t('admin.settings.payment.createProvider') }}
-        </button>
-      </div>
+        </VueDraggable>
+      </template>
+      <EmptyState v-else-if="failed" role="alert" :title="t('admin.settings.failedToLoad')" />
+      <EmptyState
+        v-else
+        :title="canCreate ? t('admin.settings.payment.noProviders') : t('admin.settings.payment.enableTypesFirst')"
+      />
     </div>
-  </div>
+  </SetSection>
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { VueDraggable } from 'vue-draggable-plus'
@@ -103,6 +64,8 @@ import { getAvailableTypes } from './providerConfig'
 const props = defineProps<{
   providers: ProviderInstance[]
   loading: boolean
+  /** The list could not be read: that is said, not "none yet". */
+  failed?: boolean
   canCreate: boolean
   enabledPaymentTypes: string[]
   allPaymentTypes: TypeOption[]
@@ -147,3 +110,22 @@ function getTypes(providerKey: string): TypeOption[] {
     )
 }
 </script>
+
+<style scoped>
+/* Head and rows stand on one set of columns: grip, name, methods, three switches, actions. */
+.provider-list { container: provider-list / inline-size; --provider-columns: minmax(0, 2fr) minmax(0, 3fr) repeat(3, minmax(0, 1fr)) 96px; }
+.provider-line { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: stretch; background: var(--ag-paper); }
+:root body .provider-rows > .provider-line + .provider-line:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+.drag-handle { display: grid; place-items: center; }
+:root body .provider-head:not(#ag) { border-bottom: 1px solid var(--ag-rule); }
+.provider-heads { display: grid; grid-template-columns: var(--provider-columns); align-items: center; justify-items: center; min-height: var(--ag-band); }
+:root body .provider-heads > span:not(#ag) { padding-inline: 4px; font-size: var(--ag-type-caption); line-height: 16px; text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+:root body .provider-heads > :first-child:not(#ag) { justify-self: start; padding: 0; }
+:root body .provider-heads > :last-child:not(#ag) { justify-self: end; padding: 0 24px 0 0; }
+.provider-state { display: grid; place-items: center; min-height: 192px; }
+@container provider-list (max-width: 52rem) {
+  .provider-line { grid-template-columns: 48px minmax(0, 1fr); }
+  .provider-head { display: none; }
+  .drag-handle { place-items: start center; padding-top: 16px; }
+}
+</style>

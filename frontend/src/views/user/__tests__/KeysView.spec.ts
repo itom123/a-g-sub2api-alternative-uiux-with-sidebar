@@ -170,6 +170,8 @@ const DataTableStub = {
         <div data-test="usage">
           <slot name="cell-usage" :row="row" />
         </div>
+        <div data-test="expires-at"><slot name="cell-expires_at" :value="row.expires_at" :row="row" /></div>
+        <div data-test="status"><slot name="cell-status" :value="row.status" :row="row" /></div>
         <div
           v-if="columns.some((col) => col.key === 'last_used_ip')"
           data-test="last-used-ip"
@@ -261,6 +263,19 @@ const getButtonByText = (wrapper: VueWrapper, text: string) => {
   return button
 }
 
+// Two actions stand on a row; the others are named in its More menu.
+const chooseRowAction = async (wrapper: VueWrapper, text: string) => {
+  await wrapper.get('[data-testid="row-actions-more"]').trigger('click')
+  await nextTick()
+  await getButtonByText(wrapper, text).trigger('click')
+}
+// The list opens on name, key, group, usage, expiry and status; the other columns are one press away.
+const showColumn = async (wrapper: VueWrapper, text: string) => {
+  await wrapper.get('button[title="Column Settings"]').trigger('click')
+  await getButtonByText(wrapper, text).trigger('click')
+  await nextTick()
+}
+
 describe('user KeysView column settings', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -298,7 +313,7 @@ describe('user KeysView column settings', () => {
     currencyRate.value = { cnyPerUsd: 7.125, source: 'test', rateDate: '2026-10-09', updatedAt: '', nextRefreshAt: '' }
     const wrapper = await mountView(document.body)
     try {
-      await getButtonByText(wrapper, 'common.edit').trigger('click')
+      await chooseRowAction(wrapper, 'common.edit')
       const calls = listKeys.mock.calls.length
       const form = wrapper.get('#key-form').element as HTMLFormElement
       const fields = wrapper.findAll('#key-form input[type="number"]')
@@ -358,7 +373,7 @@ describe('user KeysView column settings', () => {
     listKeys.mockResolvedValueOnce({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
     updateKey.mockResolvedValue({ ...key, status, quota_used: 0 })
     const wrapper = await mountView()
-    await getButtonByText(wrapper, 'common.edit').trigger('click')
+    await chooseRowAction(wrapper, 'common.edit')
     await wrapper.get('[data-testid="key-form-name"]').setValue('Unsaved name')
     const statusSelect = wrapper.findAllComponents({ name: 'Select' })
       .find((select) => select.props('options').length === 2 &&
@@ -383,6 +398,18 @@ describe('user KeysView column settings', () => {
     wrapper.unmount()
   })
 
+  it('says that a list could not be read instead of calling it empty', async () => {
+    listKeys.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = await mountView()
+    const empty = () => wrapper.get('empty-state-stub').attributes('title')
+    expect(empty()).toBe('keys.failedToLoad')
+    expect(showError).toHaveBeenCalledWith('keys.failedToLoad')
+    listKeys.mockResolvedValueOnce({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
+    await wrapper.get('button[title="Refresh"]').trigger('click')
+    await flushPromises()
+    expect(empty()).toBe('keys.noKeysYet')
+  })
+
   it('uses the default API key columns with low-frequency columns hidden', async () => {
     const wrapper = await mountView()
 
@@ -390,17 +417,29 @@ describe('user KeysView column settings', () => {
       'name',
       'key',
       'group',
-      'current_concurrency',
       'usage',
       'expires_at',
       'status',
-      'created_at',
       'actions',
     ])
+    expect(visibleColumnKeys(wrapper)).not.toContain('current_concurrency')
+    expect(visibleColumnKeys(wrapper)).not.toContain('created_at')
     expect(visibleColumnKeys(wrapper)).not.toContain('rate_limit')
     expect(visibleColumnKeys(wrapper)).not.toContain('last_used_at')
     expect(visibleColumnKeys(wrapper)).not.toContain('last_used_ip')
     expect(visibleColumnKeys(wrapper)).not.toContain('id')
+  })
+
+  it('reads a key as expired from the moment its date has passed, though the stored status still says active', async () => {
+    // The gateway refuses such a key at once (API_KEY_EXPIRED); nothing rewrites the stored status until somebody edits it.
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString()
+    const items = [{ expires_at: day(-3) }, { expires_at: day(3) }, { expires_at: null }, { expires_at: day(-3), status: 'inactive' as const }]
+      .map((over, index) => ({ ...createApiKey(), id: index + 1, ...over }))
+    listKeys.mockResolvedValue({ items, total: 4, page: 1, page_size: 20, pages: 1 })
+    const wrapper = await mountView()
+    expect(wrapper.findAll('[data-test="status"]').map((cell) => cell.text())).toEqual(['Expired', 'Active', 'Active', 'Inactive'])
+    expect(wrapper.findAll('[data-test="expires-at"] > span').map((cell) => cell.classes('ag-key-past'))).toEqual([true, false, false, true])
+    wrapper.unmount()
   })
 
   it('opens bulk editing with only selected visible keys', async () => {
@@ -472,9 +511,9 @@ describe('user KeysView column settings', () => {
 
     expect(visibleColumnKeys(wrapper)).toContain('rate_limit')
     expect(localStorage.getItem('api-key-hidden-columns')).toBe(
-      JSON.stringify(['id', 'last_used_at', 'last_used_ip'])
+      JSON.stringify(['id', 'current_concurrency', 'last_used_at', 'last_used_ip', 'created_at'])
     )
-    expect(localStorage.getItem('api-key-column-settings-version')).toBe('3')
+    expect(localStorage.getItem('api-key-column-settings-version')).toBe('4')
   })
 
   it('shows the API key ID column when toggled', async () => {
@@ -516,7 +555,6 @@ describe('user KeysView column settings', () => {
     expect(visibleColumnKeys(wrapper)).toEqual([
       'name',
       'key',
-      'current_concurrency',
       'usage',
       'rate_limit',
       'expires_at',
@@ -525,9 +563,9 @@ describe('user KeysView column settings', () => {
       'actions',
     ])
     expect(localStorage.getItem('api-key-hidden-columns')).toBe(
-      JSON.stringify(['group', 'created_at', 'last_used_ip', 'id'])
+      JSON.stringify(['group', 'created_at', 'last_used_ip', 'id', 'current_concurrency'])
     )
-    expect(localStorage.getItem('api-key-column-settings-version')).toBe('3')
+    expect(localStorage.getItem('api-key-column-settings-version')).toBe('4')
   })
 
   it('does not include always-visible columns in the toggleable menu', async () => {
@@ -554,6 +592,7 @@ describe('user KeysView column settings', () => {
 
   it('marks current concurrency as sortable', async () => {
     const wrapper = await mountView()
+    await showColumn(wrapper, 'Current Concurrency')
 
     const currentConcurrencyColumn = visibleColumnMeta(wrapper).find(
       (column) => column.key === 'current_concurrency'
@@ -568,6 +607,7 @@ describe('user KeysView column settings', () => {
   ] as const)('keeps filters and resets pagination and selection when sorting $key $order', async ({ key, order }) => {
     getAvailableGroups.mockResolvedValue([{ id: 42, name: 'OpenAI' }])
     const wrapper = await mountView()
+    if (key === 'current_concurrency') await showColumn(wrapper, 'Current Concurrency')
 
     await wrapper.get('[data-test="page-size-50"]').trigger('click')
     await flushPromises()
@@ -698,7 +738,7 @@ describe('user KeysView column settings', () => {
       expect(optionIds(wrapper)).toEqual([1])
       expect(groupSelect(wrapper).props('modelValue')).toBeNull()
       await wrapper.get('[data-test="close-dialog"]').trigger('click')
-      await getButtonByText(wrapper, 'common.edit').trigger('click')
+      await chooseRowAction(wrapper, 'common.edit')
       expect(wrapper.find('[data-testid="key-form-provider"]').exists()).toBe(false)
       expect(optionIds(wrapper)).toHaveLength(12)
     })

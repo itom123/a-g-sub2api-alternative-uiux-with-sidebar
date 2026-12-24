@@ -1,73 +1,57 @@
 <template>
-  <section class="mt-5 border-t border-gray-200 pt-5 dark:border-dark-600" aria-labelledby="backup-archive-title">
-    <div class="mb-3 flex items-center justify-between gap-3">
-      <h4 id="backup-archive-title" class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.backup.archive.title') }}</h4>
-      <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-        <input data-testid="archive-enabled" type="checkbox" :checked="modelValue.enabled" @change="update({ enabled: ($event.target as HTMLInputElement).checked })" />
-        {{ t('admin.backup.archive.enabled') }}
-      </label>
-    </div>
-    <div v-if="modelValue.enabled">
-      <div class="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-        <div>
-          <label for="backup-archive-dates" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.archive.dates') }}</label>
-          <div ref="datePicker" class="relative" @keydown.esc.stop.prevent="closeDates(true)" @focusout="handleFocusOut">
-            <button
-              id="backup-archive-dates" ref="dateTrigger" type="button" class="input flex w-full items-center justify-between gap-2 text-left"
-              :aria-expanded="datesOpen" aria-controls="backup-archive-options" aria-describedby="backup-archive-dates-hint"
-              @click="datesOpen = !datesOpen" @keydown.down.prevent="openDatesWithKeyboard"
-            >
-              <span class="flex min-w-0 flex-wrap items-center gap-1">
-                <span v-if="!selectedLabels.length" class="text-gray-400">{{ t('admin.backup.archive.selectDates') }}</span>
-                <span v-for="label in selectedLabels.slice(0, 3)" :key="label" class="rounded bg-primary-50 px-1.5 py-0.5 text-xs text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">{{ label }}</span>
-                <span v-if="selectedLabels.length > 3" class="text-xs">+{{ selectedLabels.length - 3 }}</span>
-              </span>
-              <Icon name="chevronDown" size="sm" class="shrink-0" />
-            </button>
-            <div v-if="datesOpen" id="backup-archive-options" class="absolute left-0 top-full z-30 mt-1 w-full rounded-xl border border-gray-200 bg-white p-2 shadow-lg dark:border-dark-600 dark:bg-dark-800">
-              <div class="mb-1 flex items-center justify-between gap-2 px-1 text-xs text-gray-500 dark:text-gray-400">
-                <span>{{ t('admin.backup.archive.selectedDates', { count: selectedLabels.length }) }}</span>
-                <button type="button" class="min-h-9 px-2 text-primary-600 dark:text-primary-400" @click="closeDates(true)">{{ t('admin.backup.archive.done') }}</button>
-              </div>
-              <div class="grid grid-cols-4 gap-1" role="group" :aria-label="t('admin.backup.archive.dates')">
-                <label v-for="day in 31" :key="day" class="flex min-h-10 cursor-pointer items-center gap-1.5 rounded px-1 text-xs hover:bg-gray-100 dark:hover:bg-dark-700">
-                  <input type="checkbox" :value="day" :checked="modelValue.days.includes(day)" :aria-label="t('admin.backup.archive.day', { day })" @change="toggleDay(day)" />
-                  {{ day }}
-                </label>
-                <label class="flex min-h-10 cursor-pointer items-center gap-1.5 rounded px-1 text-xs hover:bg-gray-100 dark:hover:bg-dark-700">
-                  <input type="checkbox" value="last" :checked="modelValue.include_month_end" :aria-label="t('admin.backup.archive.monthEnd')" @change="update({ include_month_end: ($event.target as HTMLInputElement).checked })" />
-                  {{ t('admin.backup.archive.monthEnd') }}
-                </label>
-              </div>
-            </div>
-          </div>
-          <p id="backup-archive-dates-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.archive.datesHint') }}</p>
-        </div>
-        <div>
-          <span class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.archive.retention') }}</span>
-          <div class="flex min-h-10 flex-wrap items-center gap-3">
-            <label v-if="!forever" class="flex min-w-0 flex-1 items-center gap-2">
-              <input data-testid="archive-count" :value="modelValue.retain_count" type="number" min="1" step="1" class="input w-full min-w-0" :aria-label="t('admin.backup.archive.count')" aria-describedby="backup-archive-retention-hint" @input="setCount" />
-              <span class="shrink-0 text-sm">{{ t('admin.backup.archive.copies') }}</span>
+  <SetSection :title="t('admin.backup.archive.title')">
+    <template #right>
+      <Toggle data-testid="archive-enabled" compact :model-value="modelValue.enabled" :aria-label="t('admin.backup.archive.title')" @update:model-value="update({ enabled: $event })" />
+    </template>
+    <template v-if="modelValue.enabled" #default>
+      <div ref="datePicker" @keydown.esc.stop.prevent="closeDates(true)" @focusout="handleFocusOut">
+        <label for="backup-archive-dates" class="input-label">{{ t('admin.backup.archive.dates') }}</label>
+        <button
+          id="backup-archive-dates" ref="dateTrigger" type="button" class="input archive-dates"
+          :aria-expanded="datesOpen" aria-controls="backup-archive-options" aria-describedby="backup-archive-dates-hint"
+          @click="datesOpen = !datesOpen" @keydown.down.prevent="openDatesWithKeyboard"
+        >
+          <span class="truncate">{{ datesText }}</span>
+          <Icon name="chevronDown" size="md" class="shrink-0" aria-hidden="true" />
+        </button>
+        <!-- The month as one plate: 31 days and its end are eight columns by four rows. -->
+        <div v-if="datesOpen" id="backup-archive-options" class="archive-month">
+          <div class="archive-days" role="group" :aria-label="t('admin.backup.archive.dates')">
+            <label v-for="day in 31" :key="day">
+              <input type="checkbox" class="sr-only" :value="day" :checked="modelValue.days.includes(day)" :aria-label="t('admin.backup.archive.day', { day })" @change="toggleDay(day)" />
+              <span>{{ day }}</span>
             </label>
-            <label class="inline-flex min-h-10 shrink-0 items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-              <input data-testid="archive-forever" type="checkbox" :checked="forever" @change="toggleForever" />
-              {{ t('admin.backup.archive.forever') }}
+            <label>
+              <input type="checkbox" class="sr-only" value="last" :checked="modelValue.include_month_end" :aria-label="t('admin.backup.archive.monthEnd')" @change="update({ include_month_end: ($event.target as HTMLInputElement).checked })" />
+              <span>{{ t('admin.backup.archive.monthEnd') }}</span>
             </label>
           </div>
-          <p id="backup-archive-retention-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t(forever ? 'admin.backup.archive.foreverHint' : 'admin.backup.archive.countHint') }}</p>
+          <button type="button" class="btn btn-secondary" @click="closeDates(true)">{{ t('admin.backup.archive.done') }}</button>
         </div>
+        <p id="backup-archive-dates-hint" class="input-hint">{{ t('admin.backup.archive.datesHint') }}</p>
       </div>
-      <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.archive.fallbackHint') }}</p>
-      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.archive.independentHint') }}</p>
-    </div>
-    <p v-else class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.archive.disabledHint') }}</p>
-  </section>
+      <div>
+        <span id="backup-archive-retention" class="input-label">{{ t('admin.backup.archive.retention') }}</span>
+        <!-- Kept forever, or a number of copies: two rooms of one control, so the row never changes shape. -->
+        <div class="archive-keep" role="group" aria-labelledby="backup-archive-retention" aria-describedby="backup-archive-retention-hint">
+          <button type="button" data-testid="archive-forever" :aria-pressed="forever" @click="toggleForever">{{ t('admin.backup.archive.forever') }}</button>
+          <button v-if="forever" type="button" :aria-pressed="false" @click="toggleForever">{{ t('admin.backup.archive.byCount') }}</button>
+          <label v-else>
+            <input data-testid="archive-count" :value="modelValue.retain_count" type="number" min="1" step="1" :aria-label="t('admin.backup.archive.count')" aria-describedby="backup-archive-retention-hint" @input="setCount" />
+            <span>{{ t('admin.backup.archive.copies') }}</span>
+          </label>
+        </div>
+        <p id="backup-archive-retention-hint" class="input-hint">{{ t(forever ? 'admin.backup.archive.foreverHint' : 'admin.backup.archive.countHint') }}</p>
+      </div>
+    </template>
+  </SetSection>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SetSection from '@/components/common/SetSection.vue'
+import Toggle from '@/components/common/Toggle.vue'
 import Icon from '@/components/icons/Icon.vue'
 import type { BackupMonthlyArchiveConfig } from '@/api/admin/backup'
 
@@ -83,6 +67,11 @@ const selectedLabels = computed(() => [
   ...[...props.modelValue.days].sort((a, b) => a - b).map(day => t('admin.backup.archive.day', { day })),
   ...(props.modelValue.include_month_end ? [t('admin.backup.archive.monthEnd')] : []),
 ])
+const datesText = computed(() => {
+  const labels = selectedLabels.value
+  if (!labels.length) return t('admin.backup.archive.selectDates')
+  return labels.slice(0, 4).join(' · ') + (labels.length > 4 ? ` +${labels.length - 4}` : '')
+})
 
 watch(() => props.modelValue.retain_count, value => {
   if (Number.isInteger(value) && value > 0) lastFiniteCount.value = value
@@ -99,11 +88,11 @@ function toggleDay(day: number) {
 function setCount(event: Event) {
   const value = (event.target as HTMLInputElement).valueAsNumber
   // Zero is the wire representation of permanent retention, selected only by
-  // the checkbox. Typing zero must remain an invalid finite count.
+  // its own button. Typing zero must remain an invalid finite count.
   update({ retain_count: value === 0 ? Number.NaN : value })
 }
-function toggleForever(event: Event) {
-  update({ retain_count: (event.target as HTMLInputElement).checked ? 0 : lastFiniteCount.value })
+function toggleForever() {
+  update({ retain_count: forever.value ? lastFiniteCount.value : 0 })
 }
 function closeDates(focus = false) {
   datesOpen.value = false
@@ -123,3 +112,26 @@ function handleOutsideClick(event: MouseEvent) {
 onMounted(() => document.addEventListener('click', handleOutsideClick))
 onBeforeUnmount(() => document.removeEventListener('click', handleOutsideClick))
 </script>
+
+<style scoped>
+:root body .archive-dates:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--ag-control); padding: 0 12px 0 16px; font-size: var(--ag-type-body); text-align: left; }
+.archive-month { position: absolute; z-index: 40; top: calc(100% - 1px); left: 0; right: 0; border: 1px solid var(--ag-rule); background: var(--ag-paper); }
+/* The open month covers its field's hint, which can be the taller of the two on a phone. */
+:root body .archive-month + .input-hint:not(#ag):not(#ag) { display: none; }
+.archive-days { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 1px; border-bottom: 1px solid var(--ag-rule); background: var(--ag-rule); }
+.archive-days > label { position: relative; display: grid; cursor: pointer; }
+:root body .archive-days > label > span:not(#ag) { display: grid; place-items: center; height: var(--ag-control); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+:root body .archive-days > label > input:checked + span:not(#ag) { background: var(--ag-ink); color: var(--ag-paper) !important; font-weight: 700; }
+:root body .archive-days > label:hover > span:not(#ag), :root body .archive-days > label > input:focus-visible + span:not(#ag) { outline: 1px solid currentColor; outline-offset: -5px; }
+:root body .archive-month > .btn:not(#ag) { justify-content: center; width: 100%; height: var(--ag-band); border: 0 !important; }
+:root body .archive-keep:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.archive-keep > * { min-width: 0; height: var(--ag-control); }
+:root body .archive-keep > button:not(#ag) { border: 1px solid var(--ag-rule) !important; font-size: var(--ag-type-body); }
+:root body .archive-keep > :last-child:not(#ag) { margin-left: -1px; }
+:root body .archive-keep > button[aria-pressed='true']:not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 600; }
+:root body .archive-keep > button[aria-pressed='false']:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.archive-keep > label { position: relative; display: grid; }
+.archive-keep > label > span { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); font-size: var(--ag-type-caption); pointer-events: none; }
+:root body .archive-keep input:not(#ag) { width: 100%; height: 100%; padding: 0 48px; border: 1px solid var(--ag-rule) !important; background: transparent; text-align: center; font-variant-numeric: tabular-nums; }
+:root body .archive-keep input:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
+</style>

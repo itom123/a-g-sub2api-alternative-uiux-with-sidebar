@@ -1,27 +1,28 @@
 <template>
+  <!-- The code both screens show is the dialog's figure; who, which computer and until when are three rooms under it. -->
   <BaseDialog :show="!!current" :title="t('harness.requestTitle')" width="narrow" @close="dismiss">
-    <section v-if="current" class="space-y-4" data-testid="harness-inbox" aria-live="polite">
-      <p class="text-sm">{{ current.kind === 'pairing' ? t('harness.pairExplanation') : t('harness.resetExplanation') }}</p>
-      <p v-if="current.replace_device_id">{{ t('harness.rotateHint', { device: current.replace_device_id.slice(-8) }) }}</p>
-      <dl class="harness-request-grid">
-        <dt>{{ t('harness.employee') }}</dt><dd>{{ current.employee_name }}</dd>
-        <dt>{{ t('harness.device') }}</dt><dd>{{ current.alias || current.hostname || current.device_id.slice(-8) }} · {{ current.os }}</dd>
-        <dt>{{ t('harness.matchingCode') }}</dt><dd class="font-mono text-xl tracking-widest select-all">{{ current.matching_code }}</dd>
-        <dt>{{ t('harness.expires') }}</dt><dd>{{ new Date(current.expires_at).toLocaleString(locale) }}</dd>
+    <section v-if="current" class="ag-sections" data-testid="harness-inbox" aria-live="polite">
+      <div class="inbox-figure ag-ask">
+        <p>{{ current.kind === 'pairing' ? t('harness.pairExplanation') : t('harness.resetExplanation') }}</p>
+        <p v-if="current.replace_device_id">{{ t('harness.rotateHint', { device: current.replace_device_id.slice(-8) }) }}</p>
+        <dl><dt class="account-caption">{{ t('harness.matchingCode') }}</dt><dd>{{ current.matching_code }}</dd></dl>
+        <p v-if="current.state === 'pending'">{{ t('harness.verifyCode') }}</p>
+        <p v-else role="status"><span class="badge" :class="current.state === 'consumed' || current.state === 'approved' ? 'badge-success' : 'badge-gray'">{{ t('harness.states.' + current.state) }}</span></p>
+        <p v-if="store.failed" class="inbox-problem" role="alert">{{ t('harness.syncFailed') }}</p>
+        <p v-if="error" class="inbox-problem" role="alert">{{ error }}</p>
+      </div>
+      <dl class="ag-rooms ag-figures inbox-facts" style="--ag-rooms: 3">
+        <div><dt>{{ t('harness.employee') }}</dt><dd>{{ current.employee_name }}</dd></div>
+        <div><dt>{{ t('harness.device') }}</dt><dd>{{ current.alias || current.hostname || current.device_id.slice(-8) }}<br>{{ current.os === 'macos' ? 'macOS' : current.os === 'windows' ? 'Windows' : current.os }}</dd></div>
+        <div><dt>{{ t('harness.expires') }}</dt><dd>{{ date(current.expires_at, locale) }}</dd></div>
       </dl>
-      <p role="status" :class="current.state === 'consumed' ? 'harness-success' : 'text-sm'">{{ t('harness.states.' + current.state) }}</p>
-      <p v-if="store.failed" role="alert">{{ t('harness.syncFailed') }}</p>
-      <p v-if="error" role="alert" class="text-sm">{{ error }}</p>
-      <p v-if="current.state === 'pending'" class="text-xs text-gray-500">{{ t('harness.verifyCode') }}</p>
     </section>
     <template #footer>
-      <div class="flex flex-wrap justify-end gap-3">
-        <button class="btn btn-secondary" :disabled="busy" @click="dismiss">{{ t('harness.later') }}</button>
-        <template v-if="current?.state === 'pending'">
-          <button class="btn btn-secondary" :disabled="busy || !canDecide" data-testid="harness-deny" @click="decide('deny')">{{ t('harness.deny') }}</button>
-          <button class="btn btn-primary" :disabled="busy || !canDecide" data-testid="harness-approve" @click="decide('approve')">{{ t('harness.approve') }}</button>
-        </template>
-      </div>
+      <button type="button" class="btn btn-secondary" :disabled="busy" @click="dismiss">{{ t('harness.later') }}</button>
+      <template v-if="current?.state === 'pending'">
+        <button type="button" class="btn btn-secondary" :disabled="busy || !canDecide" data-testid="harness-deny" @click="decide('deny')">{{ t('harness.deny') }}</button>
+        <button type="button" class="btn btn-primary" :disabled="busy || !canDecide" data-testid="harness-approve" @click="decide('approve')">{{ t('harness.approve') }}</button>
+      </template>
     </template>
   </BaseDialog>
   <TotpStepUpDialog :controller="stepUp" />
@@ -36,7 +37,7 @@ import { useStepUp, isStepUpCancelled } from '@/composables/useStepUp'
 import { useAuthStore } from '@/stores/auth'
 import { useHarnessStore } from '@/stores/harness'
 import { decideHarnessRequest } from '@/api/harness'
-import { verificationHint } from './workspace'
+import { date, verificationHint } from './workspace'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
@@ -134,8 +135,10 @@ onBeforeUnmount(() => { generation++; stepUp.onCancel?.(); store.reset(); window
 </script>
 
 <style scoped>
-.harness-request-grid { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 12px 19px; font-size: var(--ag-type-body); }
-.harness-request-grid dt { opacity: .65; }
-.harness-request-grid dd { overflow-wrap: anywhere; }
-.harness-success { padding: 12px; border: 1px solid var(--ag-rule); font-size: var(--ag-type-body); }
+.inbox-figure { padding: calc(var(--ag-u) * 1.5); }
+.inbox-figure > dl { display: grid; gap: 4px; margin: 0; }
+.inbox-figure dd { margin: 0; font-size: var(--ag-type-figure); font-weight: 700; line-height: var(--ag-lead-figure); overflow-wrap: anywhere; user-select: all; }
+:root body .inbox-problem:not(#ag) { color: var(--ag-crit-ink) !important; font-weight: 600; }
+:root body .inbox-facts dd:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .inbox-facts > div:not(#ag) { justify-content: start; min-height: calc(var(--ag-u) * 5); padding: 12px 8px; }
 </style>

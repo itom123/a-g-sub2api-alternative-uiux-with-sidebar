@@ -51,7 +51,7 @@ describe('SubscriptionUsageCell', () => {
     const wrapper = mount(SubscriptionUsageCell, { props: { window: quota({ period: 'weekly', used: 5.8, limit: 100 }), resetText: 'Resets in 6d 3h' } })
     const children = wrapper.element.children
     expect(children[0].classList.contains('subscription-usage-cell__amount')).toBe(true)
-    expect(wrapper.get('[data-test="usage-percent"]').text()).toBe('5.8% used')
+    expect(wrapper.get('[data-test="usage-percent"]').text()).toBe('5.8%')
     expect(children[1].getAttribute('role')).toBe('progressbar')
     expect(wrapper.find('.subscription-quota-progress__label').exists()).toBe(false)
     expect(children[2].classList.contains('subscription-usage-cell__window')).toBe(true)
@@ -73,10 +73,14 @@ describe('SubscriptionUsageCell', () => {
     })
     expect(wrapper.get('[data-test="usage-used"]').text()).toBe('$0.00')
     expect(wrapper.get('[data-test="usage-limit"]').text()).toBe('Unlimited')
+    // Without a limit there is no share to read: the bar is the hatched one and carries no figure.
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
+    expect(wrapper.find('.ag-meter[data-state="unlimited"]').exists()).toBe(true)
     await wrapper.setProps({ window: quota({ state: 'unknown', used: null, limit: null }) })
     expect(wrapper.get('[data-test="usage-used"]').text()).toBe('N/A')
     expect(wrapper.get('[data-test="usage-limit"]').text()).toBe('N/A')
     expect(wrapper.text()).not.toContain('Unlimited')
+    expect(wrapper.find('.ag-meter').exists()).toBe(false)
     wrapper.unmount()
   })
 })

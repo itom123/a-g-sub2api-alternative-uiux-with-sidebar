@@ -5,80 +5,49 @@
     width="wide"
     @close="$emit('close')"
   >
-    <div class="space-y-3">
-      <p class="text-xs text-gray-500 dark:text-gray-400">
-        {{ t('admin.channelMonitor.form.selectKeyHint') }}
-      </p>
-
-      <div class="relative">
-        <input
-          :aria-label="t('keys.searchPlaceholder')"
-          v-model="search"
-          type="text"
-          class="input pl-9"
-          :placeholder="t('keys.searchPlaceholder')"
-        />
-        <Icon name="search" size="sm" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+    <!-- One key is one row and the whole row is its button. -->
+    <div class="ag-sections">
+      <div class="ag-tool-room"><SearchInput v-model="search" :placeholder="t('keys.searchPlaceholder')" /></div>
+      <div v-if="loading" class="ag-room-state" role="status"><LoadingSpinner /><span class="sr-only">{{ t('common.loading') }}</span></div>
+      <div v-else-if="filteredKeys.length === 0" class="ag-room-state monitor-key-none">
+        <p>{{ t('admin.channelMonitor.form.noActiveKey') }}</p>
+        <small>{{ t('admin.channelMonitor.form.selectKeyHint') }}</small>
       </div>
-
-      <div v-if="loading" class="py-6 text-center text-sm text-gray-500">
-        {{ t('common.loading') }}
-      </div>
-      <div v-else-if="filteredKeys.length === 0" class="py-6 text-center text-sm text-gray-500">
-        {{ t('admin.channelMonitor.form.noActiveKey') }}
-      </div>
-      <div v-else class="max-h-96 overflow-auto rounded-lg border border-gray-200 dark:border-dark-600">
-        <table class="w-full text-sm">
-          <thead class="bg-gray-50 dark:bg-dark-800 sticky top-0 z-10">
-            <tr class="text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              <th class="px-3 py-2">{{ t('common.name') }}</th>
-              <th class="px-3 py-2">{{ t('keys.apiKey') }}</th>
-              <th class="px-3 py-2">{{ t('keys.group') }}</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-200 dark:divide-dark-700">
-            <tr
-              v-for="k in filteredKeys"
-              :key="k.id"
-              class="cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700"
-              @click="$emit('pick', k)"
-            >
-              <td class="px-3 py-2 font-medium text-gray-900 dark:text-white">{{ k.name }}</td>
-              <td class="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">{{ maskApiKey(k.key) }}</td>
-              <td class="px-3 py-2">
-                <GroupBadge
-                  v-if="k.group"
-                  :name="k.group.name"
-                  :platform="k.group.platform"
-                  :subscription-type="k.group.subscription_type"
-                  :rate-multiplier="k.group.rate_multiplier"
-                  :user-rate-multiplier="userGroupRates[k.group.id]"
-                />
-                <span v-else class="text-xs text-gray-400">—</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <ul v-else class="monitor-keys">
+        <li v-for="k in filteredKeys" :key="k.id">
+          <button type="button" @click="$emit('pick', k)">
+            <strong :title="k.name">{{ k.name }}</strong>
+            <span>{{ maskApiKey(k.key) }}</span>
+            <span>
+              <GroupBadge
+                v-if="k.group"
+                :name="k.group.name"
+                :platform="k.group.platform"
+                :subscription-type="k.group.subscription_type"
+                :rate-multiplier="k.group.rate_multiplier"
+                :user-rate-multiplier="userGroupRates[k.group.id]"
+              />
+              <template v-else>—</template>
+            </span>
+          </button>
+        </li>
+      </ul>
     </div>
     <template #footer>
-      <div class="flex justify-end">
-        <button @click="$emit('close')" class="btn btn-secondary">
-          {{ t('common.cancel') }}
-        </button>
-      </div>
+      <button type="button" class="btn btn-secondary" @click="$emit('close')">{{ t('common.cancel') }}</button>
     </template>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import Icon from '@/components/icons/Icon.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ApiKey } from '@/types'
 import type { Provider } from '@/api/admin/channelMonitor'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
 import { maskApiKey } from '@/utils/maskApiKey'
 
 const props = withDefaults(defineProps<{
@@ -117,3 +86,22 @@ const filteredKeys = computed<ApiKey[]>(() => {
   })
 })
 </script>
+
+<style scoped>
+.monitor-keys { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+/* The soft line lies in the gap, so every row keeps its height. */
+.monitor-keys > li + li::before { content: ''; position: absolute; inset: -1px 0 auto; height: 1px; background: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
+.monitor-keys > li { position: relative; }
+:root body .monitor-keys button:not(#ag) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 5fr); align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 8px 24px; text-align: center; font-size: var(--ag-type-caption); line-height: 20px; }
+:root body .monitor-keys button:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.monitor-keys strong { overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
+.monitor-keys button > span:last-child { justify-self: end; min-width: 0; max-width: 100%; }
+.monitor-key-none { flex-direction: column; gap: 4px; }
+.monitor-key-none > p { margin: 0; font-size: var(--ag-type-body); line-height: 24px; }
+.monitor-key-none > small { font-size: var(--ag-type-caption); line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+@media (max-width: 767px) {
+  /* Name and key share the first line, the group takes the second. */
+  :root body .monitor-keys button:not(#ag) { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; min-height: 80px; padding-inline: 16px; }
+  .monitor-keys button > span:last-child { grid-column: 1 / -1; justify-self: start; }
+}
+</style>

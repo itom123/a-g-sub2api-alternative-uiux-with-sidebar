@@ -1,51 +1,34 @@
 <template>
-  <AuthLayout>
-    <div class="space-y-6">
-      <!-- Title -->
-      <div class="text-center">
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
-          {{ t('auth.createAccount') }}
-        </h2>
-        <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-          {{ t('auth.signUpToStart', { siteName }) }}
-        </p>
-      </div>
-
+  <AuthLayout :title="agreementOpen ? t('legal.loginAgreementPrompt.dialogTitle') : t('auth.createAccount')">
+    <LoginAgreementDialog
+      v-if="agreementOpen"
+      :documents="loginAgreementDocuments"
+      :updated-at="loginAgreementUpdatedAt"
+      @accept="acceptLoginAgreement"
+      @reject="rejectLoginAgreement"
+    />
+    <div v-show="!agreementOpen" class="ag-auth-step">
       <!-- Not a public service (owner, 6 December 2026: "声明不对外开放注册，仅供内部调试学习使用", legally clear about
            AG_>'s non-public nature). Shown whether or not registration is switched on; the form below also asks for an
            explicit confirmation before any sign-up, by email or by a third-party account. -->
       <aside class="ag-private-notice" role="note" data-testid="register-private-notice" :aria-label="t('auth.privateNotice.title')">
-        <p class="ag-private-notice-title"><span aria-hidden="true">[!]</span> {{ t('auth.privateNotice.title') }}</p>
+        <p class="ag-private-notice-title">{{ t('auth.privateNotice.title') }}</p>
         <p>{{ t('auth.privateNotice.body', { siteName }) }}</p>
         <p>{{ t('auth.privateNotice.invitedOnly') }}</p>
       </aside>
 
-      <!-- Registration Disabled Message -->
-      <div
-        v-if="!registrationEnabled && settingsLoaded"
-        class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800/50 dark:bg-amber-900/20"
-      >
-        <div class="flex items-start gap-3">
-          <div class="flex-shrink-0">
-            <Icon name="exclamationCircle" size="md" class="text-amber-500" />
-          </div>
-          <p class="text-sm text-amber-700 dark:text-amber-400">
-            {{ t('auth.registrationDisabled') }}
-          </p>
+      <template v-if="!registrationEnabled">
+        <div class="ag-auth-body ag-auth-say" role="status"><p><Sentences :text="t('auth.registrationDisabled')" /></p></div>
+        <div class="ag-floor">
+          <router-link to="/login" class="btn btn-primary">{{ t('auth.signIn') }}</router-link>
         </div>
-      </div>
+      </template>
 
-      <!-- Registration Form -->
-      <form v-else @submit.prevent="handleRegister" class="space-y-5">
-        <!-- Email Input -->
-        <div>
-          <label for="email" class="input-label">
-            {{ t('auth.emailLabel') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="mail" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
+      <form v-else class="ag-auth-step" @submit.prevent="handleRegister">
+        <div class="ag-form ag-auth-body">
+          <!-- Fields stand in pairs; when their number is odd the address takes the whole row. -->
+          <div :class="{ 'ag-wide': codeFieldCount !== 1 }">
+            <label for="email" class="input-label">{{ t('auth.emailLabel') }}</label>
             <input
               id="email"
               v-model="formData.email"
@@ -54,194 +37,124 @@
               autofocus
               autocomplete="email"
               :disabled="registrationActionDisabled"
-              class="input pl-11"
+              class="input"
               :class="{ 'input-error': errors.email }"
-              :placeholder="t('auth.emailPlaceholder')"
             />
           </div>
-        </div>
 
-        <!-- Password Input -->
-        <div>
-          <label for="password" class="input-label">
-            {{ t('auth.passwordLabel') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="lock" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
-            <input
-              id="password"
-              v-model="formData.password"
-              :type="showPassword ? 'text' : 'password'"
-              required
-              autocomplete="new-password"
-              :disabled="registrationActionDisabled"
-              class="input pl-11 pr-11"
-              :class="{ 'input-error': errors.password }"
-              :placeholder="t('auth.createPasswordPlaceholder')"
-            />
-            <RevealButton v-model="showPassword" :disabled="registrationActionDisabled" aria-controls="password" />
-          </div>
-          <p class="input-hint">
-            {{ t('auth.passwordHint') }}
-          </p>
-        </div>
-
-        <!-- Confirm Password Input -->
-        <div>
-          <label for="confirmPassword" class="input-label">
-            {{ t('auth.confirmPassword') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="lock" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
-            <input
-              id="confirmPassword"
-              v-model="confirmPassword"
-              :type="showConfirmPassword ? 'text' : 'password'"
-              required
-              autocomplete="new-password"
-              :disabled="registrationActionDisabled"
-              class="input pl-11 pr-11"
-              :class="{ 'input-error': errors.confirmPassword }"
-              :placeholder="t('auth.confirmPasswordPlaceholder')"
-            />
-            <RevealButton
-              v-model="showConfirmPassword"
-              :disabled="registrationActionDisabled"
-              aria-controls="confirmPassword"
-              :field="t('common.passwordConfirmation')"
-            />
-          </div>
-        </div>
-
-        <!-- Invitation Code Input (Required when enabled) -->
-        <div v-if="invitationCodeEnabled">
-          <label for="invitation_code" class="input-label">
-            {{ t('auth.invitationCodeLabel') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="key" size="md" :class="invitationValidation.valid ? 'text-green-500' : 'text-gray-400 dark:text-dark-500'" />
-            </div>
-            <input
-              id="invitation_code"
-              v-model="formData.invitation_code"
-              type="text"
-              :disabled="registrationActionDisabled"
-              class="input pl-11 pr-10"
-              :class="{
-                'border-green-500 focus:border-green-500 focus:ring-green-500': invitationValidation.valid,
-                'border-red-500 focus:border-red-500 focus:ring-red-500': invitationValidation.invalid || errors.invitation_code
-              }"
-              :placeholder="t('auth.invitationCodePlaceholder')"
-              @input="handleInvitationCodeInput"
-            />
-            <!-- Validation indicator -->
-            <div v-if="invitationValidating" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
-              <Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-            </div>
-            <div v-else-if="invitationValidation.valid" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
-              <Icon name="checkCircle" size="md" class="text-green-500" />
-            </div>
-            <div v-else-if="invitationValidation.invalid || errors.invitation_code" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
-              <Icon name="exclamationCircle" size="md" class="text-red-500" />
-            </div>
-          </div>
-          <!-- Invitation code validation result -->
-          <transition name="fade">
-            <div v-if="invitationValidation.valid" class="mt-2 flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 dark:bg-green-900/20">
-              <Icon name="checkCircle" size="sm" class="text-green-600 dark:text-green-400" />
-              <span class="text-sm text-green-700 dark:text-green-400">
-                {{ t('auth.invitationCodeValid') }}
+          <!-- Invitation Code Input (Required when enabled) -->
+          <div v-if="invitationCodeEnabled">
+            <label for="invitation_code" class="input-label">{{ t('auth.invitationCodeLabel') }}</label>
+            <div class="relative">
+              <input
+                id="invitation_code"
+                v-model="formData.invitation_code"
+                type="text"
+                :disabled="registrationActionDisabled"
+                class="input pr-11"
+                :class="{ 'input-error': invitationValidation.invalid || errors.invitation_code }"
+                @input="handleInvitationCodeInput"
+              />
+              <span v-if="invitationState" class="ag-auth-answer" :data-state="invitationState" role="status">
+                <Icon :name="ANSWER_ICONS[invitationState]" :class="{ 'animate-spin': invitationState === 'checking' }" aria-hidden="true" />
+                <span v-if="invitationState === 'valid'" class="sr-only">{{ t('auth.invitationCodeValid') }}</span>
               </span>
             </div>
-          </transition>
-          <p
-            v-if="invitationValidation.unavailable"
-            class="input-hint"
-            data-testid="invitation-check-unavailable"
-          >
-            {{ t('auth.invitationCodeCheckUnavailable') }}
-          </p>
-          <p v-else-if="affiliateEnabled && !invitationValidation.valid" class="input-hint">
-            {{ t('auth.invitationCodeReferralHint') }}
-          </p>
-        </div>
+            <p v-if="invitationValidation.unavailable" class="input-hint" data-keep data-testid="invitation-check-unavailable">
+              {{ t('auth.invitationCodeCheckUnavailable') }}
+            </p>
+            <p v-else-if="affiliateEnabled && !invitationValidation.valid" class="input-hint">
+              {{ t('auth.invitationCodeReferralHint') }}
+            </p>
+          </div>
 
-        <!-- Affiliate Invitation Code Input (Optional) -->
-        <div v-else-if="affiliateEnabled" data-testid="affiliate-invitation-field">
-          <label for="affiliate_code" class="input-label">
-            {{ t('auth.invitationCodeLabel') }}
-            <span class="ml-1 text-xs font-normal text-gray-400 dark:text-dark-500">({{ t('common.optional') }})</span>
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="key" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
+          <!-- Affiliate Invitation Code Input (Optional) -->
+          <div v-else-if="affiliateEnabled" data-testid="affiliate-invitation-field">
+            <label for="affiliate_code" class="input-label ag-auth-label">
+              {{ t('auth.invitationCodeLabel') }}
+              <span>{{ t('common.optional') }}</span>
+            </label>
             <input
               id="affiliate_code"
               v-model="formData.aff_code"
               type="text"
               :disabled="registrationActionDisabled"
-              class="input pl-11"
-              :placeholder="t('auth.invitationCodePlaceholder')"
+              class="input"
             />
           </div>
-        </div>
 
-        <!-- Promo Code Input (Optional) -->
-        <div v-if="promoCodeEnabled">
-          <label for="promo_code" class="input-label">
-            {{ t('auth.promoCodeLabel') }}
-            <span class="ml-1 text-xs font-normal text-gray-400 dark:text-dark-500">({{ t('common.optional') }})</span>
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="gift" size="md" :class="promoValidation.valid ? 'text-green-500' : 'text-gray-400 dark:text-dark-500'" />
-            </div>
-            <input
-              id="promo_code"
-              v-model="formData.promo_code"
-              type="text"
-              :disabled="registrationActionDisabled"
-              class="input pl-11 pr-10"
-              :class="{
-                'border-green-500 focus:border-green-500 focus:ring-green-500': promoValidation.valid,
-                'border-red-500 focus:border-red-500 focus:ring-red-500': promoValidation.invalid
-              }"
-              :placeholder="t('auth.promoCodePlaceholder')"
-              @input="handlePromoCodeInput"
-            />
-            <!-- Validation indicator -->
-            <div v-if="promoValidating" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
-              <Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-            </div>
-            <div v-else-if="promoValidation.valid" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
-              <Icon name="checkCircle" size="md" class="text-green-500" />
-            </div>
-            <div v-else-if="promoValidation.invalid" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
-              <Icon name="exclamationCircle" size="md" class="text-red-500" />
-            </div>
-          </div>
-          <!-- Promo code validation result -->
-          <transition name="fade">
-            <div v-if="promoValidation.valid" class="mt-2 flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 dark:bg-green-900/20">
-              <Icon name="gift" size="sm" class="text-green-600 dark:text-green-400" />
-              <span class="text-sm text-green-700 dark:text-green-400">
-                {{ t('auth.promoCodeValid', { amount: cnyNumber(promoValidation.bonusAmount) }) }}
+          <!-- Promo Code Input (Optional) -->
+          <div v-if="promoCodeEnabled">
+            <label for="promo_code" class="input-label ag-auth-label">
+              {{ t('auth.promoCodeLabel') }}
+              <span role="status">{{
+                promoValidation.valid
+                  ? t('auth.promoCodeBonus', { amount: cnyNumber(promoValidation.bonusAmount) })
+                  : t('common.optional')
+              }}</span>
+            </label>
+            <div class="relative">
+              <input
+                id="promo_code"
+                v-model="formData.promo_code"
+                type="text"
+                :disabled="registrationActionDisabled"
+                class="input pr-11"
+                :class="{ 'input-error': promoValidation.invalid }"
+                @input="handlePromoCodeInput"
+              />
+              <span v-if="promoState" class="ag-auth-answer" :data-state="promoState" aria-hidden="true">
+                <Icon :name="ANSWER_ICONS[promoState]" :class="{ 'animate-spin': promoState === 'checking' }" />
               </span>
             </div>
-          </transition>
-          <p v-if="promoValidation.unavailable" class="input-hint" data-testid="promo-check-unavailable">
-            {{ t('auth.promoCodeCheckUnavailable') }}
-          </p>
+            <p v-if="promoValidation.unavailable" class="input-hint" data-keep data-testid="promo-check-unavailable">
+              {{ t('auth.promoCodeCheckUnavailable') }}
+            </p>
+          </div>
+
+          <div>
+            <label for="password" class="input-label">{{ t('auth.passwordLabel') }}</label>
+            <div class="relative">
+              <input
+                id="password"
+                v-model="formData.password"
+                :type="showPassword ? 'text' : 'password'"
+                required
+                autocomplete="new-password"
+                :disabled="registrationActionDisabled"
+                class="input pr-11"
+                :class="{ 'input-error': errors.password }"
+              />
+              <RevealButton v-model="showPassword" :disabled="registrationActionDisabled" aria-controls="password" />
+            </div>
+            <p class="input-hint">{{ t('auth.passwordHint') }}</p>
+          </div>
+
+          <div>
+            <label for="confirmPassword" class="input-label">{{ t('auth.confirmPassword') }}</label>
+            <div class="relative">
+              <input
+                id="confirmPassword"
+                v-model="confirmPassword"
+                :type="showConfirmPassword ? 'text' : 'password'"
+                required
+                autocomplete="new-password"
+                :disabled="registrationActionDisabled"
+                class="input pr-11"
+                :class="{ 'input-error': errors.confirmPassword }"
+              />
+              <RevealButton
+                v-model="showConfirmPassword"
+                :disabled="registrationActionDisabled"
+                aria-controls="confirmPassword"
+                :field="t('common.passwordConfirmation')"
+              />
+            </div>
+          </div>
         </div>
 
         <!-- Turnstile Widget -->
-        <div v-if="captchaEnabled" data-testid="registration-turnstile">
+        <div v-if="captchaEnabled" class="ag-auth-captcha" data-testid="registration-turnstile">
           <TurnstileWidget
             ref="turnstileRef"
             :turnstile-enabled="turnstileEnabled"
@@ -257,17 +170,6 @@
             @expire="onTurnstileExpire"
             @error="onTurnstileError"
           />
-        </div>
-
-        <!-- Why the last submit stopped; stays until the next attempt -->
-        <div
-          v-if="errorMessage"
-          role="alert"
-          data-testid="register-error"
-          class="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-400"
-        >
-          <Icon name="exclamationCircle" size="sm" class="mt-0.5 flex-shrink-0" />
-          <span>{{ errorMessage }}</span>
         </div>
 
         <label class="ag-private-ack">
@@ -286,64 +188,56 @@
           :accepted="agreementAccepted"
           :documents="loginAgreementDocuments"
           :mode="loginAgreementMode"
-          :updated-at="loginAgreementUpdatedAt"
-          :visible="showAgreementModal"
           @accept="acceptLoginAgreement"
           @reject="rejectLoginAgreement"
           @open="showAgreementModal = true"
         />
 
-        <!-- Submit Button -->
-        <button
-          type="submit"
-          :disabled="registrationActionDisabled || (turnstileEnabled && !turnstileToken)"
-          class="btn btn-primary w-full"
-        >
-          <Icon v-if="isLoading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-          <Icon v-else name="userPlus" size="md" class="mr-2" />
-          {{
-            isLoading
-              ? t('auth.processing')
-              : emailVerifyEnabled
-                ? t('auth.continue')
-                : t('auth.createAccount')
-          }}
-        </button>
-
-      </form>
-
-      <div v-if="showOAuthLogin" class="space-y-3 pt-1">
-        <div class="flex items-center gap-3">
-          <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-          <span class="text-xs text-gray-500 dark:text-dark-400">
-            {{ t('auth.oauthOrContinue') }}
-          </span>
-          <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
+        <div class="ag-floor">
+          <router-link to="/login" class="btn btn-secondary">{{ t('auth.signIn') }}</router-link>
+          <button
+            type="submit"
+            :disabled="registrationActionDisabled || (turnstileEnabled && !turnstileToken)"
+            class="btn btn-primary"
+          >
+            <Icon v-if="isLoading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+            {{ isLoading ? t('auth.processing') : emailVerifyEnabled ? t('auth.continue') : t('auth.createAccount') }}
+          </button>
         </div>
 
+        <!-- Why the last submit stopped; stays until the next attempt. It stands under the floor, so the button that was
+             pressed does not move. -->
+        <p v-if="errorMessage" role="alert" data-testid="register-error" class="ag-auth-error">{{ errorMessage }}</p>
+      </form>
+
+      <!-- A provider opens an account too: without registration, and its confirmation above, these doors lead nowhere. -->
+      <div
+        v-if="showOAuthLogin && registrationEnabled"
+        class="ag-auth-doors"
+        role="group"
+        :aria-label="t('auth.oauthOrContinue')"
+        :data-doors="doorCount"
+        :style="{ '--doors': doorCount }"
+      >
         <EmailOAuthButtons
           :disabled="registrationActionDisabled"
           :aff-code="formData.aff_code"
           :promo-code="formData.promo_code"
           :github-enabled="githubOAuthEnabled"
           :google-enabled="googleOAuthEnabled"
-          :show-divider="false"
           @start="handleOAuthStart"
         />
-
         <LinuxDoOAuthSection
           v-if="linuxdoOAuthEnabled"
           :disabled="registrationActionDisabled"
           :aff-code="formData.aff_code"
           :promo-code="formData.promo_code"
-          :show-divider="false"
           @start="handleOAuthStart"
         />
         <WechatOAuthSection
           v-if="wechatOAuthEnabled"
           :disabled="registrationActionDisabled"
           :aff-code="formData.aff_code"
-          :show-divider="false"
           @start="handleOAuthStart"
         />
         <OidcOAuthSection
@@ -351,24 +245,10 @@
           :disabled="registrationActionDisabled"
           :provider-name="oidcOAuthProviderName"
           :aff-code="formData.aff_code"
-          :show-divider="false"
           @start="handleOAuthStart"
         />
       </div>
     </div>
-
-    <!-- Footer -->
-    <template #footer>
-      <p class="text-gray-500 dark:text-dark-400">
-        {{ t('auth.alreadyHaveAccount') }}
-        <router-link
-          to="/login"
-          class="font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
-        >
-          {{ t('auth.signIn') }}
-        </router-link>
-      </p>
-    </template>
   </AuthLayout>
 </template>
 
@@ -383,7 +263,9 @@ import LinuxDoOAuthSection from '@/components/auth/LinuxDoOAuthSection.vue'
 import OidcOAuthSection from '@/components/auth/OidcOAuthSection.vue'
 import WechatOAuthSection from '@/components/auth/WechatOAuthSection.vue'
 import EmailOAuthButtons from '@/components/auth/EmailOAuthButtons.vue'
+import LoginAgreementDialog from '@/components/auth/LoginAgreementDialog.vue'
 import LoginAgreementPrompt from '@/components/auth/LoginAgreementPrompt.vue'
+import Sentences from '@/components/auth/Sentences.vue'
 import Icon from '@/components/icons/Icon.vue'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
@@ -431,17 +313,16 @@ const showConfirmPassword = ref<boolean>(false)
 const confirmPassword = ref('')
 
 // Public settings
-const registrationEnabled = ref<boolean>(true)
+const injected = appStore.cachedPublicSettings
+const registrationEnabled = ref<boolean>(injected?.registration_enabled !== false)
 const emailVerifyEnabled = ref<boolean>(false)
-// Public settings are injected into the app store before Vue mounts. Use that
-// value for the first render so a disabled promo-code field never flashes
-// while the async settings request is still in flight. If injection is
-// unavailable, fail closed until the request explicitly enables the field.
-const promoCodeEnabled = ref<boolean>(
-  appStore.cachedPublicSettings?.promo_code_enabled === true
-)
-const invitationCodeEnabled = ref<boolean>(false)
-const affiliateEnabled = ref<boolean>(false)
+// Public settings are injected into the app store before Vue mounts. Use them
+// for the first render so a disabled field never flashes and no field changes
+// its place while the async settings request is still in flight. If injection
+// is unavailable, fail closed until the request explicitly enables the field.
+const promoCodeEnabled = ref<boolean>(injected?.promo_code_enabled === true)
+const invitationCodeEnabled = ref<boolean>(injected?.invitation_code_enabled === true)
+const affiliateEnabled = ref<boolean>(injected?.affiliate_enabled === true)
 const turnstileEnabled = ref<boolean>(false)
 const turnstileSiteKey = ref<string>('')
 const tencentCaptchaEnabled = ref<boolean>(false)
@@ -452,12 +333,12 @@ const aliyunCaptchaSceneId = ref<string>('')
 const aliyunCaptchaPrefix = ref<string>('')
 const aliyunCaptchaRegion = ref<string>('cn')
 const siteName = ref<string>(DEFAULT_SITE_NAME)
-const linuxdoOAuthEnabled = ref<boolean>(false)
-const wechatOAuthEnabled = ref<boolean>(false)
-const oidcOAuthEnabled = ref<boolean>(false)
-const oidcOAuthProviderName = ref<string>('OIDC')
-const githubOAuthEnabled = ref<boolean>(false)
-const googleOAuthEnabled = ref<boolean>(false)
+const linuxdoOAuthEnabled = ref<boolean>(injected?.linuxdo_oauth_enabled === true)
+const wechatOAuthEnabled = ref<boolean>(injected ? isWeChatWebOAuthEnabled(injected) : false)
+const oidcOAuthEnabled = ref<boolean>(injected?.oidc_oauth_enabled === true)
+const oidcOAuthProviderName = ref<string>(injected?.oidc_oauth_provider_name || 'OIDC')
+const githubOAuthEnabled = ref<boolean>(injected?.github_oauth_enabled === true)
+const googleOAuthEnabled = ref<boolean>(injected?.google_oauth_enabled === true)
 const registrationEmailSuffixWhitelist = ref<string[]>([])
 // 域名限量注册开关：开启时非白名单域名可注册 1 个账户（由后端判定），前端不做白名单预检。
 const emailDomainQuotaEnabled = ref<boolean>(false)
@@ -579,6 +460,32 @@ const showOAuthLogin = computed(
     githubOAuthEnabled.value ||
     googleOAuthEnabled.value
 )
+
+const doorCount = computed(
+  () =>
+    [githubOAuthEnabled, googleOAuthEnabled, linuxdoOAuthEnabled, wechatOAuthEnabled, oidcOAuthEnabled].filter(
+      (door) => door.value
+    ).length
+)
+
+const agreementOpen = computed(() => registrationEnabled.value && loginAgreementEnabled.value && showAgreementModal.value)
+const codeFieldCount = computed(
+  () => [invitationCodeEnabled.value || affiliateEnabled.value, promoCodeEnabled.value].filter(Boolean).length
+)
+
+// The mark inside a code field: being checked, accepted or refused.
+type CodeAnswer = 'checking' | 'valid' | 'invalid'
+const ANSWER_ICONS = { checking: 'loading', valid: 'check', invalid: 'x' } as const
+const invitationState = computed<CodeAnswer | null>(() => {
+  if (invitationValidating.value) return 'checking'
+  if (invitationValidation.valid) return 'valid'
+  return invitationValidation.invalid || errors.invitation_code ? 'invalid' : null
+})
+const promoState = computed<CodeAnswer | null>(() => {
+  if (promoValidating.value) return 'checking'
+  if (promoValidation.valid) return 'valid'
+  return promoValidation.invalid ? 'invalid' : null
+})
 
 const agreementGateActive = computed(
   () => loginAgreementEnabled.value && !agreementAccepted.value
@@ -1277,16 +1184,3 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
   return buildAuthErrorMessage(error, { fallback })
 }
 </script>
-
-<style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-</style>

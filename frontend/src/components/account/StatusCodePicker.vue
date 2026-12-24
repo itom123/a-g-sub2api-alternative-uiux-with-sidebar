@@ -1,67 +1,43 @@
 <template>
-  <div class="status-codes space-y-3">
-    <p class="bg-amber-50 p-3 text-sm text-amber-700 dark:bg-amber-900/20 dark:text-amber-400">
-      <Icon name="exclamationTriangle" size="sm" class="mr-1 inline" />
-      {{ t('admin.accounts.customErrorCodesWarning') }}
-    </p>
+  <div class="ag-sections">
+    <p class="code-warning" data-keep>{{ t('admin.accounts.customErrorCodesWarning') }}</p>
+    <!-- Seven known codes, the ones added by hand, and the room that adds one. -->
     <div
-      class="code-options grid grid-cols-2 gap-2"
+      class="ag-choice-grid ag-rooms"
+      data-full="4"
       role="group"
       :aria-label="t('admin.accounts.customErrorCodes')"
       @keydown="focusChoice"
     >
       <ChoiceButton
-        v-for="code in presets"
+        v-for="code in choices"
         :key="code"
         :selected="selected.includes(code)"
         :label="String(code)"
-        :detail="t(`admin.accounts.httpStatus.${code}`)"
+        :detail="presets.includes(code) ? t(`admin.accounts.httpStatus.${code}`) : undefined"
         @click="toggle(code)"
       />
-      <div class="flex min-w-0 flex-col justify-end gap-1">
-        <label :for="fieldId" class="text-xs">{{ t('admin.accounts.codeRange') }}</label>
-        <div class="flex items-center gap-1">
-          <input
-            :id="fieldId"
-            ref="input"
-            v-model.number="custom"
-            class="input min-w-0 flex-1"
-            type="number"
-            inputmode="numeric"
-            min="100"
-            max="599"
-            :title="t('admin.accounts.enterErrorCode')"
-            @keydown.enter.stop.prevent="!$event.isComposing && addCustom()"
-          />
-          <button
-            type="button"
-            class="btn btn-secondary shrink-0"
-            :aria-label="t('admin.accounts.addErrorCode')"
-            :title="t('admin.accounts.addErrorCode')"
-            @click="addCustom"
-          >
-            <Icon name="plus" size="sm" />
-          </button>
-        </div>
+      <div class="code-own">
+        <input
+          :id="fieldId"
+          ref="input"
+          v-model.number="custom"
+          class="input"
+          type="number"
+          inputmode="numeric"
+          min="100"
+          max="599"
+          placeholder="100–599"
+          :aria-label="t('admin.accounts.enterErrorCode')"
+          @keydown.enter.stop.prevent="!$event.isComposing && addCustom()"
+        />
+        <button type="button" :aria-label="t('admin.accounts.addErrorCode')" :title="t('admin.accounts.addErrorCode')" @click="addCustom">
+          <Icon name="plus" size="md" />
+        </button>
       </div>
     </div>
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1" aria-live="polite">
-      <span class="text-xs text-gray-500 dark:text-gray-400">
-        {{ selected.length ? t('admin.accounts.selectedErrorCodes') : t('admin.accounts.noneSelectedUsesDefault') }}
-      </span>
-      <button
-        v-for="code in sorted"
-        :key="code"
-        type="button"
-        class="inline-flex min-h-8 items-center gap-1 tabular-nums"
-        :aria-label="t('common.removeValue', { value: code })"
-        :title="t('common.removeValue', { value: code })"
-        @click="remove(code)"
-      >
-        {{ code }}
-        <Icon name="x" size="sm" />
-      </button>
-    </div>
+    <!-- The marked rooms show the choice; a screen reader hears it. -->
+    <p class="sr-only" aria-live="polite">{{ selected.length ? `${t('admin.accounts.selectedErrorCodes')} ${[...selected].sort((a, b) => a - b).join(', ')}` : t('admin.accounts.noneSelectedUsesDefault') }}</p>
     <ConfirmDialog
       v-if="warning"
       :show="true"
@@ -94,7 +70,7 @@ const fieldId = computed(() => props.inputId ?? id)
 const input = ref<HTMLInputElement | null>(null)
 const custom = ref<number | ''>('')
 const warning = ref<{ code: number; manual: boolean } | null>(null)
-const sorted = computed(() => [...selected.value].sort((a, b) => a - b))
+const choices = computed(() => [...presets, ...selected.value.filter(code => !presets.includes(code)).sort((a, b) => a - b)])
 
 function add(code: number, manual: boolean) {
   warning.value = null
@@ -134,15 +110,10 @@ function remove(code: number) {
 </script>
 
 <style scoped>
-.status-codes { container: status-codes / inline-size; }
-@container status-codes (min-width: 528px) {
-  .code-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-:root body .code-options .ag-choice {
-  display: grid;
-  place-items: center;
-  padding: 7px 4px;
-  text-align: center;
-}
-:root body .code-options input.input:not(#ag) { padding-inline: 7px !important; }
+.code-warning { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+/* The number stands on the room's axis: the plus at the right wall is answered by an empty square at the left. */
+.code-own { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: stretch; min-height: 56px; }
+:root body .code-own > .input:not(#ag):not(#ag) { grid-column: 2; height: 100%; min-height: 0; padding: 0; border: 0 !important; text-align: center; }
+.code-own > button { display: flex; align-items: center; justify-content: center; }
+.code-own > button:is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
 </style>

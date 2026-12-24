@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useClipboard } from '@/composables/useClipboard'
 import type { CustomEndpoint } from '@/types'
+import AddressText from './AddressText.vue'
 
 const props = defineProps<{
   apiBaseUrl: string
@@ -14,6 +15,7 @@ const { t } = useI18n()
 const { copyToClipboard } = useClipboard()
 const copiedEndpoint = ref<string | null>(null)
 const expanded = ref(false)
+const titleId = useId()
 
 let copiedResetTimer: number | undefined
 
@@ -31,6 +33,14 @@ const allEndpoints = computed(() => {
     items.push({ ...ep, isDefault: false })
   }
   return items
+})
+
+// Rooms of one width and no half-empty last row: up to four in a line; an odd count from five on gives the default
+// route the first line to itself.
+const lead = computed(() => allEndpoints.value.length > 4 && allEndpoints.value.length % 2 === 1)
+const columns = computed(() => {
+  const count = allEndpoints.value.length - (lead.value ? 1 : 0)
+  return count <= 4 ? count : [4, 3, 2].find((size) => count % size === 0) ?? 2
 })
 
 async function copy(url: string) {
@@ -71,81 +81,83 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- One section with one heading (owner, 7 December 2026: the default address used the section title as its name,
-       added a badge and wrapped onto three lines beside shorter routes). Every route is a row of the same shape: name,
-       address (host only, so it fits one line; Copy copies the full address), copy, speed test. On phones the other
-       routes fold behind a count until asked for. -->
-  <section v-if="allEndpoints.length > 0" class="ag-endpoints" :data-expanded="expanded ? 'true' : undefined" :aria-label="t('keys.endpoints.title')">
-    <header class="ag-endpoints-head">
-      <h2 class="ag-endpoints-title">{{ t('keys.endpoints.title') }}</h2>
-      <button
-        v-if="allEndpoints.length > 1"
-        type="button"
-        class="ag-endpoints-toggle"
-        :aria-expanded="expanded"
-        data-testid="endpoints-toggle"
-        @click="expanded = !expanded"
-      >
-        {{ expanded ? t('keys.endpoints.fewer') : t('keys.endpoints.allRoutes', { count: allEndpoints.length }) }}
-        <Icon :name="expanded ? 'chevronUp' : 'chevronDown'" size="compact" aria-hidden="true" />
-      </button>
-    </header>
-    <ul class="ag-endpoint-list">
-      <li
-        v-for="(item, index) in allEndpoints"
-        :key="index"
-        class="ag-endpoint"
-        :data-default="item.isDefault ? 'true' : undefined"
-        :data-extra="index > 0 ? 'true' : undefined"
-      >
-        <span class="ag-endpoint-name">{{ item.name }}</span>
-        <div class="group/endpoint ag-endpoint-address relative">
-          <!-- Hidden (not just faded) until the endpoint is hovered or focused: a faded tooltip still lay over the next
-               endpoint on phones and was read by screen readers. -->
-          <div
-            role="tooltip"
-            class="pointer-events-none invisible absolute bottom-full left-0 z-20 mb-2 w-max max-w-[min(24rem,calc(100vw-2rem))] translate-y-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left opacity-0 shadow-[0_14px_36px_-20px_rgba(15,23,42,0.35)] ring-1 ring-slate-200/80 transition-all duration-150 group-hover/endpoint:visible group-hover/endpoint:translate-y-0 group-hover/endpoint:opacity-100 group-focus-within/endpoint:visible group-focus-within/endpoint:translate-y-0 group-focus-within/endpoint:opacity-100 dark:border-slate-700 dark:bg-slate-900 dark:ring-slate-700/70"
-          >
-            <p v-if="item.description" class="max-w-[24rem] break-words text-xs leading-5 text-slate-600 dark:text-slate-200">
-              {{ item.description }}
-            </p>
-            <p class="break-all text-[11px] leading-4 text-slate-500 dark:text-slate-300" :class="item.description ? 'mt-1.5' : ''">{{ item.endpoint }}</p>
-            <p class="mt-1 flex items-center gap-1.5 text-[11px] leading-4 text-primary-600 dark:text-primary-300">
-              <span class="h-1.5 w-1.5 rounded-full bg-primary-500 dark:bg-primary-300"></span>
-              {{ tooltipHint(item.endpoint) }}
-            </p>
-          </div>
-          <code
-            class="ag-endpoint-url"
-            role="button"
-            tabindex="0"
-            :aria-label="`${item.name} · ${item.endpoint}`"
-            @click="copy(item.endpoint)"
-            @keydown.enter.prevent="copy(item.endpoint)"
-            @keydown.space.prevent="copy(item.endpoint)"
-          >{{ displayAddress(item.endpoint) }}</code>
-        </div>
-        <button
-          type="button"
-          class="ag-endpoint-action"
-          :data-copied="copiedEndpoint === item.endpoint ? 'true' : undefined"
-          :aria-label="tooltipHint(item.endpoint)"
-          @click="copy(item.endpoint)"
-        >
-          <Icon name="check" size="xs" v-if="copiedEndpoint === item.endpoint" />
-          <Icon name="copy" size="xs" v-else />
-        </button>
+  <!-- Where requests go: every route is a room of one band, and every room is the same mirror: measure on the left wall,
+       copy on the right, the route's name over its address between them. The address leaves out the scheme all routes
+       share; copy takes the full one. On phones the other routes fold behind their count. One heading and one shape for all
+       (owner, 7 December 2026: the default address wore the section's title and a badge, and wrapped onto three lines). -->
+  <section v-if="allEndpoints.length > 0" class="ep" :data-expanded="expanded ? 'true' : undefined" :aria-labelledby="titleId">
+    <h2 :id="titleId" class="ep-title">{{ t('keys.endpoints.title') }}</h2>
+    <ul class="ep-rooms" :style="{ '--ag-rooms': columns }" :data-lead="lead || undefined">
+      <li v-for="(item, index) in allEndpoints" :key="index" class="ep-room" :data-default="item.isDefault ? 'true' : undefined" :data-extra="index > 0 ? 'true' : undefined">
         <a
           :href="speedTestUrl(item.endpoint)"
           target="_blank"
           rel="noopener noreferrer"
-          class="ag-endpoint-action"
+          class="ep-mark ep-test"
           :title="t('keys.endpoints.speedTest')"
           :aria-label="`${t('keys.endpoints.speedTest')} · ${item.name}`"
         >
-          <Icon name="bolt" size="xs" />
+          <Icon name="bolt" size="sm" />
         </a>
+        <span class="ep-name">{{ item.name }}</span>
+        <code
+          class="ep-address"
+          role="button"
+          tabindex="0"
+          :aria-label="`${item.name} · ${item.endpoint}`"
+          @click="copy(item.endpoint)"
+          @keydown.enter.prevent="copy(item.endpoint)"
+          @keydown.space.prevent="copy(item.endpoint)"
+        ><AddressText :value="displayAddress(item.endpoint)" /></code>
+        <button type="button" class="ep-mark ep-copy" :aria-label="tooltipHint(item.endpoint)" @click="copy(item.endpoint)">
+          <Icon :name="copiedEndpoint === item.endpoint ? 'check' : 'copy'" size="sm" />
+        </button>
+        <p class="input-hint" role="tooltip"><template v-if="item.description">{{ item.description }}<br /></template>{{ item.endpoint }}<br />{{ tooltipHint(item.endpoint) }}</p>
       </li>
     </ul>
+    <button
+      v-if="allEndpoints.length > 1"
+      type="button"
+      class="ep-toggle"
+      :aria-expanded="expanded"
+      data-testid="endpoints-toggle"
+      @click="expanded = !expanded"
+    >
+      {{ expanded ? t('keys.endpoints.fewer') : t('keys.endpoints.allRoutes', { count: allEndpoints.length }) }}
+      <Icon :name="expanded ? 'chevronUp' : 'chevronDown'" size="compact" aria-hidden="true" />
+    </button>
   </section>
 </template>
+
+<style scoped>
+/* Under the count of the list it draws its own wall; under an empty list the frame has one there already. */
+.ep:not(:first-child) { border-top: 1px solid var(--ag-rule); }
+.ep-rooms { display: grid; grid-template-columns: repeat(var(--ag-rooms), minmax(0, 1fr)); gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--ag-rule); }
+.ep-rooms[data-lead] > .ep-room:first-child { grid-column: 1 / -1; }
+.ep-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.ep-room { container-type: inline-size; display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; grid-template-rows: auto auto; align-content: center; min-height: 64px; padding-block: 8px; background: var(--ag-paper); text-align: center; }
+.ep-mark { display: inline-flex; grid-row: 1 / span 2; align-items: center; justify-content: center; width: 40px; height: 40px; place-self: center; }
+.ep-mark:hover { outline: 1px solid var(--ag-ink); outline-offset: -1px; }
+.ep-name { grid-column: 2; grid-row: 1; font-size: var(--ag-type-caption); line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ep-address:not(#ag) { grid-column: 2; grid-row: 2; padding: 0; background: transparent !important; font-size: var(--ag-type-body); font-variant-ligatures: none; line-height: 24px; cursor: pointer; }
+/* A narrow room keeps an address of usual length on one line; a longer one breaks after its own signs. */
+@container (max-width: 270px) { :root body .ep-address:not(#ag):not(#ag) { font-size: var(--ag-type-caption); } }
+.ep-address:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
+.ep-test { grid-column: 1; }
+:root body .ep-test > svg:not(#ag) { width: 24px; height: 24px; }
+.ep-copy { grid-column: 3; }
+.ep-toggle { display: none; }
+/* The plate stands at the foot of the frame: what a route says about itself hangs above it. */
+@media (min-width: 1024px) { :root body .ep-room:is(:hover, :has(:focus-visible)) > .input-hint:not(#ag):not(#ag):not(#ag) { top: auto; bottom: calc(100% + 4px); } }
+:root body .ep-room > .input-hint:not(#ag) { text-align: center; }
+@media (max-width: 1023px) {
+  /* Pairs; an odd first route, the default one, takes the whole line. */
+  .ep-rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ep-room:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 639px) {
+  .ep-rooms { grid-template-columns: minmax(0, 1fr); }
+  .ep:not([data-expanded]) .ep-room[data-extra] { display: none; }
+  .ep-toggle { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: var(--ag-band); border-top: 1px solid var(--ag-rule); }
+}
+</style>

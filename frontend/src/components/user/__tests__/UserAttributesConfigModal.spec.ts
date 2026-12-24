@@ -34,8 +34,8 @@ describe('UserAttributesConfigModal optional text fields', () => {
   ])('persists description %j and placeholder %j explicitly', async (description, placeholder) => {
     const wrapper = await openConfig()
     await wrapper.get('button[title="common.edit"]').trigger('click')
-    await wrapper.get('input[placeholder="admin.users.attributes.fieldDescriptionHint"]').setValue(description)
-    await wrapper.get('input[placeholder="admin.users.attributes.placeholderHint"]').setValue(placeholder)
+    await wrapper.get('[data-testid="attribute-description"]').setValue(description)
+    await wrapper.get('[data-testid="attribute-placeholder"]').setValue(placeholder)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(mocks.updateDefinition).toHaveBeenCalledTimes(1)
@@ -47,8 +47,8 @@ describe('UserAttributesConfigModal optional text fields', () => {
   it('still creates an attribute without optional text', async () => {
     const wrapper = await openConfig()
     await wrapper.findAll('button').find(b => b.text() === 'admin.users.attributes.addAttribute')!.trigger('click')
-    await wrapper.get('input[placeholder="admin.users.attributes.keyHint"]').setValue('note')
-    await wrapper.get('input[placeholder="admin.users.attributes.nameHint"]').setValue('Note')
+    await wrapper.get('[data-testid="attribute-key"]').setValue('note')
+    await wrapper.get('[data-testid="attribute-name"]').setValue('Note')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(mocks.createDefinition).toHaveBeenCalledWith(expect.objectContaining({ key: 'note', name: 'Note', type: 'text' }))

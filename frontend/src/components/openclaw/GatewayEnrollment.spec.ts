@@ -8,7 +8,7 @@ import {
 } from '@/api/openclaw'
 
 vi.mock('qrcode', () => ({ default: { toCanvas: vi.fn() } }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({ ...(await importOriginal<typeof import('vue-i18n')>()), useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('@/api/openclaw', () => ({
   createOpenClawGatewayEnrollment: vi.fn(),
   getOpenClawGatewayEnrollment: vi.fn(),
@@ -71,6 +71,24 @@ describe('device enrollment confirmation', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     expect(updateOpenClawGatewayDevice).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('gives a phone a code to scan and a Mac the code to paste', async () => {
+    const show = async (client: 'ios' | 'macos') => {
+      vi.mocked(createOpenClawGatewayEnrollment).mockResolvedValueOnce({ ...request(), client, state: 'created', device: undefined, setup_code: 'setup-' + client })
+      const wrapper = mountView()
+      await wrapper.findAll('button')[client === 'ios' ? 0 : 1].trigger('click')
+      await flushPromises()
+      return wrapper
+    }
+    const phone = await show('ios')
+    expect(phone.get('canvas').attributes('style')).toBeUndefined()
+    expect(phone.get('details').text()).toContain('setup-ios')
+    expect(phone.text()).toContain('nativeOnlyHint')
+    const mac = await show('macos')
+    expect(mac.get('canvas').attributes('style')).toContain('display: none')
+    expect(mac.get('[data-testid="enrollment-setup-code"]').text()).toBe('setup-macos')
+    expect(mac.text()).not.toContain('nativeOnlyHint')
   })
 
   it('runs no clock at rest and starts no poll if a new request finishes after navigation', async () => {

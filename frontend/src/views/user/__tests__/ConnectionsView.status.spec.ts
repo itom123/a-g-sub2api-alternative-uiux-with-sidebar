@@ -35,7 +35,8 @@ async function render() {
   await flushPromises()
   return wrapper
 }
-function actions(wrapper: ReturnType<typeof mount>) { return wrapper.get('.tenant-actions').text() }
+/** The main act on the axis of the star, then the quiet ones below it. */
+function actions(wrapper: ReturnType<typeof mount>) { return [...wrapper.findAll('.ag-star > .btn'), wrapper.get('.tenant-actions')].map(item => item.text()).join(' ') }
 beforeEach(() => { vi.resetAllMocks(); api.kinds.mockResolvedValue([]); api.connections.mockResolvedValue([]) })
 afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()) })
 
@@ -83,6 +84,26 @@ describe('Connections workspace activity', () => {
   })
 })
 
+describe('Connections page before the workspace is known', () => {
+  it('says that loading failed and offers another try, not an access request', async () => {
+    api.lifecycle.mockRejectedValueOnce(new Error('bridge offline'))
+    const wrapper = await render()
+    expect(wrapper.get('[role="alert"]').text()).toBe('bridge offline')
+    expect(wrapper.find('#claw-access-reason').exists()).toBe(false)
+    setup('running', 'running')
+    await wrapper.get('[data-testid="refresh-button"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.get('.state-pill').text()).toBe('connections.instanceStatus.running')
+  })
+  it('asks for access once the service says that this account has none', async () => {
+    api.lifecycle.mockResolvedValue({ self_service_enabled: false, can_create: false })
+    const wrapper = await render()
+    expect(wrapper.find('#claw-access-reason').exists()).toBe(true)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+})
+
 describe('Connections workspace status', () => {
   it('uses the refreshed running instance for controls immediately', async () => {
     setup('missing', 'running')
@@ -93,6 +114,18 @@ describe('Connections workspace status', () => {
     expect(actions(wrapper)).not.toContain('connections.start')
     expect(actions(wrapper)).not.toContain('connections.provisionAction')
     expect(wrapper.find('.provision-panel').exists()).toBe(false)
+  })
+  it('puts what the workspace waits for in the star and deletion last', async () => {
+    const quiet = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('.tenant-actions .btn').map(button => button.text())
+    setup('running', 'running')
+    const open = await render()
+    expect(open.get('.ag-star > .btn').text()).toBe('connections.openGateway')
+    expect(quiet(open)).toEqual(['connections.rename', 'connections.stop', 'connections.delete'])
+    // A stopped workspace that also has to be set up waits for the set-up first; starting it stays possible.
+    setup('stopped', 'stopped', 'missing')
+    const both = await render()
+    expect(both.get('.ag-star > .btn').text()).toBe('connections.provisionAction')
+    expect(quiet(both)).toEqual(['connections.start', 'connections.rename', 'connections.delete'])
   })
   it('ignores a delayed older refresh after a newer stopped observation', async () => {
     const running = setup('running', 'running')

@@ -4,7 +4,7 @@ import type { PaymentOrder } from '@/types/payment'
 import { currencyRate } from '@/utils/currency'
 import AdminRefundDialog from '../AdminRefundDialog.vue'
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({ ...await importOriginal<typeof import('vue-i18n')>(), useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
 
 async function openRefund(overrides: Partial<PaymentOrder> = {}) {
@@ -65,7 +65,9 @@ describe('refund balance warning', () => {
 
   it('keeps the warning hidden when balance deduction is disabled', async () => {
     const wrapper = await openRefund()
-    await wrapper.get('#deduct-balance').setValue(false)
+    await wrapper.get('#deduct-balance').trigger('click')
+    expect(wrapper.get('#deduct-balance').attributes('aria-checked')).toBe('false')
+    expect(wrapper.text()).toContain('payment.admin.noDeduction')
     expect(wrapper.text()).not.toContain(warning)
   })
 })

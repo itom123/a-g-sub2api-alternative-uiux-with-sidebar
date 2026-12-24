@@ -35,7 +35,7 @@ describe('PriceComparisonExplorer', () => {
     expect(wrapper.get('[data-price-category="cacheRead"]').text()).toContain('Not quoted')
     await wrapper.get(byTestId('comparison-mode-2d')).trigger('click')
     expect(wrapper.get(byTestId('comparison-bars')).text()).toContain('Cache read')
-    expect(wrapper.get('input[type="search"]').attributes('placeholder')).toBe('Find a model, platform or group')
+    expect(wrapper.get(`${byTestId('comparison-model-search')} input`).attributes('placeholder')).toBe('Find a model, platform or group')
     expect(wrapper.text()).not.toMatch(/未提供|免费|选择模型|priceCompare\./)
   })
 
@@ -44,6 +44,8 @@ describe('PriceComparisonExplorer', () => {
     const panel = wrapper.get(byTestId('comparison-selection-panel'))
     expect(panel.get('[data-price-category="input"]').text()).toContain('$1.5')
     expect(wrapper.get(byTestId('comparison-fx-unavailable')).text()).toContain('USD')
+    // Which price is compared is said beside its unit: without a rate here, with one over the panel (ModelPlazaContent.spec.ts).
+    expect(wrapper.get(byTestId('comparison-fx-unavailable')).text()).toContain('标准时段 · 基础档实付价')
     expect(wrapper.text()).not.toContain('¥')
     currencyRate.value = { cnyPerUsd: 7, rateDate: '2026-12-10', source: 'test', updatedAt: '', nextRefreshAt: '' }
     await nextTick()
@@ -64,7 +66,10 @@ describe('PriceComparisonExplorer', () => {
     await wrapper.get(byTestId('comparison-mode-2d')).trigger('click')
     expect(wrapper.get(byTestId('comparison-bars')).text()).toContain('$0 免费')
     expect(wrapper.get(byTestId('comparison-bars')).text()).toContain('未提供')
-    await wrapper.get(`${byTestId('comparison-exact-data')} summary`).trigger('click')
+    expect(wrapper.get(byTestId('comparison-exact-data')).isVisible()).toBe(false)
+    await wrapper.get(byTestId('comparison-open-exact')).trigger('click')
+    expect(wrapper.get(byTestId('comparison-open-exact')).attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get(byTestId('comparison-exact-data')).attributes('style') ?? '').not.toContain('none')
     expect(wrapper.get(byTestId('comparison-exact-data')).text()).toContain('0.000001')
   })
 
@@ -139,9 +144,9 @@ describe('PriceComparisonExplorer', () => {
   it('searches and checks actual models, caps selection at ten, and supports clear/default', async () => {
     const wrapper = explorer([group({ models: Array.from({ length: 12 }, (_, index) => tokenModel({ name: `actual-${index}` })) })])
     expect(wrapper.findAll(byTestId('comparison-series'))).toHaveLength(6)
-    await wrapper.get(byTestId('comparison-model-search')).setValue('actual-11')
+    await wrapper.get(`${byTestId('comparison-model-search')} input`).setValue('actual-11')
     expect(wrapper.findAll(byTestId('comparison-model-option'))).toHaveLength(1)
-    await wrapper.get(byTestId('comparison-model-search')).setValue('')
+    await wrapper.get(`${byTestId('comparison-model-search')} input`).setValue('')
     for (const input of wrapper.findAll(byTestId('comparison-model-option'))) {
       if (!(input.element as HTMLInputElement).checked && input.attributes('disabled') == null) await input.setValue(true)
     }
@@ -149,6 +154,9 @@ describe('PriceComparisonExplorer', () => {
     expect(wrapper.findAll(`${byTestId('comparison-model-option')}:disabled`)).toHaveLength(2)
     await wrapper.get(byTestId('comparison-selection-clear')).trigger('click')
     expect(wrapper.get(byTestId('comparison-empty')).text()).toContain('尚未选择')
+    // Views and scales of nothing are not offered.
+    expect(wrapper.find(byTestId('comparison-mode-2d')).exists()).toBe(false)
+    expect(wrapper.find(byTestId('comparison-scale-log')).exists()).toBe(false)
     await wrapper.get(byTestId('comparison-selection-default')).trigger('click')
     expect(wrapper.findAll(byTestId('comparison-series'))).toHaveLength(6)
   })

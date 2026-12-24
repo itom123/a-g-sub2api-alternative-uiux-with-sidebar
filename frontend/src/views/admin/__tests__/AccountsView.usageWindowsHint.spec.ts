@@ -85,7 +85,7 @@ const DataTableStub = {
 // Expose the content passed to HelpTooltip without dealing with its <Teleport>.
 const HelpTooltipStub = {
   props: ['content', 'widthClass'],
-  template: '<span data-test="usage-windows-hint">{{ content }}</span>'
+  template: '<span><slot name="trigger" /><span data-test="usage-windows-hint">{{ content }}</span></span>'
 }
 
 function mountView() {
@@ -174,8 +174,9 @@ describe('admin AccountsView usage windows hint', () => {
 
     const header = wrapper.find('[data-test="usage-header"]')
     expect(header.exists()).toBe(true)
-    // Column label is still shown alongside the help icon.
-    expect(header.text()).toContain('admin.accounts.columns.usageWindows')
+    // The column's own word carries the hint; there is no second icon beside it.
+    expect(header.get('.ag-account-head-hint').text()).toBe('admin.accounts.columns.usageWindows')
+    expect(header.find('icon-stub').exists()).toBe(false)
 
     const hint = wrapper.find('[data-test="usage-windows-hint"]')
     expect(hint.exists()).toBe(true)
@@ -192,7 +193,9 @@ describe('admin AccountsView usage windows hint', () => {
     expect(columns.some(column => column.key === 'ollama_cloud_usage')).toBe(false)
   })
 
-  it('renders the upstream billing trust warning next to the declared-rate column', async () => {
+  it('renders the upstream billing trust warning on the declared-rate column once it is shown', async () => {
+    localStorage.setItem('account-hidden-columns', JSON.stringify(['notes']))
+    localStorage.setItem('account-hidden-columns-version', 'five-columns-by-default')
     listAccounts.mockResolvedValueOnce({
       items: [{
         id: 7, name: 'api-key-account', platform: 'openai', type: 'apikey',
@@ -206,7 +209,7 @@ describe('admin AccountsView usage windows hint', () => {
 
     const header = wrapper.find('[data-test="upstream-billing-header"]')
     expect(header.exists()).toBe(true)
-    expect(header.text()).toContain('admin.accounts.columns.upstreamBillingRate')
+    expect(header.get('.ag-account-head-hint').text()).toBe('admin.accounts.columns.upstreamBillingRate')
     expect(wrapper.findAll('[data-test="usage-windows-hint"]').some(node =>
       node.text() === 'admin.accounts.columns.upstreamBillingRate: admin.accounts.upstreamBilling.trustWarning'
     )).toBe(true)

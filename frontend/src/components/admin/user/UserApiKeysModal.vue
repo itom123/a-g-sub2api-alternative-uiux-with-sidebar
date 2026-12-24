@@ -1,68 +1,55 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.users.userApiKeys')" width="wide" @close="handleClose">
-    <div v-if="user" class="space-y-4">
-      <div class="flex items-center gap-3 rounded-xl bg-gray-50 p-4 dark:bg-dark-700">
-        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-          <span class="text-lg font-medium text-primary-700 dark:text-primary-300">{{ user.email.charAt(0).toUpperCase() }}</span>
+  <BaseDialog :show="show" :title="t('admin.users.apiKeys')" width="wide" @close="handleClose">
+    <div v-if="user" class="ag-sections">
+      <SetSection :title="user.email" :level="4" bare>
+        <div v-if="loading" class="ag-room-state"><LoadingSpinner size="xl" /></div>
+        <div v-else-if="loadFailed" role="alert">
+          <EmptyState :title="t('keys.failedToLoad')" :action-text="t('admin.users.desktop.refresh')" :action-icon="false" @action="load" />
         </div>
-        <div class="min-w-0 break-all">
-          <p class="font-medium text-gray-900 dark:text-white">{{ user.email }}</p>
-          <p class="text-sm text-gray-500 dark:text-dark-400">{{ user.username }}</p>
-        </div>
-      </div>
-      <div v-if="loading" class="flex justify-center py-8">
-        <LoadingSpinner size="xl" />
-      </div>
-      <div v-else-if="loadFailed" role="alert" class="flex flex-wrap items-center justify-between gap-3 py-3">
-        {{ t('keys.failedToLoad') }}
-        <button type="button" class="btn btn-secondary" @click="load">{{ t('common.refresh') }}</button>
-      </div>
-      <div v-else-if="apiKeys.length === 0" class="py-8 text-center">
-        <p class="text-sm text-gray-500">{{ t('admin.users.noApiKeys') }}</p>
-      </div>
-      <div v-else class="divide-y divide-gray-200 dark:divide-dark-600">
-        <div v-for="key in apiKeys" :key="key.id" class="min-w-0 py-4">
-          <div class="mb-1 flex flex-wrap items-center gap-2">
-            <span class="min-w-0 break-all font-medium text-gray-900 dark:text-white">{{ key.name }}</span>
-            <span :class="['badge text-xs', key.status === 'active' ? 'badge-success' : 'badge-danger']">
-              {{ t('keys.status.' + key.status) }}
+        <DataTable v-else :columns="columns" :data="apiKeys" row-key="id" class="ag-key-rows">
+          <template #cell-name="{ row }">
+            <span class="ag-cell-lines">
+              <span class="line-clamp-1" :title="row.name">{{ row.name }}</span>
+              <code class="ag-cell-note">{{ maskApiKey(row.key) }}</code>
             </span>
-          </div>
-          <code class="code text-xs">{{ maskApiKey(key.key) }}</code>
-          <div class="mt-3 flex flex-wrap gap-4 text-xs text-gray-500">
-            <div class="flex min-w-0 flex-wrap items-center gap-1">
-              <span>{{ t('admin.users.group') }}:</span>
-              <button
-                type="button"
-                aria-haspopup="menu"
-                :aria-controls="picker?.key.id === key.id ? menuId : undefined"
-                :aria-expanded="picker?.key.id === key.id"
-                @click="openGroupSelector(key, $event)"
-                @keydown.down.prevent="openGroupSelector(key, $event)"
-                class="ag-key-group-button min-w-0"
-                :disabled="updatingKeyIds.has(key.id) || isManagedOpenClawGroup(key.group?.name)"
-              >
-                <span class="sr-only">{{ t('admin.users.group') }} · {{ key.name }}</span>
-                <GroupBadge
-                  v-if="key.group_id && key.group"
-                  :name="key.group.name"
-                  :platform="key.group.platform"
-                  :subscription-type="key.group.subscription_type"
-                  :rate-multiplier="key.group.rate_multiplier"
-                  :peak-rate-enabled="key.group.peak_rate_enabled"
-                  :peak-start="key.group.peak_start"
-                  :peak-end="key.group.peak_end"
-                  :peak-rate-multiplier="key.group.peak_rate_multiplier"
-                />
-                <span v-else class="text-gray-400 italic">{{ t('admin.users.none') }}</span>
-                <Icon v-if="updatingKeyIds.has(key.id)" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-                <Icon v-else-if="!isManagedOpenClawGroup(key.group?.name)" name="sort" size="sm" class="text-gray-400" />
-              </button>
-            </div>
-            <span>{{ t('admin.users.columns.created') }}: {{ formatDateTime(key.created_at) }}</span>
-          </div>
-        </div>
-      </div>
+          </template>
+          <template #cell-group="{ row }">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              :aria-controls="picker?.key.id === row.id ? menuId : undefined"
+              :aria-expanded="picker?.key.id === row.id"
+              @click="openGroupSelector(row, $event)"
+              @keydown.down.prevent="openGroupSelector(row, $event)"
+              class="ag-key-group-button min-w-0"
+              :disabled="updatingKeyIds.has(row.id) || isManagedOpenClawGroup(row.group?.name)"
+            >
+              <span class="sr-only">{{ t('admin.users.group') }} · {{ row.name }}</span>
+              <GroupBadge
+                v-if="row.group_id && row.group"
+                :name="row.group.name"
+                :platform="row.group.platform"
+                :subscription-type="row.group.subscription_type"
+                :rate-multiplier="row.group.rate_multiplier"
+                :peak-rate-enabled="row.group.peak_rate_enabled"
+                :peak-start="row.group.peak_start"
+                :peak-end="row.group.peak_end"
+                :peak-rate-multiplier="row.group.peak_rate_multiplier"
+              />
+              <span v-else>{{ t('admin.users.none') }}</span>
+              <Icon v-if="updatingKeyIds.has(row.id)" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+              <Icon v-else-if="!isManagedOpenClawGroup(row.group?.name)" name="sort" size="compact" class="shrink-0" />
+            </button>
+          </template>
+          <template #cell-status="{ value }">
+            <span :class="['badge', value === 'active' ? 'badge-success' : value === 'quota_exhausted' ? 'badge-warning' : 'badge-gray']">
+              {{ t('keys.status.' + value) }}
+            </span>
+          </template>
+          <template #cell-created_at="{ value }"><time class="tabular-nums" :datetime="value" :title="formatDateTime(value)">{{ formatDateTimeToMinute(value) }}</time></template>
+          <template #empty><EmptyState :title="t('admin.users.noApiKeys')" /></template>
+        </DataTable>
+      </SetSection>
     </div>
   </BaseDialog>
 
@@ -71,7 +58,7 @@
     :open="!!picker"
     :anchor="picker?.anchor"
     :label="t('keys.selectGroup')"
-    :width="328"
+    :width="400"
     role="menu"
     align="start"
     class="border bg-white py-1 dark:bg-dark-800"
@@ -124,15 +111,19 @@
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { isManagedOpenClawGroup } from '@/utils/openclaw'
-import { nextTick, ref, shallowRef, useId, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import { maskApiKey } from '@/utils/maskApiKey'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
-import { formatDateTime } from '@/utils/format'
+import { formatDateTime, formatDateTimeToMinute } from '@/utils/format'
 import type { AdminUser, AdminGroup, ApiKey } from '@/types'
+import type { Column } from '@/components/common/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 
@@ -140,6 +131,13 @@ const props = defineProps<{ show: boolean; user: AdminUser | null }>()
 const emit = defineEmits(['close'])
 const { t } = useI18n()
 const appStore = useAppStore()
+
+const columns = computed<Column[]>(() => [
+  { key: 'name', label: t('common.name'), mobileRole: 'title' },
+  { key: 'group', label: t('admin.users.group'), mobileRole: 'lead' },
+  { key: 'status', label: t('common.status'), mobileRole: 'corner' },
+  { key: 'created_at', label: t('admin.users.columns.created'), mobileRole: 'pair' }
+])
 
 const apiKeys = ref<ApiKey[]>([])
 const allGroups = ref<AdminGroup[]>([])
@@ -239,3 +237,8 @@ function handleClose() {
   emit('close')
 }
 </script>
+
+<style scoped>
+:root body .ag-sections .ag-key-rows :deep(tr > [data-column='name']):not(#ag):not(#ag) { width: 34%; }
+:root body .ag-sections .ag-key-rows :deep(tr > [data-column='group']):not(#ag):not(#ag) { width: 30%; }
+</style>

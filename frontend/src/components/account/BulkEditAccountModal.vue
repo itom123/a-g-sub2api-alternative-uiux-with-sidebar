@@ -5,1309 +5,282 @@
     width="wide"
     @close="handleClose"
   >
-    <form id="bulk-edit-account-form" class="ag-account-options ag-select-full space-y-5" @submit.prevent="() => handleSubmit()">
-      <!-- Info -->
-      <div class="rounded-lg bg-blue-50 p-4 dark:bg-blue-900/20">
-        <p class="text-sm text-blue-700 dark:text-blue-400">
-          <Icon name="infoCircle" size="md" class="mr-1.5 inline" />
-          {{ t('admin.accounts.bulkEdit.selectionInfo', { count: targetMode === 'filtered' ? targetPreviewCount : accountIds.length }) }}
-        </p>
+    <!-- The same sections in the same order as one account's dialog. A tick before a name writes that setting to every chosen account; what is not
+         ticked stays as each account has it. -->
+    <form id="bulk-edit-account-form" class="ag-select-full ag-sections" @submit.prevent="() => handleSubmit()">
+      <div class="bulk-notes">
+        <p>{{ t('admin.accounts.bulkEdit.selectionInfo', { count: targetMode === 'filtered' ? targetPreviewCount : accountIds.length }) }}</p>
+        <p v-if="isMixedPlatform"><span class="badge badge-warning">{{ platformsSpanned }}</span> {{ t('admin.accounts.bulkEdit.mixedPlatformWarning') }}</p>
       </div>
 
-      <!-- Mixed platform warning -->
-      <div v-if="isMixedPlatform" class="rounded-lg bg-amber-50 p-4 dark:bg-amber-900/20">
-        <p class="text-sm text-amber-700 dark:text-amber-400">
-          <Icon name="exclamationTriangle" size="md" class="mr-1.5 inline" />
-          {{ t('admin.accounts.bulkEdit.mixedPlatformWarning', { platforms: targetSelectedPlatforms.join(', ') }) }}
-        </p>
-      </div>
-
-      <!-- OpenAI passthrough -->
-      <div
-        v-if="allOpenAIPassthroughCapable"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
-      >
-        <div class="mb-3 flex items-center justify-between">
-          <div class="flex-1 pr-4">
-            <label
-              id="bulk-edit-openai-passthrough-label"
-              class="input-label mb-0"
-              for="bulk-edit-openai-passthrough-enabled"
-            >
-              {{ t('admin.accounts.openai.oauthPassthrough') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.openai.oauthPassthroughDesc') }}
-            </p>
+      <SetSection bare :title="t('common.status')" data-testid="bulk-status">
+        <template #left><BulkCheck v-model="enableStatus" quarter name="status" :label="t('common.status')" controls="bulk-edit-status" /></template>
+        <template v-if="enableStatus" #default>
+          <div id="bulk-edit-status" class="ag-choice-grid ag-rooms" data-pair style="--ag-rooms: 2" role="group" aria-labelledby="bulk-edit-status-label">
+            <ChoiceButton v-for="option in statusOptions" :key="option.value" :label="option.label" :selected="status === option.value" @click="status = option.value" />
           </div>
-          <input
-            v-model="enableOpenAIPassthrough"
-            id="bulk-edit-openai-passthrough-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-passthrough-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-passthrough-body"
-          :inert="!enableOpenAIPassthrough" :class="!enableOpenAIPassthrough && 'opacity-50'"
-          role="group"
-          aria-labelledby="bulk-edit-openai-passthrough-label"
-        >
-          <Toggle
-            id="bulk-edit-openai-passthrough-toggle"
-            v-model="openaiPassthroughEnabled"
-            :aria-label="t('admin.accounts.openai.oauthPassthrough')"
-          />
-        </div>
-      </div>
+        </template>
+      </SetSection>
 
-      <!-- OpenAI passthrough model filtering -->
-      <div
-        v-if="allOpenAIPassthroughCapable"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
-      >
-        <div class="mb-3 flex items-center justify-between">
-          <div class="flex-1 pr-4">
-            <label
-              id="bulk-edit-openai-passthrough-model-filter-label"
-              class="input-label mb-0"
-              for="bulk-edit-openai-passthrough-model-filter-enabled"
-            >
-              {{ t('admin.accounts.openai.passthroughModelFilter') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.openai.passthroughModelFilterDesc') }}
-            </p>
-          </div>
-          <input
-            v-model="enableOpenAIPassthroughModelFilter"
-            id="bulk-edit-openai-passthrough-model-filter-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-passthrough-model-filter-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-passthrough-model-filter-body"
-          :inert="!enableOpenAIPassthroughModelFilter" :class="!enableOpenAIPassthroughModelFilter && 'opacity-50'"
-          role="group"
-          aria-labelledby="bulk-edit-openai-passthrough-model-filter-label"
-        >
-          <label class="flex items-center gap-2 text-sm">
-            <input
-              v-model="openaiPassthroughModelFilterEnabled"
-              type="checkbox"
-              data-testid="bulk-openai-passthrough-model-filter"
-              :disabled="!enableOpenAIPassthroughModelFilter"
-              class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-            />
-            {{ t('common.enabled') }}
-          </label>
-        </div>
-      </div>
-
-      <!-- OpenAI Codex namespace 工具摊平（兼容开关，仅 OAuth） -->
-      <div
-        v-if="allOpenAIOAuthOnly"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
-      >
-        <div class="mb-3 flex items-center justify-between">
-          <div class="flex-1 pr-4">
-            <label
-              id="bulk-edit-openai-flatten-namespaces-label"
-              class="input-label mb-0"
-              for="bulk-edit-openai-flatten-namespaces-enabled"
-            >
-              {{ t('admin.accounts.openai.flattenNamespaces') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.openai.flattenNamespacesDesc') }}
-            </p>
-          </div>
-          <input
-            v-model="enableOpenAIFlattenNamespaces"
-            id="bulk-edit-openai-flatten-namespaces-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-flatten-namespaces-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-flatten-namespaces-body"
-          :inert="!enableOpenAIFlattenNamespaces" :class="!enableOpenAIFlattenNamespaces && 'opacity-50'"
-          role="group"
-          aria-labelledby="bulk-edit-openai-flatten-namespaces-label"
-        >
-          <Toggle
-            id="bulk-edit-openai-flatten-namespaces-toggle"
-            v-model="openaiFlattenNamespacesEnabled"
-            :aria-label="t('admin.accounts.openai.flattenNamespaces')"
-          />
-        </div>
-      </div>
-
-      <!-- OpenAI API long-context billing -->
-      <div
-        v-if="allOpenAIPassthroughCapable"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
-      >
-        <div class="mb-3 flex items-center justify-between gap-4">
-          <div class="flex-1">
-            <label
-              id="bulk-edit-openai-long-context-billing-label"
-              class="input-label mb-0"
-              for="bulk-edit-openai-long-context-billing-enabled"
-            >
-              {{ t('admin.accounts.openai.longContextBilling') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.openai.longContextBillingDesc') }}
-            </p>
-          </div>
-          <input
-            v-model="enableOpenAILongContextBilling"
-            id="bulk-edit-openai-long-context-billing-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-long-context-billing-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-long-context-billing-body"
-          :inert="!enableOpenAILongContextBilling" :class="!enableOpenAILongContextBilling && 'opacity-50'"
-          role="group"
-          aria-labelledby="bulk-edit-openai-long-context-billing-label"
-        >
-          <Toggle
-            data-testid="bulk-edit-openai-long-context-billing-toggle"
-            :disabled="!enableOpenAILongContextBilling"
-            v-model="openAILongContextBillingEnabled"
-            :aria-label="t('admin.accounts.openai.longContextBilling')"
-          />
-        </div>
-        <p
-          class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
-          data-testid="bulk-edit-openai-long-context-shadow-hint"
-        >
-          {{ t('admin.accounts.bulkEdit.longContextShadowHint') }}
-        </p>
-      </div>
-
-      <!-- OpenAI API Key ignore default service_tier downgrade -->
-      <div
-        v-if="allOpenAIAPIKey"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
-      >
-        <div class="mb-3 flex items-center justify-between gap-4">
-          <div class="flex-1">
-            <label
-              id="bulk-edit-openai-ignore-default-service-tier-downgrade-label"
-              class="input-label mb-0"
-              for="bulk-edit-openai-ignore-default-service-tier-downgrade-enabled"
-            >
-              {{ t('admin.accounts.openai.ignoreDefaultServiceTierDowngrade') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.openai.ignoreDefaultServiceTierDowngradeDesc') }}
-            </p>
-          </div>
-          <input
-            v-model="enableOpenAIIgnoreDefaultServiceTierDowngrade"
-            id="bulk-edit-openai-ignore-default-service-tier-downgrade-enabled"
-            data-testid="bulk-edit-openai-ignore-default-service-tier-downgrade-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-ignore-default-service-tier-downgrade-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-ignore-default-service-tier-downgrade-body"
-          :inert="!enableOpenAIIgnoreDefaultServiceTierDowngrade" :class="!enableOpenAIIgnoreDefaultServiceTierDowngrade && 'opacity-50'"
-          role="group"
-          aria-labelledby="bulk-edit-openai-ignore-default-service-tier-downgrade-label"
-        >
-          <Toggle
-            data-testid="bulk-edit-openai-ignore-default-service-tier-downgrade-toggle"
-            aria-labelledby="bulk-edit-openai-ignore-default-service-tier-downgrade-label"
-            :disabled="!enableOpenAIIgnoreDefaultServiceTierDowngrade"
-            v-model="openAIIgnoreDefaultServiceTierDowngradeEnabled"
-          />
-        </div>
-      </div>
-
-      <!-- OpenAI images: size tier routing -->
-      <div
-        v-if="allOpenAIPassthroughCapable"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
-      >
-        <div class="mb-3 flex items-center justify-between gap-4">
-          <label
-            id="bulk-edit-openai-image-size-tiers-label"
-            class="input-label mb-0"
-            for="bulk-edit-openai-image-size-tiers-enabled"
-          >
-            {{ t('admin.accounts.openai.imageSizeTiers') }}
-          </label>
-          <input
-            v-model="enableOpenAIImageSizeTiers"
-            id="bulk-edit-openai-image-size-tiers-enabled"
-            data-testid="bulk-edit-openai-image-size-tiers-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-image-size-tiers-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-image-size-tiers-body"
-          :inert="!enableOpenAIImageSizeTiers" :class="!enableOpenAIImageSizeTiers && 'opacity-50'"
-          role="group"
-          aria-labelledby="bulk-edit-openai-image-size-tiers-label"
-        >
-          <OpenAIImageSizeTiersField
-            v-model="openAIImageSizeTiers"
-            :disabled="!enableOpenAIImageSizeTiers"
-            hide-label
-            test-id-prefix="bulk-edit-openai-image-size-tier"
-          />
-        </div>
-      </div>
-
-      <!-- Base URL (API Key only) -->
-      <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <label
-            id="bulk-edit-base-url-label"
-            class="input-label mb-0"
-            for="bulk-edit-base-url-enabled"
-          >
-            {{ t('admin.accounts.baseUrl') }}
-          </label>
-          <input
-            v-model="enableBaseUrl"
-            id="bulk-edit-base-url-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-base-url"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <input
-          v-model="baseUrl"
-          id="bulk-edit-base-url"
-          type="text"
-          :disabled="!enableBaseUrl"
-          class="input"
-          :class="!enableBaseUrl && 'cursor-not-allowed opacity-50'"
-          :placeholder="t('admin.accounts.bulkEdit.baseUrlPlaceholder')"
-          aria-labelledby="bulk-edit-base-url-label"
-        />
-        <GrokBaseUrlPresets
-          v-if="allTargetsGrok"
-          class="mt-2"
-          @select="baseUrl = $event; enableBaseUrl = true"
-        />
-        <p class="input-hint">
-          {{ t('admin.accounts.bulkEdit.baseUrlNotice') }}
-        </p>
-      </div>
-
-      <!-- Model restriction -->
-      <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <label
-            id="bulk-edit-model-restriction-label"
-            class="input-label mb-0"
-            for="bulk-edit-model-restriction-enabled"
-          >
-            {{ t('admin.accounts.modelRestriction') }}
-          </label>
-          <input
-            v-model="enableModelRestriction"
-            id="bulk-edit-model-restriction-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-model-restriction-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-
-        <div
-          id="bulk-edit-model-restriction-body"
-          :inert="!enableModelRestriction" :class="!enableModelRestriction && 'opacity-50'"
-          role="group"
-          aria-labelledby="bulk-edit-model-restriction-label"
-        >
-          <div
-            v-if="isOpenAIModelRestrictionDisabled"
-            class="rounded-lg bg-amber-50 p-3 dark:bg-amber-900/20"
-          >
-            <p class="text-xs text-amber-700 dark:text-amber-400">
-              {{ t('admin.accounts.openai.modelRestrictionDisabledByPassthrough') }}
-            </p>
-          </div>
-
-          <template v-else>
-            <!-- Mode Toggle -->
-            <div class="mb-4 flex gap-2">
-              <button
-                type="button"
-                :class="[
-                  'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                  modelRestrictionMode === 'whitelist'
-                    ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-                ]"
-                @click="modelRestrictionMode = 'whitelist'"
-              >
-                <Icon name="checkCircle" size="sm" class="mr-1.5 inline" />
-                {{ t('admin.accounts.modelWhitelist') }}
-              </button>
-              <button
-                type="button"
-                :class="[
-                  'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                  modelRestrictionMode === 'mapping'
-                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-                ]"
-                @click="modelRestrictionMode = 'mapping'"
-              >
-                <Icon name="swap" size="sm" class="mr-1.5 inline" />
-                {{ t('admin.accounts.modelMapping') }}
-              </button>
-            </div>
-
-            <!-- Whitelist Mode -->
-            <div v-if="modelRestrictionMode === 'whitelist'">
-              <div class="mb-3 rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
-                <p class="text-xs text-blue-700 dark:text-blue-400">
-                  <Icon name="infoCircle" size="sm" class="mr-1 inline" />
-                  {{ t('admin.accounts.selectAllowedModels') }}
-                </p>
-              </div>
-
-              <ModelWhitelistSelector
-                v-model="allowedModels"
-                :model-mappings="modelMappings"
-                :platforms="targetSelectedPlatforms"
+      <SetSection bare :title="t('admin.accounts.sections.credentials')">
+        <div class="ag-sections">
+          <GrokBaseUrlPresets v-if="allTargetsGrok" :current-url="enableBaseUrl ? baseUrl : ''" @select="baseUrl = $event; enableBaseUrl = true" />
+          <div class="ag-form" data-run>
+            <BulkField v-model="enableBaseUrl" name="base-url" :label="t('admin.accounts.baseUrl')" :hint="t('admin.accounts.bulkEdit.baseUrlNotice')">
+              <input
+                v-model="baseUrl"
+                id="bulk-edit-base-url"
+                type="text"
+                :disabled="!enableBaseUrl"
+                class="input"
+                :placeholder="t('admin.accounts.bulkEdit.baseUrlPlaceholder')"
+                aria-labelledby="bulk-edit-base-url-label"
               />
+            </BulkField>
+            <!-- Upstream billing auto probe (any API-key platform) -->
+            <BulkField v-if="allBillingProbeCapable" v-model="enableUpstreamBillingAutoProbe" name="upstream-billing-auto-probe" :label="t('admin.accounts.upstreamBilling.autoProbe')" body="bulk-edit-upstream-billing-auto-probe" :hint="t('admin.accounts.upstreamBilling.autoProbeHint')">
+              <Select v-model="upstreamBillingAutoProbeMode" :disabled="!enableUpstreamBillingAutoProbe" data-testid="bulk-edit-upstream-billing-auto-probe-select" :options="upstreamBillingAutoProbeOptions" aria-labelledby="bulk-edit-upstream-billing-auto-probe-label" />
+            </BulkField>
+          </div>
+        </div>
+      </SetSection>
 
-              <p class="text-xs text-gray-500 dark:text-gray-400">
-                {{ t('admin.accounts.selectedModels', { count: allowedModels.length }) }}
-                <span v-if="allowedModels.length === 0">{{
-                  t('admin.accounts.supportsAllModels')
-                }}</span>
-              </p>
-            </div>
+      <ModelRulesSection
+        v-model:mode="modelRestrictionMode"
+        v-model:allowed="allowedModels"
+        :closed="!enableModelRestriction"
+        :mappings="modelMappings"
+        :presets="filteredPresets"
+        :platforms="targetSelectedPlatforms"
+        :all-models="allowedModels.length === 0"
+        :disabled-by-passthrough="isOpenAIModelRestrictionDisabled"
+        @add="addModelMapping"
+        @remove="removeModelMapping"
+        @preset="addPresetMapping"
+      >
+        <template #left><BulkCheck v-model="enableModelRestriction" quarter name="model-restriction" :label="t('admin.accounts.modelRestriction')" /></template>
+      </ModelRulesSection>
 
-            <!-- Mapping Mode -->
-            <div v-else>
-              <div class="mb-3 rounded-lg bg-purple-50 p-3 dark:bg-purple-900/20">
-                <p class="text-xs text-purple-700 dark:text-purple-400">
-                  <Icon name="infoCircle" size="sm" class="mr-1 inline" />
-                  {{ t('admin.accounts.mapRequestModels') }}
-                </p>
-              </div>
+      <SetSection :title="t('admin.accounts.sections.routing')">
+        <BulkField v-model="enableGroups" class="ag-wide" name="groups" :label="t('nav.groups')" :note="t('common.selectedCount', { count: groupIds.length })" body="bulk-edit-groups">
+          <GroupSelector v-model="groupIds" :groups="groups" hide-label aria-labelledby="bulk-edit-groups-label" />
+        </BulkField>
+        <BulkField v-model="enableProxy" class="ag-wide" name="proxy" :label="t('admin.accounts.proxy')" body="bulk-edit-proxy-body">
+          <ProxySelector v-model="proxyId" :proxies="proxies" aria-labelledby="bulk-edit-proxy-label" />
+        </BulkField>
+        <BulkField v-model="enableConcurrency" name="concurrency" :label="t('admin.accounts.concurrency')">
+          <input v-model.number="concurrency" id="bulk-edit-concurrency" type="number" min="1" :disabled="!enableConcurrency" class="input" aria-labelledby="bulk-edit-concurrency-label" @input="concurrency = Math.max(1, concurrency || 1)" />
+        </BulkField>
+        <BulkField v-model="enableLoadFactor" name="load-factor" :label="t('admin.accounts.loadFactor')" :hint="t('admin.accounts.loadFactorHint')">
+          <input v-model.number="loadFactor" id="bulk-edit-load-factor" type="number" min="1" :disabled="!enableLoadFactor" class="input" aria-labelledby="bulk-edit-load-factor-label" @input="loadFactor = (loadFactor &amp;&amp; loadFactor >= 1) ? loadFactor : null" />
+        </BulkField>
+        <BulkField v-model="enablePriority" name="priority" :label="t('admin.accounts.priority')">
+          <input v-model.number="priority" id="bulk-edit-priority" type="number" min="1" :disabled="!enablePriority" class="input" aria-labelledby="bulk-edit-priority-label" />
+        </BulkField>
+        <BulkField v-model="enableRateMultiplier" name="rate-multiplier" :label="t('admin.accounts.billingRateMultiplier')">
+          <input v-model.number="rateMultiplier" id="bulk-edit-rate-multiplier" type="number" min="0" step="0.01" :disabled="!enableRateMultiplier" class="input" aria-labelledby="bulk-edit-rate-multiplier-label" />
+          <template #hint>
+            <p v-if="enableRateMultiplier" class="input-hint" data-keep data-testid="bulk-rate-sync-warning">{{ t('admin.accounts.bulkEdit.rateSyncWarning') }}</p>
+            <p v-else class="input-hint">{{ t('admin.accounts.billingRateMultiplierHint') }}</p>
+          </template>
+        </BulkField>
+      </SetSection>
 
-              <!-- Model Mapping List -->
-              <div v-if="modelMappings.length > 0" class="mb-3 space-y-2">
-                <ModelMappingRow
-                  v-for="(mapping, index) in modelMappings"
-                  :key="index"
-                  :index="index"
-                  v-model:from="mapping.from"
-                  v-model:to="mapping.to"
-                  @remove="removeModelMapping(index)"
+      <!-- RPM Limit (仅全部为 Anthropic OAuth/SetupToken 时显示) -->
+      <template v-if="allAnthropicOAuthOrSetupToken">
+        <SetSection bare :title="t('admin.accounts.quotaControl.rpmLimit.label')">
+          <template #left><BulkCheck v-model="enableRpmLimit" quarter name="rpm-limit" :label="t('admin.accounts.quotaControl.rpmLimit.label')" /></template>
+          <template v-if="enableRpmLimit" #right>
+            <Toggle v-model="rpmLimitEnabled" compact :aria-label="t('admin.accounts.quotaControl.rpmLimit.label')" />
+            <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.hint') }}</p>
+          </template>
+          <template v-if="enableRpmLimit && rpmLimitEnabled" #default>
+            <div class="ag-sections">
+              <div class="ag-choice-grid ag-rooms" role="group" :aria-label="t('admin.accounts.quotaControl.rpmLimit.strategy')">
+                <ChoiceButton
+                  :label="t('admin.accounts.quotaControl.rpmLimit.strategyTiered')"
+                  :detail="t('admin.accounts.quotaControl.rpmLimit.strategyTieredHint')"
+                  :selected="bulkRpmStrategy === 'tiered'"
+                  @click="bulkRpmStrategy = 'tiered'"
+                />
+                <ChoiceButton
+                  :label="t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt')"
+                  :detail="t('admin.accounts.quotaControl.rpmLimit.strategyStickyExemptHint')"
+                  :selected="bulkRpmStrategy === 'sticky_exempt'"
+                  @click="bulkRpmStrategy = 'sticky_exempt'"
                 />
               </div>
-
-              <button
-                type="button"
-                class="mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
-                @click="addModelMapping"
-              >
-                <Icon name="plus" size="sm" class="mr-1 inline" />
-                {{ t('admin.accounts.addMapping') }}
-              </button>
-
-              <!-- Quick Add Buttons -->
-              <div class="flex flex-wrap gap-2">
-                <button
-                  v-for="preset in filteredPresets"
-                  :key="preset.label"
-                  type="button"
-                  :class="['rounded-lg px-3 py-1 text-xs transition-colors', preset.color]"
-                  @click="addPresetMapping(preset.from, preset.to)"
-                >
-                  + {{ preset.label }}
-                </button>
+              <div class="ag-form" data-run>
+                <div>
+                  <label :for="`${fieldId}-bulk-base-rpm`" class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpm') }}</label>
+                  <input
+                    :id="`${fieldId}-bulk-base-rpm`"
+                    v-model.number="bulkBaseRpm"
+                    type="number"
+                    min="1"
+                    max="1000"
+                    step="1"
+                    class="input"
+                    :placeholder="t('admin.accounts.quotaControl.rpmLimit.baseRpmPlaceholder')"
+                  />
+                  <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpmHint') }}</p>
+                </div>
+                <div v-if="bulkRpmStrategy === 'tiered'">
+                  <label :for="`${fieldId}-bulk-rpm-sticky-buffer`" class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBuffer') }}</label>
+                  <input
+                    :id="`${fieldId}-bulk-rpm-sticky-buffer`"
+                    v-model.number="bulkRpmStickyBuffer"
+                    type="number"
+                    min="1"
+                    step="1"
+                    class="input"
+                    :placeholder="t('admin.accounts.quotaControl.rpmLimit.stickyBufferPlaceholder')"
+                  />
+                  <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBufferHint') }}</p>
+                </div>
               </div>
             </div>
           </template>
-        </div>
-      </div>
+        </SetSection>
 
-      <!-- Custom error codes -->
-      <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <div>
-            <label
-              id="bulk-edit-custom-error-codes-label"
-              class="input-label mb-0"
-              for="bulk-edit-custom-error-codes-enabled"
-            >
-              {{ t('admin.accounts.customErrorCodes') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.customErrorCodesHint') }}
-            </p>
-          </div>
-          <input
-            v-model="enableCustomErrorCodes"
-            id="bulk-edit-custom-error-codes-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-custom-error-codes-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-
-        <StatusCodePicker
-          v-if="enableCustomErrorCodes"
-          id="bulk-edit-custom-error-codes-body"
-          v-model="selectedErrorCodes"
-          input-id="bulk-edit-custom-error-code-input"
-        />
-      </div>
-
-      <!-- Intercept warmup requests (Anthropic only) -->
-      <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="flex items-center justify-between">
-          <div class="flex-1 pr-4">
-            <label
-              id="bulk-edit-intercept-warmup-label"
-              class="input-label mb-0"
-              for="bulk-edit-intercept-warmup-enabled"
-            >
-              {{ t('admin.accounts.interceptWarmupRequests') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.interceptWarmupRequestsDesc') }}
-            </p>
-          </div>
-          <input
-            v-model="enableInterceptWarmup"
-            id="bulk-edit-intercept-warmup-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-intercept-warmup-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div v-if="enableInterceptWarmup" id="bulk-edit-intercept-warmup-body" class="mt-3">
-          <Toggle v-model="interceptWarmupRequests" :aria-label="t('admin.accounts.interceptWarmupRequests')" />
-        </div>
-      </div>
-
-      <!-- Header Override (eligible API-key platforms + grok OAuth) -->
-      <div v-if="allHeaderOverrideCapable" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="flex items-center justify-between">
-          <div class="flex-1 pr-4">
-            <label
-              id="bulk-edit-header-override-label"
-              class="input-label mb-0"
-              for="bulk-edit-header-override-enabled"
-            >
-              {{ t('admin.accounts.headerOverride.title') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.headerOverride.hint') }}
-            </p>
-          </div>
-          <input
-            v-model="enableHeaderOverride"
-            id="bulk-edit-header-override-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-header-override-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div v-if="enableHeaderOverride" id="bulk-edit-header-override-body" class="mt-3 space-y-3">
-          <Toggle v-model="headerOverrideEnabled" :aria-label="t('admin.accounts.headerOverride.title')" />
-
-          <div v-if="headerOverrideEnabled" class="space-y-3">
-            <div class="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
-              <p class="text-xs text-blue-700 dark:text-blue-400">
-                <Icon name="exclamationCircle" size="sm" class="mr-1 inline" />
-                {{ t('admin.accounts.headerOverride.info') }}
-              </p>
-            </div>
-
-            <p class="text-xs text-amber-600 dark:text-amber-400">
-              {{ t('admin.accounts.headerOverride.bulkReplaceHint') }}
-            </p>
-
-            <HeaderOverrideEditor
-              :rows="headerOverrideRows"
-              :allow-variables="headerOverrideAllowVariables"
-              @update:rows="headerOverrideRows = $event"
-            />
-          </div>
-          <p v-else class="text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.accounts.headerOverride.bulkDisableHint') }}
-          </p>
-        </div>
-      </div>
-
-      <!-- Proxy -->
-      <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <label
-            id="bulk-edit-proxy-label"
-            class="input-label mb-0"
-            for="bulk-edit-proxy-enabled"
-          >
-            {{ t('admin.accounts.proxy') }}
-          </label>
-          <input
-            v-model="enableProxy"
-            id="bulk-edit-proxy-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-proxy-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div id="bulk-edit-proxy-body" :inert="!enableProxy" :class="!enableProxy && 'opacity-50'">
-          <ProxySelector
-            v-model="proxyId"
-            :proxies="proxies"
-            aria-labelledby="bulk-edit-proxy-label"
-          />
-        </div>
-      </div>
-
-      <!-- Concurrency & Priority -->
-      <div class="ag-account-limits grid gap-4 border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div>
-          <div class="mb-3 flex items-center justify-between">
-            <label
-              id="bulk-edit-concurrency-label"
-              class="input-label mb-0"
-              for="bulk-edit-concurrency-enabled"
-            >
-              {{ t('admin.accounts.concurrency') }}
-            </label>
-            <input
-              v-model="enableConcurrency"
-              id="bulk-edit-concurrency-enabled"
-              type="checkbox"
-              aria-controls="bulk-edit-concurrency"
-              class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-            />
-          </div>
-          <input
-            v-model.number="concurrency"
-            id="bulk-edit-concurrency"
-            type="number"
-            min="1"
-            :disabled="!enableConcurrency"
-            class="input"
-            :class="!enableConcurrency && 'cursor-not-allowed opacity-50'"
-            aria-labelledby="bulk-edit-concurrency-label"
-            @input="concurrency = Math.max(1, concurrency || 1)"
-          />
-        </div>
-        <div>
-          <div class="mb-3 flex items-center justify-between">
-            <label
-              id="bulk-edit-load-factor-label"
-              class="input-label mb-0"
-              for="bulk-edit-load-factor-enabled"
-            >
-              {{ t('admin.accounts.loadFactor') }}
-            </label>
-            <input
-              v-model="enableLoadFactor"
-              id="bulk-edit-load-factor-enabled"
-              type="checkbox"
-              aria-controls="bulk-edit-load-factor"
-              class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-            />
-          </div>
-          <input
-            v-model.number="loadFactor"
-            id="bulk-edit-load-factor"
-            type="number"
-            min="1"
-            :disabled="!enableLoadFactor"
-            class="input"
-            :class="!enableLoadFactor && 'cursor-not-allowed opacity-50'"
-            aria-labelledby="bulk-edit-load-factor-label"
-            @input="loadFactor = (loadFactor &amp;&amp; loadFactor >= 1) ? loadFactor : null"
-          />
-          <p class="input-hint">{{ t('admin.accounts.loadFactorHint') }}</p>
-        </div>
-        <div>
-          <div class="mb-3 flex items-center justify-between">
-            <label
-              id="bulk-edit-priority-label"
-              class="input-label mb-0"
-              for="bulk-edit-priority-enabled"
-            >
-              {{ t('admin.accounts.priority') }}
-            </label>
-            <input
-              v-model="enablePriority"
-              id="bulk-edit-priority-enabled"
-              type="checkbox"
-              aria-controls="bulk-edit-priority"
-              class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-            />
-          </div>
-          <input
-            v-model.number="priority"
-            id="bulk-edit-priority"
-            type="number"
-            min="1"
-            :disabled="!enablePriority"
-            class="input"
-            :class="!enablePriority && 'cursor-not-allowed opacity-50'"
-            aria-labelledby="bulk-edit-priority-label"
-          />
-        </div>
-        <div>
-          <div class="mb-3 flex items-center justify-between">
-            <label
-              id="bulk-edit-rate-multiplier-label"
-              class="input-label mb-0"
-              for="bulk-edit-rate-multiplier-enabled"
-            >
-              {{ t('admin.accounts.billingRateMultiplier') }}
-            </label>
-            <input
-              v-model="enableRateMultiplier"
-              id="bulk-edit-rate-multiplier-enabled"
-              type="checkbox"
-              aria-controls="bulk-edit-rate-multiplier"
-              class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-            />
-          </div>
-          <input
-            v-model.number="rateMultiplier"
-            id="bulk-edit-rate-multiplier"
-            type="number"
-            min="0"
-            step="0.01"
-            :disabled="!enableRateMultiplier"
-            class="input"
-            :class="!enableRateMultiplier && 'cursor-not-allowed opacity-50'"
-            aria-labelledby="bulk-edit-rate-multiplier-label"
-          />
-          <p class="input-hint">{{ t('admin.accounts.billingRateMultiplierHint') }}</p>
-          <p
-            v-if="enableRateMultiplier"
-            class="mt-2 flex items-start gap-1 text-xs text-amber-700 dark:text-amber-300"
-            data-testid="bulk-rate-sync-warning"
-          >
-            <Icon name="exclamationTriangle" size="xs" class="mt-0.5 flex-shrink-0" />
-            <span>{{ t('admin.accounts.bulkEdit.rateSyncWarning') }}</span>
-          </p>
-        </div>
-      </div>
-
-      <!-- Status -->
-      <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <label
-            id="bulk-edit-status-label"
-            class="input-label mb-0"
-            for="bulk-edit-status-enabled"
-          >
-            {{ t('common.status') }}
-          </label>
-          <input
-            v-model="enableStatus"
-            id="bulk-edit-status-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-status"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div id="bulk-edit-status" :inert="!enableStatus" :class="!enableStatus && 'opacity-50'">
-          <Select
-            v-model="status"
-            :options="statusOptions"
-            aria-labelledby="bulk-edit-status-label"
-          />
-        </div>
-      </div>
-
-      <!-- OpenAI OAuth WS mode -->
-      <div v-if="allOpenAIOAuth" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <label
-            id="bulk-edit-openai-ws-mode-label"
-            class="input-label mb-0"
-            for="bulk-edit-openai-ws-mode-enabled"
-          >
-            {{ t('admin.accounts.openai.wsMode') }}
-          </label>
-          <input
-            v-model="enableOpenAIWSMode"
-            id="bulk-edit-openai-ws-mode-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-ws-mode"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-ws-mode"
-          :inert="!enableOpenAIWSMode" :class="!enableOpenAIWSMode && 'opacity-50'"
-        >
-          <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.accounts.openai.wsModeDesc') }}
-          </p>
-          <p v-if="openAIWSModeHintKey" class="mb-3 text-xs text-gray-500 dark:text-gray-400">
-            {{ t(openAIWSModeHintKey) }}
-          </p>
-          <Select
-            v-model="openaiOAuthResponsesWebSocketV2Mode"
-            data-testid="bulk-edit-openai-ws-mode-select"
-            :options="openAIWSModeOptions"
-            aria-labelledby="bulk-edit-openai-ws-mode-label"
-          />
-        </div>
-      </div>
-
-      <!-- OpenAI OAuth Codex CLI only -->
-      <div v-if="allOpenAIOAuth" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <label
-            id="bulk-edit-openai-codex-cli-only-label"
-            class="input-label mb-0"
-            for="bulk-edit-openai-codex-cli-only-enabled"
-          >
-            {{ t('admin.accounts.openai.codexCLIOnly') }}
-          </label>
-          <input
-            v-model="enableCodexCLIOnly"
-            id="bulk-edit-openai-codex-cli-only-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-codex-cli-only"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-codex-cli-only"
-          :inert="!enableCodexCLIOnly" :class="!enableCodexCLIOnly && 'opacity-50'"
-        >
-          <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.accounts.openai.codexCLIOnlyDesc') }}
-          </p>
-          <Toggle
-            id="bulk-edit-openai-codex-cli-only-toggle"
-            v-model="codexCLIOnlyEnabled"
-            :aria-label="t('admin.accounts.openai.codexCLIOnly')"
-          />
-        </div>
-      </div>
-
-      <!-- OpenAI OAuth: Codex app-server -->
-      <div v-if="allOpenAIOAuth" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <label
-            id="bulk-edit-openai-codex-app-server-label"
-            class="input-label mb-0"
-            for="bulk-edit-openai-codex-app-server-enabled"
-          >
-            {{ t('admin.accounts.openai.codexCLIOnlyAppServer') }}
-          </label>
-          <input
-            v-model="enableCodexCLIOnlyAppServer"
-            id="bulk-edit-openai-codex-app-server-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-codex-app-server"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-codex-app-server"
-          :inert="!enableCodexCLIOnlyAppServer" :class="!enableCodexCLIOnlyAppServer && 'opacity-50'"
-        >
-          <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.accounts.openai.codexCLIOnlyAppServerDesc') }}
-          </p>
-          <Toggle
-            id="bulk-edit-openai-codex-app-server-toggle"
-            v-model="codexCLIOnlyAppServerEnabled"
-            :aria-label="t('admin.accounts.openai.codexCLIOnlyAppServer')"
-          />
-        </div>
-      </div>
-
-      <!-- Codex 视频读取桥接（OpenAI OAuth / API Key） -->
-      <div v-if="allOpenAIVideoReadCapable" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <label
-            id="bulk-edit-codex-video-read-bridge-label"
-            class="input-label mb-0"
-            for="bulk-edit-codex-video-read-bridge-enabled"
-          >
-            {{ t('admin.accounts.openai.codexVideoReadBridge') }}
-          </label>
-          <input
-            id="bulk-edit-codex-video-read-bridge-enabled"
-            v-model="enableCodexVideoReadBridge"
-            type="checkbox"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div :inert="!enableCodexVideoReadBridge" :class="!enableCodexVideoReadBridge && 'opacity-50'">
-          <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
-            {{
-              allOpenAIAPIKey
-                ? t('admin.accounts.openai.codexVideoReadBridgeApiKeyDesc')
-                : t('admin.accounts.openai.codexVideoReadBridgeDesc')
-            }}
-          </p>
-          <Select
-            v-model="codexVideoReadBridgeMode"
-            data-testid="bulk-codex-video-read-bridge-select"
-            :options="codexVideoReadBridgeModeOptions"
-            aria-labelledby="bulk-edit-codex-video-read-bridge-label"
-          />
-        </div>
-      </div>
-
-      <!-- Codex 指纹收敛模式（仅 OpenAI OAuth） -->
-      <div v-if="allOpenAIOAuth" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <label for="bulk-edit-openai-codex-fingerprint-mode-enabled" class="input-label mb-0">{{ t('admin.accounts.openai.codexFingerprintMode') }}</label>
-          <input
-            id="bulk-edit-openai-codex-fingerprint-mode-enabled"
-            v-model="enableCodexFingerprintMode"
-            type="checkbox"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div :inert="!enableCodexFingerprintMode" :class="!enableCodexFingerprintMode && 'opacity-50'">
-          <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.accounts.openai.codexFingerprintModeDesc') }}
-          </p>
-          <Select :aria-label="t('admin.accounts.openai.codexFingerprintMode')" v-model="codexFingerprintMode" data-testid="bulk-codex-fingerprint-mode-select" :options="codexFingerprintModeOptions" />
-        </div>
-      </div>
-
-      <!-- Upstream billing auto probe (any API-key platform) -->
-      <div v-if="allBillingProbeCapable" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <div class="flex-1 pr-4">
-            <label
-              id="bulk-edit-upstream-billing-auto-probe-label"
-              class="input-label mb-0"
-              for="bulk-edit-upstream-billing-auto-probe-enabled"
-            >
-              {{ t('admin.accounts.upstreamBilling.autoProbe') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.upstreamBilling.autoProbeHint') }}
-            </p>
-          </div>
-          <input
-            v-model="enableUpstreamBillingAutoProbe"
-            id="bulk-edit-upstream-billing-auto-probe-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-upstream-billing-auto-probe"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-upstream-billing-auto-probe"
-          :inert="!enableUpstreamBillingAutoProbe" :class="!enableUpstreamBillingAutoProbe && 'opacity-50'"
-          role="group"
-          aria-labelledby="bulk-edit-upstream-billing-auto-probe-label"
-        >
-          <Select
-            v-model="upstreamBillingAutoProbeMode"
-            :disabled="!enableUpstreamBillingAutoProbe"
-            data-testid="bulk-edit-upstream-billing-auto-probe-select"
-            :options="upstreamBillingAutoProbeOptions"
-            aria-labelledby="bulk-edit-upstream-billing-auto-probe-label"
-          />
-        </div>
-      </div>
-
-      <!-- OpenAI API Key endpoint capabilities -->
-      <div v-if="allOpenAIAPIKey" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between gap-4">
-          <div class="flex-1">
-            <label
-              id="bulk-edit-openai-endpoint-capabilities-label"
-              class="input-label mb-0"
-              for="bulk-edit-openai-endpoint-capabilities-enabled"
-            >
-              {{ t('admin.accounts.openai.endpointCapabilities') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.openai.endpointCapabilitiesDesc') }}
-            </p>
-          </div>
-          <input
-            v-model="enableOpenAIEndpointCapabilities"
-            id="bulk-edit-openai-endpoint-capabilities-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-endpoint-capabilities-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-endpoint-capabilities-body"
-          :inert="!enableOpenAIEndpointCapabilities" :class="!enableOpenAIEndpointCapabilities && 'opacity-50'"
-          role="group"
-          aria-labelledby="bulk-edit-openai-endpoint-capabilities-label"
-        >
-          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <label
-              v-for="option in openAIEndpointCapabilityOptions"
+        <!-- 用户消息限速模式（独立于 RPM 开关，始终可见）: no choice leaves it as it is, a second click takes the choice back -->
+        <SetSection bare :title="t('admin.accounts.quotaControl.rpmLimit.userMsgQueue')">
+          <div class="ag-choice-grid ag-rooms" style="--ag-rooms: 3" role="group" :aria-label="t('admin.accounts.quotaControl.rpmLimit.userMsgQueue')">
+            <ChoiceButton
+              v-for="option in umqModeOptions"
               :key="option.value"
-              class="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-dark-600"
-            >
-              <input
-                type="checkbox"
-                :disabled="!enableOpenAIEndpointCapabilities"
-                class="rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-500"
-                :data-testid="`bulk-edit-openai-endpoint-capability-${option.value}`"
-                :checked="openAIEndpointCapabilities.includes(option.value)"
-                @change="toggleOpenAIEndpointCapability(option.value, $event)"
-              />
-              <span class="text-gray-700 dark:text-gray-200">{{ option.label }}</span>
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <!-- OpenAI API Key Responses route -->
-      <div v-if="allOpenAIAPIKey" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between gap-4">
-          <div class="flex-1">
-            <label
-              id="bulk-edit-openai-responses-mode-label"
-              class="input-label mb-0"
-              for="bulk-edit-openai-responses-mode-enabled"
-            >
-              {{ t('admin.accounts.openai.responsesMode') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.openai.responsesModeDesc') }}
-            </p>
-          </div>
-          <input
-            v-model="enableOpenAIResponsesMode"
-            id="bulk-edit-openai-responses-mode-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-responses-mode-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-responses-mode-body"
-          :inert="!enableOpenAIResponsesMode" :class="!enableOpenAIResponsesMode && 'opacity-50'"
-          role="group"
-          aria-labelledby="bulk-edit-openai-responses-mode-label"
-        >
-          <Select
-            v-model="openAIResponsesMode"
-            :disabled="!enableOpenAIResponsesMode || !openAIResponsesModeApplicable"
-            data-testid="bulk-edit-openai-responses-mode-select"
-            :options="openAIResponsesModeOptions"
-            aria-labelledby="bulk-edit-openai-responses-mode-label"
-          />
-          <p
-            v-if="enableOpenAIEndpointCapabilities && !openAITextGenerationCapabilityEnabled"
-            class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
-            data-testid="bulk-edit-openai-responses-mode-not-applicable"
-          >
-            {{ t('admin.accounts.openai.responsesModeTextDisabledHint') }}
-          </p>
-        </div>
-      </div>
-
-      <!-- OpenAI API Key WS mode -->
-      <div v-if="allOpenAIAPIKey" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <label
-            id="bulk-edit-openai-apikey-ws-mode-label"
-            class="input-label mb-0"
-            for="bulk-edit-openai-apikey-ws-mode-enabled"
-          >
-            {{ t('admin.accounts.openai.wsMode') }}
-          </label>
-          <input
-            v-model="enableOpenAIAPIKeyWSMode"
-            id="bulk-edit-openai-apikey-ws-mode-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-apikey-ws-mode"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-apikey-ws-mode"
-          :inert="!enableOpenAIAPIKeyWSMode" :class="!enableOpenAIAPIKeyWSMode && 'opacity-50'"
-        >
-          <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.accounts.openai.wsModeDesc') }}
-          </p>
-          <p v-if="openAIAPIKeyWSModeHintKey" class="mb-3 text-xs text-gray-500 dark:text-gray-400">
-            {{ t(openAIAPIKeyWSModeHintKey) }}
-          </p>
-          <Select
-            v-model="openaiAPIKeyResponsesWebSocketV2Mode"
-            data-testid="bulk-edit-openai-apikey-ws-mode-select"
-            :options="openAIWSModeOptions"
-            aria-labelledby="bulk-edit-openai-apikey-ws-mode-label"
-          />
-        </div>
-      </div>
-
-      <!-- OpenAI Compact mode -->
-      <div v-if="allOpenAIPassthroughCapable" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <div class="flex-1 pr-4">
-            <label
-              id="bulk-edit-openai-compact-mode-label"
-              class="input-label mb-0"
-              for="bulk-edit-openai-compact-mode-enabled"
-            >
-              {{ t('admin.accounts.openai.compactMode') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.openai.compactModeDesc') }}
-            </p>
-          </div>
-          <input
-            v-model="enableOpenAICompactMode"
-            id="bulk-edit-openai-compact-mode-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-compact-mode"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-compact-mode"
-          :inert="!enableOpenAICompactMode" :class="!enableOpenAICompactMode && 'opacity-50'"
-        >
-          <Select
-            v-model="openAICompactMode"
-            data-testid="bulk-edit-openai-compact-mode-select"
-            :options="openAICompactModeOptions"
-            aria-labelledby="bulk-edit-openai-compact-mode-label"
-          />
-        </div>
-      </div>
-
-      <!-- OpenAI Compact model mapping -->
-      <div v-if="allOpenAIPassthroughCapable" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <div class="flex-1 pr-4">
-            <label
-              id="bulk-edit-openai-compact-model-mapping-label"
-              class="input-label mb-0"
-              for="bulk-edit-openai-compact-model-mapping-enabled"
-            >
-              {{ t('admin.accounts.openai.compactModelMapping') }}
-            </label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.openai.compactModelMappingDesc') }}
-            </p>
-          </div>
-          <input
-            v-model="enableOpenAICompactModelMapping"
-            id="bulk-edit-openai-compact-model-mapping-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-openai-compact-model-mapping"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div
-          id="bulk-edit-openai-compact-model-mapping"
-          :inert="!enableOpenAICompactModelMapping" :class="!enableOpenAICompactModelMapping && 'opacity-50'"
-        >
-          <div v-if="openAICompactModelMappings.length > 0" class="mb-3 space-y-2">
-            <ModelMappingRow
-              v-for="(mapping, index) in openAICompactModelMappings"
-              :key="index"
-              short-labels
-              :index="index"
-              v-model:from="mapping.from"
-              v-model:to="mapping.to"
-              @remove="removeOpenAICompactModelMapping(index)"
+              :label="option.label"
+              :selected="userMsgQueueMode === option.value"
+              @click="userMsgQueueMode = userMsgQueueMode === option.value ? null : option.value"
             />
           </div>
-          <button
-            type="button"
-            class="mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
-            data-testid="bulk-edit-openai-compact-model-mapping-add"
-            @click="addOpenAICompactModelMapping"
-          >
-            + {{ t('admin.accounts.addMapping') }}
-          </button>
-        </div>
-      </div>
+          <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.userMsgQueueHint') }}</p>
+        </SetSection>
+      </template>
 
-      <!-- RPM Limit (仅全部为 Anthropic OAuth/SetupToken 时显示) -->
-      <div v-if="allAnthropicOAuthOrSetupToken" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <label
-            id="bulk-edit-rpm-limit-label"
-            class="input-label mb-0"
-            for="bulk-edit-rpm-limit-enabled"
-          >
-            {{ t('admin.accounts.quotaControl.rpmLimit.label') }}
-          </label>
-          <input
-            v-model="enableRpmLimit"
-            id="bulk-edit-rpm-limit-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-rpm-limit-body"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-
-        <div
-          id="bulk-edit-rpm-limit-body"
-          :inert="!enableRpmLimit" :class="!enableRpmLimit && 'opacity-50'"
-          role="group"
-          aria-labelledby="bulk-edit-rpm-limit-label"
-        >
-          <div class="mb-3 flex items-center justify-between">
-            <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.accounts.quotaControl.rpmLimit.hint') }}</span>
-            <Toggle v-model="rpmLimitEnabled" :aria-label="t('admin.accounts.quotaControl.rpmLimit.label')" />
+      <SetSection v-model:open="advancedOpen" bare :title="t('admin.accounts.sections.advanced')" data-testid="bulk-advanced">
+        <template v-if="advancedTicked" #left><span class="ag-title-word">{{ t('admin.accounts.sections.ticked', { count: advancedTicked }) }}</span></template>
+        <div class="ag-sections">
+          <!-- Plain switches -->
+          <div class="ag-form" data-run>
+            <BulkField v-if="allOpenAIPassthroughCapable" v-model="enableOpenAIPassthrough" row name="openai-passthrough" :label="t('admin.accounts.openai.oauthPassthrough')" body="bulk-edit-openai-passthrough-body" :hint="t('admin.accounts.openai.oauthPassthroughDesc')">
+              <Toggle id="bulk-edit-openai-passthrough-toggle" v-model="openaiPassthroughEnabled" compact :aria-label="t('admin.accounts.openai.oauthPassthrough')" />
+            </BulkField>
+            <BulkField v-if="allOpenAIPassthroughCapable" v-model="enableOpenAIPassthroughModelFilter" row name="openai-passthrough-model-filter" :label="t('admin.accounts.openai.passthroughModelFilter')" body="bulk-edit-openai-passthrough-model-filter-body" :hint="t('admin.accounts.openai.passthroughModelFilterDesc')">
+              <Toggle v-model="openaiPassthroughModelFilterEnabled" compact :disabled="!enableOpenAIPassthroughModelFilter" data-testid="bulk-openai-passthrough-model-filter" :aria-label="t('admin.accounts.openai.passthroughModelFilter')" />
+            </BulkField>
+            <BulkField v-if="allOpenAIPassthroughCapable" v-model="enableOpenAILongContextBilling" row name="openai-long-context-billing" :label="t('admin.accounts.openai.longContextBilling')" body="bulk-edit-openai-long-context-billing-body">
+              <Toggle v-model="openAILongContextBillingEnabled" compact :disabled="!enableOpenAILongContextBilling" data-testid="bulk-edit-openai-long-context-billing-toggle" :aria-label="t('admin.accounts.openai.longContextBilling')" />
+              <template #hint>
+                <p class="input-hint">{{ t('admin.accounts.openai.longContextBillingDesc') }} <span data-testid="bulk-edit-openai-long-context-shadow-hint">{{ t('admin.accounts.bulkEdit.longContextShadowHint') }}</span></p>
+              </template>
+            </BulkField>
+            <BulkField v-if="allOpenAIOAuthOnly" v-model="enableOpenAIFlattenNamespaces" row name="openai-flatten-namespaces" :label="t('admin.accounts.openai.flattenNamespaces')" body="bulk-edit-openai-flatten-namespaces-body" :hint="t('admin.accounts.openai.flattenNamespacesDesc')">
+              <Toggle id="bulk-edit-openai-flatten-namespaces-toggle" v-model="openaiFlattenNamespacesEnabled" compact :aria-label="t('admin.accounts.openai.flattenNamespaces')" />
+            </BulkField>
+            <BulkField v-if="allOpenAIOAuth" v-model="enableCodexCLIOnly" row name="openai-codex-cli-only" :label="t('admin.accounts.openai.codexCLIOnly')" body="bulk-edit-openai-codex-cli-only" :hint="t('admin.accounts.openai.codexCLIOnlyDesc')">
+              <Toggle id="bulk-edit-openai-codex-cli-only-toggle" v-model="codexCLIOnlyEnabled" compact :aria-label="t('admin.accounts.openai.codexCLIOnly')" />
+            </BulkField>
+            <BulkField v-if="allOpenAIOAuth" v-model="enableCodexCLIOnlyAppServer" row name="openai-codex-app-server" :label="t('admin.accounts.openai.codexCLIOnlyAppServer')" body="bulk-edit-openai-codex-app-server" :hint="t('admin.accounts.openai.codexCLIOnlyAppServerDesc')">
+              <Toggle id="bulk-edit-openai-codex-app-server-toggle" v-model="codexCLIOnlyAppServerEnabled" compact :aria-label="t('admin.accounts.openai.codexCLIOnlyAppServer')" />
+            </BulkField>
+            <BulkField v-if="allOpenAIAPIKey" v-model="enableOpenAIIgnoreDefaultServiceTierDowngrade" row name="openai-ignore-default-service-tier-downgrade" :label="t('admin.accounts.openai.ignoreDefaultServiceTierDowngrade')" body="bulk-edit-openai-ignore-default-service-tier-downgrade-body" :hint="t('admin.accounts.openai.ignoreDefaultServiceTierDowngradeDesc')">
+              <Toggle v-model="openAIIgnoreDefaultServiceTierDowngradeEnabled" compact :disabled="!enableOpenAIIgnoreDefaultServiceTierDowngrade" data-testid="bulk-edit-openai-ignore-default-service-tier-downgrade-toggle" :aria-label="t('admin.accounts.openai.ignoreDefaultServiceTierDowngrade')" />
+            </BulkField>
+            <BulkField v-model="enableInterceptWarmup" row name="intercept-warmup" :label="t('admin.accounts.interceptWarmupRequests')" body="bulk-edit-intercept-warmup-body" :hint="t('admin.accounts.interceptWarmupRequestsDesc')">
+              <Toggle v-model="interceptWarmupRequests" compact :aria-label="t('admin.accounts.interceptWarmupRequests')" />
+            </BulkField>
           </div>
 
-          <div v-if="rpmLimitEnabled" class="space-y-3">
-            <div>
-              <label :for="`${fieldId}-bulk-base-rpm`" class="input-label text-xs">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpm') }}</label>
-              <input :id="`${fieldId}-bulk-base-rpm`"
-                v-model.number="bulkBaseRpm"
-                type="number"
-                min="1"
-                max="1000"
-                step="1"
-                class="input"
-                :placeholder="t('admin.accounts.quotaControl.rpmLimit.baseRpmPlaceholder')"
-              />
-              <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpmHint') }}</p>
-            </div>
-
-            <div>
-              <label class="input-label text-xs">{{ t('admin.accounts.quotaControl.rpmLimit.strategy') }}</label>
-              <div class="flex gap-2">
-                <button
-                  type="button"
-                  @click="bulkRpmStrategy = 'tiered'"
-                  :class="[
-                    'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
-                    bulkRpmStrategy === 'tiered'
-                      ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-                  ]"
-                >
-                  {{ t('admin.accounts.quotaControl.rpmLimit.strategyTiered') }}
-                </button>
-                <button
-                  type="button"
-                  @click="bulkRpmStrategy = 'sticky_exempt'"
-                  :class="[
-                    'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
-                    bulkRpmStrategy === 'sticky_exempt'
-                      ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-                  ]"
-                >
-                  {{ t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt') }}
-                </button>
+          <!-- Choices of several -->
+          <div v-if="allOpenAIPassthroughCapable" class="ag-form" data-run>
+            <BulkField v-if="allOpenAIOAuth" v-model="enableOpenAIWSMode" name="openai-ws-mode" :label="t('admin.accounts.openai.wsMode')" body="bulk-edit-openai-ws-mode" :hint="`${t('admin.accounts.openai.wsModeDesc')} ${openAIWSModeHintKey ? t(openAIWSModeHintKey) : ''}`">
+              <Select v-model="openaiOAuthResponsesWebSocketV2Mode" data-testid="bulk-edit-openai-ws-mode-select" :options="openAIWSModeOptions" aria-labelledby="bulk-edit-openai-ws-mode-label" />
+            </BulkField>
+            <BulkField v-if="allOpenAIAPIKey" v-model="enableOpenAIAPIKeyWSMode" name="openai-apikey-ws-mode" :label="t('admin.accounts.openai.wsMode')" body="bulk-edit-openai-apikey-ws-mode" :hint="`${t('admin.accounts.openai.wsModeDesc')} ${openAIAPIKeyWSModeHintKey ? t(openAIAPIKeyWSModeHintKey) : ''}`">
+              <Select v-model="openaiAPIKeyResponsesWebSocketV2Mode" data-testid="bulk-edit-openai-apikey-ws-mode-select" :options="openAIWSModeOptions" aria-labelledby="bulk-edit-openai-apikey-ws-mode-label" />
+            </BulkField>
+            <BulkField v-model="enableOpenAICompactMode" name="openai-compact-mode" :label="t('admin.accounts.openai.compactMode')" body="bulk-edit-openai-compact-mode" :hint="t('admin.accounts.openai.compactModeDesc')">
+              <Select v-model="openAICompactMode" data-testid="bulk-edit-openai-compact-mode-select" :options="openAICompactModeOptions" aria-labelledby="bulk-edit-openai-compact-mode-label" />
+            </BulkField>
+            <BulkField v-if="allOpenAIVideoReadCapable" v-model="enableCodexVideoReadBridge" name="codex-video-read-bridge" :label="t('admin.accounts.openai.codexVideoReadBridge')" body="bulk-edit-codex-video-read-bridge-body" :hint="t(allOpenAIAPIKey ? 'admin.accounts.openai.codexVideoReadBridgeApiKeyDesc' : 'admin.accounts.openai.codexVideoReadBridgeDesc')">
+              <Select v-model="codexVideoReadBridgeMode" data-testid="bulk-codex-video-read-bridge-select" :options="codexVideoReadBridgeModeOptions" aria-labelledby="bulk-edit-codex-video-read-bridge-label" />
+            </BulkField>
+            <BulkField v-if="allOpenAIOAuth" v-model="enableCodexFingerprintMode" name="openai-codex-fingerprint-mode" :label="t('admin.accounts.openai.codexFingerprintMode')" body="bulk-edit-openai-codex-fingerprint-mode-body" :hint="t('admin.accounts.openai.codexFingerprintModeDesc')">
+              <Select v-model="codexFingerprintMode" data-testid="bulk-codex-fingerprint-mode-select" :options="codexFingerprintModeOptions" aria-labelledby="bulk-edit-openai-codex-fingerprint-mode-label" />
+            </BulkField>
+            <BulkField v-if="allOpenAIAPIKey" v-model="enableOpenAIResponsesMode" name="openai-responses-mode" :label="t('admin.accounts.openai.responsesMode')" body="bulk-edit-openai-responses-mode-body">
+              <Select v-model="openAIResponsesMode" :disabled="!enableOpenAIResponsesMode || !openAIResponsesModeApplicable" data-testid="bulk-edit-openai-responses-mode-select" :options="openAIResponsesModeOptions" aria-labelledby="bulk-edit-openai-responses-mode-label" />
+              <template #hint>
+                <p v-if="enableOpenAIEndpointCapabilities && !openAITextGenerationCapabilityEnabled" class="input-hint" data-keep data-testid="bulk-edit-openai-responses-mode-not-applicable">{{ t('admin.accounts.openai.responsesModeTextDisabledHint') }}</p>
+                <p v-else class="input-hint">{{ t('admin.accounts.openai.responsesModeDesc') }}</p>
+              </template>
+            </BulkField>
+          </div>
+          <div v-if="allOpenAIPassthroughCapable" class="ag-form">
+            <BulkField v-if="allOpenAIAPIKey" v-model="enableOpenAIEndpointCapabilities" class="ag-wide" name="openai-endpoint-capabilities" :label="t('admin.accounts.openai.endpointCapabilities')" body="bulk-edit-openai-endpoint-capabilities-body" :hint="t('admin.accounts.openai.endpointCapabilitiesDesc')">
+              <div class="ag-check-options ag-rooms" data-stack :style="{ '--ag-rooms': openAIEndpointCapabilityOptions.length }" role="group" aria-labelledby="bulk-edit-openai-endpoint-capabilities-label">
+                <label v-for="option in openAIEndpointCapabilityOptions" :key="option.value">
+                  <input
+                    type="checkbox"
+                    :disabled="!enableOpenAIEndpointCapabilities"
+                    :data-testid="`bulk-edit-openai-endpoint-capability-${option.value}`"
+                    :checked="openAIEndpointCapabilities.includes(option.value)"
+                    @change="toggleOpenAIEndpointCapability(option.value, $event)"
+                  />
+                  <span>{{ option.label }}</span>
+                </label>
               </div>
-            </div>
-
-            <div v-if="bulkRpmStrategy === 'tiered'">
-              <label :for="`${fieldId}-bulk-rpm-sticky-buffer`" class="input-label text-xs">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBuffer') }}</label>
-              <input :id="`${fieldId}-bulk-rpm-sticky-buffer`"
-                v-model.number="bulkRpmStickyBuffer"
-                type="number"
-                min="1"
-                step="1"
-                class="input"
-                :placeholder="t('admin.accounts.quotaControl.rpmLimit.stickyBufferPlaceholder')"
-              />
-              <p class="input-hint">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBufferHint') }}</p>
-            </div>
-
-            </div>
+            </BulkField>
+            <BulkField v-model="enableOpenAIImageSizeTiers" class="ag-wide" name="openai-image-size-tiers" :label="t('admin.accounts.openai.imageSizeTiers')" body="bulk-edit-openai-image-size-tiers-body">
+              <OpenAIImageSizeTiersField v-model="openAIImageSizeTiers" :disabled="!enableOpenAIImageSizeTiers" hide-label test-id-prefix="bulk-edit-openai-image-size-tier" />
+            </BulkField>
           </div>
 
-        <!-- 用户消息限速模式（独立于 RPM 开关，始终可见） -->
-        <div class="mt-4">
-          <label class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.userMsgQueue') }}</label>
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400 mb-2">
-            {{ t('admin.accounts.quotaControl.rpmLimit.userMsgQueueHint') }}
-          </p>
-          <div class="flex space-x-2">
-            <button type="button" v-for="opt in umqModeOptions" :key="opt.value"
-              @click="userMsgQueueMode = userMsgQueueMode === opt.value ? null : opt.value"
-              :class="[
-                'px-3 py-1.5 text-sm rounded-md border transition-colors',
-                userMsgQueueMode === opt.value
-                  ? 'bg-primary-600 text-white border-primary-600'
-                  : 'bg-white dark:bg-dark-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-dark-500 hover:bg-gray-50 dark:hover:bg-dark-600'
-              ]">
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-      </div>
+          <!-- Settings with their own fields: a ticked title opens them -->
+          <SetSection v-if="allOpenAIPassthroughCapable" bare :level="4" :title="t('admin.accounts.openai.compactModelMapping')">
+            <template #left><BulkCheck v-model="enableOpenAICompactModelMapping" quarter name="openai-compact-model-mapping" :label="t('admin.accounts.openai.compactModelMapping')" /></template>
+            <template v-if="enableOpenAICompactModelMapping" #default>
+              <div id="bulk-edit-openai-compact-model-mapping">
+                <ModelMappingList :rows="openAICompactModelMappings" short-labels add-test-id="bulk-edit-openai-compact-model-mapping-add" @add="addOpenAICompactModelMapping" @remove="removeOpenAICompactModelMapping" />
+                <p class="input-hint">{{ t('admin.accounts.openai.compactModelMappingDesc') }}</p>
+              </div>
+            </template>
+          </SetSection>
 
-      <!-- Groups -->
-      <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div class="mb-3 flex items-center justify-between">
-          <label
-            id="bulk-edit-groups-label"
-            class="input-label mb-0"
-            for="bulk-edit-groups-enabled"
-          >
-            {{ t('nav.groups') }}
-          </label>
-          <input
-            v-model="enableGroups"
-            id="bulk-edit-groups-enabled"
-            type="checkbox"
-            aria-controls="bulk-edit-groups"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
+          <SetSection bare :level="4" :title="t('admin.accounts.customErrorCodes')">
+            <template #left>
+              <BulkCheck v-model="enableCustomErrorCodes" quarter name="custom-error-codes" :label="t('admin.accounts.customErrorCodes')" />
+              <p class="input-hint">{{ t('admin.accounts.customErrorCodesHint') }}</p>
+            </template>
+            <template v-if="enableCustomErrorCodes" #default><StatusCodePicker id="bulk-edit-custom-error-codes-body" v-model="selectedErrorCodes" input-id="bulk-edit-custom-error-code-input" /></template>
+          </SetSection>
+
+          <!-- Header Override (eligible API-key platforms + grok OAuth) -->
+          <SetSection v-if="allHeaderOverrideCapable" bare :level="4" :title="t('admin.accounts.headerOverride.title')">
+            <template #left><BulkCheck v-model="enableHeaderOverride" quarter name="header-override" :label="t('admin.accounts.headerOverride.title')" /></template>
+            <template v-if="enableHeaderOverride" #right>
+              <Toggle v-model="headerOverrideEnabled" compact :aria-label="t('admin.accounts.headerOverride.title')" />
+              <p class="input-hint">{{ t('admin.accounts.headerOverride.info') }}</p>
+            </template>
+            <template v-if="enableHeaderOverride" #default>
+              <div id="bulk-edit-header-override-body" class="ag-sections">
+                <!-- What saving does to the rules the accounts have now. -->
+                <p class="bulk-line">{{ t(headerOverrideEnabled ? 'admin.accounts.headerOverride.bulkReplaceHint' : 'admin.accounts.headerOverride.bulkDisableHint') }}</p>
+                <HeaderOverrideEditor v-if="headerOverrideEnabled" :rows="headerOverrideRows" :allow-variables="headerOverrideAllowVariables" @update:rows="headerOverrideRows = $event" />
+              </div>
+            </template>
+          </SetSection>
         </div>
-        <div id="bulk-edit-groups" :inert="!enableGroups" :class="!enableGroups && 'opacity-50'">
-          <GroupSelector
-            v-model="groupIds"
-            :groups="groups"
-            aria-labelledby="bulk-edit-groups-label"
-          />
-        </div>
-      </div>
+      </SetSection>
     </form>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button type="button" class="btn btn-secondary" @click="handleClose">
-          {{ t('common.cancel') }}
-        </button>
-        <button
-          type="submit"
-          form="bulk-edit-account-form"
-          :disabled="submitting"
-          class="btn btn-primary"
-        >
-          <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-          {{
-            submitting ? t('admin.accounts.bulkEdit.updating') : t('admin.accounts.bulkEdit.submit')
-          }}
-        </button>
-      </div>
+      <button type="button" class="btn btn-secondary" @click="handleClose">{{ t('common.cancel') }}</button>
+      <button type="submit" form="bulk-edit-account-form" :disabled="submitting" class="btn btn-primary">
+        <Icon v-if="submitting" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+        {{ submitting ? t('admin.accounts.bulkEdit.updating') : t('admin.accounts.bulkEdit.submit') }}
+      </button>
     </template>
   </BaseDialog>
 
@@ -1324,7 +297,12 @@
 </template>
 
 <script setup lang="ts">
-import ModelMappingRow from './ModelMappingRow.vue'
+import BulkCheck from './BulkCheck.vue'
+import BulkField from './BulkField.vue'
+import ModelMappingList from './ModelMappingList.vue'
+import ModelRulesSection from './ModelRulesSection.vue'
+import ChoiceButton from '@/components/common/ChoiceButton.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import { useId, ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -1345,7 +323,6 @@ import StatusCodePicker from './StatusCodePicker.vue'
 import Select from '@/components/common/Select.vue'
 import ProxySelector from '@/components/common/ProxySelector.vue'
 import GroupSelector from '@/components/common/GroupSelector.vue'
-import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
 import Icon from '@/components/icons/Icon.vue'
 import {
   buildModelMappingObject as buildModelMappingPayload,
@@ -1362,6 +339,7 @@ import {
 } from '@/components/account/credentialsBuilder'
 import GrokBaseUrlPresets from '@/components/account/GrokBaseUrlPresets.vue'
 import OpenAIImageSizeTiersField from '@/components/account/OpenAIImageSizeTiersField.vue'
+import { platformDisplayName } from '@/constants/platformCatalog'
 import {
   OPENAI_IMAGE_SIZE_TIERS,
   OPENAI_IMAGE_SIZE_TIERS_EXTRA_KEY,
@@ -1417,6 +395,10 @@ const allTargetsGrok = computed(
     targetSelectedPlatforms.value.every((p) => p === 'grok')
 )
 const isMixedPlatform = computed(() => targetSelectedPlatforms.value.length > 1)
+// Up to four by name, more by number.
+const platformsSpanned = computed(() => targetSelectedPlatforms.value.length > 4
+  ? t('admin.accounts.bulkEdit.platformCount', { count: targetSelectedPlatforms.value.length })
+  : targetSelectedPlatforms.value.map(platformDisplayName).join(', '))
 
 const allOpenAIPassthroughCapable = computed(() => {
   return (
@@ -1510,6 +492,8 @@ const filteredPresets = computed(() => {
 
   return Array.from(dedupedPresets.values())
 })
+
+const advancedOpen = ref(false)
 
 // Model mapping type
 interface ModelMapping {
@@ -1638,8 +622,8 @@ const umqModeOptions = computed(() => [
 ])
 
 const statusOptions = computed(() => [
-  { value: 'active', label: t('common.active') },
-  { value: 'inactive', label: t('common.inactive') }
+  { value: 'active' as const, label: t('common.active') },
+  { value: 'inactive' as const, label: t('common.inactive') }
 ])
 const upstreamBillingAutoProbeOptions = computed(() => [
   { value: 'enabled', label: t('common.enabled') },
@@ -2047,6 +1031,29 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
   return Object.keys(updates).length > 0 ? updates : null
 }
 
+// How many settings of the folded section will be written: a closed section must not hide them.
+const advancedTicked = computed(() => [
+  allOpenAIPassthroughCapable.value && enableOpenAIPassthrough.value,
+  allOpenAIPassthroughCapable.value && enableOpenAIPassthroughModelFilter.value,
+  allOpenAIPassthroughCapable.value && enableOpenAILongContextBilling.value,
+  allOpenAIPassthroughCapable.value && enableOpenAIImageSizeTiers.value,
+  allOpenAIPassthroughCapable.value && enableOpenAICompactMode.value,
+  allOpenAIPassthroughCapable.value && enableOpenAICompactModelMapping.value,
+  allOpenAIOAuthOnly.value && enableOpenAIFlattenNamespaces.value,
+  allOpenAIOAuth.value && enableCodexCLIOnly.value,
+  allOpenAIOAuth.value && enableCodexCLIOnlyAppServer.value,
+  allOpenAIOAuth.value && enableOpenAIWSMode.value,
+  allOpenAIOAuth.value && enableCodexFingerprintMode.value,
+  allOpenAIVideoReadCapable.value && enableCodexVideoReadBridge.value,
+  allOpenAIAPIKey.value && enableOpenAIIgnoreDefaultServiceTierDowngrade.value,
+  allOpenAIAPIKey.value && enableOpenAIAPIKeyWSMode.value,
+  allOpenAIAPIKey.value && enableOpenAIResponsesMode.value,
+  allOpenAIAPIKey.value && enableOpenAIEndpointCapabilities.value,
+  allHeaderOverrideCapable.value && enableHeaderOverride.value,
+  enableInterceptWarmup.value,
+  enableCustomErrorCodes.value
+].filter(Boolean).length)
+
 const mixedChannelConfirmed = ref(false)
 
 // 是否需要预检查：改了分组 + 全是单一的 antigravity 或 anthropic 平台
@@ -2250,6 +1257,7 @@ watch(
   () => props.show,
   (newShow) => {
     if (!newShow) {
+      advancedOpen.value = false
       // Reset all enable flags
       enableBaseUrl.value = false
       enableModelRestriction.value = false
@@ -2332,8 +1340,8 @@ watch(
 </script>
 
 <style scoped>
-/* Leave space for the extended checkbox target at the end of each row. */
-#bulk-edit-account-form .justify-between > input[type="checkbox"]:last-child {
-  margin-inline: 8px 5px;
-}
+.bulk-notes { display: grid; gap: 4px; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; }
+.bulk-notes > p { margin: 0; text-wrap: balance; }
+.bulk-notes > p + p, .bulk-line { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+.bulk-line { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
 </style>

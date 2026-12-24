@@ -84,7 +84,7 @@ describe('AffiliateView', () => {
   it('requires confirmation, updates both code and link, and preserves statistics', async () => {
     const wrapper = mountView()
     await flushPromises()
-    const refresh = () => wrapper.findAll('button').find(b => b.text() === 'Refresh Invite Code')!
+    const refresh = () => wrapper.get('button[aria-label="Refresh code"]')
     await refresh().trigger('click')
     expect(refreshAffiliateCode).not.toHaveBeenCalled()
     expect(wrapper.get('[data-testid="refresh-confirm"]').text()).toContain('earned rebates and your rebate rate stay the same')
@@ -94,7 +94,8 @@ describe('AffiliateView', () => {
     let resolve!: (value: { aff_code: string }) => void
     refreshAffiliateCode.mockReturnValueOnce(new Promise(r => { resolve = r }))
     await wrapper.findAll('button').find(b => b.text() === 'Confirm rotation')!.trigger('click')
-    expect(wrapper.findAll('button').find(b => b.text() === 'Refreshing…')!.attributes('disabled')).toBeDefined()
+    expect(refresh().attributes('disabled')).toBeDefined()
+    expect(refresh().attributes('aria-busy')).toBe('true')
     resolve({ aff_code: 'NEW234567ABC' })
     await flushPromises()
     expect(refreshAffiliateCode).toHaveBeenCalledTimes(1)
@@ -109,50 +110,34 @@ describe('AffiliateView', () => {
     const wrapper = mountView('zh')
     await flushPromises()
     refreshAffiliateCode.mockRejectedValueOnce(new Error('network lost'))
-    await wrapper.findAll('button').find(b => b.text() === '刷新邀请码')!.trigger('click')
+    await wrapper.get('button[aria-label="刷新邀请码"]').trigger('click')
     await wrapper.findAll('button').find(b => b.text() === 'Confirm rotation')!.trigger('click')
     await flushPromises()
     expect(showError).toHaveBeenCalled()
     expect(showSuccess).not.toHaveBeenCalled()
     expect(getAffiliateDetail).toHaveBeenCalledTimes(2)
     expect(wrapper.findAll('code')[0].text()).toBe(affiliateCode)
-    expect(wrapper.findAll('button').find(b => b.text() === '刷新邀请码')!.attributes('disabled')).toBeUndefined()
+    expect(wrapper.get('button[aria-label="刷新邀请码"]').attributes('disabled')).toBeUndefined()
   })
 
-  it('stacks long values and copy controls on mobile while retaining desktop rows', async () => {
+  it('shows the four figures, and lets long values wrap in twin rooms with one copy button each', async () => {
     const wrapper = mountView()
 
     await flushPromises()
 
-    expect(wrapper.findAll('dl.account-metric-plain')).toHaveLength(4)
+    expect(wrapper.findAll('.ag-figures > div')).toHaveLength(4)
     const values = wrapper.findAll('code')
     expect(values).toHaveLength(2)
-    for (const value of values) {
-      expect(value.classes()).toEqual(expect.arrayContaining([
-        'min-w-0',
-        'break-all',
-        'sm:flex-1',
-        'whitespace-normal',
-      ]))
-      expect(Array.from(value.element.parentElement?.classList ?? [])).toEqual(expect.arrayContaining([
-        'flex-col',
-        'items-stretch',
-        'sm:flex-row',
-        'sm:items-center',
-      ]))
-    }
+    // The pair folds to one column on a phone (data-stack), and each value is alone in its room above its own button.
+    const twins = values.map(value => value.element.closest('section')!)
+    expect(twins[0].parentElement).toBe(twins[1].parentElement)
+    expect(twins[0].parentElement!.hasAttribute('data-stack')).toBe(true)
+    expect(twins.map(room => room.querySelector('.ag-floor')?.textContent?.trim())).toEqual(['Copy Code', 'Copy Link'])
 
     const copyButtons = wrapper.findAll('button').filter((button) =>
       ['Copy Code', 'Copy Link'].includes(button.text()),
     )
     expect(copyButtons).toHaveLength(2)
-    for (const button of copyButtons) {
-      expect(button.classes()).toEqual(expect.arrayContaining([
-        'w-full',
-        'sm:w-auto',
-        'sm:shrink-0',
-      ]))
-    }
 
     await copyButtons[0].trigger('click')
     await copyButtons[1].trigger('click')
@@ -170,7 +155,7 @@ describe('AffiliateView', () => {
     const wrapper = mountView(locale)
     await flushPromises()
     expect(wrapper.text()).toContain(locale === 'zh'
-      ? '每位好友前 3 次有效充值，你可获得 20% 返利。'
+      ? '每位好友仅前 3 次参与返利的充值按 20% 返利，之后充值不再返利。'
       : 'Earn 20% on each friend’s first 3 eligible top-ups.')
     expect(wrapper.text()).not.toContain(locale === 'zh' ? '每次充值后' : 'each time an invitee')
     expect(wrapper.text()).toContain(locale === 'zh' ? '订阅购买' : 'subscription purchases')
@@ -190,6 +175,8 @@ describe('AffiliateView', () => {
     const wrapper = mountView()
     await flushPromises()
     expect(wrapper.text()).toContain('first 5 eligible top-ups')
+    // Beside the rate itself, not only in the terms behind the second tab.
+    expect(wrapper.findAll('.pay-facts dt')[0]!.text()).toContain('first 5 eligible top-ups')
     expect(wrapper.text()).toContain('7 / 5')
     expect(wrapper.text()).toContain('Limit reached')
     expect(wrapper.text()).toContain('after 24 hours')

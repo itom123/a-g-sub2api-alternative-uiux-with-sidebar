@@ -4,8 +4,6 @@ import OpsDashboardHeader from '../OpsDashboardHeader.vue'
 import type { OpsDashboardOverview, OpsMetricThresholds } from '@/api/admin/ops'
 
 vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: vi.fn().mockResolvedValue([]) } } }))
-vi.mock('@/api/admin/ops', () => ({ opsAPI: { getRealtimeTrafficSummary: vi.fn().mockResolvedValue({ enabled: true, summary: null }) } }))
-vi.mock('@/stores', () => ({ useAdminSettingsStore: () => ({ opsRealtimeMonitoringEnabled: true, setOpsRealtimeMonitoringEnabledLocal: vi.fn() }) }))
 vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),
   useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${JSON.stringify(params)}` : key })
@@ -19,37 +17,6 @@ function mountHeader(value = overview, thresholds: OpsMetricThresholds | null = 
   })
 }
 
-describe('OpsDashboardHeader output TPS', () => {
-
-  it('shows per-request P50, slower-tail percentiles and sample count separately from traffic TPS', async () => {
-    const wrapper = mountHeader({ ...overview, output_tps: { p5: 2.35, p10: 3.7, p50: 55, avg: 277.75, sample_count: 4 } })
-    await flushPromises()
-    const card = wrapper.get('[data-testid="output-tps-card"]')
-    expect(card.get('[data-testid="output-tps-p50"]').text()).toBe('55.0')
-    expect(card.get('[data-testid="output-tps-p5"]').text()).toBe('2.4')
-    expect(card.get('[data-testid="output-tps-p10"]').text()).toBe('3.7')
-    expect(card.get('[data-testid="output-tps-avg"]').text()).toBe('277.8')
-    expect(card.get('[data-testid="output-tps-samples"]').text()).toContain('4')
-    expect(card.text()).toContain('tok/s (P50)')
-    expect(card.text()).not.toContain('242.7')
-    await wrapper.setProps({ fullscreen: true, overview: { ...overview, output_tps: { p5: 0.01, p10: 0.02, p50: 0.04, avg: 0.05, sample_count: 1 } } })
-    expect(card.get('[data-testid="output-tps-p50"]').text()).toBe('0.0')
-    expect(card.get('[data-testid="output-tps-samples"]').text()).toContain('1')
-    wrapper.unmount()
-  })
-
-  it.each([undefined, null, { p5: null, p10: null, p50: null, avg: null, sample_count: 0 }])('shows missing output TPS as unavailable, not zero: %s', async (output_tps) => {
-    const wrapper = mountHeader({ ...overview, output_tps })
-    await flushPromises()
-    for (const metric of ['p5', 'p10', 'p50', 'avg']) {
-      expect(wrapper.get(`[data-testid="output-tps-${metric}"]`).text()).toBe('—')
-    }
-    expect(wrapper.get('[data-testid="output-tps-samples"]').text()).toContain(output_tps == null ? '—' : '0')
-    wrapper.unmount()
-  })
-
-})
-
 describe('OpsDashboardHeader latency diagnosis', () => {
   // Not idle: diagnosis only lists metric findings when there is traffic.
   const busy = { ...overview, qps: { current: 0.2, peak: 0.3, avg: 0.1 }, error_rate: 0, upstream_error_rate: 0, sla: 1 } as OpsDashboardOverview
@@ -62,47 +29,21 @@ describe('OpsDashboardHeader latency diagnosis', () => {
 
     const slow = mountHeader({ ...busy, ttft: { p50_ms: 3088, p90_ms: 6678, p99_ms: 11977 } })
     await flushPromises()
-    expect(slow.text()).toContain('admin.ops.diagnosis.ttftHigh:{"ttft":"6678"}')
+    expect(slow.text()).toContain('admin.ops.diagnosis.ttftHigh:{"ttft":"6,678"}')
     slow.unmount()
   })
 
-  it('shows gateway overhead on the TTFT card and warns only above 300ms', async () => {
-    const fast = mountHeader({
-      ...busy,
-      ttft: { p90_ms: 4000 },
-      gateway_overhead: {
-        window_minutes: 60, sample_count: 353, p50_ms: 55, p90_ms: 68, p99_ms: 120, max_ms: 410,
-        processing_p90_ms: 41, routing_p90_ms: 33, upload_p50_ms: 120, upload_p90_ms: 640, upload_max_ms: 2900
-      }
-    })
+  it('reports a slow gateway with where its time went, and nothing below 300ms', async () => {
+    const fast = mountHeader({ ...busy, ttft: { p90_ms: 4000 }, gateway_overhead: { window_minutes: 60, sample_count: 353, p90_ms: 68, upload_p90_ms: 640 } })
     await flushPromises()
-    expect(fast.get('[data-testid="gateway-overhead-p90"]').text()).toBe('68')
-    expect(fast.get('[data-testid="gateway-overhead-scope"]').text()).toContain('{"minutes":60}')
-    // A slow client upload is shown on its own line and does not raise the gateway warning.
-    expect(fast.get('[data-testid="gateway-upload-p90"]').text()).toBe('640')
-    expect(fast.get('[data-testid="gateway-upload-p90"]').classes()).not.toContain('text-yellow-600')
-    expect(fast.get('[data-testid="gateway-overhead-p90"]').classes()).not.toContain('text-yellow-600')
     expect(fast.text()).not.toContain('admin.ops.diagnosis.gatewayOverheadHigh')
     fast.unmount()
 
-    const slow = mountHeader({
-      ...busy,
-      ttft: { p90_ms: 4000 },
-      gateway_overhead: { window_minutes: 15, sample_count: 40, p90_ms: 420, processing_p90_ms: 380, routing_p90_ms: 40 }
-    })
+    const slow = mountHeader({ ...busy, ttft: { p90_ms: 4000 }, gateway_overhead: { window_minutes: 15, sample_count: 40, p90_ms: 420, processing_p90_ms: 380, routing_p90_ms: 40 } })
     await flushPromises()
-    expect(slow.get('[data-testid="gateway-overhead-p90"]').classes()).toContain('text-yellow-600')
     expect(slow.text()).toContain('admin.ops.diagnosis.gatewayOverheadHigh:{"ms":"420"}')
     expect(slow.text()).toContain('admin.ops.diagnosis.gatewayOverheadHighAction:{"processing":"380","routing":"40"}')
-    expect(slow.find('[data-testid="gateway-upload"]').exists()).toBe(false)
     slow.unmount()
-  })
-
-  it('hides gateway overhead when the overview has none (filtered view)', async () => {
-    const wrapper = mountHeader({ ...busy, ttft: { p90_ms: 4000 } })
-    await flushPromises()
-    expect(wrapper.find('[data-testid="gateway-overhead"]').exists()).toBe(false)
-    wrapper.unmount()
   })
 })
 
@@ -147,7 +88,7 @@ describe('OpsDashboardHeader health bar', () => {
     expect(meter.attributes('aria-valuenow')).toBe('0')
     expect(wrapper.get('[data-testid="ops-health-score"]').text()).toBe('—')
     expect(wrapper.get('[data-testid="ops-health-state"]').text()).toBe('admin.ops.idleStatus')
-    expect(wrapper.get('[data-testid="ops-health"]').text()).toContain('admin.ops.diagnosis.idle')
+    expect(wrapper.get('[data-testid="ops-health"]').text()).toContain('admin.ops.diagnosis.idleImpact')
     wrapper.unmount()
   })
 
@@ -178,9 +119,9 @@ describe('OpsDashboardHeader health bar', () => {
       health_score: 79
     } as unknown as OpsDashboardOverview)
     await flushPromises()
-    const parts = wrapper.findAll('[data-testid="ops-health-parts"] .ag-health-part')
-    expect(parts.map((part) => part.attributes('data-part'))).toEqual(['errors', 'ttft', 'storage', 'compute', 'jobs'])
-    expect(parts.map((part) => part.get('.ag-health-part-score').text())).toEqual(['78', '81', '100', '80', '50'])
+    const parts = wrapper.findAll('[data-testid="ops-health-parts"] li')
+    expect(parts.map((part) => part.attributes('data-row'))).toEqual(['errors', 'ttft', 'storage', 'compute', 'jobs'])
+    expect(parts.map((part) => part.get('b').text())).toEqual(['78', '81', '100', '80', '50'])
     expect(parts.map((part) => part.attributes('data-tone'))).toEqual(['warn', 'warn', 'good', 'warn', 'crit'])
     // Weighted 35/35/12/9/9, these parts give the backend's 79.
     const scores = [77.78, 80.67, 100, 79.83, 50]
@@ -189,11 +130,43 @@ describe('OpsDashboardHeader health bar', () => {
     wrapper.unmount()
   })
 
+  // The owner, 5 December: "we should not just have the blank space underneath the health bar".
+  it('shows the breakdown at rest, and a press folds it down to its name', async () => {
+    const wrapper = mountHeader({ ...busy, health_score: 97, sla: 0.9996, request_count_sla: 100, ttft: { p99_ms: 8840 } } as OpsDashboardOverview, { sla_percent_min: 99.5, ttft_p99_ms_max: 10000 } as OpsMetricThresholds)
+    await flushPromises()
+    const fold = wrapper.get('[data-testid="ops-health-how"]')
+    const lists = () => ['parts', 'watch'].map((list) => wrapper.findAll(`[data-testid="ops-health-${list}"] li`).length)
+    expect(fold.attributes('aria-expanded')).toBe('true')
+    expect(lists().every((rows) => rows > 0)).toBe(true)
+    await fold.trigger('click')
+    expect(fold.attributes('aria-expanded')).toBe('false')
+    expect(lists()).toEqual([0, 0])
+    expect(wrapper.find('[data-testid="ops-health-legend"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="ops-health-breakdown"]').text()).toBe('admin.ops.healthParts.title')
+    await fold.trigger('click')
+    expect(lists().every((rows) => rows > 0)).toBe(true)
+    // On a wall there are no controls.
+    await wrapper.setProps({ fullscreen: true })
+    expect(wrapper.find('[data-testid="ops-health-how"]').exists()).toBe(false)
+    expect(lists().every((rows) => rows > 0)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('puts what is wrong before what the score is made of', async () => {
+    const wrapper = mountHeader({ ...busy, error_rate: 0.0688 } as OpsDashboardOverview)
+    await flushPromises()
+    const order = wrapper.findAll('[data-testid="ops-health"], [data-testid="ops-diagnosis"], [data-testid="ops-health-breakdown"], [data-testid="ops-metrics"]')
+    expect(order.map((section) => section.attributes('data-testid'))).toEqual(['ops-health', 'ops-diagnosis', 'ops-health-breakdown', 'ops-metrics'])
+    wrapper.unmount()
+  })
+
   it('says idle traffic has no breakdown instead of showing empty parts', async () => {
     const wrapper = mountHeader({ ...overview, qps: { current: 0, peak: 0, avg: 0 }, error_rate: 0, health_score: 100 } as OpsDashboardOverview)
     await flushPromises()
     expect(wrapper.find('[data-testid="ops-health-parts"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="ops-health-parts-idle"]').text()).toBe('admin.ops.healthParts.idle')
+    // Nothing to open: the state already says there was no traffic.
+    expect(wrapper.find('[data-testid="ops-health-how"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="ops-health-reason"]').text()).toBe('admin.ops.diagnosis.idleImpact')
     wrapper.unmount()
   })
 
@@ -210,12 +183,13 @@ describe('OpsDashboardHeader health bar', () => {
       health_score: 97
     } as unknown as OpsDashboardOverview, thresholds)
     await flushPromises()
-    const watch = wrapper.findAll('[data-testid="ops-health-watch"] .ag-health-watch-item')
+    const watch = wrapper.findAll('[data-testid="ops-health-watch"] li')
     expect(watch.length).toBeGreaterThanOrEqual(3)
     // Ranked by the share of the way to the limit: TTFT 88%, memory 57%, CPU 39% …
-    expect(watch.slice(0, 3).map((item) => item.attributes('data-watch'))).toEqual(['ttft', 'memory', 'cpu'])
+    expect(watch.slice(0, 3).map((item) => item.attributes('data-row'))).toEqual(['ttft', 'memory', 'cpu'])
     expect(watch[0]!.get('.ag-meter').attributes('data-tone')).toBe('warn')
-    expect(watch[0]!.text()).toContain('admin.ops.healthWatch.used:{"share":"88%"}')
+    expect(watch[0]!.get('b').text()).toBe('88%')
+    expect(watch[0]!.get('[role="meter"]').attributes('aria-valuetext')).toBe('admin.ops.healthWatch.used:{"share":"88%"}')
     wrapper.unmount()
   })
 
@@ -228,24 +202,43 @@ describe('OpsDashboardHeader health bar', () => {
       health_score: 41
     } as unknown as OpsDashboardOverview, { sla_percent_min: 99.5, ttft_p99_ms_max: 10000, request_error_rate_percent_max: 1, upstream_error_rate_percent_max: 3 } as OpsMetricThresholds)
     await flushPromises()
-    expect(wrapper.findAll('.ag-health-item')).toHaveLength(4)
+    const rows = () => wrapper.findAll('[data-testid="ops-findings"] > li')
+    expect(rows()).toHaveLength(4)
+    // The rest wait behind their number, and each says what to do.
+    const more = wrapper.get('[data-testid="ops-findings-more"]')
+    expect(more.text()).toBe('admin.ops.healthMeter.more:{"count":2}')
+    await more.trigger('click')
+    expect(rows()).toHaveLength(6)
+    expect(rows()[0]!.text()).toContain('admin.ops.diagnosis.dbDownAction')
+    expect(wrapper.find('[data-testid="ops-health-parts"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="ops-health-watch"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it('lists the first findings beside the bar', async () => {
-    const wrapper = mountHeader({ ...busy, upstream_error_rate: 0.031, health_score: 72 } as OpsDashboardOverview)
+  it('says under the score what is wrong, most urgent first', async () => {
+    const wrapper = mountHeader({ ...busy, upstream_error_rate: 0.031, error_rate: 0.04, health_score: 72 } as OpsDashboardOverview)
     await flushPromises()
-    const items = wrapper.findAll('.ag-health-item')
-    expect(items[0].attributes('data-type')).toBe('warning')
-    expect(items[0].text()).toContain('admin.ops.diagnosis.upstreamHigh:{"rate":"3.10"}')
-    expect(items.at(-1)?.text()).toContain('admin.ops.diagnosis.healthLow:{"score":72}')
-    expect(wrapper.get('.ag-health-findings').text()).toContain('admin.ops.healthMeter.findings:{"count":2}')
+    const items = wrapper.findAll('[data-testid="ops-findings"] > li')
+    expect(items.map((item) => item.attributes('data-type'))).toEqual(['warning', 'critical'])
+    expect(items[0]!.text()).toContain('admin.ops.diagnosis.upstreamHigh:{"rate":"3.10"}')
+    expect(items[1]!.text()).toContain('admin.ops.diagnosis.errorHigh:{"rate":"4.00"}')
+    expect(wrapper.get('[data-testid="ops-health-reason"]').text()).toBe('admin.ops.healthMeter.findings:{"count":2}')
     wrapper.unmount()
+  })
+
+  it('names a low score as the finding only when nothing else explains it, and says nothing when all is well', async () => {
+    const low = mountHeader(busy)
+    await flushPromises()
+    expect(low.get('[data-testid="ops-findings"]').text()).toContain('admin.ops.diagnosis.healthLow:{"score":75}')
+    low.unmount()
+    const well = mountHeader({ ...busy, health_score: 97 })
+    await flushPromises()
+    expect(well.find('[data-testid="ops-findings"]').exists()).toBe(false)
+    well.unmount()
   })
 })
 
-describe('OpsDashboardHeader gauges and ladders', () => {
+describe('OpsDashboardHeader limits', () => {
   const thresholds: OpsMetricThresholds = { sla_percent_min: 99.5, ttft_p99_ms_max: 10000, request_error_rate_percent_max: 1, upstream_error_rate_percent_max: 3 }
   const traffic = {
     ...overview,
@@ -260,23 +253,24 @@ describe('OpsDashboardHeader gauges and ladders', () => {
   it('puts SLA and the error rates on gauges with the configured threshold as a tick', async () => {
     const wrapper = mountHeader(traffic, thresholds)
     await flushPromises()
-    const sla = wrapper.get('[data-ops-card="sla"]')
+    const sla = wrapper.get('[data-limit="sla"]')
     // 99.579% on a 99–100% scale, target 99.5% in the middle; within 0.1 point of the target it is a warning.
-    expect(sla.get('[data-testid="ops-sla-value"]').text()).toBe('99.579%')
+    expect(sla.get('.ops-reading-value').text()).toBe('99.579%')
     expect(fillOf(sla)).toContain('width: 57.9%')
     expect(sla.get('.ag-meter-tick').attributes('style')).toBe('left: 50%;')
     expect(sla.get('.ag-meter').attributes('data-tone')).toBe('warn')
-    expect(sla.get('.ag-ops-state').text()).toBe('admin.ops.metricGauge.nearTarget')
-    expect(sla.get('.ag-meter-scale').text()).toContain('admin.ops.metricGauge.target:{"value":"99.5%"}')
+    expect(sla.get('[data-testid="ops-reading-state"]').text()).toBe('admin.ops.metricGauge.nearTarget')
+    expect(sla.get('.ops-reading-note').text()).toContain('99.5%')
 
-    const errors = wrapper.get('[data-ops-card="errors"]')
+    const errors = wrapper.get('[data-limit="errors"]')
     // 0.42% on a 0–2% scale (twice the 1% limit), so the limit tick sits in the middle.
     expect(fillOf(errors)).toContain('width: 21%')
     expect(errors.get('.ag-meter-tick').attributes('style')).toBe('left: 50%;')
     expect(errors.get('.ag-meter').attributes('data-tone')).toBe('good')
-    expect(errors.find('.ag-ops-state').exists()).toBe(false)
+    expect(errors.find('[data-testid="ops-reading-state"]').exists()).toBe(false)
+    expect(errors.get('.ops-reading-note').text()).toBe('admin.ops.metricGauge.limit:{"value":"1%"}')
 
-    const upstream = wrapper.get('[data-ops-card="upstream"]')
+    const upstream = wrapper.get('[data-limit="upstream"]')
     expect(fillOf(upstream)).toContain('width: 30%')
     expect(upstream.get('.ag-meter').attributes('data-tone')).toBe('good')
     wrapper.unmount()
@@ -285,56 +279,45 @@ describe('OpsDashboardHeader gauges and ladders', () => {
   it('leaves a gauge neutral when no threshold is configured', async () => {
     const wrapper = mountHeader(traffic)
     await flushPromises()
-    expect(wrapper.get('[data-ops-card="sla"] .ag-meter').attributes('data-tone')).toBe('neutral')
-    expect(wrapper.get('[data-ops-card="errors"] .ag-meter').attributes('data-tone')).toBe('neutral')
-    expect(wrapper.find('[data-ops-card="sla"] .ag-meter-tick').exists()).toBe(false)
+    expect(wrapper.get('[data-limit="sla"] .ag-meter').attributes('data-tone')).toBe('neutral')
+    expect(wrapper.get('[data-limit="errors"] .ag-meter').attributes('data-tone')).toBe('neutral')
+    expect(wrapper.find('[data-limit="sla"] .ag-meter-tick').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it('draws the percentiles as a ladder on one scale and marks TTFT rows near the limit', async () => {
+  it('puts the TTFT tail against its limit and opens each list from its own room', async () => {
     const wrapper = mountHeader(traffic, thresholds)
     await flushPromises()
-    const duration = wrapper.get('[data-ops-card="duration"]')
-    expect(duration.findAll('.ag-ladder-label').map((label) => label.text())).toEqual(['P50', 'P90', 'P95', 'P99'])
-    expect(duration.findAll('.ag-meter-fill').map((fill) => fill.attributes('style'))).toEqual(['width: 20%;', 'width: 40%;', 'width: 50%;', 'width: 100%;'])
-    expect(duration.findAll('.ag-ladder-value').map((value) => value.text())).toEqual(['200', '400', '500', '1,000'])
-    expect(duration.get('.ag-ops-note').text()).toContain('admin.ops.max 9,000 ms')
-
-    const ttft = wrapper.get('[data-ops-card="ttft"]')
-    // The 10s limit is within reach of the 9.84s tail: the scale runs a tenth past it, so the tick sits inside the bar.
-    expect(ttft.findAll('.ag-ladder-row .ag-meter').map((meter) => meter.attributes('data-tone'))).toEqual(['neutral', 'neutral', 'neutral', 'warn'])
-    expect(ttft.findAll('.ag-ladder-row .ag-meter-tick').map((tick) => tick.attributes('style'))).toEqual(Array(4).fill('left: 90.9%;'))
-    expect(ttft.get('.ag-ops-figure .ag-ops-state').text()).toBe('admin.ops.metricGauge.nearLimit')
+    const ttft = wrapper.get('[data-limit="ttft"]')
+    expect(ttft.get('.ops-reading-value').text()).toBe('9,840 ms')
+    expect(ttft.get('[data-testid="ops-reading-state"]').text()).toBe('admin.ops.metricGauge.nearLimit')
+    expect(ttft.get('.ops-reading-note').text()).toContain('10,000 ms')
+    for (const key of ['sla', 'errors', 'upstream', 'ttft']) await wrapper.get(`[data-limit="${key}"] button`).trigger('click')
+    expect(wrapper.emitted('openErrorDetails')).toEqual([['request'], ['upstream']])
+    expect(wrapper.emitted('openRequestDetails')).toEqual([
+      [{ title: 'admin.ops.requestDetails.title', kind: 'error' }],
+      [{ title: 'admin.ops.ttftLabel', kind: 'success', sort: 'ttft_desc' }]
+    ])
+    // On a wall nothing opens, and the one way out is on the page.
+    await wrapper.setProps({ fullscreen: true })
+    expect(wrapper.findAll('[data-limit] button')).toHaveLength(0)
+    await wrapper.get('[aria-label="admin.ops.fullscreen.exit"]').trigger('click')
+    expect(wrapper.emitted('exitFullscreen')).toHaveLength(1)
     wrapper.unmount()
   })
 })
 
-describe('OpsDashboardHeader system rows', () => {
-  it('shows each system reading as a bar with its warning and alert ticks', async () => {
-    const wrapper = mountHeader({
-      ...overview,
-      qps: { current: 1, peak: 1, avg: 1 },
-      system_metrics: {
-        id: 1, created_at: '2026-11-01T12:00:00Z', window_minutes: 1,
-        cpu_usage_percent: 63.4, memory_usage_percent: 91, memory_used_mb: 7450, memory_total_mb: 8192,
-        db_ok: false, redis_ok: true, redis_conn_total: 14, redis_conn_idle: 9, redis_pool_size: 50, goroutine_count: 1240
-      },
-      job_heartbeats: [
-        { job_name: 'a', last_success_at: '2026-11-01T11:00:00Z', updated_at: '2026-11-01T11:00:00Z' },
-        { job_name: 'b', last_success_at: '2026-11-01T10:00:00Z', last_error_at: '2026-11-01T11:00:00Z', updated_at: '2026-11-01T11:00:00Z' }
-      ]
-    } as OpsDashboardOverview)
+describe('OpsDashboardHeader before and without data', () => {
+  it('keeps every room with a dash while nothing has arrived, and never calls that idle or healthy', async () => {
+    const wrapper = mount(OpsDashboardHeader, {
+      props: { overview: null, platform: '', groupId: null, timeRange: '1h', queryMode: 'auto', loading: false, lastUpdated: null },
+      global: { stubs: { Select: true, BaseDialog: true, Icon: true } }
+    })
     await flushPromises()
-    const row = (key: string) => wrapper.get(`[data-system="${key}"]`)
-    expect(row('cpu').get('.ag-meter').attributes('data-tone')).toBe('good')
-    expect(row('cpu').findAll('.ag-meter-tick').map((tick) => tick.attributes('style'))).toEqual(['left: 80%;', 'left: 95%;'])
-    expect(row('memory').get('.ag-meter').attributes('data-tone')).toBe('warn')
-    expect(row('db').get('.ag-system-value').text()).toBe('admin.ops.systemDown')
-    expect(row('db').get('.ag-meter').attributes('data-tone')).toBe('crit')
-    expect(row('redis').get('.ag-system-value').text()).toBe('28%')
-    expect(row('goroutines').get('.ag-system-value').text()).toBe('1,240')
-    expect(row('jobs').get('.ag-system-value').text()).toBe('1 / 2')
-    expect(row('jobs').get('.ag-meter').attributes('data-tone')).toBe('warn')
+    expect(wrapper.get('[data-testid="ops-health-score"]').text()).toBe('—')
+    expect(wrapper.get('[data-testid="ops-health-state"]').text()).toBe('admin.ops.healthMeter.unknown')
+    expect(wrapper.findAll('[data-limit] .ops-reading-value').map((value) => value.text())).toEqual(['—', '—', '—', '—'])
+    expect(wrapper.find('[data-testid="ops-findings"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })

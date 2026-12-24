@@ -5,219 +5,186 @@
     width="wide"
     @close="$emit('close')"
   >
-    <form id="channel-monitor-form" @submit.prevent="handleSubmit" class="space-y-5">
-      <div>
-        <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.channelMonitor.form.name') }} <span class="text-red-500">*</span></label>
-        <input :id="`${fieldId}-name`" v-model="form.name" type="text" required class="input" :placeholder="t('admin.channelMonitor.form.namePlaceholder')" />
-      </div>
-
-      <!-- 检测模式：probe（探活）/ quota（仅配额）/ quota_probe（探活+配额） -->
-      <div>
-        <label class="input-label">{{ t('admin.channelMonitor.form.checkMode') }}</label>
-        <div class="grid gap-3 sm:grid-cols-3" data-testid="monitor-check-mode">
-          <button
-            v-for="opt in checkModeOptions"
-            :key="opt.value"
-            type="button"
-            :data-testid="`monitor-check-mode-${opt.value}`"
-            :aria-pressed="form.check_mode === opt.value"
-            :disabled="opt.disabled"
-            class="rounded-lg border-2 px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-            :class="checkModeButtonClass(opt.value)"
-            @click="selectCheckMode(opt.value)"
-          >
-            <span class="block text-sm font-semibold">{{ opt.label }}</span>
-            <span class="mt-0.5 block text-xs opacity-80">{{ opt.hint }}</span>
-          </button>
-        </div>
-      </div>
-
-      <div>
-        <label class="input-label">{{ t('admin.channelMonitor.form.provider') }} <span class="text-red-500">*</span></label>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <button
-            v-for="opt in providerOptions"
-            :key="opt.value"
-            type="button"
-            :data-testid="`monitor-provider-${opt.value}`"
-            :aria-pressed="form.provider === opt.value"
-            class="flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-2.5 text-sm font-medium transition-colors"
-            :class="providerPickerClass(opt.value, form.provider === opt.value)"
-            @click="selectProvider(opt.value)"
-          >
-            <ProviderIcon :provider="opt.value" :size="18" />
-            <span>{{ opt.label }}</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- 配额模式数据源：关联账号（复用账号侧用量/余额服务） -->
-      <div v-if="usesQuotaMode">
-        <label :for="`${fieldId}-account-select-value`" class="input-label">
-          {{ t('admin.channelMonitor.form.linkedAccount') }} <span class="text-red-500">*</span>
-        </label>
-        <div data-testid="monitor-linked-account">
-          <Select :id="`${fieldId}-account-select-value`"
-            v-model="accountSelectValue"
-            :options="accountOptions"
-            :placeholder="t('admin.channelMonitor.form.linkedAccountPlaceholder')"
-            remote
-            :loading="accountsLoading"
-            @search="onAccountSearch"
-          />
-        </div>
-        <p class="mt-1 text-xs text-gray-400">{{ t('admin.channelMonitor.form.linkedAccountHint') }}</p>
-        <p v-if="form.provider === PROVIDER_OPENAI" class="mt-1 text-xs text-amber-600 dark:text-amber-400">
-          {{ t('admin.channelMonitor.form.openAIQuotaProbeHint') }}
-        </p>
-        <p v-if="accountHydrationFailed" class="mt-1 text-xs text-amber-600 dark:text-amber-400">
-          {{ t('admin.channelMonitor.form.linkedAccountMissing') }}
-        </p>
-        <p v-if="accountOptions.length === 0 && !accountsLoading && !accountSearchQuery" class="mt-1 text-xs text-amber-600 dark:text-amber-400">
-          {{ t('admin.channelMonitor.form.linkedAccountEmpty') }}
-        </p>
-      </div>
-
-      <div v-if="form.provider === PROVIDER_OPENAI && usesProbePart" class="rounded-lg border border-blue-100 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/10">
-        <label class="input-label">{{ t('admin.channelMonitor.form.apiMode') }}</label>
-        <div class="grid gap-3 sm:grid-cols-2">
-          <button
-            v-for="opt in apiModeOptions"
-            :key="opt.value"
-            type="button"
-            :aria-pressed="form.api_mode === opt.value"
-            class="rounded-lg border-2 px-3 py-2 text-left transition-colors"
-            :class="apiModeButtonClass(opt.value)"
-            @click="form.api_mode = opt.value"
-          >
-            <span class="block text-sm font-semibold">{{ opt.label }}</span>
-            <span class="mt-0.5 block text-xs opacity-80">{{ opt.hint }}</span>
-          </button>
-        </div>
-      </div>
-
-      <div v-if="usesProbePart">
-        <label :for="`${fieldId}-endpoint`" class="input-label">{{ t('admin.channelMonitor.form.endpoint') }} <span class="text-red-500">*</span></label>
-        <div class="flex gap-2">
-          <input :id="`${fieldId}-endpoint`" v-model="form.endpoint" data-testid="monitor-endpoint" type="text" required class="input flex-1" :placeholder="t('admin.channelMonitor.form.endpointPlaceholder')" />
-          <button type="button" @click="useCurrentDomain" class="btn btn-secondary whitespace-nowrap">
-            {{ t('admin.channelMonitor.form.useCurrentDomain') }}
-          </button>
-        </div>
-      </div>
-
-      <div v-if="usesProbePart">
-        <label :for="`${fieldId}-api-key`" class="input-label">
-          {{ t('admin.channelMonitor.form.apiKey') }}<span v-if="!editing" class="text-red-500"> *</span>
-        </label>
-        <div class="flex gap-2">
-          <input :id="`${fieldId}-api-key`"
-            v-model="form.api_key"
-            type="password"
-            :required="!editing"
-            class="input flex-1"
-            :placeholder="editing ? t('admin.channelMonitor.form.apiKeyEditPlaceholder') : t('admin.channelMonitor.form.apiKeyPlaceholder')"
-          />
-          <button type="button" @click="openMyKeyPicker" class="btn btn-secondary whitespace-nowrap">
-            {{ t('admin.channelMonitor.form.useMyKey') }}
-          </button>
-        </div>
-        <p v-if="editing && editing.api_key_masked" class="mt-1 text-xs text-gray-400">{{ editing.api_key_masked }}</p>
-      </div>
-
-      <div v-if="usesProbePart">
-        <label :for="`${fieldId}-primary-model`" class="input-label">{{ t('admin.channelMonitor.form.primaryModel') }} <span class="text-red-500">*</span></label>
-        <input :id="`${fieldId}-primary-model`"
-          v-model="form.primary_model"
-          data-testid="monitor-primary-model"
-          type="text"
-          required
-          class="input font-medium"
-          :class="getPlatformTextClass(form.provider)"
-          :placeholder="t('admin.channelMonitor.form.primaryModelPlaceholder')"
-        />
-      </div>
-
-      <div v-if="usesProbePart">
-        <label class="input-label">{{ t('admin.channelMonitor.form.extraModels') }}</label>
-        <ModelTagInput
-          :models="form.extra_models"
-          :platform="form.provider"
-          :placeholder="t('admin.channelMonitor.form.extraModelsPlaceholder')"
-          @update:models="form.extra_models = $event"
-        />
-      </div>
-
-      <div>
-        <label :for="`${fieldId}-group-name`" class="input-label">{{ t('admin.channelMonitor.form.groupName') }}</label>
-        <input :id="`${fieldId}-group-name`" v-model="form.group_name" type="text" class="input" :placeholder="t('admin.channelMonitor.form.groupNamePlaceholder')" />
-      </div>
-
-      <div>
-        <label :for="`${fieldId}-interval-seconds`" class="input-label">{{ t('admin.channelMonitor.form.intervalSeconds') }} <span class="text-red-500">*</span></label>
-        <input :id="`${fieldId}-interval-seconds`" v-model.number="form.interval_seconds" type="number" min="15" max="3600" required class="input" />
-        <p class="mt-1 text-xs text-gray-400">{{ t('admin.channelMonitor.form.intervalSecondsHint') }}</p>
-      </div>
-
-      <div>
-        <label :for="`${fieldId}-jitter-seconds`" class="input-label">{{ t('admin.channelMonitor.form.jitterSeconds') }}</label>
-        <input :id="`${fieldId}-jitter-seconds`" v-model.number="form.jitter_seconds" type="number" min="0" :max="maxJitterSeconds" class="input" />
-        <p class="mt-1 text-xs text-gray-400">{{ t('admin.channelMonitor.form.jitterSecondsHint') }}</p>
-      </div>
-
-      <div class="flex items-center justify-between">
-        <label :for="`${fieldId}-switch-enabled`" class="input-label mb-0">{{ t('admin.channelMonitor.form.enabled') }}</label>
-        <Toggle :id="`${fieldId}-switch-enabled`" :aria-label="t('admin.channelMonitor.form.enabled')" v-model="form.enabled" />
-      </div>
-
-      <!-- 高级设置区：请求模板 + 自定义 headers/body（仅探活模式有意义） -->
-      <details v-if="usesProbePart" class="rounded-lg border border-gray-200 bg-gray-50/50 p-3 dark:border-dark-700 dark:bg-dark-900/30">
-        <summary class="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.channelMonitor.advanced.section') }}
-        </summary>
-        <p class="mt-1 text-xs text-gray-400">{{ t('admin.channelMonitor.advanced.sectionHint') }}</p>
-
-        <div class="mt-4 space-y-4">
-          <div>
-            <label :for="`${fieldId}-template-select-value`" class="input-label">{{ t('admin.channelMonitor.templateField.label') }}</label>
-            <Select :id="`${fieldId}-template-select-value`"
-              v-model="templateSelectValue"
-              :options="templateOptions"
-              :placeholder="t('admin.channelMonitor.templateField.placeholder')"
-            />
-            <p class="mt-1 text-xs text-gray-400">{{ t('admin.channelMonitor.templateField.applyHint') }}</p>
+    <!-- What it is called, whom it watches, how, and how often. A mode opens the rooms that carry its name; what the
+         platform or the mode does not use is not drawn. -->
+    <form id="channel-monitor-form" class="ag-select-full" @submit.prevent="handleSubmit">
+      <div class="ag-sections">
+        <div class="ag-section">
+          <div class="ag-form">
+            <div>
+              <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.channelMonitor.form.name') }}</label>
+              <input :id="`${fieldId}-name`" v-model="form.name" type="text" required class="input" />
+            </div>
+            <div>
+              <label :for="`${fieldId}-group-name`" class="input-label">{{ t('admin.channelMonitor.form.groupName') }}</label>
+              <input :id="`${fieldId}-group-name`" v-model="form.group_name" type="text" class="input" :placeholder="t('admin.channelMonitor.form.groupNamePlaceholder')" />
+            </div>
           </div>
-
-          <MonitorAdvancedRequestConfig
-            :provider="form.provider"
-            :api-mode="form.api_mode"
-            :extra-headers="form.extra_headers"
-            :body-override-mode="form.body_override_mode"
-            :body-override="form.body_override"
-            @update:extra-headers="form.extra_headers = $event"
-            @update:body-override-mode="form.body_override_mode = $event"
-            @update:body-override="form.body_override = $event"
-          />
         </div>
-      </details>
+
+        <SetSection :title="t('admin.channelMonitor.form.provider')" bare>
+          <div class="ag-platform-grid ag-rooms" data-full="4" role="group" :aria-label="t('admin.channelMonitor.form.provider')">
+            <ChoiceButton
+              v-for="opt in providerOptions"
+              :key="opt.value"
+              :data-testid="`monitor-provider-${opt.value}`"
+              :platform="opt.value"
+              :label="opt.label"
+              :selected="form.provider === opt.value"
+              @click="selectProvider(opt.value)"
+            />
+          </div>
+        </SetSection>
+
+        <!-- 检测模式：probe（探活）/ quota（仅配额）/ quota_probe（探活+配额） -->
+        <SetSection :title="t('admin.channelMonitor.form.checkMode')" bare>
+          <div class="ag-choice-grid ag-rooms" style="--ag-rooms: 3" role="group" :aria-label="t('admin.channelMonitor.form.checkMode')" data-testid="monitor-check-mode">
+            <ChoiceButton
+              v-for="opt in checkModeOptions"
+              :key="opt.value"
+              :data-testid="`monitor-check-mode-${opt.value}`"
+              :label="opt.label"
+              :title="opt.hint"
+              :selected="form.check_mode === opt.value"
+              :disabled="opt.disabled"
+              @click="selectCheckMode(opt.value)"
+            />
+          </div>
+          <p class="input-hint">{{ checkModeOptions.find(opt => opt.value === form.check_mode)?.hint }}</p>
+        </SetSection>
+
+        <!-- 配额模式数据源：关联账号（复用账号侧用量/余额服务） -->
+        <SetSection v-if="usesQuotaMode" :title="t('admin.channelMonitor.form.linkedAccount')" bare>
+          <div class="ag-sections">
+            <div class="ag-tool-room" data-testid="monitor-linked-account">
+              <Select
+                :id="`${fieldId}-account-select-value`"
+                v-model="accountSelectValue"
+                :options="accountOptions"
+                :placeholder="t('admin.channelMonitor.form.linkedAccountPlaceholder')"
+                :aria-label="t('admin.channelMonitor.form.linkedAccount')"
+                remote
+                :loading="accountsLoading"
+                @search="onAccountSearch"
+              />
+            </div>
+            <p v-if="accountHydrationFailed" class="monitor-form-line" role="alert"><StatusMark state="bad" />{{ t('admin.channelMonitor.form.linkedAccountMissing') }}</p>
+            <p v-if="accountOptions.length === 0 && !accountsLoading && !accountSearchQuery" class="monitor-form-line" role="status"><StatusMark state="warn" />{{ t('admin.channelMonitor.form.linkedAccountEmpty') }}</p>
+            <!-- This check spends the account's own quota. -->
+            <p v-if="form.provider === PROVIDER_OPENAI" class="monitor-form-line">{{ t('admin.channelMonitor.form.openAIQuotaProbeHint') }}</p>
+          </div>
+          <p class="input-hint">{{ t('admin.channelMonitor.form.linkedAccountHint') }}</p>
+        </SetSection>
+
+        <SetSection v-if="form.provider === PROVIDER_OPENAI && usesProbePart" :title="t('admin.channelMonitor.form.apiMode')" bare>
+          <div class="ag-choice-grid ag-rooms" role="group" :aria-label="t('admin.channelMonitor.form.apiMode')">
+            <ChoiceButton
+              v-for="opt in apiModeOptions"
+              :key="opt.value"
+              :label="opt.label"
+              :title="opt.hint"
+              :selected="form.api_mode === opt.value"
+              @click="form.api_mode = opt.value"
+            />
+          </div>
+          <p class="input-hint">{{ apiModeOptions.find(opt => opt.value === form.api_mode)?.hint }}</p>
+        </SetSection>
+
+        <!-- Each shortcut stands over the field it fills. -->
+        <SetSection v-if="usesProbePart" :title="t('admin.channelMonitor.form.upstream')">
+          <template #left><button type="button" class="btn btn-secondary" @click="useCurrentDomain">{{ t('admin.channelMonitor.form.useCurrentDomain') }}</button></template>
+          <template #right><button type="button" class="btn btn-secondary" @click="openMyKeyPicker">{{ t('admin.channelMonitor.form.useMyKey') }}</button></template>
+          <div>
+            <label :for="`${fieldId}-endpoint`" class="input-label">{{ t('admin.channelMonitor.form.endpoint') }}</label>
+            <input :id="`${fieldId}-endpoint`" v-model="form.endpoint" data-testid="monitor-endpoint" type="text" required class="input" :placeholder="t('admin.channelMonitor.form.endpointPlaceholder')" />
+          </div>
+          <div>
+            <label :for="`${fieldId}-api-key`" class="input-label">{{ t('admin.channelMonitor.form.apiKey') }}</label>
+            <input
+              :id="`${fieldId}-api-key`"
+              v-model="form.api_key"
+              type="password"
+              :required="!editing"
+              class="input"
+              :placeholder="editing ? editing.api_key_masked || t('admin.channelMonitor.form.apiKeyEditPlaceholder') : ''"
+            />
+            <p v-if="editing" class="input-hint">{{ t('admin.channelMonitor.form.apiKeyEditPlaceholder') }}</p>
+          </div>
+          <div>
+            <label :for="`${fieldId}-primary-model`" class="input-label">{{ t('admin.channelMonitor.form.primaryModel') }}</label>
+            <input
+              :id="`${fieldId}-primary-model`"
+              v-model="form.primary_model"
+              data-testid="monitor-primary-model"
+              type="text"
+              required
+              class="input"
+              :placeholder="t('admin.channelMonitor.form.primaryModelPlaceholder')"
+            />
+          </div>
+          <div>
+            <label class="input-label">{{ t('admin.channelMonitor.form.extraModels') }}</label>
+            <ModelTagInput
+              :models="form.extra_models"
+              :platform="form.provider"
+              :placeholder="t('admin.channelMonitor.form.extraModelsPlaceholder')"
+              @update:models="form.extra_models = $event"
+            />
+          </div>
+        </SetSection>
+
+        <!-- The switch and the pace it switches on. -->
+        <SetSection :title="t('admin.channelMonitor.form.enabled')">
+          <template #left />
+          <template #right><Toggle :id="`${fieldId}-switch-enabled`" v-model="form.enabled" compact :aria-label="t('admin.channelMonitor.form.enabled')" /></template>
+          <div>
+            <label :for="`${fieldId}-interval-seconds`" class="input-label">{{ t('admin.channelMonitor.form.intervalSeconds') }}</label>
+            <input :id="`${fieldId}-interval-seconds`" v-model.number="form.interval_seconds" type="number" min="15" max="3600" required class="input" />
+            <p class="input-hint">{{ t('admin.channelMonitor.form.intervalSecondsHint') }}</p>
+          </div>
+          <div>
+            <label :for="`${fieldId}-jitter-seconds`" class="input-label">{{ t('admin.channelMonitor.form.jitterSeconds') }}</label>
+            <input :id="`${fieldId}-jitter-seconds`" v-model.number="form.jitter_seconds" type="number" min="0" :max="maxJitterSeconds" class="input" />
+            <p class="input-hint">{{ t('admin.channelMonitor.form.jitterSecondsHint') }}</p>
+          </div>
+        </SetSection>
+
+        <!-- 高级设置区：请求模板 + 自定义 headers/body（仅探活模式有意义） -->
+        <SetSection v-if="usesProbePart" v-model:open="advancedOpen" :title="t('admin.channelMonitor.advanced.section')" bare>
+          <template #left><span v-if="!advancedOpen && overridden" class="ag-title-word">{{ overridden }}</span></template>
+          <div class="ag-sections">
+            <SetSection :title="t('admin.channelMonitor.templateField.label')" bare>
+              <div class="ag-tool-room">
+                <Select
+                  :id="`${fieldId}-template-select-value`"
+                  v-model="templateSelectValue"
+                  :options="templateOptions"
+                  :placeholder="t('admin.channelMonitor.templateField.placeholder')"
+                  :aria-label="t('admin.channelMonitor.templateField.label')"
+                />
+              </div>
+              <p class="input-hint">{{ t('admin.channelMonitor.templateField.applyHint') }}</p>
+            </SetSection>
+            <MonitorAdvancedRequestConfig
+              :provider="form.provider"
+              :api-mode="form.api_mode"
+              :extra-headers="form.extra_headers"
+              :body-override-mode="form.body_override_mode"
+              :body-override="form.body_override"
+              @update:extra-headers="form.extra_headers = $event"
+              @update:body-override-mode="form.body_override_mode = $event"
+              @update:body-override="form.body_override = $event"
+            />
+          </div>
+        </SetSection>
+      </div>
     </form>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button @click="$emit('close')" type="button" class="btn btn-secondary">
-          {{ t('common.cancel') }}
-        </button>
-        <button
-          type="submit"
-          form="channel-monitor-form"
-          :disabled="submitting"
-          class="btn btn-primary"
-        >
-          {{ submitting
-            ? t('common.submitting')
-            : editing ? t('common.update') : t('common.create') }}
-        </button>
-      </div>
+      <button type="button" class="btn btn-secondary" @click="$emit('close')">{{ t('common.cancel') }}</button>
+      <button type="submit" form="channel-monitor-form" :disabled="submitting" class="btn btn-primary">
+        {{ submitting ? t('common.submitting') : editing ? t('common.update') : t('common.create') }}
+      </button>
     </template>
   </BaseDialog>
 
@@ -254,12 +221,12 @@ import type { ApiKey } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import Select from '@/components/common/Select.vue'
+import ChoiceButton from '@/components/common/ChoiceButton.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import ModelTagInput from '@/components/admin/channel/ModelTagInput.vue'
-import { getPlatformTextClass } from '@/components/admin/channel/types'
 import MonitorKeyPickerDialog from '@/components/admin/monitor/MonitorKeyPickerDialog.vue'
 import MonitorAdvancedRequestConfig from '@/components/admin/monitor/MonitorAdvancedRequestConfig.vue'
-import ProviderIcon from '@/components/user/monitor/ProviderIcon.vue'
-import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
+import StatusMark from '@/components/user/monitor/StatusMark.vue'
 import {
   PROVIDER_OPENAI,
   PROVIDER_ANTHROPIC,
@@ -302,7 +269,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const { providerPickerClass } = useChannelMonitorFormat()
 
 // System-configured default interval for new monitors. Falls back to the static
 // constant when public settings haven't loaded yet or store the legacy 0 value.
@@ -315,6 +281,7 @@ const systemDefaultInterval = computed<number>(() => {
 const editing = computed<ChannelMonitor | null>(() => props.monitor)
 
 const submitting = ref(false)
+const advancedOpen = ref(false)
 
 // API key picker
 const showKeyPicker = ref(false)
@@ -427,6 +394,15 @@ const templateSelectValue = computed<string>({
   },
 })
 
+/** What the folded part already changes: its template, else its headers, else its body. */
+const overridden = computed(() => {
+  const template = templatesCache.value.find((item) => item.id === form.template_id)
+  if (template) return template.name
+  const headers = Object.keys(form.extra_headers).length
+  if (headers) return t('admin.channelMonitor.template.headersSummary', { n: headers })
+  return form.body_override_mode === 'off' ? '' : t('admin.channelMonitor.advanced.bodyJson')
+})
+
 const apiModeOptions = computed<{ value: APIMode; label: string; hint: string }[]>(() => [
   {
     value: API_MODE_CHAT_COMPLETIONS,
@@ -442,14 +418,6 @@ const apiModeOptions = computed<{ value: APIMode; label: string; hint: string }[
 
 function normalizeAPIMode(mode: APIMode | undefined | null): APIMode {
   return mode === API_MODE_RESPONSES ? API_MODE_RESPONSES : API_MODE_CHAT_COMPLETIONS
-}
-
-function apiModeButtonClass(mode: APIMode): string {
-  const active = form.api_mode === mode
-  if (active) {
-    return 'border-primary-500 bg-white text-primary-700 shadow-sm dark:border-primary-400 dark:bg-primary-500/15 dark:text-primary-300'
-  }
-  return 'border-blue-100 bg-white/70 text-gray-600 hover:border-primary-300 dark:border-dark-700 dark:bg-dark-800 dark:text-gray-400'
 }
 
 function templateOptionLabel(tpl: ChannelMonitorTemplate): string {
@@ -525,14 +493,6 @@ const checkModeOptions = computed<CheckModeOption[]>(() => [
     disabled: form.provider === PROVIDER_ANTIGRAVITY,
   },
 ])
-
-function checkModeButtonClass(mode: CheckMode): string {
-  const active = form.check_mode === mode
-  if (active) {
-    return 'border-primary-500 bg-white text-primary-700 shadow-sm dark:border-primary-400 dark:bg-primary-500/15 dark:text-primary-300'
-  }
-  return 'border-blue-100 bg-white/70 text-gray-600 hover:border-primary-300 dark:border-dark-700 dark:bg-dark-800 dark:text-gray-400'
-}
 
 function selectCheckMode(mode: CheckMode) {
   if (checkModeOptions.value.find((opt) => opt.value === mode)?.disabled) return
@@ -781,6 +741,7 @@ watch(
   () => [props.show, props.monitor] as const,
   ([show, m]) => {
     if (!show) return
+    advancedOpen.value = false
     void loadTemplates()
     if (m) loadFromMonitor(m)
     else resetForm()
@@ -889,3 +850,8 @@ async function handleSubmit() {
   }
 }
 </script>
+
+<style scoped>
+/* What the reader must know before saving stands on the axis under its field. */
+:root body .monitor-form-line:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); margin: 0; padding: 8px 24px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
+</style>

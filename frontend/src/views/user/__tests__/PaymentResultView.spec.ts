@@ -363,6 +363,50 @@ describe('PaymentResultView', () => {
     expect(wrapper.text()).not.toContain('sub2_20260420abcd1234')
   })
 
+  it.each([
+    ['EXPIRED', 'payment.qr.expired', 'late'],
+    ['CANCELLED', 'payment.qr.cancelled', 'closed'],
+    ['REFUNDED', 'payment.status.refunded', 'back'],
+    ['REFUND_FAILED', 'payment.status.refund_failed', 'fail'],
+    ['FAILED', 'payment.result.failed', 'fail'],
+  ])('says what became of an order that is %s', async (status, title, mark) => {
+    routeState.query = { order_id: '42' }
+    pollOrderStatus.mockResolvedValue(orderFactory(status))
+
+    const wrapper = mount(PaymentResultView, { global: { stubs: { OrderStatusBadge: true } } })
+    await flushPromises()
+
+    expect(wrapper.get('h2').text()).toBe(title)
+    expect(wrapper.get('[data-state]').attributes('data-state')).toBe(mark)
+    // The title is the state: the receipt does not say it again, and money that never came in is neither "paid" nor credited.
+    expect(wrapper.findComponent({ name: 'OrderStatusBadge' }).exists()).toBe(false)
+    const paid = status.startsWith('REFUND')
+    expect(wrapper.text().includes('payment.orders.payAmount')).toBe(paid)
+    expect(wrapper.text().includes('payment.paymentAmount')).toBe(!paid)
+    if (!paid) expect(wrapper.text()).not.toContain('payment.orders.creditedAmount')
+  })
+
+  it.each(['PENDING', 'RECHARGING', 'COMPLETED'])('names the state of an order that is %s, which its title leaves open', async (status) => {
+    routeState.query = { order_id: '42' }
+    pollOrderStatus.mockResolvedValue(orderFactory(status))
+    const wrapper = mount(PaymentResultView, { global: { stubs: { OrderStatusBadge: true } } })
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'OrderStatusBadge' }).props('status')).toBe(status)
+    wrapper.unmount()
+  })
+
+  it('says that a subscription order brought a subscription, not a credited balance', async () => {
+    routeState.query = { order_id: '42' }
+    pollOrderStatus.mockResolvedValue({ ...orderFactory('COMPLETED'), order_type: 'subscription', amount: 195.18, pay_amount: 1566 })
+
+    const wrapper = mount(PaymentResultView, { global: { stubs: { OrderStatusBadge: true } } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('payment.orders.creditedAmountpayment.admin.subscriptionOrder')
+    expect(wrapper.text()).toContain(formatPaymentAmount(1566, 'CNY'))
+    expect(wrapper.text()).not.toMatch(/1,?366\.26/)
+  })
+
   it('uses public out_trade_no verification when no signed resume context is available', async () => {
     routeState.query = {
       out_trade_no: 'legacy-123',

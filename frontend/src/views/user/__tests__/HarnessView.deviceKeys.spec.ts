@@ -85,7 +85,11 @@ it.each(['en', 'zh'] as const)('creates the first employee without borrowing a k
     name: 'Robin', team: 'Design', group_id: 4, key_mode: 'dedicated', images: false, version: 0, status: 'active',
     limits: { quota: 0, rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 8.25 }
   })
-  expect(wrapper.text()).toContain((locale === 'en' ? en : zh).employeeBudget)
+  // No key is named: the row says that its keys are dedicated ones and to which group they belong, and that the allowance is the person's.
+  const words = locale === 'en' ? en : zh
+  const assigned = wrapper.get('td[data-column=key]').findAll('.ag-cell-lines > span')
+  expect(assigned.map(line => line.text())).toEqual([words.deviceAccess, key.group_name])
+  expect(assigned[0].attributes('title')).toBe(words.employeeBudget)
   expect(control('next-pair').attributes('disabled')).toBeUndefined()
 })
 

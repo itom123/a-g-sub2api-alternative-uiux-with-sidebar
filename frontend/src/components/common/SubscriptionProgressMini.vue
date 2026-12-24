@@ -19,22 +19,14 @@
       aria-haspopup="dialog"
       @click="panel.toggle"
     >
-      <!-- A header readout (ag-system.css §4): the plan, and how many more, over what is left, with the limiting window's
-           meter as a 2px line under it in the same colour as the panel's bar. -->
+      <!-- A header readout (ag-system.css §4): what is left of the plan nearest its limit, over a 2px line of what is
+           used. The plan's name, the other plans and the dates are one press away in the panel. -->
       <span class="subscription-mini-name">
-        <span :class="{ 'subscription-wide': finiteWindow }">
-          {{ selected ? planName(selected) : t('subscriptionProgress.title') }}{{ ' ' }}
-          <span v-if="selected && plans.length > 1" class="subscription-mini-more">{{ morePlans }}{{ ' ' }}</span>
-        </span>
-        <span v-if="finiteWindow" class="subscription-narrow"><span class="subscription-period">{{ periodLabel(finiteWindow) }}{{ ' ' }}</span>{{ t('subscriptionProgress.remaining') }}{{ ' ' }}</span>
+        <template v-if="finiteWindow">{{ periodLabel(finiteWindow) }}<span class="subscription-mini-remaining">{{ ` ${t('subscriptionProgress.remaining')}` }}</span></template>
+        <template v-else>{{ t('subscriptionProgress.title') }}</template>
       </span>
       <span class="subscription-mini-value" data-testid="subscription-mini-remaining">
-        <template v-if="selected">
-          <span v-if="finiteWindow">
-            <span class="subscription-wide">{{ periodLabel(finiteWindow) }} {{ t('subscriptionProgress.remaining') }}{{ ' ' }}</span>{{ formatCompactBalance(finiteWindow.remaining!, locale) }}
-          </span>
-          <span v-else>{{ t(`subscriptionProgress.${selected.state === 'unlimited' ? 'unlimited' : 'unknown'}`) }}</span>
-        </template>
+        <template v-if="selected">{{ finiteWindow ? formatCompactBalance(finiteWindow.remaining!, locale) : t(`subscriptionProgress.${selected.state === 'unlimited' ? 'unlimited' : 'unknown'}`) }}</template>
         <template v-else>{{ t(`subscriptionProgress.${subscriptionStore.error ? 'unknown' : 'loading'}`) }}</template>
       </span>
       <span v-if="selected?.limitingWindow && share(selected.limitingWindow) !== null" class="subscription-mini-line" :data-tone="tone(selected.limitingWindow)" aria-hidden="true">
@@ -51,16 +43,11 @@
       v-if="panel.open.value"
       id="header-subscription-details"
       class="ag-hang-panel subscription-panel"
-      :style="[panel.style.value, { '--ag-hang-width': '23rem' }]"
+      :style="[panel.style.value, { '--ag-hang-width': '24rem' }]"
       role="dialog"
       :aria-label="t('subscriptionProgress.title')"
       tabindex="-1"
     >
-      <div class="ag-hang-head">
-        <span><span class="ag-hang-prompt" aria-hidden="true">&gt;</span>{{ t('subscriptionProgress.title') }}</span>
-        <button type="button" class="subscription-close" :aria-label="t('subscriptionProgress.close')" @click="closeTooltip(true)"><Icon name="x" size="sm" aria-hidden="true" /></button>
-      </div>
-      <p class="subscription-note">{{ t('subscriptionProgress.independentQuotas') }}</p>
       <p v-if="subscriptionStore.error" role="status" class="subscription-note" data-tone="warn">
         [!] {{ t(`subscriptionProgress.${subscriptionStore.loaded ? 'refreshError' : 'loadError'}`) }}
         <button type="button" class="subscription-text-button" :disabled="subscriptionStore.loading" @click="refresh">{{ t('subscriptionProgress.retry') }}</button>
@@ -215,15 +202,8 @@ onMounted(() => {
 .subscription-mini-trigger { position: relative; display: inline-grid; min-width: 0; max-width: 100%; align-content: center; justify-items: start; padding: 0 0.5rem; border: 0; background: transparent; text-align: left; }
 .subscription-mini-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .subscription-mini-value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.subscription-mini-more { margin-inline-start: 0.4rem; }
-.subscription-narrow { display: none; }
 .subscription-period { margin-inline-end: 0.1em; }
 @media (max-width: 359px) { .subscription-period { display: none; } }
-/* Retain the period and the balance first. All plans stay in the same disclosure. */
-@media (max-width: 1279px) {
-  .subscription-wide { display: none; }
-  .subscription-narrow { display: inline; }
-}
 /* The limiting window's meter in the readout: a 2px line along the control's foot, clear of the figure's descenders;
    while the panel is open the ink foot takes its place and the panel shows the full meters. */
 .subscription-mini-line { position: absolute; right: var(--ag-g-9, 9px); bottom: 0; left: var(--ag-g-9, 9px); height: 2px; background: color-mix(in srgb, currentColor 14%, transparent); }
@@ -232,18 +212,16 @@ onMounted(() => {
 .subscription-mini-line[data-tone='crit'] > span { background: var(--ag-crit, currentColor); }
 .subscription-mini-trigger[aria-expanded='true'] .subscription-mini-line { display: none; }
 
-.subscription-close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -4px -4px -4px 0; }
-.subscription-close:hover { background: var(--ag-paper-2); }
-.subscription-note { margin: 0 0 var(--ag-g-9, 9px); color: color-mix(in srgb, currentColor 72%, transparent) !important; }
+.subscription-note { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--ag-rule); text-align: center; color: color-mix(in srgb, currentColor 72%, transparent) !important; }
 .subscription-note[data-tone='warn'] { color: var(--ag-warn-ink, currentColor) !important; }
-.subscription-plan { padding-top: var(--ag-g-12, 12px); margin-top: var(--ag-g-12, 12px); border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
-.subscription-plan:first-of-type { margin-top: var(--ag-g-4, 4px); }
-.subscription-plan-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--ag-g-7, 7px); margin-bottom: var(--ag-g-9, 9px); }
+.subscription-plan { padding: 16px; }
+.subscription-plan + .subscription-plan { border-top: 1px solid var(--ag-rule); }
+.subscription-plan-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--ag-g-7, 8px); margin-bottom: var(--ag-g-9, 8px); }
 .subscription-plan-head h4 { min-width: 0; overflow: hidden; font-size: var(--ag-type-body, 15px); font-weight: 700; line-height: var(--ag-lead-body, 24px); text-overflow: ellipsis; white-space: nowrap; }
-.subscription-signal { width: 15px; height: 15px; }
+.subscription-signal { width: 16px; height: 16px; }
 .subscription-expiry { color: color-mix(in srgb, currentColor 72%, transparent) !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.subscription-window + .subscription-window { margin-top: var(--ag-g-9, 9px); }
-.subscription-window-head, .subscription-window-foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-9, 9px); font-variant-numeric: tabular-nums; }
+.subscription-window + .subscription-window { margin-top: 16px; }
+.subscription-window-head, .subscription-window-foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-9, 8px); font-variant-numeric: tabular-nums; }
 .subscription-window-head { margin-bottom: var(--ag-g-4, 4px); }
 .subscription-window-period { color: color-mix(in srgb, currentColor 72%, transparent) !important; }
 .subscription-window-head strong { font-size: var(--ag-type-body, 15px); font-weight: 700; overflow-wrap: anywhere; text-align: right; }
@@ -256,5 +234,6 @@ button:focus-visible, a:focus-visible { outline: 1px solid currentColor; outline
   .subscription-mini { max-width: min(40vw, 12rem); }
   .subscription-mini-trigger { padding: 0 0.35rem; }
   .subscription-mini-line { right: 0.35rem; left: 0.35rem; }
+  .subscription-mini-remaining { display: none; }
 }
 </style>

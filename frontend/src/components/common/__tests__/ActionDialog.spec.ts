@@ -58,7 +58,7 @@ describe('action dialog', () => {
     expect(document.activeElement).toBe(field)
     expect(field.labels?.[0].textContent).toBe('Password')
     const descriptions = dialog.getAttribute('aria-describedby')!.split(' ')
-    expect(descriptions.map(id => document.getElementById(id)?.textContent)).toEqual([options.message, options.subject])
+    expect(descriptions.map(id => document.getElementById(id)?.textContent)).toEqual([options.subject, options.message])
     field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(await answer).toBeNull()
     expect(wrapper.vm.close).not.toHaveBeenCalled()

@@ -75,6 +75,20 @@ beforeEach(() => {
 })
 
 describe('MonitorSettingsPanel platform configuration', () => {
+  it('says that the settings could not be read and reads them again on request', async () => {
+    mocks.getConfig.mockRejectedValueOnce(new Error('unavailable'))
+    const wrapper = mount(MonitorSettingsPanel, { global: { stubs: { RouterLink: true, teleport: true } } })
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('channelMonitorV2.settings.loadFailed')
+    expect(button(wrapper, 'save')).toBeUndefined()
+    mocks.getConfig.mockResolvedValue(config())
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(button(wrapper, 'save').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
   it('keeps refresh choices exclusive when the user presses an arrow key', async () => {
     const wrapper = await panel()
     const radios = wrapper.get('[role="radiogroup"]').findAll('[role="radio"]')

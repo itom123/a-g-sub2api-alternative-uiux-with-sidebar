@@ -71,16 +71,18 @@ async function render(locale: 'en' | 'zh' = 'en') {
   await flushPromises()
 }
 function button(label: string) {
-  const found = wrapper.findAll('button').find(b => b.text().includes(label))
+  // A mark in a row carries its word as its accessible name.
+  const found = wrapper.findAll('button').find(b => b.text().includes(label) || b.attributes('aria-label')?.includes(label))
   if (!found) throw new Error('Missing action ' + label)
   return found
 }
 const mode = () => wrapper.get('[data-testid=harness-page]').attributes('data-mode')
 
 it.each([['en', 'AG_> Harness'], ['zh', 'AG_>智能体工作台']] as const)(
-  'uses the exact %s name in the shared heading and document title without a second brand', async (language, name) => {
+  'leaves the exact %s name to the shared header and the document title, without a second heading or brand', async (language, name) => {
     await render(language)
-    expect(wrapper.get('.ag-page .ag-page-heading h1').text()).toBe(name)
+    expect(wrapper.find('h1').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain(name)
     expect(resolveRouteDocumentTitle({ name: 'Harness', meta: { titleKey: 'harness.title' }, params: {} }, 'AG_>')).toBe(name)
     expect(resolveRouteDocumentTitle({ name: 'Keys', meta: { title: 'API keys' }, params: {} }, 'AG_>')).toBe('API keys - AG_>')
     expect(mode()).toBe('personal')
@@ -155,8 +157,8 @@ it('filters the fleet, retains revoked history and exposes no resume action for 
   await wrapper.get('.filters input[type=checkbox]').setValue(true)
   await wrapper.get('.filters input[type=text]').setValue('retired')
   expect(wrapper.text()).toContain('Retired')
-  expect(wrapper.text()).not.toContain(en.resume)
-  expect(wrapper.text()).not.toContain(en.revoke)
+  const names = wrapper.get('.computer').findAll('button').map(b => b.attributes('aria-label'))
+  expect(names).toEqual([en.rename])
 })
 
 it('pauses only selected active employees, stops at a revision conflict and reports partial completion', async () => {
@@ -166,7 +168,7 @@ it('pauses only selected active employees, stops at a revision conflict and repo
   api.post.mockResolvedValueOnce({ data: { ok: true } }).mockRejectedValueOnce({ status: 409 })
   await button('Pause selected').trigger('click')
   expect(api.post).not.toHaveBeenCalled()
-  await wrapper.get('[role=dialog] button').trigger('click')
+  await wrapper.get('[role=dialog] [data-testid=harness-batch-apply]').trigger('click')
   await flushPromises()
   expect(api.post).toHaveBeenCalledTimes(2)
   expect(api.post.mock.calls[0]).toEqual(['/harness/managed/v1/owner/employee-status/a',
@@ -182,7 +184,7 @@ it('distinguishes device pause from employee pause and binds the selected device
   await render()
   await wrapper.get('#harness-tab-computers').trigger('click')
   const controls = wrapper.findAll('.computer')[1].findAll('button')
-  await controls.find(b => b.text() === en.pause)!.trigger('click')
+  await controls.find(b => b.attributes('aria-label') === en.pause)!.trigger('click')
   await flushPromises()
   expect(api.post).toHaveBeenCalledTimes(1)
   expect(api.post).toHaveBeenCalledWith('/harness/managed/v1/owner/devices/second',

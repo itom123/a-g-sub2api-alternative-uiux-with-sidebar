@@ -123,7 +123,7 @@ test('a queued stale resize must apply and recover before paired geometry is acc
   // Replay the three native states from the retained CI trace: old aligned
   // geometry with a resize held by the animation; 48px stale width (8px at
   // bucket 1); then current dimensions. No timer or tolerance is changed.
-  await page.setContent('<div data-testid="account-trends"><canvas></canvas><canvas></canvas></div>')
+  await page.setContent('<div data-testid="account-insights-charts"><canvas></canvas></div><div data-testid="account-insights-charts"><canvas></canvas></div>')
   await page.evaluate(() => {
     let inspections = 0
     let phase = 1

@@ -1,21 +1,34 @@
 <template>
   <!-- The address a set-up flow writes into the client (owner, 7 December 2026: endpoint list, CC Switch, Use Key and
-       WorkBuddy should agree on routes). Only shown when more than one route is configured; Default is the configured
-       default address. Choosing a route here changes only this set-up, never the key's group. -->
-  <label v-if="routes.length > 1" class="ag-setup-route">
-    <span>{{ t('keys.setupRoute.label') }}</span>
-    <select :value="modelValue" data-testid="setup-route-select" @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)">
-      <option v-for="route in routes" :key="route.endpoint || 'default'" :value="route.endpoint">{{ route.name }} · {{ (route.display ?? route.endpoint) ? (route.display ?? route.endpoint).replace(/^https?:\/\//i, '') : t('keys.setupRoute.thisSite') }}</option>
-    </select>
-  </label>
+       WorkBuddy should agree on routes). It fills the room it stands in and is only drawn when more than one route is
+       configured; Default is the configured default address. Choosing a route here changes only this set-up, never the
+       key's group. -->
+  <Select
+    v-if="routes.length > 1"
+    class="ag-fill"
+    :model-value="modelValue"
+    :options="options"
+    :searchable="false"
+    :aria-label="t('keys.setupRoute.label')"
+    data-testid="setup-route-select"
+    @update:model-value="emit('update:modelValue', String($event ?? ''))"
+  >
+    <template #selected="{ option }">{{ t('keys.setupRoute.label') }} · {{ option?.name }}</template>
+  </Select>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import Select from '@/components/common/Select.vue'
 
 /** endpoint '' is the default route: the flow keeps its own base address and fallback; display names that address. */
 export interface SetupRoute { name: string; endpoint: string; display?: string }
-defineProps<{ routes: SetupRoute[]; modelValue: string }>()
+const props = defineProps<{ routes: SetupRoute[]; modelValue: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const { t } = useI18n()
+const options = computed(() => props.routes.map((route) => {
+  const address = route.display ?? route.endpoint
+  return { value: route.endpoint, name: route.name, label: `${route.name} · ${address ? address.replace(/^https?:\/\//i, '') : t('keys.setupRoute.thisSite')}` }
+}))
 </script>

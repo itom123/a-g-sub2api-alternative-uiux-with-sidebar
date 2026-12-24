@@ -106,7 +106,8 @@ describe('OpenAIFastPolicyUserSelector', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('User #42')
-    await wrapper.get('button[aria-label="Remove user"]').trigger('click')
+    // The button names whom it removes.
+    await wrapper.get('button[aria-label="Remove user · User #42"]').trigger('click')
     expect(wrapper.emitted('update:modelValue')).toEqual([[[]]])
   })
 })

@@ -1,213 +1,130 @@
 <template>
-  <section
-    data-testid="grok-model-diagnostics"
-    class="min-w-0 max-w-full overflow-hidden rounded-xl border border-gray-200 bg-white text-sm text-gray-700 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200"
-  >
-    <div
-      data-testid="grok-diagnostics-summary"
-      class="flex flex-wrap items-center justify-between gap-3 p-4"
-    >
-      <div class="min-w-0">
-        <div class="flex flex-wrap items-center gap-2">
-          <h3 class="text-sm font-medium text-gray-900 dark:text-gray-100">
-            {{ t('admin.accounts.grokModelDiagnostics.catalogTitle') }}
-          </h3>
-          <p data-testid="grok-diagnostics-state" :class="stateClass">{{ headline }}</p>
-        </div>
-        <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
-          <span v-if="modelCountLabel">{{ modelCountLabel }}</span>
-          <span v-if="catalogHost">{{ modelCountLabel ? ' · ' : '' }}{{ catalogHost }}</span>
-          <span data-testid="grok-diagnostics-last-success">
-            {{ modelCountLabel || catalogHost ? ' · ' : '' }}{{ t('admin.accounts.grokModelDiagnostics.lastSuccessRelative', { time: lastSuccessRelative }) }}
-          </span>
-        </p>
-      </div>
-      <button
-        v-if="canSync"
-        type="button"
-        data-testid="grok-diagnostics-sync"
-        class="btn btn-secondary btn-sm"
-        :title="t('admin.accounts.grokModelDiagnostics.syncSavedConfig')"
-        :aria-label="`${t('admin.accounts.grokModelDiagnostics.syncCatalog')} — ${t('admin.accounts.grokModelDiagnostics.syncSavedConfig')}`"
-        :disabled="syncing || loading"
-        @click="requestSync"
-      >
-        <Icon name="refresh" size="xs" aria-hidden="true" class="max-sm:hidden" />
-        {{ syncing ? t('common.loading') : t('admin.accounts.grokModelDiagnostics.syncCatalog') }}
-      </button>
-    </div>
+  <!-- What the provider lists against what this account maps: a state, one line of facts, and two folded lists. -->
+  <section data-testid="grok-model-diagnostics" class="ag-sections min-w-0 max-w-full overflow-hidden" :aria-labelledby="titleId">
+    <TitleCard :level="4" plain :title="t('admin.accounts.grokModelDiagnostics.catalogTitle')" :title-id="titleId">
+      <template #left>
+        <p class="ag-title-word" data-testid="grok-diagnostics-state"><span :class="needsAttention && 'badge badge-warning'">{{ headline }}</span></p>
+      </template>
+      <template #right>
+        <button
+          v-if="canSync"
+          type="button"
+          data-testid="grok-diagnostics-sync"
+          class="btn btn-secondary"
+          :title="t('admin.accounts.grokModelDiagnostics.syncSavedConfig')"
+          :aria-label="`${t('admin.accounts.grokModelDiagnostics.syncCatalog')} — ${t('admin.accounts.grokModelDiagnostics.syncSavedConfig')}`"
+          :disabled="syncing || loading"
+          @click="requestSync"
+        >
+          {{ syncing ? t('common.loading') : t('admin.accounts.grokModelDiagnostics.syncCatalog') }}
+        </button>
+      </template>
+    </TitleCard>
 
-    <p v-if="loading" class="px-4 pb-3 text-xs text-gray-500 dark:text-dark-400">
-      {{ t('common.loading') }}
+    <p data-testid="grok-diagnostics-summary" class="catalog-line">
+      <span v-if="modelCountLabel">{{ modelCountLabel }}</span>
+      <span v-if="catalogHost">{{ catalogHost }}</span>
+      <span data-testid="grok-diagnostics-last-success">{{ t('admin.accounts.grokModelDiagnostics.lastSuccessRelative', { time: lastSuccessRelative }) }}</span>
     </p>
-    <p
-      v-if="refreshFailed"
-      data-testid="grok-diagnostics-refresh-failed"
-      class="px-4 pb-3 text-xs text-red-600 dark:text-red-400"
-    >
-      {{ t('admin.accounts.grokModelDiagnostics.refreshFailed') }}
+    <p v-if="loading" class="catalog-line" role="status">{{ t('common.loading') }}</p>
+    <p v-if="refreshFailed" data-testid="grok-diagnostics-refresh-failed" class="catalog-line" role="alert">
+      <span class="badge badge-danger">{{ t('admin.accounts.grokModelDiagnostics.refreshFailed') }}</span>
     </p>
 
-    <div
-      v-if="showFailureNotice || showFallbackNotice || showStateNotice || showPreviousValid"
-      class="mx-4 mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
-    >
-      <p v-if="showFailureNotice" class="flex items-start gap-2">
-        <Icon name="exclamationTriangle" size="xs" aria-hidden="true" class="mt-0.5 shrink-0" />
-        <span>{{ attemptErrorLabel }}</span>
-      </p>
-      <p v-if="showFallbackNotice" class="flex items-start gap-2">
-        <Icon name="exclamationTriangle" size="xs" aria-hidden="true" class="mt-0.5 shrink-0" />
-        <span>{{ t('admin.accounts.grokModelDiagnostics.fallbackNotice') }}</span>
-      </p>
-      <p v-if="showPreviousValid">{{ t('admin.accounts.grokModelDiagnostics.previousCatalogValid') }}</p>
-      <p v-if="effectiveState === 'stale'">{{ t('admin.accounts.grokModelDiagnostics.staleNotice') }}</p>
-      <p v-if="effectiveState === 'source_changed'">{{ t('admin.accounts.grokModelDiagnostics.changedNotice') }}</p>
-      <p v-if="effectiveState === 'unknown'">{{ t('admin.accounts.grokModelDiagnostics.unknownNotice') }}</p>
-    </div>
+    <p v-if="showFailureNotice || showFallbackNotice || showStateNotice || showPreviousValid" class="catalog-line">
+      <span v-if="showFailureNotice">{{ attemptErrorLabel }}</span>
+      <span v-if="showFallbackNotice">{{ t('admin.accounts.grokModelDiagnostics.fallbackNotice') }}</span>
+      <span v-if="showPreviousValid">{{ t('admin.accounts.grokModelDiagnostics.previousCatalogValid') }}</span>
+      <span v-if="effectiveState === 'stale'">{{ t('admin.accounts.grokModelDiagnostics.staleNotice') }}</span>
+      <span v-if="effectiveState === 'source_changed'">{{ t('admin.accounts.grokModelDiagnostics.changedNotice') }}</span>
+      <span v-if="effectiveState === 'unknown'">{{ t('admin.accounts.grokModelDiagnostics.unknownNotice') }}</span>
+    </p>
+    <p v-if="missingMappings.length > 0" class="catalog-line">
+      <span data-testid="grok-diagnostics-missing-summary">{{ t('admin.accounts.grokModelDiagnostics.missingSummary', { count: missingMappings.length }) }}</span>
+      <span>{{ t('admin.accounts.grokModelDiagnostics.summaryNotice') }}</span>
+    </p>
+    <p v-if="dirty" data-testid="grok-diagnostics-dirty" class="catalog-line">{{ t('admin.accounts.grokModelDiagnostics.savedConfigHint') }}</p>
 
-    <div
-      v-if="missingMappings.length > 0"
-      class="mx-4 mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
-    >
-      <p data-testid="grok-diagnostics-missing-summary" class="flex items-start gap-2">
-        <Icon name="exclamationTriangle" size="xs" aria-hidden="true" class="mt-0.5 shrink-0" />
-        <span>{{ t('admin.accounts.grokModelDiagnostics.missingSummary', { count: missingMappings.length }) }}</span>
-      </p>
-      <p class="mt-1">{{ t('admin.accounts.grokModelDiagnostics.summaryNotice') }}</p>
+    <div class="ag-floor">
       <button
+        v-if="missingMappings.length > 0"
         type="button"
         data-testid="grok-diagnostics-difference-toggle"
-        class="mt-2 inline-flex items-center gap-1 font-medium"
+        class="btn btn-secondary"
         :aria-expanded="differencesOpen"
         :aria-controls="differencesId"
         @click="differencesOpen = !differencesOpen"
       >
-        <Icon
-          name="chevronRight"
-          size="xs"
-          aria-hidden="true"
-          :class="differencesOpen ? 'rotate-90' : ''"
-        />
-        {{ differencesOpen
-          ? t('admin.accounts.grokModelDiagnostics.hideDifferences')
-          : t('admin.accounts.grokModelDiagnostics.viewDifferences') }}
+        {{ differencesOpen ? t('admin.accounts.grokModelDiagnostics.hideDifferences') : t('admin.accounts.grokModelDiagnostics.viewDifferences') }}
+        <Icon name="chevronDown" size="sm" aria-hidden="true" :class="differencesOpen && 'rotate-180'" />
       </button>
-      <div
-        v-if="differencesOpen"
-        :id="differencesId"
-        data-testid="grok-diagnostics-difference-list"
-        class="mt-2 space-y-2"
-      >
-        <p>{{ t('admin.accounts.grokModelDiagnostics.notListed') }} {{ t('admin.accounts.grokModelDiagnostics.compatibilityNotice') }}</p>
-        <p v-if="attemptStatus === 'configured_fallback'">
-          {{ t('admin.accounts.grokModelDiagnostics.lastSuccessRelative', { time: lastSuccessRelative }) }}
-        </p>
-        <ul class="space-y-2">
-          <li v-for="(item, index) in missingMappings" :key="`${item.requested}-${index}`">
-            <MappingRow :item="item" :status="''" />
-          </li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="border-t border-gray-200 dark:border-dark-600">
       <button
         type="button"
         data-testid="grok-diagnostics-details-toggle"
-        class="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-gray-800 dark:text-gray-100"
+        class="btn btn-secondary"
         :aria-expanded="detailsOpen"
         :aria-controls="detailsId"
         @click="detailsOpen = !detailsOpen"
       >
-        <Icon
-          name="chevronRight"
-          size="xs"
-          aria-hidden="true"
-          :class="detailsOpen ? 'rotate-90' : ''"
-        />
         {{ t('admin.accounts.grokModelDiagnostics.details') }}
+        <Icon name="chevronDown" size="sm" aria-hidden="true" :class="detailsOpen && 'rotate-180'" />
       </button>
-      <div
-        v-if="detailsOpen"
-        :id="detailsId"
-        data-testid="grok-diagnostics-details"
-        class="border-t border-gray-200 p-4 dark:border-dark-600"
-      >
-        <dl class="space-y-3 text-xs">
-          <div>
-            <dt class="text-gray-500 dark:text-dark-400">
-              {{ effectiveState !== 'fresh'
-                ? t('admin.accounts.grokModelDiagnostics.historicalSource')
-                : t('admin.accounts.grokModelDiagnostics.source') }}
-            </dt>
-            <dd data-testid="grok-diagnostics-endpoint" class="min-w-0 break-all font-mono text-xs">
-              {{ diagnostics?.endpoint || t('admin.accounts.grokModelDiagnostics.unknown') }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-gray-500 dark:text-dark-400">{{ t('admin.accounts.grokModelDiagnostics.lastSuccess') }}</dt>
-            <dd>{{ observedTime(diagnostics?.fetched_at) }}</dd>
-          </div>
-          <div>
-            <dt class="text-gray-500 dark:text-dark-400">{{ t('admin.accounts.grokModelDiagnostics.lastAttempt') }}</dt>
-            <dd data-testid="grok-diagnostics-last-attempt" class="min-w-0 break-all">
-              <template v-if="diagnostics?.last_attempt">
-                {{ attemptLabel }}
-                <template v-if="attemptDetail"> {{ attemptDetail }}</template>
-                {{ observedTime(diagnostics.last_attempt.finished_at) }}
-              </template>
-              <template v-else>{{ t('admin.accounts.grokModelDiagnostics.unknown') }}</template>
-            </dd>
-          </div>
-        </dl>
+    </div>
 
-        <div class="mt-4">
-          <h4 class="text-sm font-medium text-gray-900 dark:text-gray-100">
-            {{ effectiveState !== 'fresh'
-              ? t('admin.accounts.grokModelDiagnostics.historicalModels')
-              : t('admin.accounts.grokModelDiagnostics.upstreamModels') }}
-          </h4>
-          <ul class="mt-1 max-h-48 space-y-1 overflow-y-auto">
-            <li
-              v-for="model in diagnostics?.models ?? []"
-              :key="model"
-              data-testid="grok-diagnostics-model"
-              class="min-w-0 break-all font-mono text-xs"
-            >
-              {{ model }}
-            </li>
-          </ul>
+    <div v-if="missingMappings.length > 0 && differencesOpen" :id="differencesId" data-testid="grok-diagnostics-difference-list" class="ag-sections">
+      <p class="catalog-line">
+        <span>{{ t('admin.accounts.grokModelDiagnostics.notListed') }}</span>
+        <span>{{ t('admin.accounts.grokModelDiagnostics.compatibilityNotice') }}</span>
+        <span v-if="attemptStatus === 'configured_fallback'">{{ t('admin.accounts.grokModelDiagnostics.lastSuccessRelative', { time: lastSuccessRelative }) }}</span>
+      </p>
+      <ul class="ag-sections catalog-list">
+        <li v-for="(item, index) in missingMappings" :key="`${item.requested}-${index}`" class="ag-rooms">
+          <MappingRow :item="item" :status="''" />
+        </li>
+      </ul>
+    </div>
+
+    <div v-if="detailsOpen" :id="detailsId" data-testid="grok-diagnostics-details" class="ag-sections">
+      <dl class="ag-rooms catalog-facts" data-stack style="--ag-rooms: 3">
+        <div>
+          <dt>{{ effectiveState !== 'fresh' ? t('admin.accounts.grokModelDiagnostics.historicalSource') : t('admin.accounts.grokModelDiagnostics.source') }}</dt>
+          <dd data-testid="grok-diagnostics-endpoint" class="break-all">{{ diagnostics?.endpoint || t('admin.accounts.grokModelDiagnostics.unknown') }}</dd>
         </div>
+        <div>
+          <dt>{{ t('admin.accounts.grokModelDiagnostics.lastSuccess') }}</dt>
+          <dd>{{ observedTime(diagnostics?.fetched_at) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('admin.accounts.grokModelDiagnostics.lastAttempt') }}</dt>
+          <dd data-testid="grok-diagnostics-last-attempt">
+            <template v-if="diagnostics?.last_attempt">
+              {{ attemptLabel }}<template v-if="attemptDetail"> · {{ attemptDetail }}</template><br />
+              {{ observedTime(diagnostics.last_attempt.finished_at) }}
+            </template>
+            <template v-else>{{ t('admin.accounts.grokModelDiagnostics.unknown') }}</template>
+          </dd>
+        </div>
+      </dl>
 
-        <div class="mt-4" data-testid="grok-diagnostics-mappings">
-          <h4 class="text-sm font-medium text-gray-900 dark:text-gray-100">
-            {{ t('admin.accounts.grokModelDiagnostics.savedMappings') }}
-          </h4>
-          <p v-if="hasFreshGaps" class="mt-1 text-xs text-gray-500 dark:text-dark-400">
-            {{ t('admin.accounts.grokModelDiagnostics.compatibilityNotice') }}
-          </p>
-          <div class="mt-2 hidden text-xs text-gray-500 dark:text-dark-400 sm:grid sm:grid-cols-2 sm:gap-3">
-            <span>{{ t('admin.accounts.grokModelDiagnostics.requestColumn') }}</span>
-            <span>{{ t('admin.accounts.grokModelDiagnostics.targetColumn') }}</span>
-          </div>
-          <ul class="mt-2 space-y-2">
-            <li v-for="(item, index) in diagnostics?.mappings ?? []" :key="`${item.requested}-${index}`">
+      <SetSection :level="4" bare :title="effectiveState !== 'fresh' ? t('admin.accounts.grokModelDiagnostics.historicalModels') : t('admin.accounts.grokModelDiagnostics.upstreamModels')">
+        <ul v-if="diagnostics?.models?.length" class="ag-rooms catalog-list max-h-48 overflow-y-auto" data-full="3">
+          <li v-for="model in diagnostics.models" :key="model" data-testid="grok-diagnostics-model" class="catalog-cell min-w-0 break-all font-mono text-xs">{{ model }}</li>
+        </ul>
+        <p v-else class="catalog-line">—</p>
+      </SetSection>
+
+      <SetSection :level="4" bare :title="t('admin.accounts.grokModelDiagnostics.savedMappings')" data-testid="grok-diagnostics-mappings">
+        <div class="ag-sections">
+          <p v-if="hasFreshGaps" class="catalog-line">{{ t('admin.accounts.grokModelDiagnostics.compatibilityNotice') }}</p>
+          <ul v-if="diagnostics?.mappings?.length" class="ag-sections catalog-list">
+            <li v-for="(item, index) in diagnostics.mappings" :key="`${item.requested}-${index}`" class="ag-rooms">
               <MappingRow :item="item" :status="mappingStatus(item)" />
             </li>
           </ul>
+          <p v-else class="catalog-line">—</p>
         </div>
-      </div>
+      </SetSection>
     </div>
-
-    <p
-      v-if="dirty"
-      data-testid="grok-diagnostics-dirty"
-      class="flex items-start gap-2 px-4 py-3 text-xs text-gray-500 dark:text-dark-400"
-    >
-      <Icon name="infoCircle" size="xs" aria-hidden="true" class="mt-0.5 shrink-0" />
-      <span>{{ t('admin.accounts.grokModelDiagnostics.savedConfigHint') }}</span>
-    </p>
   </section>
 </template>
 
@@ -217,6 +134,8 @@ import { useI18n } from 'vue-i18n'
 import type { GrokModelDiagnosticItem, GrokModelDiagnostics } from '@/types'
 import { formatDateTime, formatRelativeTime } from '@/utils/format'
 import Icon from '@/components/icons/Icon.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
 
 const props = withDefaults(defineProps<{
   diagnostics: GrokModelDiagnostics | null
@@ -243,6 +162,7 @@ const nowMs = ref(Date.now())
 const detailsOpen = ref(false)
 const differencesOpen = ref(false)
 const instanceId = useId()
+const titleId = 'grok-catalog-title-' + instanceId
 const detailsId = 'grok-catalog-' + instanceId
 const differencesId = 'grok-differences-' + instanceId
 const RFC3339_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/
@@ -367,18 +287,11 @@ const headline = computed(() => {
   return t('admin.accounts.grokModelDiagnostics.fresh')
 })
 
-const stateClass = computed(() => {
-  const attention = effectiveState.value !== 'fresh'
-    || attemptStatus.value === 'failed'
-    || attemptStatus.value === 'configured_fallback'
-  if (!attention && effectiveState.value === 'fresh') {
-    return 'text-xs font-medium text-emerald-700 dark:text-emerald-300'
-  }
-  if (effectiveState.value === 'unknown' && attemptStatus.value !== 'failed' && attemptStatus.value !== 'configured_fallback') {
-    return 'text-xs font-medium text-gray-500 dark:text-dark-400'
-  }
-  return 'text-xs font-medium text-amber-800 dark:text-amber-200'
-})
+// A state that asks for something carries the mark; "unknown" alone asks for nothing.
+const needsAttention = computed(() => attemptStatus.value === 'failed'
+  || attemptStatus.value === 'configured_fallback'
+  || effectiveState.value === 'stale'
+  || effectiveState.value === 'source_changed')
 
 const attemptLabel = computed(() => {
   const status = props.diagnostics?.last_attempt?.status
@@ -442,22 +355,24 @@ const MappingRow = defineComponent({
     status: { type: String, default: '' }
   },
   setup(rowProps) {
-    return () => h('div', { class: 'grid grid-cols-1 gap-1 sm:grid-cols-2 sm:items-start sm:gap-3' }, [
-      h('div', { class: 'min-w-0 break-all font-mono text-xs' }, rowProps.item.requested),
-      h('div', { class: 'flex min-w-0 items-start gap-1' }, [
-        rowProps.item.upstream
-          ? h(Icon, { name: 'arrowRight', size: 'xs', 'aria-hidden': 'true', class: 'mt-0.5 shrink-0' })
-          : null,
-        h('div', { class: 'min-w-0' }, [
-          rowProps.item.upstream
-            ? h('div', { class: 'min-w-0 break-all font-mono text-xs' }, rowProps.item.upstream)
-            : null,
-          rowProps.status
-            ? h('div', { class: 'text-xs' }, rowProps.status)
-            : null
-        ])
+    return () => [
+      h('span', { class: 'catalog-cell min-w-0 break-all font-mono text-xs' }, rowProps.item.requested),
+      h('span', { class: 'catalog-cell min-w-0 break-all font-mono text-xs' }, [
+        rowProps.item.upstream ? h('span', ['→ ', rowProps.item.upstream]) : null,
+        rowProps.status ? h('span', { class: 'catalog-status' }, rowProps.status) : null
       ])
-    ])
+    ]
   }
 })
 </script>
+
+<style scoped>
+.catalog-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 16px; min-height: var(--ag-control); margin: 0; padding: 8px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+.catalog-list { margin: 0; padding: 0; list-style: none; }
+:deep(.catalog-cell), .catalog-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: var(--ag-control); padding: 4px 12px; background: var(--ag-paper); text-align: center; }
+:deep(.catalog-status) { word-break: normal; overflow-wrap: anywhere; text-wrap: balance; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+.catalog-facts { margin: 0; }
+.catalog-facts > div { display: grid; align-content: center; padding: 12px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+.catalog-facts dt { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+.catalog-facts dd { margin: 0; overflow-wrap: anywhere; }
+</style>

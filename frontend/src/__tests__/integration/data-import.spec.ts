@@ -205,10 +205,46 @@ describe('ImportDataModal', () => {
     expect(showError).toHaveBeenCalledWith('admin.accounts.dataImportCompletedWithErrors')
     expect(wrapper.emitted('imported')).toBeUndefined()
 
-    // 第二个 btn-secondary 是 footer 的取消按钮(第一个是选择文件)
-    await wrapper.findAll('button.btn-secondary')[1]!.trigger('click')
+    // 选择文件的区域现在是一整块(.ag-import-drop),不再是 btn-secondary:唯一的 btn-secondary 就是 footer 的取消/关闭按钮
+    const secondary = wrapper.findAll('button.btn-secondary')
+    expect(secondary).toHaveLength(1)
+    await secondary[0]!.trigger('click')
 
     expect(wrapper.emitted('imported')).toHaveLength(1)
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  // 后端每次导入都会新建账号:已有账号导入成功时再按一次会重复创建;一个都没成功时再按就是重试
+  it.each([
+    [1, true],
+    [0, false]
+  ])('结果中新建了 %i 个账号时,同一批文件的再次导入被禁用 = %s,重新选择文件后可再导入', async (account_created, blocked) => {
+    const { adminAPI } = await import('@/api/admin')
+    vi.mocked(adminAPI.accounts.importData).mockResolvedValue({
+      proxy_created: 0,
+      proxy_reused: 0,
+      proxy_failed: 0,
+      account_created,
+      account_failed: 1
+    })
+
+    const wrapper = mountModal()
+    const input = wrapper.find('input[type="file"]')
+    const file = makeJsonFile(
+      'mixed.json',
+      JSON.stringify({ exported_at: '2026-07-05T00:00:00Z', proxies: [], accounts: [{ name: 'a' }, { name: 'b' }] })
+    )
+    const submit = () => wrapper.get<HTMLButtonElement>('button[type="submit"]').element
+    setInputFiles(input.element, [file])
+    await input.trigger('change')
+    expect(submit().disabled).toBe(false)
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(submit().disabled).toBe(blocked)
+
+    setInputFiles(input.element, [file])
+    await input.trigger('change')
+    expect(submit().disabled).toBe(false)
   })
 })

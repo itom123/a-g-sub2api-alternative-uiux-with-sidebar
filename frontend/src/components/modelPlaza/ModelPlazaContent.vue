@@ -1,46 +1,49 @@
 <template>
-  <div class="pricing-workspace" data-testid="pricing-workspace">
-    <header class="pricing-page-heading">
-      <div><h1>{{ t('modelPlaza.title') }}</h1><p v-if="response">{{ t('catalog.groupCount', filteredGroups.length) }} · {{ t('catalog.modelCount', visibleModelCount) }} · {{ t('catalog.included') }}</p><p v-else>{{ t('catalog.compareGroups') }}</p></div>
-      <div class="pricing-page-actions"><RouterLink to="/available-channels" class="btn btn-secondary">{{ t('catalog.groups') }}</RouterLink><button class="btn btn-secondary" :disabled="live.loading" @click="live.refresh(true)">{{ live.loading ? t('catalog.refreshing') : t('catalog.refreshPrices') }}</button></div>
-    </header>
-    <div v-if="response" class="pricing-context" :aria-label="t('catalog.basis')">
-      <PricingCurrencyNote />
-      <details v-if="descriptionHtml" class="pricing-site-note"><summary>{{ t('catalog.billing') }}</summary><div class="plaza-description" v-html="descriptionHtml"></div></details>
-    </div>
-    <PricingVisibilityPanel v-if="authStore.isAdmin" class="pricing-admin-disclosure" @changed="live.refresh(true)" />
-    <p v-if="error && response" role="alert" class="pricing-message">{{ t('catalog.refreshError') }}</p>
-    <p v-if="!isAuthenticated" class="pricing-anonymous">{{ t('modelPlaza.anonymousHint') }}</p>
-    <div v-if="loading" class="pricing-empty" role="status">{{ t('catalog.loadingPrices') }}</div>
-    <div v-else-if="error && !response" class="pricing-empty" role="alert">{{ t('modelPlaza.loadFailed') }}<button class="btn btn-secondary" @click="live.refresh(true)">{{ t('catalog.reload') }}</button></div>
+  <!-- What each model costs you. Find and narrow, then one of two views of the same prices: side by side, or every detail
+       by group. What a price is per is said once, above both. -->
+  <div class="pricing-workspace ag-set" data-testid="pricing-workspace" :aria-busy="live.loading">
+    <PlazaFilterBar :platforms="platforms" :groups="groupOptions" :rates="rates" :platform="selectedPlatform" :group-id="selectedGroupId" :rate="selectedRate" :search="searchQuery" @update:platform="selectedPlatform = $event" @update:group-id="selectedGroupId = $event" @update:rate="selectedRate = $event" @update:search="searchQuery = $event">
+      <template #tools>
+        <RouterLink to="/available-channels" class="btn btn-secondary">{{ t('catalog.groups') }}</RouterLink>
+        <button type="button" class="btn btn-secondary" :title="t('catalog.refreshPrices')" :aria-label="t('catalog.refreshPrices')" :aria-busy="live.loading || undefined" @click="live.refresh(true)"><Icon name="refresh" size="sm" :class="live.loading ? 'animate-spin' : ''" aria-hidden="true" /></button>
+      </template>
+    </PlazaFilterBar>
+    <PricingVisibilityPanel v-if="authStore.isAdmin" @changed="live.refresh(true)" />
+    <p v-if="error && response" role="alert" class="pricing-line">{{ t('catalog.refreshError') }}</p>
+    <div v-if="loading" class="ag-room-state" role="status"><LoadingSpinner /><span class="sr-only">{{ t('catalog.loadingPrices') }}</span></div>
+    <EmptyState v-else-if="error && !response" role="alert" :title="t('modelPlaza.loadFailed')"><template #action><button type="button" class="btn btn-secondary" @click="live.refresh(true)">{{ t('catalog.reload') }}</button></template></EmptyState>
+    <EmptyState v-else-if="!filteredGroups.length && searchActive" :title="t('modelPlaza.noSearchResult')"><template #action><button type="button" class="btn btn-secondary" @click="clearFilters">{{ t('catalog.clearFilters') }}</button></template></EmptyState>
+    <EmptyState v-else-if="!filteredGroups.length" :title="t('modelPlaza.empty')" :description="authStore.isAdmin ? t('modelPlaza.adminEmpty') : undefined"><template v-if="authStore.isAdmin" #action><RouterLink to="/admin/channels/pricing" class="btn btn-secondary">{{ t('modelPlaza.manageTeamPricing') }}</RouterLink></template></EmptyState>
     <template v-else>
-      <PlazaFilterBar v-if="groupOptions.length" :platforms="platforms" :groups="groupOptions" :rates="rates" :platform="selectedPlatform" :group-id="selectedGroupId" :rate="selectedRate" :search="searchQuery" @update:platform="selectedPlatform = $event" @update:group-id="selectedGroupId = $event" @update:rate="selectedRate = $event" @update:search="searchQuery = $event" />
-      <div v-if="filteredGroups.length" class="pricing-view-toolbar">
-        <div class="pricing-view-switch" role="group" :aria-label="t('catalog.view')">
-          <button type="button" data-testid="pricing-view-compare" :aria-pressed="displayMode === 'compare'" @click="displayMode = 'compare'">{{ t('catalog.compare') }}</button>
-          <button type="button" data-testid="pricing-view-table" :aria-pressed="displayMode === 'table'" @click="displayMode = 'table'">{{ t('catalog.table') }}</button>
-        </div>
-        <span>{{ displayMode === 'compare' ? t('catalog.compareHint') : t('catalog.tableHint') }}</span>
-      </div>
-      <PriceComparisonExplorer v-if="filteredGroups.length" v-show="displayMode === 'compare'" :groups="filteredGroups" />
-      <div v-if="filteredGroups.length && displayMode === 'table'" class="pricing-group-list" data-testid="pricing-detail-tables">
-        <nav v-if="filteredGroups.length > 1" :aria-label="t('catalog.jump')" class="pricing-group-nav"><a v-for="group in filteredGroups" :key="group.id" :href="`#plaza-group-${group.id}`">{{ groupDisplayName(group.name, group.platform) }}</a></nav>
-        <section v-for="collection in groupCollections" :key="collection.key" class="pricing-collection">
-          <h2 v-if="groupCollections.length > 1" class="pricing-collection-title">{{ collection.title }}</h2>
-          <PlazaGroupSection v-for="group in collection.groups" :id="`plaza-group-${group.id}`" :key="group.id" :group="group" />
-        </section>
-      </div>
-      <div v-if="!filteredGroups.length" class="pricing-empty">
-        <template v-if="authStore.isAdmin && !searchActive">{{ t('modelPlaza.adminEmpty') }}<div class="pricing-page-actions"><RouterLink to="/admin/channels/pricing" class="btn btn-secondary">{{ t('modelPlaza.manageTeamPricing') }}</RouterLink><RouterLink to="/available-channels" class="btn btn-secondary">{{ t('catalog.groups') }}</RouterLink></div></template>
-        <template v-else>{{ searchActive ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}</template>
+      <ViewTabs v-model="displayMode" :tabs="views" :label="t('catalog.view')" :id-base="uid" />
+      <!-- What the figures below are: their unit, and which of a model's prices. The comparison shows one tier of standard hours,
+           the table all of them. Without a rate the comparison says its unit itself. -->
+      <PricingCurrencyNote v-if="currencyRate || displayMode === 'table'" class="pricing-line"><span>{{ t('catalog.unitNote') }}</span><span v-if="displayMode === 'compare'" class="pricing-basis" data-testid="comparison-basis">{{ t('priceCompare.basis') }}</span><span v-else class="pricing-basis">{{ t('catalog.included') }}</span></PricingCurrencyNote>
+      <PriceComparisonExplorer v-show="displayMode === 'compare'" :id="`${uid}-panel-compare`" role="tabpanel" :aria-labelledby="`${uid}-tab-compare`" :groups="filteredGroups" />
+      <div v-if="displayMode === 'table'" :id="`${uid}-panel-table`" class="ag-sections pricing-group-list" role="tabpanel" :aria-labelledby="`${uid}-tab-table`" data-testid="pricing-detail-tables">
+        <nav v-if="filteredGroups.length > 1" :aria-label="t('catalog.jump')" class="pricing-group-nav"><a v-for="group in listedGroups" :key="group.id" :href="`#plaza-group-${group.id}`">{{ groupDisplayName(group.name, group.platform) }}</a></nav>
+        <PlazaGroupSection v-for="group in listedGroups" :id="`plaza-group-${group.id}`" :key="group.id" :group="group" />
       </div>
     </template>
-    <footer class="pricing-footer"><span>{{ t('catalog.units') }}</span><RouterLink to="/available-channels">{{ t('catalog.viewGroups') }}</RouterLink></footer>
+    <p v-if="!isAuthenticated" class="pricing-line pricing-anonymous">{{ t('modelPlaza.anonymousHint') }}</p>
+    <footer v-if="descriptionHtml || visibleModelCount" class="ag-title-card pricing-foot">
+      <div v-if="descriptionHtml" class="ag-title-side"><button type="button" class="btn btn-secondary" :aria-expanded="explained" :aria-controls="`${uid}-billing`" @click="explained = !explained">{{ t('catalog.billing') }}</button></div>
+      <template v-if="visibleModelCount">
+        <div class="pricing-count">{{ t('catalog.modelCount', visibleModelCount) }} · {{ t('catalog.groupCount', filteredGroups.length) }}</div>
+        <div v-if="descriptionHtml" class="ag-title-side" />
+      </template>
+    </footer>
+    <div v-if="descriptionHtml" v-show="explained" :id="`${uid}-billing`" class="plaza-description" v-html="descriptionHtml" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import Icon from '@/components/icons/Icon.vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
+import { computed, ref, useId, watch } from 'vue'
+import { currencyRate } from '@/utils/currency'
 import { groupDisplayName } from '@/utils/groupDisplayName'
 import { useRoute } from 'vue-router'
 import { usePricingCatalogStore } from '@/stores/pricingCatalog'
@@ -59,7 +62,7 @@ const props = defineProps<{
   response: ModelPlazaResponse | null
   loading: boolean
   error?: boolean
-  /** 后台内嵌形态(AppLayout 内):隐藏页头。 */
+  /** 后台内嵌形态(AppLayout 内);页名由各自的页头给出。 */
   embedded?: boolean
 }>()
 
@@ -68,7 +71,10 @@ const live = usePricingCatalogStore()
 const authStore = useAuthStore()
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 
+const uid = useId()
+const explained = ref(false)
 const displayMode = ref<'compare' | 'table'>('compare')
+const views = computed(() => [{ value: 'compare' as const, label: t('catalog.compare'), testid: 'pricing-view-compare' }, { value: 'table' as const, label: t('catalog.table'), testid: 'pricing-view-table' }])
 const selectedPlatform = ref<string>('all')
 const route = useRoute()
 const selectedGroupId = ref<number | 'all'>(Number(route.query.group) || 'all')
@@ -143,51 +149,33 @@ const filteredGroups = computed(() => {
   )
 })
 
-const groupCollections = computed(() => [
-  { key: 'standard', title: t('catalog.metered'), groups: filteredGroups.value.filter(g => g.subscription_type !== 'subscription' && !g.is_exclusive) },
-  { key: 'subscription', title: t('catalog.subscriptionGroups'), groups: filteredGroups.value.filter(g => g.subscription_type === 'subscription') },
-  { key: 'exclusive', title: t('catalog.exclusiveGroups'), groups: filteredGroups.value.filter(g => g.subscription_type !== 'subscription' && g.is_exclusive) },
-].filter(collection => collection.groups.length > 0))
+/** Pay as you go first, then subscriptions, then exclusive groups; each section says which it is. */
+const listedGroups = computed(() => {
+  const kind = (group: ModelPlazaGroup) => group.subscription_type === 'subscription' ? 1 : group.is_exclusive ? 2 : 0
+  return [...filteredGroups.value].sort((a, b) => kind(a) - kind(b))
+})
+function clearFilters() { searchQuery.value = ''; selectedPlatform.value = 'all'; selectedGroupId.value = 'all'; selectedRate.value = 'all' }
 const visibleModelCount = computed(() => new Set(filteredGroups.value.flatMap(group => group.models.map(model => `${model.platform}:${model.name}`))).size)
 </script>
 
-
-
 <style scoped>
-.pricing-workspace { display: grid; gap: 12px; min-width: 0; }
-.pricing-page-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 9px 19px; }
-.pricing-page-heading h1 { font-size: 24px; line-height: 31px; font-weight: 700; letter-spacing: -.025em; }
-.pricing-page-heading p { margin-top: 4px; max-width: 65ch; font-size: 12px; line-height: 19px; opacity: .72; }
-.pricing-page-actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
-.pricing-page-actions :is(a, button) { min-height: 31px; font-size: 12px; padding: 5px 12px; }
-.pricing-context { display: flex; flex-wrap: wrap; align-items: start; gap: 5px 19px; padding-bottom: 9px; border-bottom: 1px solid var(--ag-rule-soft); }
-.pricing-site-note { min-width: 0; font-size: 12px; line-height: 19px; }
-.pricing-site-note summary { cursor: pointer; font-size: 12px; width: fit-content; }
-.plaza-description { max-width: 85ch; margin-top: 9px; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
-.plaza-description :deep(p) { margin-bottom: 9px; }
-.plaza-description :deep(a) { text-decoration: underline; text-underline-offset: 3px; }
-.pricing-anonymous, .pricing-message { font-size: 13px; line-height: 1.6; }
-.pricing-group-list, .pricing-collection { display: grid; gap: 12px; }
-.pricing-group-nav { display: flex; flex-wrap: wrap; gap: 7px 19px; padding: 0 0 9px; border-bottom: 1px solid var(--ag-rule); font-size: 12px; }
-.pricing-group-nav a { text-decoration: underline; text-underline-offset: 5px; }
-.pricing-collection-title { font-size: 15px; font-weight: 700; }
-.pricing-view-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 15px; }
-.pricing-view-toolbar > span { font-size: 12px; line-height: 19px; opacity: .72; }
-.pricing-view-switch { display: inline-flex; }
-.pricing-view-switch button { border: 1px solid var(--ag-rule); padding: 5px 12px; min-height: 31px; font-size: 12px; }
-.pricing-view-switch button + button { border-left: 0; }
-.pricing-view-switch button[aria-pressed=true] { color: var(--ag-paper); background: var(--ag-ink); }
-.pricing-admin-disclosure :deep(summary) { padding: 7px 12px; font-size: 12px; line-height: 19px; }
-.pricing-admin-disclosure :deep(summary small) { font-size: 12px; }
-.pricing-admin-disclosure :deep(.price-visibility-provider button) { min-height: 39px; }
-.pricing-empty { display: grid; justify-items: center; gap: 19px; padding: 48px 24px; text-align: center; border: 1px solid var(--ag-rule); line-height: 1.7; }
-.pricing-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 19px; padding-top: 15px; border-top: 1px solid var(--ag-rule); }
-.pricing-footer a { text-decoration: underline; text-underline-offset: 4px; }
-@media (max-width: 640px) {
- .pricing-page-actions { gap: 7px; }
- .pricing-page-actions :is(a, button), .pricing-view-switch button { min-height: 39px; }
- .pricing-page-heading h1 { font-size: 19px; line-height: 24px; }
- .pricing-page-heading { gap: 9px; }
- .pricing-view-toolbar > span { display: none; }
+:root body .pricing-line:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 8px 24px; text-align: center; text-wrap: balance; }
+:root body p.pricing-line:not(#ag) { font-size: var(--ag-type-body); line-height: 24px; }
+/* The way to each group, like a line of credits. */
+.pricing-group-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 32px; min-height: var(--ag-band); padding: 8px 24px; }
+:root body .pricing-group-nav > a:not(#ag) { font-size: var(--ag-type-caption); font-weight: 600; line-height: 32px; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); text-underline-offset: 4px; }
+:root body .pricing-group-nav > a:hover:not(#ag) { text-decoration-color: currentColor; }
+.pricing-foot > :only-child { grid-column: 1 / -1; }
+.pricing-count { display: flex; align-items: center; justify-content: center; font-size: var(--ag-type-caption); line-height: 20px; font-variant-numeric: tabular-nums; }
+:root body .pricing-foot .ag-title-side > .btn:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+:root body .plaza-description:not(#ag) { padding: 24px max(24px, calc((100% - 72ch) / 2)); font-size: var(--ag-type-body); line-height: 24px; overflow-wrap: anywhere; }
+.plaza-description :deep(:is(p, ul, ol):not(:last-child)) { margin-bottom: 8px; }
+.plaza-description :deep(a) { text-decoration: underline; text-underline-offset: 4px; }
+.plaza-description :deep(> p:only-child) { text-align: center; }
+@media (max-width: 767px) {
+  .pricing-foot > .pricing-count { grid-row: 1; grid-column: 1 / -1; min-height: var(--ag-band); }
+  /* The unit, which prices, the rate: a line for each, in both views. */
+  :root body .pricing-basis:not(#ag) { display: block; }
+  :root body .pricing-basis:not(#ag)::before { content: none; }
 }
 </style>

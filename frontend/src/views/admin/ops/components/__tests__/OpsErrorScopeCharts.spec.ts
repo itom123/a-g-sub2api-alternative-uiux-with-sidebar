@@ -3,10 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import OpsErrorDistributionChart from '../OpsErrorDistributionChart.vue'
 import OpsErrorTrendChart from '../OpsErrorTrendChart.vue'
+import OpsSwitchRateTrendChart from '../OpsSwitchRateTrendChart.vue'
+import OpsThroughputTrendChart from '../OpsThroughputTrendChart.vue'
+import OpsTrafficSources from '../OpsTrafficSources.vue'
 
 vi.mock('chart.js', () => ({
   Chart: { register: vi.fn(), defaults: { set: vi.fn(), plugins: { tooltip: {} } }, instances: {} },
-  ArcElement: {},
   CategoryScale: {},
   Filler: {},
   Legend: {},
@@ -21,14 +23,6 @@ vi.mock('vue-chartjs', async () => {
   const { defineComponent } = await import('vue')
 
   return {
-    Doughnut: defineComponent({
-      name: 'Doughnut',
-      props: {
-        data: { type: Object, required: true },
-        options: { type: Object, default: () => ({}) },
-      },
-      template: '<div class="doughnut-stub" />',
-    }),
     Line: defineComponent({
       name: 'LineChartStub',
       props: {
@@ -57,14 +51,6 @@ vi.mock('vue-i18n', async (importOriginal) => {
   }
 })
 
-const HelpTooltipStub = defineComponent({
-  name: 'HelpTooltip',
-  props: {
-    content: { type: String, default: '' },
-  },
-  template: '<span class="help-tooltip-stub" />',
-})
-
 const EmptyStateStub = defineComponent({
   name: 'EmptyState',
   props: {
@@ -76,7 +62,6 @@ const EmptyStateStub = defineComponent({
 
 const globalStubs = {
   stubs: {
-    HelpTooltip: HelpTooltipStub,
     EmptyState: EmptyStateStub,
   },
 }
@@ -97,12 +82,11 @@ describe('Ops SLA-scoped error charts', () => {
       global: globalStubs,
     })
 
-    const doughnut = wrapper.findComponent({ name: 'Doughnut' })
-    expect(doughnut.exists()).toBe(true)
-    expect(doughnut.props('data')).toMatchObject({
-      labels: ['admin.ops.client'],
-      datasets: [{ data: [2] }],
-    })
+    const rows = wrapper.findAll('[data-row]')
+    expect(rows.map((row) => row.attributes('data-row'))).toEqual(['client'])
+    expect(rows[0]!.get('strong').text()).toBe('admin.ops.client')
+    expect(rows[0]!.get('b').text()).toBe('2')
+    expect(rows[0]!.text()).toContain('100%')
   })
 
   it('错误分布图在只有业务限制错误时显示为空态', () => {
@@ -117,8 +101,26 @@ describe('Ops SLA-scoped error charts', () => {
       global: globalStubs,
     })
 
-    expect(wrapper.findComponent({ name: 'Doughnut' }).exists()).toBe(false)
-    expect(wrapper.find('.empty-state-stub').exists()).toBe(true)
+    expect(wrapper.find('[data-row]').exists()).toBe(false)
+    expect(wrapper.getComponent(EmptyStateStub).props('title')).toBe('admin.ops.charts.emptyError')
+  })
+
+  // The owner, 5 December: "The display when there is no data in the operational monitor or any other screen [is] too empty."
+  it.each([
+    ['traffic sources', OpsTrafficSources, { byPlatform: [], topGroups: [] }, 'rows', 'admin.ops.charts.emptyRequest'],
+    ['error classes', OpsErrorDistributionChart, { data: null }, 'rows', 'admin.ops.charts.emptyError'],
+    ['error trend', OpsErrorTrendChart, { points: [], timeRange: '1h' }, 'plot', 'admin.ops.charts.emptyError'],
+    ['throughput', OpsThroughputTrendChart, { points: [], timeRange: '1h' }, 'plot', 'admin.ops.charts.emptyRequest'],
+    ['account switches', OpsSwitchRateTrendChart, { points: [], timeRange: '5h' }, 'plot', 'admin.ops.charts.emptyRequest'],
+  ])('draws the shape of what belongs there while there is nothing: %s', async (_, component, props, shape, words) => {
+    const wrapper = mount(component as typeof OpsErrorTrendChart, { props: { loading: false, ...props } as never, global: globalStubs })
+    const empty = wrapper.getComponent(EmptyStateStub)
+    expect(empty.attributes()).toMatchObject({ shape, compact: '' })
+    expect(empty.props('title')).toBe(words)
+    // An answer that did not come is not the same as nothing: a dash, in the same shape.
+    await wrapper.setProps({ failed: true })
+    expect(wrapper.getComponent(EmptyStateStub).props('title')).toBe('—')
+    wrapper.unmount()
   })
 
   it('错误趋势图的请求错误详情按钮只按 SLA 错误启用', () => {

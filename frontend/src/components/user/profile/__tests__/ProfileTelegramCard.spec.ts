@@ -68,7 +68,8 @@ describe('ProfileTelegramCard', () => {
     await findButton(wrapper, 'telegramBot.checkLinked').trigger('click')
     await flushPromises()
     expect(showSuccessMock).toHaveBeenCalledWith('telegramBot.linkedSuccess')
-    expect(wrapper.text()).toContain('telegramBot.linkedAs:@alice')
+    expect(wrapper.text()).toContain('@alice')
+    expect(wrapper.get('[title="telegramBot.linkedAs:@alice"]').text()).toBe('@alice')
   })
 
   it('reports when the bot has not received the command yet', async () => {
@@ -93,6 +94,14 @@ describe('ProfileTelegramCard', () => {
     expect(resetBindCodeMock).toHaveBeenCalled()
     expect(showSuccessMock).toHaveBeenCalledWith('telegramBot.codeReset')
     expect(wrapper.get('[data-testid="telegram-bind-command"]').text()).toBe('/bind new')
+  })
+
+  it('waits, then says that the bot is unavailable, only when it is the whole page', async () => {
+    getStatusMock.mockResolvedValue({ available: false, linked: false })
+    const wrapper = mount(ProfileTelegramCard, { props: { page: true }, global: { stubs: { ConfirmDialog: ConfirmDialogStub } } })
+    expect(wrapper.text()).not.toContain('telegramBot.unavailable')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('telegramBot.unavailable')
   })
 
   it('unlinks after confirmation', async () => {

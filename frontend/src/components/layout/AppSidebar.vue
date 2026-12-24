@@ -129,31 +129,26 @@
 
     <ApiStatus v-if="isDesktop ? !appStore.sidebarCollapsed : mobileOpen" />
 
-    <!-- Bottom Section -->
-    <div class="mt-auto border-t border-gray-100 p-3 dark:border-dark-800">
-      <!-- Theme Toggle -->
+    <!-- Two view settings on one quiet row; the words are the buttons' names and tooltips. -->
+    <div class="ag-sidebar-foot">
       <button
         type="button"
-        class="sidebar-link w-full"
+        class="ag-sidebar-foot-action"
         :title="isDark ? t('nav.lightMode') : t('nav.darkMode')"
+        :aria-label="isDark ? t('nav.lightMode') : t('nav.darkMode')"
         @click="toggleTheme"
       >
-        <SunIcon v-if="isDark" class="h-5 w-5 flex-shrink-0" />
-        <MoonIcon v-else class="h-5 w-5 flex-shrink-0" />
-        <span class="sidebar-label">{{
-          isDark ? t('nav.lightMode') : t('nav.darkMode')
-        }}</span>
+        <SunIcon v-if="isDark" aria-hidden="true" />
+        <MoonIcon v-else aria-hidden="true" />
       </button>
-
-      <!-- Collapse Button -->
       <button
         type="button"
-        class="sidebar-link w-full"
+        class="ag-sidebar-foot-action"
         :title="t('nav.collapse')"
+        :aria-label="t('nav.collapse')"
         @click="toggleSidebar"
       >
-        <ChevronDoubleLeftIcon class="h-5 w-5 flex-shrink-0" />
-        <span class="sidebar-label">{{ t('nav.collapse') }}</span>
+        <ChevronDoubleLeftIcon aria-hidden="true" />
       </button>
     </div>
   </aside>

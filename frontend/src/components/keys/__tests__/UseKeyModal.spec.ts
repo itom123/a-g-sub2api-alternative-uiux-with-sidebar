@@ -25,6 +25,10 @@ vi.mock('file-saver', () => ({
 
 import UseKeyModal from '../UseKeyModal.vue'
 
+const codexAuth = (wrapper: ReturnType<typeof mount>) => wrapper.getComponent('[data-testid="codex-auth-mode"]')
+const catalogMode = (wrapper: ReturnType<typeof mount>) => wrapper.getComponent('[data-testid="codex-model-catalog-mode"]')
+const choose = async (control: ReturnType<typeof codexAuth>, value: string) => { (control as any).vm.$emit('update:modelValue', value); await nextTick() }
+
 function readBlobAsText(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -56,11 +60,11 @@ describe('UseKeyModal', () => {
       }
     })
 
-    const clientTabs = () => wrapper.find('nav[aria-label="keys.useKeyModal.clientTabs"]').text()
+    const clientTabs = () => (wrapper.find('[role="tablist"][aria-label="keys.useKeyModal.clientTabs"]').exists() ? wrapper.find('[role="tablist"][aria-label="keys.useKeyModal.clientTabs"]') : wrapper.find('.ag-guide-client')).text()
     expect(clientTabs()).toContain('keys.useKeyModal.cliTabs.codexCli')
     expect(clientTabs()).toContain('keys.useKeyModal.cliTabs.opencode')
 
-    const codexTab = wrapper.find('nav[aria-label="keys.useKeyModal.clientTabs"]').findAll('button').find(
+    const codexTab = wrapper.find('[role="tablist"][aria-label="keys.useKeyModal.clientTabs"]').findAll('button').find(
       (button) => button.text().includes('keys.useKeyModal.cliTabs.codexCli')
     )
     await codexTab!.trigger('click')
@@ -121,6 +125,58 @@ describe('UseKeyModal', () => {
       expect(settings.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC).toBe('1')
       expect(settings.env).not.toHaveProperty('CLAUDE_CODE_ATTRIBUTION_HEADER')
     }
+  })
+
+  const guide = (platform: string, props: Record<string, unknown> = {}) => mount(UseKeyModal, {
+    props: { show: true, apiKey: 'sk-test', baseUrl: 'https://example.com/v1', platform: platform as never, ...props },
+    global: { stubs: { BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' }, Icon: { template: '<span />' } } }
+  })
+  const heads = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('.ag-section h3').map((title) => title.text())
+  const press = async (wrapper: ReturnType<typeof mount>, label: string) => { await wrapper.findAll('button').find((button) => button.text().trim() === label)!.trigger('click'); await nextTick() }
+
+  it('numbers what must all be done, letters what is a choice and leaves a single block bare', async () => {
+    const catalog = 'keys.useKeyModal.codexModelCatalog.title'
+    const codex = guide('openai', { allowMessagesDispatch: true })
+    // The client loads a remote catalog by itself: nothing to do, so it is no step.
+    expect(heads(codex)).toEqual(['~/.codex/config.toml', catalog])
+    await choose(catalogMode(codex), 'file')
+    expect(heads(codex)).toEqual(['1 · ~/.codex/config.toml', `2 · ${catalog}`])
+    await choose(codexAuth(codex), 'legacy')
+    expect(heads(codex)).toEqual(['1 · ~/.codex/config.toml', '2 · ~/.codex/auth.json', `3 · ${catalog}`])
+    await press(codex, 'keys.useKeyModal.cliTabs.claudeCode')
+    expect(heads(codex)).toEqual(['A · Terminal', 'B · ~/.claude/settings.json'])
+    await press(codex, 'keys.useKeyModal.cliTabs.opencode')
+    expect(heads(codex)).toEqual(['~/.config/opencode/opencode.json'])
+
+    const antigravity = guide('antigravity')
+    await press(antigravity, 'keys.useKeyModal.cliTabs.opencode')
+    expect(heads(antigravity)).toEqual(['A · ~/.config/opencode/opencode.json', 'B · ~/.config/opencode/opencode.json'])
+    expect(heads(guide('gemini'))).toEqual(['Terminal'])
+  })
+
+  it('says beside every Codex file how to open its hidden folder, and says it once', async () => {
+    const [unix, windows] = ['keys.useKeyModal.openai.note', 'keys.useKeyModal.openai.noteWindows']
+    for (const platform of ['openai', 'deepseek', 'grok']) {
+      const wrapper = guide(platform)
+      if (platform !== 'openai') await press(wrapper, 'keys.useKeyModal.cliTabs.codexCli')
+      expect(wrapper.get('.ag-guide-how').text()).toBe(unix)
+      await press(wrapper, 'Windows')
+      expect(wrapper.get('.ag-guide-how').text()).toBe(windows)
+      expect(wrapper.findAll('.ag-guide-notes li').map((note) => note.text())).not.toContain(windows)
+    }
+    // What the native endpoint does not work with is read before the call is copied.
+    expect(guide('typesafe').get('.ag-guide-how').text()).toBe('keys.useKeyModal.typesafe.note')
+  })
+
+  it('keeps the quotes of the request body in the Windows CMD call', async () => {
+    const wrapper = guide('typesafe')
+    await press(wrapper, 'Windows CMD')
+    const data = wrapper.get('pre code').text().split('--data ')[1]
+    expect(data).toMatch(/^"\{\\"model\\":\\"jev-latest\\",/)
+    // What curl receives once CMD has taken the outer quotes and the backslashes away is the JSON of the other two shells.
+    const body = JSON.parse(data.slice(1, -1).replaceAll('\\"', '"'))
+    await press(wrapper, 'macOS / Linux')
+    expect(JSON.parse(wrapper.get('pre code').text().split("--data '")[1].slice(0, -1))).toEqual(body)
   })
 
   it('renders Grok Build and OpenCode setup for Grok groups', async () => {
@@ -269,8 +325,11 @@ describe('UseKeyModal', () => {
     expect(parsedSettings.env).not.toHaveProperty('CLAUDE_CODE_ATTRIBUTION_HEADER')
     expect(wrapper.text()).toContain('keys.useKeyModal.claudeSettingsHint')
     expect(wrapper.text()).toContain('keys.useKeyModal.grok.claudeNote')
-    expect(wrapper.find('nav[aria-label="keys.useKeyModal.clientTabs"]').classes()).toContain('min-w-max')
-    expect(wrapper.find('nav[aria-label="keys.useKeyModal.clientTabs"]').element.parentElement?.classList.contains('overflow-x-auto')).toBe(true)
+    // Equal rooms, one per client: none is pushed out of view.
+    expect(wrapper.find('[role="tablist"][aria-label="keys.useKeyModal.clientTabs"]').classes()).toContain('ag-view-tabs')
+    expect(wrapper.findAll('[aria-label="keys.useKeyModal.clientTabs"] [role="tab"]')).toHaveLength(4)
+    // Every block has the same head: its place and one copy button. One of these two is enough, so they carry letters.
+    expect(wrapper.findAll('.ag-section h3').map((title) => title.text())).toEqual(['A · Terminal', 'B · ~/.claude/settings.json'])
 
     const cmdTab = wrapper.findAll('button').find(
       (button) => button.text().trim() === 'Windows CMD'
@@ -399,7 +458,7 @@ describe('UseKeyModal', () => {
       }
     })
 
-    await wrapper.get('[data-testid="codex-auth-mode-legacy"]').trigger('click')
+    await choose(codexAuth(wrapper), 'legacy')
     await nextTick()
 
     const codeBlocks = wrapper.findAll('pre code').map((code) => code.text())
@@ -486,13 +545,13 @@ describe('UseKeyModal', () => {
       }
     })
 
-    const apiKeyMode = wrapper.get('[data-testid="codex-auth-mode-api-key"]')
+    const apiKeyMode = codexAuth(wrapper)
     await nextTick()
 
     const codeBlocks = wrapper.findAll('pre code').map((code) => code.text())
     const configToml = codeBlocks.find((content) => content.includes('model_provider = "OpenAI"'))
 
-    expect(apiKeyMode.attributes('aria-checked')).toBe('true')
+    expect(apiKeyMode.attributes('data-value')).toBe('api-key')
     expect(configToml).toBeDefined()
     expect(configToml).toContain('requires_openai_auth = false')
     expect(configToml?.split('[model_providers.')[0]).toContain('web_search = "live"')
@@ -510,7 +569,7 @@ describe('UseKeyModal', () => {
       'keys.useKeyModal.openai.authModeApiKeyRestartNotice'
     )
 
-    await wrapper.get('[data-testid="codex-auth-mode-legacy"]').trigger('click')
+    await choose(codexAuth(wrapper), 'legacy')
     await nextTick()
 
     expect(wrapper.find('[data-testid="codex-api-key-restart-notice"]').exists()).toBe(false)
@@ -539,7 +598,7 @@ describe('UseKeyModal', () => {
       }
     })
 
-    await wrapper.get('[data-testid="codex-auth-mode-legacy"]').trigger('click')
+    await choose(codexAuth(wrapper), 'legacy')
 
     const wsTab = wrapper.findAll('button').find((button) =>
       button.text().includes('keys.useKeyModal.cliTabs.codexCliWs')
@@ -592,8 +651,7 @@ describe('UseKeyModal', () => {
       }
     })
 
-    const apiKeyMode = wrapper.get('[data-testid="codex-auth-mode-api-key"]')
-    await apiKeyMode.trigger('click')
+    await choose(codexAuth(wrapper), 'api-key')
 
     const wsTab = wrapper.findAll('button').find((button) =>
       button.text().includes('keys.useKeyModal.cliTabs.codexCliWs')
@@ -607,7 +665,7 @@ describe('UseKeyModal', () => {
     expect(configToml).toContain('model_catalog_url = "https://example.com/v1/models"')
     expect(configToml).not.toContain('model_catalog_json')
 
-    expect(wrapper.get('[data-testid="codex-auth-mode-api-key"]').attributes('aria-checked')).toBe('true')
+    expect(codexAuth(wrapper).attributes('data-value')).toBe('api-key')
     expect(configToml).toBeDefined()
     expect(configToml).toContain('requires_openai_auth = false')
     expect(configToml?.split('[model_providers.')[0]).toContain('web_search = "live"')
@@ -643,20 +701,20 @@ describe('UseKeyModal', () => {
       }
     })
 
-    await wrapper.get('[data-testid="codex-auth-mode-legacy"]').trigger('click')
+    await choose(codexAuth(wrapper), 'legacy')
     await wrapper.setProps({ show: false })
     await wrapper.setProps({ show: true })
     await nextTick()
 
-    expect(wrapper.get('[data-testid="codex-auth-mode-api-key"]').attributes('aria-checked')).toBe('true')
+    expect(codexAuth(wrapper).attributes('data-value')).toBe('api-key')
     expect(wrapper.findAll('pre code').map((code) => code.text()).join('\n')).toContain('requires_openai_auth = false')
 
-    await wrapper.get('[data-testid="codex-auth-mode-legacy"]').trigger('click')
+    await choose(codexAuth(wrapper), 'legacy')
     await wrapper.setProps({ platform: 'gemini' })
     await wrapper.setProps({ platform: 'openai' })
     await nextTick()
 
-    expect(wrapper.get('[data-testid="codex-auth-mode-api-key"]').attributes('aria-checked')).toBe('true')
+    expect(codexAuth(wrapper).attributes('data-value')).toBe('api-key')
     expect(wrapper.findAll('pre code').map((code) => code.text()).join('\n')).toContain('x-openai-actor-authorization')
   })
 
@@ -920,7 +978,7 @@ describe('UseKeyModal', () => {
     expect(unixConfig).toContain('env_key = "AG_API_KEY"')
     expect(fetchMock).not.toHaveBeenCalled()
 
-    await wrapper.get('[data-testid="codex-model-catalog-mode"]').setValue('file')
+    await choose(catalogMode(wrapper), 'file')
 
     await wrapper.get('[data-testid="codex-model-catalog-fetch"]').trigger('click')
     await flushPromises()
@@ -1090,14 +1148,14 @@ describe('UseKeyModal', () => {
         expect(configToml).not.toContain('client_version')
         expect(wrapper.find('[data-testid="codex-model-catalog"]').exists()).toBe(true)
 
-        await wrapper.get('[data-testid="codex-model-catalog-mode"]').setValue('file')
+        await choose(catalogMode(wrapper), 'file')
         const fileConfig = wrapper.findAll('pre code')
           .map((code) => code.text())
           .find((content) => content.includes('model_provider = "OpenAI"'))!
         expect(fileConfig).toContain('model_catalog_json = "~/.codex/codex-models.json"')
         expect(fileConfig).not.toContain('model_catalog_url')
         expect(fileConfig.indexOf('model_catalog_json')).toBeLessThan(fileConfig.indexOf('[model_providers.OpenAI]'))
-        await wrapper.get('[data-testid="codex-model-catalog-mode"]').setValue('remote')
+        await choose(catalogMode(wrapper), 'remote')
       }
     }
     expect(fetchMock).not.toHaveBeenCalled()
@@ -1133,9 +1191,10 @@ describe('UseKeyModal', () => {
       await flushPromises()
 
       const oversized = responseBytes > 1024 * 1024
-      const mode = wrapper.get('[data-testid="codex-model-catalog-mode"]')
-      expect((mode.element as HTMLSelectElement).value).toBe(oversized ? 'file' : 'remote')
-      expect((mode.get('option[value="remote"]').element as HTMLOptionElement).disabled).toBe(oversized)
+      const mode = catalogMode(wrapper)
+      const remoteDisabled = () => ((mode as any).props('options') as Array<{ value: string; disabled?: boolean }>).find((option) => option.value === 'remote')!.disabled
+      expect(mode.attributes('data-value')).toBe(oversized ? 'file' : 'remote')
+      expect(remoteDisabled()).toBe(oversized)
       const config = wrapper.findAll('pre code').map((code) => code.text())
         .find((content) => content.includes('model_provider = "OpenAI"'))!
       if (oversized) {
@@ -1149,7 +1208,7 @@ describe('UseKeyModal', () => {
         expect(JSON.parse(await readBlobAsText(downloaded))).toEqual(manifest)
 
         await wrapper.setProps({ apiKey: 'sk-new-group' })
-        expect((mode.get('option[value="remote"]').element as HTMLOptionElement).disabled).toBe(false)
+        expect(remoteDisabled()).toBe(false)
         expect(wrapper.text()).not.toContain('keys.useKeyModal.codexModelCatalog.oversized')
       } else {
         expect(config).toContain('model_catalog_url = "https://example.com/v1/models"')

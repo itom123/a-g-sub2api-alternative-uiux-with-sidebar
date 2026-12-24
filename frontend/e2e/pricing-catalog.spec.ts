@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
 import { prepare } from './fixtures'
-import { cutChoices } from './field-labels'
 
 const standardPrice = {
   found: true, billing_mode: 'token', input_price: 0.000002, output_price: 0.00001,
@@ -53,11 +52,20 @@ for (const locale of ['en', 'zh'] as const) {
     await prepare(page, info.project.name === 'phone' ? 'light' : 'dark', true, 'user', locale)
     await pricingFixtures(page)
     await page.goto('/model-plaza')
-    const menus = page.locator('.pricing-filters select:visible')
-    await expect(menus).toHaveCount(3)
+    // Shared selects, one for each fact with a choice: this catalogue has one provider, so groups and rates are left. On a
+    // phone they wait behind one named button. Opened, no choice of theirs is cut.
+    const menus = page.locator('[data-facet] .select-trigger')
+    await expect(menus).toHaveCount(2)
     for (const width of [320, 359, 360, 390, 639, 1024]) {
       await page.setViewportSize({ width, height: 900 })
-      await expect.poll(() => cutChoices(menus), { message: 'Filter choices at ' + width + 'px' }).toEqual([])
+      if (!await menus.first().isVisible()) await page.locator('.ag-phone-filters-toggle').click()
+      for (const menu of await menus.all()) {
+        await menu.click()
+        await expect(page.getByRole('option').first()).toBeVisible()
+        await expect.poll(() => page.getByRole('option').evaluateAll(options => options.filter(option => option.scrollWidth > option.clientWidth + 1).map(option => option.textContent)), { message: 'Filter choices at ' + width + 'px' }).toEqual([])
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('option')).toHaveCount(0)
+      }
     }
   })
 }
@@ -78,7 +86,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(catalog).toContainText('gpt-6.2-sol')
     await expect(catalog).toContainText('14')
     await expect(catalog).toContainText('2026-12-10')
-    await expect(page.getByTestId('catalog-mode-standard')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('catalog-mode-standard')).toHaveAttribute('aria-selected', 'true')
     await page.getByTestId('catalog-mode-custom').click()
     await page.getByTestId('catalog-mode-standard').click()
     await expect(catalog).toBeVisible()
@@ -104,7 +112,9 @@ for (const theme of ['light', 'dark'] as const) {
     await prepare(page, theme, true, 'user', 'zh')
     const observations = await pricingFixtures(page)
     await page.goto('/available-channels')
-    await expect(page.getByTestId('models-groups-page').getByRole('heading', { name: '模型与分组', exact: true })).toBeVisible()
+    // The page's name is said once, by the header of the frame.
+    await expect(page.getByRole('heading', { name: '模型与分组', exact: true })).toHaveCount(1)
+    await expect(page.locator('.ag-app-header').getByRole('heading', { name: '模型与分组', exact: true })).toBeVisible()
     await expect(page.getByTestId('models-groups-page')).toContainText('gpt-6.2-sol')
     await expect(page.getByTestId('models-groups-page')).not.toContainText('待观测')
     await expect(page.getByTestId('models-groups-page')).not.toContainText('刷新分组与状态')

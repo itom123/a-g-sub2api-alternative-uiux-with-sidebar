@@ -1,44 +1,17 @@
 <template>
   <AppLayout>
-    <div class="custom-page-layout">
-      <div class="card flex-1 min-h-0 overflow-hidden">
-        <PageLoading v-if="loading" />
+    <div class="ag-set" :class="{ 'custom-page-layout': menuItem && !loading && !markdownError && (isMarkdownMode || isValidUrl) }">
+      <PageLoading v-if="loading" />
+      <p v-else-if="!menuItem" class="ag-room-state" role="status">{{ t('customPage.notFoundDesc') }}</p>
+      <p v-else-if="markdownError" class="ag-room-state" role="alert">{{ t(markdownError) }}</p>
 
-        <div
-          v-else-if="!menuItem"
-          class="flex h-full items-center justify-center p-10 text-center"
-        >
-          <div class="max-w-md">
-            <div
-              class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 dark:bg-dark-700"
-            >
-              <Icon name="link" size="lg" class="text-gray-400" />
-            </div>
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ t('customPage.notFoundTitle') }}
-            </h3>
-            <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-              {{ t('customPage.notFoundDesc') }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Markdown mode with TOC -->
-        <div v-else-if="isMarkdownMode" class="flex h-full flex-col overflow-hidden"
-          :class="{ 'sm:flex-row': tocVisible && tocItems.length }" @keydown.esc="closeContents">
-          <!-- TOC Sidebar -->
-          <aside
-            v-if="tocItems.length"
-            v-show="tocVisible"
-            :id="tocId"
-            class="toc-sidebar"
-            :aria-label="t('customPage.tableOfContents')"
-          >
+      <!-- A guide: its contents in the left quarter, the text on the axis, an empty quarter as the twin. -->
+      <div v-else-if="isMarkdownMode" class="custom-guide" @keydown.esc="closeContents">
+        <div v-if="tocItems.length" class="toc-room">
+          <aside v-show="tocVisible" :id="tocId" class="toc-sidebar" :aria-label="t('customPage.tableOfContents')">
             <div class="toc-header">
-              <span class="toc-title">{{ t('customPage.tableOfContents') }}</span>
-              <button ref="tocClose" type="button" :aria-label="t('common.close')" class="toc-close-btn" @click="closeContents">
-                <Icon name="chevronLeft" size="sm" />
-              </button>
+              <span>{{ t('customPage.tableOfContents') }}</span>
+              <button ref="tocClose" type="button" :aria-label="t('common.close')" class="toc-close-btn" @click="closeContents"><Icon name="x" size="md" /></button>
             </div>
             <nav class="toc-nav" :aria-label="t('customPage.tableOfContents')">
               <a
@@ -47,86 +20,44 @@
                 :href="'#' + item.id"
                 :aria-current="activeHeadingId === item.id ? 'location' : undefined"
                 class="toc-item"
-                :class="[
-                  `toc-level-${item.level}`,
-                  { 'toc-active': activeHeadingId === item.id }
-                ]"
+                :class="`toc-level-${item.level}`"
                 @click.prevent="scrollToHeading(item.id)"
-              >
-                {{ item.text }}
-              </a>
+              >{{ item.text }}</a>
             </nav>
           </aside>
-
-          <!-- TOC Toggle Button (when collapsed) -->
-          <button
-            v-if="!tocVisible && tocItems.length"
-            ref="tocToggle"
-            type="button"
-            :aria-controls="tocId"
-            :aria-expanded="tocVisible"
-            class="toc-toggle-btn"
-            @click="openContents"
-          >
-            <Icon name="menu" size="sm" />
-            <span class="text-xs">{{ t('customPage.tableOfContents') }}</span>
+          <button v-if="!tocVisible" ref="tocToggle" type="button" :aria-controls="tocId" :aria-expanded="tocVisible" class="toc-toggle-btn" @click="openContents">
+            {{ t('customPage.tableOfContents') }}<Icon name="chevronRight" size="sm" aria-hidden="true" />
           </button>
-
-          <!-- Content -->
-          <p v-if="markdownError" class="p-6 text-red-600 dark:text-red-400" role="alert">{{ t(markdownError) }}</p>
-          <div
-            v-else
-            ref="markdownContainer"
-            class="markdown-page-content min-h-0 min-w-0 flex-1 overflow-auto p-4 sm:p-6 md:p-10"
-            v-html="renderedHtml"
-            @scroll="onContentScroll"
-          ></div>
         </div>
+        <div v-else class="toc-twin" aria-hidden="true"></div>
+        <div ref="markdownContainer" class="markdown-page-content" v-html="renderedHtml" @scroll="onContentScroll"></div>
+        <div class="toc-twin" aria-hidden="true"></div>
+      </div>
 
-        <!-- URL not configured -->
-        <div v-else-if="!isValidUrl" class="flex h-full items-center justify-center p-10 text-center">
-          <div class="max-w-md">
-            <div
-              class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 dark:bg-dark-700"
-            >
-              <Icon name="link" size="lg" class="text-gray-400" />
-            </div>
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ t('customPage.notConfiguredTitle') }}
-            </h3>
-            <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-              {{ t('customPage.notConfiguredDesc') }}
-            </p>
-          </div>
-        </div>
+      <p v-else-if="!isValidUrl" class="ag-room-state" role="status">{{ t('customPage.notConfiguredDesc') }}</p>
 
-        <!-- Iframe embed mode -->
-        <div v-else ref="embedShell" class="custom-embed-shell">
-          <a
-            v-if="!menuItem?.hide_open_button"
-            ref="openButton"
-            :href="embeddedUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="btn btn-secondary btn-sm custom-open-fab"
-            :style="openButtonPosition ? { left: `${openButtonPosition.x}px`, top: `${openButtonPosition.y}px`, right: 'auto' } : undefined"
-            @pointerdown="startButtonDrag"
-            @pointermove="moveButtonDrag"
-            @pointerup="endButtonDrag"
-            @pointercancel="endButtonDrag"
-            @lostpointercapture="endButtonDrag"
-            @dragstart.prevent
-            @click="handleOpenButtonClick"
-          >
-            <Icon name="externalLink" size="sm" class="mr-1.5" />
-            {{ t('customPage.openInNewTab') }}
-          </a>
-          <iframe
-            :src="embeddedUrl"
-            class="custom-embed-frame"
-            allowfullscreen
-          ></iframe>
-        </div>
+      <!-- Someone else's page fills the frame; the way out of it can be dragged off whatever it covers. -->
+      <div v-else ref="embedShell" class="custom-embed-shell">
+        <a
+          v-if="!menuItem?.hide_open_button"
+          ref="openButton"
+          :href="embeddedUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-secondary custom-open-fab"
+          :style="openButtonPosition ? { left: `${openButtonPosition.x}px`, top: `${openButtonPosition.y}px`, right: 'auto' } : undefined"
+          @pointerdown="startButtonDrag"
+          @pointermove="moveButtonDrag"
+          @pointerup="endButtonDrag"
+          @pointercancel="endButtonDrag"
+          @lostpointercapture="endButtonDrag"
+          @dragstart.prevent
+          @click="handleOpenButtonClick"
+        >
+          <Icon name="externalLink" size="sm" />
+          {{ t('customPage.openInNewTab') }}
+        </a>
+        <iframe :src="embeddedUrl" class="custom-embed-frame" allowfullscreen></iframe>
       </div>
     </div>
   </AppLayout>
@@ -136,12 +67,11 @@
 import PageLoading from '@/components/common/PageLoading.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useResizeObserver } from '@vueuse/core'
+import { useMediaQuery, useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
-import { usePhoneWidth } from '@/composables/usePhoneWidth'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { buildApiUrl } from '@/api/client'
@@ -167,12 +97,13 @@ const renderedHtml = ref('')
 const markdownError = ref('')
 const markdownContainer = ref<HTMLElement | null>(null)
 const tocItems = ref<TocItem[]>([])
-const phone = usePhoneWidth()
-const tocVisible = ref(!phone.value)
+// Below this width the contents are a band above the text and wait closed; from it on they have the left quarter.
+const wide = useMediaQuery('(min-width: 1024px)')
+const tocVisible = ref(wide.value)
 const tocId = useId()
 const tocToggle = ref<HTMLButtonElement | null>(null)
 const tocClose = ref<HTMLButtonElement | null>(null)
-watch(phone, small => { tocVisible.value = !small })
+watch(wide, roomy => { tocVisible.value = roomy })
 const activeHeadingId = ref('')
 let themeObserver: MutationObserver | null = null
 let markdownRequestVersion = 0
@@ -362,7 +293,7 @@ async function closeContents() {
 }
 
 async function scrollToHeading(id: string) {
-  if (phone.value) tocVisible.value = false
+  if (!wide.value) tocVisible.value = false
   await nextTick()
   const container = markdownContainer.value
   if (!container) return
@@ -406,12 +337,27 @@ function prepareContent(container: HTMLElement) {
   tocItems.value = Array.from(headings).flatMap((heading, index) => {
     const text = heading.textContent?.trim()
     if (!text) return []
+    // The header already says the page's name: a first heading that repeats it is not drawn again.
+    if (index === 0 && heading === container.firstElementChild && text === menuItem.value?.label?.trim()) {
+      heading.hidden = true
+      return []
+    }
     const id = generateHeadingId(text, index)
     heading.id = id
     heading.tabIndex = -1
     return [{ id, text, level: Number(heading.tagName[1]) }]
   })
   activeHeadingId.value = tocItems.value[0]?.id ?? ''
+  // A picture in a line of words is a word; alone it is a block.
+  container.querySelectorAll('img').forEach(img => { if (img.closest('p, li, td')?.textContent?.trim()) img.dataset.inline = '' })
+  // A table wider than the column scrolls inside its own frame instead of breaking its words letter by letter.
+  container.querySelectorAll('table').forEach((table) => {
+    const box = document.createElement('div')
+    box.className = 'markdown-table'
+    table.replaceWith(box)
+    box.append(table)
+    if (box.scrollWidth > box.clientWidth) box.tabIndex = 0
+  })
   container.querySelectorAll('pre').forEach((pre) => {
     const row = document.createElement('div')
     row.className = 'markdown-code-row'
@@ -497,130 +443,97 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.custom-page-layout {
-  @apply flex flex-col;
-  height: calc(100vh - 64px - 4rem);
+/* The frame ends at the window; the guide and the embedded page scroll inside it. */
+.custom-page-layout { height: calc(100dvh - var(--ag-header-height, 64px) - 2 * var(--ag-margin)); min-height: 320px; }
+.custom-guide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-height: 0; background: var(--ag-rule) !important; }
+.custom-guide > * { min-width: 0; min-height: 0; background: var(--ag-paper); }
+@media (min-width: 1024px) { .custom-guide { --quarter: calc((100% - 3px) / 4); grid-template-columns: var(--quarter) minmax(0, 1fr) var(--quarter); } }
+
+.toc-sidebar { display: flex; flex-direction: column; height: 100%; }
+.toc-header { position: relative; display: flex; flex: none; align-items: center; justify-content: center; min-height: calc(var(--ag-band) + 1px); padding: 0 var(--ag-band); border-bottom: 1px solid var(--ag-rule); font-weight: 700; }
+.toc-close-btn { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--ag-band); height: var(--ag-band); }
+.toc-nav { flex: 1; min-height: 0; overflow-y: auto; }
+:root body .toc-item:not(#ag) { position: relative; display: flex; align-items: center; min-height: var(--ag-control); padding: 8px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+/* One step to the right for each level below the highest one listed. */
+.toc-nav { --step: 0; }
+.toc-nav:has(> .toc-level-1) { --step: 1; }
+:root body .toc-level-2:not(#ag) { padding-inline-start: calc(var(--ag-u) * (1.5 + var(--step))); }
+:root body .toc-level-3:not(#ag) { padding-inline-start: calc(var(--ag-u) * (2.5 + var(--step))); }
+:root body .toc-level-4:not(#ag) { padding-inline-start: calc(var(--ag-u) * (3.5 + var(--step))); }
+.toc-item[aria-current] { font-weight: 700; }
+.toc-item[aria-current]::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ag-zone); }
+:root body .toc-item:hover:not(#ag) { background: var(--ag-paper-2) !important; }
+:root body .toc-toggle-btn:not(#ag) { position: relative; width: 100%; min-height: calc(var(--ag-band) + 1px); border-bottom: 1px solid var(--ag-rule) !important; font-weight: 700; text-align: center; }
+.toc-toggle-btn > svg { position: absolute; top: 50%; right: var(--ag-u); transform: translateY(-50%); }
+:root body .toc-toggle-btn:is(:hover, :focus-visible):not(#ag), :root body .toc-close-btn:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+@media (max-width: 1023px) {
+  .custom-guide:has(> .toc-room) { grid-template-rows: auto minmax(0, 1fr); }
+  .toc-room { max-height: 45dvh; overflow-y: auto; }
+  :root body .toc-toggle-btn:not(#ag) { min-height: var(--ag-band); border-bottom: 0 !important; }
+  .toc-twin { display: none; }
 }
 
-.toc-sidebar {
-  @apply flex min-h-0 shrink-0 flex-col overflow-hidden border-b sm:border-b-0 sm:border-r;
-  max-height: 45%;
-  background: var(--ag-paper-2);
-  border-color: var(--ag-rule);
-}
-
-@media (min-width: 640px) {
-  .toc-sidebar {
-    width: clamp(160px, 30%, 240px);
-    max-height: none;
-  }
-}
-
-.toc-header {
-  @apply flex items-center justify-between gap-2 border-b px-3 py-1;
-  border-color: var(--ag-rule);
-}
-
-.toc-title {
-  @apply text-sm font-semibold text-gray-700 dark:text-dark-200;
-}
-
-.toc-close-btn {
-  @apply flex h-10 w-10 items-center justify-center transition-colors;
-  color: var(--ag-ink);
-}
-
-.toc-nav {
-  @apply flex-1 overflow-y-auto py-2 px-2;
-}
-
-.toc-item {
-  @apply block px-2 py-2 text-sm transition-colors;
-  color: var(--ag-ink);
-  border-inline-start: 3px solid transparent;
-  overflow-wrap: anywhere;
-}
-
-.toc-close-btn:hover,
-.toc-item:hover { background: var(--ag-paper); }
-
-.toc-item.toc-active {
-  background: var(--ag-paper);
-  border-inline-start-color: var(--ag-zone-connect);
-  color: var(--ag-ink);
-  font-weight: 600;
-}
-
-.toc-level-1 { padding-left: 8px; }
-.toc-level-2 { padding-left: 20px; }
-.toc-level-3 { padding-left: 32px; }
-.toc-level-4 { padding-left: 44px; }
-
-.toc-toggle-btn {
-  @apply flex min-h-10 shrink-0 items-center gap-1 self-start px-4 text-sm transition-colors;
-  color: var(--ag-ink);
-}
-.toc-toggle-btn:hover { background: var(--ag-paper-2); }
-
-.custom-embed-shell {
-  @apply relative;
-  @apply h-full w-full overflow-hidden rounded-2xl;
-  @apply bg-gradient-to-b from-gray-50 to-white dark:from-dark-900 dark:to-dark-950;
-  @apply p-0;
-}
-
-.custom-open-fab {
-  @apply absolute right-3 top-3 z-10 w-max max-w-full touch-none select-none transition-colors;
-  @apply shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/80 dark:supports-[backdrop-filter]:bg-dark-800/80;
-}
-
-.custom-embed-frame {
-  display: block;
-  margin: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
-}
+.custom-embed-shell { position: relative; min-height: 0; overflow: hidden; }
+.custom-open-fab { position: absolute; top: 12px; right: 12px; z-index: 10; width: max-content; max-width: 100%; touch-action: none; user-select: none; }
+.custom-embed-frame { display: block; width: 100%; height: 100%; margin: 0; border: 0; background: transparent; }
 </style>
 
 <style>
-.markdown-page-content {
-  line-height: 1.7;
-  color: inherit;
-  overflow-wrap: anywhere;
-}
-.markdown-page-content h1 { @apply text-3xl font-bold mt-8 mb-4 pb-2 border-b border-gray-200 dark:border-dark-600; }
-.markdown-page-content h2 { @apply text-2xl font-bold mt-6 mb-3; }
-.markdown-page-content h3 { @apply text-xl font-semibold mt-5 mb-2; }
-.markdown-page-content h4 { @apply text-lg font-semibold mt-4 mb-2; }
-.markdown-page-content p { @apply mb-4; }
-.markdown-page-content ul { @apply list-disc pl-6 mb-4; }
-.markdown-page-content ol { @apply list-decimal pl-6 mb-4; }
-.markdown-page-content li { @apply mb-1; }
-.markdown-page-content a { @apply text-primary-500 hover:text-primary-600 underline; }
-.markdown-page-content blockquote { @apply border-l-4 border-gray-300 dark:border-dark-500 pl-4 italic text-gray-600 dark:text-dark-300 my-4; }
-.markdown-page-content img { @apply max-w-full h-auto rounded-lg my-4; }
-.markdown-page-content table { @apply w-full border-collapse my-4; }
-.markdown-page-content th { @apply border border-gray-300 dark:border-dark-500 px-3 py-2 bg-gray-50 dark:bg-dark-700 font-semibold text-left; }
-.markdown-page-content td { @apply border border-gray-300 dark:border-dark-500 px-3 py-2; }
-.markdown-page-content code { @apply bg-gray-100 dark:bg-dark-700 px-1.5 py-0.5 rounded text-sm font-mono; }
-.markdown-page-content > :first-child { margin-top: 0; }
-.markdown-page-content pre { @apply min-w-0 overflow-x-auto p-3; color: var(--ag-ink); }
-.markdown-page-content pre code { @apply p-0 text-inherit; background: transparent !important; }
-.markdown-page-content hr { @apply my-6 border-gray-200 dark:border-dark-600; }
+/* The guide's own words, on the type ladder and the 4px module. Whatever the owner writes has to be readable in both themes:
+   six levels of headings, lists in lists, tables of any width, code, pictures, raw HTML. */
+.markdown-page-content { overflow: auto; padding: calc(var(--ag-u) * 1.5); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+@media (max-width: 767px) { .markdown-page-content { padding: var(--ag-u); } }
+:root body .markdown-page-content :is(h1, h2, h3, h4, h5, h6):not([hidden]):not(#ag) { margin: 32px 0 12px; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
+:root body .markdown-page-content h1:not([hidden]):not(#ag) { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); }
+:root body .markdown-page-content h2:not([hidden]):not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
+:root body .markdown-page-content h4:not([hidden]):not(#ag) { font-weight: 500; }
+:root body .markdown-page-content :is(h5, h6):not([hidden]):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .markdown-page-content h6:not([hidden]):not(#ag) { font-weight: 500; }
+:root body .markdown-page-content :is(h1, h2, h3, h4, h5, h6):not([hidden]) + :is(h1, h2, h3, h4, h5, h6):not(#ag) { margin-top: 12px; }
+:root body .markdown-page-content > :first-child:not(#ag), :root body .markdown-page-content > [hidden]:first-child + :not(#ag) { margin-top: 0; }
+:root body .markdown-page-content :is(h1, h2, h3, h4):focus-visible:not(#ag) { outline-offset: 4px; }
+.markdown-page-content :is(p, ul, ol, dl, details) { margin: 0 0 16px; }
+.markdown-page-content ul { padding-left: 24px; list-style: disc; }
+.markdown-page-content ol { padding-left: 24px; list-style: decimal; }
+.markdown-page-content li { margin-bottom: 4px; }
+.markdown-page-content li > :is(p, ul, ol) { margin-bottom: 4px; }
+/* A list of tasks has its boxes where the others have their marks. */
+.markdown-page-content li:has(> input[type='checkbox'], > p > input[type='checkbox']) { list-style: none; }
+:root body .markdown-page-content li input[type='checkbox']:not(#ag) { margin: 0 0 0 -24px; vertical-align: -3px; opacity: 1; }
+.markdown-page-content dt { font-weight: 700; }
+.markdown-page-content dd { margin: 0 0 4px; padding-left: 24px; }
+.markdown-page-content a { text-decoration: underline; text-underline-offset: 4px; }
+:root body .markdown-page-content mark:not(#ag) { padding: 0 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; background: var(--ag-ink) !important; color: var(--ag-paper) !important; }
+.markdown-page-content kbd { padding: 0 4px; border: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); }
+.markdown-page-content :is(sub, sup) { font-size: var(--ag-type-caption); line-height: 0; }
+.markdown-page-content blockquote { margin: 0 0 16px; padding-left: 16px; border-left: 1px solid var(--ag-rule); }
+.markdown-page-content blockquote > :last-child { margin-bottom: 0; }
+.markdown-page-content summary { min-height: 24px; font-weight: 700; cursor: pointer; }
+.markdown-page-content details > :nth-child(2) { margin-top: 8px; }
+.markdown-page-content details > :last-child { margin-bottom: 0; }
+/* A picture is drawn for white paper; a transparent one keeps it, so that black lines do not vanish in the dark. */
+.markdown-page-content img { display: block; max-width: 100%; height: auto; margin: 0 0 16px; }
+.markdown-page-content img[data-inline] { display: inline-block; margin: 0; vertical-align: middle; }
+.dark .markdown-page-content img { background: #fff; }
+.markdown-page-content p > img:only-child:not([data-inline]) { margin-bottom: 0; }
+.markdown-page-content :is(iframe, video) { display: block; max-width: 100%; margin: 0 0 16px; border: 1px solid var(--ag-rule); }
+.markdown-table { margin: 0 0 16px; border: 1px solid var(--ag-rule); overflow-x: auto; }
+.markdown-table:focus-visible { outline: 2px solid var(--ag-ink); outline-offset: 2px; }
+:root body .markdown-page-content table:not(#ag) { width: 100%; margin: 0; border: 0; border-collapse: separate; border-spacing: 0; }
+:root body .markdown-page-content :is(th, td):not(#ag) { min-width: 72px; padding: 8px 12px; border: 0 !important; overflow-wrap: normal; }
+:root body .markdown-page-content :is(th, td) :is(a, code, p):not(#ag) { overflow-wrap: normal; }
+:root body .markdown-page-content :is(th, td):not([align]):not(#ag) { text-align: left; }
+:root body .markdown-page-content tr + tr > :is(th, td):not(#ag), :root body .markdown-page-content thead + tbody > tr > :is(th, td):not(#ag) { border-top: 1px solid var(--ag-rule) !important; }
+:root body .markdown-page-content tr > * + :is(th, td):not(#ag) { border-left: 1px solid var(--ag-rule) !important; }
+.markdown-page-content th { font-weight: 700; white-space: nowrap; }
+.markdown-page-content td { font-variant-numeric: tabular-nums; }
+.markdown-page-content hr { margin: 24px 0; border-top: 1px solid var(--ag-rule); }
+:root body .markdown-page-content :not(pre) > code:not(#ag) { font-size: inherit; font-weight: 600; background: transparent !important; }
+.markdown-page-content pre { min-width: 0; padding: 11px 15px; overflow-x: auto; }
+:root body .markdown-page-content pre > code:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); background: transparent !important; }
 
-.markdown-code-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  margin-block: 1rem;
-  background: var(--ag-paper-2);
-}
-.markdown-code-row .copy-btn {
-  margin: 0.25rem;
-  min-height: 2.5rem;
-}
+/* Code and the button that copies it are two rooms of one frame. */
+.markdown-code-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 0 0 16px; }
+.markdown-code-row > pre { border: 1px solid var(--ag-rule); }
+:root body .markdown-code-row > .copy-btn:not(#ag) { justify-content: center; min-width: 72px; height: 100%; min-height: var(--ag-band); border-width: 1px 1px 1px 0 !important; font-size: var(--ag-type-caption); }
 </style>

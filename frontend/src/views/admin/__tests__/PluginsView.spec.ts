@@ -209,6 +209,30 @@ describe('管理员插件页二次验证', () => {
     expect(wrapper.find('iframe').exists()).toBe(false)
   })
 
+  it('keeps the way out behind the details, and only for a plugin that is switched off', async () => {
+    const running = { ...plugin, id: 8, name: 'Running', state: 'enabled' as const, runtime_healthy: true, bindings: [{ ...plugin.bindings[0], enabled: true, rollout_percent: 35 }] }
+    listPlugins.mockResolvedValue([plugin, running])
+    const wrapper = mountView()
+    await flushPromises()
+    const uninstall = () => wrapper.findAll('button').filter((item) => item.text() === 'admin.plugins.uninstall')
+    expect(uninstall()).toHaveLength(0)
+    for (const toggle of wrapper.findAll('button').filter((item) => item.text() === 'admin.plugins.details')) await toggle.trigger('click')
+    expect(uninstall().map((item) => item.attributes('disabled') !== undefined)).toEqual([false, true])
+    // The share is a control while the plugin is off, a reading while it runs.
+    const [off, on] = wrapper.findAll('[data-testid="plugin"]')
+    expect(off.find('input[type="range"]').exists()).toBe(true)
+    expect(on.find('input[type="range"]').exists()).toBe(false)
+    expect(on.text()).toContain('35%')
+  })
+
+  it('says that the list could not be read instead of claiming that nothing is installed', async () => {
+    listPlugins.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe('offline')
+    expect(wrapper.text()).not.toContain('admin.plugins.empty')
+  })
+
   it('上传插件通过 step-up 控制器执行', async () => {
     const wrapper = mountView()
     await flushPromises()

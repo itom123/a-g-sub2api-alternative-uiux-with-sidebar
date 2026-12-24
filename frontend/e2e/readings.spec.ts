@@ -46,6 +46,52 @@ for (const locale of ['en', 'zh'] as const) {
   }
 }
 
+// Equal shares of the frame hold the six columns the list opens with. One more ran into its neighbours (by 18px at 1280), and the
+// three limits of a key made its row 400px tall. With more columns each is as wide as its words and the list scrolls sideways.
+test('a column added to the key list keeps clear of its neighbours and leaves every row its height', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'a phone shows cards')
+  test.setTimeout(90_000)
+  await prepare(page, 'light', true, 'user', 'zh', subscriptionFixtures)
+  await rowActionRoutes(page)
+  const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
+  const used = { quota: 100, quota_used: 85.3, rate_limit_5h: 5, rate_limit_1d: 20, rate_limit_7d: 60, usage_5h: 5, usage_1d: 16.4, usage_7d: 21,
+    reset_5h_at: at(2.4), reset_1d_at: at(16.8), reset_7d_at: at(100), expires_at: at(500), last_used_ip: '2001:db8:85a3::8a2e:370:7334', current_concurrency: 12 }
+  await page.route(url => url.pathname === '/api/v1/keys', route => route.fulfill({
+    json: { code: 0, data: { items: [{ ...keys[0], ...used }, { ...keys[1], status: 'quota_exhausted' }], total: 2, page: 1, page_size: 20, pages: 1 } },
+  }))
+  const optional = ['id', 'current_concurrency', 'rate_limit', 'last_used_at', 'last_used_ip', 'created_at']
+  await gotoPortal(page, '/keys')
+  for (const shown of [[], ['created_at'], ['rate_limit'], ['last_used_at', 'last_used_ip'], optional]) {
+    await page.evaluate(hidden => {
+      localStorage.setItem('api-key-hidden-columns', JSON.stringify(hidden))
+      localStorage.setItem('api-key-column-settings-version', '4')
+    }, optional.filter(key => !shown.includes(key)))
+    await gotoPortal(page, '/keys')
+    for (const width of [1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(page.locator('.table-wrapper tbody [data-column="status"]').first()).toBeVisible()
+      await expect.poll(() => page.evaluate(() => {
+        const issues: string[] = []
+        const box = (cell: Element) => {
+          const range = document.createRange()
+          range.selectNodeContents(cell)
+          const parts = [...range.getClientRects()].filter(part => part.width > 1 && part.height > 1)
+          return { left: Math.min(...parts.map(part => part.left)), right: Math.max(...parts.map(part => part.right)) }
+        }
+        for (const row of document.querySelectorAll('.ag-keys-page .table-wrapper tr')) {
+          // The acts stand still while the columns pass under them.
+          const cells = [...row.querySelectorAll<HTMLElement>(':scope > [data-column]:not([data-column="actions"])')]
+          cells.slice(1).forEach((cell, index) => {
+            if (box(cell).left < box(cells[index]).right) issues.push(`${cells[index].dataset.column} runs into ${cell.dataset.column}`)
+          })
+          if (row.closest('tbody') && row.getBoundingClientRect().height > 65) issues.push(`row of ${Math.round(row.getBoundingClientRect().height)}px`)
+        }
+        return issues
+      }), { message: `${shown.join(', ') || 'default'} at ${width}px` }).toEqual([])
+    }
+  }
+})
+
 test('long names expand on demand and the key remains masked', async ({ page }) => {
   await prepare(page, 'dark', true, 'user', 'zh', subscriptionFixtures)
   await rowActionRoutes(page)
@@ -63,7 +109,7 @@ test('long names expand on demand and the key remains masked', async ({ page }) 
   await expect(page.locator('.ag-key-name summary > span')).toHaveJSProperty('textContent', name)
   await expect(page.locator('body')).not.toContainText('DO-NOT-DISPLAY')
   await expect(page.locator('.ag-quota-reading')).toHaveAttribute('data-tone', 'warn')
-  await expect(page.locator('.ag-quota-reading [role="meter"]')).toHaveAttribute('aria-valuetext', '¥69135802.47 / ¥86419752.30')
+  await expect(page.locator('.ag-quota-reading [role="meter"]')).toHaveAttribute('aria-valuetext', '¥69,135,802.47 / ¥86,419,752.30')
 })
 
 for (const locale of ['en', 'zh'] as const) {
@@ -89,7 +135,7 @@ for (const locale of ['en', 'zh'] as const) {
       for (const width of widths) {
         await page.setViewportSize({ width, height: 900 })
         await expect.poll(() => page.locator(selector).evaluateAll(nodes => nodes.filter(el => {
-          const frame = el.closest('.card, .reading-cell')!.getBoundingClientRect()
+          const frame = el.closest('.card, .reading-cell, .ag-figures > div')!.getBoundingClientRect()
           const range = document.createRange()
           range.selectNodeContents(el)
           const ink = range.getBoundingClientRect()
@@ -105,12 +151,18 @@ for (const locale of ['en', 'zh'] as const) {
     await checkReadings('[data-testid^="profile-overview-metric"] .ag-reading-number')
 
     await gotoPortal(page, '/admin/dashboard')
-    const costs = page.locator('.token-costs')
-    await expect(costs).toHaveCount(2)
-    await expect(costs.first().locator('dt')).toHaveText(locale === 'zh' ? ['实际', '成本', '标准'] : ['Actual', 'Cost', 'Standard'])
-    await expect(costs.locator('dd')).toHaveCount(6)
-    await expect(costs.first().locator('dd').first()).toHaveText('¥68.98B')
-    await expect(costs.first().locator('dd').first()).toHaveAttribute('title', '¥68,978,963,515.84')
-    await checkReadings('.ag-stat-area .ag-gv-value')
+    // Since 23 December 2026 the three costs share one room: today's actual cost is the figure, short, and the total stands
+    // under it. Each of the two opens all three costs in full, by pointer, focus and touch.
+    const cost = page.locator('[data-testid="dashboard-figures"] [data-figure="cost"]')
+    await expect(cost.locator('dd').first()).toHaveText('¥68.98B')
+    await expect(page.locator('[data-testid="dashboard-figures"] .ag-gv-value')).toHaveCount(16)
+    await checkReadings('[data-testid="dashboard-figures"] .ag-gv-value')
+    await expect(cost.locator('.exact-figure')).toHaveCount(2)
+    for (const index of [0, 1]) {
+      await cost.locator('.exact-figure').nth(index).focus()
+      const exact = page.getByRole('tooltip')
+      await expect(exact.locator('dt')).toHaveText(locale === 'zh' ? ['实际', '成本', '标准'] : ['Actual', 'Cost', 'Standard'])
+      await expect(exact.locator('dd')).toHaveText(Array(3).fill('¥68,978,963,515.84'))
+    }
   })
 }

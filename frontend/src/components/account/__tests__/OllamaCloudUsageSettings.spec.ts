@@ -148,7 +148,8 @@ describe('OllamaCloudUsageSettings', () => {
     expect(details.text()).toContain('¥0.00')
     expect(details.text()).toContain('5h gpt-oss:120b-cloud: 2')
     expect(details.text()).toContain('7d gpt-oss:120b-cloud: 12')
-    expect(details.text()).toContain('admin.accounts.ollamaCloud.ok')
+    // The state is the word at the title of the section, once.
+    expect(wrapper.get('[data-testid="ollama-cloud-usage-settings"]').text().split('admin.accounts.ollamaCloud.ok')).toHaveLength(2)
 
     await wrapper.get('[data-testid="ollama-cloud-refresh"]').trigger('click')
     await flushPromises()

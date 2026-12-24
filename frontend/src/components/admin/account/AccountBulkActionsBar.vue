@@ -1,76 +1,44 @@
 <template>
-  <div
-    class="ag-account-bulk-actions mb-4 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg bg-primary-50 p-3 dark:bg-primary-900/20"
-    role="group"
-    :aria-label="t('admin.accounts.bulkEdit.title')"
-  >
-    <div class="flex min-w-0 flex-wrap items-center gap-2">
-      <span v-if="allResultsSelected" class="text-sm font-medium text-primary-900 dark:text-primary-100">
-        {{ t('admin.accounts.bulkActions.selectedAll', { count: selectedIds.length }) }}
-      </span>
-      <span v-else-if="selectedIds.length > 0" class="text-sm font-medium text-primary-900 dark:text-primary-100">
-        {{ t('admin.accounts.bulkActions.selected', { count: selectedIds.length }) }}
-      </span>
-      <span v-else class="hidden text-sm font-medium text-primary-900 dark:text-primary-100 sm:inline">
-        {{ t('admin.accounts.bulkEdit.title') }}
-      </span>
-      <template v-if="selectedIds.length > 0">
-        <button
-          @click="$emit('select-page')"
-          class="min-h-[31px] text-xs font-medium text-primary-700 underline-offset-4 hover:underline hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200"
-        >
-          {{ t('admin.accounts.bulkActions.selectCurrentPage') }}
-        </button>
-      </template>
-      <template v-if="!allResultsSelected && totalResults > selectedIds.length">
-        <span v-if="selectedIds.length > 0" class="text-gray-300 dark:text-primary-800">•</span>
-        <button
-          :disabled="selectingAll"
-          @click="$emit('select-all-results')"
-          class="min-h-[31px] text-xs font-medium text-primary-700 underline underline-offset-4 hover:text-primary-800 disabled:cursor-not-allowed disabled:opacity-60 dark:text-primary-300 dark:hover:text-primary-200"
-        >
-          <template v-if="selectingAll">{{ t('admin.accounts.bulkActions.selectingAll') }}</template>
-          <template v-else>
-            <span class="sm:hidden">{{ t('admin.accounts.bulkActions.selectAllCompact', { count: totalResults }) }}</span>
-            <span class="hidden sm:inline">{{ t('admin.accounts.bulkActions.selectAllResults', { count: totalResults }) }}</span>
-          </template>
-        </button>
-      </template>
-      <template v-if="selectedIds.length > 0">
-        <span class="text-gray-300 dark:text-primary-800">•</span>
-        <button
-          @click="$emit('clear')"
-          class="min-h-[31px] text-xs font-medium text-primary-700 underline-offset-4 hover:underline hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200"
-        >
-          {{ t('admin.accounts.bulkActions.clear') }}
-        </button>
-      </template>
-    </div>
-    <div class="flex min-w-0 max-w-full flex-wrap gap-2">
-      <template v-if="selectedIds.length > 0">
-        <button @click="$emit('delete')" class="btn btn-danger btn-sm">{{ t('admin.accounts.bulkActions.delete') }}</button>
-        <button @click="$emit('reset-status')" class="btn btn-secondary btn-sm">{{ t('admin.accounts.bulkActions.resetStatus') }}</button>
-        <button @click="$emit('refresh-token')" class="btn btn-secondary btn-sm">{{ t('admin.accounts.bulkActions.refreshToken') }}</button>
-        <button @click="$emit('probe-upstream-billing')" class="btn btn-secondary btn-sm">{{ t('admin.accounts.bulkActions.probeUpstreamBilling') }}</button>
-        <button @click="$emit('toggle-schedulable', true)" class="btn btn-success btn-sm">{{ t('admin.accounts.bulkActions.enableScheduling') }}</button>
-        <button @click="$emit('toggle-schedulable', false)" class="btn btn-warning btn-sm">{{ t('admin.accounts.bulkActions.disableScheduling') }}</button>
-        <button @click="$emit('edit-selected')" class="btn btn-primary btn-sm">{{ t('admin.accounts.bulkActions.edit') }}</button>
-      </template>
-      <button @click="$emit('edit-filtered')" class="btn btn-secondary btn-sm" :disabled="totalResults === 0">
-        {{ t('admin.accounts.bulkActions.editResults') }}
+  <!-- The chosen accounts, as the floor of their list (the shared form is components/admin/SelectionBand.vue): how many at the
+       left wall, the next larger selections, what can be done, the act that destroys last, and letting go. It opens under the
+       rows, so that none of them moves away from the pointer that chooses; where the page itself scrolls it stays at the foot
+       of the window. Twelve rooms make full rows of twelve, six, four or three; the count takes the room of a selection that
+       would change nothing. -->
+  <div class="ag-account-bulk-actions" role="group" :aria-label="t('admin.accounts.bulkEdit.title')">
+    <div class="ag-tool-room ag-account-selection" :style="{ '--ag-count': 3 - Number(choosesPage) - Number(choosesAll) }">
+      <p role="status">{{ selectedIds.length === 0 ? t('admin.accounts.bulkEdit.title') : t(allResultsSelected ? 'admin.accounts.bulkActions.selectedAll' : 'admin.accounts.bulkActions.selected', { count: selectedIds.length }) }}</p>
+      <button v-if="choosesPage" type="button" class="btn btn-secondary" data-testid="bulk-select-page" @click="$emit('select-page')">{{ t('admin.accounts.bulkActions.selectCurrentPage') }}</button>
+      <button v-if="choosesAll" type="button" class="btn btn-secondary" data-testid="bulk-select-all" :disabled="selectingAll" @click="$emit('select-all-results')">
+        {{ selectingAll ? t('admin.accounts.bulkActions.selectingAll') : t('admin.accounts.bulkActions.selectAllResults', { count: totalResults }) }}
       </button>
+      <div class="ag-bulk-tools">
+        <button v-if="selectedIds.length > 0" type="button" class="btn btn-secondary" @click="$emit('edit-selected')">{{ t('admin.accounts.bulkActions.edit') }}</button>
+        <button type="button" class="btn btn-secondary" :disabled="totalResults === 0" @click="$emit('edit-filtered')">{{ t('admin.accounts.bulkActions.editResults') }}</button>
+        <template v-if="selectedIds.length > 0">
+          <button type="button" class="btn btn-secondary" @click="$emit('toggle-schedulable', true)">{{ t('admin.accounts.bulkActions.enableScheduling') }}</button>
+          <button type="button" class="btn btn-secondary" @click="$emit('toggle-schedulable', false)">{{ t('admin.accounts.bulkActions.disableScheduling') }}</button>
+          <button type="button" class="btn btn-secondary" @click="$emit('reset-status')">{{ t('admin.accounts.bulkActions.resetStatus') }}</button>
+          <button type="button" class="btn btn-secondary" @click="$emit('refresh-token')">{{ t('admin.accounts.bulkActions.refreshToken') }}</button>
+          <button type="button" class="btn btn-secondary" @click="$emit('probe-upstream-billing')">{{ t('admin.accounts.bulkActions.probeUpstreamBilling') }}</button>
+          <button type="button" class="btn btn-danger" @click="$emit('delete')">{{ t('admin.accounts.bulkActions.delete') }}</button>
+        </template>
+      </div>
+      <button v-if="selectedIds.length > 0" type="button" class="btn btn-secondary" data-test="clear-selection" @click="$emit('clear')">{{ t('admin.accounts.bulkActions.clear') }}</button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-defineProps<{
+const props = defineProps<{
   selectedIds: number[]
   totalResults: number
   selectingAll: boolean
   allResultsSelected: boolean
+  /** Every row of this page is chosen: choosing the page again would change nothing. */
+  pageSelected?: boolean
 }>()
 
 defineEmits([
@@ -87,4 +55,20 @@ defineEmits([
 ])
 
 const { t } = useI18n()
+const choosesPage = computed(() => props.selectedIds.length > 0 && !props.pageSelected)
+const choosesAll = computed(() => !props.allResultsSelected && props.totalResults > props.selectedIds.length)
 </script>
+
+<style scoped>
+.ag-account-bulk-actions { flex: none; container-type: inline-size; border-top: 1px solid var(--ag-rule); }
+.mobile-mode .ag-account-bulk-actions { position: sticky; bottom: 0; z-index: 10; }
+:root body .ag-account-selection:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (min-width: 344px) { :root body .ag-account-selection:not(#ag):not(#ag) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 560px) { :root body .ag-account-selection:not(#ag):not(#ag) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container (min-width: 1080px) { :root body .ag-account-selection:not(#ag):not(#ag) { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
+:root body .ag-account-selection > p:not(#ag):not(#ag) { grid-column: span var(--ag-count) !important; display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 4px; font-size: var(--ag-type-caption); font-weight: 700; line-height: 16px; text-align: center; text-wrap: balance; }
+.ag-account-selection > .ag-bulk-tools { display: contents; }
+:root body .ag-account-selection .btn:not(#ag):not(#ag) { padding: 4px !important; font-size: var(--ag-type-caption) !important; line-height: 16px; white-space: normal; text-align: center; text-wrap: balance; }
+/* On two rows and more, how many and letting go share the first one. */
+@container (max-width: 559px) { .ag-account-selection > .ag-bulk-tools > .btn { order: 1; } }
+</style>

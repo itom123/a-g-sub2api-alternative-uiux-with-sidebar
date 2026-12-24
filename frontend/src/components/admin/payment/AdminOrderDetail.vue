@@ -1,139 +1,54 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('payment.admin.orderDetail')"
-    width="wide"
-    @close="emit('close')"
-  >
-    <div v-if="order" class="space-y-4">
-      <div class="grid grid-cols-2 gap-4">
-        <div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderId') }}</p>
-          <p class="font-mono text-sm font-medium text-gray-900 dark:text-white">#{{ order.id }}</p>
-        </div>
-        <div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.status') }}</p>
-          <span :class="['badge', statusBadgeClass(order.status)]">
-            {{ t('payment.status.' + order.status.toLowerCase(), order.status) }}
-          </span>
-        </div>
-        <div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.baseAmount') }}</p>
-          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ formatPaymentAmount(baseAmount ?? 0, order?.currency) }}</p>
-        </div>
-        <div v-if="order.fee_rate > 0">
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.fee') }} ({{ order.fee_rate }}%)</p>
-          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ formatPaymentAmount(feeAmount ?? 0, order?.currency) }}</p>
-        </div>
-        <div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</p>
-          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ formatPaymentAmount(order.pay_amount ?? 0, order?.currency) }}</p>
-        </div>
-        <div v-if="(order.bonus_amount ?? 0) > 0">
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.bonusAmount') }}</p>
-          <p class="text-sm font-medium text-amber-600 dark:text-amber-400">+{{ formatCny((order.bonus_amount ?? 0)) }}</p>
-        </div>
-        <div v-if="order.amount !== order.pay_amount || (order.bonus_amount ?? 0) > 0">
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.creditedAmount') }}</p>
-          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ formatCny(order.amount) }}</p>
-        </div>
-        <div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.paymentMethod') }}</p>
-          <p class="text-sm text-gray-700 dark:text-gray-300">
-            {{ t('payment.methods.' + order.payment_type, order.payment_type) }}
-          </p>
-        </div>
-        <div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.orderType') }}</p>
-          <p class="text-sm text-gray-700 dark:text-gray-300">
-            {{ t('payment.admin.' + order.order_type + 'Order', order.order_type) }}
-          </p>
-        </div>
-        <div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.userId') }}</p>
-          <p class="text-sm text-gray-700 dark:text-gray-300">#{{ order.user_id }}</p>
-        </div>
-        <div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.createdAt') }}</p>
-          <p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(order.created_at) }}</p>
-        </div>
-        <div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.expiresAt') }}</p>
-          <p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(order.expires_at) }}</p>
-        </div>
-        <div v-if="order.paid_at">
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.paidAt') }}</p>
-          <p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(order.paid_at) }}</p>
-        </div>
-        <div v-if="order.completed_at">
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.completedAt') }}</p>
-          <p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(order.completed_at) }}</p>
-        </div>
-      </div>
-
-      <div
-        v-if="order.refund_amount"
-        class="rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-800 dark:bg-red-900/20"
-      >
-        <h4 class="mb-2 text-sm font-semibold text-red-700 dark:text-red-400">
-          {{ t('payment.admin.refundInfo') }}
-        </h4>
-        <div class="grid grid-cols-2 gap-2 text-sm">
-          <div>
-            <span class="text-red-600 dark:text-red-400">{{ t('payment.admin.refundAmount') }}:</span>
-            <span class="ml-1 font-medium text-red-700 dark:text-red-300">{{ formatCny(order.refund_amount) }}</span>
-          </div>
-          <div v-if="order.refund_reason" class="col-span-2">
-            <span class="text-red-600 dark:text-red-400">{{ t('payment.admin.refundReason') }}:</span>
-            <span class="ml-1 text-red-700 dark:text-red-300">{{ order.refund_reason }}</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end gap-2 border-t border-gray-200 pt-4 dark:border-dark-700">
-        <button
-          v-if="order.status === 'PENDING'"
-          @click="emit('cancel', order)"
-          class="btn btn-sm rounded-md bg-yellow-50 px-3 py-1.5 text-sm text-yellow-600 hover:bg-yellow-100 dark:bg-yellow-900/20 dark:text-yellow-400 dark:hover:bg-yellow-900/30"
-        >
-          {{ t('payment.orders.cancel') }}
-        </button>
-        <button
-          v-if="order.status === 'FAILED'"
-          @click="emit('retry', order)"
-          class="btn btn-sm btn-secondary"
-        >
-          {{ t('payment.admin.retry') }}
-        </button>
-        <button
-          v-if="canRefund(order)"
-          @click="emit('refund', order)"
-          class="btn btn-sm rounded-md bg-red-50 px-3 py-1.5 text-sm text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30"
-        >
-          {{ t('payment.admin.refund') }}
-        </button>
-      </div>
+  <BaseDialog :show="show" :title="t('payment.admin.orderDetail')" width="wide" @close="emit('close')">
+    <!-- The order, its money, its times; then what was asked back, and who did what. -->
+    <div v-if="order" class="ag-sections">
+      <PaymentLedger :columns="2" :lines="orderLines" />
+      <PaymentLedger :columns="2" :lines="moneyLines" />
+      <PaymentLedger :columns="2" :lines="timeLines" />
+      <SetSection v-if="order.refund_requested_at" :title="t('payment.admin.refundRequestInfo')" bare>
+        <PaymentLedger :columns="2" :lines="requestLines" />
+      </SetSection>
+      <SetSection v-if="auditLogs.length" :title="t('payment.admin.auditLogs')" bare>
+        <ol class="order-log">
+          <li v-for="log in auditLogs" :key="log.id">
+            <strong>{{ log.action }}</strong>
+            <span>{{ log.operator || '—' }}</span>
+            <time>{{ formatOrderDateTime(log.created_at) }}</time>
+            <p v-if="log.detail">{{ log.detail }}</p>
+          </li>
+        </ol>
+      </SetSection>
     </div>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import { formatCny } from '@/utils/currency'
+import { formatCny, groupReading } from '@/utils/currency'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import PaymentLedger, { type LedgerLine } from '@/components/payment/PaymentLedger.vue'
 import type { PaymentOrder } from '@/types/payment'
-import { statusBadgeClass, canRefund as canRefundStatus, formatOrderDateTime } from '@/components/payment/orderUtils'
+import { formatOrderDateTime } from '@/components/payment/orderUtils'
 import { formatPaymentAmount } from '@/components/payment/currency'
+
+export interface OrderAuditLog {
+  id: number
+  action: string
+  detail: string | null
+  operator: string | null
+  created_at: string
+}
 
 const { t } = useI18n()
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   show: boolean
   order: PaymentOrder | null
-}>()
-
-
+  auditLogs?: OrderAuditLog[]
+}>(), { auditLogs: () => [] })
+const emit = defineEmits<{ (e: 'close'): void }>()
 
 /** 充值金额 (base amount before fee) = pay_amount - fee = pay_amount / (1 + fee_rate/100) */
 const baseAmount = computed(() => {
@@ -151,18 +66,62 @@ const feeAmount = computed(() => {
   return props.order.pay_amount - baseAmount.value
 })
 
-const emit = defineEmits<{
-  (e: 'close'): void
-  (e: 'cancel', order: PaymentOrder): void
-  (e: 'retry', order: PaymentOrder): void
-  (e: 'refund', order: PaymentOrder): void
-}>()
-
-function canRefund(order: PaymentOrder): boolean {
-  return canRefundStatus(order.status)
-}
-
-function formatDateTime(dateStr: string): string {
-  return formatOrderDateTime(dateStr)
-}
+const orderLines = computed<LedgerLine[]>(() => {
+  const order = props.order!
+  return [
+    { key: 'id', label: t('payment.orders.orderId'), value: `#${order.id}` },
+    { key: 'status', label: t('payment.orders.status'), status: order.status },
+    { key: 'number', label: t('payment.orders.orderNo'), value: order.out_trade_no },
+    { key: 'type', label: t('payment.admin.orderType'), value: t('payment.admin.' + order.order_type + 'Order', order.order_type) },
+    { key: 'user', label: t('payment.orders.userId'), value: `#${order.user_id}` },
+    { key: 'method', label: t('payment.orders.paymentMethod'), value: t('payment.methods.' + order.payment_type, order.payment_type) },
+  ]
+})
+const moneyLines = computed<LedgerLine[]>(() => {
+  const order = props.order!
+  const gateway = (amount: number) => formatPaymentAmount(amount, order.currency)
+  const credit = (amount: number) => groupReading(formatCny(amount))
+  const bonus = order.bonus_amount ?? 0
+  const lines: LedgerLine[] = []
+  if (order.fee_rate > 0) lines.push(
+    { key: 'base', label: t('payment.orders.baseAmount'), value: gateway(baseAmount.value) },
+    { key: 'fee', label: `${t('payment.orders.fee')} (${order.fee_rate}%)`, value: gateway(feeAmount.value) },
+  )
+  lines.push(
+    { key: 'paid', label: t('payment.orders.payAmount'), value: gateway(order.pay_amount ?? 0), strong: true },
+    { key: 'credited', label: t('payment.orders.creditedAmount'), value: credit(order.amount) },
+  )
+  if (bonus > 0) lines.push({ key: 'bonus', label: t('payment.orders.bonusAmount'), value: `+${credit(bonus)}` })
+  if (order.refund_amount) lines.push({ key: 'refund', label: t('payment.admin.refundAmount'), value: credit(order.refund_amount), tone: 'crit' })
+  if (order.refund_reason) lines.push({ key: 'reason', label: t('payment.admin.refundReason'), value: order.refund_reason, long: true })
+  return lines
+})
+const timeLines = computed<LedgerLine[]>(() => {
+  const order = props.order!
+  return [
+    { key: 'created', label: t('payment.orders.createdAt'), value: formatOrderDateTime(order.created_at) },
+    { key: 'expires', label: t('payment.admin.expiresAt'), value: formatOrderDateTime(order.expires_at) },
+    ...(order.paid_at ? [{ key: 'paid', label: t('payment.admin.paidAt'), value: formatOrderDateTime(order.paid_at) }] : []),
+    ...(order.completed_at ? [{ key: 'completed', label: t('payment.admin.completedAt'), value: formatOrderDateTime(order.completed_at) }] : []),
+  ]
+})
+const requestLines = computed<LedgerLine[]>(() => {
+  const order = props.order!
+  return [
+    { key: 'at', label: t('payment.admin.refundRequestedAt'), value: formatOrderDateTime(order.refund_requested_at ?? '') },
+    { key: 'by', label: t('payment.admin.refundRequestedBy'), value: order.refund_requested_by ? `#${order.refund_requested_by}` : '' },
+    { key: 'why', label: t('payment.admin.refundRequestReason'), value: order.refund_request_reason, long: true },
+  ]
+})
 </script>
+
+<style scoped>
+/* The log mirrors like every list: what at the left wall, when at the right, who on the axis; the detail under them. */
+.order-log { margin: 0; padding: 0; list-style: none; }
+.order-log > li { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 4px 8px; min-height: var(--ag-band); padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; overflow-wrap: anywhere; }
+.order-log > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+.order-log > li > span { text-align: center; }
+.order-log > li > time { text-align: right; }
+:root body .order-log > li > p:not(#ag) { grid-column: 1 / -1; margin: 0; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+@media (max-width: 767px) { .order-log > li { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: var(--ag-u); } .order-log > li > strong { grid-column: 1 / -1; } .order-log > li > span { text-align: left; } }
+</style>

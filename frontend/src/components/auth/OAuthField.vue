@@ -1,45 +1,51 @@
 <template>
-  <div>
-    <label class="input-label" :for="id">{{ t(field.label) }}</label>
-    <div class="flex flex-wrap items-center gap-3">
-      <div class="relative min-w-0 flex-[1_1_7rem]">
-        <input
-          :id="id"
-          v-model="value"
-          v-bind="$attrs"
-          :type="secret && visible ? 'text' : field.type"
-          :autocomplete="field.autocomplete"
-          :inputmode="kind === 'code' ? 'numeric' : undefined"
-          :maxlength="kind === 'code' ? 6 : undefined"
-          class="input w-full"
-          :class="{ 'oauth-secret': secret }"
-          :placeholder="field.prompt ? t(field.prompt) : '123456'"
-          :disabled="disabled"
-        />
-        <RevealButton v-if="secret" v-model="visible" :disabled="disabled" :aria-controls="id" />
-      </div>
-      <slot />
+  <div :class="$attrs.class">
+    <label class="input-label" :class="{ 'ag-auth-label': label }" :for="id">{{ label || t(field.label) }}<span v-if="label">{{ t(field.label) }}</span></label>
+    <div class="relative">
+      <input
+        :id="id"
+        v-model="value"
+        v-bind="inputAttrs"
+        :type="secret && visible ? 'text' : field.type"
+        :autocomplete="field.autocomplete"
+        :inputmode="kind === 'code' ? 'numeric' : undefined"
+        :maxlength="kind === 'code' ? 6 : undefined"
+        class="input"
+        :class="{ 'oauth-secret': secret, 'ag-auth-code': kind === 'code' }"
+        :disabled="disabled"
+      />
+      <RevealButton v-if="secret" v-model="visible" :disabled="disabled" :aria-controls="id" />
     </div>
+    <p v-if="hint" class="input-hint">{{ hint }}</p>
   </div>
 </template>
 
 <script lang="ts">
 const fields = {
-  email: { label: 'auth.emailLabel', prompt: 'auth.emailPlaceholder', type: 'email', autocomplete: 'username' },
-  password: { label: 'auth.passwordLabel', prompt: 'auth.passwordPlaceholder', type: 'password', autocomplete: 'current-password' },
-  'new-password': { label: 'auth.passwordLabel', prompt: 'auth.createPasswordPlaceholder', type: 'password', autocomplete: 'new-password' },
-  invitation: { label: 'auth.invitationCodeLabel', prompt: 'auth.invitationCodePlaceholder', type: 'text', autocomplete: 'off' },
-  code: { label: 'auth.verificationCode', prompt: '', type: 'text', autocomplete: 'one-time-code' }
+  email: { label: 'auth.emailLabel', type: 'email', autocomplete: 'username' },
+  password: { label: 'auth.passwordLabel', type: 'password', autocomplete: 'current-password' },
+  'new-password': { label: 'auth.passwordLabel', type: 'password', autocomplete: 'new-password' },
+  'confirm-password': { label: 'auth.confirmPassword', type: 'password', autocomplete: 'new-password' },
+  invitation: { label: 'auth.invitationCodeLabel', type: 'text', autocomplete: 'off' },
+  code: { label: 'auth.verificationCode', type: 'text', autocomplete: 'one-time-code' }
 } as const
 </script>
 
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useAttrs, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RevealButton from '@/components/common/RevealButton.vue'
 
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{ kind: keyof typeof fields; disabled?: boolean }>()
+const props = defineProps<{
+  kind: keyof typeof fields
+  disabled?: boolean
+  hint?: string
+  /** What the field is for, when its kind alone does not say it; the kind then stands at the label's right wall. */
+  label?: string
+}>()
+const attrs = useAttrs()
+const inputAttrs = computed(() => Object.fromEntries(Object.entries(attrs).filter(([name]) => name !== 'class')))
 const value = defineModel<string>({ required: true })
 const id = useId()
 const visible = ref(false)
@@ -50,6 +56,6 @@ const secret = computed(() => field.value.type === 'password')
 
 <style scoped>
 :root body input.oauth-secret:not(#ag) {
-  padding-inline-end: 46px !important;
+  padding-inline-end: 48px !important;
 }
 </style>

@@ -1,33 +1,24 @@
 <template>
-  <div class="card flex items-start justify-between gap-4 p-4" data-testid="balance-overflow-card">
-    <div class="min-w-0">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-        {{ t('userSubscriptions.balanceOverflow.title') }}
-      </h3>
-      <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
-        {{ t('userSubscriptions.balanceOverflow.description') }}
-      </p>
-      <p
-        v-if="!adminAllowed"
-        class="mt-1 text-xs text-amber-700 dark:text-amber-300"
-        data-testid="balance-overflow-admin-disabled"
-      >
-        {{ t('userSubscriptions.balanceOverflow.adminDisabled') }}
-      </p>
-    </div>
-    <Toggle
-      :aria-label="t('userSubscriptions.balanceOverflow.title')"
-      :model-value="adminAllowed && enabled"
-      :disabled="!adminAllowed || saving"
-      data-testid="balance-overflow-toggle"
-      @update:model-value="handleToggle"
-    />
+  <!-- What happens when the allowance is used up: it costs money, so both answers stay written beside the switch. -->
+  <div class="overflow-setting" data-testid="balance-overflow-card">
+    <SettingRow :label="t('userSubscriptions.balanceOverflow.title')" :hint="t('userSubscriptions.balanceOverflow.description')" keep>
+      <Toggle
+        compact
+        :aria-label="t('userSubscriptions.balanceOverflow.title')"
+        :model-value="adminAllowed && enabled"
+        :disabled="!adminAllowed || saving"
+        data-testid="balance-overflow-toggle"
+        @update:model-value="handleToggle"
+      />
+    </SettingRow>
+    <p v-if="!adminAllowed" class="overflow-setting-locked" data-testid="balance-overflow-admin-disabled">{{ t('userSubscriptions.balanceOverflow.adminDisabled') }}</p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SettingRow from '@/components/common/SettingRow.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import { userAPI } from '@/api'
 import { useAuthStore } from '@/stores/auth'
@@ -57,3 +48,9 @@ const handleToggle = async (value: boolean) => {
   }
 }
 </script>
+
+<style scoped>
+.overflow-setting { padding: calc(var(--ag-u) * 1.5); }
+@media (max-width: 767px) { .overflow-setting { padding: var(--ag-u); } }
+:root body .overflow-setting-locked:not(#ag) { margin: 4px 0 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); }
+</style>

@@ -72,13 +72,13 @@ async function record(page: Page, name: string, box: OverlayBox, extra: Record<s
 // The checks set their own viewport sizes, so they run once, in the desktop project.
 const desktopOnly = (info: TestInfo) => test.skip(info.project.name !== 'desktop', 'sets its own viewport sizes')
 
-interface Control { name: string; role: 'admin' | 'user'; path: string; trigger: string; panel: string }
+interface Control { name: string; role: 'admin' | 'user'; path: string; trigger: string; panel: string; /** On a phone the trigger waits in this fold. */ fold?: string }
 const CONTROLS: Control[] = [
-  { name: 'Users filters', role: 'admin', path: '/admin/users', trigger: 'users-filter-toggle', panel: 'users-filter-menu' },
+  { name: 'Users filters', role: 'admin', path: '/admin/users', trigger: 'users-filter-toggle', panel: 'users-filter-menu', fold: 'phone-filters-toggle' },
   { name: 'Users columns', role: 'admin', path: '/admin/users', trigger: 'users-column-toggle', panel: 'users-column-menu' },
   { name: 'Groups columns', role: 'admin', path: '/admin/groups', trigger: 'groups-column-toggle', panel: 'groups-column-menu' },
   { name: 'Subscriptions columns', role: 'admin', path: '/admin/subscriptions', trigger: 'subscriptions-column-toggle', panel: 'subscriptions-column-menu' },
-  { name: 'Usage columns (admin)', role: 'admin', path: '/admin/usage', trigger: 'usage-column-settings', panel: 'usage-column-menu' },
+  { name: 'Usage columns (admin)', role: 'admin', path: '/admin/usage?user_id=42', trigger: 'usage-column-settings', panel: 'usage-column-menu' },
   { name: 'Accounts columns', role: 'admin', path: '/admin/accounts', trigger: 'accounts-column-toggle', panel: 'accounts-column-menu' },
   { name: 'Accounts auto refresh', role: 'admin', path: '/admin/accounts', trigger: 'account-auto-refresh-toggle', panel: 'account-auto-refresh-menu' },
   { name: 'Keys columns', role: 'user', path: '/keys', trigger: 'keys-column-toggle', panel: 'keys-column-menu' },
@@ -99,12 +99,15 @@ test.describe('floating menus stay on screen', () => {
           await page.goto(control.path)
           const trigger = page.getByTestId(control.trigger).first()
           const panel = page.getByTestId(control.panel)
+          if (control.fold) await page.getByTestId(control.fold).click()
           await expect(trigger).toBeVisible()
 
           const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
           for (const width of widths) {
             const [tall, ...short] = heightsFor(width)
             await page.setViewportSize({ width, height: tall! })
+            const fold = control.fold ? page.getByTestId(control.fold) : null
+            if (fold && width < 640 && await fold.getAttribute('aria-expanded') === 'false') await fold.click()
             await trigger.scrollIntoViewIfNeeded()
             await trigger.click()
             await expect(panel).toBeVisible()

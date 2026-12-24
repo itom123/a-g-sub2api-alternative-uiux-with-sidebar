@@ -1,18 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OpsDashboardOverview } from '@/api/admin/ops'
-import { flushPromises, mount, shallowMount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import OpsDashboardHeader from '../OpsDashboardHeader.vue'
 import OpsRequestDetailsModal from '../OpsRequestDetailsModal.vue'
 import { resetAccountNameCacheForTests } from '../../utils/accountNameMap'
+import { formatTimeSpan } from '../../utils/opsFormatters'
 
-const { listRequestDetails, listAccounts, viewport } = vi.hoisted(() => ({
+const { listRequestDetails, listAccounts } = vi.hoisted(() => ({
   listRequestDetails: vi.fn(),
   listAccounts: vi.fn(),
-  viewport: { desktop: true },
 }))
 
-vi.mock('@vueuse/core', () => ({ useMediaQuery: () => ref(viewport.desktop) }))
 vi.mock('@/api/admin/ops', () => ({ opsAPI: { listRequestDetails } }))
 vi.mock('@/api/admin/accounts', () => ({ accountsAPI: { list: listAccounts } }))
 vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: vi.fn().mockResolvedValue([]) } } }))
@@ -25,6 +23,10 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   ...await importOriginal<typeof import('vue-i18n')>(),
   useI18n: () => ({ t: (key: string) => key }),
 }))
+
+// DataTable reads the viewport itself: cards below 1024px, a table above.
+const setViewport = (desktop: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({ matches: desktop, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }))
+const cell = (wrapper: Awaited<ReturnType<typeof openDetails>>, key: string) => wrapper.findAll(`tbody td[data-column="${key}"]`).map((td) => td.text())
 
 async function openDetails(sort: 'duration_desc' | 'ttft_desc') {
   const wrapper = mount(OpsRequestDetailsModal, {
@@ -40,7 +42,7 @@ describe('Ops request latency details', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     resetAccountNameCacheForTests()
-    viewport.desktop = true
+    setViewport(true)
     listRequestDetails.mockResolvedValue({
       items: [
         { kind: 'success', created_at: '2026-09-10T00:00:00Z', duration_ms: 12000, first_token_ms: 800, account_id: 101 },
@@ -58,17 +60,14 @@ describe('Ops request latency details', () => {
     })
   })
 
-  it('opens the TTFT card with first-token sorting and successful requests', async () => {
-    const wrapper = shallowMount(OpsDashboardHeader, {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('opens the TTFT room with first-token sorting and successful requests', async () => {
+    const wrapper = mount(OpsDashboardHeader, {
       props: { overview: {} as OpsDashboardOverview, platform: '', groupId: null, timeRange: '1h', queryMode: 'auto', loading: false, lastUpdated: null },
     })
     await flushPromises()
-    const button = wrapper.findAll('button').find((item) =>
-      item.text() === 'admin.ops.requestDetails.details' &&
-      item.element.parentElement?.textContent?.includes('TTFT'),
-    )
-    expect(button).toBeDefined()
-    await button!.trigger('click')
+    await wrapper.get('[data-limit="ttft"] button').trigger('click')
     expect(wrapper.emitted('openRequestDetails')).toEqual([[
       { title: 'admin.ops.ttftLabel', kind: 'success', sort: 'ttft_desc' },
     ]])
@@ -76,27 +75,79 @@ describe('Ops request latency details', () => {
   })
 
   it.each([true, false])('shows TTFT rather than total duration (desktop: %s)', async (desktop) => {
-    viewport.desktop = desktop
+    setViewport(desktop)
     const wrapper = await openDetails('ttft_desc')
     expect(listRequestDetails).toHaveBeenCalledWith(expect.objectContaining({ sort: 'ttft_desc' }))
     expect(wrapper.text()).toContain('admin.ops.ttftLabel')
     expect(wrapper.text()).toContain('800 ms')
     expect(wrapper.text()).toContain('0 ms')
-    expect(wrapper.text()).not.toContain('12000 ms')
-    expect(wrapper.text()).not.toContain('9000 ms')
-    expect(wrapper.text()).not.toContain('5000 ms')
-    if (desktop) expect(wrapper.findAll('tbody tr')[2].findAll('td')[5].text()).toBe('-')
-    else expect(wrapper.text()).toContain('admin.ops.ttftLabel: -')
+    expect(wrapper.text()).not.toContain('12,000 ms')
+    expect(wrapper.text()).not.toContain('9,000 ms')
+    expect(wrapper.text()).not.toContain('5,000 ms')
+    if (desktop) expect(cell(wrapper, 'latency')).toEqual(['800 ms', '0 ms', '—'])
+    else expect(wrapper.findAll('[data-field="latency"]').map((field) => field.get('.data-card-value').text())).toEqual(['800 ms', '0 ms', '—'])
     wrapper.unmount()
   })
 
   it('shows account names with id fallback in the account column', async () => {
     const wrapper = await openDetails('ttft_desc')
     expect(wrapper.text()).toContain('admin.ops.requestDetails.table.account')
-    const accountCells = wrapper.findAll('tbody tr').map(tr => tr.findAll('td')[4].text())
-    expect(accountCells).toEqual(['acc-alpha', 'acc-beta', '#999'])
+    expect(cell(wrapper, 'account')).toEqual(['acc-alpha', 'acc-beta', '#999'])
     // 999 不在账号映射里，应触发一次强制刷新重建缓存
     expect(listAccounts).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  // Until 23 December 2026 the list read the last hour whatever custom range the page showed.
+  it('reads the custom range the page shows, says its two ends, and follows a new one', async () => {
+    const range = { timeRange: 'custom', customStartTime: '2026-09-08T08:00:00.000Z', customEndTime: '2026-09-10T20:30:00.000Z' }
+    const wrapper = mount(OpsRequestDetailsModal, {
+      props: { modelValue: false, ...range, preset: { title: 'admin.ops.requestDetails.title' } },
+      global: { stubs: { BaseDialog: { template: '<div><slot /></div>' }, Pagination: true } },
+    })
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    expect(listRequestDetails).toHaveBeenLastCalledWith(expect.objectContaining({ start_time: range.customStartTime, end_time: range.customEndTime }))
+    expect(wrapper.get('[data-testid="ops-requests-range"]').text()).toBe(formatTimeSpan(range.customStartTime, range.customEndTime))
+
+    await wrapper.setProps({ customEndTime: '2026-09-09T10:00:00.000Z' })
+    await flushPromises()
+    expect(listRequestDetails).toHaveBeenCalledTimes(2)
+    expect(listRequestDetails).toHaveBeenLastCalledWith(expect.objectContaining({ start_time: range.customStartTime, end_time: '2026-09-09T10:00:00.000Z' }))
+    wrapper.unmount()
+  })
+
+  it('reads the last hour while a custom range has no ends yet, and says so', async () => {
+    const wrapper = await openDetails('duration_desc')
+    await wrapper.setProps({ timeRange: 'custom' })
+    await flushPromises()
+    const { start_time: start, end_time: end } = listRequestDetails.mock.lastCall![0]
+    expect(Date.parse(end) - Date.parse(start)).toBe(60 * 60 * 1000)
+    expect(wrapper.get('[data-testid="ops-requests-range"]').text()).toBe('admin.ops.requestDetails.rangeLabel')
+    wrapper.unmount()
+  })
+
+  it.each([
+    [{ title: 'admin.ops.ttftLabel', kind: 'success' as const }, 'admin.ops.requestDetails.title · admin.ops.ttftLabel', false],
+    [{ title: 'admin.ops.requestDetails.title', kind: 'error' as const }, 'admin.ops.requestDetails.title · admin.ops.requestDetails.kind.error', true],
+    [{ title: 'admin.ops.requestDetails.title' }, 'admin.ops.requestDetails.title', true],
+  ])('names what it lists (%o) and offers a door only where a failure may stand', async (preset, title, doors) => {
+    const wrapper = mount(OpsRequestDetailsModal, {
+      props: { modelValue: false, timeRange: '1h', preset },
+      global: { stubs: { BaseDialog: { props: ['title'], template: '<div :data-title="title"><slot /></div>' }, Pagination: true } },
+    })
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    expect(wrapper.get('[data-title]').attributes('data-title')).toBe(title)
+    expect(wrapper.find('th[data-column="actions"]').exists()).toBe(doors)
+    wrapper.unmount()
+  })
+
+  it('does not call a list that failed to load an empty one', async () => {
+    listRequestDetails.mockReset().mockRejectedValue(new Error('Network Error'))
+    const wrapper = await openDetails('duration_desc')
+    expect(wrapper.text()).toContain('admin.ops.requestDetails.failedToLoad')
+    expect(wrapper.text()).not.toContain('admin.ops.requestDetails.empty')
     wrapper.unmount()
   })
 
@@ -104,7 +155,7 @@ describe('Ops request latency details', () => {
     const wrapper = await openDetails('duration_desc')
     expect(listRequestDetails).toHaveBeenCalledWith(expect.objectContaining({ sort: 'duration_desc' }))
     expect(wrapper.text()).toContain('admin.ops.requestDetails.table.duration')
-    expect(wrapper.text()).toContain('12000 ms')
+    expect(wrapper.text()).toContain('12,000 ms')
     expect(wrapper.text()).not.toContain('800 ms')
     wrapper.unmount()
   })

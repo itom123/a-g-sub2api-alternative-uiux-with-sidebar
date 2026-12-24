@@ -43,6 +43,8 @@ describe('SupportedModelChip', () => {
         await wrapper.find('[tabindex="0"]').trigger('mouseenter')
         await nextTick()
         const tooltip = document.body.querySelector('[role="tooltip"]')
+        // These are not yet the prices this account pays.
+        expect(tooltip?.textContent).toContain('catalog.beforeRate')
         expect(tooltip?.textContent).toContain(`${pricingKeyPrefix}.billingModeVideo`)
         expect(tooltip?.textContent).toContain(`${pricingKeyPrefix}.videoPrice`)
         expect(tooltip?.textContent).toContain(`¥0.05 ${pricingKeyPrefix}.unitPerSecond`)

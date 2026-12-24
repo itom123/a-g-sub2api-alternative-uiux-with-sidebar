@@ -68,7 +68,9 @@ function externalTooltip({ chart, tooltip }: { chart: Chart; tooltip: TooltipMod
   // Use space outside the plot first. On short screens, keep the selected point clear.
   const above = canvas.top - bounds.height - 8
   const below = canvas.bottom + 8
-  const preferredTop = below + bounds.height <= bottom ? below : above >= top ? above
+  // On a phone the key under the plot reads out the same moment, so the inspector opens above it there.
+  const preferredTop = width < 768 && above >= top ? above
+    : below + bounds.height <= bottom ? below : above >= top ? above
     : y + bounds.height + 16 <= bottom ? y + 16 : y - bounds.height - 16
   const preferredLeft = x + 16 + bounds.width <= right ? x + 16 : x - bounds.width - 16
   element.style.left = `${Math.max(left, Math.min(preferredLeft, right - bounds.width))}px`

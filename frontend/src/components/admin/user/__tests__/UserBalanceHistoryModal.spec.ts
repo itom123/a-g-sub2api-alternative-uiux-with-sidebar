@@ -5,7 +5,7 @@ import UserBalanceHistoryModal from '../UserBalanceHistoryModal.vue'
 
 const mocks = vi.hoisted(() => ({ getUserBalanceHistory: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI: { users: mocks } }))
-vi.mock('@/utils/format', () => ({ formatDateTime: () => 'date' }))
+vi.mock('@/utils/format', () => ({ formatDateOnly: () => 'day', formatDateTime: () => 'date', formatDateTimeToMinute: () => 'date' }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
 beforeEach(() => { vi.clearAllMocks(); vi.spyOn(console, 'error').mockImplementation(() => {}) })

@@ -1,17 +1,10 @@
 <template>
-  <div
-    class="ag-priority group/priority inline-flex h-7 items-center rounded-lg border transition-colors duration-150"
-    :class="[
-      editing || dirty
-        ? 'ag-priority-active border-primary-300 bg-primary-50/70 dark:border-primary-700 dark:bg-primary-900/20'
-        : 'border-transparent hover:border-gray-200 hover:bg-gray-50 dark:hover:border-dark-600 dark:hover:bg-dark-700/60'
-    ]"
-    data-testid="account-priority-cell"
-  >
+  <!-- One control of three rooms: less, the number, more. At rest only the number stands in a row; its walls and steps come
+       with the pointer or the focus. On a card and on a touch screen they always show. -->
+  <div class="ag-priority" :class="{ 'ag-priority-active': editing || dirty }" data-testid="account-priority-cell">
     <button
       type="button"
-      class="ag-priority-step flex h-full w-6 items-center justify-center rounded-l-lg text-gray-500 opacity-0 transition hover:bg-gray-200/70 hover:text-primary-600 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-transparent disabled:hover:text-gray-300 dark:disabled:text-dark-600 dark:disabled:hover:text-dark-600 group-hover/priority:opacity-100 group-focus-within/priority:opacity-100 dark:text-gray-400 dark:hover:bg-dark-600 dark:hover:text-primary-400 [@media(hover:none)]:opacity-100"
-      :class="{ '!opacity-100': editing || dirty }"
+      class="ag-priority-step opacity-0"
       :disabled="saving || draft <= MIN_PRIORITY"
       :title="t('admin.accounts.priorityQuick.raise')"
       :aria-label="t('admin.accounts.priorityQuick.raise')"
@@ -27,7 +20,7 @@
       v-model="inputValue"
       type="text"
       inputmode="numeric"
-      class="h-full w-10 border-0 bg-transparent p-0 text-center font-mono text-sm tabular-nums text-gray-900 focus:outline-none focus:ring-0 dark:text-white"
+      class="ag-priority-value"
       :aria-label="t('admin.accounts.columns.priority')"
       data-testid="account-priority-input"
       @keydown.enter.prevent="commitInput"
@@ -39,25 +32,19 @@
     <button
       v-else
       type="button"
-      class="relative flex h-full min-w-[2rem] items-center justify-center px-1 font-mono text-sm tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-      :class="dirty ? 'font-semibold text-primary-600 dark:text-primary-400' : 'text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'"
+      class="ag-priority-value"
       :disabled="saving"
       :title="t('admin.accounts.priorityQuick.editHint')"
       data-testid="account-priority-value"
       @click="startEditing"
     >
       {{ draft }}
-      <span
-        v-if="saving"
-        class="absolute -right-0.5 top-1 h-1.5 w-1.5 animate-pulse rounded-full bg-primary-500"
-        data-testid="account-priority-saving"
-      />
+      <span v-if="saving" class="ag-priority-saving animate-pulse" data-testid="account-priority-saving" />
     </button>
 
     <button
       type="button"
-      class="ag-priority-step flex h-full w-6 items-center justify-center rounded-r-lg text-gray-500 opacity-0 transition hover:bg-gray-200/70 hover:text-primary-600 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-transparent disabled:hover:text-gray-300 dark:disabled:text-dark-600 dark:disabled:hover:text-dark-600 group-hover/priority:opacity-100 group-focus-within/priority:opacity-100 dark:text-gray-400 dark:hover:bg-dark-600 dark:hover:text-primary-400 [@media(hover:none)]:opacity-100"
-      :class="{ '!opacity-100': editing || dirty }"
+      class="ag-priority-step opacity-0"
       :disabled="saving || draft >= MAX_PRIORITY"
       :title="t('admin.accounts.priorityQuick.lower')"
       :aria-label="t('admin.accounts.priorityQuick.lower')"
@@ -177,3 +164,24 @@ onBeforeUnmount(() => {
   if (saveTimer) void save()
 })
 </script>
+
+<style scoped>
+.ag-priority { display: inline-grid; grid-template-columns: 32px 48px 32px; gap: 1px; width: max-content; }
+:root body .ag-priority:not(#ag):not(#ag) { border: 1px solid transparent !important; }
+:root body .ag-priority > *:not(#ag):not(#ag) { position: relative; display: grid; place-items: center; width: 100%; min-width: 0; height: 32px; min-height: 0; padding: 0; border: 0; background: var(--ag-paper) !important; font: inherit; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; font-variant-numeric: tabular-nums; }
+:root body .ag-priority > .ag-priority-value:not(#ag):not(#ag) { opacity: 1 !important; font-weight: 400; }
+:root body .ag-priority-active > .ag-priority-value:not(#ag):not(#ag) { font-weight: 700; }
+:root body .ag-priority > :focus-visible:not(#ag):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+:root body .ag-priority > input:not(#ag):not(#ag) { outline: 0; box-shadow: none; }
+.ag-priority-saving { position: absolute; inset: auto 0 0; height: 2px; background: var(--ag-ink); }
+/* The walls and the steps come and go together; a step at its limit is a pale mark. */
+.ag-priority:is(:hover, :focus-within, .ag-priority-active), .data-card .ag-priority { background: var(--ag-rule); }
+:root body .ag-priority:is(:hover, :focus-within, .ag-priority-active) > .ag-priority-step:not(#ag):not(#ag), :root body .data-card .ag-priority > .ag-priority-step:not(#ag):not(#ag) { opacity: 1 !important; }
+:root body .ag-priority > .ag-priority-step:disabled:not(#ag):not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .data-card .ag-priority > *:not(#ag):not(#ag) { height: 40px; }
+.data-card .ag-priority { grid-template-columns: 40px 48px 40px; }
+@media (hover: none) {
+  .ag-priority { background: var(--ag-rule); }
+  :root body .ag-priority > .ag-priority-step:not(#ag):not(#ag) { opacity: 1 !important; }
+}
+</style>

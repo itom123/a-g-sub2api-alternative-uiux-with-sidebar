@@ -1,21 +1,23 @@
 <template>
   <AppLayout>
-    <div class="space-y-4">
-      <!-- Filters -->
-      <div class="card p-4">
-        <div class="flex flex-wrap items-center gap-3">
-          <Select :aria-label="t('common.status')" v-model="currentFilter" :options="statusFilters" class="w-36" @change="handlePageChange(1)" />
-          <div class="flex flex-1 items-center justify-end gap-2">
+    <TablePageLayout ref="listPage" :cards="compactCards">
+      <template #filters>
+        <RecordToolbar>
+          <template #search>
+            <Select :aria-label="t('common.status')" v-model="currentFilter" :options="statusFilters" @change="handlePageChange(1)" />
+          </template>
+          <template #primary>
+            <button class="btn btn-primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
+          </template>
+          <template #tools>
             <button @click="fetchOrders" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')">
               <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
             </button>
-            <button class="btn btn-primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Table -->
-      <OrderTable :orders="orders" :loading="loading">
+          </template>
+        </RecordToolbar>
+      </template>
+      <template #table>
+      <OrderTable :orders="orders" :loading="loading" :failed="loadFailed" :cards="compactCards" @retry="fetchOrders">
         <template #actions="{ row, mobile }">
           <RowActions
             :mobile="mobile"
@@ -26,8 +28,8 @@
           />
         </template>
       </OrderTable>
-
-      <!-- Pagination -->
+      </template>
+      <template #pagination>
       <Pagination
         v-if="pagination.total > 0"
         :page="pagination.page"
@@ -36,64 +38,63 @@
         @update:page="handlePageChange"
         @update:pageSize="handlePageSizeChange"
       />
-    </div>
-
-    <!-- Cancel Confirm Dialog -->
-    <BaseDialog :show="!!cancelTargetId" :title="t('payment.orders.cancel')" width="narrow" @close="cancelTargetId = null">
-      <p class="text-sm text-gray-600 dark:text-gray-300">{{ t('payment.confirmCancel') }}</p>
-      <template #footer>
-        <div class="flex justify-end gap-3">
-          <button class="btn btn-secondary" @click="cancelTargetId = null">{{ t('common.cancel') }}</button>
-          <button class="btn btn-danger" :disabled="actionLoading" @click="confirmCancel">{{ actionLoading ? t('common.processing') : t('payment.orders.cancel') }}</button>
-        </div>
       </template>
-    </BaseDialog>
+    </TablePageLayout>
 
-    <!-- Refund Dialog -->
+    <ConfirmDialog
+      :show="!!cancelTarget"
+      :title="t('payment.orders.cancel')"
+      :message="t('payment.confirmCancel')"
+      :subject="cancelTarget ? `${cancelTarget.out_trade_no || `#${cancelTarget.id}`} · ${formatPaymentAmount(cancelTarget.pay_amount, cancelTarget.currency)}` : ''"
+      :confirm-text="actionLoading ? t('common.processing') : t('payment.orders.cancel')"
+      :cancel-text="t('common.back')"
+      :confirm-disabled="actionLoading"
+      danger
+      @confirm="confirmCancel"
+      @cancel="cancelTargetId = null"
+    />
+
     <BaseDialog :show="!!refundTarget" :title="t('payment.orders.requestRefund')" @close="refundTarget = null">
-      <div v-if="refundTarget" class="space-y-4">
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-800">
-          <div class="flex justify-between text-sm">
-            <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderId') }}</span>
-            <span class="font-mono text-gray-900 dark:text-white">#{{ refundTarget.id }}</span>
+      <div v-if="refundTarget" class="ag-sections">
+        <PaymentFacts :facts="refundFacts" />
+        <div class="ag-form">
+          <div class="ag-wide">
+            <label :for="`${fieldId}-refund-reason`" class="input-label">{{ t('payment.refundReason') }}</label>
+            <textarea :id="`${fieldId}-refund-reason`" v-model="refundReason" rows="3" class="input" :placeholder="t('payment.refundReasonPlaceholder')" />
           </div>
-          <div class="mt-2 flex justify-between text-sm">
-            <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.amount') }}</span>
-            <span class="text-gray-900 dark:text-white">{{ formatCny(refundTarget.amount) }}</span>
-          </div>
-        </div>
-        <div>
-          <label :for="`${fieldId}-refund-reason`" class="input-label">{{ t('payment.refundReason') }}</label>
-          <textarea :id="`${fieldId}-refund-reason`" v-model="refundReason" rows="3" class="input mt-1 w-full" :placeholder="t('payment.refundReasonPlaceholder')" />
         </div>
       </div>
       <template #footer>
-        <div class="flex justify-end gap-3">
-          <button class="btn btn-secondary" @click="refundTarget = null">{{ t('common.cancel') }}</button>
-          <button class="btn btn-primary" :disabled="actionLoading || !refundReason.trim()" @click="confirmRefund">{{ actionLoading ? t('common.processing') : t('payment.orders.requestRefund') }}</button>
-        </div>
+        <button class="btn btn-secondary" @click="refundTarget = null">{{ t('common.cancel') }}</button>
+        <button class="btn btn-primary" :disabled="actionLoading || !refundReason.trim()" @click="confirmRefund">{{ actionLoading ? t('common.processing') : t('payment.orders.requestRefund') }}</button>
       </template>
     </BaseDialog>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { formatCny } from '@/utils/currency'
+import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
+import { formatCny, groupReading } from '@/utils/currency'
 
 import { useId, ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores'
+import { useCompactCards } from '@/composables/useCompactCards'
 import { paymentAPI } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import type { PaymentOrder } from '@/types/payment'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import Icon from '@/components/icons/Icon.vue'
 import OrderTable from '@/components/payment/OrderTable.vue'
+import PaymentFacts from '@/components/payment/PaymentFacts.vue'
+import { formatPaymentAmount } from '@/components/payment/currency'
 
 const fieldId = useId()
 
@@ -101,18 +102,26 @@ const { t } = useI18n()
 const router = useRouter()
 const appStore = useAppStore()
 
+const listPage = ref<InstanceType<typeof TablePageLayout> | null>(null)
+const compactCards = useCompactCards(listPage)
 const loading = ref(false)
+const loadFailed = ref(false)
 const actionLoading = ref(false)
 const orders = ref<PaymentOrder[]>([])
 const refundEligibleProviders = ref<Set<string>>(new Set())
 const currentFilter = ref('')
 const cancelTargetId = ref<number | null>(null)
+const cancelTarget = computed(() => orders.value.find(order => order.id === cancelTargetId.value) ?? null)
 const refundTarget = ref<PaymentOrder | null>(null)
 const refundReason = ref('')
+const refundFacts = computed(() => refundTarget.value ? [
+  { key: 'number', label: t('payment.orders.orderNo'), value: refundTarget.value.out_trade_no || `#${refundTarget.value.id}`, title: `#${refundTarget.value.id}`, words: true },
+  { key: 'amount', label: t('payment.orders.amount'), value: groupReading(formatCny(refundTarget.value.amount)) },
+] : [])
 const pagination = reactive({ page: 1, page_size: 20, total: 0 })
 
 const statusFilters = computed(() => [
-  { value: '', label: t('common.all') },
+  { value: '', label: t('payment.admin.allStatuses') },
   { value: 'PENDING', label: t('payment.status.pending') },
   { value: 'COMPLETED', label: t('payment.status.completed') },
   { value: 'FAILED', label: t('payment.status.failed') },
@@ -129,7 +138,9 @@ async function fetchOrders() {
     })
     orders.value = res.data.items || []
     pagination.total = res.data.total || 0
+    loadFailed.value = false
   } catch (err: unknown) {
+    loadFailed.value = true
     appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
   } finally {
     loading.value = false

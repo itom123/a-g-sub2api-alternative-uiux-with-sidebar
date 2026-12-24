@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Toggle from '@/components/common/Toggle.vue'
-import Icon from '@/components/icons/Icon.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import { useId, ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import QuotaDimensionRow from './QuotaDimensionRow.vue'
@@ -135,23 +135,19 @@ const dailyFixedHint = computed(() =>
 </script>
 
 <template>
-  <div class="rounded-lg border border-gray-200 dark:border-dark-600">
-      <!-- Header: toggle + collapse -->
-      <div class="flex items-center justify-between p-4" :class="{ 'pb-0': localEnabled && !collapsed }">
-        <div class="flex items-center gap-2 flex-1 cursor-pointer" @click="localEnabled && (collapsed = !collapsed)">
-          <Icon name="chevronDown" size="sm" v-if="localEnabled" class="text-gray-400 transition-transform" :class="{ '-rotate-90': collapsed }" />
-          <div>
-            <label :for="`${fieldId}-switch-local-enabled`" class="input-label mb-0 cursor-pointer">{{ t('admin.accounts.quotaLimitToggle') }}</label>
-            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.quotaLimitToggleHint') }}
-            </p>
-          </div>
-        </div>
-        <Toggle :id="`${fieldId}-switch-local-enabled`" v-model="localEnabled" :aria-label="t('admin.accounts.quotaLimitToggle')" />
-      </div>
-
-      <!-- Collapsible content -->
-      <div v-if="localEnabled && !collapsed" class="space-y-2 p-4 pt-3">
+  <!-- Day, week, total: three limits side by side under one switch. -->
+  <SetSection bare :title="t('admin.accounts.quotaLimit')">
+    <template v-if="localEnabled" #left>
+      <button type="button" class="btn btn-secondary" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+        {{ collapsed ? t('common.expand') : t('common.collapse') }}
+      </button>
+    </template>
+    <template #right>
+      <Toggle v-model="localEnabled" compact :aria-label="t('admin.accounts.quotaLimitToggle')" :aria-describedby="`${fieldId}-hint`" />
+      <p :id="`${fieldId}-hint`" class="input-hint">{{ t('admin.accounts.quotaLimitToggleHint') }}</p>
+    </template>
+    <template v-if="localEnabled && !collapsed" #default>
+      <div class="ag-rooms" data-stack style="--ag-rooms: 3">
         <!-- Daily quota -->
         <QuotaDimensionRow
           dim="daily"
@@ -169,7 +165,6 @@ const dailyFixedHint = computed(() =>
           :hint-fixed="dailyFixedHint"
           :hour-options="hourOptions"
           :day-options="dayOptions"
-          :timezone-options="timezoneOptions"
           @update:limit="emit('update:dailyLimit', $event)"
           @update:notify-enabled="emit('update:quotaNotifyDailyEnabled', $event)"
           @update:notify-threshold="emit('update:quotaNotifyDailyThreshold', $event)"
@@ -196,7 +191,6 @@ const dailyFixedHint = computed(() =>
           :hint-fixed="weeklyFixedHint"
           :hour-options="hourOptions"
           :day-options="dayOptions"
-          :timezone-options="timezoneOptions"
           @update:limit="emit('update:weeklyLimit', $event)"
           @update:notify-enabled="emit('update:quotaNotifyWeeklyEnabled', $event)"
           @update:notify-threshold="emit('update:quotaNotifyWeeklyThreshold', $event)"
@@ -219,16 +213,19 @@ const dailyFixedHint = computed(() =>
           :reset-mode="null"
           :reset-hour="null"
           :reset-day="null"
-          :reset-timezone="null"
+          :reset-timezone="resetTimezone"
+          :timezone-options="dailyResetMode === 'fixed' || weeklyResetMode === 'fixed' ? timezoneOptions : undefined"
           :hint-rolling="t('admin.accounts.quotaTotalLimitHint')"
           hint-fixed=""
           :hour-options="hourOptions"
           :day-options="dayOptions"
           @update:limit="emit('update:totalLimit', $event)"
+          @update:reset-timezone="emit('update:resetTimezone', $event)"
           @update:notify-enabled="emit('update:quotaNotifyTotalEnabled', $event)"
           @update:notify-threshold="emit('update:quotaNotifyTotalThreshold', $event)"
           @update:notify-threshold-type="emit('update:quotaNotifyTotalThresholdType', $event)"
         />
       </div>
-  </div>
+    </template>
+  </SetSection>
 </template>

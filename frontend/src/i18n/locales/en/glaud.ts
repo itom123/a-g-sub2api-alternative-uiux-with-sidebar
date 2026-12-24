@@ -1,4 +1,9 @@
 export default {
+  "savedCount": "Recordings saved",
+  "storageUsed": "Storage used",
+  "originalsKept": "Originals kept",
+  "transcriptsKept": "Transcripts kept",
+  "purpose": "Purpose",
   "engine": "Transcription engine",
   "running": "Running",
   "stopped": "Stopped",
@@ -27,7 +32,7 @@ export default {
   "storageHeadroom": "Minimum free disk space",
   "workerLimits": "Configured limits",
   "unknownHealth": "Status unknown",
-  "title": "Glaud",
+  "title": "Glaud transcription",
   "navTitle": "Glaud transcription",
   "adminTitle": "Glaud access",
   "intro": "Upload a recording to transcribe speech and label speakers.",
@@ -48,8 +53,9 @@ export default {
   "expired": "Your previous request expired.",
   "invited": "Every AG account can apply. An administrator reviews each request. We email you when approved.",
   "uploadTitle": "Upload a recording",
-  "file": "Audio or video file",
-  "uploadHint": "Up to 2 GiB. Keep this page open until the upload finishes.",
+  "file": "Choose audio or video file",
+  "fileMax": "Up to 2 GiB per file.",
+  "uploadHint": "Keep this page open until the upload finishes.",
   "upload": "Upload recording",
   "resume": "Resume upload",
   "cancel": "Cancel",
@@ -115,7 +121,17 @@ export default {
     "done": "Ready",
     "failed": "Failed"
   },
+  "deliveryStates": {
+    "none": "—",
+    "pending": "Pending",
+    "sending": "Sending",
+    "sent": "Sent",
+    "failed": "Delivery failed",
+    "unknown": "Unconfirmed",
+    "cancelled": "Cancelled"
+  },
   "delivery": {
+    "none": "No approval email",
     "pending": "Approval email pending",
     "sending": "Sending approval email",
     "sent": "Approval email sent",

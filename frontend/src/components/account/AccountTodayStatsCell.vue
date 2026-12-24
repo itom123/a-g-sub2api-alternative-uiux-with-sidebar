@@ -1,79 +1,27 @@
 <template>
-  <div>
-    <!-- Loading state -->
-    <div v-if="props.loading && !props.stats" class="space-y-0.5">
-      <div class="h-3 w-12 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-      <div class="h-3 w-16 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-      <div class="h-3 w-10 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-    </div>
-
-    <!-- Error state -->
-    <div v-else-if="props.error && !props.stats" class="text-xs text-red-500">
-      {{ props.error }}
-    </div>
-
-    <!-- Stats data -->
-    <div v-else-if="props.stats" class="space-y-0.5 text-xs">
-      <!-- Requests -->
-      <div class="flex items-center gap-1">
-        <span class="text-gray-500 dark:text-gray-400"
-          >{{ t('admin.accounts.stats.requests') }}:</span
-        >
-        <span class="font-medium text-gray-700 dark:text-gray-300">{{
-          formatNumber(props.stats.requests)
-        }}</span>
-      </div>
-      <!-- Tokens -->
-      <div class="flex items-center gap-1">
-        <span class="text-gray-500 dark:text-gray-400"
-          >{{ t('admin.accounts.stats.tokens') }}:</span
-        >
-        <span class="font-medium text-gray-700 dark:text-gray-300">{{
-          formatTokens(props.stats.tokens)
-        }}</span>
-      </div>
-      <!-- Cost (Account) -->
-      <div class="flex items-center gap-1">
-        <span class="text-gray-500 dark:text-gray-400">{{ t('usage.accountBilled') }}:</span>
-        <span class="font-medium text-emerald-600 dark:text-emerald-400">{{
-          formatCurrency(props.stats.cost)
-        }}</span>
-      </div>
-      <!-- Cost (User/API Key) -->
-      <div v-if="props.stats.user_cost != null" class="flex items-center gap-1">
-        <span class="text-gray-500 dark:text-gray-400">{{ t('usage.userBilled') }}:</span>
-        <span class="font-medium text-gray-700 dark:text-gray-300">{{
-          formatCurrency(props.stats.user_cost)
-        }}</span>
-      </div>
-      <!-- Upstream errors (absent when ops monitoring is disabled) -->
-      <div
-        v-if="props.stats.upstream_errors != null"
-        class="flex items-center gap-1"
-        data-testid="today-upstream-errors"
-      >
-        <span class="text-gray-500 dark:text-gray-400"
-          >{{ t('admin.accounts.stats.upstreamErrors') }}:</span
-        >
-        <span
-          :class="[
-            'font-medium',
-            props.stats.upstream_errors > 0
-              ? 'text-red-600 dark:text-red-400'
-              : 'text-gray-700 dark:text-gray-300'
-          ]"
-          >{{ formatNumber(props.stats.upstream_errors) }}</span
-        >
-      </div>
-    </div>
-
-    <!-- No data -->
-    <div v-else class="text-xs text-gray-400">-</div>
-  </div>
+  <!-- Two lines: what came and what failed; what it used and what it cost. The hint names all five. -->
+  <span v-if="props.loading && !props.stats" class="inline-block h-3 w-24 animate-pulse rounded bg-gray-200 dark:bg-gray-700" role="status" :aria-label="t('common.loading')"></span>
+  <span v-else-if="props.error && !props.stats" class="badge badge-warning">{{ props.error }}</span>
+  <HelpTooltip v-else-if="props.stats" :spaced="false" width-class="w-max" class="ag-account-today">
+    <template #trigger>
+      <span class="ag-account-today-lines">
+        <span>
+          {{ formatNumber(props.stats.requests) }} {{ t('admin.accounts.requestUnit') }}<span v-if="props.stats.upstream_errors != null" data-testid="today-upstream-errors"> · <span :class="{ 'text-red-600 font-semibold': props.stats.upstream_errors > 0 }">{{ t('admin.accounts.stats.errorCount', { count: formatNumber(props.stats.upstream_errors) }) }}</span></span>
+        </span>
+        <span>{{ formatTokens(props.stats.tokens) }} · {{ formatCurrency(props.stats.cost) }}</span>
+      </span>
+    </template>
+    <dl class="ag-account-today-facts">
+      <template v-for="fact in facts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></template>
+    </dl>
+  </HelpTooltip>
+  <span v-else>—</span>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import type { WindowStats } from '@/types'
 import { formatNumber, formatCurrency } from '@/utils/format'
 
@@ -101,4 +49,24 @@ const formatTokens = (tokens: number): string => {
   }
   return tokens.toString()
 }
+
+const facts = computed(() => {
+  const stats = props.stats
+  if (!stats) return []
+  return [
+    { label: t('admin.accounts.stats.requests'), value: formatNumber(stats.requests) },
+    { label: t('admin.accounts.stats.tokens'), value: formatTokens(stats.tokens) },
+    { label: t('usage.accountBilled'), value: formatCurrency(stats.cost) },
+    ...(stats.user_cost != null ? [{ label: t('usage.userBilled'), value: formatCurrency(stats.user_cost) }] : []),
+    ...(stats.upstream_errors != null ? [{ label: t('admin.accounts.stats.upstreamErrors'), value: formatNumber(stats.upstream_errors) }] : []),
+  ]
+})
 </script>
+
+<style scoped>
+.ag-account-today-lines { display: grid; justify-items: center; cursor: help; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.data-card .ag-account-today-lines { justify-items: end; white-space: normal; }
+.ag-account-today-facts { display: grid; grid-template-columns: auto auto; gap: 4px 24px; margin: 0; }
+.ag-account-today-facts :is(dt, dd) { margin: 0; }
+.ag-account-today-facts dd { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+</style>

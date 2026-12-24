@@ -1,133 +1,33 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
+    <div class="ag-set">
       <UserDashboardBalanceWarning v-if="authStore.user" :profile="authStore.user" />
-      <!-- 额度用完后是否使用余额（用户开关，受管理员许可约束） -->
-      <SubscriptionBalanceOverflowCard v-if="!loading && subscriptions.length > 0" />
-
-      <!-- Loading State -->
       <PageLoading v-if="loading" />
-
-      <!-- Empty State -->
-      <div v-else-if="subscriptions.length === 0" class="card p-12 text-center">
-        <div
-          class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-dark-700"
-        >
-          <Icon name="creditCard" size="xl" class="text-gray-400" />
+      <!-- A list that did not load is not an empty one -->
+      <EmptyState v-else-if="failed" :title="t('userSubscriptions.failedToLoad')" :action-text="t('subscriptionProgress.retry')" :action-icon="false" @action="loadSubscriptions" />
+      <EmptyState v-else-if="subscriptions.length === 0" :title="t('userSubscriptions.noActiveSubscriptions')" :description="t('userSubscriptions.noActiveSubscriptionsDesc')" />
+      <template v-else>
+        <!-- One room each, row by row: what is used, until when, at what rate -->
+        <div class="ag-rooms" data-stack :style="{ '--ag-rooms': columns }">
+          <PlanRoom v-for="(subscription, index) in subscriptions" :key="subscription.id" :name="subscription.group?.name || t('payment.groupFallback', { id: subscription.group_id })" :facts="factsOf(subscription)" :style="lastRoom(index, subscriptions.length, columns)">
+            <p>{{ platformLabel(subscription.group?.platform || '') }}</p>
+            <strong :style="{ '--ag-digits': digits }">{{ figureOf(subscription) }}</strong>
+            <div class="subscription-meter" :data-lined="limited || undefined">
+              <SubscriptionQuotaProgress v-if="subscription.group?.weekly_limit_usd" :window="getWeeklyWindow(subscription)" />
+              <span v-else class="subscription-meter-open" aria-hidden="true" />
+            </div>
+            <p>{{ weeklyLine(subscription) }}</p>
+            <p v-if="subscription.group?.description" data-note>{{ subscriptionWeeklyCopy(subscription.group.description) }}</p>
+            <template #floor>
+              <!-- What can be done with it; what cannot be renewed says its state in the same place -->
+              <button v-if="subscription.status === 'active'" type="button" class="btn btn-secondary" @click="router.push({ path: '/purchase', query: { tab: 'subscription', group: String(subscription.group_id) } })">{{ t('payment.renewNow') }}</button>
+              <span v-else class="badge" :class="subscription.status === 'expired' ? 'badge-gray' : 'badge-danger'">{{ t(`userSubscriptions.status.${subscription.status}`) }}</span>
+            </template>
+          </PlanRoom>
         </div>
-        <h3 class="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
-          {{ t('userSubscriptions.noActiveSubscriptions') }}
-        </h3>
-        <p class="text-gray-500 dark:text-dark-400">
-          {{ t('userSubscriptions.noActiveSubscriptionsDesc') }}
-        </p>
-      </div>
-
-      <!-- Subscriptions Grid -->
-      <div v-else class="grid gap-6 lg:grid-cols-2">
-        <div
-          v-for="subscription in subscriptions"
-          :key="subscription.id"
-          class="overflow-hidden rounded-2xl border bg-white dark:bg-dark-800"
-          :class="platformBorderClass(subscription.group?.platform || '')"
-        >
-          <!-- Header -->
-          <div
-            class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-4 dark:border-dark-700"
-          >
-            <div class="flex items-center gap-3">
-              <div :class="['h-1.5 w-1.5 shrink-0 rounded-full', platformAccentDotClass(subscription.group?.platform || '')]" />
-              <div>
-                <div class="flex items-center gap-2">
-                  <h3 class="font-semibold text-gray-900 dark:text-white">
-                    {{ subscription.group?.name || `Group #${subscription.group_id}` }}
-                  </h3>
-                  <span :class="['rounded-md border px-2 py-0.5 text-[11px] font-medium', platformBadgeClass(subscription.group?.platform || '')]">
-                    {{ platformLabel(subscription.group?.platform || '') }}
-                  </span>
-                </div>
-                <p v-if="subscription.group?.description" class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
-                  {{ subscriptionWeeklyCopy(subscription.group.description) }}
-                </p>
-                <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-gray-400 dark:text-gray-500">
-                  <span>{{ t('payment.planCard.rate') }}: ×{{ subscription.group?.rate_multiplier ?? 1 }}</span>
-                  <span v-if="subscriptionHasPeakRate(subscription)" class="text-amber-700 dark:text-amber-300">
-                    {{ t('payment.planCard.peakRate') }}: {{ subscriptionPeakRateLabel(subscription) }}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span
-                :class="[
-                  'rounded-full px-2 py-0.5 text-xs font-medium',
-                  subscription.status === 'active'
-                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                    : subscription.status === 'expired'
-                      ? 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-400'
-                      : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
-                ]"
-              >
-                {{ t(`userSubscriptions.status.${subscription.status}`) }}
-              </span>
-              <button
-                v-if="subscription.status === 'active'"
-                :class="['rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-colors', platformButtonClass(subscription.group?.platform || '')]"
-                @click="router.push({ path: '/purchase', query: { tab: 'subscription', group: String(subscription.group_id) } })"
-              >
-                {{ t('payment.renewNow') }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Usage Progress -->
-          <div class="space-y-4 p-4">
-            <!-- Expiration Info -->
-            <div v-if="subscription.expires_at" class="flex items-center justify-between text-sm">
-              <span class="text-gray-500 dark:text-dark-400">{{
-                t('userSubscriptions.expires')
-              }}</span>
-              <span :class="getExpirationClass(subscription.expires_at)">
-                {{ formatExpirationDate(subscription.expires_at) }}
-              </span>
-            </div>
-            <div v-else class="flex items-center justify-between text-sm">
-              <span class="text-gray-500 dark:text-dark-400">{{
-                t('userSubscriptions.expires')
-              }}</span>
-              <span class="text-gray-700 dark:text-gray-300">{{
-                t('userSubscriptions.noExpiration')
-              }}</span>
-            </div>
-
-            <!-- Weekly Usage -->
-            <div v-if="subscription.group?.weekly_limit_usd" class="space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {{ t('userSubscriptions.weekly') }}
-                </span>
-                <span class="text-sm text-gray-500 dark:text-dark-400">
-                  {{ getWeeklyWindow(subscription).used === null ? t('subscriptionProgress.unknown') : formatSubscriptionMoney(getWeeklyWindow(subscription).used!) }}
-                  / {{ formatSubscriptionMoney(subscription.group.weekly_limit_usd) }}
-                </span>
-              </div>
-              <SubscriptionQuotaProgress :window="getWeeklyWindow(subscription)" />
-              <p
-                v-if="subscription.weekly_window_start"
-                class="text-xs text-gray-500 dark:text-dark-400"
-              >
-                {{
-                  t('userSubscriptions.resetIn', {
-                    time: formatResetTime(subscription.weekly_window_start, 168)
-                  })
-                }}
-              </p>
-            </div>
-
-
-          </div>
-        </div>
-      </div>
+        <!-- 额度用完后是否使用余额（用户开关，受管理员许可约束） -->
+        <SubscriptionBalanceOverflowCard />
+      </template>
     </div>
   </AppLayout>
 </template>
@@ -138,7 +38,7 @@ import PageLoading from '@/components/common/PageLoading.vue'
 import SubscriptionBalanceOverflowCard from '@/components/user/SubscriptionBalanceOverflowCard.vue'
 import SubscriptionQuotaProgress from '@/components/common/SubscriptionQuotaProgress.vue'
 
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -147,10 +47,13 @@ import type { UserSubscription } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import UserDashboardBalanceWarning from '@/components/user/dashboard/core/UserDashboardBalanceWarning.vue'
 import { useAuthStore } from '@/stores/auth'
-import Icon from '@/components/icons/Icon.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import PlanRoom, { type PlanFact } from '@/components/payment/PlanRoom.vue'
+import { lastRoom, roomColumns } from '@/components/payment/rooms'
+import { groupReading } from '@/utils/currency'
 import { formatDateTimeToMinute } from '@/utils/format'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
-import { platformBorderClass, platformBadgeClass, platformButtonClass, platformLabel } from '@/utils/platformColors'
+import { platformLabel } from '@/utils/platformColors'
 import {
   formatSubscriptionMoney,
   getSubscriptionAllowance,
@@ -159,16 +62,6 @@ import {
   type RemainingDurationParts
 } from '@/utils/subscriptionQuota'
 
-function platformAccentDotClass(p: string): string {
-  switch (p) {
-    case 'anthropic': return 'bg-orange-500'
-    case 'openai': return 'bg-emerald-500'
-    case 'antigravity': return 'bg-purple-500'
-    case 'gemini': return 'bg-blue-500'
-    default: return 'bg-gray-400'
-  }
-}
-
 const { t } = useI18n()
 const router = useRouter()
 const appStore = useAppStore()
@@ -176,21 +69,50 @@ const authStore = useAuthStore()
 
 const subscriptions = ref<UserSubscription[]>([])
 const loading = ref(true)
+const failed = ref(false)
 
-function subscriptionHasPeakRate(subscription: UserSubscription): boolean {
-  return hasPeakRate(subscription.group)
+const columns = computed(() => roomColumns(subscriptions.value.length, 3))
+const showsPeak = computed(() => subscriptions.value.some(subscription => hasPeakRate(subscription.group)))
+
+function factsOf(subscription: UserSubscription): PlanFact[] {
+  const { group, expires_at: expires } = subscription
+  return [
+    { key: 'expires', label: t('userSubscriptions.expires'), value: expires ? formatExpirationDate(expires, subscription.status) : t('userSubscriptions.noExpiration'), tone: expires ? expirationTone(expires) : undefined },
+    { key: 'rate', label: t('payment.planCard.rate'), value: `×${group?.rate_multiplier ?? 1}` },
+    ...(showsPeak.value ? [{ key: 'peak', label: t('payment.planCard.peakRate'), value: formatPeakRateWindow(group, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset)) || '—' }] : []),
+  ]
 }
 
-function subscriptionPeakRateLabel(subscription: UserSubscription): string {
-  return formatPeakRateWindow(subscription.group, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset))
+function weeklyUsed(subscription: UserSubscription): string {
+  const { used } = getWeeklyWindow(subscription)
+  return used === null ? t('subscriptionProgress.unknown') : groupReading(formatSubscriptionMoney(used))
+}
+
+/** What is used of the week's allowance, or that it has none. */
+function figureOf(subscription: UserSubscription): string {
+  const limit = subscription.group?.weekly_limit_usd
+  return limit ? `${weeklyUsed(subscription)} / ${groupReading(formatSubscriptionMoney(limit))}` : t('subscriptionProgress.unlimited')
+}
+/** One size for the figures of all rooms: the longest decides. */
+const digits = computed(() => Math.max(1, ...subscriptions.value.map(subscription => figureOf(subscription).length)))
+const limited = computed(() => subscriptions.value.some(subscription => subscription.group?.weekly_limit_usd))
+
+/** The window the figure counts, and when it starts again. */
+function weeklyLine(subscription: UserSubscription): string {
+  const reset = subscription.group?.weekly_limit_usd && subscription.weekly_window_start
+    ? t('userSubscriptions.resetIn', { time: formatResetTime(subscription.weekly_window_start, 168) }) : ''
+  return [t('userSubscriptions.weekly'), reset].filter(Boolean).join(' · ')
 }
 
 async function loadSubscriptions() {
   try {
     loading.value = true
-    subscriptions.value = await subscriptionsAPI.getMySubscriptions()
+    failed.value = false
+    const mine = await subscriptionsAPI.getMySubscriptions()
+    subscriptions.value = Array.isArray(mine) ? mine : []
   } catch (error) {
     console.error('Failed to load subscriptions:', error)
+    failed.value = true
     appStore.showError(t('userSubscriptions.failedToLoad'))
   } finally {
     loading.value = false
@@ -201,7 +123,7 @@ function getWeeklyWindow(subscription: UserSubscription) {
   return getSubscriptionAllowance(subscription).windows.find(window => window.period === 'weekly')!
 }
 
-function formatExpirationDate(expiresAt: string): string {
+function formatExpirationDate(expiresAt: string, status: UserSubscription['status']): string {
   const now = new Date()
   const expires = new Date(expiresAt)
   const diff = expires.getTime() - now.getTime()
@@ -210,11 +132,9 @@ function formatExpirationDate(expiresAt: string): string {
 
   if (relation === null) return ''
 
-  if (relation === 'expired') {
-    return t('userSubscriptions.status.expired')
-  }
-
   const dateStr = formatDateTimeToMinute(expires)
+  // The room's foot says that it has expired; here stands when. Until the server has marked it, the word stands here.
+  if (relation === 'expired') return status === 'active' ? `${t('userSubscriptions.status.expired')} (${dateStr})` : dateStr
 
   if (relation === 'today') {
     return `${dateStr} (${t('common.today')})`
@@ -226,28 +146,15 @@ function formatExpirationDate(expiresAt: string): string {
   return t('userSubscriptions.daysRemaining', { days }) + ` (${dateStr})`
 }
 
-function getExpirationClass(expiresAt: string): string {
-  const now = new Date()
-  const expires = new Date(expiresAt)
-  const diff = expires.getTime() - now.getTime()
-  const days = Math.ceil(diff / (1000 * 60 * 60 * 24))
-
-  if (diff <= 0) return 'text-red-600 dark:text-red-400 font-medium'
-  if (days <= 3) return 'text-red-600 dark:text-red-400'
-  if (days <= 7) return 'text-orange-600 dark:text-orange-400'
-  return 'text-gray-700 dark:text-gray-300'
+/** Seven days ahead it warns, three days ahead it presses. */
+function expirationTone(expiresAt: string): PlanFact['tone'] {
+  const days = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+  return days <= 3 ? 'crit' : days <= 7 ? 'warn' : undefined
 }
 
 function formatDurationParts(parts: RemainingDurationParts): string {
-  if (parts.days > 0) {
-    return `${parts.days}d ${parts.hours}h`
-  }
-
-  if (parts.hours > 0) {
-    return `${parts.hours}h ${parts.minutes}m`
-  }
-
-  return `${parts.minutes}m`
+  const unit = parts.days > 0 ? 'days' : parts.hours > 0 ? 'hours' : 'minutes'
+  return t(`userSubscriptions.span.${unit}`, { d: parts.days, h: parts.hours, m: parts.minutes })
 }
 
 function formatResetTime(windowStart: string | null, windowHours: number): string {
@@ -264,3 +171,14 @@ onMounted(() => {
   loadSubscriptions()
 })
 </script>
+
+<style scoped>
+/* The bar with its share under it, both on the room's axis. */
+.subscription-meter { width: 50%; max-width: 272px; margin-block: 4px; }
+/* Beside a room with a share under its bar, an open bar keeps that line, so the words below stay level. */
+@media (min-width: 768px) { .subscription-meter[data-lined] { min-height: 32px; } }
+.subscription-meter :deep(.subscription-quota-progress) { flex-direction: column; gap: 4px; }
+.subscription-meter :deep(.subscription-quota-progress__track) { flex: none; width: 100%; }
+.subscription-meter :deep(.subscription-quota-progress__label) { min-width: 0; line-height: 16px; text-align: center; }
+.subscription-meter-open { display: block; height: 12px; border: 1px solid var(--ag-rule); background: repeating-linear-gradient(135deg, var(--ag-ink) 0 1px, transparent 1px 6px); }
+</style>

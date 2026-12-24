@@ -1,14 +1,17 @@
 <template>
+  <!-- The checks of the last hour, under the index: code, twelve bars of five minutes, passed of all, the last one. The rows
+       say what they are; the names of the columns are for screen readers and the sentence is in the table's title. -->
   <details class="ag-api-status" :open="!short">
     <summary>
       <strong>{{ t('nav.apiStatus.title') }}</strong>
       <time v-if="sample" :datetime="new Date(sample.checked_at * 1000).toISOString()"
         :aria-label="t('nav.apiStatus.checked', { time })">{{ time }}</time>
       <span v-else>{{ t('nav.apiStatus.missing') }}</span>
-      <Icon name="chevronDown" class="h-4 w-4" aria-hidden="true" />
+      <Icon name="chevronDown" size="sm" aria-hidden="true" />
     </summary>
     <table :title="t('nav.apiStatus.help')">
       <caption class="sr-only">{{ t('nav.apiStatus.help') }}</caption>
+      <colgroup><col><col><col><col></colgroup>
       <thead>
         <tr>
           <th scope="col">API</th>
@@ -27,7 +30,7 @@
             </div>
           </td>
           <td>{{ row.total ? row.passed + '/' + row.total : '—' }}</td>
-          <td :data-state="row.state">{{ t('nav.apiStatus.' + row.state) }}</td>
+          <td :data-state="row.state"><span :class="{ 'badge badge-danger': row.state === 'fail' }">{{ t('nav.apiStatus.' + row.state) }}</span></td>
         </tr>
       </tbody>
     </table>
@@ -116,46 +119,26 @@ watch(visibility, (visible, _, cleanup) => {
 </script>
 
 <style scoped>
-.ag-api-status {
-  border-top: 1px solid;
-  padding: 0 var(--ag-g-24);
-  font-size: var(--ag-type-caption);
-  line-height: var(--ag-lead-caption);
-  font-variant-numeric: tabular-nums;
-}
-summary {
-  display: flex;
-  align-items: center;
-  gap: var(--ag-space-2);
-  min-height: var(--ag-control);
-  cursor: pointer;
-  list-style: none;
-}
+/* On the lines of the index above: codes under the icons, bars under the names, the chevron at the same right wall. */
+.ag-api-status { flex: none; padding: 0 24px; border-top: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: 20px; font-variant-numeric: tabular-nums; }
+summary { display: flex; align-items: center; gap: 8px; min-height: calc(var(--ag-row, 32px) + 8px); cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
-summary strong { margin-right: auto; font-size: 14px; }
+summary strong { margin-right: auto; font-weight: 600; }
 summary:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 summary:focus-visible { outline: 2px solid; outline-offset: -2px; }
 details[open] summary svg { transform: rotate(180deg); }
-table { width: 100%; margin-bottom: var(--ag-space-3); }
-th, td { padding: 0; height: var(--ag-g-19); text-align: right; white-space: nowrap; }
-th:first-child, th:nth-child(2) { text-align: left; }
-thead th { font-weight: 400; }
-th:first-child { width: 15%; }
-th:nth-child(2) { width: 39%; }
-td:last-child { font-weight: 600; }
-.ag-api-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; }
-.ag-api-bars i { height: var(--ag-g-9); background: color-mix(in srgb, currentColor 20%, transparent); }
-.ag-api-bars [data-state="pass"]::after {
-  content: '';
-  display: block;
-  height: 100%;
-  width: var(--coverage);
-  margin-left: auto;
-  background: var(--ag-good);
-}
+table { width: 100%; margin-bottom: 8px; table-layout: fixed; }
+thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+th, td { height: 20px; padding: 0; text-align: right; white-space: nowrap; }
+col:nth-child(1) { width: 32px; }
+col:nth-child(3) { width: 45px; }
+col:nth-child(4) { width: 48px; }
+tbody th { font-weight: 600; text-align: left; }
+tbody td:last-child { font-weight: 600; }
+:root body td > .badge:not(#ag) { gap: 4px; font-size: inherit; line-height: inherit; }
+.ag-api-bars { display: grid; grid-template-columns: repeat(12, 5px); gap: 2px; }
+.ag-api-bars i { height: 8px; background: color-mix(in srgb, currentColor 20%, transparent); }
+.ag-api-bars [data-state="pass"]::after { content: ''; display: block; width: var(--coverage); height: 100%; margin-left: auto; background: var(--ag-good); }
 .ag-api-bars [data-state="fail"] { background: var(--ag-crit); }
-:root body .ag-api-status td[data-state="fail"] { color: var(--ag-crit-ink) !important; }
-@media (max-height: 520px) {
-  .ag-api-status { max-height: 35dvh; overflow-y: auto; flex-shrink: 0; }
-}
+@media (max-height: 520px) { .ag-api-status { max-height: 35dvh; overflow-y: auto; } }
 </style>

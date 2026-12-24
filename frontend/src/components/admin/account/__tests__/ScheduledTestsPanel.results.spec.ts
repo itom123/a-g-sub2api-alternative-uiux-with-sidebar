@@ -24,11 +24,17 @@ vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError }) }))
 async function openPanel() {
   const wrapper = shallowMount(ScheduledTestsPanel, {
     props: { show: false, accountId: 1, modelOptions: [] },
-    global: { stubs: { BaseDialog: { template: '<div><slot /></div>' } } },
+    global: { stubs: { BaseDialog: { template: '<div><slot /></div>' }, SetSection: false, DataTable: false } },
   })
   await wrapper.setProps({ show: true })
   await flushPromises()
   return wrapper
+}
+/** A plan's row opens its last answers. */
+const rowsOf = (wrapper: Awaited<ReturnType<typeof openPanel>>) => {
+  const rows = wrapper.findAll('tbody tr.cursor-pointer')
+  expect(rows).toHaveLength(2)
+  return rows
 }
 const result = (id: number) => ({ id, latency_ms: id, status: 'success', started_at: '2026-10-03T00:00:00Z' })
 
@@ -42,11 +48,12 @@ describe('scheduled test result selection', () => {
     const old = deferred<ReturnType<typeof result>[]>()
     listResults.mockReturnValueOnce(old.promise).mockResolvedValueOnce([result(22)])
     const wrapper = await openPanel()
-    const headers = wrapper.findAll('.cursor-pointer')
+    const headers = rowsOf(wrapper)
     await headers[0].trigger('click')
     await headers[1].trigger('click')
     await flushPromises()
     const current = wrapper.html()
+    expect(current).toContain('22ms')
     if (outcome === 'resolve') old.resolve([result(11)])
     else old.reject(new Error('obsolete error'))
     await flushPromises()
@@ -59,8 +66,8 @@ describe('scheduled test result selection', () => {
     const current = deferred<ReturnType<typeof result>[]>()
     listResults.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
     const wrapper = await openPanel()
-    await wrapper.findAll('.cursor-pointer')[0].trigger('click')
-    await wrapper.findAll('.cursor-pointer')[1].trigger('click')
+    await rowsOf(wrapper)[0].trigger('click')
+    await rowsOf(wrapper)[1].trigger('click')
     old.resolve([result(11)])
     await flushPromises()
     expect(wrapper.text()).toContain('common.loading')
@@ -73,12 +80,13 @@ describe('scheduled test result selection', () => {
     const old = deferred<ReturnType<typeof result>[]>()
     listResults.mockReturnValueOnce(old.promise).mockResolvedValueOnce([result(22)])
     const wrapper = await openPanel()
-    const header = wrapper.findAll('.cursor-pointer')[0]
+    const header = rowsOf(wrapper)[0]
     await header.trigger('click')
     await header.trigger('click')
     await header.trigger('click')
     await flushPromises()
     const current = wrapper.html()
+    expect(current).toContain('22ms')
     old.resolve([result(11)])
     await flushPromises()
     expect(wrapper.html()).toBe(current)

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 import PlanEditDialog from '../PlanEditDialog.vue'
 import type { AdminGroup } from '@/types'
@@ -166,7 +166,7 @@ describe('PlanEditDialog', () => {
       },
     })
 
-    await wrapper.find('input[type="number"]').setValue('9.99')
+    await wrapper.get('[id$="plan-form-price"]').setValue('9.99')
 
     expect(wrapper.text()).toContain('preview')
     expect(wrapper.text()).toContain('¥71.43')
@@ -182,7 +182,7 @@ describe('PlanEditDialog', () => {
       },
     })
 
-    await wrapper.find('input[type="number"]').setValue('9.99')
+    await wrapper.get('[id$="plan-form-price"]').setValue('9.99')
 
     expect(wrapper.text()).not.toContain('preview')
     expect(wrapper.text()).not.toContain('¥71.43')
@@ -211,5 +211,56 @@ describe('PlanEditDialog', () => {
 
     expect(options).toContain('OpenAI + Claude + Gemini + Grok — composite (1.2x)')
     expect(options).not.toContain('Standard OpenAI — openai (1x)')
+  })
+})
+
+describe('PlanEditDialog views', () => {
+  it('brings the view of a refused field forward, and names the missing group on its own view', async () => {
+    const wrapper = mountDialog({ groups: [groupFixture({ id: 1 })] })
+    const views = () => wrapper.findAll('[role="tab"]').map(tab => tab.attributes('aria-selected'))
+    expect(wrapper.findAll('[role="tab"]').map(tab => tab.text())).toEqual(['payment.admin.planTab.plan', 'payment.admin.price', 'payment.admin.planTab.buyers'])
+    expect(views()).toEqual(['true', 'false', 'false'])
+
+    // The browser names every refused field of an empty form, the price too: the first one, the name, is on the open view.
+    const price = wrapper.get('[id$="plan-form-price"]').element as HTMLInputElement
+    const report = vi.spyOn(price, 'reportValidity')
+    const refuse = (field: Element) => field.dispatchEvent(new Event('invalid', { cancelable: true }))
+    const [name, description] = ['name', 'description'].map(id => wrapper.get(`[id$="plan-form-${id}"]`))
+    for (const field of [name.element, description.element, price]) refuse(field)
+    await flushPromises()
+    expect(views()).toEqual(['true', 'false', 'false'])
+
+    // With the first view filled in, only the empty price is refused while another view is open.
+    await name.setValue('Studio')
+    await description.setValue('For a small team')
+    expect(refuse(price)).toBe(false)
+    await vi.waitFor(() => expect(report).toHaveBeenCalledOnce())
+    expect(views()).toEqual(['false', 'true', 'false'])
+
+    // A form the browser lets through still needs its group.
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(views()).toEqual(['true', 'false', 'false'])
+    wrapper.unmount()
+  })
+})
+
+describe('PlanEditDialog with a plan stored in the old way', () => {
+  it("shows a stored 'day' as days, writes it back untouched, and writes a chosen unit", async () => {
+    const { adminPaymentAPI } = await import('@/api/admin/payment')
+    const updatePlan = vi.mocked(adminPaymentAPI.updatePlan).mockReset().mockResolvedValue({} as never)
+    const wrapper = mountDialog({ groups: [groupFixture({ id: 1 })] })
+    await wrapper.setProps({ show: false, plan: { id: 5, name: 'Old', group_id: 1, description: 'Stored by the table default', price: 10, validity_days: 30, validity_unit: 'day', features: [], for_sale: true, sort_order: 0 } as never })
+    await wrapper.setProps({ show: true })
+    const unit = wrapper.findAllComponents(SelectStub)[1]
+    expect(unit.props('modelValue')).toBe('days')
+
+    await wrapper.get('form').trigger('submit')
+    expect(updatePlan).toHaveBeenLastCalledWith(5, expect.objectContaining({ validity_days: 30, validity_unit: 'day' }))
+
+    unit.vm.$emit('update:modelValue', 'weeks')
+    await wrapper.get('form').trigger('submit')
+    expect(updatePlan).toHaveBeenLastCalledWith(5, expect.objectContaining({ validity_unit: 'weeks' }))
+    wrapper.unmount()
   })
 })

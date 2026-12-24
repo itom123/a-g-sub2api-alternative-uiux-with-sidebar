@@ -29,10 +29,10 @@ const action = computed(() => props.field
 :root body .ag-reveal:not(#ag) {
   position: absolute;
   inset-block: 0;
-  inset-inline-end: 1px;
+  inset-inline-end: 0;
   display: grid;
   place-items: center;
-  width: 39px;
+  width: 40px;
   height: 100%;
   padding: 0;
   color: color-mix(in srgb, var(--ag-ink) 72%, var(--ag-paper)) !important;
@@ -40,7 +40,7 @@ const action = computed(() => props.field
 :root body .ag-reveal.ag-reveal-inline:not(#ag) {
   position: static;
   flex: none;
-  height: 39px;
+  height: 40px;
 }
 :root body .ag-reveal:enabled:is(:hover, :focus-visible):not(#ag) {
   color: var(--ag-ink) !important;

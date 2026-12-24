@@ -1,198 +1,64 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <!-- Loading State -->
+    <div class="ag-set">
       <PageLoading v-if="loading" />
 
       <template v-else-if="stats">
-        <!-- Row 1: Core Stats -->
-        <DashboardStatGrid>
-          <!-- Total API Keys -->
-          <div class="card p-4">
-            <div class="flex items-center gap-3">
-              <div>
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                  {{ t('admin.dashboard.apiKeys') }}
-                </p>
-                <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <GlitchValue :value="formatNumber(stats.total_api_keys)" />
-                </p>
-                <p class="text-xs text-green-600 dark:text-green-400">
-                  <GlitchValue :value="formatNumber(stats.active_api_keys)" /> {{ t('common.active') }}
-                </p>
-              </div>
-            </div>
+        <!-- Eight rooms, three lines each: the name, the figure, what it is out of. A cost is short here; it opens the
+             bill, the cost and the standard price in full, today's from the figure and the total's from the line under it.
+             Every page these numbers lead to is in the sidebar and under Ctrl K. -->
+        <dl class="ag-rooms ag-figures" data-pair style="--ag-rooms: 4" data-testid="dashboard-figures">
+          <div v-for="item in figures" :key="item.key" :data-figure="item.key">
+            <dt>{{ item.label }}</dt>
+            <dd><ExactFigure :lines="item.exact?.today"><GlitchValue :value="item.value" /></ExactFigure></dd>
+            <dd class="ag-figure-note"><ExactFigure :lines="item.exact?.total"><GlitchValue :value="item.note" /></ExactFigure><strong v-if="item.alert" class="dashboard-alert"> ✕ {{ item.alert }}</strong></dd>
           </div>
+        </dl>
 
-          <!-- Service Accounts -->
-          <div class="card p-4">
-            <div class="flex items-center gap-3">
-              <div>
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                  {{ t('admin.dashboard.accounts') }}
-                </p>
-                <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <GlitchValue :value="formatNumber(stats.total_accounts)" />
-                </p>
-                <p class="text-xs">
-                  <span class="text-green-600 dark:text-green-400"
-                    ><GlitchValue :value="formatNumber(stats.normal_accounts)" /> {{ t('common.active') }}</span
-                  >
-                  <span v-if="stats.error_accounts > 0" class="ml-1 text-red-500"
-                    ><GlitchValue :value="formatNumber(stats.error_accounts)" /> {{ t('common.error') }}</span
-                  >
-                </p>
-              </div>
-            </div>
+        <!-- One title card drives every chart below: the period at its left, the refresh at its right, as on the account page.
+             A refresh never blanks a chart or a figure (owner, 6 December: "seamless hidden auto refresh … nothing too obvious"). -->
+        <header class="ag-title-card" data-testid="dashboard-chart-controls">
+          <div class="ag-title-side">
+            <DateRangePicker class="ag-fill" v-model:start-date="startDate" v-model:end-date="endDate" @change="onDateRangeChange" />
           </div>
-
-          <!-- Today Requests -->
-          <div class="card p-4">
-            <div class="flex items-center gap-3">
-              <div>
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                  {{ t('admin.dashboard.todayRequests') }}
-                </p>
-                <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <GlitchValue :value="formatNumber(stats.today_requests)" />
-                </p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('common.total') }}: <GlitchValue :value="formatNumber(stats.total_requests)" />
-                </p>
-              </div>
-            </div>
+          <h2>{{ t('accountInsights.view.usage') }}</h2>
+          <div class="ag-title-side">
+            <UserDashboardRefreshControl
+              :seconds="autoRefresh ? AUTO_REFRESH_SECONDS : 0"
+              :offers="[0, AUTO_REFRESH_SECONDS]"
+              data-testid="dashboard-auto-refresh"
+              :data-value="autoRefresh ? AUTO_REFRESH_SECONDS : 0"
+              @update:seconds="setAutoRefresh($event > 0)"
+            >
+              <template #action><RefreshButton size="md" :loading="chartsBusy" :disabled="chartsBusy" @refresh="loadDashboardStats" /></template>
+            </UserDashboardRefreshControl>
           </div>
+        </header>
 
-          <!-- New Users Today -->
-          <div class="card p-4">
-            <div class="flex items-center gap-3">
-              <div>
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                  {{ t('admin.dashboard.users') }}
-                </p>
-                <p class="text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                  <GlitchValue :value="formatNumber(stats.today_new_users, true)" />
-                </p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('common.total') }}: <GlitchValue :value="formatNumber(stats.total_users)" />
-                </p>
-              </div>
-            </div>
-          </div>
-        </DashboardStatGrid>
-
-        <!-- Row 2: Token Stats -->
-        <DashboardStatGrid>
-          <div v-for="item in tokenReadings" :key="item.key" class="card p-4">
-            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ item.label }}</p>
-            <p class="text-xl font-bold text-gray-900 dark:text-white">
-              <GlitchValue :value="formatTokens(item.tokens)" />
-            </p>
-            <dl class="token-costs text-xs">
-              <div v-for="cost in item.costs" :key="cost.label">
-                <dt class="text-gray-500 dark:text-gray-400">{{ cost.label }}</dt>
-                <dd :class="cost.tone" :title="cost.full">
-                  <GlitchValue :value="cost.amount" />
-                </dd>
-              </div>
-            </dl>
-          </div>
-
-          <!-- Performance (RPM/TPM) -->
-          <div class="card p-4">
-            <div class="flex items-center gap-3">
-              <div class="flex-1">
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                  {{ t('admin.dashboard.performance') }}
-                </p>
-                <div class="flex flex-wrap items-baseline gap-x-2">
-                  <p class="text-xl font-bold text-gray-900 dark:text-white">
-                    <GlitchValue :value="formatTokens(stats.rpm)" />
-                  </p>
-                  <span class="text-xs text-gray-500 dark:text-gray-400">RPM</span>
-                </div>
-                <div class="flex flex-wrap items-baseline gap-x-2">
-                  <p class="text-sm font-semibold text-violet-600 dark:text-violet-400">
-                    <GlitchValue :value="formatTokens(stats.tpm)" />
-                  </p>
-                  <span class="text-xs text-gray-500 dark:text-gray-400">TPM</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Avg Response Time -->
-          <div class="card p-4">
-            <div class="flex items-center gap-3">
-              <div>
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                  {{ t('admin.dashboard.avgResponse') }}
-                </p>
-                <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <GlitchValue :value="formatDuration(stats.average_duration_ms)" />
-                </p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">
-                  <GlitchValue :value="formatNumber(stats.active_users)" /> {{ t('admin.dashboard.activeUsers') }}
-                </p>
-              </div>
-            </div>
-          </div>
-        </DashboardStatGrid>
-
-        <!-- Quick actions: whole rows of the pages this console can open (components/admin/dashboard). -->
-        <AdminQuickActions />
-
-        <!-- Charts Section -->
         <!-- One time group: Token 使用趋势 and 最近使用 share axis gutters and a linked hover line, so a time reads
-             straight down both charts (owner, 5 December; utils/chartTheme.ts). -->
-        <div class="ag-dashboard-charts grid grid-cols-1" data-ag-time-group="admin-trends" data-ag-time-gutter="56">
-          <!-- One toolbar drives every chart below: range, bucket size, refresh. -->
-          <div class="card ag-chart-toolbar" role="group" :aria-label="t('admin.dashboard.chartControls')">
-            <DateRangePicker
-              v-model:start-date="startDate"
-              v-model:end-date="endDate"
-              @change="onDateRangeChange"
-            />
-            <div class="ag-segmented" role="group" :aria-label="t('admin.dashboard.granularity')">
-              <button
-                v-for="option in (['hour', 'day'] as const)"
-                :key="option"
-                type="button"
-                :aria-pressed="granularity === option"
-                @click="setGranularity(option)"
-              >
-                {{ t(option === 'hour' ? 'admin.dashboard.hour' : 'admin.dashboard.day') }}
-              </button>
-            </div>
-            <!-- Refresh, and beside it a quiet clock that keeps the dashboard current in the background (owner, 6 December:
-                 "seamless hidden auto refresh … a clock icon … nothing too obvious"). Refreshes never blank a chart or a
-                 figure: the figures flip in place and the lines move to their new values. -->
-            <div class="ag-chart-toolbar-refresh ag-dashboard-refresh">
-              <button
-                type="button"
-                class="ag-auto-refresh-toggle"
-                data-testid="dashboard-auto-refresh"
-                :aria-pressed="autoRefresh"
-                :title="autoRefresh ? t('admin.dashboard.autoRefreshOn', { seconds: AUTO_REFRESH_SECONDS }) : t('admin.dashboard.autoRefreshOff')"
-                :aria-label="autoRefresh ? t('admin.dashboard.autoRefreshOn', { seconds: AUTO_REFRESH_SECONDS }) : t('admin.dashboard.autoRefreshOff')"
-                @click="toggleAutoRefresh"
-              >
-                <Icon name="clock" size="sm" aria-hidden="true" />
-              </button>
-              <RefreshButton size="md" :loading="chartsBusy" :disabled="chartsBusy" @refresh="loadDashboardStats" />
-            </div>
-          </div>
-
+             straight down both charts (owner, 5 December; utils/chartTheme.ts). The bucket is theirs, so its choice stands
+             on the first of them. -->
+        <div class="ag-dashboard-charts ag-rooms" style="--ag-rooms: 1" data-ag-time-group="admin-trends" data-ag-time-gutter="56">
           <TokenUsageTrend
             data-testid="dashboard-token-trend"
-            aside
             hide-y-axis-title
             :trend-data="trendData"
             :labels="dashboardChartLabels"
             :loading="chartsLoading"
-          />
+          >
+            <template #right>
+              <Select
+                class="ag-fill"
+                :model-value="granularity"
+                :options="(['hour', 'day'] as const).map((value) => ({ value, label: t(value === 'hour' ? 'admin.dashboard.hour' : 'admin.dashboard.day') }))"
+                :searchable="false"
+                :aria-label="t('admin.dashboard.granularity')"
+                @update:model-value="setGranularity($event as 'hour' | 'day')"
+              />
+            </template>
+          </TokenUsageTrend>
 
-          <!-- Up to 24 users: chart and ranked list share the width 61.8 / 38.2 (components/admin/dashboard). -->
+          <!-- Up to 24 users: the chart and its ranked list are halves (components/admin/dashboard). -->
           <AdminUserTrendPanel
             :points="userTrend"
             :labels="dashboardChartLabels"
@@ -200,7 +66,6 @@
             :data-metric="userTrendDataMetric"
             :loading="userTrendLoading"
             :refreshing="userTrendRefreshing"
-            :limit="selectedUserLimit"
             :active-users="activeUsers"
             @update:metric="setUserTrendMetric"
           />
@@ -208,7 +73,6 @@
           <!-- The trends are read most, so they come first; the model table closes the page (owner, 6 December). -->
           <ModelDistributionChart
             data-testid="dashboard-model-distribution"
-            full-width
             :model-stats="modelStats"
             :enable-ranking-view="true"
             :ranking-items="rankingItems"
@@ -222,16 +86,22 @@
             :end-date="endDate"
             @ranking-click="goToUserUsage"
           />
-
         </div>
       </template>
+
+      <!-- Nothing came back: the frame says so, and its floor asks again. -->
+      <div v-else class="ag-rooms" style="--ag-rooms: 1">
+        <p class="ag-room-state dashboard-failed" role="alert">{{ t('admin.dashboard.failedToLoad') }}</p>
+        <div class="ag-floor"><button type="button" class="btn btn-secondary" @click="loadDashboardStats">{{ t('accountInsights.common.retry') }}</button></div>
+      </div>
     </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
+import Select from '@/components/common/Select.vue'
 import PageLoading from '@/components/common/PageLoading.vue'
-import { cnyCost, formatCny, groupReading } from '@/utils/currency'
+import { cnyCost, formatCny } from '@/utils/currency'
 
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -248,15 +118,14 @@ import type {
   UserSpendingRankingItem
 } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import DashboardStatGrid from '@/components/common/DashboardStatGrid.vue'
 import GlitchValue from '@/components/common/GlitchValue.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
-import AdminQuickActions from '@/components/admin/dashboard/AdminQuickActions.vue'
 import AdminUserTrendPanel from '@/components/admin/dashboard/AdminUserTrendPanel.vue'
-import Icon from '@/components/icons/Icon.vue'
+import ExactFigure from '@/components/admin/usage/ExactFigure.vue'
+import UserDashboardRefreshControl from '@/components/user/dashboard/core/UserDashboardRefreshControl.vue'
 import { useActiveUsers } from '@/composables/useActiveUsers'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 
@@ -359,29 +228,31 @@ const formatNumber = (value: number | null | undefined, signed = false): string 
   return signed ? count.toLocaleString(undefined, { signDisplay: 'exceptZero' }) : count.toLocaleString()
 }
 
-function tokenCost(label: string, value: number | null | undefined, tone: string) {
+function money(value: number | null | undefined): string {
   const amount = value == null ? '-' : cnyCost(value)
-  return {
-    label,
-    tone,
-    amount: amount === '-' ? '—' : '¥' + amount,
-    full: /[KMBT]$/.test(amount) ? groupReading(formatCny(value)) : undefined
-  }
+  return amount === '-' ? '—' : `¥${amount}`
 }
-
-const tokenReadings = computed(() => {
+/** A cost that is shortened on the page, in full. */
+const moneyInFull = (value: number | null | undefined) => (/[KMBT]$/.test(money(value)) ? formatCny(value) : money(value))
+const figures = computed(() => {
   const data = stats.value
   if (!data) return []
-  return (['today', 'total'] as const).map(key => ({
-    key,
-    label: t(key === 'today' ? 'admin.dashboard.todayTokens' : 'admin.dashboard.totalTokens'),
-    tokens: data[`${key}_tokens`],
-    costs: [
-      tokenCost(t('admin.dashboard.actual'), data[`${key}_actual_cost`], 'text-green-600 dark:text-green-400'),
-      tokenCost(t('admin.dashboard.accountCost'), data[`${key}_account_cost`], 'text-orange-500 dark:text-orange-400'),
-      tokenCost(t('admin.dashboard.standard'), data[`${key}_cost`], 'text-gray-500 dark:text-gray-400')
-    ]
-  }))
+  const total = (value: string) => `${t('common.total')} ${value}`
+  const costs = (key: 'today' | 'total') => [
+    { label: t('admin.dashboard.actual'), value: moneyInFull(data[`${key}_actual_cost`]) },
+    { label: t('admin.dashboard.accountCost'), value: moneyInFull(data[`${key}_account_cost`]) },
+    { label: t('admin.dashboard.standard'), value: moneyInFull(data[`${key}_cost`]) },
+  ]
+  return [
+    { key: 'requests', label: t('admin.dashboard.todayRequests'), value: formatNumber(data.today_requests), note: total(formatNumber(data.total_requests)) },
+    { key: 'tokens', label: t('admin.dashboard.todayTokens'), value: formatTokens(data.today_tokens), note: total(formatTokens(data.total_tokens)) },
+    { key: 'cost', label: t('admin.dashboard.todayCost'), value: money(data.today_actual_cost), note: total(money(data.total_actual_cost)), exact: { today: costs('today'), total: costs('total') } },
+    { key: 'response', label: t('admin.dashboard.avgResponse'), value: formatDuration(data.average_duration_ms), note: `${formatNumber(data.active_users)} ${t('admin.dashboard.activeUsers')}` },
+    { key: 'users', label: t('admin.dashboard.users'), value: formatNumber(data.today_new_users, true), note: total(formatNumber(data.total_users)) },
+    { key: 'accounts', label: t('admin.dashboard.accounts'), value: formatNumber(data.total_accounts), note: `${formatNumber(data.normal_accounts)} ${t('common.active')}`, alert: data.error_accounts > 0 ? `${formatNumber(data.error_accounts)} ${t('common.error')}` : undefined },
+    { key: 'keys', label: t('admin.dashboard.apiKeys'), value: formatNumber(data.total_api_keys), note: `${formatNumber(data.active_api_keys)} ${t('common.active')}` },
+    { key: 'rate', label: 'RPM', value: formatTokens(data.rpm), note: `TPM ${formatTokens(data.tpm)}` },
+  ]
 })
 
 const formatDuration = (ms: number): string => {
@@ -578,8 +449,9 @@ const scheduleAutoRefresh = () => {
   autoRefreshTimer = autoRefresh.value ? window.setInterval(refreshQuietly, AUTO_REFRESH_SECONDS * 1000) : undefined
 }
 
-const toggleAutoRefresh = () => {
-  autoRefresh.value = !autoRefresh.value
+const setAutoRefresh = (on: boolean) => {
+  if (autoRefresh.value === on) return
+  autoRefresh.value = on
   try {
     localStorage.setItem(AUTO_REFRESH_KEY, autoRefresh.value ? 'on' : 'off')
   } catch {
@@ -608,21 +480,8 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.token-costs { margin-top: var(--ag-g-7); }
-.token-costs > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  column-gap: var(--ag-g-7);
-}
-.token-costs dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
-
-/* Full-width charts are double golden rectangles (2.618 : 1); the split user chart is one golden rectangle. */
-.ag-dashboard-charts :deep(.ag-token-canvas) {
-  height: auto;
-  aspect-ratio: 2.618 / 1;
-  min-height: 240px;
-  max-height: 480px;
-}
+/* As high as the page loader it takes the place of. */
+.dashboard-failed { min-height: min(60vh, 480px); }
+/* What needs someone's hand is said in the critical ink, in a line that is otherwise quiet. */
+:root body .ag-figure-note > .dashboard-alert:not(#ag) { color: var(--ag-crit-ink) !important; }
 </style>

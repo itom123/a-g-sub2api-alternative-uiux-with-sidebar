@@ -21,7 +21,7 @@
         :aria-expanded="open"
         :aria-activedescendant="active >= 0 ? listId + '-' + active : undefined"
         class="input"
-        :class="{ 'has-clear': modelValue != null || text, 'pl-10': shortPrompt }"
+        :class="{ 'has-clear': modelValue != null || text, 'has-note': showsNote, 'pl-10': shortPrompt }"
         :placeholder="placeholder"
         @focus="onFocus"
         @click="!open && listOnFocus && schedule(0)"
@@ -30,6 +30,7 @@
         @keydown="onKey"
         @blur="close"
       />
+      <span v-if="showsNote" class="admin-search-picked" :title="selectedNote">{{ selectedNote }}</span>
       <button
         v-if="modelValue != null || text"
         type="button"
@@ -68,17 +69,18 @@
           @mousemove="active = pickedIds?.includes(option.id) ? -1 : index"
           @click="choose(option)"
         >
-          <span class="min-w-0 [overflow-wrap:anywhere]">
-            {{ option.label }}
-            <small v-if="option.deleted">{{ t('admin.usage.userDeletedBadge') }}</small>
+          <span class="truncate" :title="option.label">{{ option.label }}</span>
+          <span class="admin-search-note">
+            <template v-if="option.deleted">{{ t('admin.usage.userDeletedBadge') }}</template>
+            <template v-if="option.label !== '#' + option.id"> #{{ option.id }}</template>
+            <template v-if="option.note"> · {{ option.note }}</template>
           </span>
-          <span v-if="option.label !== '#' + option.id" class="shrink-0 text-xs">#{{ option.id }}</span>
         </button>
         <div
           v-if="!results.length"
           role="option"
           aria-disabled="true"
-          class="p-3 text-sm"
+          class="select-empty"
           :data-testid="testPrefix && !loading && !failed ? testPrefix + '-search-empty' : undefined"
         >
           {{ loading ? t('common.loading') : failed ? t('common.tryAgain') : emptyLabel || t('common.noOptionsFound') }}
@@ -89,12 +91,13 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { useFloatingPanel } from '@/composables/useFloatingPanel'
 
-export interface AdminSuggestion { id: number; label: string; deleted?: boolean }
+/** `note` is a second name; with it the choice keeps its number and that name beside it in the field. */
+export interface AdminSuggestion { id: number; label: string; deleted?: boolean; note?: string }
 
 const props = defineProps<{
   id: string
@@ -124,13 +127,16 @@ const loading = ref(false)
 const failed = ref(false)
 const open = ref(false)
 const text = ref('')
+const selectedNote = ref('')
 let selectedId: number | null | undefined
 let selectedText = ''
+const showsNote = computed(() => props.modelValue != null && !open.value && Boolean(selectedNote.value))
 let revision = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 let request: AbortController | undefined
 
-useFloatingPanel({ open, panel, anchor, width: 'anchor', align: 'start', maxHeight: 256 })
+// As wide as its field, however long the longest address in it: the options wrap.
+useFloatingPanel({ open, panel, anchor, width: () => Math.max(320, Math.round(anchor.value?.getBoundingClientRect().width ?? 0)), align: 'start', maxHeight: 256 })
 
 function cancel() {
   clearTimeout(timer)
@@ -148,9 +154,10 @@ function close() {
   open.value = false
 }
 
-function setSelection(id?: number | null, label?: string) {
+function setSelection(id?: number | null, label?: string, note?: string) {
   revision++
   selectedId = id
+  selectedNote.value = note && id != null ? `#${id} · ${note}` : ''
   selectedText = label || (id == null ? '' : '#' + id)
   close()
 }
@@ -159,7 +166,7 @@ function choose(option?: AdminSuggestion) {
   if (props.disabled || (option && props.pickedIds?.includes(option.id))) return
   input.value?.focus({ preventScroll: true })
   if (props.pickedIds) setSelection()
-  else setSelection(option?.id, option?.label)
+  else setSelection(option?.id, option?.label, option?.note)
   emit('change', option?.id, option?.label)
 }
 
@@ -262,9 +269,13 @@ defineExpose({ setSelection, getRevision: () => revision })
 
 <style scoped>
 .admin-search-field .input.has-clear { padding-inline-end: 40px; }
+:root body .admin-search-field .input.has-note:not(#ag):not(#ag) { padding-inline-end: 212px; text-overflow: ellipsis; }
+.admin-search-picked { position: absolute; top: 0; right: 48px; max-width: 160px; overflow: hidden; line-height: var(--ag-control); font-size: var(--ag-type-caption); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+@media (max-width: 639px) { :root body .admin-search-field .input.has-note:not(#ag):not(#ag) { padding-inline-end: 40px; } .admin-search-picked { display: none; } }
+/* The way back stands where a list has its chevron. */
 .admin-search-clear {
   position: absolute;
-  inset-inline-end: 3px;
+  inset-inline-end: 6px;
   top: 50%;
   transform: translateY(-50%);
   width: 32px;
@@ -273,20 +284,23 @@ defineExpose({ setSelection, getRevision: () => revision })
   place-items: center;
 }
 .admin-search-clear:hover { outline: 1px solid currentColor; outline-offset: -4px; }
-.admin-search-options .select-option:disabled { opacity: 0.55; cursor: not-allowed; }
 .admin-search-options {
   position: fixed;
   display: block;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 4px;
 }
-.admin-search-options .select-option {
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
+/* One line a match: its name from the left wall, its number at the right, on the edges of the field above. */
+:root body .admin-search-options .select-option:not(#ag):not(#ag) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
   width: 100%;
+  padding: 0 16px;
   text-align: start;
-  white-space: normal;
 }
+:root body .admin-search-options .admin-search-note:not(#ag) { font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
+.admin-search-options .select-option:not(.select-option-selected) .admin-search-note { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
+.admin-search-options .select-option:disabled { opacity: 0.55; cursor: not-allowed; }
 </style>

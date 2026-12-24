@@ -58,9 +58,6 @@
               @change="onDateChange"
             />
           </div>
-          <div class="date-picker-separator">
-            <Icon name="arrowRight" size="sm" class="text-gray-400" />
-          </div>
           <div class="date-picker-field">
             <label :for="panelId + '-end'" class="date-picker-label">{{ t('dates.endDate') }}</label>
             <input
@@ -100,6 +97,8 @@ interface DatePreset {
 }
 
 interface Props {
+  /** Say the name of the range only: the page shows its dates beside it. */
+  named?: boolean
   startDate: string
   endDate: string
 }
@@ -278,6 +277,8 @@ const displayValue = computed(() => {
     const preset = presets.find((p) => p.value === activePreset.value)
     if (preset) return t(preset.labelKey)
   }
+
+  if (props.named) return t('accountInsights.range.custom')
 
   if (localStartDate.value && localEndDate.value) {
     if (localStartDate.value === localEndDate.value) {
@@ -485,10 +486,6 @@ onUnmounted(() => {
 
 .dark .date-picker-input::-webkit-calendar-picker-indicator {
   filter: none;
-}
-
-.date-picker-separator {
-  @apply flex items-center justify-center pb-1;
 }
 
 .date-picker-actions {

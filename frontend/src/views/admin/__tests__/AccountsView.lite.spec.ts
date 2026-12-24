@@ -115,7 +115,7 @@ function mountView(stubActionMenu = true, realUsageCell = false) {
         AppLayout: { template: '<div><slot /></div>' },
         TablePageLayout: { template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>' },
         DataTable: DataTableStub,
-        AccountTableActions: { template: `<div><button data-test="manual-refresh" @click="$emit('refresh')">refresh</button><button data-test="open-create" @click="$emit('create')">create</button><slot name="after" /></div>` },
+        AccountTableActions: { template: `<div><button data-test="manual-refresh" @click="$emit('refresh')">refresh</button><slot name="after" /></div>` },
         AccountTableFilters: true,
         AccountBulkActionsBar: true,
         Pagination: true,
@@ -152,6 +152,10 @@ function mountView(stubActionMenu = true, realUsageCell = false) {
     }
   })
 }
+
+/** The page's one main action stands in the toolbar itself. */
+const createButton = (wrapper: ReturnType<typeof mountView>) =>
+  wrapper.findAll('button.btn-primary').find(button => button.text() === 'admin.accounts.createAccount')!
 
 const listRow = {
   id: 42,
@@ -241,7 +245,7 @@ describe('admin AccountsView lite account list', () => {
     expect(getAllProxies).toHaveBeenCalledTimes(1)
     expect(wrapper.findComponent({ name: 'CreateAccountModal' }).exists()).toBe(false)
     expect(wrapper.findComponent(EditAccountModalStub).exists()).toBe(false)
-    await wrapper.get('[data-test="open-create"]').trigger('click')
+    await createButton(wrapper).trigger('click')
     await flushPromises()
     const dialog = wrapper.findComponent({ name: 'CreateAccountModal' })
     expect(dialog.props('proxies')).toEqual(proxies)
@@ -264,7 +268,7 @@ describe('admin AccountsView lite account list', () => {
     const createModal = () => wrapper.findComponent({ name: 'CreateAccountModal' })
     expect(createModal().exists()).toBe(false)
 
-    await wrapper.get('[data-test="open-create"]').trigger('click')
+    await createButton(wrapper).trigger('click')
     await flushPromises()
     expect(getAllProxies).toHaveBeenCalledTimes(2)
     expect(createModal().props('proxies')).toEqual(refreshed)
@@ -273,7 +277,7 @@ describe('admin AccountsView lite account list', () => {
     await flushPromises()
     expect(getAllProxies).toHaveBeenCalledTimes(2)
 
-    await wrapper.get('[data-test="open-create"]').trigger('click')
+    await createButton(wrapper).trigger('click')
     await flushPromises()
     expect(getAllProxies).toHaveBeenCalledTimes(3)
     expect(createModal().props('proxies')).toEqual(refreshed)
@@ -297,7 +301,7 @@ describe('admin AccountsView lite account list', () => {
     getAllProxies.mockReturnValueOnce(mountLoad.promise).mockReturnValueOnce(openLoad.promise)
     let wrapper = mountView()
     await flushPromises()
-    await wrapper.get('[data-test="open-create"]').trigger('click')
+    await createButton(wrapper).trigger('click')
     openLoad.reject(new Error('offline'))
     await flushPromises()
     mountLoad.resolve([{ id: 1, name: 'Shared proxy', account_count: 3 }])
@@ -311,7 +315,7 @@ describe('admin AccountsView lite account list', () => {
     getAllProxies.mockReset().mockReturnValueOnce(slowMount.promise).mockReturnValueOnce(fastOpen.promise)
     wrapper = mountView()
     await flushPromises()
-    await wrapper.get('[data-test="open-create"]').trigger('click')
+    await createButton(wrapper).trigger('click')
     fastOpen.resolve([{ id: 1, name: 'Shared proxy', account_count: 4 }])
     await flushPromises()
     slowMount.resolve([{ id: 1, name: 'Shared proxy', account_count: 3 }])
@@ -326,7 +330,7 @@ describe('admin AccountsView lite account list', () => {
     getAllProxies.mockResolvedValueOnce(before).mockResolvedValueOnce(before).mockResolvedValueOnce(after)
     const wrapper = mountView()
     await flushPromises()
-    await wrapper.get('[data-test="open-create"]').trigger('click')
+    await createButton(wrapper).trigger('click')
     await flushPromises()
     const createModal = wrapper.findComponent({ name: 'CreateAccountModal' })
     expect(createModal.props('proxies')).toEqual(before)
@@ -343,14 +347,19 @@ describe('admin AccountsView lite account list', () => {
     listAccounts.mockResolvedValue({ items: [account], total: 1, page: 1, page_size: 20, pages: 1 })
     previewUpstreamGroup.mockResolvedValueOnce({}).mockResolvedValueOnce({ name: 'New group' })
     updateAccount.mockReset().mockResolvedValue({ ...account, name: 'New group' })
-    const wrapper = mountView()
+    const wrapper = mountView(false)
     await flushPromises()
-    const sync = wrapper.get('button[aria-label="admin.accounts.upstreamBilling.saveGroup"]')
-    await sync.trigger('click')
-    await flushPromises()
+    const sync = async () => {
+      await wrapper.findAll('button').find(button => button.attributes('aria-label') === 'common.more')!.trigger('click')
+      const item = document.body.querySelector<HTMLButtonElement>('[data-testid="account-menu-sync-group"]')!
+      expect(item.title).toBe('admin.accounts.upstreamBilling.saveGroup')
+      item.click()
+      await flushPromises()
+      expect(wrapper.findComponent(AccountActionMenu).props('show')).toBe(false)
+    }
+    await sync()
     expect(updateAccount).not.toHaveBeenCalled()
-    await sync.trigger('click')
-    await flushPromises()
+    await sync()
     expect(previewUpstreamGroup).toHaveBeenLastCalledWith({ account_id: account.id })
     expect(updateAccount).toHaveBeenCalledWith(account.id, { name: 'New group' })
     expect(wrapper.find('[data-account-name="New group"]').exists()).toBe(true)

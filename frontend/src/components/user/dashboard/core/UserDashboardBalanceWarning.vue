@@ -1,57 +1,45 @@
 <template>
-  <!-- Account notices (design: ag-system.css §20). The rules are PR 52's, unchanged (utils/serviceNotices.ts): this file
-       only lays them out. One row per notice: its signal icon and title, then the facts in the notice's own words.
-       A low balance or a pool near its limit is a warning, an empty wallet or pool an alert; the pools-and-fallback
-       policy and a recent wallet charge are information, each under its own title, and data that did not refresh says
-       so in the dashed "unknown" frame. The actions close the card: 充值 first, then the plans. -->
-  <section v-if="showBalance || quotas.length || wallet || unavailable" class="card ag-notices" aria-live="polite" data-testid="service-notices">
-    <div v-if="showBalance" class="ag-notice" :data-tone="balanceState === 'empty' ? 'crit' : 'warn'" data-testid="balance-warning">
-      <Icon :name="balanceState === 'empty' ? 'xCircle' : 'exclamationTriangle'" size="sm" class="ag-notice-icon" aria-hidden="true" />
-      <div class="ag-notice-body">
-        <h3 class="ag-notice-title">{{ t(`serviceNotices.${balanceState === 'empty' ? 'emptyTitle' : 'lowTitle'}`) }}</h3>
-        <p class="ag-notice-fact">{{ t('serviceNotices.available', { amount: money(profile.balance) }) }}</p>
-        <p v-if="(profile.frozen_balance || 0) > 0" class="ag-notice-fact">{{ t('serviceNotices.frozen', { amount: money(profile.frozen_balance!) }) }}</p>
-        <p v-if="balanceState === 'empty'" class="ag-notice-fact">{{ t('serviceNotices.emptyNote') }}</p>
-        <div class="ag-notice-threshold">
-          <label :for="`account-warning-threshold-${profile.id}`">{{ t('accountInsights.warning.thresholdLabel') }}</label>
-          <input :id="`account-warning-threshold-${profile.id}`" v-model.number="thresholdInput" class="input" type="number" min="0" step="1" data-testid="warning-threshold" @change="saveThreshold" />
-          <button type="button" class="ag-notice-link" @click="resetThreshold">{{ t('accountInsights.warning.reset') }}</button>
-          <button v-if="balanceState === 'low'" type="button" class="ag-notice-link" @click="dismiss">{{ t('accountInsights.warning.dismiss') }}</button>
-        </div>
-        <p class="ag-notice-note">{{ t('serviceNotices.thresholdNote') }}</p>
+  <!-- Account notices. The rules are PR 52's, unchanged (utils/serviceNotices.ts): this file only lays them out. One room a
+       notice, on the axis: its signal and title, then the facts in the notice's own words. A low balance or a pool near its
+       limit is a warning, an empty wallet or pool an alert; the pools-and-fallback policy and a recent wallet charge are
+       information, and data that did not refresh says so in the dashed "unknown" frame. One floor under them holds what can
+       be done, 充值 at its end as the main act; a page that has its own 充值 leaves it out, and then a charge opens no row. -->
+  <section v-if="showBalance || quotas.length || wallet || unavailable" class="ag-rooms account-notices" style="--ag-rooms: 1" aria-live="polite" data-testid="service-notices">
+    <div v-if="showBalance" class="account-notice" :data-tone="balanceState === 'empty' ? 'crit' : 'warn'" data-testid="balance-warning">
+      <h3 class="account-notice-title"><Icon :name="balanceState === 'empty' ? 'xCircle' : 'exclamationTriangle'" size="sm" class="account-notice-icon" aria-hidden="true" />{{ t(`serviceNotices.${balanceState === 'empty' ? 'emptyTitle' : 'lowTitle'}`) }}</h3>
+      <p class="account-notice-fact">{{ t('serviceNotices.available', { amount: money(profile.balance) }) }}</p>
+      <p v-if="(profile.frozen_balance || 0) > 0" class="account-notice-fact">{{ t('serviceNotices.frozen', { amount: money(profile.frozen_balance!) }) }}</p>
+      <p v-if="balanceState === 'empty'" class="account-notice-fact">{{ t('serviceNotices.emptyNote') }}</p>
+      <p class="account-notice-note">{{ t('serviceNotices.thresholdNote') }}</p>
+      <div class="account-notice-threshold">
+        <label :for="`account-warning-threshold-${profile.id}`">{{ t('accountInsights.warning.thresholdLabel') }}</label>
+        <input :id="`account-warning-threshold-${profile.id}`" v-model.number="thresholdInput" class="input" type="number" min="0" step="1" data-testid="warning-threshold" @change="saveThreshold" />
+        <button type="button" class="account-notice-link" @click="resetThreshold">{{ t('accountInsights.warning.reset') }}</button>
+        <button v-if="balanceState === 'low'" type="button" class="account-notice-link" @click="dismiss">{{ t('accountInsights.warning.dismiss') }}</button>
       </div>
     </div>
-    <article v-for="quota in quotas" :key="quota.id" class="ag-notice" :data-tone="quota.exhausted ? 'crit' : 'warn'" :data-testid="`quota-notice-${quota.id}`">
-      <Icon :name="quota.exhausted ? 'xCircle' : 'exclamationTriangle'" size="sm" class="ag-notice-icon" aria-hidden="true" />
-      <div class="ag-notice-body">
-        <h3 class="ag-notice-title">{{ t(`serviceNotices.${quota.exhausted ? 'quotaEmpty' : 'quotaNear'}`, { name: quota.name || t('subscriptionProgress.planFallback', { id: quota.groupId }), percentage: quota.percentage }) }}</h3>
-        <p class="ag-notice-fact">{{ t('serviceNotices.quotaRemaining', { amount: money(quota.remaining) }) }}</p>
-        <p v-if="quota.resetsAt" class="ag-notice-note">{{ t('serviceNotices.resetAt', { date: dateTime(quota.resetsAt) }) }}</p>
-        <p v-else class="ag-notice-note">{{ t('serviceNotices.resetUnknown') }}</p>
-      </div>
+    <article v-for="quota in quotas" :key="quota.id" class="account-notice" :data-tone="quota.exhausted ? 'crit' : 'warn'" :data-testid="`quota-notice-${quota.id}`">
+      <h3 class="account-notice-title"><Icon :name="quota.exhausted ? 'xCircle' : 'exclamationTriangle'" size="sm" class="account-notice-icon" aria-hidden="true" />{{ t(`serviceNotices.${quota.exhausted ? 'quotaEmpty' : 'quotaNear'}`, { name: quota.name || t('subscriptionProgress.planFallback', { id: quota.groupId }), percentage: quota.percentage }) }}</h3>
+      <p class="account-notice-fact">{{ t('serviceNotices.quotaRemaining', { amount: money(quota.remaining) }) }}</p>
+      <p v-if="quota.resetsAt" class="account-notice-note">{{ t('serviceNotices.resetAt', { date: dateTime(quota.resetsAt) }) }}</p>
+      <p v-else class="account-notice-note">{{ t('serviceNotices.resetUnknown') }}</p>
     </article>
-    <div v-if="quotas.length" class="ag-notice" data-tone="info" data-testid="overflow-policy">
-      <Icon name="infoCircle" size="sm" class="ag-notice-icon" aria-hidden="true" />
-      <div class="ag-notice-body">
-        <h3 class="ag-notice-title">{{ t('serviceNotices.policyTitle') }}</h3>
-        <p class="ag-notice-fact">{{ t('serviceNotices.independentPools') }}</p>
-        <p class="ag-notice-fact">{{ t(`serviceNotices.overflow.${overflow}`) }}</p>
-        <RouterLink to="/subscriptions" class="ag-notice-link">{{ t('serviceNotices.manageOverflow') }}</RouterLink>
-      </div>
+    <div v-if="quotas.length" class="account-notice" data-tone="info" data-testid="overflow-policy">
+      <h3 class="account-notice-title"><Icon name="infoCircle" size="sm" class="account-notice-icon" aria-hidden="true" />{{ t('serviceNotices.policyTitle') }}</h3>
+      <p class="account-notice-fact">{{ t('serviceNotices.independentPools') }}</p>
+      <p class="account-notice-fact">{{ t(`serviceNotices.overflow.${overflow}`) }}</p>
     </div>
-    <div v-if="wallet" class="ag-notice" data-tone="info" data-testid="wallet-evidence">
-      <Icon name="infoCircle" size="sm" class="ag-notice-icon" aria-hidden="true" />
-      <div class="ag-notice-body">
-        <h3 class="ag-notice-title">{{ t('serviceNotices.walletTitle') }}</h3>
-        <p class="ag-notice-fact">{{ t('serviceNotices.walletCharge', { amount: money(wallet.actual_cost), date: dateTime(wallet.created_at), group: wallet.group?.name || t('serviceNotices.groupFallback', { id: wallet.group_id ?? '—' }) }) }}</p>
-        <p class="ag-notice-note">{{ t('serviceNotices.walletEvidenceNote') }}</p>
-        <RouterLink to="/usage" class="ag-notice-link">{{ t('serviceNotices.viewUsage') }}</RouterLink>
-      </div>
+    <div v-if="wallet" class="account-notice" data-tone="info" data-testid="wallet-evidence">
+      <h3 class="account-notice-title"><Icon name="infoCircle" size="sm" class="account-notice-icon" aria-hidden="true" />{{ t('serviceNotices.walletTitle') }}</h3>
+      <p class="account-notice-fact">{{ t('serviceNotices.walletCharge', { amount: money(wallet.actual_cost), date: dateTime(wallet.created_at), group: wallet.group?.name || t('serviceNotices.groupFallback', { id: wallet.group_id ?? '—' }) }) }}</p>
+      <p class="account-notice-note">{{ t('serviceNotices.walletEvidenceNote') }}</p>
+      <RouterLink to="/usage" class="ag-cell-link account-notice-way">{{ t('serviceNotices.viewUsage') }}</RouterLink>
     </div>
-    <p v-if="unavailable" role="status" class="ag-notice-unknown" data-testid="service-notices-unavailable"><Icon name="infoCircle" size="sm" aria-hidden="true" />{{ t('serviceNotices.unavailable') }}</p>
-    <div v-if="showBalance || quotas.length || wallet" class="ag-notice-actions">
-      <button type="button" class="btn btn-primary" data-testid="service-top-up" @click="topUp">{{ t('accountInsights.warning.topUp') }}</button>
+    <div v-if="unavailable"><p role="status" class="account-notice-unknown" data-testid="service-notices-unavailable"><Icon name="infoCircle" size="sm" aria-hidden="true" />{{ t('serviceNotices.unavailable') }}</p></div>
+    <div v-if="quotas.length || topUp && (showBalance || wallet)" class="ag-floor account-notice-actions">
       <RouterLink v-if="quotas.length" to="/purchase?tab=subscription" class="btn btn-secondary">{{ t('serviceNotices.plans') }}</RouterLink>
+      <RouterLink v-if="quotas.length" to="/subscriptions" class="btn btn-secondary">{{ t('serviceNotices.manageOverflow') }}</RouterLink>
+      <button v-if="topUp" type="button" class="btn" :class="showBalance ? 'btn-primary' : 'btn-secondary'" data-testid="service-top-up" @click="goToTopUp">{{ t('accountInsights.warning.topUp') }}</button>
     </div>
   </section>
 </template>
@@ -70,7 +58,11 @@ import type { SubscriptionProgressInfo, UsageLog, User } from '@/types'
 import { formatSubscriptionMoney as money } from '@/utils/subscriptionQuota'
 import { accountBalanceNotice, accountTopUpPath, balanceWarningThreshold, overflowNotice, quotaServiceNotices, recentWalletCharge } from '@/utils/serviceNotices'
 
-const props = defineProps<{ profile: User }>()
+const props = withDefaults(defineProps<{
+  profile: User
+  /** Offer 充值 in the floor. Off where the page has its own. */
+  topUp?: boolean
+}>(), { topUp: true })
 const { t, locale } = useI18n()
 const router = useRouter()
 const appStore = useAppStore()
@@ -109,7 +101,7 @@ function saveThreshold() {
 function resetThreshold() { localOverride.value = null; storageWrite('threshold', null); updateThreshold(); dismissed.value = false; storageWrite('dismissed', null); window.dispatchEvent(new Event('account-insights-warning-changed')) }
 function dismiss() { dismissed.value = true; storageWrite('dismissed', '1'); window.dispatchEvent(new Event('account-insights-warning-dismissed')) }
 function dateTime(value: string) { return new Date(value).toLocaleString(locale.value, { dateStyle: 'medium', timeStyle: 'short' }) }
-async function topUp() {
+async function goToTopUp() {
   try { if (!appStore.publicSettingsLoaded) await appStore.fetchPublicSettings() } catch { /* Redeem remains an available recovery path. */ }
   const path = accountTopUpPath(appStore.cachedPublicSettings)
   try { await router.push(path) } catch { if (path !== '/redeem') await router.push('/redeem') }
@@ -158,3 +150,37 @@ onMounted(() => {
 })
 onBeforeUnmount(() => { ++generation; controller?.abort(); if (clockTimer) clearInterval(clockTimer) })
 </script>
+
+<style scoped>
+/* Everything on the axis; the signal hangs beside the title, so the title stays on it. */
+.account-notice { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 4px; padding: calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
+:root body .account-notice > :is(h3, p):not(#ag) { max-width: 100%; margin: 0; font-size: var(--ag-type-body); line-height: 24px; }
+:root body .account-notice > .account-notice-title:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; }
+.account-notice-icon { flex: none; width: 16px; height: 16px; margin-inline-start: -24px; }
+:root body .account-notice[data-tone='warn'] .account-notice-icon:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .account-notice[data-tone='crit'] .account-notice-icon:not(#ag) { color: var(--ag-crit-ink) !important; }
+:root body .account-notice > .account-notice-note:not(#ag) { font-size: var(--ag-type-caption); line-height: 20px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+/* The reader's own threshold: its name, its field, its way back, each a room of the notice's floor. */
+.account-notice-threshold { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; justify-self: stretch; margin: 12px calc(var(--ag-u) * -1.5) calc(var(--ag-u) * -1.5); padding-top: 1px; background: var(--ag-rule); }
+:root body .account-notice-threshold > :is(label, input, button):not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--ag-band); min-height: var(--ag-band); margin: 0; padding: 0 var(--ag-u); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); font-weight: 400; line-height: 16px; text-align: center; }
+:root body .account-notice-threshold > input:not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 700; }
+:root body .account-notice-threshold > :is(input, button):focus-visible:not(#ag):not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -4px; }
+:root body .account-notice-threshold > button:hover:not(#ag) { text-decoration: underline; text-underline-offset: 4px; }
+:root body .account-notice-unknown:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); margin: var(--ag-u); padding: 8px var(--ag-u); border: 1px dashed var(--ag-rule) !important; font-size: var(--ag-type-body); line-height: 24px; text-align: center; }
+/* A word leads on, 40px high under the finger. */
+:root body .account-notice > .account-notice-way:not(#ag) { display: inline-flex; align-items: center; min-height: var(--ag-control); margin-bottom: -8px; font-size: var(--ag-type-body); line-height: 24px; }
+/* Three rooms stand in pairs where a third is too short for their words. */
+.account-notices { container: account-notices / inline-size; }
+@container account-notices (min-width: 30rem) and (max-width: 59.99rem) {
+  :root body .account-notices > .account-notice-actions:has(> :nth-child(3)):not(#ag):not(#ag) { display: grid; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-notices > .account-notice-actions:has(> :nth-child(3)) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
+  .account-notice { padding: var(--ag-u); }
+  /* A title can fill the line here, so its signal stands over it instead of beside it. */
+  :root body .account-notice > .account-notice-title:not(#ag) { flex-direction: column; gap: 4px; }
+  .account-notice-icon { margin-inline-start: 0; }
+  .account-notice-threshold { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 12px calc(var(--ag-u) * -1) calc(var(--ag-u) * -1); }
+  .account-notice-threshold > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+</style>

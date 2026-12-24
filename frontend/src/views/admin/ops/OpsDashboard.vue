@@ -1,17 +1,11 @@
 <template>
-  <component :is="isFullscreen ? 'div' : AppLayout" :class="isFullscreen ? 'flex min-h-screen flex-col justify-center bg-gray-50 dark:bg-dark-950' : ''">
-    <div :class="[isFullscreen ? 'p-4 md:p-6' : '', 'space-y-6 pb-12']">
-      <div
-        v-if="errorMessage"
-        class="rounded-2xl bg-red-50 p-4 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400"
-      >
-        {{ errorMessage }}
-      </div>
-
-      <OpsDashboardSkeleton v-if="loading && !hasLoadedOnce" :fullscreen="isFullscreen" />
-
+  <component :is="isFullscreen ? 'main' : AppLayout" v-bind="isFullscreen ? { class: 'ops-wall', 'data-zone': zoneForPath('/admin/ops') } : {}">
+    <div v-if="opsEnabled" class="ag-set" data-testid="ops-page" :aria-busy="loading">
+      <p v-if="errorMessage || loadFailed" class="ops-failed" role="alert">
+        <span class="badge badge-danger">{{ errorMessage || t('admin.ops.failedToLoadData') }}</span>
+        <RefreshButton :loading="loading" @refresh="refreshNow" />
+      </p>
       <OpsDashboardHeader
-        v-else-if="opsEnabled"
         :overview="overview"
         :platform="platform"
         :group-id="groupId"
@@ -31,7 +25,7 @@
         @update:group="onGroupChange"
         @update:query-mode="onQueryModeChange"
         @update:custom-time-range="onCustomTimeRangeChange"
-        @refresh="fetchData"
+        @refresh="refreshNow"
         @open-request-details="handleOpenRequestDetails"
         @open-error-details="openErrorDetails"
         @open-settings="showSettingsDialog = true"
@@ -39,117 +33,126 @@
         @enter-fullscreen="enterFullscreen"
         @exit-fullscreen="exitFullscreen"
       />
+      <ViewTabs v-model="view" id-base="ops" :tabs="tabs" :label="t('admin.ops.views.label')" data-testid="ops-tabs" />
 
-      <!-- Charts on the golden columns (owner, 5 December: charts on one time axis read vertically). Throughput and
-           errors share the selected range, so they stack in the wide column as one time group: equal axis gutters and a
-           linked hover line put a time at the same x in both (utils/chartTheme.ts). They come first in the source, so
-           they stay together on phones; from 1280px concurrency and the error mix sit beside them, latency under them,
-           and account switching (its own window, so its own group) beside latency. -->
-      <div
-        v-if="opsEnabled && !(loading && !hasLoadedOnce)"
-        class="ag-ops-charts"
-        data-ag-time-group="ops-trends"
-        data-ag-time-gutter="56"
-        data-ag-time-gutter-right="56"
-      >
-        <div class="h-[300px] min-w-0">
+      <!-- Time runs down the left half, by whom down the right: the two trends share one time axis and stand one above the
+           other, so a moment is read straight down (owner, 5 December: "keep everything vertically comparable";
+           utils/chartTheme.ts). -->
+      <div v-if="view === 'overview'" id="ops-panel-overview" class="ag-sections" role="tabpanel" aria-labelledby="ops-tab-overview">
+        <OpsTrafficFigures
+          ref="trafficFigures"
+          :overview="overview"
+          :platform="platform"
+          :group-id="groupId"
+          :time-range="timeRange"
+          :loading="loading"
+          :auto-refresh-enabled="autoRefreshEnabled"
+          :auto-refresh-countdown="autoRefreshCountdown"
+          :fullscreen="isFullscreen"
+        />
+        <div class="ag-rooms ops-trends" data-stack data-ag-time-group="ops-trends" data-ag-time-gutter="48" data-ag-time-gutter-right="48">
           <OpsThroughputTrendChart
             :points="throughputTrend?.points ?? []"
+            :loading="loading || loadingTrend"
+            :failed="missing(throughputTrend)"
+            :time-range="chartTimeRange"
+            :fullscreen="isFullscreen"
+            @open-details="handleOpenRequestDetails"
+          />
+          <OpsTrafficSources
+            :failed="missing(throughputTrend)"
             :by-platform="throughputTrend?.by_platform ?? []"
             :top-groups="throughputTrend?.top_groups ?? []"
-            :loading="loadingTrend"
-            :time-range="timeRange"
+            :loading="loading || loadingTrend"
             :fullscreen="isFullscreen"
             @select-platform="handleThroughputSelectPlatform"
             @select-group="handleThroughputSelectGroup"
-            @open-details="handleOpenRequestDetails"
           />
-        </div>
-        <div class="h-[300px] min-w-0">
           <OpsErrorTrendChart
             :points="errorTrend?.points ?? []"
-            :loading="loadingErrorTrend"
-            :time-range="timeRange"
+            :loading="loading || loadingErrorTrend"
+            :failed="missing(errorTrend)"
+            :time-range="chartTimeRange"
+            :fullscreen="isFullscreen"
             @open-request-errors="openErrorDetails('request')"
             @open-upstream-errors="openErrorDetails('upstream')"
           />
+          <OpsErrorDistributionChart :data="errorDistribution" :failed="missing(errorDistribution)" :overview="overview" :loading="loading || loadingErrorDistribution" />
         </div>
-        <div class="min-h-[300px] min-w-0">
+      </div>
+
+      <div v-show="view === 'performance'" id="ops-panel-performance" class="ag-sections" role="tabpanel" aria-labelledby="ops-tab-performance">
+        <OpsPerformancePanel
+          v-if="view === 'performance'"
+          :overview="overview"
+          :thresholds="metricThresholds"
+          :latency-data="latencyHistogram"
+          :loading-latency="loading || loadingLatency"
+          :failed="missing(latencyHistogram)"
+          :fullscreen="isFullscreen"
+          @open-request-details="handleOpenRequestDetails"
+        />
+        <div class="ag-rooms" data-stack>
           <OpsConcurrencyCard :platform-filter="platform" :group-id-filter="groupId" :refresh-token="dashboardRefreshToken" />
-        </div>
-        <div class="h-[300px] min-w-0">
-          <OpsErrorDistributionChart
-            :data="errorDistribution"
-            :loading="loadingErrorDistribution"
-            @open-details="openErrorDetails('request')"
-          />
-        </div>
-        <div class="h-[300px] min-w-0">
-          <OpsLatencyChart :latency-data="latencyHistogram" :loading="loadingLatency" />
-        </div>
-        <div class="h-[300px] min-w-0" data-ag-time-group="ops-switch">
           <OpsSwitchRateTrendChart
+            v-if="view === 'performance'"
             :points="switchTrend?.points ?? []"
-            :loading="loadingSwitchTrend"
+            :loading="loading || loadingSwitchTrend"
+            :failed="missing(switchTrend)"
             :time-range="switchTrendTimeRange"
             :fullscreen="isFullscreen"
           />
         </div>
-      </div>
-
-      <!-- Row: Token Stats -->
-      <div v-if="opsEnabled && showOpenAITokenStats && !(loading && !hasLoadedOnce)" class="grid grid-cols-1 gap-6">
         <OpsOpenAITokenStatsCard
+          v-if="showOpenAITokenStats && hasLoadedOnce"
           :platform-filter="platform"
           :group-id-filter="groupId"
           :refresh-token="dashboardRefreshToken"
         />
       </div>
 
-      <!-- Alert Events -->
-      <OpsAlertEventsCard v-if="opsEnabled && showAlertEvents && !(loading && !hasLoadedOnce)" />
+      <!-- Mounted from the start, so their tabs can say what they hold. -->
+      <div v-if="showAlertEvents" v-show="view === 'alerts'" id="ops-panel-alerts" role="tabpanel" aria-labelledby="ops-tab-alerts">
+        <OpsAlertEventsCard v-if="hasLoadedOnce" :refresh-token="dashboardRefreshToken" @firing="firingAlerts = $event" />
+      </div>
+      <div v-show="view === 'logs'" id="ops-panel-logs" role="tabpanel" aria-labelledby="ops-tab-logs">
+        <OpsSystemLogTable v-if="hasLoadedOnce" :platform-filter="platform" :refresh-token="dashboardRefreshToken" @health="logHealth = $event" />
+      </div>
+    </div>
 
-      <!-- System Logs -->
-      <OpsSystemLogTable
-        v-if="opsEnabled && !(loading && !hasLoadedOnce)"
-        :platform-filter="platform"
-        :refresh-token="dashboardRefreshToken"
+    <!-- Dialogs (hidden in fullscreen mode) -->
+    <template v-if="!isFullscreen">
+      <OpsSettingsDialog :show="showSettingsDialog" @close="showSettingsDialog = false" @saved="onSettingsSaved" />
+
+      <OpsAlertRulesCard :show="showAlertRulesCard" @close="showAlertRulesCard = false" />
+
+      <OpsErrorDetailsModal
+        :show="showErrorDetails"
+        :time-range="timeRange"
+        :custom-start-time="customStartTime"
+        :custom-end-time="customEndTime"
+        :platform="platform"
+        :group-id="groupId"
+        :error-type="errorDetailsType"
+        :resume-state="resumeListState"
+        @update:show="showErrorDetails = $event"
+        @openErrorDetail="openError"
       />
 
-      <!-- Settings Dialog (hidden in fullscreen mode) -->
-      <template v-if="!isFullscreen">
-        <OpsSettingsDialog :show="showSettingsDialog" @close="showSettingsDialog = false" @saved="onSettingsSaved" />
+      <OpsErrorDetailModal v-model:show="showErrorModal" :error-id="selectedErrorId" :error-type="errorDetailsType" :back-to-list="detailReturnTarget !== null" @back="handleBackToList" />
 
-        <BaseDialog :show="showAlertRulesCard" :title="t('admin.ops.alertRules.title')" width="extra-wide" @close="showAlertRulesCard = false">
-          <OpsAlertRulesCard />
-        </BaseDialog>
-
-        <OpsErrorDetailsModal
-          :show="showErrorDetails"
-          :time-range="timeRange"
-          :custom-start-time="customStartTime"
-          :custom-end-time="customEndTime"
-          :platform="platform"
-          :group-id="groupId"
-          :error-type="errorDetailsType"
-          :resume-state="resumeListState"
-          @update:show="showErrorDetails = $event"
-          @openErrorDetail="openError"
-        />
-
-        <OpsErrorDetailModal v-model:show="showErrorModal" :error-id="selectedErrorId" :error-type="errorDetailsType" :back-to-list="detailReturnTarget !== null" @back="handleBackToList" />
-
-        <OpsRequestDetailsModal
-          v-model="showRequestDetails"
-          :time-range="timeRange"
-          :preset="requestDetailsPreset"
-          :platform="platform"
-          :group-id="groupId"
-          :resume-state="resumeListState"
-          @openErrorDetail="openError"
-        />
-      </template>
-    </div>
+      <OpsRequestDetailsModal
+        v-model="showRequestDetails"
+        :time-range="timeRange"
+        :custom-start-time="customStartTime"
+        :custom-end-time="customEndTime"
+        :preset="requestDetailsPreset"
+        :platform="platform"
+        :group-id="groupId"
+        :resume-state="resumeListState"
+        @openErrorDetail="openError"
+      />
+    </template>
   </component>
 </template>
 
@@ -159,26 +162,30 @@ import { useDebounceFn, useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
+import { zoneForPath } from '@/navigation/zones'
 import {
   opsAPI,
   type OpsDashboardOverview,
   type OpsErrorDistributionResponse,
   type OpsErrorTrendResponse,
   type OpsLatencyHistogramResponse,
+  type OpsSystemLogSinkHealth,
   type OpsThroughputTrendResponse,
   type OpsMetricThresholds
 } from '@/api/admin/ops'
 import { useAdminSettingsStore, useAppStore } from '@/stores'
 import OpsDashboardHeader from './components/OpsDashboardHeader.vue'
-import OpsDashboardSkeleton from './components/OpsDashboardSkeleton.vue'
 import OpsConcurrencyCard from './components/OpsConcurrencyCard.vue'
 import OpsErrorDetailModal from './components/OpsErrorDetailModal.vue'
 import OpsErrorDistributionChart from './components/OpsErrorDistributionChart.vue'
 import OpsErrorDetailsModal from './components/OpsErrorDetailsModal.vue'
 import OpsErrorTrendChart from './components/OpsErrorTrendChart.vue'
-import OpsLatencyChart from './components/OpsLatencyChart.vue'
+import OpsPerformancePanel from './components/OpsPerformancePanel.vue'
 import OpsThroughputTrendChart from './components/OpsThroughputTrendChart.vue'
+import OpsTrafficFigures from './components/OpsTrafficFigures.vue'
+import OpsTrafficSources from './components/OpsTrafficSources.vue'
 import OpsSwitchRateTrendChart from './components/OpsSwitchRateTrendChart.vue'
 import OpsAlertEventsCard from './components/OpsAlertEventsCard.vue'
 import OpsOpenAITokenStatsCard from './components/OpsOpenAITokenStatsCard.vue'
@@ -186,6 +193,7 @@ import OpsSystemLogTable from './components/OpsSystemLogTable.vue'
 import OpsRequestDetailsModal, { type OpsRequestDetailsPreset } from './components/OpsRequestDetailsModal.vue'
 import OpsSettingsDialog from './components/OpsSettingsDialog.vue'
 import OpsAlertRulesCard from './components/OpsAlertRulesCard.vue'
+import { formatWhole, speedProblems, systemReadings, toneMark } from './utils/opsReadings'
 
 const route = useRoute()
 const router = useRouter()
@@ -212,6 +220,12 @@ const groupId = ref<number | null>(null)
 const queryMode = ref<QueryMode>('auto')
 const customStartTime = ref<string | null>(null)
 const customEndTime = ref<string | null>(null)
+const customRangeKnown = computed(() => Boolean(customStartTime.value && customEndTime.value))
+/** The charts name their times by how long a range is: a custom one counts by its own length, so days are said too. */
+const chartTimeRange = computed(() => {
+  if (timeRange.value !== 'custom' || !customStartTime.value || !customEndTime.value) return timeRange.value
+  return `${Math.max(1, Math.round((Date.parse(customEndTime.value) - Date.parse(customStartTime.value)) / 60_000))}m`
+})
 const switchTrendWindowHours = 5
 const switchTrendTimeRange = `${switchTrendWindowHours}h`
 const switchTrendWindowMs = switchTrendWindowHours * 60 * 60 * 1000
@@ -292,7 +306,8 @@ const readQueryNumber = (key: string): number | null => {
 const applyRouteQueryToState = () => {
   const nextTimeRange = readQueryString(QUERY_KEYS.timeRange)
   if (nextTimeRange && allowedTimeRanges.has(nextTimeRange as TimeRange)) {
-    timeRange.value = nextTimeRange as TimeRange
+    // The address keeps the word "custom", not its two ends: after a reload the page reads the last hour, and says so.
+    timeRange.value = nextTimeRange === 'custom' && !customRangeKnown.value ? '1h' : nextTimeRange as TimeRange
   }
 
   platform.value = readQueryString(QUERY_KEYS.platform) || ''
@@ -404,6 +419,34 @@ const showAlertRulesCard = ref(false)
 
 applyRouteQueryToState()
 
+// The detail on screen. A view that holds a problem says so on its tab, open or not.
+type OpsView = 'overview' | 'performance' | 'alerts' | 'logs'
+const view = ref<OpsView>('overview')
+const firingAlerts = ref(0)
+const logHealth = ref<OpsSystemLogSinkHealth | null>(null)
+const trafficFigures = ref<InstanceType<typeof OpsTrafficFigures> | null>(null)
+const performanceMark = computed(() => toneMark([
+  ...systemReadings(overview.value, t).map((reading) => reading.tone),
+  ...Array.from({ length: speedProblems(overview.value) }, () => 'warn' as const)
+]))
+const logMark = computed(() => {
+  const health = logHealth.value
+  if (!health) return undefined
+  const failed = health.write_failed_count > 0 || Boolean(health.last_error)
+  const lost = health.dropped_count + health.write_failed_count
+  return failed || lost > 0 ? { tone: failed ? 'crit' as const : 'warn' as const, text: formatWhole(lost) } : undefined
+})
+const tabs = computed(() => [
+  { value: 'overview' as const, label: t('admin.ops.views.overview') },
+  { value: 'performance' as const, label: t('admin.ops.views.performance'), alert: performanceMark.value },
+  ...(showAlertEvents.value ? [{ value: 'alerts' as const, label: t('admin.ops.views.alerts'), alert: firingAlerts.value ? { tone: 'crit' as const, text: String(firingAlerts.value) } : undefined }] : []),
+  { value: 'logs' as const, label: t('admin.ops.views.logs'), alert: logMark.value }
+])
+/** Nothing arrived at all: say so in the page, not only in a notice that leaves. */
+const loadFailed = computed(() => hasLoadedOnce.value && !loading.value && !overview.value)
+/** One answer did not come: its room draws its shape with a dash, not the words for "nothing happened". */
+const missing = (answer: unknown) => hasLoadedOnce.value && !loading.value && answer === null
+
 // Auto refresh settings
 const showAlertEvents = ref(true)
 const showOpenAITokenStats = ref(false)
@@ -451,6 +494,12 @@ async function loadDashboardAdvancedSettings() {
     autoRefreshIntervalMs.value = 30000
     autoRefreshCountdown.value = 0
   }
+}
+
+/** The refresh button: the live figures at once, then everything the range covers. */
+function refreshNow() {
+  void trafficFigures.value?.reload()
+  void fetchData()
 }
 
 function handleThroughputSelectPlatform(nextPlatform: string) {
@@ -593,6 +642,17 @@ function buildSwitchTrendParams() {
   return params
 }
 
+/** One failure can reach every panel at once: each reason is said once per reading of the page, not once per panel. */
+const saidReasons = new Set<string>()
+let saidReasonsSeq = 0
+function sayFailure(fetchSeq: number, err: any, fallback: string) {
+  if (saidReasonsSeq !== fetchSeq) { saidReasonsSeq = fetchSeq; saidReasons.clear() }
+  const reason = err?.message || fallback
+  if (saidReasons.has(reason)) return
+  saidReasons.add(reason)
+  appStore.showError(reason)
+}
+
 async function refreshOverviewWithCancel(fetchSeq: number, signal: AbortSignal) {
   if (!opsEnabled.value) return
   try {
@@ -602,7 +662,7 @@ async function refreshOverviewWithCancel(fetchSeq: number, signal: AbortSignal) 
   } catch (err: any) {
     if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
     overview.value = null
-    appStore.showError(err?.message || t('admin.ops.failedToLoadOverview'))
+    sayFailure(fetchSeq, err, t('admin.ops.failedToLoadOverview'))
   }
 }
 
@@ -616,7 +676,7 @@ async function refreshSwitchTrendWithCancel(fetchSeq: number, signal: AbortSigna
   } catch (err: any) {
     if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
     switchTrend.value = null
-    appStore.showError(err?.message || t('admin.ops.failedToLoadSwitchTrend'))
+    sayFailure(fetchSeq, err, t('admin.ops.failedToLoadSwitchTrend'))
   } finally {
     if (fetchSeq === dashboardFetchSeq) {
       loadingSwitchTrend.value = false
@@ -634,7 +694,7 @@ async function refreshThroughputTrendWithCancel(fetchSeq: number, signal: AbortS
   } catch (err: any) {
     if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
     throughputTrend.value = null
-    appStore.showError(err?.message || t('admin.ops.failedToLoadThroughputTrend'))
+    sayFailure(fetchSeq, err, t('admin.ops.failedToLoadThroughputTrend'))
   } finally {
     if (fetchSeq === dashboardFetchSeq) {
       loadingTrend.value = false
@@ -678,7 +738,7 @@ async function refreshLatencyHistogramWithCancel(fetchSeq: number, signal: Abort
   } catch (err: any) {
     if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
     latencyHistogram.value = null
-    appStore.showError(err?.message || t('admin.ops.failedToLoadLatencyHistogram'))
+    sayFailure(fetchSeq, err, t('admin.ops.failedToLoadLatencyHistogram'))
   } finally {
     if (fetchSeq === dashboardFetchSeq) {
       loadingLatency.value = false
@@ -696,7 +756,7 @@ async function refreshErrorTrendWithCancel(fetchSeq: number, signal: AbortSignal
   } catch (err: any) {
     if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
     errorTrend.value = null
-    appStore.showError(err?.message || t('admin.ops.failedToLoadErrorTrend'))
+    sayFailure(fetchSeq, err, t('admin.ops.failedToLoadErrorTrend'))
   } finally {
     if (fetchSeq === dashboardFetchSeq) {
       loadingErrorTrend.value = false
@@ -714,7 +774,7 @@ async function refreshErrorDistributionWithCancel(fetchSeq: number, signal: Abor
   } catch (err: any) {
     if (fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
     errorDistribution.value = null
-    appStore.showError(err?.message || t('admin.ops.failedToLoadErrorDistribution'))
+    sayFailure(fetchSeq, err, t('admin.ops.failedToLoadErrorDistribution'))
   } finally {
     if (fetchSeq === dashboardFetchSeq) {
       loadingErrorDistribution.value = false
@@ -782,8 +842,9 @@ async function fetchData() {
   }
 }
 
+// The two ends are watched as well: a second custom range is a new range although the word stays the same.
 watch(
-  () => [timeRange.value, platform.value, groupId.value, queryMode.value] as const,
+  () => [timeRange.value, customStartTime.value, customEndTime.value, platform.value, groupId.value, queryMode.value] as const,
   () => {
     if (isApplyingRouteQuery.value) return
     if (opsEnabled.value) {
@@ -858,6 +919,11 @@ onUnmounted(() => {
   pauseCountdown()
 })
 
+// The alert view can be switched off in the settings: never leave the page on a view that is gone.
+watch(showAlertEvents, (shown) => {
+  if (!shown && view.value === 'alerts') view.value = 'overview'
+})
+
 // Watch auto refresh settings changes
 watch(autoRefreshEnabled, (enabled) => {
   if (enabled) {
@@ -876,3 +942,14 @@ watch(showSettingsDialog, async (show) => {
   }
 })
 </script>
+
+<style scoped>
+/* On a wall the frame stands alone, with the page's own margins. */
+.ops-wall { --ag-page-inset: var(--ag-margin); box-sizing: border-box; max-width: calc(var(--ag-set-limit) + 2 * var(--ag-margin)); min-height: 100vh; margin-inline: auto; padding: var(--ag-margin); background: var(--ag-paper); }
+/* Beside a long list the plot keeps its key on the floor and takes the room itself. */
+.ops-trends :deep(.ag-plot-body) { flex: 1; }
+/* Two names side by side stand in bands of one height, on one line or on two. */
+@media (min-width: 768px) and (max-width: 1199px) { :root body .ops-trends :deep(.ag-title-card):not(#ag):not(#ag) { min-height: calc(var(--ag-u) * 3.5 + 1px); } }
+:root body .ops-failed:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-u); min-height: var(--ag-band); margin: 0; padding: 0 var(--ag-u); font-size: var(--ag-type-body); }
+:root body .ops-failed > .badge:not(#ag):not(#ag) { font-size: var(--ag-type-body); }
+</style>

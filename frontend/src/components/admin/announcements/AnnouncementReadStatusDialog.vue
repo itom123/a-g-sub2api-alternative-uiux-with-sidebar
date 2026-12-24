@@ -5,86 +5,82 @@
     width="extra-wide"
     @close="handleClose"
   >
-    <div class="space-y-4">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex-1">
-          <input
-            :aria-label="t('admin.announcements.searchUsers')"
-            v-model="search"
-            type="text"
-            class="input"
-            :placeholder="t('admin.announcements.searchUsers')"
-            @input="handleSearch"
-          />
-        </div>
-        <button @click="load" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')">
-          <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-        </button>
-      </div>
+    <div class="ag-sections">
+      <SetSection v-if="subject" :title="subject" :level="4" />
+      <RecordToolbar>
+        <template #search>
+          <SearchInput v-model="search" :placeholder="t('admin.announcements.searchUsers')" @update:model-value="handleSearch" />
+        </template>
+        <template #tools>
+          <button type="button" class="btn btn-secondary" :disabled="loading" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="load">
+            <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
+          </button>
+        </template>
+      </RecordToolbar>
 
       <DataTable
+        class="read-status"
         :columns="columns"
         :data="items"
         :loading="loading"
         :server-side-sort="true"
+        row-key="user_id"
         default-sort-key="email"
         default-sort-order="asc"
         @sort="handleSort"
       >
-        <template #cell-email="{ value }">
-          <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+        <template #cell-email="{ value, mobile }">
+          <span class="block" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="value"><BreakingText :text="value" /></span>
         </template>
 
-        <template #cell-balance="{ value }">
-          <span class="font-medium text-gray-900 dark:text-white">¥{{ cnyNumber(Number(value ?? 0), 2) }}</span>
-        </template>
+        <template #cell-username="{ value }">{{ value || '—' }}</template>
 
+        <template #cell-balance="{ value }">{{ formatCny(Number(value ?? 0)) }}</template>
+
+        <!-- The column asks; the cell answers. -->
         <template #cell-eligible="{ value }">
-          <span :class="['badge', value ? 'badge-success' : 'badge-gray']">
-            {{ value ? t('admin.announcements.eligible') : t('common.no') }}
-          </span>
+          <span class="badge" :class="value ? 'badge-success' : 'badge-gray'">{{ value ? t('common.yes') : t('common.no') }}</span>
         </template>
 
-        <template #cell-read_at="{ value }">
-          <span class="text-sm text-gray-500 dark:text-dark-400">
-            {{ value ? formatDateTime(value) : t('admin.announcements.unread') }}
-          </span>
+        <template #cell-read_at="{ value }"><RecordTime :value="value" line :none="t('admin.announcements.unread')" /></template>
+
+        <template #empty>
+          <EmptyState :title="t(loadFailed ? 'admin.announcements.failedToLoadReadStatus' : 'admin.users.noMatches')" />
         </template>
       </DataTable>
 
-      <Pagination
-        v-if="pagination.total > 0"
-        :page="pagination.page"
-        :total="pagination.total"
-        :page-size="pagination.page_size"
-        @update:page="handlePageChange"
-        @update:pageSize="handlePageSizeChange"
-      />
-    </div>
-
-    <template #footer>
-      <div class="flex justify-end">
-        <button type="button" class="btn btn-secondary" @click="handleClose">{{ t('common.close') }}</button>
+      <div v-if="pagination.total > 0">
+        <Pagination
+          :page="pagination.page"
+          :total="pagination.total"
+          :page-size="pagination.page_size"
+          @update:page="handlePageChange"
+          @update:pageSize="handlePageSizeChange"
+        />
       </div>
-    </template>
+    </div>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import { cnyNumber } from '@/utils/currency'
-
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
-import { formatDateTime } from '@/utils/format'
+import { formatCny } from '@/utils/currency'
 import type { AnnouncementUserReadStatus } from '@/types'
 import type { Column } from '@/components/common/types'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import BreakingText from '@/components/common/BreakingText.vue'
+import RecordTime from '@/components/admin/RecordTime.vue'
 import Icon from '@/components/icons/Icon.vue'
 
 const { t } = useI18n()
@@ -93,6 +89,8 @@ const appStore = useAppStore()
 const props = defineProps<{
   show: boolean
   announcementId: number | null
+  /** The announcement's title: whom the list is about. */
+  subject?: string
 }>()
 
 const emit = defineEmits<{
@@ -100,6 +98,8 @@ const emit = defineEmits<{
 }>()
 
 const loading = ref(false)
+/** The last load failed: an empty table must not claim there is nothing. */
+const loadFailed = ref(false)
 const search = ref('')
 
 const pagination = reactive({
@@ -117,11 +117,11 @@ const sortState = reactive({
 const items = ref<AnnouncementUserReadStatus[]>([])
 
 const columns = computed<Column[]>(() => [
-  { key: 'email', label: t('common.email'), sortable: true },
-  { key: 'username', label: t('admin.users.columns.username'), sortable: true },
-  { key: 'balance', label: t('common.balance'), sortable: true },
-  { key: 'eligible', label: t('admin.announcements.eligible') },
-  { key: 'read_at', label: t('admin.announcements.readAt') }
+  { key: 'email', label: t('common.email'), sortable: true, mobileRole: 'title' },
+  { key: 'username', label: t('admin.users.columns.username'), sortable: true, mobileRole: 'pair' },
+  { key: 'balance', label: t('common.balance'), sortable: true, mobileRole: 'pair' },
+  { key: 'eligible', label: t('admin.announcements.eligible'), mobileRole: 'pair' },
+  { key: 'read_at', label: t('admin.announcements.readAt'), mobileRole: 'pair' }
 ])
 
 let currentController: AbortController | null = null
@@ -129,6 +129,7 @@ let searchDebounceTimer: number | null = null
 
 function resetDialogState() {
   loading.value = false
+  loadFailed.value = false
   search.value = ''
   items.value = []
   pagination.page = 1
@@ -175,6 +176,7 @@ async function load() {
     if (signal.aborted || currentController !== requestController) return
 
     items.value = res.items
+    loadFailed.value = false
     pagination.total = res.total
     pagination.pages = res.pages
     pagination.page = res.page
@@ -188,6 +190,7 @@ async function load() {
     ) {
       return
     }
+    loadFailed.value = true
     console.error('Failed to load read status:', error)
     appStore.showError(error.response?.data?.detail || t('admin.announcements.failedToLoadReadStatus'))
   } finally {
@@ -254,3 +257,7 @@ onUnmounted(() => {
   cancelPendingLoad()
 })
 </script>
+
+<style scoped>
+:root body .read-status.table-wrapper:not(#ag) :deep(tr > [data-column='email']:first-child) { width: 32%; }
+</style>

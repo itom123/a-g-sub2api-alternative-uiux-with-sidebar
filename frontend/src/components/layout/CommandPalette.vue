@@ -46,12 +46,10 @@
             >
               <component :is="entry.icon" v-if="entry.icon" aria-hidden="true" />
               <span>{{ entry.label }}</span>
-              <span class="ag-palette-path">{{ entry.path }}</span>
             </div>
           </template>
           <p v-if="!results.length" class="ag-palette-empty">{{ t('nav.palette.empty') }}</p>
         </div>
-        <div class="ag-palette-footer" aria-hidden="true">{{ t('nav.palette.hint') }}</div>
       </div>
     </div>
   </Teleport>

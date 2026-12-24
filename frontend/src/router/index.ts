@@ -539,7 +539,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
-      title: 'OpenClaw Fleet'
+      title: 'OpenClaw Fleet',
+      titleKey: 'nav.openclawFleet'
     }
   },
   {

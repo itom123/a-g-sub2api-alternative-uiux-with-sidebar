@@ -1,5 +1,5 @@
 // Check marks (ag-system.css §25; owner, 7 December 2026: every 勾选 a true square, never the browser's rounded box).
-// Measured in the browser: every native box, custom box and menu box is 15 × 15 with square corners; ticked, mixed and
+// Measured in the browser: every native box, custom box and menu box is 16 × 16 (one module) with square corners; ticked, mixed and
 // disabled states draw; Space and clicks still toggle; the native hit area reaches 25px without moving the box.
 import { test, expect } from '@playwright/test'
 import { prepare } from './fixtures'
@@ -24,8 +24,8 @@ for (const theme of ['light', 'dark'] as const) {
       }
     })
     for (const box of [...geometry.native, ...geometry.custom, ...geometry.menu]) {
-      expect(box.width).toBe(15)
-      expect(box.height).toBe(15)
+      expect(box.width).toBe(16)
+      expect(box.height).toBe(16)
       expect(box.radius).toBe('0px')
     }
     for (const box of geometry.native) expect(box.appearance).toBe('none')

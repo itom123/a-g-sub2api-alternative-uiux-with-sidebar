@@ -292,12 +292,11 @@ describe('admin GroupsView column settings', () => {
     localStorage.clear()
   })
 
-  it('hides the id column by default while keeping other group columns visible', async () => {
+  it('hides the id and platform columns by default while keeping other group columns visible', async () => {
     const wrapper = await mountView()
 
     expect(columnKeys(wrapper)).toEqual([
       'name',
-      'platform',
       'billing_type',
       'rate_multiplier',
       'is_exclusive',
@@ -307,8 +306,8 @@ describe('admin GroupsView column settings', () => {
       'status',
       'actions',
     ])
-    expect(localStorage.getItem('group-hidden-columns')).toBe(JSON.stringify(['id']))
-    expect(localStorage.getItem('group-column-settings-version')).toBe('2')
+    expect(localStorage.getItem('group-hidden-columns')).toBe(JSON.stringify(['id', 'platform']))
+    expect(localStorage.getItem('group-column-settings-version')).toBe('3')
   })
 
   it('applies saved hidden columns on mount and ignores unknown keys', async () => {
@@ -316,7 +315,7 @@ describe('admin GroupsView column settings', () => {
       'group-hidden-columns',
       JSON.stringify(['usage', 'capacity', 'removed_column', 'name', 'actions']),
     )
-    localStorage.setItem('group-column-settings-version', '2')
+    localStorage.setItem('group-column-settings-version', '3')
 
     const wrapper = await mountView()
 
@@ -333,15 +332,14 @@ describe('admin GroupsView column settings', () => {
     ])
   })
 
-  it('auto-hides id for existing saved column prefs after version bump', async () => {
+  it('auto-hides id and platform for existing saved column prefs after version bumps', async () => {
     localStorage.setItem('group-hidden-columns', JSON.stringify(['usage']))
-    // No version key → treated as version 1, migrate to 2 and hide id.
+    // No version key → treated as version 1, migrate to 3 and hide both.
 
     const wrapper = await mountView()
 
     expect(columnKeys(wrapper)).toEqual([
       'name',
-      'platform',
       'billing_type',
       'rate_multiplier',
       'is_exclusive',
@@ -351,20 +349,19 @@ describe('admin GroupsView column settings', () => {
       'actions',
     ])
     expect(JSON.parse(localStorage.getItem('group-hidden-columns')!)).toEqual(
-      expect.arrayContaining(['usage', 'id']),
+      expect.arrayContaining(['usage', 'id', 'platform']),
     )
-    expect(localStorage.getItem('group-column-settings-version')).toBe('2')
+    expect(localStorage.getItem('group-column-settings-version')).toBe('3')
   })
 
   it('toggles a column and persists hidden column keys', async () => {
     const wrapper = await mountView()
 
     await openColumnSettings(wrapper)
-    await clickColumnToggle(wrapper, 'Usage today / yesterday / total')
+    await clickColumnToggle(wrapper, 'Usage')
 
     expect(columnKeys(wrapper)).toEqual([
       'name',
-      'platform',
       'billing_type',
       'rate_multiplier',
       'is_exclusive',
@@ -374,15 +371,16 @@ describe('admin GroupsView column settings', () => {
       'actions',
     ])
     expect(JSON.parse(localStorage.getItem('group-hidden-columns')!)).toEqual(
-      expect.arrayContaining(['id', 'usage']),
+      expect.arrayContaining(['id', 'platform', 'usage']),
     )
   })
 
-  it('can show the id column from column settings', async () => {
+  it('can show the id and platform columns from column settings', async () => {
     const wrapper = await mountView()
 
     await openColumnSettings(wrapper)
     await clickColumnToggle(wrapper, 'ID')
+    await clickColumnToggle(wrapper, 'Platform')
 
     expect(columnKeys(wrapper)).toEqual([
       'name',
@@ -413,7 +411,7 @@ describe('admin GroupsView column settings', () => {
     expect(getCapacitySummary).not.toHaveBeenCalled()
 
     await openColumnSettings(wrapper)
-    await clickColumnToggle(wrapper, 'Usage today / yesterday / total')
+    await clickColumnToggle(wrapper, 'Usage')
     expect(getUsageSummary).toHaveBeenCalledTimes(1)
     expect(getUsageSummary).toHaveBeenCalledWith()
     expect(getSubscriptionUsageSummary).not.toHaveBeenCalled()

@@ -177,3 +177,36 @@ for (const locale of ['en', 'zh'] as const) {
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.copiedGuide)).toBe(guide)
   })
 }
+
+// Until 23 December 2026 the dialog took the images a retry had made off twice: the button was gone while an image was
+// still missing, and a second retry paid again for the images the first one had made.
+test('a job that was retried keeps its retry in the dialog, and asks only for what is still missing', async ({ page }) => {
+  await prepare(page, 'light', true, 'user', 'en')
+  const key = { ...keys[0], group: { ...keys[0].group, platform: 'gemini', allow_batch_image_generation: true } }
+  await page.route(url => url.pathname === '/api/v1/keys', route => route.fulfill({
+    json: { code: 0, data: { items: [key], page: 1, page_size: 100, total: 1, pages: 1 } }
+  }))
+  const main = { ...job, id: 'main', task_name: 'Catalogue', item_count: 8, success_count: 5, fail_count: 3 }
+  const retry = { ...job, id: 'retry', task_name: 'Catalogue retry', parent_batch_id: 'main', item_count: 3, success_count: 2, fail_count: 1, created_at: job.created_at + 60 }
+  const entry = (custom_id: string, made: boolean) => ({ custom_id, status: made ? 'succeeded' : 'failed', image_count: made ? 1 : 0, prompt_preview: `Prompt ${custom_id[0]}` })
+  const contents = {
+    main: [entry('a', true), entry('b', false), entry('c', false), entry('d', false)],
+    retry: [entry('b_retry_m1', true), entry('c_retry_m1', true), entry('d_retry_m1', false)]
+  }
+  const sent: Array<{ parent_batch_id: string; items: Array<{ prompt: string }> }> = []
+  await page.route(url => url.pathname.includes('/v1/images/batches'), route => {
+    const path = new URL(route.request().url()).pathname
+    if (route.request().method() === 'POST') { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { ...retry, id: 'again', status: 'queued' } }) }
+    const id = path.includes('/retry') ? 'retry' : 'main'
+    return route.fulfill({ json: path.endsWith('/items') ? { data: contents[id] } : path.endsWith('/batches') ? { data: [retry, main], has_more: false } : id === 'main' ? main : retry })
+  })
+  await gotoPortal(page, '/batch-image')
+  await page.getByRole('button', { name: 'Catalogue', exact: true }).first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('.ag-reading-grid')).toContainText('7 succeeded')
+  await expect(dialog.locator('.batch-items tbody tr')).toHaveCount(7)
+  await dialog.locator('.batch-detail-actions').getByRole('button', { name: 'Retry failed items' }).click()
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0].parent_batch_id).toBe('main')
+  expect(sent[0].items.map(item => item.prompt)).toEqual(['Prompt d'])
+})

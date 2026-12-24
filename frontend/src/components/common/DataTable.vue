@@ -2,14 +2,8 @@
   <div v-if="!isDesktopViewport" class="data-card-list space-y-3">
     <template v-if="loading">
       <div v-for="i in 5" :key="i" class="rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
-        <div class="space-y-3">
-          <div v-for="column in dataColumns" :key="column.key" class="flex justify-between">
-            <div class="h-4 w-20 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-            <div class="h-4 w-32 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-          </div>
-          <div v-if="hasActionsColumn" class="border-t border-gray-200 pt-3 dark:border-dark-700">
-            <div class="h-8 w-full animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-          </div>
+        <div class="grid gap-3">
+          <div v-for="n in 3" :key="n" class="ag-waiting" :style="{ '--ag-wait': `${[56, 88, 72][n - 1]}%` }"></div>
         </div>
       </div>
     </template>
@@ -70,7 +64,7 @@
             />
           </div>
           <div
-            v-for="column in mobileFields(row)"
+            v-for="column in mobileFields(row).filter((field) => field.mobileRole !== 'more' || openCards.has(String(resolveRowKey(row, index))))"
             :key="column.key"
             :data-field="column.key"
             :data-mobile-role="column.mobileRole"
@@ -88,6 +82,11 @@
                 {{ column.formatter ? column.formatter(row[column.key], row) : row[column.key] }}
               </slot>
             </div>
+          </div>
+          <div v-if="hasMoreFields" class="data-card-more">
+            <button type="button" :aria-expanded="openCards.has(String(resolveRowKey(row, index)))" data-testid="card-more" @click.stop="toggleCard(String(resolveRowKey(row, index)))">
+              {{ t(openCards.has(String(resolveRowKey(row, index))) ? 'common.collapse' : 'common.moreInfo') }}
+            </button>
           </div>
           <div v-if="hasActionsColumn" class="data-card-actions border-t border-gray-200 pt-3 dark:border-dark-700">
             <slot name="cell-actions" :row="row" :value="row['actions']" :expanded="actionsExpanded" :mobile="true"></slot>
@@ -174,13 +173,9 @@
       <tbody class="table-body bg-white dark:bg-dark-900">
         <!-- Loading skeleton -->
         <tr v-if="loading" v-for="i in 5" :key="i">
-          <td v-if="selectable" class="w-11 min-w-11 px-3 py-4">
-            <div class="mx-auto h-4 w-4 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-          </td>
-          <td v-for="column in columns" :key="column.key" :class="['whitespace-nowrap py-4', getAdaptivePaddingClass()]">
-            <div class="animate-pulse">
-              <div class="h-4 w-3/4 rounded bg-gray-200 dark:bg-dark-700"></div>
-            </div>
+          <td v-if="selectable" class="w-11 min-w-11 px-3 py-4"></td>
+          <td v-for="column in columns" :key="column.key" :data-column="column.key" :class="['whitespace-nowrap py-4', getAdaptivePaddingClass()]">
+            <div v-if="column.key !== 'select' && column.key !== 'actions'" class="ag-waiting" :style="{ '--ag-wait': `${40 + ((i * 7 + column.key.length * 11) % 5) * 8}%` }"></div>
           </td>
         </tr>
 
@@ -676,6 +671,13 @@ function mobileFields(row: any) {
 }
 // A page that gives its columns phone-card roles gets the composed card; every other table keeps label/value rows.
 const cardSortOptions = computed(() => dataColumns.value.filter(column => column.sortable && column.label))
+const hasMoreFields = computed(() => dataColumns.value.some((column) => column.mobileRole === 'more'))
+const openCards = ref(new Set<string>())
+function toggleCard(key: string) {
+  const next = new Set(openCards.value)
+  if (!next.delete(key)) next.add(key)
+  openCards.value = next
+}
 const hasMobileRoles = computed(() => dataColumns.value.some((column) => column.mobileRole))
 const columnsSignature = computed(() =>
   props.columns.map((column) => `${column.key}:${column.sortable ? '1' : '0'}`).join('|')
@@ -730,7 +732,9 @@ const handleSort = (key: string) => {
 
 const sortedData = computed(() => {
   // Server-side sort mode: return data as-is (server handles sorting)
-  if (props.serverSideSort || !sortKey.value || !props.data) return props.data
+  // A page may hand on an answer that is no list (an older server, a proxy's error page): that is no rows, not a crash.
+  if (!Array.isArray(props.data)) return []
+  if (props.serverSideSort || !sortKey.value) return props.data
 
   const key = sortKey.value
   const order = sortOrder.value

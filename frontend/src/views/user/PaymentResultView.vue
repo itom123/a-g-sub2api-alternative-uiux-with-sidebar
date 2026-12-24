@@ -1,107 +1,31 @@
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-gray-50 px-4 dark:bg-dark-900">
-    <div class="w-full max-w-md space-y-6">
-      <!-- Loading -->
-      <PageLoading v-if="loading" />
+  <PaymentSheet>
+    <div class="ag-set">
+      <PaymentState v-if="loading" mark="wait" :title="t('common.loading')" />
       <template v-else>
-        <!-- Status Icon -->
-        <div class="text-center">
-          <div v-if="isSuccess"
-            class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
-            <Icon name="check" size="2xl" class="text-green-500" />
-          </div>
-          <div v-else-if="isPending"
-            class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-yellow-100 dark:bg-yellow-900/30">
-            <Icon name="loading" size="2xl" class="animate-spin text-yellow-500" aria-hidden="true" />
-          </div>
-          <div v-else
-            class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-            <Icon name="x" size="2xl" class="text-red-500" />
-          </div>
-          <h2 class="mt-4 text-2xl font-bold text-gray-900 dark:text-white">
-            {{ statusTitle }}
-          </h2>
-          <p v-if="isPending" class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-            {{ t('payment.result.processingHint') }}
-          </p>
-        </div>
-        <!-- Order Info -->
-        <div v-if="order" class="rounded-xl bg-white p-5 shadow-sm dark:bg-dark-800">
-          <div class="space-y-3 text-sm">
-            <div v-if="hasOrderId(order)" class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderId') }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">#{{ order.id }}</span>
-            </div>
-            <div v-if="order.out_trade_no" class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderNo') }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ order.out_trade_no }}</span>
-            </div>
-            <div v-if="hasAmountFields(order)" class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.baseAmount') }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ formatGatewayAmount(baseAmount) }}</span>
-            </div>
-            <div v-if="hasAmountFields(order) && order.fee_rate > 0" class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.fee') }} ({{ order.fee_rate }}%)</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ formatGatewayAmount(feeAmount) }}</span>
-            </div>
-            <div v-if="hasAmountFields(order)" class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</span>
-              <span class="font-bold text-primary-600 dark:text-primary-400">{{ formatGatewayAmount(order.pay_amount) }}</span>
-            </div>
-            <div v-if="hasAmountFields(order) && orderBonusAmount(order) > 0" class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.bonusAmount') }}</span>
-              <span class="font-medium text-amber-600 dark:text-amber-400">+¥{{ cnyNumber(orderBonusAmount(order), 2) }}</span>
-            </div>
-            <div v-if="hasAmountFields(order) && (order.amount !== order.pay_amount || orderBonusAmount(order) > 0)" class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.creditedAmount') }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ formatCny(order.amount) }}</span>
-            </div>
-            <div v-if="hasPaymentType(order)" class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.paymentMethod') }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ t(paymentMethodI18nKey(order.payment_type), normalizedOrderPaymentType(order.payment_type)) }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.status') }}</span>
-              <OrderStatusBadge :status="displayOrderStatus(order.status)" />
-            </div>
-          </div>
-        </div>
-        <!-- EasyPay return info (when no order loaded) -->
-        <div v-else-if="returnInfo" class="rounded-xl bg-white p-5 shadow-sm dark:bg-dark-800">
-          <div class="space-y-3 text-sm">
-            <div v-if="returnInfo.outTradeNo" class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderId') }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ returnInfo.outTradeNo }}</span>
-            </div>
-            <div v-if="returnInfo.money" class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ formatGatewayAmount(Number(returnInfo.money) || 0) }}</span>
-            </div>
-            <div v-if="returnInfo.type" class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.paymentMethod') }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ t(paymentMethodI18nKey(returnInfo.type), normalizedOrderPaymentType(returnInfo.type)) }}</span>
-            </div>
-          </div>
-        </div>
-        <!-- Actions -->
-        <div class="flex gap-3">
-          <button class="btn btn-secondary flex-1" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
-          <button class="btn btn-primary flex-1" @click="router.push('/orders')">{{ t('payment.result.viewOrders') }}</button>
+        <PaymentState :mark="state.mark" :title="state.title">
+          <p v-if="isPending">{{ t('payment.result.processingHint') }}</p>
+        </PaymentState>
+        <!-- The receipt: the order, then the sum, then what it added. -->
+        <PaymentLedger v-if="receipt.length" :lines="receipt" />
+        <div class="ag-floor">
+          <button class="btn btn-secondary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
+          <button class="btn btn-primary" @click="router.push('/orders')">{{ t('payment.result.viewOrders') }}</button>
         </div>
       </template>
     </div>
-  </div>
+  </PaymentSheet>
 </template>
 
 <script setup lang="ts">
-import Icon from '@/components/icons/Icon.vue'
-import PageLoading from '@/components/common/PageLoading.vue'
-import { cnyNumber, formatCny } from '@/utils/currency'
+import PaymentSheet from '@/components/payment/PaymentSheet.vue'
+import PaymentState, { type PaymentMark } from '@/components/payment/PaymentState.vue'
+import PaymentLedger, { type LedgerLine } from '@/components/payment/PaymentLedger.vue'
+import { cnyNumber, formatCny, groupReading } from '@/utils/currency'
 
 import { ref, computed, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
 import {
   PAYMENT_RECOVERY_STORAGE_KEY,
   clearPaymentRecoverySnapshot,
@@ -138,6 +62,9 @@ const returnInfo = ref<ReturnInfo | null>(null)
 
 const SUCCESS_STATUSES = new Set(['COMPLETED', 'PAID', 'RECHARGING'])
 const PENDING_STATUSES = new Set(['PENDING', 'CREATED', 'WAITING', 'PROCESSING'])
+const REFUND_STATUSES = new Set(['REFUND_REQUESTED', 'REFUNDING', 'REFUND_PENDING', 'REFUNDED', 'PARTIALLY_REFUNDED', 'REFUND_FAILED'])
+/** The page's title is this state already; the receipt does not say it a second time. */
+const TITLED_STATUSES = new Set([...REFUND_STATUSES, 'EXPIRED', 'CANCELLED', 'FAILED'])
 const STATUS_REFRESH_INTERVAL_MS = 2000
 const STATUS_REFRESH_MAX_ATTEMPTS = 15
 
@@ -178,14 +105,15 @@ const isPending = computed(() => {
   return isPendingStatus(order.value?.status)
 })
 
-const statusTitle = computed(() => {
-  if (isSuccess.value) {
-    return t('payment.result.success')
-  }
-  if (isPending.value) {
-    return t('payment.result.processing')
-  }
-  return t('payment.result.failed')
+/** What became of the order. One that ran out, was cancelled or was paid back says so: only a failed one is called failed. */
+const state = computed<{ mark: PaymentMark; title: string }>(() => {
+  if (isSuccess.value) return { mark: 'done', title: t('payment.result.success') }
+  if (isPending.value) return { mark: 'wait', title: t('payment.result.processing') }
+  const status = normalizeOrderStatus(order.value?.status)
+  if (status === 'EXPIRED') return { mark: 'late', title: t('payment.qr.expired') }
+  if (status === 'CANCELLED') return { mark: 'closed', title: t('payment.qr.cancelled') }
+  if (REFUND_STATUSES.has(status)) return { mark: status === 'REFUND_FAILED' ? 'fail' : 'back', title: t(`payment.status.${status.toLowerCase()}`) }
+  return { mark: 'fail', title: t('payment.result.failed') }
 })
 
 function normalizedOrderPaymentType(paymentType: string): string {
@@ -195,6 +123,41 @@ function normalizedOrderPaymentType(paymentType: string): string {
 function formatGatewayAmount(value: number): string {
   return formatPaymentAmount(value, currency.value, localeCode.value)
 }
+
+/** Whether money came in. An order that ran out, was cancelled or failed was never paid and credits nothing. */
+const isPaid = computed(() => isSuccess.value || REFUND_STATUSES.has(normalizeOrderStatus(order.value?.status)))
+const receipt = computed<LedgerLine[]>(() => {
+  const rows: LedgerLine[] = []
+  const add = (key: string, label: string, value: string, title?: string) => rows.push({ key, label, value, title, strong: key === 'paid' })
+  const current = order.value
+  const method = (type: string) => add('method', t('payment.orders.paymentMethod'), t(paymentMethodI18nKey(type), normalizedOrderPaymentType(type)))
+  if (current) {
+    const id = hasOrderId(current) ? `#${current.id}` : ''
+    if (current.out_trade_no || id) add('number', t('payment.orders.orderNo'), current.out_trade_no || id, id || undefined)
+    if (hasPaymentType(current)) method(current.payment_type)
+    if (hasAmountFields(current)) {
+      const bonus = orderBonusAmount(current)
+      if (current.fee_rate > 0) {
+        add('base', t('payment.orders.baseAmount'), formatGatewayAmount(baseAmount.value))
+        add('fee', `${t('payment.orders.fee')} (${current.fee_rate}%)`, formatGatewayAmount(feeAmount.value))
+      }
+      add('paid', t(isPaid.value ? 'payment.orders.payAmount' : 'payment.paymentAmount'), formatGatewayAmount(current.pay_amount))
+      const credits = isPaid.value || isPending.value
+      if (credits && bonus > 0) add('bonus', t('payment.orders.bonusAmount'), groupReading(`+¥${cnyNumber(bonus, 2)}`))
+      // A subscription credits no balance: the line says what it brought, as in the order list.
+      if (credits && current.order_type === 'subscription') add('credited', t('payment.orders.creditedAmount'), t('payment.admin.subscriptionOrder'))
+      else if (credits && (current.amount !== current.pay_amount || bonus > 0)) add('credited', t('payment.orders.creditedAmount'), groupReading(formatCny(current.amount)))
+    }
+    if (!TITLED_STATUSES.has(normalizeOrderStatus(current.status))) rows.push({ key: 'status', label: t('payment.orders.status'), status: displayOrderStatus(current.status) })
+  } else if (returnInfo.value) {
+    // What EasyPay sent back in the address, when the order itself could not be read.
+    const info = returnInfo.value
+    if (info.outTradeNo) add('number', t('payment.orders.orderNo'), info.outTradeNo)
+    if (info.type) method(info.type)
+    if (info.money) add('paid', t('payment.orders.payAmount'), formatGatewayAmount(Number(info.money) || 0))
+  }
+  return rows
+})
 
 function setResolvedOrder(nextOrder: ResolvedOrder | null): void {
   order.value = nextOrder

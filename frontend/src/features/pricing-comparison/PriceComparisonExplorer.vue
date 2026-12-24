@@ -1,109 +1,107 @@
 <template>
-  <section class="cmp-explorer" data-testid="price-comparison-explorer" :data-mode="mode" :aria-label="t('priceCompare.region')">
-    <header class="cmp-heading">
-      <div>
-        <h2>{{ t('priceCompare.heading') }}</h2>
-        <p>{{ t('priceCompare.basis') }} <span class="cmp-unit">{{ unit }}</span></p>
-      </div>
-      <div class="cmp-toolbar">
-        <div class="cmp-segments" role="group" :aria-label="t('priceCompare.view')">
+  <!-- A few models side by side. The chosen one stands in four rooms, large; under it every other one on the same quarter
+       lines, its three prices as bars on one scale (or all of them as profiles in space). -->
+  <section class="cmp-explorer ag-sections" data-testid="price-comparison-explorer" :data-mode="mode" :aria-label="t('priceCompare.region')">
+    <!-- Which view and which scale: with nothing to draw they would change nothing. -->
+    <TitleCard v-if="selectedModels.length" :title="t('priceCompare.heading')" :level="2" plain>
+      <template #left>
+        <div class="cmp-choice" role="group" :aria-label="t('priceCompare.view')">
           <button type="button" data-testid="comparison-mode-3d" :aria-pressed="mode === '3d'" @click="mode = '3d'">{{ t('priceCompare.profiles') }}</button>
           <button type="button" data-testid="comparison-mode-2d" :aria-pressed="mode === '2d'" @click="mode = '2d'">{{ t('priceCompare.bars') }}</button>
         </div>
-        <div class="cmp-segments" role="group" :aria-label="t('priceCompare.scale')">
+      </template>
+      <template #right>
+        <div class="cmp-choice" role="group" :aria-label="t('priceCompare.scale')">
           <button type="button" data-testid="comparison-scale-log" :aria-pressed="scale === 'log'" @click="scale = 'log'">{{ t('priceCompare.log') }}</button>
           <button type="button" data-testid="comparison-scale-linear" :aria-pressed="scale === 'linear'" @click="scale = 'linear'">{{ t('priceCompare.linear') }}</button>
         </div>
-      </div>
-    </header>
+      </template>
+    </TitleCard>
+    <p v-if="!hasFx" class="cmp-fx" role="status" data-testid="comparison-fx-unavailable"><span>{{ t('priceCompare.noFx') }}</span><span>{{ t('priceCompare.basis') }}</span></p>
 
-    <p class="cmp-method" data-testid="comparison-scale-description">
-      {{ scale === 'log' ? t('priceCompare.logHint') : t('priceCompare.linearHint') }}
-      {{ t('priceCompare.gaps') }}
-    </p>
-    <p v-if="!hasFx" class="cmp-fx" data-testid="comparison-fx-unavailable">{{ t('priceCompare.noFx') }}</p>
+    <template v-if="selectedModels.length && activeModel">
+      <aside class="cmp-inspector" data-testid="comparison-selection-panel" :aria-label="t('priceCompare.inspector')" aria-live="polite" aria-atomic="true">
+        <dl class="ag-rooms ag-figures cmp-prices" :data-digits="figureSize">
+          <div class="cmp-model-heading">
+            <dt>{{ belongs(activeModel) }}</dt>
+            <dd>{{ activeModel.name }}</dd>
+            <dd class="ag-figure-note">{{ t(activeModel.personalRate ? 'priceCompare.personal' : 'priceCompare.group', { rate: exactPrice(activeModel.rate) }) }}</dd>
+          </div>
+          <div v-for="category in categories" :key="category.key" :data-price-category="category.key" :data-price-usd="activeModel.prices[category.key]">
+            <dt>{{ category.label }}</dt>
+            <dd v-if="plainPrice(activeModel.prices[category.key])">{{ plainPrice(activeModel.prices[category.key]) }}<template v-if="activeModel.prices[category.key] === 0">{{ ' ' }}<small>{{ t('priceCompare.free') }}</small></template></dd>
+            <dd v-else :title="t('priceCompare.missing')"><span aria-hidden="true">—</span><span class="sr-only">{{ t('priceCompare.missing') }}</span></dd>
+            <dd v-if="hasFx && activeModel.prices[category.key] != null" class="ag-figure-note">USD {{ exactPrice(activeModel.prices[category.key]) }}</dd>
+          </div>
+        </dl>
+      </aside>
 
-    <div v-if="selectedModels.length" class="cmp-main">
       <div class="cmp-diagram">
-        <div v-if="mode === '3d'" class="cmp-orbit-controls" role="group" :aria-label="t('priceCompare.orbit')">
-          <button type="button" :aria-label="t('priceCompare.left')" @click="orbit(-0.16, 0)"><Icon name="arrowLeft" size="sm" aria-hidden="true" /></button>
-          <button type="button" :aria-label="t('priceCompare.right')" @click="orbit(0.16, 0)"><Icon name="arrowRight" size="sm" aria-hidden="true" /></button>
-          <button type="button" :aria-label="t('priceCompare.up')" @click="orbit(0, 0.1)"><Icon name="arrowUp" size="sm" aria-hidden="true" /></button>
-          <button type="button" :aria-label="t('priceCompare.down')" @click="orbit(0, -0.1)"><Icon name="arrowDown" size="sm" aria-hidden="true" /></button>
-          <button type="button" data-testid="comparison-zoom-out" :aria-label="t('priceCompare.zoomOut')" :disabled="camera.zoom <= 0.7" @click="zoom(-0.1)"><Icon name="minus" size="sm" aria-hidden="true" /></button>
-          <button type="button" data-testid="comparison-zoom-in" :aria-label="t('priceCompare.zoomIn')" :disabled="camera.zoom >= 1.25" @click="zoom(0.1)"><Icon name="plus" size="sm" aria-hidden="true" /></button>
-          <button type="button" data-testid="comparison-reset" @click="resetCamera">{{ t('priceCompare.reset') }}</button>
-        </div>
         <div ref="plotElement" class="cmp-plot" :class="{ 'cmp-flat-plot': mode === '2d' }">
-          <svg
-            v-if="mode === '3d'"
-            class="cmp-canvas"
-            data-testid="comparison-chart"
-            :viewBox="`0 0 ${plotWidth} ${plotHeight}`"
-            :data-yaw="camera.yaw"
-            :data-pitch="camera.pitch"
-            :data-zoom="camera.zoom"
-            :data-scale="scale"
-            role="group"
-            tabindex="0"
-            :aria-label="t('priceCompare.keyboard')"
-            :aria-describedby="`${uid}-instructions`"
-            @keydown="onChartKey"
-            @pointerdown="onPointerDown"
-            @pointermove="onPointerMove"
-            @pointerup="endDrag"
-            @pointercancel="endDrag"
-            @lostpointercapture="onLostPointerCapture"
-            @pointerleave="onPointerLeave"
-          >
-            <g class="cmp-grid" aria-hidden="true">
-              <path :d="floorPath" class="cmp-floor" />
-              <path v-for="tick in grid" :key="tick.value" :d="tick.path" class="cmp-grid-line" />
-              <path :d="axisLine" class="cmp-axis-line" />
-              <text v-for="tick in grid" :key="`label-${tick.value}`" :x="tick.label.x - 9" :y="tick.label.y + 4" text-anchor="end">{{ symbol }}{{ compactPrice(tick.value) }}</text>
-              <template v-for="category in categoryPositions" :key="category.label">
-                <path :d="category.line" class="cmp-category-line" />
-                <text :x="category.point.x" :y="category.point.y + 21" text-anchor="middle">{{ category.label }}</text>
-              </template>
-              <text v-if="hasZero" :x="zeroLabel.x - 9" :y="zeroLabel.y + 4" text-anchor="end">◇ 0</text>
-            </g>
-            <g
-              v-for="series in projectedSeries"
-              :key="series.model.id"
-              class="cmp-series"
-              data-testid="comparison-series"
-              :data-model-id="series.model.id"
-              :data-selected="activeModel?.id === series.model.id"
-              :data-depth="series.depth"
-              tabindex="0"
-              role="button"
-              :aria-label="modelDescription(series.model)"
-              :aria-pressed="activeModel?.id === series.model.id"
-              @mouseenter="inspectModel(series.model.id)"
-              @focus="activeId = series.model.id"
-              @click="selectSeries(series.model.id)"
-              @keydown.enter.prevent="activeId = series.model.id"
-              @keydown.space.prevent="activeId = series.model.id"
-            >
-              <title>{{ modelDescription(series.model) }}</title>
-              <path v-for="(face, index) in series.faces" :key="`face-${index}`" :d="face" class="cmp-ribbon" />
-              <path v-for="(line, index) in series.lines" :key="`line-${index}`" :d="line" class="cmp-profile" :stroke-dasharray="series.dash" />
-              <template v-for="point in series.points" :key="point.key">
-                <path :d="point.stem" class="cmp-stem" />
-                <circle :cx="point.x" :cy="point.y" r="22" class="cmp-hit" />
-                <path v-if="point.free" :d="diamond(point.x, point.y, 5)" class="cmp-free" data-price-kind="free" />
-                <circle v-else :cx="point.x" :cy="point.y" r="4" class="cmp-dot" data-price-kind="positive" />
-              </template>
-            </g>
-          </svg>
-
+    <svg
+      v-if="mode === '3d'"
+      class="cmp-canvas"
+      data-testid="comparison-chart"
+      :viewBox="`0 0 ${plotWidth} ${plotHeight}`"
+      :data-yaw="camera.yaw"
+      :data-pitch="camera.pitch"
+      :data-zoom="camera.zoom"
+      :data-scale="scale"
+      role="group"
+      tabindex="0"
+      :aria-label="t('priceCompare.keyboard')"
+      :aria-describedby="`${uid}-instructions`"
+      @keydown="onChartKey"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="endDrag"
+      @pointercancel="endDrag"
+      @lostpointercapture="onLostPointerCapture"
+      @pointerleave="onPointerLeave"
+    >
+      <g class="cmp-grid" aria-hidden="true">
+        <path :d="floorPath" class="cmp-floor" />
+        <path v-for="tick in grid" :key="tick.value" :d="tick.path" class="cmp-grid-line" />
+        <path :d="axisLine" class="cmp-axis-line" />
+        <text v-for="tick in grid" :key="`label-${tick.value}`" :x="axisWordX(tick.label.x)" :y="tick.label.y + 4" text-anchor="end">{{ symbol }}{{ compactPrice(tick.value) }}</text>
+        <template v-for="category in categoryPositions" :key="category.label">
+          <path :d="category.line" class="cmp-category-line" />
+          <text :x="category.point.x" :y="category.point.y + 21" text-anchor="middle">{{ category.label }}</text>
+        </template>
+        <text v-if="hasZero" :x="axisWordX(zeroLabel.x)" :y="zeroLabel.y + 4" text-anchor="end">◇ 0</text>
+      </g>
+      <g
+        v-for="series in projectedSeries"
+        :key="series.model.id"
+        class="cmp-series"
+        data-testid="comparison-series"
+        :data-model-id="series.model.id"
+        :data-selected="activeModel?.id === series.model.id"
+        :data-depth="series.depth"
+        tabindex="0"
+        role="button"
+        :aria-label="modelDescription(series.model)"
+        :aria-pressed="activeModel?.id === series.model.id"
+        @mouseenter="inspectModel(series.model.id)"
+        @focus="activeId = series.model.id"
+        @click="selectSeries(series.model.id)"
+        @keydown.enter.prevent="activeId = series.model.id"
+        @keydown.space.prevent="activeId = series.model.id"
+      >
+        <title>{{ modelDescription(series.model) }}</title>
+        <path v-for="(face, index) in series.faces" :key="`face-${index}`" :d="face" class="cmp-ribbon" />
+        <path v-for="(line, index) in series.lines" :key="`line-${index}`" :d="line" class="cmp-profile" :stroke-dasharray="series.dash" />
+        <template v-for="point in series.points" :key="point.key">
+          <path :d="point.stem" class="cmp-stem" />
+          <circle :cx="point.x" :cy="point.y" r="22" class="cmp-hit" />
+          <path v-if="point.free" :d="diamond(point.x, point.y, 5)" class="cmp-free" data-price-kind="free" />
+          <circle v-else :cx="point.x" :cy="point.y" r="4" class="cmp-dot" data-price-kind="positive" />
+        </template>
+      </g>
+    </svg>
           <div v-else class="cmp-bars" data-testid="comparison-bars" :data-scale="scale" role="region" :aria-label="t('priceCompare.barRegion')" tabindex="0">
-            <div class="cmp-bar-head" aria-hidden="true">
-              <span>{{ t('priceCompare.modelGroup') }}</span>
-              <span v-for="category in categories" :key="category.key">{{ category.label }}</span>
-            </div>
             <button
-              v-for="(model, index) in selectedModels"
+              v-for="model in selectedModels"
               :key="model.id"
               type="button"
               class="cmp-bar-row"
@@ -116,103 +114,115 @@
               @focus="activeId = model.id"
               @click="activeId = model.id"
             >
-              <span class="cmp-bar-name"><strong>{{ index + 1 }}. {{ model.name }}</strong><small>{{ model.groupName }} · {{ model.platform }}</small></span>
+              <span class="cmp-bar-name"><strong :title="model.name">{{ model.name }}</strong><small :title="belongs(model)">{{ belongs(model) }}</small></span>
               <span v-for="category in categories" :key="category.key" class="cmp-bar-cell">
                 <span class="cmp-mobile-category">{{ category.label }}</span>
-                <span class="cmp-bar-value">{{ displayPrice(model.prices[category.key]) }}</span>
-                <span class="cmp-bar-track" aria-hidden="true">
-                  <span v-if="model.prices[category.key] != null && model.prices[category.key] !== 0" class="cmp-bar-fill" :style="{ width: `${barFraction(model.prices[category.key]) * 100}%` }" />
-                  <span v-else class="cmp-bar-marker">{{ model.prices[category.key] === 0 ? '◇' : '—' }}</span>
-                </span>
+                <span class="cmp-bar-value"><PriceFigure :value="plainPrice(model.prices[category.key])" :extent="extent" :missing="t('priceCompare.missing')" /><template v-if="model.prices[category.key] === 0">{{ ' ' }}<small>{{ t('priceCompare.free') }}</small></template></span>
+                <span v-if="model.prices[category.key]" class="cmp-bar-track" aria-hidden="true"><span class="cmp-bar-fill" :style="{ width: `${barFraction(model.prices[category.key]) * 100}%` }" /></span>
               </span>
             </button>
-            <p class="cmp-bar-scale">{{ t('priceCompare.barScale', {
-              scale: scale === 'log' ? t('priceCompare.log') : t('priceCompare.linear'),
-              ticks: axis.ticks.map(tick => `${symbol}${compactPrice(tick)}`).join(' / ') || t('priceCompare.freeOnly')
-            }) }}</p>
+            <!-- The two ends of the one scale all three columns share. -->
+            <div v-if="axis.ticks.length" class="cmp-bar-axis" aria-hidden="true">
+              <span />
+              <span v-for="category in categories" :key="category.key" class="cmp-bar-cell"><span class="cmp-bar-value"><PriceFigure value="" :extent="extent" /></span><span class="cmp-bar-ends"><span>{{ symbol }}{{ compactPrice(axis.ticks[0]) }}</span><span>{{ symbol }}{{ compactPrice(axis.ticks[axis.ticks.length - 1]) }}</span></span></span>
+            </div>
           </div>
         </div>
-        <p :id="`${uid}-instructions`" class="cmp-instructions">
-          {{ mode === '3d' ? t('priceCompare.rotateHint') : t('priceCompare.barHint') }}
-        </p>
-      </div>
-
-      <aside v-if="activeModel" class="cmp-inspector" data-testid="comparison-selection-panel" :aria-label="t('priceCompare.inspector')" aria-live="polite" aria-atomic="true">
-        <div class="cmp-model-heading">
-          <span class="cmp-swatch" aria-hidden="true" />
-          <h3>{{ activeModel.name }}</h3>
-          <p>{{ activeModel.groupName }} · {{ activeModel.platform }}</p>
-        </div>
-        <dl class="cmp-prices">
-          <div v-for="category in categories" :key="category.key" :data-price-category="category.key" :data-price-usd="activeModel.prices[category.key]">
-            <dt>{{ category.label }}</dt>
-            <dd>{{ displayPrice(activeModel.prices[category.key]) }}<small v-if="hasFx && activeModel.prices[category.key] != null">USD {{ exactPrice(activeModel.prices[category.key]) }}</small></dd>
+        <template v-if="mode === '3d'">
+          <div class="cmp-legend" role="group" :aria-label="t('priceCompare.legend')">
+            <button
+              v-for="model in selectedModels"
+              :key="model.id"
+              type="button"
+              data-testid="comparison-legend-item"
+              :data-model-id="model.id"
+              :title="belongs(model)"
+              :aria-pressed="activeModel.id === model.id"
+              @mouseenter="inspectModel(model.id)"
+              @focus="activeId = model.id"
+              @click="activeId = model.id"
+            >{{ model.name }}<span class="sr-only"> {{ belongs(model) }}</span></button>
           </div>
-        </dl>
-        <p class="cmp-unit">{{ unit }}<br />{{ t(activeModel.personalRate ? 'priceCompare.personal' : 'priceCompare.group', { rate: exactPrice(activeModel.rate) }) }}</p>
-        <div class="cmp-legend" role="group" :aria-label="t('priceCompare.legend')">
-          <button
-            v-for="(model, index) in selectedModels"
-            :key="model.id"
-            type="button"
-            data-testid="comparison-legend-item"
-            :data-model-id="model.id"
-            :aria-pressed="activeModel.id === model.id"
-            @mouseenter="inspectModel(model.id)"
-            @focus="activeId = model.id"
-            @click="activeId = model.id"
-          >
-            <span class="cmp-legend-number">{{ index + 1 }}</span>
-            <span>{{ model.name }}<small>{{ model.groupName }} · {{ model.platform }}</small></span>
-          </button>
+          <div class="cmp-orbit-controls" role="group" :aria-label="t('priceCompare.orbit')">
+            <button type="button" :title="t('priceCompare.left')" :aria-label="t('priceCompare.left')" @click="orbit(-0.16, 0)"><Icon name="arrowLeft" size="sm" aria-hidden="true" /></button>
+            <button type="button" :title="t('priceCompare.up')" :aria-label="t('priceCompare.up')" @click="orbit(0, 0.1)"><Icon name="arrowUp" size="sm" aria-hidden="true" /></button>
+            <button type="button" data-testid="comparison-zoom-out" :title="t('priceCompare.zoomOut')" :aria-label="t('priceCompare.zoomOut')" :disabled="camera.zoom <= 0.7" @click="zoom(-0.1)"><Icon name="minus" size="sm" aria-hidden="true" /></button>
+            <button type="button" data-testid="comparison-reset" :title="t('priceCompare.reset')" :aria-label="t('priceCompare.reset')" @click="resetCamera"><Icon name="sync" size="sm" aria-hidden="true" /></button>
+            <button type="button" data-testid="comparison-zoom-in" :title="t('priceCompare.zoomIn')" :aria-label="t('priceCompare.zoomIn')" :disabled="camera.zoom >= 1.25" @click="zoom(0.1)"><Icon name="plus" size="sm" aria-hidden="true" /></button>
+            <button type="button" :title="t('priceCompare.down')" :aria-label="t('priceCompare.down')" @click="orbit(0, -0.1)"><Icon name="arrowDown" size="sm" aria-hidden="true" /></button>
+            <button type="button" :title="t('priceCompare.right')" :aria-label="t('priceCompare.right')" @click="orbit(0.16, 0)"><Icon name="arrowRight" size="sm" aria-hidden="true" /></button>
+          </div>
+        </template>
+        <p :id="`${uid}-instructions`" class="sr-only">{{ mode === '3d' ? t('priceCompare.rotateHint') : t('priceCompare.barHint') }}</p>
+      </div>
+    </template>
+    <EmptyState v-else data-testid="comparison-empty" :title="catalog.models.length ? t('priceCompare.noSelection') : t('priceCompare.empty')">
+      <template v-if="catalog.models.length" #action><button type="button" class="btn btn-secondary" @click="resetSelection">{{ t('priceCompare.restoreSelection') }}</button></template>
+    </EmptyState>
+
+    <p v-if="excluded.length" class="cmp-excluded" data-testid="comparison-excluded"><span>{{ t('priceCompare.excludedLead') }}</span><span v-for="reason in excluded" :key="reason">{{ reason }}</span></p>
+    <!-- Each name is followed by what it opens; on a wide page the names stand in one row and what is open lies under it. -->
+    <div v-if="catalog.models.length" class="cmp-folds" :style="{ '--cmp-folds': folds.length }">
+      <template v-for="fold in folds" :key="fold.key">
+        <button type="button" :data-testid="`comparison-open-${fold.key}`" :aria-expanded="opened === fold.key" :aria-controls="`${uid}-${fold.key}`" @click="opened = opened === fold.key ? '' : fold.key">
+          {{ fold.label }}<span v-if="fold.count">{{ fold.count }}</span><Icon :name="opened === fold.key ? 'chevronUp' : 'chevronDown'" size="xs" aria-hidden="true" />
+        </button>
+        <div v-if="fold.key === 'picker'" v-show="opened === 'picker'" :id="`${uid}-picker`" class="cmp-picker" data-testid="comparison-model-picker">
+          <div class="ag-tool-band cmp-picker-tools">
+            <div class="ag-tool-room"><SearchInput v-model="query" data-testid="comparison-model-search" :placeholder="t('priceCompare.search')" /></div>
+            <div class="ag-tool-room">
+              <button type="button" class="btn btn-secondary" data-testid="comparison-selection-default" @click="resetSelection">{{ t('priceCompare.restore') }}</button>
+              <button type="button" class="btn btn-secondary" data-testid="comparison-selection-clear" @click="selectedIds = []">{{ t('priceCompare.clear') }}</button>
+            </div>
+          </div>
+          <div v-if="matchingModels.length" class="cmp-options">
+            <label v-for="model in matchingModels" :key="model.id" class="cmp-option" :data-model-id="model.id">
+              <input type="checkbox" data-testid="comparison-model-option" :data-model-id="model.id" :checked="selectedIds.includes(model.id)" :disabled="!selectedIds.includes(model.id) && selectedIds.length >= MAX_COMPARISON_MODELS" @change="toggleModel(model.id, $event)" />
+              <span :title="model.name">{{ model.name }}</span><small :title="belongs(model)">{{ belongs(model) }}</small>
+            </label>
+            <span v-if="matchingModels.length % 2" class="cmp-options-twin" aria-hidden="true" />
+          </div>
+          <p v-else class="cmp-excluded">{{ t('priceCompare.noMatches') }}</p>
         </div>
-      </aside>
+        <ul v-else-if="fold.key === 'exact'" v-show="opened === 'exact'" :id="`${uid}-exact`" class="cmp-data" data-testid="comparison-exact-data">
+          <li class="cmp-data-head" aria-hidden="true"><span class="cmp-bar-name">{{ t('modelPlaza.table.model') }}</span><dl><div v-for="category in categories" :key="category.key">{{ category.label }}</div></dl></li>
+          <li v-for="model in selectedModels" :key="model.id" :data-model-id="model.id">
+            <span class="cmp-bar-name"><strong :title="model.name">{{ model.name }}</strong><small :title="belongs(model)">{{ belongs(model) }}</small></span>
+            <dl><div v-for="category in categories" :key="category.key"><dt>{{ category.label }}</dt><dd><PriceFigure :value="plainPrice(model.prices[category.key])" :extent="exactExtent[category.key]" :missing="t('priceCompare.missing')" /><template v-if="model.prices[category.key] === 0">{{ ' ' }}{{ t('priceCompare.free') }}</template><small v-if="hasFx && model.prices[category.key] != null"><PriceFigure :value="usdPrice(model.prices[category.key])" :extent="exactExtent[category.key]" /></small></dd></div></dl>
+          </li>
+        </ul>
+        <div v-else v-show="opened === 'notes'" :id="`${uid}-notes`" class="cmp-notes">
+          <p data-testid="comparison-scale-description">{{ scale === 'log' ? t('priceCompare.logHint') : t('priceCompare.linearHint') }}</p>
+          <p>{{ t('priceCompare.gaps') }}</p>
+          <p>{{ t('priceCompare.barScale', {
+            scale: scale === 'log' ? t('priceCompare.log') : t('priceCompare.linear'),
+            ticks: axis.ticks.map(tick => `${symbol}${compactPrice(tick)}`).join(' / ') || t('priceCompare.freeOnly')
+          }) }}</p>
+          <p>{{ t('priceCompare.limits') }}</p>
+          <template v-if="mode === '3d'">
+            <p>{{ t('priceCompare.guide') }}</p>
+            <p>{{ t('priceCompare.rotateHint') }}</p>
+          </template>
+          <p>{{ t('priceCompare.hint', { max: MAX_COMPARISON_MODELS }) }}</p>
+        </div>
+      </template>
     </div>
-    <div v-else class="cmp-empty" data-testid="comparison-empty">
-      {{ catalog.models.length ? t('priceCompare.noSelection') : t('priceCompare.empty') }}
-      <button v-if="catalog.models.length" type="button" @click="resetSelection">{{ t('priceCompare.restoreSelection') }}</button>
-    </div>
-
-    <details class="cmp-picker" data-testid="comparison-model-picker">
-      <summary>{{ t('priceCompare.choose') }} <span>{{ selectedIds.length }} / {{ MAX_COMPARISON_MODELS }} · {{ t('priceCompare.available', { count: catalog.models.length }) }}</span></summary>
-      <div class="cmp-picker-tools">
-        <label class="cmp-search"><span class="cmp-sr">{{ t('priceCompare.search') }}</span><input v-model="query" data-testid="comparison-model-search" type="search" :placeholder="t('priceCompare.search')" /></label>
-        <button type="button" data-testid="comparison-selection-default" @click="resetSelection">{{ t('priceCompare.restore') }}</button>
-        <button type="button" data-testid="comparison-selection-clear" @click="selectedIds = []">{{ t('priceCompare.clear') }}</button>
-      </div>
-      <p class="cmp-picker-hint">{{ t('priceCompare.hint', { max: MAX_COMPARISON_MODELS }) }}</p>
-      <div class="cmp-options">
-        <label v-for="model in matchingModels" :key="model.id" class="cmp-option" :data-model-id="model.id">
-          <input type="checkbox" data-testid="comparison-model-option" :data-model-id="model.id" :checked="selectedIds.includes(model.id)" :disabled="!selectedIds.includes(model.id) && selectedIds.length >= MAX_COMPARISON_MODELS" @change="toggleModel(model.id, $event)" />
-          <span>{{ model.name }}<small>{{ model.groupName }} · {{ model.platform }}</small></span>
-        </label>
-        <p v-if="!matchingModels.length" class="cmp-picker-hint">{{ t('priceCompare.noMatches') }}</p>
-      </div>
-    </details>
-
-    <details v-if="selectedModels.length" class="cmp-data" data-testid="comparison-exact-data">
-      <summary>{{ t('priceCompare.exact') }}</summary>
-      <ul>
-        <li v-for="model in selectedModels" :key="model.id" :data-model-id="model.id">
-          <strong>{{ model.name }}</strong><span>{{ model.groupName }} · {{ model.platform }}</span>
-          <dl><div v-for="category in categories" :key="category.key"><dt>{{ category.label }}</dt><dd>{{ displayPrice(model.prices[category.key]) }}<small v-if="hasFx && model.prices[category.key] != null">USD {{ exactPrice(model.prices[category.key]) }}</small></dd></div></dl>
-        </li>
-      </ul>
-    </details>
-    <footer class="cmp-notes">
-      <p>{{ t('priceCompare.limits') }}</p>
-      <p>{{ t('priceCompare.guide') }}</p>
-      <p v-if="catalog.hiddenCount || catalog.nonTokenCount || catalog.unavailableCount" data-testid="comparison-excluded">{{ t('priceCompare.excluded', { hidden: catalog.hiddenCount, other: catalog.nonTokenCount, unavailable: catalog.unavailableCount }) }}</p>
-    </footer>
   </section>
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
 import Icon from '@/components/icons/Icon.vue'
+import PriceFigure from '@/components/modelPlaza/PriceFigure.vue'
+import { priceExtent } from '@/components/modelPlaza/priceFigure'
+import { platformLabel } from '@/utils/platformColors'
 import { useI18n } from 'vue-i18n'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import { currencyRate } from '@/utils/currency'
+import { groupDisplayName } from '@/utils/groupDisplayName'
 import {
   buildComparisonCatalog, compactPrice, createPriceAxis, createProjection, DEFAULT_CAMERA,
   defaultModelSelection, exactPrice, MAX_COMPARISON_MODELS, PRICE_CATEGORIES, reconcileModelSelection,
@@ -234,7 +244,14 @@ const scale = ref<PriceScale>('log')
 const camera = reactive({ ...DEFAULT_CAMERA })
 const plotElement = ref<HTMLElement | null>(null)
 const plotWidth = ref(760)
-const plotHeight = computed(() => plotWidth.value < 600 ? 320 : 370)
+const plotHeight = computed(() => plotWidth.value < 600 ? 320 : 384)
+/** What is unfolded under the chart; one thing at a time. */
+const opened = ref<'picker' | 'exact' | 'notes' | ''>('')
+const folds = computed(() => [
+  { key: 'picker' as const, label: t('priceCompare.choose'), count: `${selectedIds.value.length} / ${MAX_COMPARISON_MODELS}` },
+  ...(selectedModels.value.length ? [{ key: 'exact' as const, label: t('priceCompare.exact'), count: '' }] : []),
+  { key: 'notes' as const, label: t('priceCompare.notes'), count: '' },
+])
 let initialized = false
 
 watch(catalog, next => {
@@ -276,6 +293,12 @@ const grid = computed(() => axis.value.ticks.map(value => {
   const y = heightFor(value)
   return { value, label: pointAt(-1.4, y, -0.9), path: worldPath([{ x: -1.4, y, z: -0.9 }, { x: 1.4, y, z: -0.9 }]) }
 }))
+/** The nearer end of the floor reaches further left than the axis: its words stand clear of the marks there. Turned
+ *  round, the axis is no longer near the left edge and the words stay beside it. */
+const axisWordX = (x: number) => {
+  const left = Math.min(pointAt(-1.4, 0, 0.9).x, x)
+  return (x - left < 80 ? left : x) - 12
+}
 const categoryPositions = computed(() => categories.value.map((category, index) => {
   const x = (index - 1) * 1.4
   return { label: category.label, point: pointAt(x, -0.26, 0.9), line: worldPath([{ x, y: 0, z: -0.9 }, { x, y: 0, z: 0.9 }]) }
@@ -311,11 +334,32 @@ const projectedSeries = computed(() => selectedModels.value.map((model, index) =
 function diamond(x: number, y: number, radius: number): string {
   return path([{ x, y: y - radius, depth: 0 }, { x: x + radius, y, depth: 0 }, { x, y: y + radius, depth: 0 }, { x: x - radius, y, depth: 0 }], true)
 }
-function displayPrice(value: number | null): string {
+/** The price alone; nothing when there is no quote. */
+function plainPrice(value: number | null): string {
   const display = converted(value)
-  if (display == null) return t('priceCompare.missing')
-  return `${symbol.value}${exactPrice(display)}${display === 0 ? ` ${t('priceCompare.free')}` : ''}`
+  return display == null ? '' : `${symbol.value}${exactPrice(display)}`
 }
+function displayPrice(value: number | null): string {
+  return plainPrice(value) ? `${plainPrice(value)}${value === 0 ? ` ${t('priceCompare.free')}` : ''}` : t('priceCompare.missing')
+}
+/** Prices read down their decimal point. All three columns take the same width for them, because their bars share one
+ *  scale: a longer bar has to mean a higher price in every column. */
+const extent = computed(() => priceExtent(selectedModels.value.flatMap(model => PRICE_CATEGORIES.map(({ key }) => plainPrice(model.prices[key])))))
+const usdPrice = (value: number | null) => `USD ${exactPrice(value)}`
+/** The exact figures: one decimal point per column for the yuan and the dollars under them. */
+const exactExtent = computed(() => Object.fromEntries(PRICE_CATEGORIES.map(({ key }) => [key, priceExtent(selectedModels.value.flatMap(model => model.prices[key] == null ? [] : [plainPrice(model.prices[key]), usdPrice(model.prices[key])]))])))
+/** On a phone a price is a third of the frame wide: the longest of the three decides the size of all, so none breaks. */
+const figureSize = computed(() => {
+  const longest = Math.max(0, ...PRICE_CATEGORIES.map(({ key }) => activeModel.value ? plainPrice(activeModel.value.prices[key]).length : 0))
+  return longest <= 7 ? 'few' : longest <= 9 ? 'some' : 'many'
+})
+const belongs = (model: ComparisonModel) => `${groupDisplayName(model.groupName, model.platform)} · ${platformLabel(model.platform)}`
+/** What this comparison leaves out, and why; nothing is said about a reason that does not apply. */
+const excluded = computed(() => [
+  catalog.value.hiddenCount ? t('priceCompare.excludedHidden', { count: catalog.value.hiddenCount }) : '',
+  catalog.value.nonTokenCount ? t('priceCompare.excludedOther', { count: catalog.value.nonTokenCount }) : '',
+  catalog.value.unavailableCount ? t('priceCompare.excludedUnavailable', { count: catalog.value.unavailableCount }) : '',
+].filter(Boolean))
 function barFraction(value: number | null): number {
   return Math.max(0, Math.min(1, axis.value.fraction(converted(value)) ?? 0))
 }
@@ -396,139 +440,141 @@ onBeforeUnmount(() => { resizeObserver?.disconnect() })
 </script>
 
 <style scoped>
-.cmp-explorer {
-  --cmp-paper: var(--ag-paper, #fff);
-  --cmp-ink: var(--ag-ink, #000);
-  --cmp-teal: var(--ag-zone-connect, #2a9d8f);
-  --cmp-rule: color-mix(in srgb, var(--cmp-ink) 20%, var(--cmp-paper));
-  --cmp-grid: color-mix(in srgb, var(--cmp-ink) 8%, var(--cmp-paper));
-  color: var(--cmp-ink); background: var(--cmp-paper); border: 1px solid var(--cmp-ink);
-  font-family: var(--ag-font-mono, ui-monospace, monospace); font-size: 12px; line-height: 19px; font-variant-numeric: tabular-nums;
-  min-width: 0; margin-block: 0;
-}
-.cmp-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 15px; }
-.cmp-heading h2 { margin: 0 0 5px; font-size: 19px; line-height: 24px; font-weight: 650; }
-.cmp-heading p, .cmp-method, .cmp-fx, .cmp-instructions, .cmp-notes p, .cmp-unit { margin: 0; }
-.cmp-unit { overflow-wrap: anywhere; }
-.cmp-heading .cmp-unit { display: inline-block; margin-left: 9px; }
-.cmp-toolbar, .cmp-segments, .cmp-orbit-controls { display: flex; flex-wrap: wrap; }
-.cmp-toolbar { gap: 9px; }
-.cmp-explorer button, .cmp-explorer input { font: inherit; border-radius: 0; }
-.cmp-explorer button { min-height: 39px; padding: 7px 12px; border: 1px solid var(--cmp-ink); background: var(--cmp-paper); cursor: pointer; }
-.cmp-explorer button[aria-pressed="true"] { background: var(--cmp-ink); color: var(--cmp-paper); }
-.cmp-segments { flex-wrap: nowrap; }
-.cmp-segments button + button { margin-left: -1px; }
-.cmp-method, .cmp-fx { padding: 0 15px 9px; }
-.cmp-fx { font-weight: 600; }
-.cmp-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 28%); border-top: 1px solid var(--cmp-rule); }
-.cmp-diagram { min-width: 0; }
-.cmp-orbit-controls { gap: 0; padding: 9px 12px 0; }
-.cmp-orbit-controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 39px; padding-inline: 9px; }
-.cmp-orbit-controls button + button { margin-left: -1px; }
-.cmp-orbit-controls button:last-child { margin-left: auto; }
-.cmp-plot { width: 100%; height: 370px; }
+.cmp-explorer { --cmp-soft: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); --cmp-teal: var(--ag-zone-connect); min-width: 0; font-variant-numeric: tabular-nums; container: cmp / inline-size; }
+.cmp-explorer small { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; }
+/* A choice of two in a quarter of the title card: halves, the chosen one in ink. */
+.cmp-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; width: 100%; background: var(--ag-rule); }
+:root body .cmp-choice > button:not(#ag) { min-height: var(--ag-band); padding: 0 4px; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); text-align: center; }
+:root body .cmp-choice > button[aria-pressed='true']:not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 600; }
+:root body .cmp-explorer :is(.cmp-choice > button:not([aria-pressed='true']), .cmp-orbit-controls > button:not(:disabled), .cmp-folds > button):is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body p:is(.cmp-fx, .cmp-excluded):not(#ag) { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 0 24px; min-height: var(--ag-band); margin: 0; padding: 8px 24px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
+:root body .cmp-fx:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; }
+
+/* The chosen model: four rooms on the quarter lines, which are also the columns of the rows below. */
+:root body .cmp-prices:not(#ag) { --ag-rooms: 4; margin: 0; }
+:root body .cmp-prices > div:not(#ag) { min-height: 112px; }
+:root body .cmp-prices > .cmp-model-heading > dd:not(.ag-figure-note):not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: 24px; overflow-wrap: anywhere; text-wrap: balance; }
+.cmp-prices > .cmp-model-heading > .ag-figure-note { text-wrap: balance; }
+
+.cmp-diagram { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.cmp-plot { width: 100%; height: 384px; }
+.cmp-plot.cmp-flat-plot { height: auto; overflow: visible; }
 .cmp-canvas { width: 100%; height: 100%; display: block; touch-action: pan-y pinch-zoom; user-select: none; cursor: grab; overflow: hidden; }
 .cmp-canvas:active { cursor: grabbing; }
-.cmp-canvas text { fill: var(--cmp-ink); font-family: inherit; font-size: 12px; }
-.cmp-floor { fill: none; stroke: var(--cmp-rule); stroke-width: 1; }
-.cmp-grid-line { fill: none; stroke: var(--cmp-grid); stroke-width: 1; }
-.cmp-category-line { fill: none; stroke: var(--cmp-rule); stroke-dasharray: 2 5; stroke-width: 1; }
-.cmp-axis-line { fill: none; stroke: var(--cmp-ink); stroke-width: 1; }
+.cmp-canvas text { fill: var(--ag-ink); font-family: inherit; font-size: 12px; }
+.cmp-floor { fill: none; stroke: var(--cmp-soft); stroke-width: 1; }
+.cmp-grid-line { fill: none; stroke: color-mix(in srgb, var(--ag-ink) 8%, var(--ag-paper)); stroke-width: 1; }
+.cmp-category-line { fill: none; stroke: var(--cmp-soft); stroke-dasharray: 2 5; stroke-width: 1; }
+.cmp-axis-line { fill: none; stroke: var(--ag-ink); stroke-width: 1; }
 .cmp-series { cursor: pointer; }
 .cmp-ribbon { fill: var(--cmp-teal); fill-opacity: .08; stroke: none; }
 .cmp-profile, .cmp-stem { fill: none; stroke: var(--cmp-teal); stroke-width: 1.5; }
 .cmp-stem { stroke-opacity: .4; stroke-width: 1; }
 .cmp-hit { fill: transparent; stroke: none; }
-.cmp-dot { fill: var(--cmp-paper); stroke: var(--cmp-teal); stroke-width: 1.5; }
-.cmp-free { fill: var(--cmp-paper); stroke: var(--cmp-ink); stroke-width: 1.5; }
-.cmp-series[data-selected="true"] .cmp-profile { stroke: var(--cmp-ink); stroke-width: 2.5; }
+.cmp-dot { fill: var(--ag-paper); stroke: var(--cmp-teal); stroke-width: 1.5; }
+.cmp-free { fill: var(--ag-paper); stroke: var(--ag-ink); stroke-width: 1.5; }
+.cmp-series[data-selected="true"] .cmp-profile { stroke: var(--ag-ink); stroke-width: 2.5; }
 .cmp-series[data-selected="true"] .cmp-ribbon { fill-opacity: .22; }
-.cmp-series[data-selected="true"] .cmp-dot { fill: var(--cmp-teal); stroke: var(--cmp-ink); stroke-width: 2; }
-.cmp-instructions { padding: 0 15px 12px; }
-.cmp-inspector { min-width: 0; padding: 15px 12px; border-left: 1px solid var(--cmp-rule); }
-.cmp-model-heading { position: relative; padding-left: 15px; }
-.cmp-swatch { position: absolute; left: 0; top: 7px; width: 7px; height: 7px; background: var(--cmp-teal); }
-.cmp-model-heading h3 { font-size: 15px; line-height: 24px; margin: 0; overflow-wrap: anywhere; }
-.cmp-model-heading p { margin: 4px 0 12px; overflow-wrap: anywhere; }
-.cmp-prices { margin: 0 0 9px; }
-.cmp-prices > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 7px 0; border-top: 1px solid var(--cmp-rule); }
-.cmp-prices dt { font-weight: 400; }
-.cmp-prices dd { font-weight: 650; margin: 0; overflow-wrap: anywhere; text-align: right; }
-.cmp-explorer small { display: block; font-size: 12px; line-height: 19px; font-weight: 400; overflow-wrap: anywhere; }
-.cmp-legend { display: grid; align-content: start; gap: 0; max-height: 190px; overflow: auto; margin-top: 12px; }
-.cmp-explorer .cmp-legend button { display: flex; align-items: baseline; gap: 9px; min-width: 0; padding: 7px; border: 0; text-align: left; overflow-wrap: anywhere; }
-.cmp-legend-number { min-width: 15px; font-weight: 650; }
-.cmp-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 24px 15px; gap: 12px; border-top: 1px solid var(--cmp-rule); }
-.cmp-picker, .cmp-data { border-top: 1px solid var(--cmp-rule); }
-.cmp-explorer summary { padding: 9px 15px; min-height: 39px; cursor: pointer; box-sizing: border-box; }
-.cmp-picker summary span { margin-left: 12px; }
-.cmp-picker-tools { display: flex; gap: 9px; padding: 0 15px; }
-.cmp-search { flex: 1; min-width: 100px; }
-.cmp-search input { width: 100%; min-height: 39px; padding: 7px 9px; border: 1px solid var(--cmp-ink); box-sizing: border-box; }
-.cmp-picker-hint { margin: 9px 15px; }
-.cmp-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 264px; overflow: auto; padding: 0 15px 12px; }
-.cmp-option { display: flex; align-items: flex-start; min-height: 44px; padding: 7px; gap: 9px; box-sizing: border-box; overflow-wrap: anywhere; cursor: pointer; }
-.cmp-option input { width: 17px; height: 17px; margin-top: 3px; flex-shrink: 0; }
-.cmp-option:has(input:disabled) { opacity: .6; cursor: not-allowed; }
-.cmp-data ul { margin: 0; padding: 0 15px 12px; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 19px; }
-.cmp-data li { min-width: 0; overflow-wrap: anywhere; }
-.cmp-data li > span { display: block; }
-.cmp-data dl { margin: 5px 0 0; }
-.cmp-data dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; }
-.cmp-data dd { margin: 0; text-align: right; }
-.cmp-notes { padding: 12px 15px; border-top: 1px solid var(--cmp-rule); }
-.cmp-notes p + p { margin-top: 5px; }
-.cmp-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.cmp-flat-plot { overflow: auto; }
-.cmp-plot.cmp-flat-plot { height: auto; overflow: visible; }
-.cmp-bars { padding: 9px 12px; }
-.cmp-bar-head, .cmp-bar-row { display: grid; grid-template-columns: minmax(100px, 1.5fr) repeat(3, minmax(0, 1fr)); column-gap: 12px; }
-.cmp-bar-head { padding-bottom: 7px; border-bottom: 1px solid var(--cmp-rule); }
-.cmp-explorer .cmp-bar-row { width: 100%; border: 0; border-bottom: 1px solid var(--cmp-rule); padding: 9px 0; text-align: left; align-items: center; }
-.cmp-bar-row[data-selected="true"] .cmp-bar-name { text-decoration: underline; text-underline-offset: 4px; }
-.cmp-bar-name { min-width: 0; overflow-wrap: anywhere; }
-.cmp-bar-name strong { font-weight: 600; }
-.cmp-bar-cell { min-width: 0; }
-.cmp-bar-value { display: block; overflow-wrap: anywhere; }
-.cmp-bar-track { display: block; position: relative; height: 7px; margin-top: 5px; background: var(--cmp-grid); }
-.cmp-bar-fill { display: block; height: 7px; background: var(--cmp-teal); min-width: 1px; }
-.cmp-bar-marker { position: absolute; left: 0; top: -7px; line-height: 19px; }
+.cmp-series[data-selected="true"] .cmp-dot { fill: var(--cmp-teal); stroke: var(--ag-ink); stroke-width: 2; }
+
+/* The names of the profiles, like credits under the picture. */
+.cmp-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 32px; padding: 0 24px 16px; }
+:root body .cmp-legend > button:not(#ag) { padding: 6px 0; border: 0 !important; background: transparent !important; color: var(--ag-ink) !important; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; overflow-wrap: anywhere; }
+:root body .cmp-legend > button[aria-pressed='true']:not(#ag) { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.cmp-orbit-controls { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; padding-top: 1px; background: var(--ag-rule); }
+:root body .cmp-orbit-controls > button:not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); padding: 0; border: 0 !important; background: var(--ag-paper) !important; }
+:root body .cmp-orbit-controls > button:disabled:not(#ag) { opacity: 1; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+
+/* Rows of bars: name on the left wall, three equal columns, each price on its decimal point and its bar beside it. */
+.cmp-bars { display: grid; gap: 1px; }
+:root body .cmp-bar-row:not(#ag), .cmp-bar-axis, .cmp-data > li { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; box-sizing: border-box; width: 100%; min-height: 64px; padding: 8px 0; border: 0 !important; background: var(--ag-paper) !important; text-align: left; }
+:root body .cmp-bar-row:not(#ag) + :is(.cmp-bar-row, .cmp-bar-axis)::before, .cmp-data > li + li::before { content: ''; position: absolute; inset: -1px 0 auto; height: 1px; background: var(--cmp-soft); }
+:root body .cmp-bar-row[data-selected="true"]:not(#ag)::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ag-zone); }
+:root body .cmp-bar-row:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink) !important; outline-offset: -4px; }
+.cmp-bar-name { display: grid; min-width: 0; padding-inline: 24px 16px; }
+.cmp-bar-name > strong { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; overflow-wrap: anywhere; }
+.cmp-bar-name > small { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); word-break: keep-all; overflow-wrap: anywhere; }
+.cmp-bar-cell { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; padding-inline: 8px 24px; font-size: var(--ag-type-caption); line-height: 20px; }
+.cmp-bar-value { font-weight: 600; white-space: nowrap; }
+:root body .cmp-bar-track:not(#ag) { display: block; box-sizing: border-box; height: 12px; border: 1px solid var(--ag-rule) !important; background: var(--ag-paper); }
+:root body .cmp-bar-fill:not(#ag) { display: block; height: 100%; min-width: 1px; background: var(--cmp-teal); }
 .cmp-mobile-category { display: none; }
-.cmp-bar-scale { margin: 12px 0 0; }
-@media (max-width: 1100px) {
-  .cmp-main { grid-template-columns: minmax(0, 1fr) 220px; }
-  .cmp-bar-head, .cmp-bar-row { column-gap: 9px; grid-template-columns: minmax(90px, 1fr) repeat(3, minmax(0, 1fr)); }
+:root body .cmp-bar-axis:not(#ag) { min-height: 40px; padding: 0; }
+.cmp-bar-axis .cmp-bar-value { visibility: hidden; }
+.cmp-bar-ends { display: flex; justify-content: space-between; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+
+@container cmp (min-width: 56rem) {
+  .cmp-bar-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Beside the prices the name takes their line's height: the four labels stand on one line, and so do the four notes. */
+  :root body .cmp-prices > .cmp-model-heading > dd:not(.ag-figure-note):not(#ag):not(#ag) { display: grid; align-content: center; min-height: 32px; }
 }
-@media (max-width: 900px) {
-  .cmp-main { grid-template-columns: minmax(0, 1fr); }
-  .cmp-inspector { border-left: 0; border-top: 1px solid var(--cmp-rule); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 15px; }
-  .cmp-model-heading, .cmp-prices, .cmp-inspector > .cmp-unit { grid-column: 1; }
-  .cmp-legend { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; max-height: 250px; }
+
+/* What waits under the chart, as its floor. */
+.cmp-folds { display: grid; grid-template-columns: repeat(var(--cmp-folds, 3), minmax(0, 1fr)); gap: 1px; }
+.cmp-folds > button { grid-row: 1; }
+.cmp-folds > :not(button) { grid-row: 2; grid-column: 1 / -1; min-width: 0; background: var(--ag-paper); }
+:root body .cmp-explorer > .cmp-folds:not(#ag) { background: var(--ag-rule) !important; }
+:root body .cmp-folds > button:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; min-height: var(--ag-band); padding: 4px 8px; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); text-align: center; }
+:root body .cmp-folds > button > span:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+.cmp-picker-tools { border-bottom: 1px solid var(--ag-rule); background: var(--ag-rule); }
+.cmp-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; max-height: 293px; overflow: auto; background: var(--ag-rule); }
+.cmp-options > * { background: var(--ag-paper); }
+.cmp-option { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 12px; box-sizing: border-box; min-height: var(--ag-band); padding: 8px 24px; cursor: pointer; font-size: var(--ag-type-caption); line-height: 20px; }
+:root body .cmp-option > input:not(#ag) { width: 16px; height: 16px; margin: 0; }
+.cmp-option > :is(span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-option > span { font-weight: 600; }
+.cmp-option > small { max-width: 24ch; text-align: right; }
+.cmp-option:has(input:disabled) { cursor: not-allowed; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
+
+:root body .cmp-data:not(#ag) { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.cmp-data dl { display: contents; }
+.cmp-data dl > div { min-width: 0; padding-inline: 8px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; }
+.cmp-data dl > div:last-child { padding-inline-end: 24px; text-align: right; }
+.cmp-data dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root body .cmp-data > .cmp-data-head:not(#ag) { min-height: var(--ag-band); font-size: var(--ag-type-caption); line-height: 20px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .cmp-data > .cmp-data-head + li:not(#ag)::before { background: var(--ag-rule); }
+.cmp-data dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.cmp-data dd > small { display: block; }
+
+.cmp-notes { display: grid; justify-items: center; gap: 8px; padding: 24px; text-align: center; }
+:root body .cmp-notes > p:not(#ag) { max-width: 72ch; margin: 0; font-size: var(--ag-type-caption); line-height: 20px; text-wrap: balance; }
+:root:lang(zh) body .cmp-notes > p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+
+/* Half a page and less: the name takes its own line, the three prices stand under it in thirds. */
+@container cmp (max-width: 55.99rem) {
+  :root body .cmp-prices.cmp-prices:not(#ag) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :root body .cmp-prices > .cmp-model-heading:not(#ag) { grid-column: 1 / -1; }
+  :root body .cmp-prices > div:not(.cmp-model-heading):not(#ag) { padding-inline: 8px; }
+  :root body .cmp-prices > div:not(.cmp-model-heading) > dd:not(.ag-figure-note):not(#ag) { font-size: var(--ag-type-title); line-height: 24px; }
+  :root body .cmp-prices[data-digits='some'] > div:not(.cmp-model-heading) > dd:not(.ag-figure-note):not(#ag) { font-size: var(--ag-type-body); }
+  :root body .cmp-prices[data-digits='many'] > div:not(.cmp-model-heading) > dd:not(.ag-figure-note):not(#ag) { font-size: var(--ag-type-caption); }
+  :root body .cmp-bar-row:not(#ag), .cmp-bar-axis, .cmp-data > li { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; padding: 16px; }
+  :root body .cmp-bar-row:not(#ag) { align-items: start; }
+  /* Every bar has its price over it here, so the ends of the scale are not said a third time. */
+  :root body .cmp-bar-axis:not(#ag) { display: none; }
+  .cmp-bar-name { grid-column: 1 / -1; padding: 0; }
+  .cmp-bar-cell, .cmp-bar-cell:last-child { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-inline: 0; }
+  .cmp-bar-value :deep(.price-figure) { width: auto !important; padding-inline: 0 !important; }
+  .cmp-mobile-category { display: block; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+  .cmp-data dl > div, .cmp-data dl > div:last-child { padding-inline: 0; text-align: center; }
+  .cmp-data dt { position: static; width: auto; height: auto; clip-path: none; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+  :root body .cmp-data > .cmp-data-head:not(#ag) { display: none; }
+  /* To choose a model one must see which it is; a finger cannot ask for a hint. */
+  .cmp-option > :is(span, small) { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
 }
-@media (max-width: 600px) {
-  .cmp-explorer[data-mode="2d"] .cmp-legend { display: none; }
-  .cmp-heading { padding: 12px; }
-  .cmp-heading .cmp-unit { display: block; margin-left: 0; }
-  .cmp-toolbar { gap: 7px; }
-  .cmp-explorer button, .cmp-explorer summary, .cmp-search input { min-height: 44px; }
-  .cmp-explorer button { padding-inline: 9px; }
+@media (max-width: 767px) {
   .cmp-plot { height: 320px; }
-  .cmp-orbit-controls { padding-inline: 9px; }
-  .cmp-orbit-controls button { min-width: 39px; }
-  .cmp-orbit-controls button:last-child { margin-left: -1px; }
-  .cmp-method, .cmp-fx, .cmp-instructions { padding-inline: 12px; }
-  .cmp-inspector { display: block; padding: 12px; }
-  .cmp-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 180px; margin-top: 12px; }
-  .cmp-prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
-  .cmp-prices > div { display: block; }
-  .cmp-prices dd { text-align: left; }
-  .cmp-picker-tools { flex-wrap: wrap; padding-inline: 12px; }
-  .cmp-search { flex-basis: 100%; }
-  .cmp-options, .cmp-data ul { grid-template-columns: minmax(0, 1fr); padding-inline: 12px; }
-  .cmp-bar-head { display: none; }
-  .cmp-bar-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .cmp-bar-name { grid-column: 1 / -1; margin-bottom: 7px; }
-  .cmp-mobile-category { display: block; }
+  .cmp-legend { gap: 0 24px; padding-inline: 16px; }
+  /* Two choices, two lines. Where one chosen half stands over the other a hairline keeps the two apart. */
+  .cmp-explorer > :deep(.ag-title-card > .ag-title-side) { grid-column: 1 / -1; }
+  :root body .cmp-explorer .ag-title-side:has(> .cmp-choice > button:first-child[aria-pressed='true']) ~ .ag-title-side > .cmp-choice > button:first-child[aria-pressed='true']:not(#ag),
+  :root body .cmp-explorer .ag-title-side:has(> .cmp-choice > button:last-child[aria-pressed='true']) ~ .ag-title-side > .cmp-choice > button:last-child[aria-pressed='true']:not(#ag) { border-top: 1px solid var(--ag-paper) !important; }
+  .cmp-options { grid-template-columns: minmax(0, 1fr); }
+  .cmp-options-twin { display: none; }
+  .cmp-option { padding-inline: 16px; }
+  .cmp-folds { grid-template-columns: minmax(0, 1fr); }
+  .cmp-folds > :is(button, :not(button)) { grid-row: auto; }
 }
+@media (max-width: 359px) { :root body .cmp-prices > div:not(.cmp-model-heading):not(#ag):not(#ag) { padding-inline: 4px; } }
 @media (prefers-reduced-motion: reduce) { .cmp-explorer *, .cmp-explorer *::before, .cmp-explorer *::after { transition: none !important; animation: none !important; } }
 </style>

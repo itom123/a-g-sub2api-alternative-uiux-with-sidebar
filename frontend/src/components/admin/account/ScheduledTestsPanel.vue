@@ -1,449 +1,104 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('admin.scheduledTests.title')"
-    width="wide"
-    @close="emit('close')"
-  >
-    <div class="space-y-4">
-      <!-- Add Plan Button -->
-      <div class="flex items-center justify-between">
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ t('admin.scheduledTests.title') }}
-        </p>
-        <button
-          @click="showAddForm = !showAddForm"
-          class="btn btn-primary flex items-center gap-1.5 text-sm"
-        >
-          <Icon name="plus" size="sm" />
-          {{ t('admin.scheduledTests.addPlan') }}
-        </button>
-      </div>
-
-      <!-- Add Plan Form -->
-      <div
-        v-if="showAddForm"
-        class="rounded-xl border border-primary-200 bg-primary-50/50 p-4 dark:border-primary-800 dark:bg-primary-900/20"
-      >
-        <div class="mb-3 text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.scheduledTests.addPlan') }}
+  <!-- One thing at a time: the plans, with the last answers of the chosen one under them; or one plan's form. The two rooms
+       of the foot follow: leave and add, or let go and save. -->
+  <BaseDialog :show="show" :title="t('admin.scheduledTests.title')" width="wide" @close="emit('close')">
+    <div class="ag-sections">
+      <SetSection v-if="form" :title="t(form === newPlan ? 'admin.scheduledTests.addPlan' : 'admin.scheduledTests.editPlan')">
+        <div class="ag-wide">
+          <label :for="`${fieldId}-model`" class="input-label">{{ t('admin.scheduledTests.model') }}</label>
+          <Select :id="`${fieldId}-model`" v-model="form.model_id" :options="modelOptions" :placeholder="t('admin.accounts.selectTestModel')" :searchable="modelOptions.length > 5" />
         </div>
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label :for="`${fieldId}-new-plan-model-id`" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
-              {{ t('admin.scheduledTests.model') }}
-            </label>
-            <Select :id="`${fieldId}-new-plan-model-id`"
-              v-model="newPlan.model_id"
-              :options="modelOptions"
-              :placeholder="t('admin.scheduledTests.model')"
-              :searchable="modelOptions.length > 5"
-            />
-          </div>
-          <div>
-            <div class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-              <label :for="`${fieldId}-new-schedule`">{{ t('admin.scheduledTests.cronExpression') }}</label>
-              <HelpTooltip>
-                <div class="space-y-1.5">
-                  <p class="font-medium">{{ t('admin.scheduledTests.cronTooltipTitle') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipMeaning') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipExampleEvery30Min') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipExampleHourly') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipExampleDaily') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipExampleWeekly') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipRange') }}</p>
-                </div>
-              </HelpTooltip>
-            </div>
-            <Input
-              :id="`${fieldId}-new-schedule`"
-              v-model="newPlan.cron_expression"
-              :placeholder="'*/30 * * * *'"
-              :hint="t('admin.scheduledTests.cronHelp')"
-            />
-          </div>
-          <div>
-            <div class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-              <label :for="`${fieldId}-new-maximum`">{{ t('admin.scheduledTests.maxResults') }}</label>
-              <HelpTooltip>
-                <div class="space-y-1.5">
-                  <p class="font-medium">{{ t('admin.scheduledTests.maxResultsTooltipTitle') }}</p>
-                  <p>{{ t('admin.scheduledTests.maxResultsTooltipMeaning') }}</p>
-                  <p>{{ t('admin.scheduledTests.maxResultsTooltipBody') }}</p>
-                  <p>{{ t('admin.scheduledTests.maxResultsTooltipExample') }}</p>
-                  <p>{{ t('admin.scheduledTests.maxResultsTooltipRange') }}</p>
-                </div>
-              </HelpTooltip>
-            </div>
-            <Input
-              :id="`${fieldId}-new-maximum`"
-              v-model="newPlan.max_results"
-              type="number"
-              placeholder="100"
-            />
-          </div>
-          <div class="flex items-end">
-            <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-              <Toggle compact :aria-label="t('admin.scheduledTests.enabled')" v-model="newPlan.enabled" />
-              {{ t('admin.scheduledTests.enabled') }}
-            </label>
-          </div>
-          <div class="flex items-end">
-            <div>
-              <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                <Toggle
-                  compact :aria-label="t('admin.scheduledTests.autoRecover')"
-                  v-model="newPlan.auto_recover"
-                />
-                {{ t('admin.scheduledTests.autoRecover') }}
-              </label>
-              <p class="mt-0.5 text-xs text-gray-400 dark:text-gray-500">
-                {{ t('admin.scheduledTests.autoRecoverHelp') }}
-              </p>
-            </div>
+        <div>
+          <label :for="`${fieldId}-schedule`" class="input-label">{{ t('admin.scheduledTests.cronExpression') }}</label>
+          <Input :id="`${fieldId}-schedule`" v-model="form.cron_expression" placeholder="*/30 * * * *" />
+          <div class="input-hint">
+            <p>{{ t('admin.scheduledTests.cronTooltipMeaning') }}</p>
+            <p>{{ t('admin.scheduledTests.cronTooltipExampleEvery30Min') }}</p>
+            <p>{{ t('admin.scheduledTests.cronTooltipExampleHourly') }}</p>
+            <p>{{ t('admin.scheduledTests.cronTooltipExampleDaily') }}</p>
+            <p>{{ t('admin.scheduledTests.cronTooltipExampleWeekly') }}</p>
           </div>
         </div>
-        <div class="mt-3 flex justify-end gap-2">
-          <button
-            @click="showAddForm = false; resetNewPlan()"
-            class="rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-300 dark:hover:bg-dark-500"
-          >
-            {{ t('common.cancel') }}
-          </button>
-          <button
-            @click="handleCreate"
-            :disabled="!newPlan.model_id || !newPlan.cron_expression || creating"
-            class="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Icon v-if="creating" name="refresh" size="sm" class="animate-spin" />
-            {{ t('common.save') }}
-          </button>
+        <div>
+          <label :for="`${fieldId}-maximum`" class="input-label">{{ t('admin.scheduledTests.maxResults') }}</label>
+          <Input :id="`${fieldId}-maximum`" v-model="form.max_results" type="number" placeholder="100" />
+          <p class="input-hint">{{ t('admin.scheduledTests.maxResultsTooltipMeaning') }}</p>
         </div>
-      </div>
+        <SettingRow :label="t('admin.scheduledTests.enabled')">
+          <Toggle v-model="form.enabled" compact :aria-label="t('admin.scheduledTests.enabled')" />
+        </SettingRow>
+        <SettingRow :label="t('admin.scheduledTests.autoRecover')" :hint="t('admin.scheduledTests.autoRecoverHelp')">
+          <Toggle v-model="form.auto_recover" compact :aria-label="t('admin.scheduledTests.autoRecover')" />
+        </SettingRow>
+      </SetSection>
 
-      <!-- Loading State -->
-      <div v-if="loading" class="flex items-center justify-center py-8">
-        <Icon name="refresh" size="md" class="animate-spin text-gray-400" />
-        <span class="ml-2 text-sm text-gray-500">{{ t('common.loading') }}...</span>
-      </div>
-
-      <!-- Empty State -->
-      <div
-        v-else-if="plans.length === 0"
-        class="rounded-xl border border-dashed border-gray-300 py-10 text-center dark:border-dark-600"
-      >
-        <Icon name="calendar" size="lg" class="mx-auto mb-2 text-gray-400" />
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ t('admin.scheduledTests.noPlans') }}
-        </p>
-      </div>
-
-      <!-- Plans List -->
-      <div v-else class="space-y-3">
-        <div
-          v-for="plan in plans"
-          :key="plan.id"
-          class="rounded-xl border border-gray-200 bg-white transition-all dark:border-dark-600 dark:bg-dark-800"
-        >
-          <!-- Plan Header -->
-          <div
-            class="flex cursor-pointer items-center justify-between px-4 py-3"
-            @click="toggleExpand(plan.id)"
-          >
-            <div class="flex flex-1 items-center gap-4">
-              <!-- Model -->
-              <div class="min-w-0">
-                <div class="text-sm font-medium text-gray-900 dark:text-gray-100">
-                  {{ plan.model_id }}
-                </div>
-                <div class="mt-0.5 font-mono text-xs text-gray-500 dark:text-gray-400">
-                  {{ plan.cron_expression }}
-                </div>
-              </div>
-
-              <!-- Enabled Toggle -->
-              <div class="flex items-center gap-1.5" @click.stop>
-                <Toggle
-                  :aria-label="t('admin.scheduledTests.enabled') + ' · ' + plan.model_id"
-                  :model-value="plan.enabled"
-                  @update:model-value="(val: boolean) => handleToggleEnabled(plan, val)"
-                />
-                <span class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ plan.enabled ? t('admin.scheduledTests.enabled') : '' }}
-                </span>
-              </div>
-
-              <!-- Auto Recover Badge -->
-              <span
-                v-if="plan.auto_recover"
-                class="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400"
-              >
-                {{ t('admin.scheduledTests.autoRecover') }}
-              </span>
-            </div>
-
-            <div class="flex items-center gap-3">
-              <!-- Last Run -->
-              <div v-if="plan.last_run_at" class="hidden text-right text-xs text-gray-500 dark:text-gray-400 sm:block">
-                <div>{{ t('admin.scheduledTests.lastRun') }}</div>
-                <div>{{ formatDateTime(plan.last_run_at) }}</div>
-              </div>
-
-              <!-- Next Run -->
-              <div v-if="plan.next_run_at" class="hidden text-right text-xs text-gray-500 dark:text-gray-400 sm:block">
-                <div>{{ t('admin.scheduledTests.nextRun') }}</div>
-                <div>{{ formatDateTime(plan.next_run_at) }}</div>
-              </div>
-
-              <!-- Actions -->
-              <div class="flex items-center gap-1" @click.stop>
-                <button
-                  @click="startEdit(plan)"
-                  class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-500 dark:hover:bg-blue-900/20"
-                  :title="t('admin.scheduledTests.editPlan')"
-                >
-                  <Icon name="edit" size="sm" />
-                </button>
-                <button
-                  @click="confirmDeletePlan(plan)"
-                  class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20"
-                  :title="t('admin.scheduledTests.deletePlan')"
-                >
-                  <Icon name="trash" size="sm" />
-                </button>
-              </div>
-
-              <!-- Expand indicator -->
-              <Icon
-                name="chevronDown"
-                size="sm"
-                :class="[
-                  'text-gray-400 transition-transform duration-200',
-                  expandedPlanId === plan.id ? 'rotate-180' : ''
+      <template v-else>
+        <SetSection :title="accountName || t('admin.scheduledTests.title')" bare>
+          <DataTable class="ag-plans" :columns="planColumns" :data="plans" :loading="loading" row-key="id" clickable-rows @row-click="toggleExpand($event.id)">
+            <template #cell-model_id="{ row }">
+              <span class="ag-cell-lines"><span class="truncate" :title="row.model_id">{{ row.model_id }}</span><span class="ag-plan-when">{{ row.cron_expression }}</span></span>
+            </template>
+            <template #cell-last_run_at="{ value }">{{ value ? formatDateTime(value) : '—' }}</template>
+            <template #cell-next_run_at="{ value }">{{ value ? formatDateTime(value) : '—' }}</template>
+            <template #cell-auto_recover="{ value }">
+              <Icon v-if="value" name="check" size="sm" :title="t('admin.scheduledTests.autoRecoverHelp')" :aria-label="t('common.yes')" /><span v-else>—</span>
+            </template>
+            <template #cell-enabled="{ row }">
+              <Toggle compact :aria-label="`${t('admin.scheduledTests.enabled')} · ${row.model_id}`" :model-value="row.enabled" @click.stop @update:model-value="(val: boolean) => handleToggleEnabled(row, val)" />
+            </template>
+            <template #cell-actions="{ row, mobile }">
+              <RowActions
+                :mobile="mobile"
+                :label="`${t('common.actions')} · ${row.model_id}`"
+                :actions="[
+                  { key: 'results', icon: 'clipboard', label: t('admin.scheduledTests.results'), testid: 'scheduled-plan-results', onSelect: () => toggleExpand(row.id) },
+                  { key: 'edit', icon: 'edit', label: t('common.edit'), testid: 'scheduled-plan-edit', onSelect: () => startEdit(row) },
+                  { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => confirmDeletePlan(row) }
                 ]"
               />
-            </div>
-          </div>
+            </template>
+            <template #empty><EmptyState :title="t('admin.scheduledTests.noPlans')" /></template>
+          </DataTable>
+        </SetSection>
 
-          <!-- Edit Form -->
-          <div
-            v-if="editingPlanId === plan.id"
-            class="border-t border-blue-100 bg-blue-50/50 px-4 py-3 dark:border-blue-900 dark:bg-blue-900/10"
-            @click.stop
-          >
-            <div class="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">
-              {{ t('admin.scheduledTests.editPlan') }}
-            </div>
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label :for="`${fieldId}-edit-form-model-id-${plan.id}`" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
-                  {{ t('admin.scheduledTests.model') }}
-                </label>
-                <Select :id="`${fieldId}-edit-form-model-id-${plan.id}`"
-                  v-model="editForm.model_id"
-                  :options="modelOptions"
-                  :placeholder="t('admin.scheduledTests.model')"
-                  :searchable="modelOptions.length > 5"
-                />
-              </div>
-              <div>
-                <div class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-                  <label :for="`${fieldId}-edit-schedule`">{{ t('admin.scheduledTests.cronExpression') }}</label>
-                  <HelpTooltip>
-                    <div class="space-y-1.5">
-                      <p class="font-medium">{{ t('admin.scheduledTests.cronTooltipTitle') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipMeaning') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipExampleEvery30Min') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipExampleHourly') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipExampleDaily') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipExampleWeekly') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipRange') }}</p>
-                    </div>
-                  </HelpTooltip>
-                </div>
-                <Input
-                  :id="`${fieldId}-edit-schedule`"
-                  v-model="editForm.cron_expression"
-                  :placeholder="'*/30 * * * *'"
-                  :hint="t('admin.scheduledTests.cronHelp')"
-                />
-              </div>
-              <div>
-                <div class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-                  <label :for="`${fieldId}-edit-maximum`">{{ t('admin.scheduledTests.maxResults') }}</label>
-                  <HelpTooltip>
-                    <div class="space-y-1.5">
-                      <p class="font-medium">{{ t('admin.scheduledTests.maxResultsTooltipTitle') }}</p>
-                      <p>{{ t('admin.scheduledTests.maxResultsTooltipMeaning') }}</p>
-                      <p>{{ t('admin.scheduledTests.maxResultsTooltipBody') }}</p>
-                      <p>{{ t('admin.scheduledTests.maxResultsTooltipExample') }}</p>
-                      <p>{{ t('admin.scheduledTests.maxResultsTooltipRange') }}</p>
-                    </div>
-                  </HelpTooltip>
-                </div>
-                <Input
-                  :id="`${fieldId}-edit-maximum`"
-                  v-model="editForm.max_results"
-                  type="number"
-                  placeholder="100"
-                />
-              </div>
-              <div class="flex items-end">
-                <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                  <Toggle compact :aria-label="t('admin.scheduledTests.enabled')" v-model="editForm.enabled" />
-                  {{ t('admin.scheduledTests.enabled') }}
-                </label>
-              </div>
-              <div class="flex items-end">
-                <div>
-                  <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                    <Toggle
-                      compact :aria-label="t('admin.scheduledTests.autoRecover')"
-                      v-model="editForm.auto_recover"
-                    />
-                    {{ t('admin.scheduledTests.autoRecover') }}
-                  </label>
-                  <p class="mt-0.5 text-xs text-gray-400 dark:text-gray-500">
-                    {{ t('admin.scheduledTests.autoRecoverHelp') }}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="mt-3 flex justify-end gap-2">
-              <button
-                @click="cancelEdit"
-                class="rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-300 dark:hover:bg-dark-500"
-              >
-                {{ t('common.cancel') }}
+        <SetSection v-if="expandedPlan" ref="resultsSection" :title="`${t('admin.scheduledTests.results')} · ${expandedPlan.model_id}`" bare>
+          <p v-if="loadingResults" class="ag-plan-state">{{ t('common.loading') }}</p>
+          <p v-else-if="results.length === 0" class="ag-plan-state">{{ t('admin.scheduledTests.noResults') }}</p>
+          <ul v-else class="ag-plan-results">
+            <li v-for="result in results" :key="result.id">
+              <button type="button" class="ag-plan-result" :aria-expanded="expandedResultIds.has(result.id)" :disabled="!result.error_message && !result.response_text" @click="toggleResultDetail(result.id)">
+                <span><span class="badge" :class="result.status === 'success' ? 'badge-success' : result.status === 'running' ? 'badge-gray' : 'badge-danger'">{{ t(result.status === 'success' ? 'admin.scheduledTests.success' : result.status === 'running' ? 'admin.scheduledTests.running' : 'admin.scheduledTests.failed') }}</span></span>
+                <span>{{ formatDateTime(result.started_at) }}</span>
+                <span>{{ result.latency_ms > 0 ? `${result.latency_ms}ms` : '—' }}</span>
+                <span v-if="result.error_message || result.response_text" class="ag-plan-open">{{ t(result.error_message ? 'admin.scheduledTests.errorMessage' : 'admin.scheduledTests.responseText') }}</span><span v-else>—</span>
               </button>
-              <button
-                @click="handleEdit"
-                :disabled="!editForm.model_id || !editForm.cron_expression || updating"
-                class="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Icon v-if="updating" name="refresh" size="sm" class="animate-spin" />
-                {{ t('common.save') }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Expanded Results Section -->
-          <div
-            v-if="expandedPlanId === plan.id"
-            class="border-t border-gray-100 px-4 py-3 dark:border-dark-700"
-          >
-            <div class="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">
-              {{ t('admin.scheduledTests.results') }}
-            </div>
-
-            <!-- Results Loading -->
-            <div v-if="loadingResults" class="flex items-center justify-center py-4">
-              <Icon name="refresh" size="sm" class="animate-spin text-gray-400" />
-              <span class="ml-2 text-xs text-gray-500">{{ t('common.loading') }}...</span>
-            </div>
-
-            <!-- No Results -->
-            <div
-              v-else-if="results.length === 0"
-              class="py-4 text-center text-xs text-gray-500 dark:text-gray-400"
-            >
-              {{ t('admin.scheduledTests.noResults') }}
-            </div>
-
-            <!-- Results List -->
-            <div v-else class="max-h-64 space-y-2 overflow-y-auto">
-              <div
-                v-for="result in results"
-                :key="result.id"
-                class="rounded-lg border border-gray-100 bg-gray-50 p-3 dark:border-dark-700 dark:bg-dark-900"
-              >
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-2">
-                    <!-- Status Badge -->
-                    <span
-                      :class="[
-                        'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
-                        result.status === 'success'
-                          ? 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
-                          : result.status === 'running'
-                            ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400'
-                            : 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400'
-                      ]"
-                    >
-                      {{
-                        result.status === 'success'
-                          ? t('admin.scheduledTests.success')
-                          : result.status === 'running'
-                            ? t('admin.scheduledTests.running')
-                            : t('admin.scheduledTests.failed')
-                      }}
-                    </span>
-
-                    <!-- Latency -->
-                    <span v-if="result.latency_ms > 0" class="text-xs text-gray-500 dark:text-gray-400">
-                      {{ result.latency_ms }}ms
-                    </span>
-                  </div>
-
-                  <!-- Started At -->
-                  <span class="text-xs text-gray-400">
-                    {{ formatDateTime(result.started_at) }}
-                  </span>
-                </div>
-
-                <!-- Response / Error (collapsible) -->
-                <div v-if="result.error_message" class="mt-2">
-                  <div
-                    class="cursor-pointer text-xs font-medium text-red-600 dark:text-red-400"
-                    @click="toggleResultDetail(result.id)"
-                  >
-                    {{ t('admin.scheduledTests.errorMessage') }}
-                    <Icon
-                      name="chevronDown"
-                      size="sm"
-                      :class="[
-                        'inline transition-transform duration-200',
-                        expandedResultIds.has(result.id) ? 'rotate-180' : ''
-                      ]"
-                    />
-                  </div>
-                  <pre
-                    v-if="expandedResultIds.has(result.id)"
-                    class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300"
-                  >{{ result.error_message }}</pre>
-                </div>
-                <div v-else-if="result.response_text" class="mt-2">
-                  <div
-                    class="cursor-pointer text-xs font-medium text-gray-600 dark:text-gray-400"
-                    @click="toggleResultDetail(result.id)"
-                  >
-                    {{ t('admin.scheduledTests.responseText') }}
-                    <Icon
-                      name="chevronDown"
-                      size="sm"
-                      :class="[
-                        'inline transition-transform duration-200',
-                        expandedResultIds.has(result.id) ? 'rotate-180' : ''
-                      ]"
-                    />
-                  </div>
-                  <pre
-                    v-if="expandedResultIds.has(result.id)"
-                    class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-gray-100 p-2 text-xs text-gray-700 dark:bg-dark-800 dark:text-gray-300"
-                  >{{ result.response_text }}</pre>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+              <pre v-if="expandedResultIds.has(result.id)">{{ result.error_message || result.response_text }}</pre>
+            </li>
+          </ul>
+        </SetSection>
+      </template>
     </div>
+
+    <template #footer>
+      <template v-if="form">
+        <button type="button" class="btn btn-secondary" @click="form === newPlan ? closeAddForm() : cancelEdit()">{{ t('common.cancel') }}</button>
+        <button type="button" class="btn btn-primary" :disabled="!form.model_id || !form.cron_expression || creating || updating" @click="form === newPlan ? handleCreate() : handleEdit()">
+          <Icon v-if="creating || updating" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+          {{ t('common.save') }}
+        </button>
+      </template>
+      <template v-else>
+        <button type="button" class="btn btn-secondary" @click="emit('close')">{{ t('common.close') }}</button>
+        <button type="button" class="btn btn-primary" data-testid="scheduled-plan-add" @click="showAddForm = true">{{ t('admin.scheduledTests.addPlan') }}</button>
+      </template>
+    </template>
 
     <!-- Delete Confirmation -->
     <ConfirmDialog
       :show="showDeleteConfirm"
       :title="t('admin.scheduledTests.deletePlan')"
       :message="t('admin.scheduledTests.confirmDelete')"
+      :subject="deletingPlan?.model_id"
       :confirm-text="t('common.delete')"
       :cancel-text="t('common.cancel')"
       :danger="true"
@@ -454,11 +109,16 @@
 </template>
 
 <script setup lang="ts">
-import { useId, ref, reactive, watch, onBeforeUnmount } from 'vue'
+import { computed, nextTick, useId, ref, reactive, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import RowActions from '@/components/common/RowActions.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
+import type { Column } from '@/components/common/types'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import Input from '@/components/common/Input.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -476,6 +136,8 @@ const appStore = useAppStore()
 const props = defineProps<{
   show: boolean
   accountId: number | null
+  /** Whose plans these are. */
+  accountName?: string
   modelOptions: SelectOption[]
 }>()
 
@@ -527,6 +189,22 @@ const resetNewPlan = () => {
   newPlan.auto_recover = false
 }
 
+// The form on screen: a new plan's, or the chosen plan's.
+const form = computed(() => (showAddForm.value ? newPlan : editingPlanId.value !== null ? editForm : null))
+const closeAddForm = () => {
+  showAddForm.value = false
+  resetNewPlan()
+}
+const expandedPlan = computed(() => plans.value.find((plan) => plan.id === expandedPlanId.value) ?? null)
+const planColumns = computed<Column[]>(() => [
+  { key: 'model_id', label: t('admin.scheduledTests.model'), mobileRole: 'title' },
+  { key: 'last_run_at', label: t('admin.scheduledTests.lastRun'), mobileRole: 'pair' },
+  { key: 'next_run_at', label: t('admin.scheduledTests.nextRun'), mobileRole: 'pair' },
+  { key: 'auto_recover', label: t('admin.scheduledTests.autoRecover'), mobileRole: 'pair' },
+  { key: 'enabled', label: t('admin.scheduledTests.enabled'), mobileRole: 'pair' },
+  { key: 'actions', label: t('common.actions') },
+])
+
 // Load plans when dialog opens
 watch(
   () => props.show,
@@ -539,6 +217,7 @@ watch(
       expandedPlanId.value = null
       expandedResultIds.clear()
       showAddForm.value = false
+      editingPlanId.value = null
       showDeleteConfirm.value = false
     }
   }
@@ -653,6 +332,10 @@ const handleDelete = async () => {
   }
 }
 
+const resultsSection = ref<InstanceType<typeof SetSection> | null>(null)
+/** The answers stand under all the plans: with many of them, bring the answers into the dialog's window. */
+const showResults = () => nextTick(() => (resultsSection.value?.$el as HTMLElement | undefined)?.scrollIntoView?.({ block: 'nearest' }))
+
 const toggleExpand = async (planId: number) => {
   if (expandedPlanId.value === planId) {
     expandedPlanId.value = null
@@ -674,7 +357,10 @@ const toggleExpand = async (planId: number) => {
     appStore.showError(error?.message || 'Failed to load results')
     results.value = []
   } finally {
-    if (requestId === resultsRequestId) loadingResults.value = false
+    if (requestId === resultsRequestId) {
+      loadingResults.value = false
+      void showResults()
+    }
   }
 }
 
@@ -686,3 +372,24 @@ const toggleResultDetail = (resultId: number) => {
   }
 }
 </script>
+
+<style scoped>
+:root body .ag-plans.ag-plans.ag-plans :deep(thead tr > th:first-child:not(#ag)) { width: 30%; }
+:root body .ag-plan-when:not(#ag):not(#ag) { font-size: var(--ag-type-caption); font-weight: 400; line-height: 20px; }
+.ag-plan-state { display: grid; place-items: center; min-height: 96px; margin: 0; }
+.ag-plan-results { margin: 0; padding: 0; list-style: none; }
+.ag-plan-results > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
+.ag-plan-result { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; width: 100%; min-height: var(--ag-band); padding: 4px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+:root body .ag-plan-result:disabled:not(#ag) { opacity: 1; cursor: default; }
+.ag-plan-result:not(:disabled):is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.ag-plan-result > :first-child { text-align: left; }
+.ag-plan-result > :last-child { text-align: right; }
+.ag-plan-open { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.ag-plan-results pre { max-height: 160px; margin: 0; padding: 0 calc(var(--ag-u) * 1.5) var(--ag-u); overflow: auto; font: inherit; font-size: var(--ag-type-caption); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.input-hint > p { margin: 0; }
+@media (max-width: 767px) {
+  .ag-plan-result { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px var(--ag-u); }
+  .ag-plan-result > :nth-child(odd) { text-align: left; }
+  .ag-plan-result > :nth-child(even) { text-align: right; }
+}
+</style>

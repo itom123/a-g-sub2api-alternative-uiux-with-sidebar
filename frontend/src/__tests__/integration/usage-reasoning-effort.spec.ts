@@ -254,6 +254,12 @@ describe('usage reasoning effort page display', () => {
     })
     await flushPromises()
 
+    // Hidden until asked for, as on the admin page: seven columns answer the page's question.
+    expect(wrapper.find('[data-testid="reasoning-effort-cell"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="usage-column-settings"]').trigger('click')
+    await wrapper.get('[data-testid="usage-column-toggle-reasoning_effort"]').trigger('click')
+    await flushPromises()
+
     const cell = reasoningCellText(wrapper)
     expect(cell).toContain('Max')
     expect(cell).not.toContain('XHigh')
@@ -280,6 +286,7 @@ describe('usage reasoning effort page display', () => {
 
     expect(wrapper.find('[data-testid="reasoning-effort-cell"]').exists()).toBe(false)
 
+    await wrapper.get('#usage-tab-usage').trigger('click')
     await wrapper.get('[data-testid="usage-column-settings"]').trigger('click')
     await wrapper.get('[data-testid="usage-column-toggle-reasoning_effort"]').trigger('click')
     await flushPromises()
@@ -313,6 +320,7 @@ describe('usage reasoning effort page display', () => {
     })
     await flushPromises()
 
+    await wrapper.get('#usage-tab-usage').trigger('click')
     await wrapper.get('[data-testid="usage-column-settings"]').trigger('click')
     await wrapper.get('[data-testid="usage-column-toggle-reasoning_effort"]').trigger('click')
     await flushPromises()

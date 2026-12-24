@@ -47,6 +47,7 @@ const DataTableStub = {
       <div v-for="row in data" :key="row.id">
         <slot name="cell-user" :row="row" />
       </div>
+      <slot v-if="!data.length" name="empty" />
     </div>
   `
 }
@@ -245,6 +246,21 @@ describe('admin subscription users', () => {
       wrapper.unmount()
       vi.useRealTimers()
     }
+  })
+
+  it('tells a failed load from a filter without matches', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    listSubscriptions.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mountView()
+    await flushPromises()
+    const empty = () => wrapper.getComponent({ name: 'EmptyState' })
+    expect(empty().attributes('title')).toBe('admin.subscriptions.failedToLoad')
+    listSubscriptions.mockResolvedValue({ items: [], total: 0, pages: 0 })
+    await wrapper.get('button[title="common.refresh"]').trigger('click')
+    await flushPromises()
+    // The list opens on active subscriptions, so an empty answer speaks about that filter only.
+    expect(empty().attributes('title')).toBe('admin.subscriptions.noMatches')
+    errorSpy.mockRestore()
   })
 
   it('renders the user email as a link to that user filtered usage records', async () => {

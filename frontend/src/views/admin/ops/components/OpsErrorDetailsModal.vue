@@ -3,6 +3,9 @@ import Icon from '@/components/icons/Icon.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
+import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import Select from '@/components/common/Select.vue'
 import OpsErrorLogTable from './OpsErrorLogTable.vue'
 import { opsAPI, type OpsErrorLog } from '@/api/admin/ops'
@@ -27,8 +30,37 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+// Seven columns at first; the rest wait in the column menu, and every one of them is in the record itself.
+const ALWAYS_COLUMNS = ['created_at', 'message', 'status', 'actions']
+const OPTIONAL_COLUMNS = ['user', 'api_key', 'account', 'platform', 'model', 'endpoint', 'group', 'type', 'category', 'user_agent', 'client_ip']
+const DEFAULT_COLUMNS = ['user', 'account', 'model', 'category']
+const COLUMNS_KEY = 'ops-error-columns'
+const columnAnchor = ref<HTMLElement | null>(null)
+const columnsOpen = ref(false)
+function savedColumns(): string[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(COLUMNS_KEY) ?? 'null')
+    return Array.isArray(saved) ? saved.filter((key) => OPTIONAL_COLUMNS.includes(key)) : DEFAULT_COLUMNS
+  } catch {
+    return DEFAULT_COLUMNS
+  }
+}
+const visibleColumns = ref(new Set(savedColumns()))
+const visibleColumnKeys = computed(() => [...ALWAYS_COLUMNS, ...visibleColumns.value])
+const COLUMN_LABELS: Record<string, string> = {
+  user: 'admin.ops.errorLog.user', api_key: 'admin.ops.errorLog.apiKey', account: 'admin.ops.errorLog.account', platform: 'admin.ops.errorLog.platform', model: 'admin.ops.errorLog.model',
+  endpoint: 'admin.ops.errorLog.endpoint', group: 'admin.ops.errorLog.group', type: 'admin.ops.errorLog.type', category: 'usage.errors.category', user_agent: 'usage.userAgent', client_ip: 'admin.ops.errorLog.ip'
+}
+const columnLabel = (key: string) => t(COLUMN_LABELS[key]!)
+function toggleColumn(key: string) {
+  const next = new Set(visibleColumns.value)
+  if (!next.delete(key)) next.add(key)
+  visibleColumns.value = next
+  try { localStorage.setItem(COLUMNS_KEY, JSON.stringify([...next])) } catch { /* private mode: the choice lasts for this visit */ }
+}
 
 const loading = ref(false)
+const failed = ref(false)
 const rows = ref<OpsErrorLog[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -40,6 +72,7 @@ const phase = ref<string>('')
 const errorOwner = ref<string>('')
 const viewMode = ref<'errors' | 'excluded' | 'all'>('errors')
 
+const activeFilters = computed(() => [statusCode.value !== null, phase.value !== (props.errorType === 'upstream' ? 'upstream' : ''), errorOwner.value !== '', viewMode.value !== 'errors'].filter(Boolean).length)
 
 const modalTitle = computed(() => {
   return props.errorType === 'upstream' ? t('admin.ops.errorDetails.upstreamErrors') : t('admin.ops.errorDetails.requestErrors')
@@ -48,7 +81,7 @@ const modalTitle = computed(() => {
 const statusCodeSelectOptions = computed(() => {
   const codes = [400, 401, 403, 404, 409, 422, 429, 500, 502, 503, 504, 529]
   return [
-    { value: null, label: t('common.all') },
+    { value: null, label: t('admin.ops.errorDetails.all.status') },
     ...codes.map((c) => ({ value: c, label: String(c) })),
     { value: 'other', label: t('admin.ops.errorDetails.statusCodeOther') || 'Other' }
   ]
@@ -56,25 +89,24 @@ const statusCodeSelectOptions = computed(() => {
 
 const ownerSelectOptions = computed(() => {
   return [
-    { value: '', label: t('common.all') },
+    { value: '', label: t('admin.ops.errorDetails.all.owner') },
     { value: 'provider', label: t('admin.ops.errorDetails.owner.provider') || 'provider' },
     { value: 'client', label: t('admin.ops.errorDetails.owner.client') || 'client' },
     { value: 'platform', label: t('admin.ops.errorDetails.owner.platform') || 'platform' }
   ]
 })
 
-
 const viewModeSelectOptions = computed(() => {
   return [
     { value: 'errors', label: t('admin.ops.errorDetails.viewErrors') || 'errors' },
     { value: 'excluded', label: t('admin.ops.errorDetails.viewExcluded') || 'excluded' },
-    { value: 'all', label: t('common.all') }
+    { value: 'all', label: t('admin.ops.errorDetails.all.view') }
   ]
 })
 
 const phaseSelectOptions = computed(() => {
   const options = [
-    { value: '', label: t('common.all') },
+    { value: '', label: t('admin.ops.errorDetails.all.phase') },
     { value: 'request', label: t('admin.ops.errorDetails.phase.request') || 'request' },
     { value: 'auth', label: t('admin.ops.errorDetails.phase.auth') || 'auth' },
     { value: 'account_auth', label: t('admin.ops.errorDetails.phase.account_auth') || 'account_auth' },
@@ -145,10 +177,12 @@ async function fetchErrorLogs() {
       : await opsAPI.listRequestErrors(params)
     rows.value = res.items || []
     total.value = res.total || 0
+    failed.value = false
   } catch (err) {
     console.error('[OpsErrorDetailsModal] Failed to fetch error logs', err)
     rows.value = []
     total.value = 0
+    failed.value = true
   } finally {
     loading.value = false
   }
@@ -218,79 +252,49 @@ watch(
 
 <template>
   <BaseDialog :show="show" :title="modalTitle" width="full" @close="close">
-    <div class="flex h-full min-h-0 flex-col">
-      <!-- Filters -->
-      <div class="mb-4 flex-shrink-0 border-b border-gray-200 pb-4 dark:border-dark-700">
-        <div class="grid grid-cols-2 gap-2 md:grid-cols-8">
-          <div class="col-span-2 compact-select">
-            <div class="relative group">
-              <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                <Icon name="search" size="compact" class="text-gray-400 transition-colors group-focus-within:text-blue-500" />
-              </div>
-              <input
-                :aria-label="t('admin.ops.errorDetails.searchPlaceholder')"
-                v-model="q"
-                type="text"
-                class="w-full rounded-lg border-gray-200 bg-gray-50/50 py-1.5 pl-9 pr-3 text-xs font-medium text-gray-700 transition-all focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/10 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:focus:bg-dark-800"
-                :placeholder="t('admin.ops.errorDetails.searchPlaceholder')"
-              />
+    <div class="ag-sections">
+      <div>
+        <RecordToolbar>
+          <template #search>
+            <input v-model="q" type="search" class="input" :aria-label="t('admin.ops.errorDetails.searchPlaceholder')" :placeholder="t('admin.ops.errorDetails.searchPlaceholder')" />
+          </template>
+          <template #tools>
+            <button type="button" class="btn btn-secondary" @click="resetFilters">{{ t('common.reset') }}</button>
+            <div ref="columnAnchor">
+              <button type="button" class="btn btn-secondary" aria-haspopup="menu" :aria-expanded="columnsOpen" data-testid="ops-error-columns" @click="columnsOpen = !columnsOpen">{{ t('keys.columnSettings') }}</button>
+              <FloatingMenu v-model:open="columnsOpen" :anchor="columnAnchor" role="menu" :label="t('keys.columnSettings')">
+                <button v-for="column in OPTIONAL_COLUMNS" :key="column" type="button" role="menuitemcheckbox" :aria-checked="visibleColumns.has(column)" @click="toggleColumn(column)">
+                  <span>{{ columnLabel(column) }}</span>
+                  <Icon v-if="visibleColumns.has(column)" name="check" size="sm" aria-hidden="true" />
+                </button>
+              </FloatingMenu>
             </div>
-          </div>
-
-          <div class="compact-select">
-            <Select :aria-label="t('admin.ops.errorLog.status')" :model-value="statusCode" :options="statusCodeSelectOptions" @update:model-value="statusCode = $event as any" />
-          </div>
-
-          <div class="compact-select">
-            <Select :aria-label="t('admin.ops.errorLog.phase')" :model-value="phase" :options="phaseSelectOptions" @update:model-value="phase = String($event ?? '')" />
-          </div>
-
-          <div class="compact-select">
-            <Select :aria-label="t('admin.ops.errorDetail.classificationKeys.owner')" :model-value="errorOwner" :options="ownerSelectOptions" @update:model-value="errorOwner = String($event ?? '')" />
-          </div>
-
-
-
-          <div class="compact-select">
-            <Select :aria-label="t('admin.dashboard.viewSwitch')" :model-value="viewMode" :options="viewModeSelectOptions" @update:model-value="viewMode = $event as any" />
-          </div>
-
-          <div class="flex items-center justify-end">
-            <button type="button" class="rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-300 dark:hover:bg-dark-600" @click="resetFilters">
-              {{ t('common.reset') }}
-            </button>
-          </div>
-        </div>
+          </template>
+          <template #fields>
+            <PhoneFilterDisclosure :active-count="activeFilters">
+              <Select :aria-label="t('admin.ops.errorLog.status')" :model-value="statusCode" :options="statusCodeSelectOptions" @update:model-value="statusCode = $event as any" />
+              <Select :aria-label="t('admin.ops.errorLog.phase')" :model-value="phase" :options="phaseSelectOptions" @update:model-value="phase = String($event ?? '')" />
+              <Select :aria-label="t('admin.ops.errorDetail.classificationKeys.owner')" :model-value="errorOwner" :options="ownerSelectOptions" @update:model-value="errorOwner = String($event ?? '')" />
+              <Select :aria-label="t('admin.dashboard.viewSwitch')" :model-value="viewMode" :options="viewModeSelectOptions" @update:model-value="viewMode = $event as any" />
+            </PhoneFilterDisclosure>
+          </template>
+        </RecordToolbar>
       </div>
-
-      <!-- Body -->
-      <div class="flex min-h-0 flex-1 flex-col">
-        <div class="mb-2 flex-shrink-0 text-xs text-gray-500 dark:text-gray-400">
-          {{ t('admin.ops.errorDetails.total') }} {{ total }}
-        </div>
-
-          <OpsErrorLogTable
-            class="min-h-0 flex-1"
-            summary-first
-            :rows="rows"
-            :total="total"
-            :loading="loading"
-            :page="page"
-            :page-size="pageSize"
-            @openErrorDetail="emit('openErrorDetail', $event)"
-            @sort="onSort"
-
-            @update:page="page = $event"
-            @update:pageSize="pageSize = $event"
-          />
-
-      </div>
+      <OpsErrorLogTable
+        flat
+        summary-first
+        :visible-column-keys="visibleColumnKeys"
+        :rows="rows"
+        :total="total"
+        :loading="loading"
+        :failed="failed"
+        :page="page"
+        :page-size="pageSize"
+        @openErrorDetail="emit('openErrorDetail', $event)"
+        @sort="onSort"
+        @update:page="page = $event"
+        @update:pageSize="pageSize = $event"
+      />
     </div>
   </BaseDialog>
 </template>
-
-<style>
-.compact-select .select-trigger {
-  @apply py-1.5 px-3 text-xs rounded-lg;
-}
-</style>

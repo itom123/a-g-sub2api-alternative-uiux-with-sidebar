@@ -4,10 +4,10 @@
     <ModelPlazaContent :response="live.catalog" :loading="live.loading && !live.catalog" :error="live.catalogError" embedded />
   </AppLayout>
 
-  <!-- 独立形态:自带导航条(logo/站名 + 登录/回后台) -->
-  <div v-else class="min-h-screen model-plaza-public">
+  <!-- 访客形态:没有侧栏,页头与正文用同一外框、同一中轴 -->
+  <div v-else class="ag-shell model-plaza-public min-h-screen" data-zone="connect">
     <PlazaNavBar />
-    <main class="ag-page px-5 py-5 sm:px-8">
+    <main class="ag-workspace p-4 md:p-6">
       <ModelPlazaContent :response="live.catalog" :loading="live.loading && !live.catalog" :error="live.catalogError" />
     </main>
   </div>

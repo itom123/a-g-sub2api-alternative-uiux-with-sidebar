@@ -1,104 +1,42 @@
 <template>
-  <div class="flex items-start gap-2 rounded border p-2"
-       :class="isEmpty ? 'border-red-400 bg-red-50 dark:border-red-500 dark:bg-red-950/20' : 'border-gray-200 bg-white dark:border-dark-500 dark:bg-dark-700'">
-    <!-- Token mode: context range + prices ($/MTok) -->
+  <!-- One context range or tier of a price, a record of its band. -->
+  <FieldBand :rooms="mode === 'token' ? 7 : 4" :lines="mode === 'token' && enableMultipliers ? 2 : 1" :index="index" :headed="index > 1" :alert="isEmpty ? t('admin.channels.form.noPriceYet') : undefined" :remove-label="t('common.remove')" @remove="emit('remove')">
     <template v-if="mode === 'token'">
-      <div class="pricing-interval-grid grid min-w-0 flex-1 gap-2">
-        <div>
-          <label :for="`${fieldId}-interval-min-tokens`" class="text-xs text-gray-400">{{ t('admin.channels.form.minTokens') }}</label>
-          <input :id="`${fieldId}-interval-min-tokens`" :value="interval.min_tokens" @input="emitField('min_tokens', toInt(($event.target as HTMLInputElement).value))"
-            type="number" min="0" class="input mt-0.5 text-xs" />
-        </div>
-        <div>
-          <label :for="`${fieldId}-interval-max-tokens`" class="text-xs text-gray-400">{{ t('admin.channels.form.maxTokens') }} <span class="text-gray-300">{{ t('admin.channels.form.inclusive') }}</span></label>
-          <input :id="`${fieldId}-interval-max-tokens`" :value="interval.max_tokens ?? ''" @input="emitField('max_tokens', toIntOrNull(($event.target as HTMLInputElement).value))"
-            type="number" min="0" class="input mt-0.5 text-xs" :placeholder="'∞'" />
-        </div>
-        <div>
-          <label :for="`${fieldId}-interval-input-price`" class="text-xs text-gray-400">{{ t('admin.channels.form.inputPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-gray-300">¥/M</span></label>
-          <CurrencyInput :id="`${fieldId}-interval-input-price`" :model-value="interval.input_price" @update:model-value="emitField('input_price', String($event))"
-            type="number" step="any" min="0" class="input mt-0.5 text-xs" />
-        </div>
-        <div>
-          <label :for="`${fieldId}-interval-output-price`" class="text-xs text-gray-400">{{ t('admin.channels.form.outputPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-gray-300">¥/M</span></label>
-          <CurrencyInput :id="`${fieldId}-interval-output-price`" :model-value="interval.output_price" @update:model-value="emitField('output_price', String($event))"
-            type="number" step="any" min="0" class="input mt-0.5 text-xs" />
-        </div>
-        <div>
-          <label :for="`${fieldId}-interval-cache-write-price`" class="text-xs text-gray-400">{{ t(props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPrice' : 'admin.channels.form.cacheWrite5mPriceShort') }} <span class="text-gray-300">¥/M</span></label>
-          <CurrencyInput :id="`${fieldId}-interval-cache-write-price`" :model-value="interval.cache_write_price" @update:model-value="emitField('cache_write_price', String($event))"
-            type="number" step="any" min="0" class="input mt-0.5 text-xs" />
-        </div>
-        <div v-if="props.platform !== 'openai'">
-          <label :for="`${fieldId}-interval-cache-write-1h-price`" class="text-xs text-gray-400">{{ t('admin.channels.form.cacheWrite1hPriceShort') }} <span class="text-gray-300">¥/M</span></label>
-          <CurrencyInput :id="`${fieldId}-interval-cache-write-1h-price`" :model-value="interval.cache_write_1h_price" @update:model-value="emitField('cache_write_1h_price', String($event))"
-            type="number" step="any" min="0" class="input mt-0.5 text-xs" />
-        </div>
-        <div v-if="props.platform === 'openai'">
-          <label :for="`${fieldId}-interval-cache-write-12h-price`" class="text-xs text-gray-400">{{ t('admin.channels.form.cacheWrite12hPriceShort') }} <span class="text-gray-300">¥/M</span></label>
-          <CurrencyInput :id="`${fieldId}-interval-cache-write-12h-price`" :model-value="interval.cache_write_12h_price" @update:model-value="emitField('cache_write_12h_price', String($event))"
-            type="number" step="any" min="0" class="input mt-0.5 text-xs" />
-        </div>
-        <div>
-          <label :for="`${fieldId}-interval-cache-read-price`" class="text-xs text-gray-400">{{ t('admin.channels.form.cacheReadPriceShort') }} <span class="text-gray-300">¥/M</span></label>
-          <CurrencyInput :id="`${fieldId}-interval-cache-read-price`" :model-value="interval.cache_read_price" @update:model-value="emitField('cache_read_price', String($event))"
-            type="number" step="any" min="0" class="input mt-0.5 text-xs" />
-        </div>
-        <template v-if="enableMultipliers">
-          <div>
-            <label :for="`${fieldId}-interval-input-multiplier`" class="text-xs text-gray-400">{{ t('admin.channels.form.inputMultiplier') }}</label>
-            <input :id="`${fieldId}-interval-input-multiplier`" :value="interval.input_multiplier" @input="emitField('input_multiplier', ($event.target as HTMLInputElement).value)"
-              type="number" step="any" min="0.000001" class="input mt-0.5 text-xs" />
-          </div>
-          <div>
-            <label :for="`${fieldId}-interval-output-multiplier`" class="text-xs text-gray-400">{{ t('admin.channels.form.outputMultiplier') }}</label>
-            <input :id="`${fieldId}-interval-output-multiplier`" :value="interval.output_multiplier" @input="emitField('output_multiplier', ($event.target as HTMLInputElement).value)"
-              type="number" step="any" min="0.000001" class="input mt-0.5 text-xs" />
-          </div>
-          <div>
-            <label :for="`${fieldId}-interval-cache-write-multiplier`" class="text-xs text-gray-400">{{ t('admin.channels.form.cacheWriteMultiplier') }}</label>
-            <input :id="`${fieldId}-interval-cache-write-multiplier`" :value="interval.cache_write_multiplier" @input="emitField('cache_write_multiplier', ($event.target as HTMLInputElement).value)"
-              type="number" step="any" min="0.000001" class="input mt-0.5 text-xs" />
-          </div>
-          <div>
-            <label :for="`${fieldId}-interval-cache-read-multiplier`" class="text-xs text-gray-400">{{ t('admin.channels.form.cacheReadMultiplier') }}</label>
-            <input :id="`${fieldId}-interval-cache-read-multiplier`" :value="interval.cache_read_multiplier" @input="emitField('cache_read_multiplier', ($event.target as HTMLInputElement).value)"
-              type="number" step="any" min="0.000001" class="input mt-0.5 text-xs" />
-          </div>
+      <FieldRoom :label="t('admin.channels.form.minTokens')" :control-id="`${fieldId}-min`">
+        <input :id="`${fieldId}-min`" :value="interval.min_tokens" type="number" min="0" class="input" @input="emitField('min_tokens', toInt(($event.target as HTMLInputElement).value))" />
+      </FieldRoom>
+      <FieldRoom :label="t('admin.channels.form.maxInclusive')" :control-id="`${fieldId}-max`">
+        <input :id="`${fieldId}-max`" :value="interval.max_tokens ?? ''" type="number" min="0" class="input" placeholder="∞" @input="emitField('max_tokens', toIntOrNull(($event.target as HTMLInputElement).value))" />
+      </FieldRoom>
+      <FieldRoom v-for="(field, place) in priceFields" :key="field.key" :style="{ '--turn': place * 2 + 1 }" :label="t(field.label)" :control-id="`${fieldId}-${field.key}`">
+        <CurrencyInput :id="`${fieldId}-${field.key}`" :model-value="interval[field.key]" type="number" step="any" min="0" class="input" placeholder="—" @update:model-value="emitField(field.key, String($event))" />
+      </FieldRoom>
+      <!-- A multiplier stands under the price it multiplies, in a narrow band beside it. -->
+      <template v-if="enableMultipliers">
+        <span v-for="blank in 2" :key="`blank-${blank}`" class="field-band-blank" aria-hidden="true" />
+        <template v-for="(field, place) in priceFields" :key="`${field.key}-multiplier`">
+          <FieldRoom v-if="field.multiplier" :style="{ '--turn': place * 2 + 2 }" :label="t(field.multiplier.label)" :control-id="`${fieldId}-${field.multiplier.key}`">
+            <input :id="`${fieldId}-${field.multiplier.key}`" :value="interval[field.multiplier.key]" type="number" step="any" min="0.000001" class="input" placeholder="×" @input="emitField(field.multiplier.key, ($event.target as HTMLInputElement).value)" />
+          </FieldRoom>
+          <span v-else class="field-band-blank" data-pair :style="{ '--turn': place * 2 + 2 }" aria-hidden="true" />
         </template>
-      </div>
+      </template>
     </template>
-
-    <!-- Per-request / Image mode: tier label + context range + price -->
     <template v-else>
-      <div class="w-24">
-        <label :for="`${fieldId}-interval-tier-label`" class="text-xs text-gray-400">
-          {{ mode === 'image' ? t('admin.channels.form.resolution') : t('admin.channels.form.tierLabel') }}
-        </label>
-        <input :id="`${fieldId}-interval-tier-label`" :value="interval.tier_label" @input="emitField('tier_label', ($event.target as HTMLInputElement).value)"
-          type="text" class="input mt-0.5 text-xs" :placeholder="mode === 'image' ? '1K / 2K / 4K / 8K' : ''" />
-      </div>
-      <div class="w-20">
-        <label :for="`${fieldId}-interval-min-tokens-2`" class="text-xs text-gray-400">{{ t('admin.channels.form.minTokens') }}</label>
-        <input :id="`${fieldId}-interval-min-tokens-2`" :value="interval.min_tokens" @input="emitField('min_tokens', toInt(($event.target as HTMLInputElement).value))"
-          type="number" min="0" class="input mt-0.5 text-xs" />
-      </div>
-      <div class="w-20">
-        <label :for="`${fieldId}-interval-max-tokens-2`" class="text-xs text-gray-400">{{ t('admin.channels.form.maxTokens') }} <span class="text-gray-300">{{ t('admin.channels.form.inclusive') }}</span></label>
-        <input :id="`${fieldId}-interval-max-tokens-2`" :value="interval.max_tokens ?? ''" @input="emitField('max_tokens', toIntOrNull(($event.target as HTMLInputElement).value))"
-          type="number" min="0" class="input mt-0.5 text-xs" :placeholder="'∞'" />
-      </div>
-      <div class="flex-1">
-        <label :for="`${fieldId}-interval-per-request-price`" class="text-xs text-gray-400">{{ t('admin.channels.form.perRequestPrice') }} <span v-if="isEmpty" class="text-red-500">*</span> <span class="text-gray-300">¥</span></label>
-        <CurrencyInput :id="`${fieldId}-interval-per-request-price`" :model-value="interval.per_request_price" @update:model-value="emitField('per_request_price', String($event))"
-          type="number" step="any" min="0" class="input mt-0.5 text-xs" />
-      </div>
+      <FieldRoom :label="mode === 'image' ? t('admin.channels.form.resolution') : t('admin.channels.form.tierLabel')" :control-id="`${fieldId}-tier`">
+        <input :id="`${fieldId}-tier`" :value="interval.tier_label" type="text" class="input" :placeholder="mode === 'image' ? '1K / 2K / 4K / 8K' : ''" @input="emitField('tier_label', ($event.target as HTMLInputElement).value)" />
+      </FieldRoom>
+      <FieldRoom :label="t('admin.channels.form.minTokens')" :control-id="`${fieldId}-min`">
+        <input :id="`${fieldId}-min`" :value="interval.min_tokens" type="number" min="0" class="input" @input="emitField('min_tokens', toInt(($event.target as HTMLInputElement).value))" />
+      </FieldRoom>
+      <FieldRoom :label="t('admin.channels.form.maxInclusive')" :control-id="`${fieldId}-max`">
+        <input :id="`${fieldId}-max`" :value="interval.max_tokens ?? ''" type="number" min="0" class="input" placeholder="∞" @input="emitField('max_tokens', toIntOrNull(($event.target as HTMLInputElement).value))" />
+      </FieldRoom>
+      <FieldRoom :label="t('admin.channels.form.tierPrice')" :control-id="`${fieldId}-price`">
+        <CurrencyInput :id="`${fieldId}-price`" :model-value="interval.per_request_price" type="number" step="any" min="0" class="input" placeholder="—" @update:model-value="emitField('per_request_price', String($event))" />
+      </FieldRoom>
     </template>
-
-    <button :aria-label="t('common.remove')" type="button" @click="emit('remove')" class="mt-4 rounded p-0.5 text-gray-400 hover:text-red-500">
-      <Icon name="x" size="sm" />
-    </button>
-  </div>
+  </FieldBand>
 </template>
 
 <script setup lang="ts">
@@ -106,7 +44,8 @@ import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
 import { useId, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Icon from '@/components/icons/Icon.vue'
+import FieldBand from './FieldBand.vue'
+import FieldRoom from './FieldRoom.vue'
 import type { IntervalFormEntry } from './types'
 import type { BillingMode } from '@/api/admin/channels'
 
@@ -114,17 +53,31 @@ const fieldId = useId()
 
 const { t } = useI18n()
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   interval: IntervalFormEntry
   mode: BillingMode
   platform?: string
   enableMultipliers?: boolean
-}>()
+  /** Its place in the list, from 1. */
+  index?: number
+}>(), { platform: undefined, index: 1 })
 
 const emit = defineEmits<{
   update: [interval: IntervalFormEntry]
   remove: []
 }>()
+
+type PriceField = 'input_price' | 'output_price' | 'cache_write_price' | 'cache_write_1h_price' | 'cache_write_12h_price' | 'cache_read_price'
+type MultiplierField = 'input_multiplier' | 'output_multiplier' | 'cache_write_multiplier' | 'cache_read_multiplier'
+const priceFields = computed<{ key: PriceField; label: string; multiplier?: { key: MultiplierField; label: string } }[]>(() => [
+  { key: 'input_price', label: 'admin.channels.form.inputPrice', multiplier: { key: 'input_multiplier', label: 'admin.channels.form.inputMultiplier' } },
+  { key: 'output_price', label: 'admin.channels.form.outputPrice', multiplier: { key: 'output_multiplier', label: 'admin.channels.form.outputMultiplier' } },
+  { key: 'cache_write_price', label: props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPriceShort' : 'admin.channels.form.cacheWrite5mPriceShort', multiplier: { key: 'cache_write_multiplier', label: 'admin.channels.form.cacheWriteMultiplier' } },
+  props.platform === 'openai'
+    ? { key: 'cache_write_12h_price', label: 'admin.channels.form.cacheWrite12hPriceShort' }
+    : { key: 'cache_write_1h_price', label: 'admin.channels.form.cacheWrite1hPriceShort' },
+  { key: 'cache_read_price', label: 'admin.channels.form.cacheReadPriceShort', multiplier: { key: 'cache_read_multiplier', label: 'admin.channels.form.cacheReadMultiplier' } },
+])
 
 // 检测所有价格字段是否都为空
 const isEmpty = computed(() => {
@@ -157,9 +110,3 @@ function toIntOrNull(val: string): number | null {
   return isNaN(n) ? null : n
 }
 </script>
-
-<style scoped>
-.pricing-interval-grid {
-  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-}
-</style>

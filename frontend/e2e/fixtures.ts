@@ -542,11 +542,14 @@ export async function keySetupAction(page: Page, name: string | RegExp, scope: L
   const menu = scope.getByTestId('key-setup-menu').first()
   const exact = typeof name === 'string'
   const button = scope.getByRole('button', { name, exact }).first()
-  // Whichever the layout renders: wait for the menu or the row button before choosing.
-  await menu.or(button).first().waitFor()
+  const more = scope.getByTestId('row-actions-more').first()
+  // Whichever the layout renders: the card's menu, the row's button, or the row's More.
+  await menu.or(button).or(more).first().waitFor()
   if (await menu.isVisible()) {
     await menu.click()
     return page.getByRole('menuitem', { name, exact }).first()
   }
-  return button
+  if (await button.isVisible()) return button
+  await more.click()
+  return page.getByRole('menuitem', { name, exact }).first()
 }

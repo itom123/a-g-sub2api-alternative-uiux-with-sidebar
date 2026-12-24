@@ -1,10 +1,10 @@
 <template>
   <div :class="{ 'ag-usage-window': detailed }">
+    <!-- One room of the account's details: the window's name, its figure, its meter, when it recovers, what went through it. -->
     <template v-if="detailed">
       <div class="ag-usage-window-heading">
-        <strong>{{ fullLabel }}</strong>
-        <span class="ag-usage-window-reading" :data-tone="tone"><Icon v-if="tone === 'warn' || tone === 'crit'" :name="tone === 'crit' ? 'xCircle' : 'exclamationTriangle'" size="xs" aria-hidden="true" />{{ t(remainingCapacity ? 'admin.accounts.usageWindow.remaining' : 'admin.accounts.usageWindow.used') }} {{ displayPercent }}</span>
-        <HelpTooltip :content="windowExplanation" width-class="w-80" />
+        <strong>{{ fullLabel }}<template v-if="remainingCapacity"> · {{ t('admin.accounts.usageWindow.remaining') }}</template></strong>
+        <span class="ag-usage-window-reading" :data-tone="tone" :data-word="measurementAvailable || utilizationUnknown ? undefined : ''"><i v-if="tone === 'warn' || tone === 'crit'" class="badge" :class="tone === 'crit' ? 'badge-danger' : 'badge-warning'" aria-hidden="true"></i>{{ displayPercent }}</span>
       </div>
       <div
         v-if="measurementAvailable"
@@ -19,21 +19,25 @@
       >
         <span :style="{ width: barWidth }"></span>
       </div>
-      <div v-if="expiredMeasurement && validUtilization" class="text-xs text-gray-500 dark:text-gray-400">
+      <div v-if="expiredMeasurement && validUtilization">
         {{ t('admin.accounts.usageWindow.lastReported', { percent: reportedPercent }) }}
       </div>
-      <div class="ag-usage-reset-time">
-        <span>{{ t('admin.accounts.usageWindow.automaticRecovery') }}</span>
-        <strong>{{ shouldShowResetTime ? formatResetTime : t('admin.accounts.usageWindow.notReported') }}</strong>
-        <HelpTooltip :content="resetExplanation" width-class="w-80" />
-      </div>
+      <HelpTooltip :content="resetExplanation" :spaced="false" width-class="w-80">
+        <template #trigger>
+          <span class="ag-usage-recovery ag-usage-hint">{{ t('admin.accounts.usageWindow.automaticRecovery') }} <strong>{{ shouldShowResetTime ? formatResetTime : '—' }}</strong></span>
+        </template>
+      </HelpTooltip>
       <dl v-if="windowStats && (windowStats.requests > 0 || windowStats.tokens > 0)" class="ag-usage-stats">
         <div><dt>{{ t('admin.accounts.usageWindow.requests') }}</dt><dd>{{ formatRequests }}</dd></div>
-        <div><dt>Token</dt><dd>{{ formatTokens }}</dd></div>
+        <div><dt>{{ t('admin.accounts.stats.tokens') }}</dt><dd>{{ formatTokens }}</dd></div>
         <div><dt>{{ t('usage.accountBilled') }}</dt><dd>¥{{ formatAccountCost }}</dd></div>
         <div v-if="windowStats.user_cost != null"><dt>{{ t('usage.userBilled') }}</dt><dd>¥{{ formatUserCost }}</dd></div>
         <div v-if="estimatedTotalCost != null" data-test="estimated-total-cost">
-          <dt>{{ t('admin.accounts.usageWindow.estimatedCostLabel') }} <HelpTooltip :content="t('admin.accounts.usageWindow.estimatedTotalCostTooltip')" width-class="w-80" /></dt>
+          <dt>
+            <HelpTooltip :content="t('admin.accounts.usageWindow.estimatedTotalCostTooltip')" :spaced="false" width-class="w-80">
+              <template #trigger><span class="ag-usage-hint">{{ t('admin.accounts.usageWindow.estimatedCostLabel') }}</span></template>
+            </HelpTooltip>
+          </dt>
           <dd>¥{{ cnyNumber(estimatedTotalCost, 2) }}</dd>
         </div>
       </dl>
@@ -110,7 +114,6 @@ import { useI18n } from 'vue-i18n'
 import type { WindowStats } from '@/types'
 import { formatCompactNumber } from '@/utils/format'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
-import Icon from '@/components/icons/Icon.vue'
 import { accountUsageSummaryKey } from './usageSummary'
 
 const props = withDefaults(
@@ -130,17 +133,22 @@ const props = withDefaults(
     labelWidth?: 'fixed' | 'auto'
     detailed?: boolean
     precisePercent?: boolean
+    /** The window's whole name in the details, where the label is a code that fits a row. */
+    name?: string
   }>(),
-  { labelWidth: 'fixed' }
+  // Undefined, not false: without it a window follows the place it stands in (rooms in an account's details).
+  { labelWidth: 'fixed', detailed: undefined }
 )
 
 const { t, locale } = useI18n()
 
-const fullLabel = computed(() => {
-  const names: Record<string, string> = { '5h': 'fiveHours', '7d': 'sevenDays', '7d S': 'sonnetWeek', '7d F': 'fableWeek', '24h': 'twentyFourHours' }
-  return names[props.label] ? t(`admin.accounts.usageWindow.${names[props.label]}`) : props.label
-})
-const windowExplanation = computed(() => `${fullLabel.value} · ${t(props.remainingCapacity ? 'admin.accounts.usageWindow.remainingHint' : 'admin.accounts.usageWindow.usedHint')}`)
+const WINDOW_NAMES: Record<string, string> = {
+  '5h': 'fiveHours', '7d': 'sevenDays', '7d S': 'sonnetWeek', '7d F': 'fableWeek', '24h': 'twentyFourHours',
+  '1d': 'oneDay', '30d': 'thirtyDays', total: 'total', pro: 'proDay', flash: 'flashDay'
+}
+const fullLabel = computed(() => props.name ? props.name : WINDOW_NAMES[props.label] ? t(`admin.accounts.usageWindow.${WINDOW_NAMES[props.label]}`) : props.label)
+// The row's column is called usage windows, so there the name is only the length or the model.
+const shortLabel = computed(() => WINDOW_NAMES[props.label] ? t(`admin.accounts.usageWindow.short.${WINDOW_NAMES[props.label]}`) : props.label)
 const resetExplanation = computed(() => {
   const timestamp = !props.utilizationUnknown && props.resetsAt ? new Date(props.resetsAt) : null
   const exactTime = timestamp && Number.isFinite(timestamp.getTime())
@@ -281,9 +289,11 @@ const detailed = computed(() => props.detailed ?? summaries !== null)
 const summaryId = useId()
 summaries?.set(summaryId, computed(() => ({
   label: fullLabel.value,
+  short: shortLabel.value,
   caption: t(props.remainingCapacity ? 'admin.accounts.usageWindow.remaining' : 'admin.accounts.usageWindow.used'),
   percent: displayPercent.value,
   utilization: measurementAvailable.value ? Math.min(Math.max(props.utilization, 0), 100) : null,
+  load: measurementAvailable.value ? (props.remainingCapacity ? 100 - props.utilization : props.utilization) : null,
   tone: tone.value,
 })))
 onBeforeUnmount(() => summaries?.delete(summaryId))

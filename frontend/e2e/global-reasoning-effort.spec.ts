@@ -31,7 +31,8 @@ for (const theme of ['light', 'dark'] as const) {
     await panel.getByRole('button', { name: '上移映射', exact: true }).nth(1).click()
     await expect(panel.getByRole('textbox').first()).toHaveValue('gpt-6.2-sol')
     await panel.getByRole('button', { name: '保存', exact: true }).click()
-    await expect(panel.getByRole('status')).toContainText('已保存')
+    // Every section of the page answers with the shared notice now, not with a line of its own.
+    await expect(page.locator('.ag-toast[data-type="success"]').filter({ hasText: '已保存' })).toBeVisible()
     await expect(panel.getByRole('alert')).toHaveCount(0)
     expect(saves).toBe(1)
     expect(policy.mappings.map(rule => rule.model)).toEqual(['gpt-6.2-sol', 'gpt-6'])

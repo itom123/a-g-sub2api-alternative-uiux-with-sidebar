@@ -12,12 +12,16 @@ for (const locale of ['en', 'zh'] as const) {
       return route.fulfill({ json: { code: 0, data: { items: [], total: 0, page: 1, page_size: 20, pages: 0 } } })
     })
     await gotoPortal(page, '/usage')
-    const tabs = page.getByTestId('usage-detail-tab')
-    await expect(tabs).toHaveCount(2)
+    const tabs = page.locator('[id^="usage-tab-"]')
+    await expect(tabs).toHaveCount(3)
     await expect(tabs.first()).toHaveAccessibleName(zh ? '用量明细' : 'Usage')
-    await expect(tabs.last()).toHaveAccessibleName(zh ? '错误请求' : 'Error Requests')
+    await expect(tabs.last()).toHaveAccessibleName(zh ? '错误请求' : 'Errors')
     expect(requests).toBe(0)
     await tabs.first().press('ArrowRight')
+    await expect(tabs.nth(1)).toBeFocused()
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
+    expect(requests).toBe(0)
+    await tabs.nth(1).press('ArrowRight')
     await expect(tabs.last()).toBeFocused()
     await expect(tabs.last()).toHaveAttribute('aria-selected', 'true')
     await expect.poll(() => requests).toBe(1)
@@ -27,13 +31,14 @@ for (const locale of ['en', 'zh'] as const) {
       const sizes = await tabs.evaluateAll(async nodes => {
         await document.fonts.ready
         return nodes.map(node => {
-          const label = node.querySelector('span')!
+          const label = document.createRange()
+          label.selectNodeContents(node)
           const rect = node.getBoundingClientRect()
           const text = label.getBoundingClientRect()
           return node.scrollWidth <= node.clientWidth + 1 && text.left >= rect.left && text.right <= rect.right + 1
         })
       })
-      expect(sizes, String(width)).toEqual([true, true])
+      expect(sizes, String(width)).toEqual([true, true, true])
     }
     await tabs.last().press('Home')
     await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')

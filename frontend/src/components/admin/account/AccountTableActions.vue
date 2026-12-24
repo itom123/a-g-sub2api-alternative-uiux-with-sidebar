@@ -5,10 +5,6 @@
   </button>
   <slot name="after"></slot>
   <slot name="beforeCreate"></slot>
-  <button type="button" @click="$emit('create')" class="btn btn-primary">
-    <Icon name="plus" size="md" aria-hidden="true" />
-    <span>{{ t('admin.accounts.createAccount') }}</span>
-  </button>
   <slot name="afterCreate"></slot>
 </template>
 
@@ -17,7 +13,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 
 defineProps(['loading'])
-defineEmits(['refresh', 'create'])
+defineEmits(['refresh'])
 
 const { t } = useI18n()
 </script>

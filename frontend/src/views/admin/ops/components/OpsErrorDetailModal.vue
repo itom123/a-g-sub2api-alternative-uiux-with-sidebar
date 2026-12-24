@@ -1,270 +1,57 @@
 <template>
-  <BaseDialog :show="show" :title="title" width="full" :close-on-click-outside="true" @close="close">
-    <div v-if="loading" class="flex items-center justify-center py-16">
-      <div class="flex flex-col items-center gap-3">
-        <Icon name="loading" size="xl" class="animate-spin text-primary-600" aria-hidden="true" />
-        <div class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ t('admin.ops.errorDetail.loading') }}</div>
-      </div>
-    </div>
-
-    <div v-else-if="!detail" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
-      {{ emptyText }}
-    </div>
-
-    <div v-else class="space-y-6 p-6">
-      <!-- Summary -->
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.requestId') }}</div>
-          <div class="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">
-            {{ requestId || '—' }}
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.time') }}</div>
-          <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">
-            {{ formatDateTime(detail.created_at) }}
-          </div>
-        </div>
-
-        <div
-          v-if="!isUpstreamError(detail) || (errorType !== 'upstream' && (detail.user_email || detail.user_id != null))"
-          class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900"
-        >
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">
-            {{ t('admin.ops.errorDetail.user') }}
-          </div>
-          <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">
-            {{ detail.user_email || (detail.user_id != null ? String(detail.user_id) : '—') }}
-          </div>
-        </div>
-
-        <div v-if="isUpstreamError(detail)" class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.account') }}</div>
-          <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">
-            {{ detail.account_name || (detail.account_id != null ? String(detail.account_id) : '—') }}
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.platform') }}</div>
-          <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">
-            {{ detail.platform || '—' }}
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.group') }}</div>
-          <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">
-            {{ detail.group_name || (detail.group_id != null ? String(detail.group_id) : '—') }}
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.model') }}</div>
-          <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">
-            <template v-if="hasModelMapping(detail)">
-              <span class="font-mono">{{ detail.requested_model }}</span>
-              <span class="mx-1 text-gray-400">→</span>
-              <span class="font-mono text-primary-600 dark:text-primary-400">{{ detail.upstream_model }}</span>
-            </template>
-            <template v-else>
-              {{ displayModel(detail) || '—' }}
-            </template>
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.inboundEndpoint') }}</div>
-          <div class="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">
-            {{ detail.inbound_endpoint || '—' }}
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.upstreamEndpoint') }}</div>
-          <div class="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">
-            {{ detail.upstream_endpoint || '—' }}
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.status') }}</div>
-          <div class="mt-1">
-            <span :class="['inline-flex items-center rounded-lg px-2 py-1 text-xs font-black ring-1 ring-inset shadow-sm', statusClass]">
-              {{ detail.status_code }}
-            </span>
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.upstreamStatus') }}</div>
-          <div class="mt-1">
-            <span :class="['inline-flex items-center rounded-lg px-2 py-1 text-xs font-black ring-1 ring-inset shadow-sm', upstreamStatusClass]">
-              {{ detail.upstream_status_code ?? '—' }}
-            </span>
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.requestType') }}</div>
-          <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">
-            {{ formatRequestTypeLabel(detail.request_type) }}
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.message') }}</div>
-          <div class="mt-1 break-words text-sm font-medium text-gray-900 dark:text-white" :title="rootCauseMessage">
-            {{ rootCauseMessage || '—' }}
-          </div>
-        </div>
-
-        <div v-if="detail.api_key_prefix" class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.errorDetail.apiKeyPrefix') }}</div>
-          <div class="mt-1 font-mono text-sm font-medium text-gray-900 dark:text-white">
-            {{ detail.api_key_prefix }}
-          </div>
-        </div>
-
-      </div>
-
-      <div v-if="rootCauseMessage" class="rounded-xl bg-amber-50 p-6 dark:bg-amber-900/10">
-        <h3 class="text-sm font-black uppercase tracking-wider text-amber-900 dark:text-amber-200">{{ t('admin.ops.errorDetail.rootCause') }}</h3>
-        <div class="mt-3 break-words text-sm font-medium text-amber-900 dark:text-amber-100">{{ rootCauseMessage }}</div>
-      </div>
+  <BaseDialog :show="show" :title="title" width="extra-wide" :close-on-click-outside="true" @close="close">
+    <div v-if="loading" class="ag-room-state"><LoadingSpinner size="md" /></div>
+    <EmptyState v-else-if="!detail" compact :title="emptyText" />
+    <div v-else class="ag-sections">
+      <!-- What went wrong, in the words nearest the cause; then where it happened. -->
+      <p v-if="rootCauseMessage" class="ops-cause" data-testid="error-detail-cause">{{ readable(rootCauseMessage) }}</p>
+      <dl class="ag-rooms ops-facts" data-pair style="--ag-rooms: 4">
+        <div v-for="fact in facts" :key="fact.label"><dt>{{ fact.label }}</dt><dd v-for="line in fact.lines" :key="line" :title="line"><AddressText :value="line" /></dd></div>
+      </dl>
 
       <!-- 身份上报请求头：账号请求头覆写变量实际发给上游的值 -->
-      <div
-        v-if="reportedHeaderGroups.length"
-        class="rounded-xl bg-gray-50 p-6 dark:bg-dark-900"
-        data-testid="error-detail-reported-headers"
-      >
-        <h3 class="text-sm font-black uppercase tracking-wider text-gray-900 dark:text-white">{{ t('admin.ops.errorDetail.reportedHeaders.title') }}</h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.errorDetail.reportedHeaders.hint') }}</p>
-        <div class="mt-4 space-y-3">
-          <div
-            v-for="group in reportedHeaderGroups"
-            :key="group.key"
-            class="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-800"
-          >
-            <div
-              v-if="group.accountName || group.accountId != null"
-              class="flex items-center gap-2 border-b border-gray-100 px-4 py-2 text-xs dark:border-dark-700"
-            >
-              <span class="text-gray-400">{{ t('admin.ops.errorDetail.account') }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ group.accountName || '—' }}</span>
-              <span v-if="group.accountId != null" class="font-mono text-gray-400">#{{ group.accountId }}</span>
-            </div>
-            <div class="divide-y divide-gray-100 dark:divide-dark-700">
-              <div
-                v-for="header in group.headers"
-                :key="header.name"
-                class="flex items-center gap-3 px-4 py-2"
-              >
-                <span class="w-2/5 min-w-0 flex-shrink-0 break-all font-mono text-xs text-gray-500 dark:text-gray-400 sm:w-1/3">{{ header.name }}</span>
-                <span class="min-w-0 flex-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">{{ header.value }}</span>
-                <button
-                  type="button"
-                  class="flex-shrink-0 rounded-md px-2 py-1 text-[10px] font-bold text-primary-700 transition-colors hover:bg-primary-50 dark:text-primary-200 dark:hover:bg-dark-700"
-                  @click="copyReportedHeader(header.name, header.value)"
-                >
-                  {{ t('admin.ops.errorDetail.reportedHeaders.copy') }}
-                </button>
-              </div>
-            </div>
+      <SetSection v-if="reportedHeaderGroups.length" :title="t('admin.ops.errorDetail.reportedHeaders.title')" bare data-testid="error-detail-reported-headers">
+        <dl v-for="group in reportedHeaderGroups" :key="group.key" class="ops-headers">
+          <div v-if="group.accountName || group.accountId != null">
+            <dt>{{ t('admin.ops.errorDetail.account') }}</dt>
+            <dd>{{ group.accountName || '—' }}<template v-if="group.accountId != null"> #{{ group.accountId }}</template></dd>
           </div>
-        </div>
-      </div>
+          <div v-for="header in group.headers" :key="header.name">
+            <dt>{{ header.name }}</dt>
+            <dd><span><AddressText :value="header.value" /></span>
+              <button type="button" class="ag-row-action" :title="t('admin.ops.errorDetail.reportedHeaders.copy')" :aria-label="`${t('admin.ops.errorDetail.reportedHeaders.copy')} ${header.name}`" @click="copyReportedHeader(header.name, header.value)"><Icon name="copy" size="sm" aria-hidden="true" /></button>
+            </dd>
+          </div>
+        </dl>
+        <p class="ops-kept">{{ t('admin.ops.errorDetail.reportedHeaders.hint') }}</p>
+      </SetSection>
 
-      <div class="rounded-xl bg-gray-50 p-6 dark:bg-dark-900">
-        <h3 class="text-sm font-black uppercase tracking-wider text-gray-900 dark:text-white">{{ t('admin.ops.errorDetail.diagnosticPayloads') }}</h3>
-        <EmptyState v-if="!diagnosticPayloadSections.length" class="mt-4" compact />
-        <div v-else class="mt-4 space-y-4">
-          <div v-for="section in diagnosticPayloadSections" :key="section.key">
-            <div class="mb-2 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ diagnosticPayloadLabel(section.key) }}</div>
-            <pre class="max-h-[520px] overflow-auto rounded-xl border border-gray-200 bg-white p-4 text-xs text-gray-800 dark:border-dark-700 dark:bg-dark-800 dark:text-gray-100"><code>{{ prettyJSON(section.value) }}</code></pre>
+      <SetSection v-if="diagnosticPayloadSections.length" :title="t('admin.ops.errorDetail.diagnosticPayloads')" bare>
+        <div class="ag-rooms" style="--ag-rooms: 1">
+          <ViewTabs v-if="diagnosticPayloadSections.length > 1" v-model="payload" id-base="ops-payload" :tabs="payloadTabs" :label="t('admin.ops.errorDetail.diagnosticPayloads')" />
+          <div v-for="section in diagnosticPayloadSections" v-show="section.key === shownPayload" :id="`ops-payload-panel-${section.key}`" :key="section.key" :role="diagnosticPayloadSections.length > 1 ? 'tabpanel' : undefined" :aria-labelledby="diagnosticPayloadSections.length > 1 ? `ops-payload-tab-${section.key}` : undefined">
+            <pre class="ops-payload"><code>{{ prettyJSON(section.value) }}</code></pre>
           </div>
         </div>
-      </div>
+      </SetSection>
 
       <!-- Upstream errors list (only for request errors) -->
-      <div v-if="showUpstreamList" class="rounded-xl bg-gray-50 p-6 dark:bg-dark-900">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-black uppercase tracking-wider text-gray-900 dark:text-white">{{ t('admin.ops.errorDetails.upstreamErrors') }}</h3>
-          <div class="text-xs text-gray-500 dark:text-gray-400" v-if="correlatedUpstreamLoading">{{ t('common.loading') }}</div>
-        </div>
-
-        <EmptyState v-if="!correlatedUpstreamLoading && !correlatedUpstreamErrors.length" class="mt-3" compact />
-
-        <div v-else class="mt-4 space-y-3">
-          <div
-            v-for="(ev, idx) in correlatedUpstreamErrors"
-            :key="ev.id"
-            class="rounded-xl border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-800"
-          >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-xs font-black text-gray-900 dark:text-white">
-                #{{ idx + 1 }}
-                <span v-if="ev.type" class="ml-2 rounded-md bg-gray-100 px-2 py-0.5 font-mono text-[10px] font-bold text-gray-700 dark:bg-dark-700 dark:text-gray-200">{{ ev.type }}</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <div class="font-mono text-xs text-gray-500 dark:text-gray-400">
-                  {{ ev.status_code ?? '—' }}
-                </div>
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[10px] font-bold text-primary-700 hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-60 dark:text-primary-200 dark:hover:bg-dark-700"
-                  :disabled="!getUpstreamResponsePreview(ev)"
-                  :title="getUpstreamResponsePreview(ev) ? '' : t('common.noData')"
-                  @click="toggleUpstreamDetail(ev.id)"
-                >
-                  <Icon
-                    :name="expandedUpstreamDetailIds.has(ev.id) ? 'chevronDown' : 'chevronRight'"
-                    size="xs"
-                  />
-                  <span>
-                    {{
-                      expandedUpstreamDetailIds.has(ev.id)
-                        ? t('admin.ops.errorDetail.responsePreview.collapse')
-                        : t('admin.ops.errorDetail.responsePreview.expand')
-                    }}
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div class="mt-3 grid grid-cols-1 gap-2 text-xs text-gray-600 dark:text-gray-300 sm:grid-cols-2">
-              <div>
-                <span class="text-gray-400">{{ t('admin.ops.errorDetail.upstreamEvent.status') }}:</span>
-                <span class="ml-1 font-mono">{{ ev.status_code ?? '—' }}</span>
-              </div>
-              <div>
-                <span class="text-gray-400">{{ t('admin.ops.errorDetail.upstreamEvent.requestId') }}:</span>
-                <span class="ml-1 font-mono">{{ ev.request_id || ev.client_request_id || '—' }}</span>
-              </div>
-            </div>
-
-            <div v-if="ev.message" class="mt-3 break-words text-sm font-medium text-gray-900 dark:text-white">{{ ev.message }}</div>
-
-            <pre
-              v-if="expandedUpstreamDetailIds.has(ev.id)"
-              class="mt-3 max-h-[240px] overflow-auto rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-800 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-100"
-            ><code>{{ prettyJSON(getUpstreamResponsePreview(ev)) }}</code></pre>
-          </div>
-        </div>
-      </div>
+      <SetSection v-if="showUpstreamList && (correlatedUpstreamLoading || correlatedUpstreamErrors.length)" :title="t('admin.ops.errorDetails.upstreamErrors')" bare>
+        <div v-if="correlatedUpstreamLoading" class="ag-room-state"><LoadingSpinner size="md" /></div>
+        <ol v-else class="ops-attempts">
+          <li v-for="ev in correlatedUpstreamErrors" :key="ev.id">
+            <component :is="getUpstreamResponsePreview(ev) ? 'button' : 'div'" :type="getUpstreamResponsePreview(ev) ? 'button' : undefined" class="ops-attempt" :aria-expanded="getUpstreamResponsePreview(ev) ? expandedUpstreamDetailIds.has(ev.id) : undefined" @click="getUpstreamResponsePreview(ev) && toggleUpstreamDetail(ev.id)">
+              <span class="ops-attempt-what"><strong>{{ ev.message || ev.type || '—' }}</strong><small>{{ [ev.type, ev.request_id || ev.client_request_id].filter(Boolean).join(' · ') }}</small></span>
+              <b>{{ ev.status_code ?? '—' }}</b>
+              <Icon v-if="getUpstreamResponsePreview(ev)" :name="expandedUpstreamDetailIds.has(ev.id) ? 'chevronUp' : 'chevronDown'" size="sm" aria-hidden="true" />
+            </component>
+            <pre v-if="expandedUpstreamDetailIds.has(ev.id)" class="ops-payload"><code>{{ prettyJSON(getUpstreamResponsePreview(ev)) }}</code></pre>
+          </li>
+        </ol>
+      </SetSection>
     </div>
     <template v-if="backToList" #footer>
-      <button
-        type="button"
-        class="btn btn-secondary"
-        data-testid="error-detail-back-to-list"
-        @click="goBack"
-      >
-        {{ t('admin.ops.errorDetail.backToList') }}
-      </button>
+      <button type="button" class="btn btn-secondary" data-testid="error-detail-back-to-list" @click="goBack">{{ t('admin.ops.errorDetail.backToList') }}</button>
     </template>
   </BaseDialog>
 </template>
@@ -273,7 +60,11 @@
 import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AddressText from '@/components/keys/AddressText.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useAppStore } from '@/stores'
 import { opsAPI, type OpsErrorDetail } from '@/api/admin/ops'
@@ -329,6 +120,47 @@ const diagnosticPayloadSections = computed(() => {
   ]
   return candidates.filter((section, index, all) => {
     return section.value && all.findIndex(candidate => candidate.value === section.value) === index
+  })
+})
+
+const payload = ref<DiagnosticPayloadKey>('client')
+const shownPayload = computed(() => (diagnosticPayloadSections.value.some((section) => section.key === payload.value) ? payload.value : diagnosticPayloadSections.value[0]?.key))
+const payloadTabs = computed(() => diagnosticPayloadSections.value.map((section) => ({ value: section.key, label: diagnosticPayloadLabel(section.key) })))
+
+/** The sentence inside an error body, when it has one. */
+function readable(value: string): string {
+  try {
+    const body = JSON.parse(value)
+    return String(body?.error?.message ?? body?.message ?? body?.detail ?? value)
+  } catch {
+    return value
+  }
+}
+
+/** Twelve facts, three rows of four; one that is not known keeps its room. The key goes with its user, a mapped
+ * model with the one it became. */
+const facts = computed(() => {
+  const d = detail.value
+  if (!d) return []
+  const name = (text: string | null | undefined, id: number | null | undefined) => text || (id != null ? String(id) : '')
+  // An upstream record is about the account; who asked is said only where the request itself is on screen.
+  const showUser = !isUpstreamError(d) || (props.errorType !== 'upstream' && Boolean(d.user_email || d.user_id != null))
+  return ([
+    ['time', formatDateTime(d.created_at)],
+    ['status', String(d.status_code)],
+    ['upstreamStatus', d.upstream_status_code != null ? String(d.upstream_status_code) : ''],
+    ['requestType', formatRequestTypeLabel(d.request_type)],
+    ['user', showUser ? name(d.user_email, d.user_id) : '', d.api_key_prefix],
+    ['account', name(d.account_name, d.account_id)],
+    ['platform', d.platform],
+    ['group', name(d.group_name, d.group_id)],
+    ['model', hasModelMapping(d) ? d.requested_model : displayModel(d), hasModelMapping(d) ? `→ ${d.upstream_model}` : ''],
+    ['inboundEndpoint', d.inbound_endpoint],
+    ['upstreamEndpoint', d.upstream_endpoint],
+    ['requestId', requestId.value]
+  ] as Array<[string, ...Array<string | null | undefined>]>).map(([key, ...lines]) => {
+    const said = lines.filter((line): line is string => Boolean(line))
+    return { label: t(`admin.ops.errorDetail.${key}`), lines: said.length ? said : ['—'] }
   })
 })
 
@@ -477,16 +309,31 @@ watch(
   },
   { immediate: true }
 )
-
-function statusBadgeClass(code: number): string {
-  if (code >= 500) return 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-900/30 dark:text-red-400 dark:ring-red-500/30'
-  if (code === 429) return 'bg-purple-50 text-purple-700 ring-purple-600/20 dark:bg-purple-900/30 dark:text-purple-400 dark:ring-purple-500/30'
-  if (code >= 400) return 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-900/30 dark:text-amber-400 dark:ring-amber-500/30'
-  return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/30 dark:text-gray-400 dark:ring-gray-500/30'
-}
-
-const statusClass = computed(() => statusBadgeClass(detail.value?.status_code ?? 0))
-
-const upstreamStatusClass = computed(() => statusBadgeClass(detail.value?.upstream_status_code ?? 0))
-
 </script>
+
+<style scoped>
+:root body .ops-cause:not(#ag) { margin: 0; padding: calc(var(--ag-u) * 1.5); font-size: var(--ag-type-title); font-weight: 700; line-height: 24px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.ops-facts { margin: 0; }
+:root body .ops-facts > div:not(#ag) { display: grid; align-content: center; justify-items: center; min-width: 0; min-height: 84px; padding: 12px var(--ag-u); text-align: center; }
+:root body .ops-facts dt:not(#ag), :root body .ops-headers dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ops-facts dd:not(#ag) { max-width: 100%; margin: 4px 0 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+:root body .ops-kept:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ops-facts dd + dd:not(#ag) { margin: 0; font-weight: 400; }
+.ops-headers { margin: 0; }
+.ops-headers + .ops-headers { border-top: 1px solid var(--ag-rule); }
+.ops-headers > div { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-u); min-height: var(--ag-band); padding: 0 calc(var(--ag-u) * 1.5); }
+:root body .ops-headers > div + div:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+:root body .ops-headers dd:not(#ag) { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--ag-type-caption); line-height: 20px; overflow-wrap: anywhere; }
+:root body .ops-headers dd > span:not(#ag) { min-width: 0; text-align: right; }
+:root body .ops-payload:not(#ag) { max-height: 360px; margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); overflow: auto; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ops-attempts { margin: 0; padding: 0; list-style: none; }
+:root body .ops-attempts > li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+:root body .ops-attempt:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: var(--ag-u); width: 100%; min-height: 64px; padding: 8px calc(var(--ag-u) * 1.5); border: 0 !important; background: transparent !important; text-align: left; font-variant-numeric: tabular-nums; }
+.ops-attempt-what { display: grid; min-width: 0; }
+:root body .ops-attempt strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; overflow-wrap: anywhere; }
+:root body .ops-attempt small:not(#ag) { font-size: var(--ag-type-caption); line-height: 20px; overflow-wrap: anywhere; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+@media (max-width: 767px) {
+  .ops-headers > div { padding-inline: var(--ag-u); }
+  :root body .ops-payload:not(#ag), :root body .ops-attempt:not(#ag), :root body .ops-kept:not(#ag), :root body .ops-cause:not(#ag) { padding-inline: var(--ag-u); }
+}
+</style>

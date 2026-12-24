@@ -1,82 +1,20 @@
 <template>
-  <div ref="containerRef" class="relative">
-    <div v-if="selectedUserIds.length > 0" class="mb-2 flex flex-wrap gap-2">
-      <span
-        v-for="userId in selectedUserIds"
-        :key="userId"
-        class="inline-flex max-w-full items-center gap-1.5 rounded-md bg-gray-100 px-2.5 py-1.5 text-xs text-gray-700 dark:bg-dark-600 dark:text-gray-200"
-      >
-        <span class="max-w-64 truncate font-medium" :title="selectedUserLabel(userId)">
-          {{ selectedUserLabel(userId) }}
-        </span>
-        <span class="shrink-0 text-gray-400">#{{ userId }}</span>
-        <span
-          v-if="selectedUsers[userId]?.deleted"
-          class="shrink-0 text-gray-400"
-        >
-          {{ t("admin.settings.openaiFastPolicy.userDeleted") }}
-        </span>
-        <button
-          type="button"
-          class="shrink-0 rounded text-gray-400 hover:text-red-600 dark:hover:text-red-400"
-          :aria-label="t('admin.settings.openaiFastPolicy.removeUser')"
-          :title="t('admin.settings.openaiFastPolicy.removeUser')"
-          @click="removeUser(userId)"
-        >
-          <Icon name="x" size="xs" />
-        </button>
-      </span>
-    </div>
-
-    <div class="relative">
-      <Icon
-        name="search"
-        size="sm"
-        class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-      />
-      <input
-        v-model="searchQuery"
-        type="text"
-        autocomplete="off"
-        class="input input-sm w-full pl-9"
-        :aria-label="t('admin.settings.openaiFastPolicy.userSearchPlaceholder')"
-        :placeholder="t('common.email')"
-        @input="debounceSearch"
-        @focus="showDropdown = true"
-      />
-    </div>
-
-    <div
-      v-if="showDropdown && searchQuery.trim()"
-      class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-600 dark:bg-dark-700"
-    >
-      <div v-if="searchLoading" class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
-        {{ t("common.loading") }}
-      </div>
-      <div
-        v-else-if="availableResults.length === 0"
-        class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400"
-      >
-        {{ t("admin.settings.openaiFastPolicy.userSearchEmpty") }}
-      </div>
-      <template v-else>
-        <button
-          v-for="user in availableResults"
-          :key="user.id"
-          type="button"
-          class="flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-dark-600"
-          @click="selectUser(user)"
-        >
-          <span class="min-w-0 truncate font-medium text-gray-900 dark:text-white">
-            {{ user.email }}
-            <span v-if="user.deleted" class="ml-1 text-xs font-normal text-gray-400">
-              {{ t("admin.settings.openaiFastPolicy.userDeleted") }}
-            </span>
-          </span>
-          <span class="shrink-0 text-xs text-gray-400">#{{ user.id }}</span>
-        </button>
-      </template>
-    </div>
+  <div ref="containerRef">
+    <PickList
+      v-model="searchQuery"
+      :label="t('admin.settings.openaiFastPolicy.userSearchPlaceholder')"
+      :placeholder="t('admin.settings.openaiFastPolicy.userSearchPlaceholder')"
+      :open="showDropdown && !!searchQuery.trim()"
+      :loading="searchLoading"
+      :options="availableResults.map(pickItem)"
+      :chosen="selectedUserIds.map((id) => ({ id, label: selectedUserLabel(id), note: selectedUsers[id]?.deleted ? t('admin.settings.openaiFastPolicy.userDeleted') : undefined }))"
+      :empty-label="t('admin.settings.openaiFastPolicy.userSearchEmpty')"
+      :remove-label="t('admin.settings.openaiFastPolicy.removeUser')"
+      @search="debounceSearch"
+      @focus="showDropdown = true"
+      @pick="pickUser"
+      @remove="removeUser"
+    />
   </div>
 </template>
 
@@ -85,7 +23,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { adminAPI } from "@/api/admin";
 import type { SimpleUser } from "@/api/admin/usage";
-import Icon from "@/components/icons/Icon.vue";
+import PickList from "@/components/admin/settings/PickList.vue";
 
 const props = defineProps<{
   modelValue: number[];
@@ -115,6 +53,17 @@ const availableResults = computed(() => {
     .filter((user) => !selected.has(user.id))
     .sort((a, b) => Number(a.deleted) - Number(b.deleted));
 });
+
+const pickItem = (user: SimpleUser) => ({
+  id: user.id,
+  label: user.email,
+  note: user.deleted ? t("admin.settings.openaiFastPolicy.userDeleted") : undefined,
+});
+
+function pickUser(userId: number): void {
+  const user = availableResults.value.find((result) => result.id === userId);
+  if (user) selectUser(user);
+}
 
 function selectedUserLabel(userId: number): string {
   return selectedUsers.value[userId]?.email ||

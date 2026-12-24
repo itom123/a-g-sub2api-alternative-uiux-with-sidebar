@@ -103,7 +103,7 @@ describe('EmailOAuthButtons', () => {
     })
   })
 
-  it('uses a full-width descriptive button when only GitHub is enabled', () => {
+  it('shows one room with the short name and tells assistive technology the whole action when only GitHub is enabled', () => {
     const wrapper = mount(EmailOAuthButtons, {
       props: {
         githubEnabled: true,
@@ -117,11 +117,12 @@ describe('EmailOAuthButtons', () => {
       },
     })
 
-    expect(wrapper.find('.grid').classes()).not.toContain('sm:grid-cols-2')
-    expect(wrapper.get('button').text()).toContain('使用 GitHub 登录')
+    expect(wrapper.findAll('button')).toHaveLength(1)
+    expect(wrapper.get('button').text()).toBe('GitHub')
+    expect(wrapper.get('button').attributes('aria-label')).toBe('使用 GitHub 登录')
   })
 
-  it('uses compact labels and two columns when GitHub and Google are both enabled', () => {
+  it('gives each provider its own room, a sibling in the row of doors, when GitHub and Google are both enabled', () => {
     const wrapper = mount(EmailOAuthButtons, {
       props: {
         githubEnabled: true,
@@ -135,12 +136,10 @@ describe('EmailOAuthButtons', () => {
       },
     })
 
-    expect(wrapper.find('.grid').classes()).toContain('sm:grid-cols-2')
     const buttons = wrapper.findAll('button')
     expect(buttons).toHaveLength(2)
-    expect(buttons[0].text()).toContain('GitHub')
-    expect(buttons[0].text()).not.toContain('使用 GitHub 登录')
-    expect(buttons[1].text()).toContain('Google')
-    expect(buttons[1].text()).not.toContain('使用 Google 登录')
+    expect(buttons[0].element.parentElement).toBe(buttons[1].element.parentElement)
+    expect(buttons.map((button) => button.text())).toEqual(['GitHub', 'Google'])
+    expect(buttons.map((button) => button.attributes('aria-label'))).toEqual(['使用 GitHub 登录', '使用 Google 登录'])
   })
 })

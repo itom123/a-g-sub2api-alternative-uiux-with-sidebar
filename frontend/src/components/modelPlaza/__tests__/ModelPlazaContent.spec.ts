@@ -1,8 +1,11 @@
 import { catalogI18n } from '@/__tests__/catalogI18n'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import ModelPlazaContent from '../ModelPlazaContent.vue'
+import Select from '@/components/common/Select.vue'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
+import { currencyRate } from '@/utils/currency'
 
 const mock = vi.hoisted(() => ({ admin: false, refresh: vi.fn() }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAuthenticated: true, get isAdmin() { return mock.admin } }) }))
@@ -17,7 +20,7 @@ function group(): ModelPlazaGroup {
 }
 function render() {
   return mount(ModelPlazaContent, { props: { response: { groups: [group()], description: '' }, loading: false }, global: { plugins: [catalogI18n()], stubs: {
-    RouterLink: { template: '<a><slot /></a>' }, PricingCurrencyNote: true,
+    RouterLink: { template: '<a><slot /></a>' }, PricingCurrencyNote: { template: '<p data-testid="note"><slot /></p>' },
     PriceComparisonExplorer: { props: ['groups'], template: '<div data-testid="comparison-stub">{{ groups.flatMap(g => g.models.map(m => m.name)).join(" ") }}</div>' },
     PlazaGroupSection: { props: ['group'], template: '<section data-testid="table-stub">{{ group.models.map(m => m.name).join(" ") }}</section>' },
     PricingVisibilityPanel: { emits: ['changed'], template: '<button data-testid="visibility-stub" @click="$emit(\'changed\')">设置</button>' }
@@ -25,6 +28,14 @@ function render() {
 }
 beforeEach(() => { mock.admin = false; mock.refresh.mockReset() })
 describe('model plaza comparison workspace', () => {
+  it('says which price each view shows, over its figures', async () => {
+    currencyRate.value = { cnyPerUsd: 7, source: 'test', rateDate: '2026-12-10', updatedAt: '', nextRefreshAt: '' }
+    const wrapper = render()
+    expect(wrapper.get('[data-testid="note"] [data-testid="comparison-basis"]').text()).toBe('priceCompare.basis')
+    await wrapper.get('[data-testid="pricing-view-table"]').trigger('click')
+    expect(wrapper.get('[data-testid="note"]').text()).toBe('人民币 / 百万 Token已计入适用倍率')
+    wrapper.unmount()
+  })
   it('switches between comparison and complete details without refreshing or saving', async () => {
     const wrapper = render()
     expect(wrapper.get('[data-testid="comparison-stub"]').text()).toContain('deepseek-flash')
@@ -39,11 +50,14 @@ describe('model plaza comparison workspace', () => {
   })
   it('uses concrete model providers in composite group filtering for both views', async () => {
     const wrapper = render()
-    await wrapper.get('select[aria-label="供应商筛选"]').setValue('deepseek')
+    const facet = (label: string) => wrapper.findAllComponents(Select).find(select => select.props('ariaLabel') === label)
+    facet('供应商筛选')!.vm.$emit('update:modelValue', 'deepseek')
+    await nextTick()
     expect(wrapper.get('[data-testid="comparison-stub"]').text()).toBe('deepseek-flash')
     await wrapper.get('[data-testid="pricing-view-table"]').trigger('click')
     expect(wrapper.get('[data-testid="table-stub"]').text()).toBe('deepseek-flash')
-    expect(wrapper.get('select[aria-label="倍率筛选"] option[value="0"]').exists()).toBe(true)
+    // One group has one rate: a list of one would change nothing (a zero rate as a choice: PlazaFilterBar.spec.ts).
+    expect(facet('倍率筛选')).toBeUndefined()
     wrapper.unmount()
   })
   it('retains admin-only server-confirmed disclosure controls', async () => {

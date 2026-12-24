@@ -1,58 +1,76 @@
 <template>
   <BaseDialog :show="!!apiKey" :title="t('keys.workBuddySetup.title')" width="wide" @close="$emit('close')">
-    <div class="space-y-5">
-      <p class="text-sm text-gray-600 dark:text-gray-400">{{ t('keys.workBuddySetup.steps') }}</p>
-      <p class="text-sm text-gray-600 dark:text-gray-400">{{ t('keys.workBuddySetup.group', { name: apiKey?.group?.name || '—' }) }}</p>
-      <SetupRouteSelect v-model="chosenRoute" :routes="routes ?? []" />
-      <p v-if="loading" role="status" class="text-sm">{{ t('keys.workBuddySetup.loading') }}</p>
-      <p v-if="discoveryFallback" role="status" class="text-sm text-amber-700 dark:text-amber-400">{{ t('keys.workBuddySetup.catalogFallback') }}</p>
-      <p v-if="discoveryError" role="alert" class="text-sm text-amber-700 dark:text-amber-400">{{ t('keys.workBuddySetup.discoveryError') }}</p>
-      <label class="block text-sm font-medium">
-        {{ t('keys.workBuddySetup.model') }}
-        <select v-if="models.length" v-model="model" class="input mt-1 w-full">
-          <option v-for="id in models" :key="id" :value="id">{{ id }}</option>
-        </select>
-        <input v-else v-model="model" :disabled="loading" class="input mt-1 w-full" />
-      </label>
-      <p class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">{{ t('keys.workBuddySetup.exactId') }}</p>
-      <div class="space-y-2 rounded-xl border border-gray-200 p-3 dark:border-dark-600">
-        <div v-for="field in connectionFields" :key="field.label" class="flex items-center justify-between gap-3">
-          <div class="min-w-0 text-sm">
-            <span class="text-gray-500 dark:text-gray-400">{{ field.label }}</span>
-            <code class="block break-all">{{ field.display }}</code>
+    <!-- Four numbered steps in the order WorkBuddy asks for them. The connection is a form of the same shape as a title
+         card: the field's name in the left quarter, its value on the axis, copy in the right quarter. -->
+    <div class="ag-sections">
+      <SetSection :title="`1 · ${t('keys.workBuddySetup.stepOpen')}`" />
+
+      <SetSection :title="`2 · ${t('keys.workBuddySetup.stepConnect')}`" bare>
+        <template #left><SetupRouteSelect v-model="chosenRoute" :routes="routes ?? []" /></template>
+        <template #right><span class="ag-title-word">{{ t('keys.group') }} · {{ apiKey?.group?.name || '—' }}</span></template>
+        <div class="ag-sections">
+          <div v-for="field in connectionFields" :key="field.label" class="ag-title-card">
+            <component :is="field.key === 'model' ? 'label' : 'span'" class="ag-title-word" :for="field.key === 'model' ? modelId : undefined">{{ field.label }}</component>
+            <template v-if="field.key === 'model'">
+              <NativeSelect v-if="models.length" :id="modelId" v-model="model" fill>
+                <option v-for="id in models" :key="id" :value="id">{{ id }}</option>
+              </NativeSelect>
+              <input v-else :id="modelId" v-model="model" class="wb-value wb-room" :disabled="loading" :placeholder="loading ? t('common.loading') : ''" />
+            </template>
+            <code v-else class="wb-value wb-room"><span><AddressText :value="field.display" /></span></code>
+            <div class="ag-title-side">
+              <button type="button" class="btn btn-secondary" :disabled="!field.value" :aria-label="`${t('keys.workBuddySetup.copy')} ${field.label}`" @click="copyToClipboard(field.value)">{{ t('keys.workBuddySetup.copy') }}</button>
+            </div>
           </div>
-          <button class="btn btn-secondary shrink-0" :disabled="!field.value" :aria-label="`${t('keys.workBuddySetup.copy')} ${field.label}`" @click="copyToClipboard(field.value)">{{ t('keys.workBuddySetup.copy') }}</button>
+          <div class="wb-note">
+            <p>{{ t('keys.workBuddySetup.exactId') }}</p>
+            <p v-if="discoveryFallback" role="status" class="wb-caution">{{ t('keys.workBuddySetup.catalogFallback') }}</p>
+            <p v-if="discoveryError" role="alert" class="wb-caution">{{ t('keys.workBuddySetup.discoveryError') }}</p>
+          </div>
         </div>
-      </div>
-      <div>
-        <h4 class="mb-2 font-semibold">{{ t('keys.workBuddySetup.advanced') }}</h4>
-        <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">{{ t('keys.workBuddySetup.catalogHint') }}</p>
-        <p class="mb-2 text-sm font-medium">{{ t('keys.workBuddySetup.groupCeiling', { limit: effortLabels[apiKey?.group?.max_reasoning_effort || ''] || t('keys.workBuddySetup.unlimited') }) }}</p>
-        <p v-if="apiKey?.group?.max_reasoning_effort" class="mb-2 text-sm">{{ t(apiKey.group.max_reasoning_effort_over_limit === 'deny' ? 'keys.workBuddySetup.ceilingDeny' : 'keys.workBuddySetup.ceilingDowngrade') }}</p>
-        <ul v-if="capabilities.changes.length" class="mb-3 space-y-1 text-sm">
-          <li v-for="change in capabilities.changes" :key="change.from">{{ effortLabels[change.from] || change.from }} → {{ change.to === 'deny' ? t('keys.workBuddySetup.denied') : effortLabels[change.to] || change.to }}</li>
-        </ul>
-        <dl class="divide-y divide-gray-100 rounded-xl border border-gray-200 px-3 dark:divide-dark-700 dark:border-dark-600">
-          <div v-for="setting in settings" :key="setting.label" class="flex justify-between gap-4 py-2 text-sm">
-            <dt>{{ setting.label }}</dt>
-            <dd class="max-w-[60%] text-right font-medium">{{ setting.value }}</dd>
+      </SetSection>
+
+      <SetSection :title="`3 · ${t('keys.workBuddySetup.advanced')}`" bare>
+        <template #left><span class="ag-title-word">{{ model || '—' }}</span></template>
+        <template #right><span class="ag-title-word" :title="t('keys.workBuddySetup.catalogHint')">{{ t('keys.workBuddySetup.unknownNote') }}</span></template>
+        <div class="ag-sections">
+          <!-- The group's own limits on reasoning, only when it has any -->
+          <div v-if="apiKey?.group?.max_reasoning_effort || capabilities.changes.length" class="wb-note">
+            <p v-if="apiKey?.group?.max_reasoning_effort">
+              <strong>{{ t('keys.workBuddySetup.groupCeiling', { limit: effortLabels[apiKey.group.max_reasoning_effort] || apiKey.group.max_reasoning_effort }) }}</strong>
+              {{ t(apiKey.group.max_reasoning_effort_over_limit === 'deny' ? 'keys.workBuddySetup.ceilingDeny' : 'keys.workBuddySetup.ceilingDowngrade') }}
+            </p>
+            <ul v-if="capabilities.changes.length">
+              <li v-for="change in capabilities.changes" :key="change.from">{{ effortLabels[change.from] || change.from }} → {{ change.to === 'deny' ? t('keys.workBuddySetup.denied') : effortLabels[change.to] || change.to }}</li>
+            </ul>
           </div>
-        </dl>
-      </div>
-      <p class="text-sm text-gray-600 dark:text-gray-400">{{ t('keys.workBuddySetup.finish') }}</p>
+          <dl class="ag-rooms wb-settings" data-stack>
+            <div v-for="setting in settings" :key="setting.label">
+              <dt>{{ setting.label }}</dt>
+              <dd>{{ setting.value }}</dd>
+            </div>
+          </dl>
+        </div>
+      </SetSection>
+
+      <SetSection :title="`4 · ${t('keys.workBuddySetup.stepFinish')}`" />
     </div>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
 import SetupRouteSelect, { type SetupRoute } from './SetupRouteSelect.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import AddressText from './AddressText.vue'
+import NativeSelect from './NativeSelect.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { buildCodexModelCatalogUrl, fetchCodexModelsManifest } from '@/api/codex'
 import { getWorkBuddyCapabilities, parseWorkBuddyModelIds, workBuddyEndpoint, workBuddyEffortLabels, type WorkBuddyModelMetadata } from '@/utils/workbuddySetup'
 import { getModelPlaza } from '@/api/modelPlaza'
+import { maskApiKey } from '@/utils/maskApiKey'
 import type { ApiKey } from '@/types'
 
 const props = defineProps<{ apiKey: ApiKey | null; baseUrl: string; routes?: SetupRoute[] }>()
@@ -63,6 +81,7 @@ watch(() => props.apiKey, () => { chosenRoute.value = '' })
 defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const { copyToClipboard } = useClipboard()
+const modelId = useId()
 const model = ref('')
 const models = ref<string[]>([])
 const metadata = ref<WorkBuddyModelMetadata[]>([])
@@ -71,9 +90,9 @@ const discoveryError = ref(false)
 const discoveryFallback = ref(false)
 const capabilities = computed(() => getWorkBuddyCapabilities(metadata.value.find(entry => entry.slug === model.value), props.apiKey?.group, model.value))
 const connectionFields = computed(() => [
-  { label: t('keys.workBuddySetup.url'), value: workBuddyEndpoint(effectiveBaseUrl.value), display: workBuddyEndpoint(effectiveBaseUrl.value) },
-  { label: t('keys.workBuddySetup.model'), value: model.value, display: model.value || '—' },
-  { label: t('keys.apiKey'), value: props.apiKey?.key || '', display: '••••••••' }
+  { key: 'url', label: t('keys.workBuddySetup.url'), value: workBuddyEndpoint(effectiveBaseUrl.value), display: workBuddyEndpoint(effectiveBaseUrl.value) },
+  { key: 'model', label: t('keys.workBuddySetup.model'), value: model.value, display: model.value },
+  { key: 'key', label: t('keys.apiKey'), value: props.apiKey?.key || '', display: maskApiKey(props.apiKey?.key || '') }
 ])
 const effortLabels = workBuddyEffortLabels
 const status = (value: boolean | undefined) => t(`keys.workBuddySetup.${value === undefined ? 'unknown' : value ? 'on' : 'off'}`)
@@ -143,3 +162,27 @@ watch(() => props.apiKey, async (key, _previous, onCleanup) => {
   }
 })
 </script>
+
+<style scoped>
+/* The value stands on the axis of its room; the room is the field. */
+:root body .wb-value:not(#ag) { display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--ag-band); padding: 8px 12px; border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-align-last: center; overflow-wrap: anywhere; font-variant-ligatures: none; }
+:root body .wb-value:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink) !important; outline-offset: -5px; }
+.wb-note { display: grid; gap: 4px; padding: var(--ag-u) calc(var(--ag-u) * 1.5); background: var(--ag-paper); text-align: center; text-wrap: balance; }
+:root body .wb-note > *:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+.wb-note > ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; padding: 0; list-style: none; }
+:root body .wb-caution:not(#ag) { color: var(--ag-warn-ink) !important; }
+.wb-caution::before { content: '▲ '; }
+.wb-settings { margin: 0; }
+.wb-settings > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--ag-band); padding: 8px calc(var(--ag-u) * 1.5); }
+:root body .wb-settings :is(dt, dd):not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .wb-settings dd:not(#ag) { font-weight: 600; text-align: right; }
+@media (max-width: 767px) {
+  /* The name and its copy share a line, the value takes the next. */
+  .ag-title-card > .wb-room, .ag-title-card > .native-select { grid-row: 2; grid-column: 1 / -1; }
+  :root body code.wb-value:not(#ag) { font-size: var(--ag-type-caption); }
+  .wb-settings > div { padding-inline: var(--ag-u); }
+  .wb-note { padding-inline: var(--ag-u); }
+}
+/* Chinese lines break after a mark, never inside a word. */
+:root:lang(zh) body .wb-note > p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+</style>

@@ -1,231 +1,147 @@
 <template>
-  <div class="space-y-4">
-    <div v-if="!mappingsOnly">
-      <label :for="`${idPrefix}-max-effort`" class="input-label">
-        {{ t("admin.groups.form.maxReasoningEffort") }}
-      </label>
-      <Select
-        :id="`${idPrefix}-max-effort`"
-        :model-value="maxEffort"
-        :options="reasoningEffortOptions"
-        :placeholder="t('admin.groups.form.maxReasoningEffortUnlimited')"
-        :aria-label="t('admin.groups.form.maxReasoningEffort')"
-        :searchable="false"
-        clearable
-        @update:model-value="updateMaxEffort"
-      />
-      <p class="input-hint">{{ t("admin.groups.form.maxReasoningEffortHint") }}</p>
-    </div>
+  <!-- The ceiling, then the mappings: each one a record (which models), its pairs lines under it (which value becomes which). -->
+  <section class="ag-section reasoning-policy">
+    <TitleCard v-if="!mappingsOnly" :title="t('admin.groups.form.reasoningPolicy')" />
+    <!-- What happens above the ceiling is a question only once there is one. -->
+    <FieldBand v-if="!mappingsOnly" :rooms="maxEffort ? 2 : 1">
+      <FieldRoom :label="t('admin.groups.form.maxReasoningEffort')" :hint="t('admin.groups.form.maxReasoningEffortHint')" :control-id="`${idPrefix}-max-effort`">
+        <Select
+          :id="`${idPrefix}-max-effort`"
+          :model-value="maxEffort"
+          :options="reasoningEffortOptions"
+          :placeholder="t('admin.groups.form.maxReasoningEffortUnlimited')"
+          :aria-label="t('admin.groups.form.maxReasoningEffort')"
+          :searchable="false"
+          clearable
+          @update:model-value="updateMaxEffort"
+        />
+      </FieldRoom>
+      <FieldRoom v-if="maxEffort" :label="t('admin.groups.form.maxReasoningEffortOverLimit')" :hint="t('admin.groups.form.maxReasoningEffortOverLimitHint')" :control-id="`${idPrefix}-over-limit`">
+        <Select
+          :id="`${idPrefix}-over-limit`"
+          :model-value="overLimit"
+          :options="overLimitOptions"
+          :aria-label="t('admin.groups.form.maxReasoningEffortOverLimit')"
+          :searchable="false"
+          @update:model-value="updateOverLimit"
+        />
+      </FieldRoom>
+    </FieldBand>
 
-    <div v-if="!mappingsOnly">
-      <label :for="`${idPrefix}-over-limit`" class="input-label">
-        {{ t("admin.groups.form.maxReasoningEffortOverLimit") }}
-      </label>
-      <Select
-        :id="`${idPrefix}-over-limit`"
-        :model-value="overLimit"
-        :options="overLimitOptions"
-        :aria-label="t('admin.groups.form.maxReasoningEffortOverLimit')"
-        :searchable="false"
-        :disabled="!maxEffort"
-        @update:model-value="updateOverLimit"
-      />
-      <p class="input-hint">{{ t("admin.groups.form.maxReasoningEffortOverLimitHint") }}</p>
-    </div>
-
-    <div :class="!mappingsOnly && 'border-t border-gray-200 pt-4 dark:border-dark-600'">
-      <div :class="mappingsOnly
-        ? 'mb-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between'
-        : 'mb-3 flex items-center justify-between gap-3'">
-        <div>
-          <label class="input-label mb-0">
-            {{ title || t("admin.groups.form.reasoningEffortMappings") }}
-          </label>
-          <p class="input-hint mb-0">
-            {{ hint || t("admin.groups.form.reasoningEffortMappingsHint") }}
-          </p>
-        </div>
+    <!-- The section that holds only the mappings has their title already. -->
+    <TitleCard v-if="!mappingsOnly && mappings.length" :title="title || t('admin.groups.form.reasoningEffortMappings')" :level="4" />
+    <div
+      v-for="(group, groupIndex) in mappings"
+      :key="group.id"
+      class="reasoning-mapping"
+      @dragover="ordered && $event.preventDefault()"
+      @drop="dropGroup(groupIndex, $event)"
+    >
+      <div v-if="ordered && mappings.length > 1" class="ag-floor" data-marks>
         <button
-          type="button"
-          class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-primary-600 transition-colors hover:bg-primary-50 hover:text-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500/30 dark:text-primary-400 dark:hover:bg-primary-900/20 dark:hover:text-primary-300"
-          @click="addGroup"
-        >
-          <Icon name="plus" size="sm" />
-          {{ t("admin.groups.form.addReasoningEffortMapping") }}
-        </button>
+          type="button" draggable="true" class="btn btn-secondary cursor-grab"
+          :aria-label="t('admin.settings.globalReasoning.drag')"
+          :title="t('admin.settings.globalReasoning.drag')"
+          @dragstart="startDrag(group.id, $event)" @dragend="draggedGroup = null"
+        ><Icon name="menu" size="sm" aria-hidden="true" /></button>
+        <button
+          type="button" class="btn btn-secondary" :disabled="groupIndex === 0"
+          :aria-label="t('admin.settings.globalReasoning.moveUp')"
+          @click="moveGroup(groupIndex, groupIndex - 1)"
+        ><Icon name="arrowUp" size="sm" aria-hidden="true" /></button>
+        <button
+          type="button" class="btn btn-secondary" :disabled="groupIndex === mappings.length - 1"
+          :aria-label="t('admin.settings.globalReasoning.moveDown')"
+          @click="moveGroup(groupIndex, groupIndex + 1)"
+        ><Icon name="arrowDown" size="sm" aria-hidden="true" /></button>
       </div>
-
-      <div v-if="mappings.length > 0" class="space-y-2">
-        <div
-          v-for="(group, groupIndex) in mappings"
-          :key="group.id"
-          class="space-y-3 rounded-lg border border-gray-200 bg-gray-50/40 p-3 dark:border-dark-600 dark:bg-dark-800/40"
-          @dragover="ordered && $event.preventDefault()"
-          @drop="dropGroup(groupIndex, $event)"
+      <FieldBand :rooms="2" :index="groupIndex + 1" :remove-label="t('admin.groups.form.removeReasoningEffortMapping')" @remove="removeGroup(group.id)">
+        <FieldRoom
+          :label="t('admin.groups.form.reasoningEffortMatchType')"
+          :control-id="`${idPrefix}-${group.id}-match-type`"
+          :error="showValidation && groupErrors(group.id).match_type ? mappingErrorText(groupErrors(group.id).match_type) : undefined"
         >
-          <div v-if="ordered" class="flex justify-end gap-1">
-            <button
-              type="button" draggable="true" class="btn btn-secondary btn-sm cursor-grab"
-              :aria-label="t('admin.settings.globalReasoning.drag')"
-              :title="t('admin.settings.globalReasoning.drag')"
-              @dragstart="startDrag(group.id, $event)" @dragend="draggedGroup = null"
-            >↕</button>
-            <button
-              type="button" class="btn btn-secondary btn-sm" :disabled="groupIndex === 0"
-              :aria-label="t('admin.settings.globalReasoning.moveUp')"
-              @click="moveGroup(groupIndex, groupIndex - 1)"
-            >↑</button>
-            <button
-              type="button" class="btn btn-secondary btn-sm" :disabled="groupIndex === mappings.length - 1"
-              :aria-label="t('admin.settings.globalReasoning.moveDown')"
-              @click="moveGroup(groupIndex, groupIndex + 1)"
-            >↓</button>
-          </div>
-          <div
-            class="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_2.75rem]"
-          >
-            <div>
-              <label :for="`${idPrefix}-${group.id}-match-type`" class="input-label">
-                {{ t("admin.groups.form.reasoningEffortMatchType") }}
-              </label>
-              <Select
-                :id="`${idPrefix}-${group.id}-match-type`"
-                :model-value="group.match_type"
-                :options="matchTypeOptions"
-                :placeholder="t('admin.groups.form.reasoningEffortMatchTypePlaceholder')"
-                :error="showValidation && !!groupErrors(group.id).match_type"
-                :aria-label="t('admin.groups.form.reasoningEffortMatchType')"
-                :searchable="false"
-                clearable
-                @update:model-value="updateGroup(group.id, 'match_type', $event)"
-              />
-              <p
-                v-if="showValidation && groupErrors(group.id).match_type"
-                class="mt-1 text-xs text-red-600 dark:text-red-400"
-                role="alert"
-              >
-                {{ mappingErrorText(groupErrors(group.id).match_type) }}
-              </p>
-            </div>
-
-            <div class="hidden md:block" aria-hidden="true" />
-
-            <div>
-              <label :for="`${idPrefix}-${group.id}-model`" class="input-label">
-                {{ t("admin.groups.form.reasoningEffortModel") }}
-              </label>
-              <input
-                :id="`${idPrefix}-${group.id}-model`"
-                :value="group.model"
-                type="text"
-                maxlength="200"
-                autocomplete="off"
-                class="input"
-                :placeholder="t('admin.groups.form.reasoningEffortModelPlaceholder')"
-                :aria-label="t('admin.groups.form.reasoningEffortModel')"
-                @input="onModelInput(group.id, $event)"
-              />
-            </div>
-
-            <button
-              type="button"
-              class="flex h-11 w-11 items-center justify-center self-end rounded-lg text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/30 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              :title="t('admin.groups.form.removeReasoningEffortMapping')"
-              :aria-label="t('admin.groups.form.removeReasoningEffortMapping')"
-              @click="removeGroup(group.id)"
-            >
-              <Icon name="trash" size="sm" />
-            </button>
-          </div>
-
-          <p
-            v-if="showValidation && groupErrors(group.id).duplicateScope"
-            class="text-xs text-red-600 dark:text-red-400"
-            role="alert"
-          >
-            {{ mappingErrorText(groupErrors(group.id).duplicateScope) }}
-          </p>
-
-          <div
-            v-for="pair in group.pairs"
-            :key="pair.id"
-            class="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_2.75rem]"
-          >
-            <div>
-              <label :for="`${idPrefix}-${pair.id}-from`" class="input-label">
-                {{ t("admin.groups.form.reasoningEffortFrom") }}
-              </label>
-              <Select
-                :id="`${idPrefix}-${pair.id}-from`"
-                :model-value="pair.from"
-                :options="reasoningEffortSourceOptions"
-                :placeholder="t('admin.groups.form.reasoningEffortFromPlaceholder')"
-                :error="showValidation && !!pairErrors(pair.id).from"
-                :aria-label="t('admin.groups.form.reasoningEffortFrom')"
-                :searchable="false"
-                clearable
-                @update:model-value="updatePair(group.id, pair.id, 'from', $event)"
-              />
-              <p
-                v-if="showValidation && pairErrors(pair.id).from"
-                class="mt-1 text-xs text-red-600 dark:text-red-400"
-                role="alert"
-              >
-                {{ mappingErrorText(pairErrors(pair.id).from) }}
-              </p>
-            </div>
-
-            <div class="hidden h-11 items-center justify-center self-end text-gray-400 md:flex dark:text-dark-400">
-              <Icon name="arrowRight" size="sm" />
-            </div>
-
-            <div>
-              <label :for="`${idPrefix}-${pair.id}-to`" class="input-label">
-                {{ t("admin.groups.form.reasoningEffortTo") }}
-              </label>
-              <Select
-                :id="`${idPrefix}-${pair.id}-to`"
-                :model-value="pair.to"
-                :options="reasoningEffortTargetOptions"
-                :placeholder="t('admin.groups.form.reasoningEffortToPlaceholder')"
-                :error="showValidation && !!pairErrors(pair.id).to"
-                :aria-label="t('admin.groups.form.reasoningEffortTo')"
-                :searchable="false"
-                clearable
-                @update:model-value="updatePair(group.id, pair.id, 'to', $event)"
-              />
-              <p
-                v-if="showValidation && pairErrors(pair.id).to"
-                class="mt-1 text-xs text-red-600 dark:text-red-400"
-                role="alert"
-              >
-                {{ mappingErrorText(pairErrors(pair.id).to) }}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              class="flex h-11 w-11 items-center justify-center self-end rounded-lg text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/30 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              :title="t('admin.groups.form.removeReasoningEffortPair')"
-              :aria-label="t('admin.groups.form.removeReasoningEffortPair')"
-              @click="removePair(group.id, pair.id)"
-            >
-              <Icon name="trash" size="sm" />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            class="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-primary-600 transition-colors hover:text-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500/30 dark:text-primary-400 dark:hover:text-primary-300"
-            @click="addPair(group.id)"
-          >
-            <Icon name="plus" size="sm" />
-            {{ t("admin.groups.form.addReasoningEffortPair") }}
-          </button>
-        </div>
+          <Select
+            :id="`${idPrefix}-${group.id}-match-type`"
+            :model-value="group.match_type"
+            :options="matchTypeOptions"
+            :placeholder="t('admin.groups.form.reasoningEffortMatchTypePlaceholder')"
+            :aria-label="t('admin.groups.form.reasoningEffortMatchType')"
+            :searchable="false"
+            clearable
+            @update:model-value="updateGroup(group.id, 'match_type', $event)"
+          />
+        </FieldRoom>
+        <FieldRoom :label="t('admin.groups.form.reasoningEffortModel')" :control-id="`${idPrefix}-${group.id}-model`">
+          <input
+            :id="`${idPrefix}-${group.id}-model`"
+            :value="group.model"
+            type="text"
+            maxlength="200"
+            autocomplete="off"
+            class="input"
+            :placeholder="t('admin.groups.form.reasoningEffortModelPlaceholder')"
+            :aria-label="t('admin.groups.form.reasoningEffortModel')"
+            @input="onModelInput(group.id, $event)"
+          />
+        </FieldRoom>
+      </FieldBand>
+      <p v-if="showValidation && groupErrors(group.id).duplicateScope" class="reasoning-error" role="alert">{{ mappingErrorText(groupErrors(group.id).duplicateScope) }}</p>
+      <FieldBand
+        v-for="(pair, pairIndex) in group.pairs"
+        :key="pair.id"
+        :rooms="2"
+        :index="`${groupIndex + 1}.${pairIndex + 1}`"
+        :headed="pairIndex > 0"
+        :remove-label="t('admin.groups.form.removeReasoningEffortPair')"
+        @remove="removePair(group.id, pair.id)"
+      >
+        <FieldRoom
+          :label="t('admin.groups.form.reasoningEffortFrom')"
+          :control-id="`${idPrefix}-${pair.id}-from`"
+          :error="showValidation && pairErrors(pair.id).from ? mappingErrorText(pairErrors(pair.id).from) : undefined"
+        >
+          <Select
+            :id="`${idPrefix}-${pair.id}-from`"
+            :model-value="pair.from"
+            :options="reasoningEffortSourceOptions"
+            :placeholder="t('admin.groups.form.reasoningEffortFromPlaceholder')"
+            :aria-label="t('admin.groups.form.reasoningEffortFrom')"
+            :searchable="false"
+            clearable
+            @update:model-value="updatePair(group.id, pair.id, 'from', $event)"
+          />
+        </FieldRoom>
+        <FieldRoom
+          :label="t('admin.groups.form.reasoningEffortTo')"
+          :control-id="`${idPrefix}-${pair.id}-to`"
+          :error="showValidation && pairErrors(pair.id).to ? mappingErrorText(pairErrors(pair.id).to) : undefined"
+        >
+          <Select
+            :id="`${idPrefix}-${pair.id}-to`"
+            :model-value="pair.to"
+            :options="reasoningEffortTargetOptions"
+            :placeholder="t('admin.groups.form.reasoningEffortToPlaceholder')"
+            :aria-label="t('admin.groups.form.reasoningEffortTo')"
+            :searchable="false"
+            clearable
+            @update:model-value="updatePair(group.id, pair.id, 'to', $event)"
+          />
+        </FieldRoom>
+      </FieldBand>
+      <div class="ag-floor">
+        <button type="button" class="btn btn-secondary" @click="addPair(group.id)"><Icon name="plus" size="sm" aria-hidden="true" />{{ t("admin.groups.form.addReasoningEffortPair") }}</button>
       </div>
     </div>
-  </div>
+
+    <!-- How a mapping is chosen is said where one is added. -->
+    <div class="reasoning-add">
+      <div class="ag-floor">
+        <button type="button" class="btn btn-secondary" @click="addGroup"><Icon name="plus" size="sm" aria-hidden="true" />{{ t("admin.groups.form.addReasoningEffortMapping") }}</button>
+      </div>
+      <p class="input-hint">{{ hint || t("admin.groups.form.reasoningEffortMappingsHint") }}</p>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -234,6 +150,9 @@ import { useI18n } from "vue-i18n";
 import type { GroupPlatform } from "@/types";
 import Icon from "@/components/icons/Icon.vue";
 import Select from "@/components/common/Select.vue";
+import TitleCard from "@/components/common/TitleCard.vue";
+import FieldBand from "@/components/admin/channel/FieldBand.vue";
+import FieldRoom from "@/components/admin/channel/FieldRoom.vue";
 import {
   createReasoningEffortMappingPair,
   createReasoningEffortMappingRow,
@@ -446,3 +365,12 @@ const resetValidation = () => {
 
 defineExpose({ validate, resetValidation });
 </script>
+
+<style scoped>
+/* On a page of its own it needs its own frame; in a dialog the dialog is the frame. */
+.reasoning-policy { grid-template-rows: none; }
+:root body .reasoning-mapping:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
+.reasoning-add { position: relative; }
+:root body .reasoning-policy .ag-floor:not(#ag) { margin: 0; padding: 0; }
+:root body .reasoning-error:not(#ag) { margin: 0; padding: 12px var(--ag-u); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: var(--ag-crit-ink) !important; }
+</style>

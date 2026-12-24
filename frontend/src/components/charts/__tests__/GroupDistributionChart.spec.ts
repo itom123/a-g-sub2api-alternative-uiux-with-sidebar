@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 import GroupDistributionChart from '../GroupDistributionChart.vue'
 
@@ -27,13 +27,8 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
-
-vi.mock('vue-chartjs', () => ({
-  Doughnut: {
-    props: ['data'],
-    template: '<div class="chart-data">{{ JSON.stringify(data) }}</div>',
-  },
-}))
+const getUserBreakdown = vi.hoisted(() => vi.fn())
+vi.mock('@/api/admin/dashboard', () => ({ getUserBreakdown }))
 
 describe('GroupDistributionChart', () => {
   const groupStats = [
@@ -55,7 +50,7 @@ describe('GroupDistributionChart', () => {
     },
   ]
 
-  const bars = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-testid="group-share-bars"] > div').map((bar) => bar.text())
+  const bars = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-testid="group-share-bars"] tbody tr').map((row) => row.get('.ag-share-name').text() + row.get('.ag-share-of').text())
 
   it('uses total_tokens and token ordering by default', () => {
     const wrapper = mount(GroupDistributionChart, {
@@ -106,12 +101,24 @@ describe('GroupDistributionChart', () => {
     expect(bars(wrapper)).toContain('No Group11.6%')
   })
 
-  it('keeps the donut for the account page side card (layout="donut")', () => {
-    const wrapper = mount(GroupDistributionChart, { props: { groupStats, layout: 'donut' }, global: { stubs: { LoadingSpinner: true } } })
-    const chartData = JSON.parse(wrapper.find('.chart-data').text())
-    expect(chartData.labels).toEqual(['group-a', 'group-b'])
-    expect(chartData.datasets[0].data).toEqual([1200, 600])
-    expect(wrapper.find('[data-testid="group-share-bars"]').exists()).toBe(false)
+  it('opens a group into its users in place, asks for that group only, and folds again', async () => {
+    getUserBreakdown.mockResolvedValue({ users: [{ user_id: 7, email: 'user@example.com', requests: 5, total_tokens: 600, cost: 1, actual_cost: 0.1, account_cost: 0.9 }] })
+    const wrapper = mount(GroupDistributionChart, {
+      props: { groupStats: [...groupStats, { group_id: 0, group_name: '', requests: 1, total_tokens: 10, cost: 0, actual_cost: 0 }], startDate: '2026-12-01', endDate: '2026-12-02', filters: { user_id: 9 } },
+      global: { stubs: { LoadingSpinner: true } },
+    })
+    const [first] = wrapper.findAll('button.ag-distribution-trigger')
+    // What belongs to no group has nothing to open.
+    expect(wrapper.findAll('button.ag-distribution-trigger')).toHaveLength(2)
+    expect(first!.attributes('aria-expanded')).toBe('false')
+    await first!.trigger('click')
+    await flushPromises()
+    expect(getUserBreakdown).toHaveBeenCalledTimes(1)
+    expect(getUserBreakdown.mock.calls[0]![0]).toMatchObject({ group_id: 1, start_date: '2026-12-01', end_date: '2026-12-02', user_id: 9 })
+    expect(first!.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('tr.ag-breakdown-row').text()).toContain('user@example.com')
+    await first!.trigger('click')
+    expect(wrapper.find('tr.ag-breakdown-row').exists()).toBe(false)
   })
 
   it('can hide account cost for user usage stats without account_cost', () => {
@@ -128,7 +135,8 @@ describe('GroupDistributionChart', () => {
     })
 
     expect(wrapper.text()).not.toContain('Account Cost')
-    expect(wrapper.findAll('thead th')).toHaveLength(5)
-    expect(wrapper.findAll('tbody tr')[0].findAll('td')).toHaveLength(5)
+    // Name, share, requests, tokens, actual, standard.
+    expect(wrapper.findAll('thead th')).toHaveLength(6)
+    expect(wrapper.findAll('tbody tr')[0].findAll('td')).toHaveLength(6)
   })
 })

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import AccountActionMenu from '../AccountActionMenu.vue'
@@ -100,8 +102,13 @@ describe('AccountActionMenu viewport positioning', () => {
     expect(getLeft()).toBe(8)
     expect(getMenu().style.maxHeight).toBe('204px')
     expect(getMenu().style.maxWidth).toBe('164px')
-    expect(getMenu().classList.contains('overflow-y-auto')).toBe(true)
-    expect(getMenu().classList.contains('overscroll-contain')).toBe(true)
+    // The menu keeps its size; its list scrolls inside, by the one rule all menus share.
+    expect(getMenu().classList.contains('ag-floating-menu')).toBe(true)
+    const list = getMenu().querySelector<HTMLElement>('.ag-floating-menu-body')!
+    expect(list.querySelectorAll('button')).toHaveLength(getMenu().querySelectorAll('button').length)
+    const rule = readFileSync(resolve(process.cwd(), 'src/styles/ag-system.css'), 'utf8').match(/\.ag-floating-menu-body:not\(#ag\) \{([^}]*)\}/)![1]
+    expect(rule).toContain('overflow-y: auto')
+    expect(rule).toContain('overscroll-behavior: contain')
 
     const recover = Array.from(getMenu().querySelectorAll('button'))
       .find(button => button.textContent?.includes('admin.accounts.recoverState'))!

@@ -31,7 +31,7 @@ export function runwayText(t: Translate, runway: number | null): string {
   return t('engagement.runwayDays', { days: runway >= 365 ? '365+' : days(runway) })
 }
 
-/** The signal a condition takes: teal while engaged, orange cooling, coral lapsing, ink once dormant. */
+/** How a condition is meant: well while engaged, a warning cooling, a loss lapsing, nothing yet once dormant. */
 export function conditionTone(condition: EngagementCondition): 'good' | 'warn' | 'crit' | 'unknown' {
   switch (condition) {
     case 'thriving':
@@ -47,9 +47,14 @@ export function conditionTone(condition: EngagementCondition): 'good' | 'warn' |
   }
 }
 
-export function conditionSignal(condition: EngagementCondition): 'go' | 'caution' | 'stop' {
-  const tone = conditionTone(condition)
-  return tone === 'good' ? 'go' : tone === 'warn' ? 'caution' : 'stop'
+/** The mark of a state, the same as on every other list: filled, a triangle, a cross, or an empty square. */
+export function conditionBadge(condition: EngagementCondition): string {
+  return { good: 'badge-success', warn: 'badge-warning', crit: 'badge-danger', unknown: 'badge-gray' }[conditionTone(condition)]
+}
+
+/** Labels only at the given points of a time axis. The callers name the first and the last, and mirror what is between. */
+export function pinTicks(points: number[]) {
+  return { ticks: { autoSkip: false, maxRotation: 0 }, afterBuildTicks: (axis: { ticks: Array<{ value: number }> }) => { axis.ticks = points.map((value) => ({ value })) } }
 }
 
 /** Mutually exclusive states; counts and shares always use the full analysed population. */

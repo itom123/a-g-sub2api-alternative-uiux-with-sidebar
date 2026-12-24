@@ -1,238 +1,129 @@
 <template>
-  <div class="card">
-    <div
-      class="flex flex-col gap-3 border-b border-gray-100 px-6 py-4 dark:border-dark-700 lg:flex-row lg:items-start lg:justify-between"
-    >
-      <div>
-        <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-          {{ t("admin.settings.emailTemplates.title") }}
-        </h2>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {{ t("admin.settings.emailTemplates.description") }}
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm"
-          :disabled="loadingTemplate || previewing || !canPreview"
-          @click="refreshPreview"
-        >
-          {{ previewing ? t("admin.settings.emailTemplates.previewing") : t("admin.settings.emailTemplates.preview") }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm"
-          :disabled="loadingTemplate || restoring || !selectedEvent || !selectedLocale"
-          @click="restoreOfficial"
-        >
-          {{ restoring ? t("admin.settings.emailTemplates.restoring") : t("admin.settings.emailTemplates.restoreOfficial") }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-primary btn-sm"
-          :disabled="loadingTemplate || saving || !canSave"
-          @click="saveTemplate"
-        >
-          {{ saving ? t("admin.settings.emailTemplates.saving") : t("admin.settings.emailTemplates.save") }}
-        </button>
-      </div>
-    </div>
-
-    <div class="space-y-6 p-6">
-      <div
-        v-if="loadingList"
-        class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400"
-      >
-        <Icon name="loading" size="sm" class="animate-spin text-primary-600" aria-hidden="true" />
-        {{ t("common.loading") }}
-      </div>
-
+  <!-- Which mail, what it says, how it looks: source and preview are twins of one height. -->
+  <SetSection bare :level="2" :title="t('admin.settings.emailTemplates.title')">
+    <div class="ag-sections">
+      <SectionState v-if="loadingList || listLost" :lost="listLost" />
+      <EmptyState v-else-if="!eventOptions.length || !localeOptions.length" :title="t('admin.settings.emailTemplates.empty')" />
       <template v-else>
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label class="input-label" for="email-template-event">
-              {{ t("admin.settings.emailTemplates.event") }}
-            </label>
-            <select
+        <div class="ag-rooms template-choice" data-stack>
+          <div class="ag-tool-room">
+            <Select
               id="email-template-event"
               v-model="selectedEvent"
-              class="input"
-              :disabled="loadingTemplate || eventOptions.length === 0"
-            >
-              <option
-                v-for="option in eventOptions"
-                :key="option.value"
-                :value="option.value"
-              >
-                {{ formatEventOptionLabel(option) }}
-              </option>
-            </select>
+              :options="eventSelectOptions"
+              :aria-label="t('admin.settings.emailTemplates.event')"
+              :disabled="loadingTemplate"
+              :searchable="false"
+            />
           </div>
-          <div>
-            <label class="input-label" for="email-template-locale">
-              {{ t("admin.settings.emailTemplates.locale") }}
-            </label>
-            <select
+          <div class="ag-tool-room">
+            <Select
               id="email-template-locale"
               v-model="selectedLocale"
-              class="input"
-              :disabled="loadingTemplate || localeOptions.length === 0"
-            >
-              <option
-                v-for="localeOption in localeOptions"
-                :key="localeOption"
-                :value="localeOption"
-              >
-                {{ formatLocale(localeOption) }}
-              </option>
-            </select>
+              :options="localeSelectOptions"
+              :aria-label="t('admin.settings.emailTemplates.locale')"
+              :disabled="loadingTemplate"
+              :searchable="false"
+            />
           </div>
         </div>
-
-        <div
-          v-if="selectedEventMeta"
-          class="rounded-lg border border-primary-100 bg-primary-50/70 p-4 dark:border-primary-900/50 dark:bg-primary-950/20"
-        >
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="text-sm font-semibold text-gray-900 dark:text-white">
-              {{ selectedEventMeta.label }}
-            </div>
-            <span
-              class="rounded-full bg-white px-2.5 py-1 text-xs font-medium text-gray-600 shadow-sm ring-1 ring-gray-200 dark:bg-dark-800 dark:text-gray-300 dark:ring-dark-600"
-            >
-              {{ selectedEventMeta.categoryLabel }}
-            </span>
-            <span
-              class="rounded-full px-2.5 py-1 text-xs font-medium"
-              :class="
-                selectedEventMeta.optional
-                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
-                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
-              "
-            >
-              {{ selectedEventMeta.optional ? localText("可退订通知", "Optional") : localText("事务邮件", "Transactional") }}
-            </span>
-          </div>
-          <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">
-            {{ selectedEventMeta.timing }}
+        <!-- A mail that could not be read is not shown: the fields would hold the one before it, and a save would put that in
+             its place. -->
+        <SectionState v-if="!copy.ready" :lost="copy.lost" />
+        <template v-else>
+          <!-- When it is sent decides who reads it; whether it can be refused is part of that. -->
+          <p v-if="selectedEventMeta" class="template-line" data-testid="email-template-meta">
+            <strong>{{ selectedEventMeta.categoryLabel }} · {{ selectedEventMeta.optional ? localText("可退订通知", "Optional") : localText("事务邮件", "Transactional") }}</strong>
+            <span>{{ selectedEventMeta.timing || selectedEventDescription }}</span>
           </p>
-          <p
-            v-if="selectedEventDescription"
-            class="mt-1 text-xs text-gray-500 dark:text-gray-400"
-          >
-            {{ selectedEventDescription }}
-          </p>
-        </div>
-
-        <div
-          v-if="!eventOptions.length || !localeOptions.length"
-          class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300"
-        >
-          {{ t("admin.settings.emailTemplates.empty") }}
-        </div>
-
-        <div v-else class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <div class="space-y-4">
-            <div>
-              <label class="input-label" for="email-template-subject">
-                {{ t("admin.settings.emailTemplates.subject") }}
-              </label>
-              <input
-                id="email-template-subject"
-                v-model="subject"
-                type="text"
-                class="input"
-                :disabled="loadingTemplate"
-                :placeholder="t('admin.settings.emailTemplates.subjectPlaceholder')"
-              />
-            </div>
-
-            <div>
-              <label class="input-label" for="email-template-html">
-                {{ t("admin.settings.emailTemplates.html") }}
-              </label>
-              <textarea
-                id="email-template-html"
-                v-model="html"
-                rows="18"
-                class="input min-h-[28rem] resize-y font-mono text-sm leading-6"
-                :disabled="loadingTemplate"
-                :placeholder="t('admin.settings.emailTemplates.htmlPlaceholder')"
-              ></textarea>
-            </div>
-
-            <div
-              class="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-dark-700 dark:bg-dark-800/60"
-            >
-              <div class="text-sm font-medium text-gray-900 dark:text-white">
-                {{ t("admin.settings.emailTemplates.placeholders") }}
+          <div class="ag-rooms" data-stack>
+            <div class="template-side">
+              <div>
+                <label class="input-label" for="email-template-subject">{{ t("admin.settings.emailTemplates.subject") }}</label>
+                <input
+                  id="email-template-subject"
+                  v-model="subject"
+                  type="text"
+                  class="input"
+                  :disabled="loadingTemplate"
+                  :placeholder="t('admin.settings.emailTemplates.subjectPlaceholder')"
+                />
               </div>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.emailTemplates.placeholdersHelp") }}
-              </p>
-              <div class="mt-3 flex flex-wrap gap-2">
-                <button
-                  v-for="placeholder in placeholderList"
-                  :key="placeholder"
-                  type="button"
-                  class="rounded-full border border-gray-200 bg-white px-3 py-1 font-mono text-xs text-gray-700 transition-colors hover:border-primary-300 hover:text-primary-600 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-200 dark:hover:border-primary-500 dark:hover:text-primary-300"
-                  @click="copyPlaceholder(placeholder)"
-                >
-                  {{ placeholder }}
-                </button>
+              <div class="template-fill">
+                <label class="input-label" for="email-template-html">{{ t("admin.settings.emailTemplates.html") }}</label>
+                <textarea
+                  id="email-template-html"
+                  v-model="html"
+                  class="input font-mono"
+                  :disabled="loadingTemplate"
+                  :placeholder="t('admin.settings.emailTemplates.htmlPlaceholder')"
+                ></textarea>
               </div>
             </div>
-          </div>
-
-          <div class="space-y-4">
-            <div
-              class="rounded-lg border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-800"
-            >
-              <div
-                class="flex items-center justify-between border-b border-gray-100 px-4 py-3 dark:border-dark-700"
-              >
-                <div>
-                  <div class="text-sm font-medium text-gray-900 dark:text-white">
-                    {{ t("admin.settings.emailTemplates.livePreview") }}
-                  </div>
-                  <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                    {{ previewSubject || t("admin.settings.emailTemplates.noPreview") }}
-                  </div>
-                </div>
-                <span
-                  v-if="isCustomTemplate"
-                  class="rounded-full bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
-                >
-                  {{ t("admin.settings.emailTemplates.customized") }}
-                </span>
-              </div>
-              <div class="bg-gray-100 p-3 dark:bg-dark-900">
+            <!-- The mail as it arrives: its subject over its body, as tall as the two fields beside it. -->
+            <div class="template-side template-mail">
+              <span class="input-label template-preview-name">
+                {{ t("admin.settings.emailTemplates.livePreview") }}
+                <span v-if="isCustomTemplate" class="badge badge-success">{{ t("admin.settings.emailTemplates.customized") }}</span>
+              </span>
+              <div class="template-window">
+                <p data-testid="email-template-preview-subject" :title="previewSubject || undefined">{{ previewSubject || "—" }}</p>
                 <iframe
-                  class="h-[36rem] w-full rounded-md border border-gray-200 bg-white dark:border-dark-700"
                   sandbox=""
                   :srcdoc="previewHtml"
                   :title="t('admin.settings.emailTemplates.livePreview')"
                 ></iframe>
               </div>
             </div>
-
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{ t("admin.settings.emailTemplates.previewSecurityHint") }}
-            </p>
           </div>
-        </div>
+          <div ref="tokenGrid" class="template-tokens" role="group" :aria-label="t('admin.settings.emailTemplates.placeholders')" :style="{ gridTemplateColumns: `repeat(${tokenLayout.columns}, minmax(0, 1fr))` }" :title="t('admin.settings.emailTemplates.placeholdersHelp')">
+            <button
+              v-for="(placeholder, index) in placeholderList"
+              :key="placeholder"
+              type="button"
+              data-measure-skip
+              :style="{ gridColumn: `span ${tokenLayout.spans[index]}` }"
+              @click="copyPlaceholder(placeholder)"
+            >{{ placeholder }}</button>
+          </div>
+        </template>
       </template>
     </div>
-    <ActionDialog v-if="pendingAction" :request="pendingAction" />
-  </div>
+    <template v-if="listLost || copy.lost" #foot>
+      <button type="button" class="btn btn-secondary" data-testid="email-template-retry" @click="listLost ? loadTemplateList() : loadTemplate()">{{ t("admin.settings.retry") }}</button>
+    </template>
+    <template v-else-if="!loadingList && eventOptions.length && localeOptions.length" #foot>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        :disabled="loadingTemplate || previewing || !canPreview"
+        @click="refreshPreview"
+      >{{ previewing ? t("admin.settings.emailTemplates.previewing") : t("admin.settings.emailTemplates.preview") }}</button>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        :disabled="loadingTemplate || restoring || !selectedEvent || !selectedLocale"
+        @click="restoreOfficial"
+      >{{ restoring ? t("admin.settings.emailTemplates.restoring") : t("admin.settings.emailTemplates.restoreOfficial") }}</button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        :disabled="loadingTemplate || saving || !canSave || !copy.changed"
+        @click="saveTemplate"
+      >{{ saving ? t("admin.settings.emailTemplates.saving") : t("admin.settings.emailTemplates.save") }}</button>
+    </template>
+  </SetSection>
+  <ActionDialog v-if="pendingAction" :request="pendingAction" />
 </template>
 
 <script setup lang="ts">
 import ActionDialog from "@/components/common/ActionDialog.vue";
 import { useActionDialog } from "@/composables/useActionDialog";
-import Icon from "@/components/icons/Icon.vue";
+import EmptyState from "@/components/common/EmptyState.vue";
+import Select from "@/components/common/Select.vue";
+import SetSection from "@/components/common/SetSection.vue";
 import { computed, onMounted, ref, watch } from "vue";
+import { useElementSize } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { adminAPI } from "@/api";
 import type {
@@ -241,6 +132,9 @@ import type {
 } from "@/api/admin/settings";
 import { useAppStore } from "@/stores";
 import { extractApiErrorMessage } from "@/utils/apiError";
+import { segmentLayout } from "@/utils/segmentedFit";
+import SectionState from "@/components/admin/settings/SectionState.vue";
+import { useSavedCopy } from "@/components/admin/settings/useSavedCopy";
 
 const { t, locale } = useI18n();
 const { pendingAction, confirmAction } = useActionDialog();
@@ -316,6 +210,7 @@ const fallbackPlaceholders = [
 ];
 
 const loadingList = ref(true);
+const listLost = ref(false);
 const loadingTemplate = ref(false);
 const saving = ref(false);
 const previewing = ref(false);
@@ -326,6 +221,7 @@ const selectedEvent = ref("");
 const selectedLocale = ref("");
 const subject = ref("");
 const html = ref("");
+const copy = useSavedCopy(() => [subject.value, html.value]);
 const isCustomTemplate = ref(false);
 const placeholders = ref<string[]>([]);
 const previewSubject = ref("");
@@ -530,6 +426,13 @@ const selectedEventDescription = computed(() => {
   );
 });
 
+const eventSelectOptions = computed(() =>
+  eventOptions.value.map((option) => ({ value: option.value, label: formatEventOptionLabel(option) })),
+);
+const localeSelectOptions = computed(() =>
+  localeOptions.value.map((option) => ({ value: option, label: formatLocale(option) })),
+);
+
 const placeholderList = computed(() => {
   const combined = placeholders.value.length
     ? placeholders.value
@@ -541,6 +444,16 @@ const placeholderList = computed(() => {
         .filter((item) => item.length > 0),
     ),
   );
+});
+
+// Whole rows only: as many columns as the longest name allows, a shorter last row shares the width.
+const tokenGrid = ref<HTMLElement | null>(null);
+const { width: tokenWidth } = useElementSize(tokenGrid);
+const tokenLayout = computed(() => {
+  const names = placeholderList.value;
+  const widest = Math.min(320, Math.max(0, ...names.map((name) => name.length)) * 7.2 + (tokenWidth.value && tokenWidth.value < 480 ? 16 : 24));
+  return segmentLayout(names.length, widest, tokenWidth.value || 1110)
+    ?? { columns: names.length, spans: names.map(() => 1) };
 });
 
 function formatPlaceholder(placeholder: string): string {
@@ -598,11 +511,13 @@ function applyTemplate(template: {
   html.value = template.html;
   isCustomTemplate.value = template.is_custom === true;
   placeholders.value = template.placeholders || [];
+  copy.keep();
 }
 
 async function loadTemplate() {
   if (!selectedEvent.value || !selectedLocale.value) return;
   loadingTemplate.value = true;
+  copy.wait();
   try {
     const template = await adminAPI.settings.getEmailTemplate(
       selectedEvent.value,
@@ -611,6 +526,7 @@ async function loadTemplate() {
     applyTemplate(template);
     await refreshPreview();
   } catch (err: unknown) {
+    copy.lose();
     appStore.showError(extractApiErrorMessage(err, t("common.error")));
   } finally {
     loadingTemplate.value = false;
@@ -619,6 +535,7 @@ async function loadTemplate() {
 
 async function loadTemplateList() {
   loadingList.value = true;
+  listLost.value = false;
   try {
     const response = await adminAPI.settings.getEmailTemplates();
     eventOptions.value = response.events.map(normalizeEventOption);
@@ -631,6 +548,7 @@ async function loadTemplateList() {
     initializingSelection.value = false;
   } catch (err: unknown) {
     initializingSelection.value = false;
+    listLost.value = true;
     appStore.showError(extractApiErrorMessage(err, t("common.error")));
   } finally {
     loadingList.value = false;
@@ -733,3 +651,23 @@ onMounted(() => {
   void loadTemplateList();
 });
 </script>
+
+<style scoped>
+.template-choice > .ag-tool-room { background: var(--ag-paper); }
+:root body .template-line:not(#ag) { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; margin: 0; padding: 12px 24px; line-height: var(--ag-lead-body); text-align: center; }
+/* Source and preview: the same two fields side by side, the second as tall as the room. */
+.template-side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--ag-u); padding: calc(var(--ag-u) * 1.5); background: var(--ag-paper); }
+.template-fill { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+:root body .template-fill > textarea:not(#ag) { display: block; width: 100%; height: 480px; margin: 0; resize: none; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+.template-mail { gap: 0; }
+.template-preview-name { display: flex; justify-content: space-between; }
+.template-window { display: grid; grid-template-rows: var(--ag-control) minmax(0, 1fr); min-width: 0; border: 1px solid var(--ag-rule); }
+:root body .template-window > p:not(#ag) { margin: 0; padding: 0 16px; overflow: hidden; border-bottom: 1px solid var(--ag-rule); line-height: calc(var(--ag-control) - 2px); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.template-window > iframe { display: block; width: 100%; height: 100%; min-height: 0; border: 0; background: #fff; }
+/* Every value the mail can carry, in one grid; a click copies it. */
+/* Seven rows and half of the next, then it scrolls: a daily report has sixty values. */
+.template-tokens { display: grid; gap: 1px; max-height: 307px; overflow-y: auto; background: var(--ag-rule); }
+:root body .template-tokens > button:not(#ag) { min-height: var(--ag-control); padding: 4px 8px; background: var(--ag-paper); font-family: var(--ag-font-mono); font-size: var(--ag-type-caption); line-height: 16px; text-align: center; overflow-wrap: anywhere; }
+:root body .template-tokens > button:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+@media (max-width: 767px) { .template-side { padding: var(--ag-u); } :root body .template-fill > textarea:not(#ag) { height: 360px; } .template-window { height: 440px; } }
+</style>

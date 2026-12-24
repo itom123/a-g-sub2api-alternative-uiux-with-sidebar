@@ -676,7 +676,7 @@ describe('OidcCallbackView', () => {
     expect(wrapper.text()).toContain('o***g@example.com')
     expect(login2FA).not.toHaveBeenCalled()
 
-    await wrapper.get('[data-testid="oidc-bind-login-totp"]').setValue('123456')
+    await wrapper.get('[data-testid="oidc-bind-login-totp"] input[autocomplete="one-time-code"]').setValue('123456')
     await wrapper.get('[data-testid="oidc-bind-login-totp-submit"]').trigger('click')
     await flushPromises()
 
@@ -686,5 +686,40 @@ describe('OidcCallbackView', () => {
     })
     expect(setToken).toHaveBeenCalledWith('2fa-access-token')
     expect(replace).toHaveBeenCalledWith('/profile')
+  })
+
+  it('keeps waiting while an accepted account loads and says why only when that fails', async () => {
+    exchangePendingOAuthCompletion.mockResolvedValue({ step: 'bind_login_required', redirect: '/profile', email: 'existing@example.com' })
+    apiClientPost.mockResolvedValue({ data: { access_token: 'accepted-token' } })
+    let fail: (error: Error) => void = () => {}
+    setToken.mockReturnValue(new Promise((_resolve, reject) => { fail = reject }))
+    const wrapper = mount(OidcCallbackView, {
+      global: {
+        stubs: { AuthLayout: { template: '<div><slot /></div>' }, Icon: true, RouterLink: { template: '<a><slot /></a>' } }
+      }
+    })
+    await flushPromises()
+    await wrapper.get('[data-testid="oidc-bind-login-password"]').setValue('secret-password')
+    await wrapper.get('[data-testid="oidc-bind-login-submit"]').trigger('click')
+    await flushPromises()
+    expect(setToken).toHaveBeenCalledWith('accepted-token')
+    expect(wrapper.get('[data-step]').attributes('data-step')).toBe('wait')
+
+    fail(new Error('profile unavailable'))
+    await flushPromises()
+    expect(wrapper.get('[data-step]').attributes('data-step')).toBe('failed')
+    expect(wrapper.get('[role="alert"]').text()).toBe('profile unavailable')
+  })
+
+  it('says why the sign-in stopped in the page, and not a second time in a toast', async () => {
+    exchangePendingOAuthCompletion.mockRejectedValue(new Error('code expired'))
+    const wrapper = mount(OidcCallbackView, {
+      global: {
+        stubs: { AuthLayout: { template: '<div><slot /></div>' }, Icon: true, RouterLink: { template: '<a><slot /></a>' } }
+      }
+    })
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe('code expired')
+    expect(showError).not.toHaveBeenCalled()
   })
 })

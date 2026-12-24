@@ -128,7 +128,7 @@ for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
         return route.fulfill({ json: { code: 0, data: saved ?? config } })
       })
       await page.goto('/admin/channels/monitor', { waitUntil: 'domcontentloaded' })
-      await page.locator('.channel-overview-header-actions > .btn').click()
+      await page.locator('.channel-overview-controls > .btn').click()
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible()
       await expect(dialog).toHaveCSS('opacity', '1')
@@ -136,7 +136,9 @@ for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
       await expect(dialog.locator('.modal-content')).toHaveCSS('background-color', theme === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)')
       await expect(dialog.locator('.monitor-settings input[type="number"]').first()).toBeVisible()
       await expect(dialog.locator('.monitor-settings h2')).toHaveCount(0)
-      await expect(dialog.locator('.monitor-settings-toolbar .ag-icon')).toHaveCount(1)
+      // One floor, one button, in sight wherever the dialog is scrolled to.
+      await expect(dialog.locator('.monitor-settings-floor button')).toHaveCount(1)
+      await expect(dialog.locator('.monitor-settings-floor button')).toBeInViewport()
       const layout = await dialog.locator('.monitor-settings').evaluate(el => ({
         overflow: el.scrollWidth - el.clientWidth,
         clipped: [...el.querySelectorAll<HTMLElement>('input, select, button, .ag-switch')].filter(n => n.getClientRects().length && n.getBoundingClientRect().right > el.getBoundingClientRect().right + 1).map(n => n.className),
@@ -148,11 +150,11 @@ for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
       await page.screenshot({ path: info.outputPath('monitor-settings.png'), scale: 'css' })
       await dialog.locator('.monitor-settings-thresholds').scrollIntoViewIfNeeded()
       await page.screenshot({ path: info.outputPath('monitor-settings-thresholds.png'), scale: 'css' })
-      await dialog.locator('.monitor-settings-toolbar button').click()
+      await dialog.locator('.monitor-settings-floor button').click()
       await expect.poll(() => saved?.health_thresholds.minimum_sample).toBe(80)
       expect(saved?.platforms).toEqual(config.platforms)
       expect(saved?.ignored_error_categories).toEqual(config.ignored_error_categories)
-      await expect(dialog.locator('.monitor-settings-toolbar button')).toBeDisabled()
+      await expect(dialog.locator('.monitor-settings-floor button')).toBeDisabled()
       await dialog.getByRole('button', { name: locale === 'zh' ? '关闭对话框' : 'Close modal' }).click()
       await expect(dialog).not.toBeVisible()
     })

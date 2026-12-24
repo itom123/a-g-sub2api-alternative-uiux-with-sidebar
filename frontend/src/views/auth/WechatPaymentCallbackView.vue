@@ -1,62 +1,32 @@
 <template>
-  <div class="min-h-screen bg-gray-50 px-4 py-10 dark:bg-dark-900">
-    <div class="mx-auto max-w-2xl">
-      <div class="card p-6">
-        <h1 class="text-lg font-semibold text-gray-900 dark:text-white">
-          {{ callbackTitleText }}
-        </h1>
-        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
-          {{ errorMessage || callbackProcessingText }}
-        </p>
-
-        <PageLoading v-if="!errorMessage">
-          <h1 class="text-lg font-semibold">{{ callbackTitleText }}</h1>
-          <p class="mt-2 text-sm">{{ callbackProcessingText }}</p>
-        </PageLoading>
-
-        <div
-          v-else
-          class="mt-6 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-dark-700 dark:bg-dark-800/80"
-        >
-          <p class="text-sm text-gray-700 dark:text-gray-300">
-            {{ errorMessage }}
-          </p>
-          <button
-            class="btn btn-primary mt-4"
-            type="button"
-            @click="goBackToPayment"
-          >
-            {{ backToPaymentText }}
-          </button>
-        </div>
+  <AuthLayout :log="false" :title="t(errorMessage ? 'auth.wechatPayment.failedTitle' : 'auth.wechatPayment.callbackTitle')">
+    <div class="ag-auth-step">
+      <div class="ag-auth-body ag-auth-say">
+        <p v-if="errorMessage" role="alert"><Sentences :text="errorMessage" /></p>
+        <LoadingSpinner v-else />
+      </div>
+      <div class="ag-floor">
+        <button class="btn" :class="errorMessage ? 'btn-primary' : 'btn-secondary'" type="button" @click="goBackToPayment">
+          {{ t('auth.wechatPayment.backToPayment') }}
+        </button>
       </div>
     </div>
-  </div>
+  </AuthLayout>
 </template>
 
 <script setup lang="ts">
-import PageLoading from '@/components/common/PageLoading.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { useAppStore } from '@/stores'
+import { AuthLayout } from '@/components/layout'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import Sentences from '@/components/auth/Sentences.vue'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const appStore = useAppStore()
 
 const errorMessage = ref('')
-
-watch(errorMessage, (message) => {
-  if (message) {
-    appStore.showError(message)
-  }
-})
-
-const callbackProcessingText = computed(() => t('auth.wechatPayment.callbackProcessing'))
-const callbackTitleText = computed(() => t('auth.wechatPayment.callbackTitle'))
-const backToPaymentText = computed(() => t('auth.wechatPayment.backToPayment'))
 
 function readQueryString(key: string): string {
   const value = route.query[key]
