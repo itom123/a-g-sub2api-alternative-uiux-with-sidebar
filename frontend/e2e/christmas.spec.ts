@@ -3,6 +3,10 @@ import { prepare } from './fixtures'
 
 // The Christmas event ends by itself: delete this file with components/seasonal.
 const DURING = new Date('2026-12-28T12:00:00+08:00')
+async function prepareSnow(page: Page, theme: 'light' | 'dark', authenticated: boolean) {
+  await prepare(page, theme, authenticated)
+  await page.route('**/ChristmasSnow*', (route) => route.continue())
+}
 const paintedSnow = (page: Page) => page.locator('.ag-snow').evaluate((canvas: HTMLCanvasElement) => {
   const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
   return data.some((value, index) => index % 4 === 3 && value > 0)
@@ -11,7 +15,7 @@ const paintedSnow = (page: Page) => page.locator('.ag-snow').evaluate((canvas: H
 for (const path of ['/home', '/login', '/keys']) {
   test(`snow lies on the paper and takes no pointer · ${path}`, async ({ page }) => {
     await page.clock.install({ time: DURING })
-    await prepare(page, 'light', path === '/keys')
+    await prepareSnow(page, 'light', path === '/keys')
     await page.goto(path)
     await expect(page.locator('.ag-mark .ag-hats:visible').first()).toBeVisible()
     await expect.poll(() => paintedSnow(page)).toBe(true)
@@ -28,7 +32,7 @@ for (const path of ['/home', '/login', '/keys']) {
 test('reduced motion keeps the hats and draws no snow', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install({ time: DURING })
-  await prepare(page, 'light', false)
+  await prepareSnow(page, 'light', false)
   await page.goto('/login')
   await expect(page.locator('.ag-hats').first()).toBeVisible()
   await expect(page.locator('.ag-snow')).toBeAttached()
@@ -38,7 +42,7 @@ test('reduced motion keeps the hats and draws no snow', async ({ page }) => {
 
 test('the event ends in an open tab, and a new visit loads none of it', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-31T23:59:50+08:00') })
-  await prepare(page, 'light', false)
+  await prepareSnow(page, 'light', false)
   await page.goto('/login')
   await expect(page.locator('.ag-snow')).toBeAttached()
   await page.clock.fastForward(15_000)

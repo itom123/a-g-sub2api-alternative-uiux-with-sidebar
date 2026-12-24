@@ -1335,5 +1335,5 @@ account, group and channel forms are equal before and after.
   clock of the mark (`glitchClock.ts`). With reduced motion there is no snow.
 - The hats are a layer on the mark. `agMark.ts` does not change.
 - After the event, remove it: delete `components/seasonal` and
-  `e2e/christmas.spec.ts`. Then remove its lines from `App.vue` and
-  `AgGlitchMark.vue`, and this section.
+  `e2e/christmas.spec.ts`. Then remove its lines from `App.vue`,
+  `AgGlitchMark.vue` and `e2e/fixtures.ts`, and this section.

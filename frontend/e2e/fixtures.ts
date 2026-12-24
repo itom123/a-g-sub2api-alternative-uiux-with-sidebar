@@ -388,6 +388,9 @@ export async function prepare(page: Page, theme: 'light' | 'dark', authenticated
   await page.route('**/setup/status', route => route.fulfill({ json: { code: 0, data: {
     needs_setup: new URL(route.request().frame().url()).pathname === '/setup', step: 'complete',
   } } }))
+  // The suite describes the everyday pages, whatever the date. christmas.spec.ts asks for the real snow; remove this
+  // route with the event (docs/fork/CUSTOMIZATIONS.md, section 42).
+  if (!process.env.PORTAL_WITH_SNOW) await page.route('**/ChristmasSnow*', route => route.fulfill({ contentType: 'text/javascript', body: 'export default { render: () => null }' }))
   const currentUser = { ...user, ...profileOverrides, role }
   const currentSettings = { ...settings, ...publicSettingsOverrides }
   await page.addInitScript(({ theme, authenticated, user, settings, locale }) => {
