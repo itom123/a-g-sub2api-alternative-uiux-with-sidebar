@@ -43,11 +43,11 @@
 
         <ViewTabs v-model="view" id-base="fleet" :tabs="views" :label="t('fleet.views')" />
 
-        <div v-if="view === 'models'" id="fleet-panel-models" class="ag-set" role="tabpanel" aria-labelledby="fleet-tab-models">
+        <div v-if="view === 'models'" id="fleet-panel-models" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" aria-labelledby="fleet-tab-models">
           <FleetModels :workspaces="items" @saved="refresh()" />
         </div>
 
-        <div v-if="view === 'workspaces'" id="fleet-panel-workspaces" class="ag-set" role="tabpanel" aria-labelledby="fleet-tab-workspaces">
+        <div v-if="view === 'workspaces'" id="fleet-panel-workspaces" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" aria-labelledby="fleet-tab-workspaces">
         <RecordToolbar v-if="items.length">
           <template #search>
             <div class="relative">
@@ -191,7 +191,7 @@
 
         </div>
 
-        <div v-if="view === 'members'" id="fleet-panel-members" class="ag-set" role="tabpanel" aria-labelledby="fleet-tab-members">
+        <div v-if="view === 'members'" id="fleet-panel-members" class="ag-rooms" style="--ag-rooms: 1" role="tabpanel" aria-labelledby="fleet-tab-members">
           <DataTable :columns="memberColumns" :data="members" row-key="user_id" :loading="loading && !members.length" :actions-count="1">
             <template #cell-email="{ row }"><div class="ag-cell-lines"><span class="fleet-member" :title="row.email"><template v-for="(part, index) in breakAfter(row.email)" :key="index">{{ part }}<wbr /></template></span><span v-if="row.username" class="ag-cell-note">{{ row.username }}</span></div></template>
             <template #cell-granted_at="{ value }">{{ formatDate(value) }}</template>
@@ -349,7 +349,7 @@ function factsOf(item: OpenClawAdminInstance): Fact[] {
     { label: t('fleet.lastCall'), value: item.last_request_at ? formatRelativeTime(item.last_request_at) : '', title: item.last_request_at && formatDate(item.last_request_at), datetime: item.last_request_at },
     ...item.default_model ? [{ label: t('fleet.defaultModel'), value: `${item.default_model} · ${t(item.default_model === item.fleet_default_model ? 'fleet.follows' : 'fleet.own')}`, title: readLabel(item) }] : [],
     ...item.agents.map(agent => ({ label: agent.id, value: agent.model })),
-    ...item.chats.length ? [{ label: t('fleet.pickedChats'), value: pickedChats(item), wide: true }] : [],
+    ...item.chats.length ? [{ label: t('fleet.pickedChats'), value: pickedChats(item) }] : [],
     ...connectionsOf(item).map(connection => ({ label: serviceName(connection), value: `${connection.status === 'connected' ? '' : '▲ '}${stateLabel(connection.status)}` })),
   ]
 }

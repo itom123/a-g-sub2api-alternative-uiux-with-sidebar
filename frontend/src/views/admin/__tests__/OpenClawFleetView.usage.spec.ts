@@ -507,7 +507,8 @@ describe('OpenClaw fleet usage', () => {
     }
     setFleet.mockClear()
     const words = await choose('fleet-scope-followers')
-    expect(words).toContain('One workspace chose its own default.')
+    expect(words).toContain('One workspace chose its own default. All replaces that choice.')
+    expect(words).toContain('One workspace was not read and counts as following.')
     expect(words).toContain('All 3')
     expect(words).toContain('Only the 2 that follow')
     expect(setFleet.mock.calls).toEqual([[[...models, 'gpt-5.4'], 'gpt-6.3-astra', 'followers']])
@@ -528,6 +529,14 @@ describe('OpenClaw fleet usage', () => {
     await flushPromises()
     expect(setFleet).toHaveBeenCalledWith(['gpt-5.6-sol', 'gpt-6-luna'], 'gpt-5.6-sol', 'all')
     wrapper.unmount()
+
+    // Everybody uses it: there is nothing to replace, and no button that says so.
+    listInstances.mockResolvedValue([workspace(), workspace({ id: 3 })])
+    const agreed = await mountFleet()
+    await agreed.get('[data-testid="fleet-view-models"]').trigger('click')
+    await flushPromises()
+    expect(agreed.find('[data-testid="fleet-default-all"]').exists()).toBe(false)
+    agreed.unmount()
   })
 
   it('says on the tab that a workspace is out of step while another view hides it', async () => {
