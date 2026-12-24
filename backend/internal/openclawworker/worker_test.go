@@ -12,25 +12,21 @@ import (
 )
 
 func TestConfigureSpecifiesResponsesProtocol(t *testing.T) {
-	dir := t.TempDir()
-	capture := filepath.Join(dir, "patch.json")
-	// Capture the exact patch sent to the cell, without contacting a gateway.
-	if err := os.WriteFile(filepath.Join(dir, "podman"), []byte("#!/bin/sh\ncat > \"$CLAW_TEST_PATCH\"\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("CLAW_TEST_PATCH", capture)
-	w := &Worker{}
+	// Capture the exact patch sent to a new cell, without contacting a gateway.
+	var data []byte
+	w := &Worker{cellRun: func(_ context.Context, _ string, input []byte, args ...string) ([]byte, error) {
+		if args[0] == "node" {
+			return []byte("{}"), nil
+		}
+		data = input
+		return nil, nil
+	}}
 	mapping := modelMapping{
 		GatewayURL: "https://gateway.example/v1", APIKey: strings.Repeat("x", 32),
 		DefaultModel: "test", Models: []modelAlias{{Alias: "test", Model: "test"}, {Alias: "second", Model: "second-model"}},
 	}
 	for range 2 {
 		if err := w.configure(context.Background(), "u1-123456789abc", mapping); err != nil {
-			t.Fatal(err)
-		}
-		data, err := os.ReadFile(capture)
-		if err != nil {
 			t.Fatal(err)
 		}
 		var patch struct {

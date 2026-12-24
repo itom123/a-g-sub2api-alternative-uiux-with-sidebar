@@ -186,28 +186,24 @@ export interface OpenClawAdminInstance extends OpenClawInstance {
   billing_group: string
   billing_rate: number
   api_key_status: string
-  /** Models the workspace offers: its billing group's allowlist, narrowed when an admin chose its models. */
+  /** Every model the fleet offers: what this workspace's switches choose from. */
+  available_models: string[]
+  /** The ones this workspace offers. */
   allowed_models: string[]
-  default_model: string
-  /** Every model the billing group lets a workspace offer (what the admin toggles choose from). */
-  available_models?: string[]
-  /** The billing group's own default, used when the workspace has no choice of its own. */
-  group_default_model?: string
-  /** True when an administrator chose this workspace's models or default. */
+  /** True when models were switched off for this workspace alone. */
   models_customized?: boolean
-  /**
-   * `group` when the group's allowlist chose the models, `defaults` when it allows every model,
-   * `fallback` when the allowlist names no model a workspace can offer (built-in list used).
-   */
-  models_source: 'group' | 'defaults' | 'fallback'
+  /** What the workspace really starts with, as read from it at `models_read_at`; empty without a reading. */
+  default_model: string
+  fleet_default_model: string
+  models_read_at?: string
+  /** The workspace's other agents and their models. */
+  agents: Array<{ id: string; model: string }>
+  /** Chats whose user picked another model than their agent's. */
+  chats: Array<{ agent: string; model: string; count: number }>
   mapping_enabled: boolean
   mapping_error?: string
-  /**
-   * Whether the tenant cell already holds `allowed_models`. `unconfirmed`: the background
-   * sync is off and the cell has no record of holding them; Repair sends them.
-   */
-  model_sync?: 'synced' | 'pending' | 'failed' | 'unconfirmed'
-  model_synced_at?: string
+  /** Whether the workspace holds what it should; `unread`: AG has no reading of it. */
+  model_sync?: 'synced' | 'pending' | 'failed' | 'unread'
   connections: OpenClawAdminConnection[]
   connection_count: number
   connected_count: number
@@ -323,8 +319,32 @@ export async function deleteOpenClawConnection(instanceId: number, connectionId:
   await apiClient.delete(`/openclaw/instances/${instanceId}/connections/${connectionId}`)
 }
 
-export async function listAdminOpenClawInstances(): Promise<OpenClawAdminInstance[]> {
-  const { data } = await apiClient.get<ListResponse<OpenClawAdminInstance>>('/admin/openclaw/instances')
+/** The models every workspace offers, and the default new ones start with. */
+export interface OpenClawFleetModels {
+  default_model: string
+  models: Array<{ id: string; on: boolean }>
+  /** `group`: the billing group's allowlist bounds the list; `fallback`: it names no model a workspace can offer. */
+  source: 'catalogue' | 'group' | 'fallback'
+  group: string
+}
+
+/** Whom a new default reaches: the workspaces that use the old one, or every workspace. */
+export type OpenClawDefaultScope = 'followers' | 'all'
+
+export async function getAdminOpenClawModels(): Promise<OpenClawFleetModels> {
+  const { data } = await apiClient.get<OpenClawFleetModels>('/admin/openclaw/models')
+  return data
+}
+
+/** Saved at once; the live workspaces follow within seconds. */
+export async function setAdminOpenClawModels(models: string[], defaultModel: string, scope: OpenClawDefaultScope): Promise<OpenClawFleetModels> {
+  const { data } = await apiClient.put<OpenClawFleetModels>('/admin/openclaw/models', { models, default_model: defaultModel, scope })
+  return data
+}
+
+/** Without `live` the last reading; `models` reads every workspace first, `chats` also counts chats on other models. */
+export async function listAdminOpenClawInstances(live?: 'models' | 'chats'): Promise<OpenClawAdminInstance[]> {
+  const { data } = await apiClient.get<ListResponse<OpenClawAdminInstance>>('/admin/openclaw/instances', live ? { params: { live }, timeout: 60000 } : undefined)
   return data.items
 }
 
@@ -333,20 +353,21 @@ export async function deleteAdminOpenClawInstance(id: number): Promise<OpenClawI
   return data
 }
 
-/** Choose which of the group's models a workspace offers, and its default; applied to the workspace at once. */
-export async function setAdminOpenClawInstanceModels(id: number, models: string[], defaultModel: string): Promise<OpenClawInstance> {
-  const { data } = await apiClient.put<OpenClawInstance>(`/admin/openclaw/instances/${id}/models`, { models, default_model: defaultModel })
-  return data
+/** A write is answered when the workspace holds it, which can take longer than other requests. */
+const workspaceWrite = { timeout: 120000 }
+
+/** Choose which models a workspace offers, and its default ('' keeps the one it has). */
+export async function setAdminOpenClawInstanceModels(id: number, models: string[], defaultModel: string): Promise<void> {
+  await apiClient.put(`/admin/openclaw/instances/${id}/models`, { models, default_model: defaultModel }, workspaceWrite)
 }
 
-/** Return a workspace to its billing group's models and default; applied to the workspace at once. */
-export async function clearAdminOpenClawInstanceModels(id: number): Promise<OpenClawInstance> {
-  const { data } = await apiClient.delete<OpenClawInstance>(`/admin/openclaw/instances/${id}/models`)
-  return data
+/** Return a workspace to the fleet's models and default. */
+export async function clearAdminOpenClawInstanceModels(id: number): Promise<void> {
+  await apiClient.delete(`/admin/openclaw/instances/${id}/models`, workspaceWrite)
 }
 
 export async function reconcileAdminOpenClawInstance(id: number): Promise<OpenClawInstance> {
-  const { data } = await apiClient.post<OpenClawInstance>(`/admin/openclaw/instances/${id}/reconcile`)
+  const { data } = await apiClient.post<OpenClawInstance>(`/admin/openclaw/instances/${id}/reconcile`, undefined, workspaceWrite)
   return data
 }
 

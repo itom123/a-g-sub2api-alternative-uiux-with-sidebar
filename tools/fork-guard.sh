@@ -349,19 +349,21 @@ require_text "$ocw/worker.go" "startWeChatChannelIfStopped(" "WeChat login resta
 
 # 10. OpenClaw models follow the billing group (docs/fork/CUSTOMIZATIONS.md, section 10).
 if [[ -f backend/internal/service/openclaw_models.go ]]; then ok "present: backend/internal/service/openclaw_models.go"; else fail "fork-owned file present: backend/internal/service/openclaw_models.go"; fi
-require_text backend/internal/service/openclaw_models.go "func openClawSupportedModels(group *Group)" "workspace models come from the billing group"
-require_text backend/internal/service/openclaw.go "s.workspaceModelMapping(ctx," "cell mapping is built from the billing group"
+require_text backend/internal/service/openclaw_models.go "func (p *openClawModelPolicy) join(served []string)" "models of a new release join the ClawHub pool by themselves"
+require_text backend/internal/service/wire.go "svc.SetModelCatalog(gateway)" "the pool follows what the billing group's accounts serve"
+require_text backend/internal/service/openclaw_live_models.go "func (s *OpenClawService) DeliverModels(" "live cells are read, compared with the policy and written only when they differ"
 require_text backend/internal/service/wire.go "svc.StartModelSyncWorker(" "group model changes reach live cells"
 require_text frontend/src/views/admin/OpenClawFleetView.vue 'data-testid="fleet-services"' "fleet lists each workspace's services"
-require_text frontend/src/views/admin/OpenClawFleetView.vue 'data-testid="fleet-model-toggle"' "administrators switch a workspace's models and default on the fleet page"
-require_text backend/internal/service/openclaw_workspace_models.go 'openClawWorkspaceModelsSetting = "openclaw_workspace_models"' "per-workspace model choices live in a settings row and only narrow the group"
+require_text frontend/src/components/openclaw/ModelSwitches.vue 'data-testid="fleet-model-toggle"' "administrators switch models for the fleet and for one workspace"
+require_text frontend/src/views/admin/OpenClawFleetView.vue "<FleetModels " "the fleet page changes models and the default of all workspaces"
+require_text backend/internal/service/openclaw_models.go 'openClawModelPolicySetting = "openclaw_models"' "one stored model policy for all workspaces"
 require_text backend/internal/service/openclaw.go "s.workspaceMapping(ctx, instance.TenantSlug," "provision and Repair apply the workspace's model choice"
 require_text backend/internal/service/openclaw_reconcile.go "openClawPendingSetupTTL = 24 * time.Hour" "unfinished set-ups expire after a day"
 require_text backend/internal/service/wire.go "svc.StartConnectionReconciler(" "connection records follow the cells' channels"
 require_text backend/internal/openclawworker/worker.go 'case "channels":' "worker reports a cell's channels"
-require_text backend/internal/service/openclaw_models.go 'openClawModelSyncSetting = "openclaw_cell_model_sync"' "delivered model lists survive restarts, so a deploy rewrites no cell"
+require_text backend/internal/openclawworker/cell_models.go '"--replace-path", cellModelsPath' "model writes bypass the image's wrapper, which forces gpt-5.6-terra"
 require_text backend/internal/service/openclaw_models.go "s.apiKeys.findOpenClawGroup(ctx)" "the background pass never creates or repairs the group"
-require_text backend/internal/service/openclaw_models.go 'os.Getenv("OPENCLAW_MODEL_SYNC_ENABLED")) == "1"' "the background model sync stays opt-in"
+require_text backend/internal/service/openclaw_live_models.go 'os.Getenv("OPENCLAW_MODEL_SYNC_ENABLED")) != "0"' "the model delivery can be stopped"
 require_text frontend/src/views/user/ConnectionsView.vue 'data-testid="services-metric"' "customer card counts the services the workspace offers"
 
 # 7. No upstream tutorial or branding (docs/fork/CUSTOMIZATIONS.md, section 7).
@@ -549,6 +551,7 @@ else
 		backend/internal/server/routes/glaud_session_test.go
 		backend/internal/openclawworker/worker_test.go
 		backend/internal/openclawworker/cell_channels_test.go
+		backend/internal/openclawworker/cell_models_test.go
 	)
 	declare -A pkg_tests=()
 	expected=0

@@ -6,395 +6,592 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"errors"
+	"io"
+	"maps"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
-
-	"github.com/DATA-DOG/go-sqlmock"
+	"time"
 )
 
-type modelSyncFleetStub struct {
-	OpenClawFleetClient
-	mu         sync.Mutex
-	configured map[string][]OpenClawModelMapping
-	fail       map[string]error
+// modelStore is the settings table and the workspace list behind database/sql. A transaction holds the row lock until
+// it ends and leaves nothing behind when it is rolled back.
+type modelStore struct {
+	mu       sync.Mutex
+	row      sync.Mutex
+	settings map[string]string
+	cells    []openClawModelCell
+	writes   int
 }
 
-func (f *modelSyncFleetStub) Enabled() bool { return true }
+func (d *modelStore) Connect(context.Context) (driver.Conn, error) { return &modelConn{store: d}, nil }
+func (d *modelStore) Driver() driver.Driver                        { return nil }
 
-func (f *modelSyncFleetStub) Configure(_ context.Context, tenant string, mapping OpenClawModelMapping) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.configured == nil {
-		f.configured = make(map[string][]OpenClawModelMapping)
+type modelConn struct {
+	store  *modelStore
+	before map[string]string
+}
+
+func (c *modelConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("not used") }
+func (c *modelConn) Close() error                        { return nil }
+func (c *modelConn) Begin() (driver.Tx, error) {
+	c.store.row.Lock()
+	c.store.mu.Lock()
+	defer c.store.mu.Unlock()
+	c.before = maps.Clone(c.store.settings)
+	return c, nil
+}
+func (c *modelConn) Commit() error { c.store.row.Unlock(); return nil }
+func (c *modelConn) Rollback() error {
+	c.store.mu.Lock()
+	c.store.settings = c.before
+	c.store.mu.Unlock()
+	c.store.row.Unlock()
+	return nil
+}
+
+func (c *modelConn) ExecContext(_ context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	c.store.mu.Lock()
+	defer c.store.mu.Unlock()
+	key := args[0].Value.(string)
+	if strings.HasPrefix(query, "INSERT INTO settings") {
+		if _, ok := c.store.settings[key]; !ok {
+			c.store.settings[key] = ""
+		}
+		return driver.RowsAffected(1), nil
 	}
-	f.configured[tenant] = append(f.configured[tenant], mapping)
-	return f.fail[tenant]
+	c.store.settings[key] = args[1].Value.(string)
+	c.store.writes++
+	return driver.RowsAffected(1), nil
 }
 
-func (f *modelSyncFleetStub) writes(tenant string) []OpenClawModelMapping {
+func (c *modelConn) QueryContext(_ context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
+	c.store.mu.Lock()
+	defer c.store.mu.Unlock()
+	switch {
+	case strings.HasPrefix(query, "SELECT value FROM settings"):
+		if value, ok := c.store.settings[args[0].Value.(string)]; ok {
+			return &modelRows{columns: 1, rows: [][]driver.Value{{value}}}, nil
+		}
+		return &modelRows{columns: 1}, nil
+	case strings.HasPrefix(query, "SELECT deletion_scheduled_at"):
+		return &modelRows{columns: 1, rows: [][]driver.Value{{nil}}}, nil
+	}
+	rows := &modelRows{columns: 3}
+	for i, cell := range c.store.cells {
+		if len(args) == 0 || args[0].Value.(int64) == int64(i+1) {
+			rows.rows = append(rows.rows, []driver.Value{cell.tenant, cell.apiKeyID, map[bool]string{true: "running", false: "stopped"}[cell.live]})
+		}
+	}
+	return rows, nil
+}
+
+type modelRows struct {
+	columns int
+	rows    [][]driver.Value
+}
+
+func (r *modelRows) Columns() []string { return make([]string, r.columns) }
+func (r *modelRows) Close() error      { return nil }
+func (r *modelRows) Next(dest []driver.Value) error {
+	if len(r.rows) == 0 {
+		return io.EOF
+	}
+	copy(dest, r.rows[0])
+	r.rows = r.rows[1:]
+	return nil
+}
+
+// modelFleet answers as the worker does (openclawworker/cell_models.go).
+type modelFleet struct {
+	OpenClawFleetClient
+	mu     sync.Mutex
+	cells  map[string]*OpenClawCellModels
+	fail   map[string]error
+	writes []string
+}
+
+func (f *modelFleet) Enabled() bool { return true }
+
+func (f *modelFleet) Models(_ context.Context, tenant string, chats bool) (OpenClawCellModels, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]OpenClawModelMapping(nil), f.configured[tenant]...)
+	cell := *f.cells[tenant]
+	if !chats {
+		cell.Chats = nil
+	}
+	return cell, nil
 }
 
-type modelSyncKeyRepoStub struct {
+func (f *modelFleet) ApplyModels(_ context.Context, tenant string, mapping OpenClawModelMapping) (OpenClawCellModels, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.writes = append(f.writes, tenant)
+	if err := f.fail[tenant]; err != nil {
+		return OpenClawCellModels{}, err
+	}
+	cell := f.cells[tenant]
+	cell.Models = nil
+	for _, model := range mapping.Models {
+		cell.Models = append(cell.Models, model.Model)
+	}
+	if mapping.SetDefault || !slices.Contains(cell.Models, cell.Default) {
+		cell.Default = mapping.DefaultModel
+	}
+	cell.Key = openClawKeyMark(mapping.APIKey)
+	return OpenClawCellModels{Default: cell.Default, Models: cell.Models, Agents: cell.Agents, Key: cell.Key}, nil
+}
+
+func (f *modelFleet) defaults() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for _, tenant := range slices.Sorted(maps.Keys(f.cells)) {
+		out = append(out, f.cells[tenant].Default)
+	}
+	return out
+}
+
+type modelKeys struct {
 	APIKeyRepository
 	keys map[int64]string
 }
 
-func (r *modelSyncKeyRepoStub) GetByID(_ context.Context, id int64) (*APIKey, error) {
-	key, ok := r.keys[id]
-	if !ok {
-		return nil, ErrAPIKeyNotFound
-	}
-	return &APIKey{ID: id, Key: key}, nil
+func (r *modelKeys) GetByID(_ context.Context, id int64) (*APIKey, error) {
+	return &APIKey{ID: id, Key: r.keys[id]}, nil
 }
 
-const syncCellsQuery = `SELECT i\.tenant_slug, link\.api_key_id, i\.status\s+FROM openclaw_instances i`
-const syncStateRead = `SELECT value FROM settings WHERE key = \$1`
-const syncStateWrite = `INSERT INTO settings \(key, value, updated_at\)`
+type modelCatalog struct{ served []string }
 
-type syncCell struct {
-	tenant string
-	keyID  int64
-	status string
+func (c *modelCatalog) GetAvailableModels(context.Context, *int64, string) []string { return c.served }
+
+type modelLab struct {
+	*OpenClawService
+	store   *modelStore
+	fleet   *modelFleet
+	group   *Group
+	keys    *modelKeys
+	catalog *modelCatalog
 }
 
-// expectWorkspaceChoices: every sync pass reads the workspaces' own model choices (none here).
-func expectWorkspaceChoices(mock sqlmock.Sqlmock) {
-	mock.ExpectQuery(syncStateRead).WithArgs(openClawWorkspaceModelsSetting).WillReturnRows(sqlmock.NewRows([]string{"value"}))
-}
+const (
+	cellA = "u1-aaaaaaaaaaaa"
+	cellB = "u2-bbbbbbbbbbbb"
+	cellC = "u3-cccccccccccc"
+)
 
-func expectSyncCells(mock sqlmock.Sqlmock, cells ...syncCell) {
-	rows := sqlmock.NewRows([]string{"tenant_slug", "api_key_id", "status"})
-	for _, cell := range cells {
-		rows.AddRow(cell.tenant, cell.keyID, cell.status)
-	}
-	mock.ExpectQuery(syncCellsQuery).WillReturnRows(rows)
-}
-
-// storedSync captures the JSON written to the settings row.
-type storedSync struct {
-	value openClawModelSyncState
-}
-
-func (c *storedSync) Match(v driver.Value) bool {
-	raw, ok := v.(string)
-	if !ok {
-		return false
-	}
-	c.value = openClawModelSyncState{}
-	return json.Unmarshal([]byte(raw), &c.value) == nil
-}
-
-func syncTestGroup() *Group {
-	return &Group{
-		ID: 52, Name: OpenClawBillingGroupName, Description: OpenClawBillingGroupDescription,
-		Platform: PlatformOpenAI, RateMultiplier: 0.3, Status: StatusActive,
-		SubscriptionType: SubscriptionTypeStandard, MaxReasoningEffort: "max",
-		MaxReasoningEffortOverLimit: ReasoningEffortOverLimitDowngrade,
-		ModelAllowlist:              GroupModelAllowlist{Enabled: true, Models: []string{"gpt-5.6-sol", "gpt-6-sol"}},
-	}
-}
-
-func newSyncService(t *testing.T, group *Group, fleet *modelSyncFleetStub, keys map[int64]string) (*OpenClawService, sqlmock.Sqlmock, *openClawGroupRepoStub) {
+// newModelLab has three workspaces that start with gpt-5.6-terra, except the third, whose user chose gpt-6-luna.
+func newModelLab(t *testing.T) *modelLab {
 	t.Helper()
 	t.Setenv("OPENCLAW_MODEL_GATEWAY_BASE_URL", "https://gateway.example/v1")
-	t.Setenv("OPENCLAW_MODEL_MAPPING_JSON", "")
-	db, mock, err := sqlmock.New()
+	t.Setenv("OPENCLAW_MODEL_MAPPING_JSON", `{"default_model":"gpt-5.6-terra","models":[{"alias":"gpt-5.6","model":"gpt-5.6-sol"}]}`)
+	lab := &modelLab{
+		store:   &modelStore{settings: map[string]string{}, cells: []openClawModelCell{{cellA, 10, true}, {cellB, 11, true}, {cellC, 12, true}}},
+		fleet:   &modelFleet{cells: map[string]*OpenClawCellModels{}, fail: map[string]error{}},
+		group:   &Group{ID: 12, Name: OpenClawBillingGroupName, Platform: PlatformOpenAI, RateMultiplier: 0.3, Status: StatusActive, Description: OpenClawBillingGroupDescription, SubscriptionType: SubscriptionTypeStandard, MaxReasoningEffort: "max", MaxReasoningEffortOverLimit: ReasoningEffortOverLimitDowngrade},
+		keys:    &modelKeys{keys: map[int64]string{10: "sk-first-workspace-key-0000", 11: "sk-second-workspace-key-000", 12: "sk-third-workspace-key-0000"}},
+		catalog: &modelCatalog{served: slices.Clone(openClawFirstPool)},
+	}
+	for _, cell := range lab.store.cells {
+		lab.fleet.cells[cell.tenant] = &OpenClawCellModels{Default: "gpt-5.6-terra", Models: slices.Clone(openClawFirstPool), Key: openClawKeyMark(lab.keys.keys[cell.apiKeyID])}
+	}
+	lab.fleet.cells[cellC].Default = "gpt-6-luna"
+	db := sql.OpenDB(lab.store)
+	t.Cleanup(func() { _ = db.Close() })
+	lab.OpenClawService = NewOpenClawService(db, lab.fleet)
+	lab.SetAPIKeyService(&APIKeyService{groupRepo: &openClawGroupRepoStub{byName: lab.group}, apiKeyRepo: lab.keys})
+	lab.SetModelCatalog(lab.catalog)
+	return lab
+}
+
+// pass runs one background pass that reads every cell anew.
+func (l *modelLab) pass(t *testing.T) error {
+	t.Helper()
+	for _, cell := range l.store.cells {
+		l.live.update(cell.tenant, func(live *openClawLiveCell) { live.triedAt = time.Time{} })
+	}
+	l.fleet.writes = nil
+	return l.DeliverModels(context.Background())
+}
+
+func (l *modelLab) mustPass(t *testing.T) {
+	t.Helper()
+	if err := l.pass(t); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (l *modelLab) policy(t *testing.T) *openClawModelPolicy {
+	t.Helper()
+	policy, _, err := l.modelPolicy(context.Background(), l.group)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
-	groups := &openClawGroupRepoStub{byName: group}
-	service := NewOpenClawService(db, fleet)
-	service.SetAPIKeyService(&APIKeyService{groupRepo: groups, apiKeyRepo: &modelSyncKeyRepoStub{keys: keys}})
-	return service, mock, groups
+	return policy
 }
 
-func syncFingerprint(t *testing.T, group *Group, keyID int64) string {
+func (l *modelLab) expectDefaults(t *testing.T, want ...string) {
 	t.Helper()
-	mapping, enabled, err := configuredOpenClawModelMapping(strings.Repeat("x", 32), group)
-	if err != nil || !enabled {
-		t.Fatalf("mapping enabled=%v err=%v", enabled, err)
+	if got := l.fleet.defaults(); !slices.Equal(got, want) {
+		t.Fatalf("defaults = %v, want %v", got, want)
 	}
-	return openClawMappingFingerprint(mapping, keyID)
 }
 
-var (
-	cellOne   = syncCell{"u1-aaaaaaaaaaaa", 10, "running"}
-	cellTwo   = syncCell{"u2-bbbbbbbbbbbb", 11, "ready"}
-	cellThree = syncCell{"u3-cccccccccccc", 12, "stopped"}
-	syncKeys  = map[int64]string{10: "sk-first-workspace-key-0000", 11: "sk-second-workspace-key-000", 12: "sk-third-workspace-key-0000", 20: "sk-replaced-workspace-key-0"}
-)
-
-// A deploy or restart must never rewrite a cell: a write also resets the
-// workspace's default agent model. The first run of this version records
-// what the cells hold instead of writing them.
-func TestSyncModelMappingsNeverRewritesCellsOnStartup(t *testing.T) {
-	group := syncTestGroup()
-	fleet := &modelSyncFleetStub{}
-	service, mock, _ := newSyncService(t, group, fleet, syncKeys)
-	ctx := context.Background()
-
-	stored := &storedSync{}
-	expectSyncCells(mock, cellOne, cellTwo, cellThree)
-	mock.ExpectQuery(syncStateRead).WithArgs(openClawModelSyncSetting).WillReturnRows(sqlmock.NewRows([]string{"value"}))
-	expectWorkspaceChoices(mock)
-	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, stored).WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := service.SyncModelMappings(ctx); err != nil {
-		t.Fatalf("first pass: %v", err)
+func TestOpenClawModelsOfAReleaseReachEveryWorkspaceByThemselves(t *testing.T) {
+	lab := newModelLab(t)
+	lab.mustPass(t)
+	if len(lab.fleet.writes) != 0 {
+		t.Fatalf("the first pass wrote workspaces that already hold the models: %v", lab.fleet.writes)
 	}
-	if !stored.value.Seeded {
-		t.Fatal("first pass did not mark the state seeded")
-	}
-	for _, cell := range []syncCell{cellOne, cellTwo, cellThree} {
-		if writes := fleet.writes(cell.tenant); len(writes) != 0 {
-			t.Fatalf("%s was rewritten on startup: %#v", cell.tenant, writes)
+	lab.catalog.served = append(lab.catalog.served, "gpt-6.3-astra", "gpt-image-2", "codex-auto-review", "gpt-5.4")
+	lab.mustPass(t)
+	for tenant, cell := range lab.fleet.cells {
+		if !slices.Contains(cell.Models, "gpt-6.3-astra") {
+			t.Fatalf("%s did not get the new model: %v", tenant, cell.Models)
 		}
-		if stored.value.Cells[cell.tenant].Fingerprint != syncFingerprint(t, group, cell.keyID) {
-			t.Fatalf("%s not recorded as delivered: %#v", cell.tenant, stored.value)
-		}
-		if state, _ := service.modelSync.state(cell.tenant, syncFingerprint(t, group, cell.keyID), true); state != OpenClawModelSyncSynced {
-			t.Fatalf("%s state = %q", cell.tenant, state)
+		for _, unwanted := range []string{"gpt-image-2", "codex-auto-review", "gpt-5.4"} {
+			if slices.Contains(cell.Models, unwanted) {
+				t.Fatalf("%s offers %s", tenant, unwanted)
+			}
 		}
 	}
-
-	// An unchanged group writes nothing at all, not even the settings row.
-	expectSyncCells(mock, cellOne, cellTwo, cellThree)
-	expectWorkspaceChoices(mock)
-	if err := service.SyncModelMappings(ctx); err != nil {
-		t.Fatalf("second pass: %v", err)
+	// Nobody's default moved, and an old model is there to be switched on.
+	lab.expectDefaults(t, "gpt-5.6-terra", "gpt-5.6-terra", "gpt-6-luna")
+	view, err := lab.FleetModels(context.Background())
+	if err != nil || !slices.Contains(view.Models, OpenClawFleetModel{ID: "gpt-5.4"}) || !slices.Contains(view.Models, OpenClawFleetModel{ID: "gpt-6.3-astra", On: true}) || view.DefaultModel != "gpt-5.6-terra" {
+		t.Fatalf("fleet models = %+v, %v", view, err)
 	}
 
-	// After a restart the stored record is adopted: still no writes.
-	restarted := NewOpenClawService(service.db, fleet)
-	restarted.SetAPIKeyService(service.apiKeys)
-	raw, _ := json.Marshal(stored.value)
-	expectSyncCells(mock, cellOne, cellTwo, cellThree)
-	mock.ExpectQuery(syncStateRead).WithArgs(openClawModelSyncSetting).WillReturnRows(sqlmock.NewRows([]string{"value"}).AddRow(string(raw)))
-	expectWorkspaceChoices(mock)
-	if err := restarted.SyncModelMappings(ctx); err != nil {
-		t.Fatalf("restarted pass: %v", err)
+	// An account that rests withdraws nothing, and an unchanged fleet is not written.
+	lab.catalog.served = []string{"gpt-5.6-terra"}
+	writes := lab.store.writes
+	lab.mustPass(t)
+	if len(lab.fleet.writes) != 0 || lab.store.writes != writes {
+		t.Fatalf("an unchanged fleet was written: %v, %d settings writes", lab.fleet.writes, lab.store.writes-writes)
 	}
-	for _, cell := range []syncCell{cellOne, cellTwo, cellThree} {
-		if writes := fleet.writes(cell.tenant); len(writes) != 0 {
-			t.Fatalf("%s was rewritten after a restart", cell.tenant)
+}
+
+func TestOpenClawFleetDefaultReachesFollowersOnly(t *testing.T) {
+	lab := newModelLab(t)
+	lab.mustPass(t)
+	view, err := lab.SetFleetModels(context.Background(), openClawFirstPool, "gpt-6.2-sol", OpenClawDefaultForFollowers)
+	if err != nil || view.DefaultModel != "gpt-6.2-sol" {
+		t.Fatalf("saved = %+v, %v", view, err)
+	}
+	select {
+	case <-lab.live.kicked():
+	default:
+		t.Fatal("saving did not start the delivery")
+	}
+	lab.mustPass(t)
+	lab.expectDefaults(t, "gpt-6.2-sol", "gpt-6.2-sol", "gpt-6-luna")
+	if owed := lab.policy(t).Owed; len(owed) != 0 {
+		t.Fatalf("still owed: %v", owed)
+	}
+	// Later choices inside a workspace stay: AG does not push the default again.
+	lab.fleet.cells[cellA].Default = "gpt-6.1-sol"
+	lab.mustPass(t)
+	lab.expectDefaults(t, "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6-luna")
+}
+
+func TestOpenClawFleetDefaultForAllReplacesEveryChoice(t *testing.T) {
+	lab := newModelLab(t)
+	lab.mustPass(t)
+	if err := lab.SetWorkspaceModels(context.Background(), 2, withoutModels(openClawFirstPool, []string{"gpt-6.2-sol"}), ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lab.SetFleetModels(context.Background(), openClawFirstPool, "gpt-6.2-sol", OpenClawDefaultForAll); err != nil {
+		t.Fatal(err)
+	}
+	lab.mustPass(t)
+	lab.expectDefaults(t, "gpt-6.2-sol", "gpt-6.2-sol", "gpt-6.2-sol")
+}
+
+// Two changes before the first one arrived: a follower still ends at the last one.
+func TestOpenClawFollowersCatchUpWithTheLastDefault(t *testing.T) {
+	lab := newModelLab(t)
+	lab.store.cells[1].live = false
+	lab.mustPass(t)
+	for _, model := range []string{"gpt-6.2-sol", "gpt-6.1-sol"} {
+		if _, err := lab.SetFleetModels(context.Background(), openClawFirstPool, model, OpenClawDefaultForFollowers); err != nil {
+			t.Fatal(err)
 		}
 	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
+	lab.mustPass(t)
+	lab.expectDefaults(t, "gpt-6.1-sol", "gpt-5.6-terra", "gpt-6-luna")
+	lab.store.cells[1].live = true
+	lab.mustPass(t)
+	lab.expectDefaults(t, "gpt-6.1-sol", "gpt-6.1-sol", "gpt-6-luna")
 }
 
-// A model the administrator adds reaches every live cell; a stopped cell gets
-// it when it runs again; a replaced billing key reaches only its own cell.
-func TestSyncModelMappingsDeliversOnlyRealChanges(t *testing.T) {
-	group := syncTestGroup()
-	fleet := &modelSyncFleetStub{}
-	service, mock, groups := newSyncService(t, group, fleet, syncKeys)
-	ctx := context.Background()
-
-	expectSyncCells(mock, cellOne, cellTwo, cellThree)
-	mock.ExpectQuery(syncStateRead).WithArgs(openClawModelSyncSetting).WillReturnRows(sqlmock.NewRows([]string{"value"}))
-	expectWorkspaceChoices(mock)
-	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := service.SyncModelMappings(ctx); err != nil {
+func TestOpenClawFollowerWhoChoseAMomentAgoKeepsTheChoice(t *testing.T) {
+	lab := newModelLab(t)
+	lab.mustPass(t)
+	if _, err := lab.SetFleetModels(context.Background(), openClawFirstPool, "gpt-6.2-sol", OpenClawDefaultForFollowers); err != nil {
 		t.Fatal(err)
 	}
-
-	groups.byName.ModelAllowlist.Models = append(groups.byName.ModelAllowlist.Models, "gpt-6.2-sol")
-	expectSyncCells(mock, cellOne, cellTwo, cellThree)
-	expectWorkspaceChoices(mock)
-	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := service.SyncModelMappings(ctx); err != nil {
-		t.Fatalf("group change: %v", err)
+	// AG's last reading of this workspace is older than its user's choice.
+	lab.fleet.cells[cellA].Default = "gpt-6.1-sol"
+	if err := lab.DeliverModels(context.Background()); err != nil {
+		t.Fatal(err)
 	}
-	for _, cell := range []syncCell{cellOne, cellTwo} {
-		writes := fleet.writes(cell.tenant)
-		if len(writes) != 1 || !slices.Equal(openClawMappingAliases(writes[0]), []string{"gpt-5.6-sol", "gpt-6-sol", "gpt-6.2-sol"}) || writes[0].APIKey != syncKeys[cell.keyID] {
-			t.Fatalf("%s writes = %#v", cell.tenant, writes)
+	lab.expectDefaults(t, "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6-luna")
+}
+
+func TestOpenClawModelSwitchedOffForEverybody(t *testing.T) {
+	lab := newModelLab(t)
+	lab.mustPass(t)
+	view, err := lab.SetFleetModels(context.Background(), withoutModels(openClawFirstPool, []string{"gpt-6-luna"}), "gpt-5.6-terra", OpenClawDefaultForFollowers)
+	if err != nil || !slices.Contains(view.Models, OpenClawFleetModel{ID: "gpt-6-luna"}) {
+		t.Fatalf("saved = %+v, %v", view, err)
+	}
+	lab.mustPass(t)
+	for tenant, cell := range lab.fleet.cells {
+		if slices.Contains(cell.Models, "gpt-6-luna") {
+			t.Fatalf("%s still offers the model", tenant)
 		}
 	}
-	if len(fleet.writes(cellThree.tenant)) != 0 {
-		t.Fatal("a stopped cell was written")
-	}
-
-	started := cellThree
-	started.status = "running"
-	expectSyncCells(mock, cellOne, cellTwo, started)
-	expectWorkspaceChoices(mock)
-	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := service.SyncModelMappings(ctx); err != nil {
-		t.Fatalf("restarted cell: %v", err)
-	}
-	if len(fleet.writes(cellThree.tenant)) != 1 || len(fleet.writes(cellOne.tenant)) != 1 {
-		t.Fatal("only the restarted cell should have been written")
-	}
-
-	replaced := cellOne
-	replaced.keyID = 20
-	expectSyncCells(mock, replaced, cellTwo, started)
-	expectWorkspaceChoices(mock)
-	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := service.SyncModelMappings(ctx); err != nil {
-		t.Fatalf("replaced key: %v", err)
-	}
-	if writes := fleet.writes(cellOne.tenant); len(writes) != 2 || writes[1].APIKey != syncKeys[20] {
-		t.Fatalf("replaced key not delivered: %#v", writes)
-	}
-	if len(fleet.writes(cellTwo.tenant)) != 1 {
-		t.Fatal("an unaffected cell was written")
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
+	lab.expectDefaults(t, "gpt-5.6-terra", "gpt-5.6-terra", "gpt-5.6-terra")
 }
 
-// A cell that rejects the write is shown as failed, retried later rather than
-// on every pass, and not recorded as delivered.
-func TestSyncModelMappingsReportsAndSpacesOutFailures(t *testing.T) {
-	group := syncTestGroup()
-	fleet := &modelSyncFleetStub{fail: map[string]error{cellOne.tenant: errors.New("cell busy")}}
-	service, mock, _ := newSyncService(t, group, fleet, syncKeys)
+func TestOpenClawWorkspaceModels(t *testing.T) {
+	lab := newModelLab(t)
 	ctx := context.Background()
-	old, _ := json.Marshal(openClawModelSyncState{Seeded: true, Cells: map[string]openClawModelSyncRecord{
-		cellOne.tenant: {Fingerprint: "an older mapping"}, cellTwo.tenant: {Fingerprint: "an older mapping"},
-	}})
-
-	stored := &storedSync{}
-	expectSyncCells(mock, cellOne, cellTwo)
-	mock.ExpectQuery(syncStateRead).WithArgs(openClawModelSyncSetting).WillReturnRows(sqlmock.NewRows([]string{"value"}).AddRow(string(old)))
-	expectWorkspaceChoices(mock)
-	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, stored).WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := service.SyncModelMappings(ctx); err == nil {
-		t.Fatal("a failed cell write was not reported")
-	}
-	if _, ok := stored.value.Cells[cellOne.tenant]; ok {
-		t.Fatalf("a failed write was recorded as delivered: %#v", stored.value)
-	}
-	if stored.value.Cells[cellTwo.tenant].Fingerprint != syncFingerprint(t, group, cellTwo.keyID) {
-		t.Fatalf("successful write not recorded: %#v", stored.value)
-	}
-
-	expectSyncCells(mock, cellOne, cellTwo)
-	expectWorkspaceChoices(mock)
-	_ = service.SyncModelMappings(ctx)
-	if len(fleet.writes(cellOne.tenant)) != 1 || len(fleet.writes(cellTwo.tenant)) != 1 {
-		t.Fatalf("writes = %d/%d, want one each", len(fleet.writes(cellOne.tenant)), len(fleet.writes(cellTwo.tenant)))
-	}
-	if state, at := service.modelSync.state(cellOne.tenant, syncFingerprint(t, group, cellOne.keyID), true); state != OpenClawModelSyncFailed || at == nil {
-		t.Fatalf("failed cell state = %q", state)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
+	lab.mustPass(t)
+	if err := lab.SetWorkspaceModels(ctx, 1, []string{"OpenAI/GPT-6.2-Sol", "gpt-6-luna"}, "gpt-6.2-sol"); err != nil {
 		t.Fatal(err)
+	}
+	if cell := lab.fleet.cells[cellA]; cell.Default != "gpt-6.2-sol" || !sameOpenClawModels(cell.Models, []string{"gpt-6.2-sol", "gpt-6-luna"}) {
+		t.Fatalf("cell = %+v", cell)
+	}
+	// What the page shows is what the cell answered.
+	item := OpenClawAdminInstance{OpenClawInstance: OpenClawInstance{TenantSlug: cellA}}
+	item.applyModelPolicy(lab.group, lab.policy(t), &lab.live)
+	if item.DefaultModel != "gpt-6.2-sol" || item.ModelSync != OpenClawModelSyncSynced || !item.ModelsCustomized || item.ModelsReadAt == nil || item.FleetDefaultModel != "gpt-5.6-terra" || len(item.AvailableModels) != len(openClawFirstPool) {
+		t.Fatalf("item = %+v", item)
+	}
+	// A narrowed workspace still gets the models of a new release.
+	lab.catalog.served = append(lab.catalog.served, "gpt-6.3-astra")
+	lab.mustPass(t)
+	if !sameOpenClawModels(lab.fleet.cells[cellA].Models, []string{"gpt-6.2-sol", "gpt-6-luna", "gpt-6.3-astra"}) {
+		t.Fatalf("models = %v", lab.fleet.cells[cellA].Models)
+	}
+	if err := lab.ClearWorkspaceModels(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	if cell := lab.fleet.cells[cellA]; cell.Default != "gpt-5.6-terra" || len(cell.Models) != len(openClawFirstPool)+1 {
+		t.Fatalf("after returning to the fleet: %+v", cell)
+	}
+	for name, tc := range map[string]struct {
+		models       []string
+		defaultModel string
+		want         error
+	}{
+		"nothing on":          {nil, "", ErrOpenClawModelsEmpty},
+		"not in the pool":     {[]string{"claude-fable-5"}, "", ErrOpenClawModelsUnknown},
+		"default is off":      {[]string{"gpt-6-luna"}, "gpt-6.2-sol", ErrOpenClawModelsUnknown},
+		"switched off for it": {[]string{"gpt-5.4"}, "", ErrOpenClawModelsUnknown},
+	} {
+		if err := lab.SetWorkspaceModels(ctx, 1, tc.models, tc.defaultModel); !errors.Is(err, tc.want) {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	if _, err := lab.SetFleetModels(ctx, openClawFirstPool, "gpt-6.2-sol", ""); !errors.Is(err, ErrOpenClawModelsScope) {
+		t.Fatalf("a default without a reach: %v", err)
 	}
 }
 
-// A write made by create, provision or Repair keeps the other cells' records
-// (the stored state is loaded first), and does not count as the seeding
-// pass: the first background pass still records the other cells untouched.
-func TestSyncModelMappingsKeepsWritesMadeBeforeTheFirstPass(t *testing.T) {
-	group := syncTestGroup()
-	fleet := &modelSyncFleetStub{}
-	service, mock, _ := newSyncService(t, group, fleet, syncKeys)
+func TestOpenClawStoppedWorkspaceGetsItsModelsWhenItRuns(t *testing.T) {
+	lab := newModelLab(t)
+	lab.store.cells[0].live = false
+	lab.mustPass(t)
+	if err := lab.SetWorkspaceModels(context.Background(), 1, openClawFirstPool, "gpt-6.2-sol"); err != nil {
+		t.Fatal(err)
+	}
+	if len(lab.fleet.writes) != 0 {
+		t.Fatal("a stopped workspace was written")
+	}
+	lab.store.cells[0].live = true
+	lab.mustPass(t)
+	lab.expectDefaults(t, "gpt-6.2-sol", "gpt-5.6-terra", "gpt-6-luna")
+}
+
+// A change that breaks a workspace stops at the first one.
+func TestOpenClawDeliveryStopsAtTheFirstBrokenWorkspace(t *testing.T) {
+	lab := newModelLab(t)
+	lab.mustPass(t)
+	lab.fleet.fail[cellA] = errors.New("the cell did not keep its models")
+	lab.catalog.served = append(lab.catalog.served, "gpt-6.3-astra")
+	if err := lab.pass(t); err == nil || !slices.Equal(lab.fleet.writes, []string{cellA}) {
+		t.Fatalf("err = %v, writes = %v", err, lab.fleet.writes)
+	}
+	policy := lab.policy(t)
+	if state := lab.live.syncState(cellA, policy.workspaceOffer(lab.group, cellA), false); state != OpenClawModelSyncFailed {
+		t.Fatalf("state = %q", state)
+	}
+	// The broken one rests; the next one is tried, then the others.
+	lab.mustPass(t)
+	if !slices.Equal(lab.fleet.writes, []string{cellB, cellC}) {
+		t.Fatalf("writes = %v", lab.fleet.writes)
+	}
+	delete(lab.fleet.fail, cellA)
+	lab.live.update(cellA, func(live *openClawLiveCell) { live.failedAt = live.failedAt.Add(-openClawDeliveryRetry) })
+	lab.mustPass(t)
+	if state := lab.live.syncState(cellA, policy.workspaceOffer(lab.group, cellA), false); state != OpenClawModelSyncSynced {
+		t.Fatalf("state after the retry = %q", state)
+	}
+}
+
+func TestOpenClawBusyOrOutdatedWorkerIsNoFailure(t *testing.T) {
+	for _, status := range []int{http.StatusConflict, http.StatusBadRequest} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) }))
+		t.Cleanup(server.Close)
+		lab := newModelLab(t)
+		lab.OpenClawService.fleet = NewHTTPOpenClawFleetClient(server.URL, strings.Repeat("t", 32))
+		err := lab.SetWorkspaceModels(context.Background(), 1, openClawFirstPool, "gpt-6.2-sol")
+		if want := map[int]error{http.StatusConflict: ErrOpenClawCellBusy, http.StatusBadRequest: ErrOpenClawWorkerOutdated}[status]; !errors.Is(err, want) {
+			t.Fatalf("HTTP %d = %v", status, err)
+		}
+		if !lab.live.get(cellA).failedAt.IsZero() || lab.policy(t).Owed[cellA].Model != "gpt-6.2-sol" {
+			t.Fatalf("HTTP %d lost the choice or reported a failed write", status)
+		}
+	}
+}
+
+// The page shows what users do inside a workspace, the chats included, without AG having written anything.
+func TestOpenClawPageFollowsTheWorkspace(t *testing.T) {
+	lab := newModelLab(t)
 	ctx := context.Background()
-	mapping, _, _ := configuredOpenClawModelMapping(syncKeys[10], group)
-
-	repaired := &storedSync{}
-	mock.ExpectQuery(syncStateRead).WithArgs(openClawModelSyncSetting).WillReturnRows(sqlmock.NewRows([]string{"value"}))
-	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, repaired).WillReturnResult(sqlmock.NewResult(0, 1))
-	service.recordModelSync(ctx, cellOne.tenant, mapping, cellOne.keyID, nil)
-	if repaired.value.Seeded || len(repaired.value.Cells) != 1 {
-		t.Fatalf("Repair record = %#v", repaired.value)
+	picked := []OpenClawChatModel{{Agent: "main", Model: "gpt-6-luna", Count: 2}}
+	lab.fleet.cells[cellA].Chats = picked
+	lab.fleet.cells[cellA].Agents = []OpenClawAgentModel{{ID: "writer", Model: "gpt-6.2-sol"}}
+	show := func() OpenClawAdminInstance {
+		item := OpenClawAdminInstance{OpenClawInstance: OpenClawInstance{TenantSlug: cellA}}
+		item.applyModelPolicy(lab.group, lab.policy(t), &lab.live)
+		return item
 	}
-
-	stored := &storedSync{}
-	expectSyncCells(mock, cellOne, cellTwo)
-	expectWorkspaceChoices(mock)
-	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, stored).WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := service.SyncModelMappings(ctx); err != nil {
+	if item := show(); item.ModelSync != OpenClawModelSyncUnread || item.DefaultModel != "" || item.Chats == nil {
+		t.Fatalf("before a reading: %+v", item)
+	}
+	lab.mustPass(t)
+	if item := show(); item.DefaultModel != "gpt-5.6-terra" || len(item.Chats) != 0 {
+		t.Fatalf("after a pass: %+v", item)
+	}
+	// The pass was a moment ago, but it did not ask for the chats.
+	if err := lab.RefreshLiveModels(ctx, true); err != nil {
 		t.Fatal(err)
 	}
-	if !stored.value.Seeded || len(stored.value.Cells) != 2 || len(fleet.writes(cellOne.tenant))+len(fleet.writes(cellTwo.tenant)) != 0 {
-		t.Fatalf("stored = %#v, writes = %d/%d", stored.value, len(fleet.writes(cellOne.tenant)), len(fleet.writes(cellTwo.tenant)))
+	lab.fleet.cells[cellA].Default = "gpt-6.1-sol"
+	lab.mustPass(t)
+	if item := show(); item.DefaultModel != "gpt-6.1-sol" || !slices.Equal(item.Chats, picked) || len(item.Agents) != 1 || item.ModelSync != OpenClawModelSyncSynced {
+		t.Fatalf("after the user's choice: %+v", item)
 	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
+	if len(lab.fleet.writes) != 0 {
+		t.Fatal("reading wrote to a workspace")
 	}
 }
 
-// With the background pass off (the default), Repair still records what it
-// sent, so the fleet can tell a confirmed cell from one Repair should update,
-// and it never claims an update is on its way.
-func TestModelSyncStateWithoutTheBackgroundPass(t *testing.T) {
-	group := syncTestGroup()
-	service, mock, _ := newSyncService(t, group, &modelSyncFleetStub{}, syncKeys)
-	ctx := context.Background()
-	fingerprint := syncFingerprint(t, group, cellOne.keyID)
-	if state, _ := service.modelSync.state(cellOne.tenant, fingerprint, false); state != OpenClawModelSyncUnconfirmed {
-		t.Fatalf("unrecorded cell with the pass off = %q, want unconfirmed", state)
-	}
-	if state, _ := service.modelSync.state(cellOne.tenant, fingerprint, true); state != OpenClawModelSyncPending {
-		t.Fatalf("unrecorded cell with the pass on = %q, want pending", state)
-	}
-
-	mapping, _, _ := configuredOpenClawModelMapping(syncKeys[10], group)
-	mock.ExpectQuery(syncStateRead).WithArgs(openClawModelSyncSetting).WillReturnRows(sqlmock.NewRows([]string{"value"}))
-	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
-	service.recordModelSync(ctx, cellOne.tenant, mapping, cellOne.keyID, nil)
-	if state, at := service.modelSync.state(cellOne.tenant, fingerprint, false); state != OpenClawModelSyncSynced || at == nil {
-		t.Fatalf("repaired cell = %q", state)
-	}
-	// A later group change makes it unconfirmed again until the next Repair.
-	group.ModelAllowlist.Models = append(group.ModelAllowlist.Models, "gpt-6.2-sol")
-	if state, _ := service.modelSync.state(cellOne.tenant, syncFingerprint(t, group, cellOne.keyID), false); state != OpenClawModelSyncUnconfirmed {
-		t.Fatalf("cell after a group change = %q, want unconfirmed", state)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
+func TestOpenClawReplacedBillingKeyIsDelivered(t *testing.T) {
+	lab := newModelLab(t)
+	lab.mustPass(t)
+	lab.keys.keys[11] = "sk-replaced-workspace-key-0"
+	lab.mustPass(t)
+	if !slices.Equal(lab.fleet.writes, []string{cellB}) {
+		t.Fatalf("writes = %v", lab.fleet.writes)
 	}
 }
 
-// Without the managed group there is nothing to deliver, and the pass must
-// not create it.
-func TestSyncModelMappingsNeverCreatesTheGroup(t *testing.T) {
-	service, mock, groups := newSyncService(t, nil, &modelSyncFleetStub{}, syncKeys)
-	expectSyncCells(mock, cellOne)
-	if err := service.SyncModelMappings(context.Background()); err != nil {
-		t.Fatal(err)
+func TestOpenClawConcurrentAdministratorsLoseNothing(t *testing.T) {
+	lab := newModelLab(t)
+	lab.mustPass(t)
+	var wait sync.WaitGroup
+	for i := range 3 {
+		wait.Go(func() {
+			if err := lab.SetWorkspaceModels(context.Background(), int64(i+1), withoutModels(openClawFirstPool, []string{"gpt-5.6"}), "gpt-6.2-sol"); err != nil {
+				t.Error(err)
+			}
+		})
 	}
-	if groups.created != nil || groups.updated != nil {
-		t.Fatalf("sync changed the group: created=%#v updated=%#v", groups.created, groups.updated)
+	wait.Wait()
+	if policy := lab.policy(t); len(policy.Workspaces) != 3 || len(policy.Owed) != 0 {
+		t.Fatalf("policy = %+v", policy)
 	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
+	lab.expectDefaults(t, "gpt-6.2-sol", "gpt-6.2-sol", "gpt-6.2-sol")
+}
+
+// What was in force before the policy existed stays in force; a damaged policy withdraws nothing.
+func TestOpenClawModelPolicyStartsFromWhatWasInForce(t *testing.T) {
+	lab := newModelLab(t)
+	lab.store.settings["openclaw_workspace_models"] = `{"` + cellB + `":{"models":["gpt-5.6-terra","gpt-6-luna"],"default_model":"gpt-6-luna"}}`
+	policy := lab.policy(t)
+	if offer := policy.workspaceOffer(lab.group, cellB); !sameOpenClawModels(offer, []string{"gpt-5.6-terra", "gpt-6-luna"}) {
+		t.Fatalf("offer = %v", offer)
+	}
+	if offer := policy.fleetOffer(lab.group); !sameOpenClawModels(offer, openClawFirstPool) || policy.defaultOf(lab.group, offer) != "gpt-5.6-terra" {
+		t.Fatalf("fleet = %v, default %q", offer, policy.defaultOf(lab.group, offer))
+	}
+
+	lab.store.settings[openClawModelPolicySetting] = "{"
+	if err := lab.pass(t); err == nil || len(lab.fleet.writes) != 0 {
+		t.Fatalf("damaged policy: err = %v, writes = %v", err, lab.fleet.writes)
+	}
+	if _, err := lab.SetFleetModels(context.Background(), openClawFirstPool, "gpt-6.2-sol", OpenClawDefaultForAll); err == nil || lab.store.settings[openClawModelPolicySetting] != "{" {
+		t.Fatal("a damaged policy was overwritten")
 	}
 }
 
-func TestAdminInstanceModelPolicyReportsMappingErrors(t *testing.T) {
+// The gateway admits exactly the group's allowlist, so an enabled one bounds and orders the offer.
+func TestOpenClawOfferFollowsTheGroupAllowlist(t *testing.T) {
+	policy := &openClawModelPolicy{Pool: openClawFirstPool}
+	group := &Group{DefaultMappedModel: "openai/GPT-6.2-Sol", ModelAllowlist: GroupModelAllowlist{Enabled: true, Models: []string{"gpt-6.2-sol", " gpt-5.6-sol ", "GPT-5.6-SOL", "gpt-7-preview", "gpt-6*"}}}
+	models, source := policy.available(group)
+	if want := []string{"gpt-6.2-sol", "gpt-5.6-sol", "gpt-7-preview", "gpt-6.2-astra", "gpt-6.1-sol", "gpt-6-sol", "gpt-6-luna"}; !slices.Equal(models, want) || source != OpenClawModelsFromGroup {
+		t.Fatalf("models = %v (%s)", models, source)
+	}
+	if got := policy.defaultOf(group, models); got != "gpt-6.2-sol" {
+		t.Fatalf("default = %q", got)
+	}
+	group.DefaultMappedModel = "gpt-4o"
+	if got := policy.defaultOf(group, models); got != openClawPreferredDefaultModel {
+		t.Fatalf("default = %q", got)
+	}
+	// An allowlist without a chat model of the pool must not block a workspace.
+	group.ModelAllowlist.Models = []string{"claude-*"}
+	if models, source = policy.available(group); !sameOpenClawModels(models, openClawFirstPool) || source != OpenClawModelsFallback {
+		t.Fatalf("fallback = %v (%s)", models, source)
+	}
+}
+
+func TestOpenClawModelMappingNeedsAGateway(t *testing.T) {
+	key := strings.Repeat("x", 32)
+	t.Setenv("OPENCLAW_MODEL_GATEWAY_BASE_URL", "")
+	if _, enabled, err := openClawModelMapping(key, []string{"gpt-6-sol"}, ""); enabled || err != nil {
+		t.Fatalf("enabled=%v err=%v", enabled, err)
+	}
 	t.Setenv("OPENCLAW_MODEL_GATEWAY_BASE_URL", "not a url")
-	t.Setenv("OPENCLAW_MODEL_MAPPING_JSON", "")
 	var item OpenClawAdminInstance
-	item.applyModelPolicy(&Group{ModelAllowlist: GroupModelAllowlist{Enabled: true, Models: []string{"gpt-6-sol"}}}, sql.NullInt64{Int64: 10, Valid: true}, &openClawModelSync{}, false, nil)
-	if item.MappingEnabled || item.MappingError == "" {
-		t.Fatalf("mapping error hidden: %#v", item)
+	item.applyModelPolicy(nil, &openClawModelPolicy{Pool: []string{"gpt-6-sol"}}, &openClawLiveModels{})
+	if item.MappingEnabled || item.MappingError == "" || !slices.Equal(item.AllowedModels, []string{"gpt-6-sol"}) {
+		t.Fatalf("mapping error hidden: %+v", item)
 	}
-	if !slices.Equal(item.AllowedModels, []string{"gpt-6-sol"}) || item.ModelsSource != OpenClawModelsFromGroup || item.DefaultModel != "gpt-6-sol" {
-		t.Fatalf("models = %#v", item)
+	t.Setenv("OPENCLAW_MODEL_GATEWAY_BASE_URL", "https://gateway.example/v1/")
+	mapping, enabled, err := openClawModelMapping(key, []string{"gpt-6-sol"}, "gpt-6-sol")
+	if raw, _ := json.Marshal(mapping); !enabled || err != nil || strings.Contains(string(raw), "set_default") || mapping.GatewayURL != "https://gateway.example/v1" {
+		t.Fatalf("mapping = %+v enabled=%v err=%v", mapping, enabled, err)
+	}
+	if _, _, err = openClawModelMapping("short", []string{"gpt-6-sol"}, ""); err == nil {
+		t.Fatal("a mapping without a key was accepted")
 	}
 }
 
-func TestOpenClawModelSyncIsOptIn(t *testing.T) {
-	for _, tc := range []struct {
-		value string
-		want  bool
-	}{{"", false}, {"0", false}, {"true", false}, {"1", true}, {" 1 ", true}} {
-		t.Setenv("OPENCLAW_MODEL_SYNC_ENABLED", tc.value)
-		if got := openClawModelSyncEnabled(); got != tc.want {
-			t.Fatalf("OPENCLAW_MODEL_SYNC_ENABLED=%q: got %v, want %v", tc.value, got, tc.want)
+func TestOpenClawModelSyncCanBeStopped(t *testing.T) {
+	for value, want := range map[string]bool{"": true, "1": true, "0": false, " 0 ": false} {
+		t.Setenv("OPENCLAW_MODEL_SYNC_ENABLED", value)
+		if got := openClawModelSyncEnabled(); got != want {
+			t.Fatalf("OPENCLAW_MODEL_SYNC_ENABLED=%q: %v", value, got)
 		}
 	}
 }

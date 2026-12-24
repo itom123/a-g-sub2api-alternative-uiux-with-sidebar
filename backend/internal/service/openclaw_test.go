@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"math"
 	"slices"
@@ -125,8 +124,8 @@ func TestEnsureOpenClawGroupCreatesCanonicalPublicGroup(t *testing.T) {
 	if repo.created.IsExclusive || repo.created.Status != StatusActive || repo.created.SubscriptionType != SubscriptionTypeStandard {
 		t.Fatalf("created group is not public and active: %#v", repo.created)
 	}
-	wantModels := []string{"gpt-5.6", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-6.1-sol", "gpt-6-sol", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra"}
-	if !repo.created.ModelAllowlist.Enabled || !slices.Equal(repo.created.ModelAllowlist.Models, wantModels) {
+	// No allowlist: it would keep the models of later releases out of every workspace.
+	if repo.created.ModelAllowlist.Enabled || len(repo.created.ModelAllowlist.Models) != 0 {
 		t.Fatalf("created model allowlist = %#v", repo.created.ModelAllowlist)
 	}
 	wantMappings := []ReasoningEffortMapping{
@@ -141,7 +140,7 @@ func TestEnsureOpenClawGroupCreatesCanonicalPublicGroup(t *testing.T) {
 		t.Fatalf("created reasoning mappings = %#v", repo.created.ReasoningEffortMappings)
 	}
 	// The create call already carries the defaults; no second write follows.
-	if repo.updated != nil && (!repo.updated.ModelAllowlist.Enabled || !slices.Equal(repo.updated.ReasoningEffortMappings, wantMappings)) {
+	if repo.updated != nil && !slices.Equal(repo.updated.ReasoningEffortMappings, wantMappings) {
 		t.Fatalf("follow-up repair dropped the defaults: %#v", repo.updated)
 	}
 }
@@ -246,133 +245,6 @@ func TestEnsureOpenClawGroupRepairsInvalidRate(t *testing.T) {
 				t.Fatalf("invalid rate was not repaired: group=%#v err=%v", group, err)
 			}
 		})
-	}
-}
-
-func TestConfiguredOpenClawModelMappingDefaultsToApprovedModels(t *testing.T) {
-	t.Setenv("OPENCLAW_MODEL_GATEWAY_BASE_URL", "https://gateway.example/v1")
-	t.Setenv("OPENCLAW_MODEL_MAPPING_JSON", "")
-
-	for name, group := range map[string]*Group{
-		"no group":          nil,
-		"allowlist off":     {ModelAllowlist: GroupModelAllowlist{Enabled: false, Models: []string{"gpt-6-sol"}}},
-		"allowlist missing": {},
-	} {
-		t.Run(name, func(t *testing.T) {
-			mapping, enabled, err := configuredOpenClawModelMapping("sk-012345678901234567890", group)
-			if err != nil {
-				t.Fatalf("configuredOpenClawModelMapping() error = %v", err)
-			}
-			if !enabled || mapping.DefaultModel != "gpt-5.6-sol" {
-				t.Fatalf("mapping = %#v, enabled = %v", mapping, enabled)
-			}
-			if got := openClawMappingAliases(mapping); !slices.Equal(got, openClawAllowedModels) {
-				t.Fatalf("aliases = %v, want %v", got, openClawAllowedModels)
-			}
-		})
-	}
-}
-
-func openClawMappingAliases(mapping OpenClawModelMapping) []string {
-	aliases := make([]string, 0, len(mapping.Models))
-	for _, model := range mapping.Models {
-		aliases = append(aliases, model.Alias)
-	}
-	return aliases
-}
-
-// The administrator owns the group's allowlist; the cell must offer exactly
-// what the gateway admits for the workspace key, without a code change.
-func TestConfiguredOpenClawModelMappingFollowsGroupAllowlist(t *testing.T) {
-	t.Setenv("OPENCLAW_MODEL_GATEWAY_BASE_URL", "https://gateway.example/v1")
-	t.Setenv("OPENCLAW_MODEL_MAPPING_JSON", "")
-	group := &Group{
-		DefaultMappedModel: "openai/GPT-6.2-Sol",
-		ModelAllowlist: GroupModelAllowlist{Enabled: true, Models: []string{
-			"gpt-6.2-sol", " gpt-5.6-sol ", "GPT-5.6-SOL", "gpt-7-preview", "gpt-6*",
-		}},
-	}
-	mapping, enabled, err := configuredOpenClawModelMapping("sk-012345678901234567890", group)
-	if err != nil || !enabled {
-		t.Fatalf("mapping enabled=%v err=%v", enabled, err)
-	}
-	// Exact entries keep the administrator's order; the wildcard expands to the
-	// known models it matches, without repeating one.
-	want := []string{"gpt-6.2-sol", "gpt-5.6-sol", "gpt-7-preview", "gpt-6.1-sol", "gpt-6-sol", "gpt-6-luna", "gpt-6.2-astra"}
-	if got := openClawMappingAliases(mapping); !slices.Equal(got, want) {
-		t.Fatalf("aliases = %v, want %v", got, want)
-	}
-	if mapping.DefaultModel != "gpt-6.2-sol" {
-		t.Fatalf("default = %q, want the group's default_mapped_model", mapping.DefaultModel)
-	}
-
-	// A group default the allowlist excludes falls back to gpt-5.6-sol, then
-	// to the first allowed model.
-	group.DefaultMappedModel = "gpt-4o"
-	if mapping, _, _ = configuredOpenClawModelMapping("sk-012345678901234567890", group); mapping.DefaultModel != "gpt-5.6-sol" {
-		t.Fatalf("default = %q, want gpt-5.6-sol", mapping.DefaultModel)
-	}
-	group.ModelAllowlist.Models = []string{"gpt-6-luna"}
-	if mapping, _, _ = configuredOpenClawModelMapping("sk-012345678901234567890", group); mapping.DefaultModel != "gpt-6-luna" {
-		t.Fatalf("default = %q, want gpt-6-luna", mapping.DefaultModel)
-	}
-
-	// An allowlist that names no model a cell can offer must not block
-	// workspace creation: the built-in list is offered, and reported as such.
-	group.ModelAllowlist.Models = []string{"claude-*"}
-	mapping, enabled, err = configuredOpenClawModelMapping("sk-012345678901234567890", group)
-	if err != nil || !enabled || !slices.Equal(openClawMappingAliases(mapping), openClawAllowedModels) {
-		t.Fatalf("fallback mapping = %#v enabled=%v err=%v", mapping, enabled, err)
-	}
-	if _, _, source := openClawSupportedModels(group); source != OpenClawModelsFallback {
-		t.Fatalf("source = %q, want fallback", source)
-	}
-}
-
-// OPENCLAW_MODEL_MAPPING_JSON only renames models the group allows. Entries
-// for other models are ignored rather than offered, and a model the JSON does
-// not mention is still offered, so editing the group never breaks a workspace.
-func TestConfiguredOpenClawModelMappingJSONOnlyRenamesAllowedModels(t *testing.T) {
-	t.Setenv("OPENCLAW_MODEL_GATEWAY_BASE_URL", "https://gateway.example/v1")
-	raw, err := json.Marshal(map[string]any{
-		"default_model": "gpt-5.6",
-		"models": []OpenClawModelAlias{
-			{Alias: "gpt-5.6", Model: "gpt-5.6-sol"},
-			{Alias: "gpt-6-sol", Model: "gpt-6-astra"},
-			{Alias: "gpt-5.6", Model: "gpt-6-sol"},
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("OPENCLAW_MODEL_MAPPING_JSON", string(raw))
-	group := &Group{ModelAllowlist: GroupModelAllowlist{Enabled: true, Models: []string{"gpt-5.6", "gpt-5.6-sol", "gpt-6-sol"}}}
-
-	mapping, enabled, err := configuredOpenClawModelMapping("sk-012345678901234567890", group)
-	if err != nil || !enabled {
-		t.Fatalf("mapping enabled=%v err=%v", enabled, err)
-	}
-	want := []OpenClawModelAlias{{Alias: "gpt-5.6", Model: "gpt-5.6-sol"}, {Alias: "gpt-6-sol", Model: "gpt-6-sol"}}
-	if !slices.Equal(mapping.Models, want) || mapping.DefaultModel != "gpt-5.6" {
-		t.Fatalf("mapping = %#v", mapping)
-	}
-	for _, model := range mapping.Models {
-		if model.Model == "gpt-6-astra" {
-			t.Fatal("mapping offered gpt-6-astra, which the group does not allow")
-		}
-	}
-
-	t.Setenv("OPENCLAW_MODEL_MAPPING_JSON", "{")
-	if _, _, err := configuredOpenClawModelMapping("sk-012345678901234567890", group); err == nil {
-		t.Fatal("malformed OPENCLAW_MODEL_MAPPING_JSON was accepted")
-	}
-}
-
-func TestConfiguredOpenClawModelMappingDisabledWithoutGateway(t *testing.T) {
-	t.Setenv("OPENCLAW_MODEL_GATEWAY_BASE_URL", "")
-	t.Setenv("OPENCLAW_MODEL_MAPPING_JSON", "")
-	if _, enabled, err := configuredOpenClawModelMapping("sk-012345678901234567890", nil); enabled || err != nil {
-		t.Fatalf("enabled=%v err=%v", enabled, err)
 	}
 }
 

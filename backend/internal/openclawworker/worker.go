@@ -11,7 +11,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -38,6 +37,8 @@ type Result struct {
 	EnrollmentResult   *openclawgateway.EnrollmentBridgeResult      `json:"enrollment_result,omitempty"`
 	// Channels answers the read-only channels action (cell_channels.go).
 	Channels []ChannelState `json:"channels,omitempty"`
+	// Models answers the models and apply-models actions (cell_models.go).
+	Models *CellModels `json:"models,omitempty"`
 }
 
 type modelAlias struct {
@@ -50,6 +51,9 @@ type modelMapping struct {
 	APIKey       string       `json:"api_key"`
 	DefaultModel string       `json:"default_model"`
 	Models       []modelAlias `json:"models"`
+	// SetDefault makes DefaultModel the default even where the cell or its owner chose another one. Without it the
+	// default is only used by a cell that has none.
+	SetDefault bool `json:"set_default"`
 }
 
 type Worker struct {
@@ -74,6 +78,7 @@ type Worker struct {
 	claimPolicyPath  string
 	cellRun          func(context.Context, string, []byte, ...string) ([]byte, error)
 	now              func() time.Time
+	modelLocks       cellModelLocks
 }
 
 func (w *Worker) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
@@ -102,7 +107,7 @@ func (w *Worker) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		connectionKind = parts[4]
 		action = "connect"
 	}
-	if action != "create" && action != "start" && action != "stop" && action != "delete" && action != "status" && action != "dashboard" && action != "devices" && action != "connect" && action != "configure" && action != "enrollment" && action != "channels" {
+	if action != "create" && action != "start" && action != "stop" && action != "delete" && action != "status" && action != "dashboard" && action != "devices" && action != "connect" && action != "configure" && action != "enrollment" && action != "channels" && action != "models" && action != "apply-models" {
 		http.Error(rw, `{"error":"unsupported action"}`, http.StatusBadRequest)
 		return
 	}
@@ -129,13 +134,22 @@ func (w *Worker) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Only status and channels are read-only. Lifecycle/configuration commands keep the same
-	// global serialization and create-capacity protection.
+	// Only status, channels and models are read-only. Lifecycle/configuration commands keep the same
+	// global serialization and create-capacity protection. apply-models writes one cell and starts, stops or creates
+	// none, so it is serialized per cell and a fleet-wide change reaches every cell at once.
 	timeout := 8 * time.Second
-	if action == "channels" {
+	if action == "channels" || action == "models" {
 		timeout = 20 * time.Second
 	}
-	if action != "status" && action != "channels" {
+	if action == "apply-models" {
+		unlock, ok := w.modelLocks.tryLock(tenant)
+		if !ok {
+			http.Error(rw, `{"error":"worker busy; retry shortly"}`, http.StatusConflict)
+			return
+		}
+		defer unlock()
+		timeout = 90 * time.Second
+	} else if action != "status" && action != "channels" && action != "models" {
 		if !w.mu.TryLock() {
 			http.Error(rw, `{"error":"worker busy; retry shortly"}`, http.StatusConflict)
 			return
@@ -171,14 +185,27 @@ func (w *Worker) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			return
 		}
 		result, err = w.connect(ctx, tenant, connectionKind, connectRequest.Credential, connectRequest.Account, connectRequest.Name)
-	case "configure":
+	case "configure", "apply-models":
 		var mapping modelMapping
 		if decodeErr := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&mapping); decodeErr != nil {
 			http.Error(rw, `{"error":"model mapping required"}`, http.StatusBadRequest)
 			return
 		}
+		if action == "apply-models" {
+			result, err = w.applyModels(ctx, tenant, mapping)
+			break
+		}
 		err = w.configure(ctx, tenant, mapping)
 		result = Result{State: "configured"}
+	case "models":
+		var request struct {
+			Chats bool `json:"chats"`
+		}
+		if json.NewDecoder(io.LimitReader(r.Body, 1<<10)).Decode(&request) != nil {
+			http.Error(rw, `{"error":"invalid models request"}`, http.StatusBadRequest)
+			return
+		}
+		result, err = w.models(ctx, tenant, request.Chats)
 	case "channels":
 		result, err = w.channels(ctx, tenant)
 	default:
@@ -238,51 +265,15 @@ func (w *Worker) cellCommandInput(ctx context.Context, tenant string, input []by
 	return cmd.Output()
 }
 
+// configure prepares a cell after create and on Repair: its models, as apply-models does, and its gateway section.
 func (w *Worker) configure(ctx context.Context, tenant string, mapping modelMapping) error {
-	parsed, err := url.Parse(strings.TrimSpace(mapping.GatewayURL))
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return errors.New("invalid model gateway URL")
+	config, err := w.readCellModelConfig(ctx, tenant)
+	if err != nil {
+		return err
 	}
-	if len(strings.TrimSpace(mapping.APIKey)) < 20 || len(mapping.Models) == 0 {
-		return errors.New("invalid model mapping")
-	}
-	models := make([]map[string]any, 0, len(mapping.Models))
-	for _, model := range mapping.Models {
-		alias := strings.TrimSpace(model.Alias)
-		modelID := strings.TrimSpace(model.Model)
-		if alias == "" || modelID == "" || len([]rune(alias)) > 100 || len([]rune(modelID)) > 200 {
-			return errors.New("invalid model alias")
-		}
-		models = append(models, map[string]any{
-			"id":   modelID,
-			"name": alias,
-			// OpenClaw only sends prompt_cache_key to api.openai.com by default.
-			// Without it, OAuth upstreams behind sub2api get no cache affinity and
-			// each turn re-reads the whole context.
-			"compat": map[string]any{"supportsPromptCacheKey": true},
-			// ClawHub basics: every cell model accepts text and images. Without
-			// "input", OpenClaw treats the model as text-only and rejects photos.
-			"input": []string{"text", "image"},
-		})
-	}
-	defaultModel := strings.TrimSpace(mapping.DefaultModel)
-	if defaultModel == "" {
-		defaultModel = strings.TrimSpace(mapping.Models[0].Alias)
-	}
-	patch := map[string]any{
-		"models": map[string]any{
-			"providers": map[string]any{
-				"sub2api": map[string]any{
-					"baseUrl": parsed.String(),
-					"api":     "openai-responses",
-					"apiKey":  mapping.APIKey,
-					"models":  models,
-				},
-			},
-		},
-		// An object, not a string: config patch merges objects, so the cell's
-		// configured fallbacks survive; a string would replace them.
-		"agents": map[string]any{"defaults": map[string]any{"model": map[string]any{"primary": "sub2api/" + defaultModel}}},
+	patch, _, err := planCellModels(config, mapping)
+	if err != nil {
+		return err
 	}
 	if os.Getenv("OPENCLAW_GATEWAY_ENABLED") == "1" {
 		gateway, err := w.gatewayConfigPatch(ctx, tenant)
@@ -291,14 +282,7 @@ func (w *Worker) configure(ctx context.Context, tenant string, mapping modelMapp
 		}
 		patch["gateway"] = gateway
 	}
-	patchJSON, err := json.Marshal(patch)
-	if err != nil {
-		return err
-	}
-	if _, err := w.cellCommandInput(ctx, tenant, patchJSON, "openclaw", "config", "patch", "--stdin"); err != nil {
-		return errors.New("OpenClaw model mapping failed")
-	}
-	return nil
+	return w.patchCellConfig(ctx, tenant, patch)
 }
 
 func (w *Worker) hostCommand(ctx context.Context, args ...string) ([]byte, error) {

@@ -9,7 +9,7 @@
       <PageLoading v-if="loading && !loaded" />
       <template v-else-if="!loaded">
         <p class="ag-room-state" role="alert">{{ error }}</p>
-        <div class="ag-floor"><button type="button" class="btn btn-secondary" @click="load">{{ t('fleet.retry') }}</button></div>
+        <div class="ag-floor"><button type="button" class="btn btn-secondary" @click="load('chats')">{{ t('fleet.retry') }}</button></div>
       </template>
       <template v-else>
         <p v-if="error" class="fleet-notice fleet-error" data-tone="crit" role="alert">{{ error }}</p>
@@ -41,6 +41,13 @@
           </div>
         </dl>
 
+        <ViewTabs v-model="view" id-base="fleet" :tabs="views" :label="t('fleet.views')" />
+
+        <div v-if="view === 'models'" id="fleet-panel-models" class="ag-set" role="tabpanel" aria-labelledby="fleet-tab-models">
+          <FleetModels :workspaces="items" @saved="refresh()" />
+        </div>
+
+        <div v-if="view === 'workspaces'" id="fleet-panel-workspaces" class="ag-set" role="tabpanel" aria-labelledby="fleet-tab-workspaces">
         <RecordToolbar v-if="items.length">
           <template #search>
             <div class="relative">
@@ -50,13 +57,13 @@
           </template>
           <template #tools>
             <Select v-model="sortKey" :options="sortOptions" :searchable="false" :aria-label="t('fleet.sort')" />
-            <button type="button" class="btn btn-secondary" :aria-busy="loading || undefined" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="load">
+            <button type="button" class="btn btn-secondary" :aria-busy="loading || undefined" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="load('chats')">
               <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
             </button>
           </template>
         </RecordToolbar>
 
-        <EmptyState v-if="!items.length" :title="t('fleet.none')"><template #action><RefreshButton size="md" :loading="loading" @refresh="load" /></template></EmptyState>
+        <EmptyState v-if="!items.length" :title="t('fleet.none')"><template #action><RefreshButton size="md" :loading="loading" @refresh="load('chats')" /></template></EmptyState>
         <EmptyState v-else-if="!filteredItems.length" :title="t('fleet.empty')" />
         <div v-else class="table-wrapper">
           <table class="table fleet-ledger" :aria-label="t('fleet.customers')">
@@ -87,10 +94,11 @@
                   </div>
                 </td>
                 <td data-column="models" :data-label="t('fleet.models')">
-                  <div class="ag-cell-lines" data-testid="fleet-model-summary">
-                    <span>{{ modelsReachable(item) ? `${draftOf(item).models.size} / ${offeredModels(item).length}` : '—' }}</span>
+                  <!-- What the workspace really starts with; under it how much of the offer is on, or what is wrong. -->
+                  <div class="ag-cell-lines" :title="readLabel(item)" data-testid="fleet-model-summary">
+                    <span>{{ item.default_model || '—' }}</span>
                     <span v-if="modelAlert(item)" class="fleet-alert" :data-tone="modelAlert(item)!.tone" :title="syncLabel(item) || undefined" data-testid="fleet-model-alert">▲ {{ modelAlert(item)!.text }}</span>
-                    <span v-else-if="modelsReachable(item)" class="ag-cell-note" :title="`${t('fleet.defaultModel')} ${draftOf(item).defaultModel}`">{{ draftOf(item).defaultModel || '—' }}</span>
+                    <span v-else-if="modelsReachable(item)" class="ag-cell-note">{{ item.allowed_models.length }} / {{ item.available_models.length }}</span>
                   </div>
                 </td>
                 <td data-column="services" :data-label="t('fleet.services')">
@@ -137,40 +145,27 @@
                     <template v-else>
                       <p v-if="item.deletion_scheduled_at" class="fleet-notice" data-tone="warn">{{ t('fleet.deletion', { date: formatDate(item.deletion_scheduled_at) }) }}</p>
                       <p v-if="syncLabel(item)" class="fleet-notice" :data-tone="modelAlert(item)?.tone" data-testid="fleet-model-sync">{{ syncLabel(item) }}</p>
-                      <fieldset class="fleet-editor" :style="{ '--fleet-columns': modelColumns(item) }" :disabled="busy(item) || !!item.deletion_scheduled_at" data-testid="fleet-model-editor">
+                      <fieldset class="fleet-editor" :style="{ '--fleet-columns': modelColumns(item.available_models.length) }" :disabled="busy(item) || !!item.deletion_scheduled_at" data-testid="fleet-model-editor">
                         <SettingRow :label="t('fleet.defaultModel')" :hint="t('fleet.defaultHint')">
                           <Select
                             class="fleet-default"
                             :model-value="draftOf(item).defaultModel"
-                            :options="enabledModels(item).map(model => ({ value: model, label: model }))"
+                            :options="defaultOptions(draftOf(item), item.available_models)"
                             :disabled="busy(item) || !!item.deletion_scheduled_at"
                             :aria-label="t('fleet.defaultOf', { name: item.name })"
                             data-testid="fleet-model-default"
-                            @update:model-value="(value: unknown) => setDefault(item, String(value))"
+                            @update:model-value="(value: unknown) => draftOf(item).defaultModel = String(value)"
                           />
                         </SettingRow>
-                        <ul class="fleet-model-list" :aria-label="t('fleet.offered')">
-                          <li v-for="model in offeredModels(item)" :key="model" class="fleet-model" :data-on="isOn(item, model) || undefined">
-                            <Toggle
-                              class="ag-switch-fluid fleet-model-switch"
-                              :model-value="isOn(item, model)"
-                              :aria-label="t('fleet.offer', { model })"
-                              :disabled="busy(item) || !!item.deletion_scheduled_at"
-                              data-testid="fleet-model-toggle"
-                              @update:model-value="toggleModel(item, model)"
-                            >{{ model }}</Toggle>
-                            <span v-if="draftOf(item).defaultModel === model" class="fleet-default-tag sr-only" data-testid="fleet-model-default-tag">{{ t('fleet.defaultTag') }}</span>
-                          </li>
-                        </ul>
+                        <ModelSwitches :models="item.available_models" :on="draftOf(item).models" :default-model="draftOf(item).defaultModel" :disabled="busy(item) || !!item.deletion_scheduled_at" @toggle="model => toggleModel(draftOf(item), item.available_models, model)" />
                       </fieldset>
                       <!-- Three rooms, always: a floor that grows while somebody chooses would move what is under it. -->
                       <template v-if="!item.deletion_scheduled_at">
-                        <p class="fleet-notice fleet-consequence">{{ t('fleet.applyHint') }}</p>
                         <div class="ag-floor">
-                          <button type="button" class="btn btn-secondary" :disabled="busy(item) || !item.models_customized" data-testid="fleet-model-reset" @click="resetModels(item)">{{ t('fleet.groupModels') }}</button>
+                          <button type="button" class="btn btn-secondary" :disabled="busy(item) || (!item.models_customized && item.default_model === item.fleet_default_model)" data-testid="fleet-model-reset" @click="resetModels(item)">{{ t('fleet.groupModels') }}</button>
                           <button type="button" class="btn btn-secondary" :disabled="busy(item) || !isDirty(item)" data-testid="fleet-model-discard" @click="discard(item)">{{ t('fleet.discard') }}</button>
                           <button type="button" class="btn btn-primary" :disabled="busy(item) || !draftOf(item).models.size" data-testid="fleet-model-apply" @click="apply(item)">
-                            {{ busy(item) ? t('fleet.applying') : isDirty(item) || item.model_sync === 'unconfirmed' ? t('fleet.apply') : t('fleet.again') }}
+                            {{ busy(item) ? t('fleet.applying') : isDirty(item) ? t('fleet.apply') : t('fleet.again') }}
                           </button>
                         </div>
                       </template>
@@ -194,13 +189,15 @@
           </table>
         </div>
 
-        <SetSection bare :level="2" :title="t('fleet.members')">
+        </div>
+
+        <div v-if="view === 'members'" id="fleet-panel-members" class="ag-set" role="tabpanel" aria-labelledby="fleet-tab-members">
           <DataTable :columns="memberColumns" :data="members" row-key="user_id" :loading="loading && !members.length" :actions-count="1">
             <template #cell-email="{ row }"><div class="ag-cell-lines"><span class="fleet-member" :title="row.email"><template v-for="(part, index) in breakAfter(row.email)" :key="index">{{ part }}<wbr /></template></span><span v-if="row.username" class="ag-cell-note">{{ row.username }}</span></div></template>
             <template #cell-granted_at="{ value }">{{ formatDate(value) }}</template>
             <template #cell-actions="{ row, mobile }"><RowActions :mobile="mobile" :label="t('fleet.memberActions', { email: row.email })" :actions="[{ key: 'revoke', icon: 'ban', label: t('fleet.revoke'), title: t('fleet.revokeHint'), busy: policyBusy === row.user_id, onSelect: () => revoke(row.user_id, row.email) }]" /></template>
           </DataTable>
-        </SetSection>
+        </div>
       </template>
     </div>
     <ActionDialog v-if="pendingAction" :request="pendingAction" />
@@ -212,8 +209,7 @@ import { breakAfter } from '@/utils/breakText'
 import ActionDialog from '@/components/common/ActionDialog.vue'
 import { useActionDialog } from '@/composables/useActionDialog'
 import { useI18n } from 'vue-i18n'
-import Toggle from '@/components/common/Toggle.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Select from '@/components/common/Select.vue'
 import DataTable from '@/components/common/DataTable.vue'
@@ -225,6 +221,10 @@ import RowActions from '@/components/common/RowActions.vue'
 import SetSection from '@/components/common/SetSection.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import RecordName from '@/components/common/RecordName.vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
+import FleetModels from '@/components/openclaw/FleetModels.vue'
+import ModelSwitches from '@/components/openclaw/ModelSwitches.vue'
+import { defaultOptions, modelColumns, sameModels, toggleModel, type ModelDraft } from '@/components/openclaw/modelDraft'
 import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import FactList, { type Fact } from '@/components/common/FactList.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -269,7 +269,6 @@ const sortOptions = computed<{ value: SortKey; label: string }[]>(() => [
 ])
 
 // Model drafts: what the admin has switched on and chosen as default, per workspace, until applied.
-interface ModelDraft { models: Set<string>; defaultModel: string }
 const drafts = reactive(new Map<number, ModelDraft>())
 function freshDraft(item: OpenClawAdminInstance): ModelDraft {
   return { models: new Set(item.allowed_models), defaultModel: item.default_model }
@@ -282,34 +281,12 @@ function draftOf(item: OpenClawAdminInstance): ModelDraft {
   }
   return draft
 }
-function offeredModels(item: OpenClawAdminInstance): string[] {
-  return item.available_models?.length ? item.available_models : item.allowed_models
-}
-function isOn(item: OpenClawAdminInstance, model: string) { return draftOf(item).models.has(model) }
-function toggleModel(item: OpenClawAdminInstance, model: string) {
-  const draft = draftOf(item)
-  if (draft.models.has(model)) {
-    if (draft.models.size === 1) return // a workspace always offers at least one model
-    draft.models.delete(model)
-    if (draft.defaultModel === model) draft.defaultModel = offeredModels(item).find(name => draft.models.has(name)) ?? ''
-  } else {
-    draft.models.add(model)
-  }
-}
-function setDefault(item: OpenClawAdminInstance, model: string) { draftOf(item).defaultModel = model }
 function isDirty(item: OpenClawAdminInstance) {
-  const draft = draftOf(item)
-  return draft.defaultModel !== item.default_model || draft.models.size !== item.allowed_models.length || item.allowed_models.some(model => !draft.models.has(model))
+  const draft = drafts.get(item.id)
+  return !!draft && (draft.defaultModel !== item.default_model || !sameModels(draft, item.allowed_models))
 }
 function discard(item: OpenClawAdminInstance) { drafts.set(item.id, freshDraft(item)) }
 function busy(item: OpenClawAdminInstance) { return applyBusy.value === item.id }
-function enabledModels(item: OpenClawAdminInstance) { return offeredModels(item).filter(model => isOn(item, model)) }
-
-// Rows of switches are always full: three columns, two, or one.
-function modelColumns(item: OpenClawAdminInstance) {
-  const total = offeredModels(item).length
-  return total % 3 === 0 ? 3 : total % 2 === 0 ? 2 : 1
-}
 function modelsReachable(item: OpenClawAdminInstance) { return item.mapping_enabled && !item.mapping_error }
 
 // The model editor opens on request. A workspace with unsaved changes or a failure opens with it, so a draft or a
@@ -337,7 +314,7 @@ function modelAlert(item: OpenClawAdminInstance): { tone: 'warn' | 'crit'; text:
   if (state === 'failed') return { tone: 'crit', text: t('fleet.alertFailed') }
   if (state === 'draft') return { tone: 'warn', text: t('fleet.alertDraft') }
   if (state === 'pending') return { tone: 'warn', text: t('fleet.alertPending') }
-  return state === 'unconfirmed' ? { tone: 'warn', text: t('fleet.alertUnconfirmed') } : null
+  return state === 'unread' ? { tone: 'warn', text: t('fleet.alertUnread') } : null
 }
 function accountAlert(item: OpenClawAdminInstance): string {
   if (item.api_key_status !== 'active') return t('fleet.key', { status: stateLabel(item.api_key_status || 'missing') })
@@ -370,7 +347,9 @@ function factsOf(item: OpenClawAdminInstance): Fact[] {
     { label: t('fleet.apiKey'), value: stateLabel(item.api_key_status || 'missing') },
     { label: t('fleet.tokenTotal'), value: item.token_count ? formatCompactNumber(item.token_count) : '' },
     { label: t('fleet.lastCall'), value: item.last_request_at ? formatRelativeTime(item.last_request_at) : '', title: item.last_request_at && formatDate(item.last_request_at), datetime: item.last_request_at },
-    { label: t('fleet.modelSource'), value: modelsSource(item), wide: true },
+    ...item.default_model ? [{ label: t('fleet.defaultModel'), value: `${item.default_model} · ${t(item.default_model === item.fleet_default_model ? 'fleet.follows' : 'fleet.own')}`, title: readLabel(item) }] : [],
+    ...item.agents.map(agent => ({ label: agent.id, value: agent.model })),
+    ...item.chats.length ? [{ label: t('fleet.pickedChats'), value: pickedChats(item), wide: true }] : [],
     ...connectionsOf(item).map(connection => ({ label: serviceName(connection), value: `${connection.status === 'connected' ? '' : '▲ '}${stateLabel(connection.status)}` })),
   ]
 }
@@ -427,13 +406,13 @@ function stateLabel(status: string) {
   const key = `fleet.${status}`
   return te(key) ? t(key) : status
 }
-function modelsSource(item: OpenClawAdminInstance) {
-  const group = item.billing_group || t('fleet.billingName')
-  if (item.models_customized) return t('fleet.chosen', { group })
-  if (item.models_source === 'group') return t('fleet.fromGroup', { group })
-  if (item.models_source === 'fallback') return t('fleet.fallback', { group })
-  return t('fleet.builtin')
+/** Chats whose user picked another model, counted per model: which chat it is stays in the workspace. */
+function pickedChats(item: OpenClawAdminInstance) {
+  const counts = new Map<string, number>()
+  for (const chat of item.chats) counts.set(chat.model, (counts.get(chat.model) ?? 0) + chat.count)
+  return [...counts].map(([model, times]) => times > 1 ? `${model}\u00a0×${times}` : model).join(', ')
 }
+function readLabel(item: OpenClawAdminInstance) { return item.models_read_at ? t('fleet.readAt', { time: formatRelativeTime(item.models_read_at) }) : undefined }
 function stateTone(status: string) {
   if (status === 'running' || status === 'ready') return 'badge-success'
   return status === 'failed' ? 'badge-danger' : 'badge-gray'
@@ -445,31 +424,64 @@ function syncState(item: OpenClawAdminInstance) {
 // Says plainly whether the workspace holds this list, and what to press when it does not.
 function syncLabel(item: OpenClawAdminInstance) {
   if (isDirty(item)) return t('fleet.unsaved')
-  if (item.model_sync === 'synced') {
-    return item.model_synced_at
-      ? t('fleet.appliedAt', { time: formatRelativeTime(item.model_synced_at) })
-      : t('fleet.applied')
-  }
   if (item.model_sync === 'failed') return t('fleet.applyFailed')
   if (item.model_sync === 'pending') return t('fleet.waiting')
-  if (item.model_sync === 'unconfirmed') return t('fleet.unconfirmed')
+  if (item.model_sync === 'unread') return t('fleet.unread')
   return ''
 }
 // Ledger amounts are USD; the console displays CNY like every other billing view.
 function money(usd: number) { const value = usd ? cnyCost(usd) : '0.00'; return value === '-' ? '—' : `¥${value}` }
 
-async function load() {
+type View = 'workspaces' | 'models' | 'members'
+const view = ref<View>('workspaces')
+// A tab that hides a workspace out of step says so.
+const views = computed(() => {
+  const failed = items.value.filter(item => item.model_sync === 'failed').length
+  const alert = failed ? { tone: 'crit' as const, text: t('fleet.failedCount', { count: failed }, failed) } : undefined
+  return [
+    { value: 'workspaces' as View, label: t('fleet.workspaces'), testid: 'fleet-view-workspaces', alert: view.value === 'workspaces' ? undefined : alert },
+    { value: 'models' as View, label: t('fleet.models'), testid: 'fleet-view-models' },
+    { value: 'members' as View, label: t('fleet.membersTab'), testid: 'fleet-view-members', count: members.value.length },
+  ]
+})
+
+/** New readings replace what is shown; what somebody is choosing right now stays. */
+function show(next: OpenClawAdminInstance[]) {
+  const kept = new Set(items.value.filter(isDirty).map(item => item.id))
+  items.value = next
+  for (const id of [...drafts.keys()]) if (!kept.has(id)) drafts.delete(id)
+}
+
+async function load(live?: 'models' | 'chats') {
   loading.value = true
   error.value = ''
   try {
-    const [nextItems, nextRequests, nextMembers] = await Promise.all([listAdminOpenClawInstances(), listAdminOpenClawAccessRequests(), listAdminOpenClawAccessMembers()])
-    items.value = nextItems
+    const [nextItems, nextRequests, nextMembers] = await Promise.all([listAdminOpenClawInstances(live), listAdminOpenClawAccessRequests(), listAdminOpenClawAccessMembers()])
+    show(nextItems)
     requests.value = nextRequests
     members.value = nextMembers
     loaded.value = true
-    drafts.clear()
   } catch (err: any) { error.value = err?.message || t('fleet.loadError') } finally { loading.value = false }
 }
+
+// The page keeps up with what users change inside their workspaces: a reading every half minute while somebody looks, and
+// a look at the delivery every few seconds while a change is on its way. A reading that fails leaves the last one, dated.
+const readEvery = 30_000
+const followEvery = 4_000
+let timer: ReturnType<typeof setTimeout> | undefined
+let left = false
+const delivering = () => items.value.some(item => item.model_sync === 'pending')
+function schedule() {
+  clearTimeout(timer)
+  if (!left) timer = setTimeout(() => refresh(delivering() ? undefined : 'models'), delivering() ? followEvery : readEvery)
+}
+async function refresh(live?: 'models' | 'chats') {
+  if (loaded.value && !document.hidden && applyBusy.value === null) {
+    try { show(await listAdminOpenClawInstances(live)) } catch { /* the last reading stays on screen */ }
+  }
+  schedule()
+}
+function lookAgain() { if (!document.hidden) void refresh('models') }
 
 async function remove(item: OpenClawAdminInstance) {
   if (!await confirmAction({
@@ -488,7 +500,9 @@ async function apply(item: OpenClawAdminInstance) {
   try {
     if (isDirty(item)) {
       const draft = draftOf(item)
-      await setAdminOpenClawInstanceModels(item.id, offeredModels(item).filter(model => draft.models.has(model)), draft.defaultModel)
+      // Only a default somebody changed here is sent, so the choice made in the workspace is not pushed back into it.
+      await setAdminOpenClawInstanceModels(item.id, item.available_models.filter(model => draft.models.has(model)), draft.defaultModel === item.default_model ? '' : draft.defaultModel)
+      drafts.delete(item.id)
     } else {
       await reconcileAdminOpenClawInstance(item.id)
     }
@@ -501,6 +515,7 @@ async function resetModels(item: OpenClawAdminInstance) {
   error.value = ''
   try {
     await clearAdminOpenClawInstanceModels(item.id)
+    drafts.delete(item.id)
     await load()
   } catch (err: any) { error.value = err?.message || t('fleet.groupError') } finally { applyBusy.value = null }
 }
@@ -537,7 +552,17 @@ async function setSelfService(userId: number, enabled: boolean) {
   } catch (err: any) { error.value = err?.message || t('fleet.policyError') } finally { policyBusy.value = null }
 }
 
-onMounted(load)
+onMounted(async () => {
+  document.addEventListener('visibilitychange', lookAgain)
+  // The last reading shows at once; the workspaces' own answer follows.
+  await load()
+  await refresh('chats')
+})
+onBeforeUnmount(() => {
+  left = true
+  clearTimeout(timer)
+  document.removeEventListener('visibilitychange', lookAgain)
+})
 </script>
 
 <style scoped>
@@ -549,7 +574,6 @@ onMounted(load)
 /* A failure follows the reader: the tenant it is about may stand far down the list. */
 .fleet-error { position: sticky; top: var(--ag-header-height, 64px); z-index: 10; }
 .fleet-error::after { content: ''; position: absolute; inset: auto 0 -1px; height: 1px; background: var(--ag-rule); }
-@media (min-width: 640px) { :root body .fleet-consequence:not(#ag):not(#ag):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); } }
 
 /* Names, figures and notes of the four totals share their lines, also when one note takes two. */
 :root body .fleet-figures > div:not(#ag) { justify-content: flex-start; }
@@ -598,16 +622,11 @@ onMounted(load)
 @media (min-width: 1024px) { :root body .fleet-member:not(#ag) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fleet-member wbr { display: none; } }
 @media (min-width: 1280px) { .fleet-ledger wbr { display: none; } }
 
-/* The models of one tenant: a name at the left wall, its switch at the right, in as many columns as fill every row. */
+/* The models of one tenant: its default, then its switches (ModelSwitches.vue). */
 .fleet-editor { min-width: 0; margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); border: 0; }
 /* The default's field is as wide as the last column of switches under it. */
 @media (min-width: 768px) { .fleet-editor > .ag-setting { grid-template-columns: minmax(0, 1fr) calc((100% - (max(var(--fleet-columns), 2) - 1) * 24px) / max(var(--fleet-columns), 2)); column-gap: calc(var(--ag-u) * 1.5); } }
 .fleet-default { width: 100%; }
-.fleet-model-list { display: grid; grid-template-columns: repeat(var(--fleet-columns), minmax(0, 1fr)); column-gap: calc(var(--ag-u) * 1.5); margin: 8px 0 0; padding: 0; list-style: none; }
-:root body .fleet-model:not(#ag) { position: relative; display: grid; min-width: 0; min-height: var(--ag-control); padding-block: 4px; border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
-:root body .fleet-model .fleet-model-switch:not(#ag) { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: var(--ag-u); width: 100%; }
-:root body .fleet-model .ag-switch-label:not(#ag) { flex: 1; text-align: left; }
-:root body .fleet-model:not([data-on]) .ag-switch-label:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 
 /* Narrow: a tenant is a room. Who and how it runs, its four readings under their names, then its two folds as the floor. */
 .fleet-ledger { --fleet-pad: var(--ag-u); }
@@ -641,7 +660,6 @@ onMounted(load)
 }
 @media (max-width: 767px) {
   :root body .fleet-ledger .fleet-row > td[data-label]:not(#ag):not(#ag):not(#ag) { flex-basis: calc(50% - var(--ag-u)); }
-  .fleet-model-list { grid-template-columns: minmax(0, 1fr); }
   .fleet-editor { padding-block: 8px; }
 }
 </style>

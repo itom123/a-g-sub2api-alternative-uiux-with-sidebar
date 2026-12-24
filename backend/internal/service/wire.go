@@ -1023,14 +1023,15 @@ var ProviderSet = wire.NewSet(
 	ProvideUsageBillingRepository,
 )
 
-func ProvideOpenClawService(db *sql.DB, fleet OpenClawFleetClient, apiKeys *APIKeyService) *OpenClawService {
+func ProvideOpenClawService(db *sql.DB, fleet OpenClawFleetClient, apiKeys *APIKeyService, gateway *GatewayService) *OpenClawService {
 	svc := NewOpenClawService(db, fleet)
 	svc.SetAPIKeyService(apiKeys)
+	svc.SetModelCatalog(gateway)
 	if apiKeys != nil {
 		apiKeys.SetAPIKeyGroupChangeGuard(svc)
 	}
 	svc.StartDeletionWorker(time.Minute)
-	// Keeps every live cell's model list equal to the billing group's.
+	// Keeps every live cell's models and default in step with the ClawHub page.
 	svc.StartModelSyncWorker(30*time.Second, 2*time.Minute)
 	// Keeps every workspace's service records equal to what its cell runs, and clears abandoned set-ups.
 	svc.StartConnectionReconciler(45*time.Second, 5*time.Minute)

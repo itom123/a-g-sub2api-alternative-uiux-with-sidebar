@@ -113,6 +113,8 @@ func RegisterAdminRoutes(
 		// OpenClaw customer fleet oversight and deletion
 		openClaw := admin.Group("/openclaw")
 		{
+			openClaw.GET("/models", h.OpenClaw.AdminGetModels)
+			openClaw.PUT("/models", h.OpenClaw.AdminSetModels)
 			openClaw.GET("/instances", h.OpenClaw.AdminListInstances)
 			openClaw.POST("/instances/:instance_id/reconcile", h.OpenClaw.AdminReconcileInstance)
 			openClaw.PUT("/instances/:instance_id/models", h.OpenClaw.AdminSetInstanceModels)
