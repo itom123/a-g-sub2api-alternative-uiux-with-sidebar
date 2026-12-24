@@ -75,7 +75,6 @@ export default {
   again: '重新应用',
   discard: '放弃更改',
   groupModels: '使用统一模型',
-  members: 'ClawHub 成员',
   membersHint: '此处仅显示已获批的账号。撤销权限后，该账号需重新申请。',
   access: '访问申请',
   accessHint: 'Glaud 与 ClawHub 分别授权。新账号需在此处获批，才能使用 ClawHub。',
