@@ -3,7 +3,7 @@ import { prepare, settings } from './fixtures'
 
 const instance = { id: 7, tenant_slug: 'fixture-workspace', name: 'Example workspace', status: 'running', created_at: '2026-10-01T09:00:00Z', updated_at: '2026-10-01T09:00:00Z' }
 const models = ['example-model-with-a-very-long-identifier-'.repeat(3), 'reasoning-model', 'coding-model', 'general-model']
-const fleet = { ...instance, user_id: 1, user_email: 'long-workspace-owner@example.test', billing_group: 'OpenClaw', billing_rate: .3, api_key_status: 'active', connection_count: 2, connected_count: 1, request_count: 999_999, usage_cost: 1234.5, token_count: 987_654_321, requests_7d: 12_345, usage_cost_7d: 99.5, last_request_at: '2026-10-19T09:00:00Z', allowed_models: models, default_model: models[0], models_source: 'group', mapping_enabled: true, model_sync: 'synced', connections: [{ kind: 'wechat', title: 'WeChat', status: 'pending', label: '', updated_at: '2026-10-19T09:00:00Z' }, { kind: 'telegram', title: 'Telegram', status: 'connected', label: 'customer-support-bot-with-a-long-name', updated_at: '2026-10-19T09:00:00Z' }] }
+const fleet = { ...instance, user_id: 1, user_email: 'long-workspace-owner@example.test', billing_group: 'OpenClaw', billing_rate: .3, api_key_status: 'active', connection_count: 2, connected_count: 1, request_count: 999_999, usage_cost: 1234.5, token_count: 987_654_321, requests_7d: 12_345, usage_cost_7d: 99.5, last_request_at: '2026-10-19T09:00:00Z', available_models: models, allowed_models: models, default_model: models[0], fleet_default_model: models[1], models_read_at: '2026-10-19T09:00:00Z', agents: [{ id: 'team-writer', model: models[0] }], chats: [{ agent: 'main', model: models[2], count: 3 }], mapping_enabled: true, model_sync: 'synced', connections: [{ kind: 'wechat', title: 'WeChat', status: 'pending', label: '', updated_at: '2026-10-19T09:00:00Z' }, { kind: 'telegram', title: 'Telegram', status: 'connected', label: 'customer-support-bot-with-a-long-name', updated_at: '2026-10-19T09:00:00Z' }] }
 const fulfill = (data: unknown) => ({ json: { code: 0, data } })
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
@@ -17,6 +17,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: 1000 })
       await prepare(page, theme, true, 'admin')
       await page.route('**/api/v1/admin/openclaw/instances*', route => route.fulfill(fulfill({ items: [fleet, { ...fleet, id: 8, name: 'Second workspace' }] })))
+      await page.route('**/api/v1/admin/openclaw/models*', route => route.fulfill(fulfill({ default_model: models[0], models: models.map((id, index) => ({ id, on: index < 3 })), source: 'catalogue', group: 'OpenClaw' })))
       await page.goto('/glaud', { waitUntil: 'networkidle' })
       // The page carries the name its link in the index has.
       await expect(page.getByRole('heading', { name: 'Glaud transcription', exact: true })).toBeVisible()
@@ -35,6 +36,12 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByTestId('fleet-workspace')).toHaveCount(2)
       for (const card of await page.getByTestId('fleet-workspace').all()) expect((await card.boundingBox())!.width).toBeLessThanOrEqual(rootWidth + 1)
       await page.screenshot({ path: info.outputPath(`fleet-${width}.png`), fullPage: true })
+      // The models of the whole fleet stand on their own view, in the same width.
+      await page.getByTestId('fleet-view-models').click()
+      await expect(page.getByTestId('fleet-model-toggle')).toHaveCount(models.length)
+      await noOverflow(page)
+      await page.screenshot({ path: info.outputPath(`fleet-models-${width}.png`), fullPage: true })
+      await page.getByTestId('fleet-view-workspaces').click()
       if (width >= 1024) {
         await page.locator('.sidebar-logo').click()
         // The page takes the index's room up to the frame's own limit (1344px), and stays centred beyond it.

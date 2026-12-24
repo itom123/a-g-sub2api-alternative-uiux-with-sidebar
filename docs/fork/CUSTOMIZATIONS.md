@@ -218,34 +218,44 @@ stopped channel without reloading the gateway.
 
 ---
 
-## 10. OpenClaw models follow the billing group; truthful service counts
+## 10. ClawHub models: one policy, live readings; truthful service counts
 
-**What it does.** The models a workspace offers come from its billing group's model allowlist, which the administrator
-edits in Group Management (`openClawSupportedModels`). Exact entries keep the administrator's order; `*` entries expand
-against the built-in list; a group whose allowlist is off offers the built-in list, and so does an allowlist naming no
-model a cell can offer (reported as `fallback`, so a workspace is never blocked over it). The default is the group's
-`default_mapped_model` when allowed, else `gpt-5.6-sol`, else the first model. `OPENCLAW_MODEL_MAPPING_JSON` may only
-rename models the group allows. Cells get the mapping on create, provision and Repair.
+**What it does.** One policy says which models workspaces offer and which one they start with. It is the `settings` row
+`openclaw_models`, edited on the ClawHub page (view "Models"). No migration.
 
-The background pass (`SyncModelMappings`, every two minutes) is opt-in (`OPENCLAW_MODEL_SYNC_ENABLED=1`) because the
-fleet worker's configure patch replaces the cell's default model, fallbacks and per-model settings and re-sends the
-gateway section. When enabled, it writes a live cell only when what it should hold changed since it was last written:
-a group model or default edit, or a replaced billing key. What each cell was given is kept in the `settings` row
-`openclaw_cell_model_sync`, so a restart or deploy writes no cell. The first pass ever (row not yet seeded) records the
-current mapping for every cell without writing any. The pass reads the group and never creates or repairs it.
+- **Pool.** Every chat model of the release (`openai.DefaultModels`, without image and probe models) that the billing
+  group's accounts serve (`GatewayService.GetAvailableModels`, the answer that `/v1/models` is built from). A model of a
+  new release joins by itself and is on. A model leaves only when it is switched off or a release drops it. An account
+  that rests does not withdraw a model.
+- **Switches.** A model can be off for all workspaces (`off`) or for one (`workspaces`).
+- **Fleet default.** A new workspace starts with it. A change reaches the workspaces that use the old default
+  (`followers`) or every workspace (`all`). A default that a cell has not confirmed yet is in `owed`.
+- **Allowlist.** An enabled model allowlist on the billing group still bounds the offer, because the gateway admits
+  nothing else. New models do not join then. `OPENCLAW_MODEL_MAPPING_JSON` is read once, for the first policy.
 
-The tenant fleet shows those models, whether each cell holds them (with the pass off, a cell not written since the
-group changed is shown as needing Repair), every service per workspace, and counts only finished set-ups in workspaces
-not queued for deletion. The customer Connections page counts connected services out of the services it offers,
-matching its service cards, and names unfinished set-ups. No migration.
+**The cell is the truth for what it uses.** The worker has two actions (`cell_models.go`):
 
-**Per-workspace models and true connection records (6 December 2026).** The fleet page is one card per workspace. Its
-Models panel has a switch per model the group offers and a default choice; Apply saves the choice and runs Repair, and
-"Use the group's models" clears it. A choice can only narrow the group's list (the gateway admits exactly the group's
-models for the key) and is kept in the `settings` row `openclaw_workspace_models`, keyed by tenant; a choice equal to
-the group's list is cleared. Provision, Repair and the background pass use `workspaceMapping` (group mapping narrowed by
-the choice). Applying replaces the cell's model list and default and may restart its gateway. The sync state is shown
-in plain words (applied, not applied by AG yet, last apply failed, waiting for the background sync, unsaved changes).
+- `models` reads the cell's config: offered models, the default of the main agent, the other agents' models. With
+  `chats` it also counts chats whose user picked another model. No chat name, person or key leaves the cell.
+- `apply-models` reads the cell, writes only the difference, and reads the cell back. It keeps per-model settings,
+  fallbacks and choices made in the cell. It changes the default only with `set_default`. It does not send the gateway
+  section. OpenClaw applies the change without a restart (checked with 2026.10.3 and 2026.11.5).
+
+Two causes had fixed the default at `gpt-5.6-terra`. The bridge wrote `agents.defaults.model`, but the main agent has its
+own model, which wins. The cell image's wrapper answers the exact command `openclaw config patch --stdin` and forces
+`gpt-5.6-terra`. The worker now writes both places and adds `--replace-path`, which the wrapper passes on.
+
+`DeliverModels` runs 30 s after start, every 2 minutes, and when a change is saved. It writes a live cell only when the
+cell differs from the policy. One cell goes first. The others follow only when the first one holds the change. A failed
+cell is tried again after 10 minutes. `OPENCLAW_MODEL_SYNC_ENABLED=0` stops it. A worker without the actions answers 400;
+then nothing is written and the page shows "Not read". Deploy the worker before or after the backend, in any order.
+
+The page shows the last reading at once, then reads the cells, and reads them again every 30 seconds while it is open
+(`GET /admin/openclaw/instances?live=models|chats`).
+
+The tenant fleet shows every service per workspace and counts only finished set-ups in workspaces not queued for
+deletion. The customer Connections page counts connected services out of the services it offers, matching its service
+cards, and names unfinished set-ups.
 
 The worker has a read-only `channels` action (`openclaw gateway call channels.status` inside the cell, summarised as
 WeChat/Telegram configured and running). `StartConnectionReconciler` (45 s after start, then every 5 minutes) makes the
@@ -255,23 +265,24 @@ pending set-up older than 24 hours that the cell does not run is deleted. Withou
 stopped cell) only set-ups pending longer than 7 days are deleted (Google Workspace: 24 hours, as cells do not report
 it). Repair reconciles its workspace at once. The customer Connections page shows `disconnected` as "connect again".
 
-**Fork-owned files:** `backend/internal/service/openclaw_models.go`, `openclaw_models_test.go`,
-`openclaw_workspace_models.go`, `openclaw_reconcile.go`, `openclaw_reconcile_test.go`,
-`backend/internal/openclawworker/cell_channels.go`, `cell_channels_test.go`.
+**Fork-owned files:** `backend/internal/service/openclaw_models.go`, `openclaw_live_models.go`,
+`openclaw_models_test.go`, `openclaw_reconcile.go`, `openclaw_reconcile_test.go`,
+`backend/internal/openclawworker/cell_models.go`, `cell_models_test.go`, `cell_channels.go`, `cell_channels_test.go`,
+`frontend/src/components/openclaw/FleetModels.vue`, `ModelSwitches.vue`, `DefaultScopeDialog.vue`, `modelDraft.ts`.
 
 **Hook points in shared files:**
 
 | File | Hook |
 | --- | --- |
-| `backend/internal/service/openclaw.go` | Create, provision and Repair build the mapping with `s.workspaceModelMapping` and record it; `ListAdminInstances` reads the key's group and the connection rows. |
-| `backend/internal/service/wire.go` | `ProvideOpenClawService` calls `StartModelSyncWorker` and `StartConnectionReconciler`. |
-| `backend/internal/openclawworker/worker.go` | `channels` action (read-only, no lock) and `Result.Channels`. |
-| `backend/internal/handler/openclaw_handler.go`, `backend/internal/server/routes/admin.go` | `PUT`/`DELETE /admin/openclaw/instances/:id/models`. |
-| `frontend/src/views/admin/OpenClawFleetView.vue`, `frontend/src/api/openclaw.ts` | Services column, finished-set-up count, model source and sync state. |
+| `backend/internal/service/openclaw.go` | Create, provision and Repair build the mapping with `s.workspaceMapping`; `ListAdminInstances` shows the policy, the last reading and the connection rows. |
+| `backend/internal/service/wire.go` | `ProvideOpenClawService` takes the `GatewayService` as model catalogue and calls `StartModelSyncWorker` and `StartConnectionReconciler`. |
+| `backend/internal/openclawworker/worker.go` | `channels` and `models` actions (read-only, no lock), `apply-models` (one lock per cell), `Result.Channels` and `Result.Models`. |
+| `backend/internal/handler/openclaw_handler.go`, `backend/internal/server/routes/admin.go` | `GET`/`PUT /admin/openclaw/models`, `PUT`/`DELETE /admin/openclaw/instances/:id/models`, `live` on the instance list. |
+| `frontend/src/views/admin/OpenClawFleetView.vue`, `frontend/src/api/openclaw.ts` | Views Workspaces, Models and Members; live default, services column, finished-set-up count and sync state. |
 | `frontend/src/views/user/ConnectionsView.vue`, zh/en `connections.ts` | `serviceSummary` drives the Connected services card. |
 
-**Invariants checked by `fork-guard`:** the mapping is built from the group, the sync worker is started, sync state is
-persisted, both pages carry their counts, and the tests in `openclaw_models_test.go`,
+**Invariants checked by `fork-guard`:** new models join the pool, live cells are compared and delivered, model writes
+bypass the image wrapper, both pages carry their counts, and the tests in `openclaw_models_test.go`,
 `OpenClawFleetView.usage.spec.ts` and `ConnectionsView.status.spec.ts` pass.
 
 ---

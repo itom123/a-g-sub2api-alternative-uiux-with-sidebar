@@ -343,7 +343,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	glaudSessionHandler := handler.ProvideGlaudSessionHandler(authHandler)
 	glaudMediaHandler := handler.NewGlaudMediaHandler(glaudService, db)
 	openClawFleetClient := service.NewConfiguredOpenClawFleetClient()
-	openClawService := service.ProvideOpenClawService(db, openClawFleetClient, apiKeyService)
+	openClawService := service.ProvideOpenClawService(db, openClawFleetClient, apiKeyService, gatewayService)
 	openClawHandler := handler.NewOpenClawHandler(openClawService)
 	handlerTelegramHandler := handler.NewTelegramHandler(telegramService)
 	engagementService := engagement.ProvideService(db)

@@ -70,36 +70,3 @@ func TestPlanOpenClawConnectionsFollowsTheCell(t *testing.T) {
 		}
 	})
 }
-
-func TestWorkspaceModelChoiceNarrowsTheGroupOffer(t *testing.T) {
-	mapping := OpenClawModelMapping{DefaultModel: "gpt-5.6-sol", Models: []OpenClawModelAlias{{Alias: "gpt-5.6-sol", Model: "gpt-5.6-sol"}, {Alias: "gpt-6-astra", Model: "gpt-6-astra"}, {Alias: "gpt-6.1-sol", Model: "gpt-6.1-sol"}}}
-	narrowed := applyWorkspaceModels(mapping, &OpenClawWorkspaceModels{Models: []string{"gpt-6.1-sol", "gpt-6-astra"}, DefaultModel: "gpt-6.1-sol"})
-	if len(narrowed.Models) != 2 || narrowed.Models[0].Alias != "gpt-6-astra" || narrowed.DefaultModel != "gpt-6.1-sol" {
-		t.Fatalf("narrowed = %+v", narrowed)
-	}
-	// The default falls back inside the choice when the chosen one is gone.
-	if got := applyWorkspaceModels(mapping, &OpenClawWorkspaceModels{Models: []string{"gpt-6-astra"}}); got.DefaultModel != "gpt-6-astra" {
-		t.Fatalf("default = %q", got.DefaultModel)
-	}
-	// A choice the group no longer offers leaves the group mapping as it is.
-	if got := applyWorkspaceModels(mapping, &OpenClawWorkspaceModels{Models: []string{"retired-model"}}); len(got.Models) != 3 {
-		t.Fatalf("got = %+v", got)
-	}
-}
-
-func TestNormalizeWorkspaceModelsOnlyNarrows(t *testing.T) {
-	offered := []string{"gpt-5.6-sol", "gpt-6-astra", "gpt-6.1-sol"}
-	choice, err := normalizeWorkspaceModels(offered, []string{"OpenAI/GPT-6.1-SOL", "gpt-5.6-sol"}, "gpt-6.1-sol")
-	if err != nil || len(choice.Models) != 2 || choice.Models[0] != "gpt-5.6-sol" || choice.DefaultModel != "gpt-6.1-sol" {
-		t.Fatalf("choice = %+v, err = %v", choice, err)
-	}
-	if _, err := normalizeWorkspaceModels(offered, []string{"claude-fable-5"}, ""); err != ErrOpenClawWorkspaceModelsUnknown {
-		t.Fatalf("a model the group does not allow must be refused, got %v", err)
-	}
-	if _, err := normalizeWorkspaceModels(offered, nil, ""); err != ErrOpenClawWorkspaceModelsEmpty {
-		t.Fatalf("an empty choice must be refused, got %v", err)
-	}
-	if _, err := normalizeWorkspaceModels(offered, []string{"gpt-5.6-sol"}, "gpt-6-astra"); err != ErrOpenClawWorkspaceModelsUnknown {
-		t.Fatalf("a default outside the choice must be refused, got %v", err)
-	}
-}

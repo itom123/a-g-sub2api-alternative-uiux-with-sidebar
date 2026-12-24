@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"os"
 	"slices"
 	"testing"
@@ -82,6 +83,7 @@ func TestOpenClawListAdminInstancesUsageComesFromBillingLedger(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	_, err = db.ExecContext(ctx, `
+		CREATE TEMP TABLE settings (key varchar(100) PRIMARY KEY, value text NOT NULL, updated_at timestamptz NOT NULL DEFAULT NOW());
 		CREATE TEMP TABLE users (id bigint PRIMARY KEY, email text);
 		CREATE TEMP TABLE groups (
 			id bigint PRIMARY KEY, name text, rate_multiplier numeric,
@@ -168,9 +170,9 @@ func TestOpenClawListAdminInstancesUsageComesFromBillingLedger(t *testing.T) {
 	if idle.Connections == nil || len(idle.Connections) != 0 || idle.ConnectionCount != 0 {
 		t.Fatalf("idle connections = %#v", idle.Connections)
 	}
-	// Models are the billing group's live allowlist, not a list in code.
-	if !slices.Equal(busy.AllowedModels, []string{"gpt-6.2-sol", "gpt-5.6-sol"}) || busy.DefaultModel != "gpt-6.2-sol" || busy.ModelsSource != OpenClawModelsFromGroup {
-		t.Fatalf("busy models = %v default %q source %q", busy.AllowedModels, busy.DefaultModel, busy.ModelsSource)
+	// The billing group's enabled allowlist bounds the offer. Nothing read this cell, so its default stays unknown.
+	if !slices.Equal(busy.AllowedModels, []string{"gpt-6.2-sol", "gpt-5.6-sol"}) || busy.FleetDefaultModel != "gpt-6.2-sol" || busy.DefaultModel != "" {
+		t.Fatalf("busy models = %v fleet default %q default %q", busy.AllowedModels, busy.FleetDefaultModel, busy.DefaultModel)
 	}
 	if idle.RequestCount != 0 || idle.UsageCost != 0 || idle.TokenCount != 0 || idle.LastRequestAt != nil {
 		t.Fatalf("idle usage should be empty: %#v", idle)
@@ -191,5 +193,38 @@ func TestOpenClawListAdminInstancesUsageComesFromBillingLedger(t *testing.T) {
 	}
 	if idleKey == nil || idleKey.UsageCount != 0 || idleKey.LastRequestAt != nil {
 		t.Fatalf("idle key activity = %#v, want no requests", idleKey)
+	}
+}
+
+// The policy's own statements against PostgreSQL: the first write creates the row, a refused change leaves it alone.
+func TestOpenClawModelPolicyPostgresRow(t *testing.T) {
+	dsn := os.Getenv("OPENCLAW_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("OPENCLAW_TEST_DATABASE_URL is required for the PostgreSQL regression")
+	}
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	db.SetMaxOpenConns(1)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, err = db.ExecContext(ctx, `CREATE TEMP TABLE settings (key varchar(100) PRIMARY KEY, value text NOT NULL, updated_at timestamptz NOT NULL DEFAULT NOW())`); err != nil {
+		t.Fatal(err)
+	}
+	service := NewOpenClawService(db, nil)
+	for _, model := range []string{"gpt-6.2-sol", "gpt-6.1-sol"} {
+		if _, err := service.updateModelPolicy(ctx, nil, func(policy *openClawModelPolicy) error { policy.DefaultModel = model; return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refused := errors.New("refused")
+	if _, err := service.updateModelPolicy(ctx, nil, func(policy *openClawModelPolicy) error { policy.DefaultModel = "lost"; return refused }); !errors.Is(err, refused) {
+		t.Fatalf("err = %v", err)
+	}
+	policy, joined, err := service.modelPolicy(ctx, nil)
+	if err != nil || joined || policy.DefaultModel != "gpt-6.1-sol" {
+		t.Fatalf("policy = %+v joined=%v err=%v", policy, joined, err)
 	}
 }

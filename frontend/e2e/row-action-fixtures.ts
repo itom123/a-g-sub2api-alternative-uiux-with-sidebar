@@ -25,7 +25,7 @@ function workspace(id: number, overrides: Record<string, unknown> = {}) {
   return {
     id, tenant_slug: `u${id}-fixture`, name: `Fixture workspace ${id}`, status: 'running', worker_host: 'default', created_at: iso(-20), updated_at: iso(-1),
     user_id: 200 + id, user_email: `tenant${id}@example.test`, billing_group: 'openai-fixture', billing_rate: 0.225, api_key_status: 'active',
-    available_models: models, allowed_models: models, default_model: 'gpt-5.6-terra', models_source: 'defaults', mapping_enabled: true, model_sync: 'synced', model_synced_at: iso(-2),
+    available_models: models, allowed_models: models, default_model: 'gpt-5.6-terra', fleet_default_model: 'gpt-5.6-terra', models_read_at: iso(-1), agents: [], chats: [], mapping_enabled: true, model_sync: 'synced',
     connections: [{ kind: 'wechat', title: 'WeChat', status: 'connected', label: '', updated_at: iso(-1) }], connection_count: 1, connected_count: 1,
     request_count: 2063, usage_cost: 3.77, token_count: 150_400_000, requests_7d: 1, usage_cost_7d: 0.0003, last_request_at: iso(-1),
     ...overrides,
@@ -45,6 +45,7 @@ export async function rowActionRoutes(page: Page) {
     workspace(3, { deletion_scheduled_at: iso(5), connections: [] }),
   ] })))
   await page.route(at('/admin/openclaw/access-requests'), route => route.fulfill(ok({ items: [] })))
+  await page.route(at('/admin/openclaw/models'), route => route.fulfill(ok({ default_model: 'gpt-5.6-terra', models: models.map(id => ({ id, on: true })), source: 'catalogue', group: 'openai-fixture' })))
   // UI checks never change a workspace: any write is refused here.
   await page.route(url => url.pathname.startsWith('/api/v1/admin/openclaw/instances/'), route => route.fulfill({ status: 500, json: { code: 500, message: 'fixture: writes are disabled' } }))
 }

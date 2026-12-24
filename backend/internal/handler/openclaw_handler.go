@@ -319,7 +319,13 @@ func (h *OpenClawHandler) CompleteConnection(c *gin.Context) {
 	response.Success(c, connection)
 }
 
+// AdminListInstances answers at once with the last reading of every workspace; live=models reads the
+// workspaces first, live=chats also counts the chats whose user picked another model.
 func (h *OpenClawHandler) AdminListInstances(c *gin.Context) {
+	if live := c.Query("live"); live == "models" || live == "chats" {
+		// A workspace that does not answer keeps its last reading, with the time it was taken.
+		_ = h.service.RefreshLiveModels(c.Request.Context(), live == "chats")
+	}
 	items, err := h.service.ListAdminInstances(c.Request.Context())
 	if err != nil {
 		response.ErrorFrom(c, err)
@@ -441,43 +447,76 @@ func (h *OpenClawHandler) AdminReconcileInstance(c *gin.Context) {
 	response.Success(c, instance)
 }
 
-// AdminSetInstanceModels saves which of the billing group's models a workspace offers, and its default, then
-// applies them to the workspace (owner, 6 December 2026: real model controls in the admin console).
-func (h *OpenClawHandler) AdminSetInstanceModels(c *gin.Context) {
-	instanceID, err := strconv.ParseInt(c.Param("instance_id"), 10, 64)
-	if err != nil || instanceID <= 0 {
-		response.BadRequest(c, "invalid instance id")
-		return
-	}
-	var request struct {
-		Models       []string `json:"models"`
-		DefaultModel string   `json:"default_model"`
-	}
-	if err := c.ShouldBindJSON(&request); err != nil || len(request.Models) > 200 {
-		response.BadRequest(c, "invalid model choice")
-		return
-	}
-	instance, err := h.service.SetWorkspaceModels(c.Request.Context(), instanceID, request.Models, request.DefaultModel)
-	if err != nil {
-		writeOpenClawError(c, err)
-		return
-	}
-	response.Success(c, instance)
+type openClawModelsRequest struct {
+	Models       []string `json:"models"`
+	DefaultModel string   `json:"default_model"`
+	// Scope says whom a new fleet default reaches: "followers" or "all".
+	Scope string `json:"scope"`
 }
 
-// AdminClearInstanceModels returns a workspace to its billing group's models and default and applies them.
+func bindOpenClawModels(c *gin.Context) (openClawModelsRequest, bool) {
+	var request openClawModelsRequest
+	if err := c.ShouldBindJSON(&request); err != nil || len(request.Models) > 200 {
+		response.BadRequest(c, "invalid model choice")
+		return request, false
+	}
+	return request, true
+}
+
+// AdminGetModels returns the models every workspace offers and the fleet default.
+func (h *OpenClawHandler) AdminGetModels(c *gin.Context) {
+	models, err := h.service.FleetModels(c.Request.Context())
+	if err != nil {
+		writeOpenClawError(c, err)
+		return
+	}
+	response.Success(c, models)
+}
+
+// AdminSetModels saves them and starts delivering them to the live workspaces.
+func (h *OpenClawHandler) AdminSetModels(c *gin.Context) {
+	request, ok := bindOpenClawModels(c)
+	if !ok {
+		return
+	}
+	models, err := h.service.SetFleetModels(c.Request.Context(), request.Models, request.DefaultModel, request.Scope)
+	if err != nil {
+		writeOpenClawError(c, err)
+		return
+	}
+	response.Success(c, models)
+}
+
+// AdminSetInstanceModels saves which models one workspace offers, and its default, and applies them to it (owner,
+// 6 December 2026: real model controls in the admin console).
+func (h *OpenClawHandler) AdminSetInstanceModels(c *gin.Context) {
+	request, ok := bindOpenClawModels(c)
+	if !ok {
+		return
+	}
+	h.changeInstanceModels(c, func(instanceID int64) error {
+		return h.service.SetWorkspaceModels(c.Request.Context(), instanceID, request.Models, request.DefaultModel)
+	})
+}
+
+// AdminClearInstanceModels returns a workspace to the fleet's models and default and applies them.
 func (h *OpenClawHandler) AdminClearInstanceModels(c *gin.Context) {
+	h.changeInstanceModels(c, func(instanceID int64) error {
+		return h.service.ClearWorkspaceModels(c.Request.Context(), instanceID)
+	})
+}
+
+func (h *OpenClawHandler) changeInstanceModels(c *gin.Context, change func(int64) error) {
 	instanceID, err := strconv.ParseInt(c.Param("instance_id"), 10, 64)
 	if err != nil || instanceID <= 0 {
 		response.BadRequest(c, "invalid instance id")
 		return
 	}
-	instance, err := h.service.ClearWorkspaceModels(c.Request.Context(), instanceID)
-	if err != nil {
+	if err := change(instanceID); err != nil {
 		writeOpenClawError(c, err)
 		return
 	}
-	response.Success(c, instance)
+	response.Success(c, gin.H{"id": instanceID})
 }
 
 func (h *OpenClawHandler) lifecycle(c *gin.Context, fn func(int64, int64) error) {
@@ -536,9 +575,11 @@ func writeOpenClawError(c *gin.Context, err error) {
 		response.Error(c, http.StatusConflict, "an administrator approval request is already pending")
 	case errors.Is(err, service.ErrOpenClawRequestNotFound):
 		response.NotFound(c, "openclaw access request not found")
-	case errors.Is(err, service.ErrOpenClawWorkspaceModelsEmpty), errors.Is(err, service.ErrOpenClawWorkspaceModelsUnknown):
+	case errors.Is(err, service.ErrOpenClawModelsEmpty), errors.Is(err, service.ErrOpenClawModelsUnknown), errors.Is(err, service.ErrOpenClawModelsScope):
 		response.BadRequest(c, err.Error())
-	case errors.Is(err, service.ErrOpenClawModelMappingOff):
+	case errors.Is(err, service.ErrOpenClawWorkerOutdated):
+		response.Error(c, http.StatusServiceUnavailable, err.Error())
+	case errors.Is(err, service.ErrOpenClawModelMappingOff), errors.Is(err, service.ErrOpenClawCellBusy):
 		response.Error(c, http.StatusConflict, err.Error())
 	case errors.Is(err, service.ErrOpenClawGroupImmutable):
 		response.Error(c, http.StatusForbidden, "OpenClaw workspace keys must remain in the CLAW group")

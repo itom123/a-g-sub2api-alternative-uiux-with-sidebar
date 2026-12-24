@@ -377,8 +377,9 @@ func (s *APIKeyService) EnsureOpenClawGroup(ctx context.Context) (*Group, error)
 			Status:           StatusActive,
 			SubscriptionType: SubscriptionTypeStandard,
 			// Defaults for a new group only. Afterwards the administrator owns
-			// the model allowlist and the reasoning-effort mappings.
-			ModelAllowlist:          openClawModelAllowlist(),
+			// the model allowlist and the reasoning-effort mappings. A new group
+			// has no allowlist: which models workspaces offer is the policy of
+			// openclaw_models.go, and a list here would keep new models out.
 			ReasoningEffortMappings: openClawReasoningEffortMappings(),
 		}
 		if err := s.groupRepo.Create(ctx, managed); err != nil {

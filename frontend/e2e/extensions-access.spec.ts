@@ -61,7 +61,8 @@ test('ClawHub approval adds a current member and revocation removes that member'
   await page.goto('/admin/openclaw')
   await expect(page.getByRole('heading',{name:'Access requests',exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Approve',exact:true}).click()
-  const members=page.locator('section').filter({has:page.getByRole('heading',{name:'ClawHub members',exact:true})})
+  await page.getByTestId('fleet-view-members').click()
+  const members=page.getByRole('tabpanel',{name:/^Members/})
   await expect(members.getByText(request.user_email,{exact:true})).toBeVisible()
   // Ending somebody's access asks first (as Glaud's does): refusing the question changes nothing.
   await members.getByRole('button',{name:'Revoke ClawHub access',exact:true}).click()
@@ -76,5 +77,7 @@ test('ClawHub approval adds a current member and revocation removes that member'
   await expect(members.getByText(request.user_email,{exact:true})).toHaveCount(0)
   expect(approved).toBe(false)
   await page.reload()
+  await page.getByTestId('fleet-view-members').click()
+  await expect(members).toBeVisible()
   await expect(page.getByText(request.user_email,{exact:true})).toHaveCount(0)
 })

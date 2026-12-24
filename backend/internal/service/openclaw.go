@@ -52,22 +52,6 @@ const (
 	OpenClawBillingRateMultiplier   = 0.30
 )
 
-var openClawAllowedModels = []string{
-	"gpt-5.6",
-	"gpt-5.6-sol",
-	"gpt-5.6-terra",
-	"gpt-5.6-luna",
-	"gpt-6.1-sol",
-	"gpt-6-sol",
-	"gpt-6-luna",
-	"gpt-6.2-sol",
-	"gpt-6.2-astra",
-}
-
-func openClawModelAllowlist() GroupModelAllowlist {
-	return GroupModelAllowlist{Enabled: true, Models: append([]string(nil), openClawAllowedModels...)}
-}
-
 func openClawReasoningEffortMappings() []ReasoningEffortMapping {
 	return []ReasoningEffortMapping{
 		{From: "none", To: "low", MatchType: "exact", Model: "gpt-6.1-sol"},
@@ -187,21 +171,23 @@ type OpenClawAdminInstance struct {
 	BillingGroup string  `json:"billing_group"`
 	BillingRate  float64 `json:"billing_rate"`
 	APIKeyStatus string  `json:"api_key_status"`
-	// The models come from the billing group's live model allowlist (see
-	// openClawSupportedModels), the same set the gateway admits for the key.
-	AllowedModels []string `json:"allowed_models"`
-	DefaultModel  string   `json:"default_model"`
-	// AvailableModels is everything the billing group lets a workspace offer; AllowedModels is what this one offers,
-	// narrowed when an administrator chose its models (ModelsCustomized). GroupDefaultModel is the group's default.
-	AvailableModels   []string `json:"available_models"`
-	GroupDefaultModel string   `json:"group_default_model"`
-	ModelsCustomized  bool     `json:"models_customized"`
-	ModelsSource      string   `json:"models_source"`
-	MappingEnabled    bool     `json:"mapping_enabled"`
-	MappingError      string   `json:"mapping_error,omitempty"`
-	// ModelSync says whether the cell already holds this model list.
-	ModelSync     string     `json:"model_sync,omitempty"`
-	ModelSyncedAt *time.Time `json:"model_synced_at,omitempty"`
+	// AvailableModels is what the fleet offers; AllowedModels is what this workspace offers of it, narrowed when an
+	// administrator switched models off for it alone (ModelsCustomized). See openclaw_models.go.
+	AvailableModels  []string `json:"available_models"`
+	AllowedModels    []string `json:"allowed_models"`
+	ModelsCustomized bool     `json:"models_customized"`
+	MappingEnabled   bool     `json:"mapping_enabled"`
+	MappingError     string   `json:"mapping_error,omitempty"`
+	// DefaultModel is the one the workspace really starts with, as last read at ModelsReadAt. Without a reading it is
+	// empty: AG does not show a guess.
+	DefaultModel      string     `json:"default_model"`
+	FleetDefaultModel string     `json:"fleet_default_model"`
+	ModelsReadAt      *time.Time `json:"models_read_at,omitempty"`
+	// Agents are the workspace's other agents; Chats counts chats whose user picked another model.
+	Agents []OpenClawAgentModel `json:"agents"`
+	Chats  []OpenClawChatModel  `json:"chats"`
+	// ModelSync says whether the workspace holds what it should.
+	ModelSync string `json:"model_sync,omitempty"`
 	// Connections lists every service row, so the fleet can show which
 	// services are connected and which set-ups were never finished.
 	Connections     []OpenClawAdminConnection `json:"connections"`
@@ -259,6 +245,8 @@ type OpenClawModelMapping struct {
 	APIKey       string               `json:"api_key"`
 	DefaultModel string               `json:"default_model,omitempty"`
 	Models       []OpenClawModelAlias `json:"models"`
+	// SetDefault makes DefaultModel the cell's default even where it has another one.
+	SetDefault bool `json:"set_default,omitempty"`
 }
 
 type OpenClawFleetResult struct {
@@ -274,6 +262,8 @@ type OpenClawFleetResult struct {
 	EnrollmentResult   *openclawgateway.EnrollmentBridgeResult      `json:"enrollment_result,omitempty"`
 	// Channels answers the worker's read-only channels action (openclaw_reconcile.go).
 	Channels []OpenClawChannelState `json:"channels,omitempty"`
+	// Models answers the worker's models and apply-models actions (openclaw_live_models.go).
+	Models *OpenClawCellModels `json:"models,omitempty"`
 }
 
 // Optional capability so lifecycle-only fleet implementations remain compatible.
@@ -328,7 +318,7 @@ func (c *HTTPOpenClawFleetClient) callBody(ctx context.Context, action, tenant s
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return OpenClawFleetResult{}, fmt.Errorf("openclaw worker returned HTTP %d", resp.StatusCode)
+		return OpenClawFleetResult{}, openClawWorkerError{status: resp.StatusCode}
 	}
 	var result OpenClawFleetResult
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 256<<10)).Decode(&result); err != nil {
@@ -486,10 +476,11 @@ func (c *CommandOpenClawFleetClient) Configure(ctx context.Context, tenant strin
 }
 
 type OpenClawService struct {
-	db        *sql.DB
-	fleet     OpenClawFleetClient
-	apiKeys   *APIKeyService
-	modelSync openClawModelSync
+	db      *sql.DB
+	fleet   OpenClawFleetClient
+	apiKeys *APIKeyService
+	catalog OpenClawModelCatalog
+	live    openClawLiveModels
 }
 
 func NewOpenClawService(db *sql.DB, fleet OpenClawFleetClient) *OpenClawService {
@@ -500,6 +491,11 @@ func NewOpenClawService(db *sql.DB, fleet OpenClawFleetClient) *OpenClawService 
 // changing the small constructor used by service-level tests.
 func (s *OpenClawService) SetAPIKeyService(apiKeys *APIKeyService) {
 	s.apiKeys = apiKeys
+}
+
+// SetModelCatalog attaches the gateway's own answer to which models a group serves.
+func (s *OpenClawService) SetModelCatalog(catalog OpenClawModelCatalog) {
+	s.catalog = catalog
 }
 
 // ValidateAPIKeyGroupChange prevents a customer from moving the managed
@@ -851,12 +847,12 @@ func (s *OpenClawService) CreateInstance(ctx context.Context, userID int64, name
 			return OpenClawInstance{}, fmt.Errorf("create openclaw billing key: %w", keyErr)
 		}
 	}
-	mapping, mappingEnabled, mappingErr := s.workspaceModelMapping(ctx, func() string {
+	mapping, mappingEnabled, mappingErr := s.workspaceMapping(ctx, instance.TenantSlug, func() string {
 		if billingKey != nil {
 			return billingKey.secret
 		}
 		return ""
-	}())
+	}(), true)
 	if mappingErr != nil {
 		if s.apiKeys != nil {
 			_ = s.deleteInstanceAPIKey(ctx, userID, instance.ID)
@@ -901,9 +897,6 @@ func (s *OpenClawService) CreateInstance(ctx context.Context, userID int64, name
 			instance.Status = "error"
 			instance.LastError = configErr.Error()
 			return instance, nil
-		}
-		if billingKey != nil {
-			s.recordModelSync(ctx, instance.TenantSlug, mapping, billingKey.ID, nil)
 		}
 	}
 	if result.Port > 0 {
@@ -1006,7 +999,7 @@ func (s *OpenClawService) ProvisionInstance(ctx context.Context, userID, instanc
 		if keyErr != nil {
 			return OpenClawInstance{}, fmt.Errorf("load openclaw billing key: %w", keyErr)
 		}
-		mapping, mappingEnabled, err = s.workspaceMapping(ctx, instance.TenantSlug, fullKey.Key)
+		mapping, mappingEnabled, err = s.workspaceMapping(ctx, instance.TenantSlug, fullKey.Key, false)
 		if err != nil {
 			return OpenClawInstance{}, fmt.Errorf("configure OpenClaw model mapping: %w", err)
 		}
@@ -1033,7 +1026,6 @@ func (s *OpenClawService) ProvisionInstance(ctx context.Context, userID, instanc
 			_, _ = s.db.ExecContext(ctx, `UPDATE openclaw_instances SET status = 'error', last_error = $1, updated_at = NOW() WHERE id = $2 AND user_id = $3`, configErr.Error(), instanceID, userID)
 			return OpenClawInstance{}, fmt.Errorf("configure OpenClaw model mapping: %w", configErr)
 		}
-		s.recordModelSync(ctx, instance.TenantSlug, mapping, billingKey.ID, nil)
 	}
 	if result.Port > 0 {
 		_, err = s.db.ExecContext(ctx, `UPDATE openclaw_instances SET status = 'ready', port = $1, last_error = NULL, updated_at = NOW() WHERE id = $2 AND user_id = $3`, result.Port, instanceID, userID)
@@ -1682,13 +1674,16 @@ func openClawGatewayEnabled(userID int64) bool {
 }
 
 func (s *OpenClawService) ListAdminInstances(ctx context.Context) ([]OpenClawAdminInstance, error) {
-	// Read before the main query holds a connection. The sync records are
-	// informational here; a read failure only leaves cells shown as not
-	// confirmed.
-	_ = s.ensureModelSyncLoaded(ctx)
-	autoSync := openClawModelSyncEnabled()
-	// An unreadable choice row only shows every workspace on its group's models.
-	choices, _ := s.loadWorkspaceModels(ctx)
+	// Read before the main query holds a connection.
+	var managed *Group
+	if s.apiKeys != nil {
+		managed, _ = s.apiKeys.findOpenClawGroup(ctx)
+	}
+	policy, _, policyErr := s.modelPolicy(ctx, managed)
+	if policyErr != nil {
+		// An unreadable policy must not hide the fleet; every row says why its models cannot be shown.
+		policy = &openClawModelPolicy{}
+	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT i.id, i.tenant_slug, i.name, i.status, i.worker_host, i.port, COALESCE(i.last_error, ''),
 		       i.created_at, i.updated_at, i.deletion_requested_at, i.deletion_scheduled_at,
@@ -1744,11 +1739,10 @@ func (s *OpenClawService) ListAdminInstances(ctx context.Context) ([]OpenClawAdm
 				allowlistErr = json.Unmarshal(allowlistJSON, &group.ModelAllowlist)
 			}
 		}
-		var choice *OpenClawWorkspaceModels
-		if value, ok := choices[item.TenantSlug]; ok {
-			choice = &value
+		item.applyModelPolicy(group, policy, &s.live)
+		if policyErr != nil {
+			item.MappingError = policyErr.Error()
 		}
-		item.applyModelPolicy(group, apiKeyID, &s.modelSync, autoSync, choice)
 		if allowlistErr != nil {
 			// One unreadable group must not hide the whole fleet.
 			item.MappingError = fmt.Sprintf("model allowlist of group %d is unreadable: %v", groupID.Int64, allowlistErr)
@@ -1812,43 +1806,31 @@ func (s *OpenClawService) ListAdminInstances(ctx context.Context) ([]OpenClawAdm
 	return items, connections.Err()
 }
 
-// applyModelPolicy fills the model fields from the workspace key's group, the
-// same source the cell mapping and the gateway use.
-func (item *OpenClawAdminInstance) applyModelPolicy(group *Group, apiKeyID sql.NullInt64, syncState *openClawModelSync, autoSync bool, choice *OpenClawWorkspaceModels) {
-	models, defaultModel, source := openClawSupportedModels(group)
-	item.AllowedModels = models
-	item.DefaultModel = defaultModel
-	item.ModelsSource = source
-	if item.AllowedModels == nil {
-		item.AllowedModels = []string{}
-	}
-	item.AvailableModels = append([]string{}, item.AllowedModels...)
-	item.GroupDefaultModel = defaultModel
-	mapping, enabled, err := configuredOpenClawModelMapping(strings.Repeat("x", 32), group)
+// applyModelPolicy fills the model fields from the policy and the last reading of the cell.
+func (item *OpenClawAdminInstance) applyModelPolicy(group *Group, policy *openClawModelPolicy, live *openClawLiveModels) {
+	item.AvailableModels = policy.fleetOffer(group)
+	item.AllowedModels = policy.workspaceOffer(group, item.TenantSlug)
+	item.ModelsCustomized = len(item.AllowedModels) != len(item.AvailableModels)
+	item.FleetDefaultModel = policy.defaultOf(group, item.AvailableModels)
+	item.Agents, item.Chats = []OpenClawAgentModel{}, []OpenClawChatModel{}
+	_, enabled, err := openClawModelMapping(strings.Repeat("x", 32), item.AllowedModels, item.FleetDefaultModel)
 	item.MappingEnabled = enabled
 	if err != nil {
 		item.MappingError = err.Error()
 		return
 	}
-	if !enabled {
+	reading := live.get(item.TenantSlug)
+	if !enabled || item.DeletionScheduledAt != nil {
 		return
 	}
-	item.AvailableModels = item.AvailableModels[:0]
-	for _, model := range mapping.Models {
-		item.AvailableModels = append(item.AvailableModels, model.Alias)
+	_, owed := policy.Owed[item.TenantSlug]
+	item.ModelSync = live.syncState(item.TenantSlug, item.AllowedModels, owed)
+	if reading.models == nil {
+		return
 	}
-	item.GroupDefaultModel = mapping.DefaultModel
-	// The workspace's own choice, when an administrator made one, narrows the group's offer.
-	mapping = applyWorkspaceModels(mapping, choice)
-	item.ModelsCustomized = choice != nil && len(choice.Models) > 0
-	item.AllowedModels = make([]string, 0, len(mapping.Models))
-	for _, model := range mapping.Models {
-		item.AllowedModels = append(item.AllowedModels, model.Alias)
-	}
-	item.DefaultModel = mapping.DefaultModel
-	if apiKeyID.Valid && item.DeletionScheduledAt == nil {
-		item.ModelSync, item.ModelSyncedAt = syncState.state(item.TenantSlug, openClawMappingFingerprint(mapping, apiKeyID.Int64), autoSync)
-	}
+	item.DefaultModel, item.ModelsReadAt = reading.models.Default, &reading.readAt
+	item.Agents = append(item.Agents, reading.models.Agents...)
+	item.Chats = append(item.Chats, reading.models.Chats...)
 }
 
 func (s *OpenClawService) DeleteInstanceAdmin(ctx context.Context, instanceID int64) (OpenClawInstance, error) {
@@ -1889,7 +1871,7 @@ func (s *OpenClawService) ReconcileInstanceAdmin(ctx context.Context, instanceID
 			if keyErr != nil {
 				return OpenClawInstance{}, keyErr
 			}
-			mapping, enabled, mappingErr := s.workspaceMapping(ctx, instance.TenantSlug, fullKey.Key)
+			mapping, enabled, mappingErr := s.workspaceMapping(ctx, instance.TenantSlug, fullKey.Key, false)
 			if mappingErr != nil {
 				return OpenClawInstance{}, mappingErr
 			}
@@ -1898,11 +1880,12 @@ func (s *OpenClawService) ReconcileInstanceAdmin(ctx context.Context, instanceID
 				if !ok {
 					return OpenClawInstance{}, errors.New("OpenClaw worker does not support model mapping")
 				}
-				err := configurator.Configure(ctx, instance.TenantSlug, mapping)
-				s.recordModelSync(ctx, instance.TenantSlug, mapping, billingKey.ID, err)
-				if err != nil {
-					return OpenClawInstance{}, err
+				if err := configurator.Configure(ctx, instance.TenantSlug, mapping); err != nil {
+					return OpenClawInstance{}, s.deliveryFailed(instance.TenantSlug, err)
 				}
+				// Read the cell again before the page shows it, and settle a default that was on its way.
+				s.live.update(instance.TenantSlug, func(live *openClawLiveCell) { live.triedAt, live.failedAt = time.Time{}, time.Time{} })
+				s.deliverModelsSoon()
 			}
 		}
 	}
