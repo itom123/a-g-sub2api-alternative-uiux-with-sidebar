@@ -182,12 +182,10 @@ export function useSwipeSelect(
   function createMarquee() {
     removeMarquee() // defensive: remove any stale marquee
     marqueeEl = document.createElement('div')
-    const isDark = document.documentElement.classList.contains('dark')
     Object.assign(marqueeEl.style, {
       position: 'fixed',
-      background: isDark ? 'rgba(96, 165, 250, 0.15)' : 'rgba(59, 130, 246, 0.12)',
-      border: isDark ? '1.5px solid rgba(96, 165, 250, 0.5)' : '1.5px solid rgba(59, 130, 246, 0.4)',
-      borderRadius: '4px',
+      background: 'color-mix(in srgb, var(--ag-zone) 12%, transparent)',
+      border: '1px solid var(--ag-zone)',
       pointerEvents: 'none',
       zIndex: '9999',
       transition: 'none',

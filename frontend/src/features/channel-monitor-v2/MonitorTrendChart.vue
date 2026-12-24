@@ -1,50 +1,23 @@
 <template>
-  <section
-    class="card flex min-h-[360px] flex-col overflow-hidden !rounded-3xl !p-6 shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700"
-  >
-    <div class="card-header mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3 !border-0 !p-0">
-      <div class="min-w-0">
-        <h2 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-          {{ t('channelMonitorV2.chart.title') }}
-        </h2>
-        <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
-          {{ t('channelMonitorV2.chart.description') }}
-        </p>
-      </div>
-      <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 text-xs text-gray-500 dark:text-gray-400 sm:w-auto">
-        <span class="badge badge-gray shrink-0">{{ bucketLabel }}</span>
-        <button
-          type="button"
-          class="btn btn-secondary shrink-0"
-          :disabled="!zoomed"
-          @click="resetChartZoom"
-        >
-          {{ t('channelMonitorV2.chart.resetZoom') }}
-        </button>
-      </div>
-    </div>
-    <div class="card-body min-h-0 flex-1 !p-0">
-      <div v-if="loading" class="flex h-[280px] items-center justify-center sm:h-[300px]">
-        <div class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-      </div>
-      <template v-else-if="chartData">
-        <!-- One key (ChartKey, §26) for the error and cache rates and first-token time: the range's average or the hovered
-             time's, in each line's drawn ink and dash. It replaces the coloured dots and the canvas legend (two keys). -->
-        <ChartKey ref="keyRoot" class="ag-monitor-key" layout="cells" :sections="keySections" :caption="keyCaption" toggle @toggle="(index) => key.toggle(Number(index))" />
-        <div
-          ref="chartRef"
-          class="h-[280px] sm:h-[300px]"
-          @wheel="onChartWheel"
-        >
+  <!-- Errors, cache and first token over the range. The key's three rooms read the range's average, or the time under the
+       pointer; the wheel narrows the range, and only then is there a way back to the whole of it. -->
+  <section class="card ag-plot-room monitor-trend" :aria-busy="loading">
+    <TitleCard :title="t('channelMonitorV2.chart.title')">
+      <template #left><span class="ag-title-word">{{ bucketLabel }}</span></template>
+      <template #right><button v-if="zoomed" type="button" class="btn btn-secondary" @click="resetChartZoom">{{ t('channelMonitorV2.chart.resetZoom') }}</button></template>
+    </TitleCard>
+    <div v-if="loading" class="ag-room-state monitor-trend-state" role="status"><LoadingSpinner /></div>
+    <template v-else-if="chartData">
+      <!-- One key (ChartKey, §26) for the error and cache rates and first-token time: the range's average or the hovered
+           time's, in each line's drawn ink and dash. It replaces the coloured dots and the canvas legend (two keys). -->
+      <div class="ag-plot-key"><ChartKey ref="keyRoot" class="ag-monitor-key" layout="cells" :sections="keySections" :caption="keyCaption" toggle @toggle="(index) => key.toggle(Number(index))" /></div>
+      <div class="ag-plot-body">
+        <div ref="chartRef" class="ag-user-trend-plot" @wheel="onChartWheel">
           <Line :aria-label="t('channelMonitorV2.chart.title')" :data="chartData" :options="chartOptions" :plugins="[key.plugin]" />
         </div>
-      </template>
-      <div v-else class="flex h-[280px] items-center justify-center sm:h-[300px]">
-        <EmptyState shape="plot" :title="t('channelMonitorV2.chart.emptyTitle')"
-          :description="t('channelMonitorV2.empty.description')"
-        />
       </div>
-    </div>
+    </template>
+    <div v-else class="ag-room-state monitor-trend-state"><EmptyState shape="plot" compact :title="t('channelMonitorV2.chart.emptyTitle')" /></div>
   </section>
 </template>
 
@@ -66,6 +39,8 @@ import {
 } from 'chart.js'
 import { Line } from '@/components/charts/runtime'
 import EmptyState from '@/components/common/EmptyState.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
 import ChartKey from '@/components/charts/ChartKey.vue'
 import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'
 import type { MonitorCoverage, MonitorMetric, MonitorHealth } from '@/api/channelMonitorV2'
@@ -210,6 +185,9 @@ const keySections = computed<ChartKeySection[]>(() => {
     (value, index) => (value === null ? '—' : index === 2 ? formatMonitorMs(value) : formatMonitorPercent(value / 100)), () => 'mean') }]
 })
 
+/** The top of the first-token line. With the line switched off its axis would otherwise fall back to "1ms, 1ms, 0ms". */
+const ttftTop = computed(() => Math.max(0, ...(chartData.value?.datasets[2]!.data ?? []).map((value) => value ?? 0)) || undefined)
+
 const chartOptions = computed(() => {
   const text = '#000000'
   const grid = '#000000'
@@ -250,7 +228,7 @@ const chartOptions = computed(() => {
         afterBuildTicks(axis: Scale) {
           // Two value axes leave less plot width than the card. Keep breathing
           // room between the existing compact time labels on small canvases.
-          (axis.options as CartesianScaleOptions).ticks.maxTicksLimit = axis.chart.width < 360 ? 2 : axis.chart.width < 640 ? 3 : 8
+          (axis.options as CartesianScaleOptions).ticks.maxTicksLimit = axis.chart.width < 360 ? 2 : axis.chart.width < 640 ? 3 : axis.chart.width < 900 ? 5 : 8
         },
         grid: { display: false },
       },
@@ -271,6 +249,7 @@ const chartOptions = computed(() => {
         type: 'linear' as const,
         position: 'right' as const,
         min: 0,
+        suggestedMax: ttftTop.value,
         ticks: {
           color: '#000000',
           font: { size: 10 },
@@ -283,3 +262,10 @@ const chartOptions = computed(() => {
   }
 })
 </script>
+
+<style scoped>
+/* The room keeps its height whether it waits, is empty or is drawn. */
+.monitor-trend-state { min-height: 448px; }
+:root body .monitor-trend .ag-monitor-key:not(#ag) { margin: 0; }
+:root body .monitor-trend .ag-plot-key:not(#ag) { border-bottom: 1px solid var(--ag-rule); }
+</style>

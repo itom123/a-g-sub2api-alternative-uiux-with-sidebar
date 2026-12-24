@@ -11,7 +11,7 @@
   >
     <template v-if="displayedAnnouncement">
       <div class="ag-announcement-meta">
-        <span class="ag-status">{{ t('announcements.unread') }}</span>
+        <span v-if="!preview" class="badge badge-warning">{{ t('announcements.unread') }}</span>
         <time :datetime="displayedAnnouncement.created_at">{{ formatRelativeWithDateTime(displayedAnnouncement.created_at) }}</time>
       </div>
       <div class="markdown-body" v-html="renderedContent"></div>

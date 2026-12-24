@@ -1,25 +1,22 @@
 <template>
-  <div class="flex flex-wrap gap-2">
-    <button
+  <!-- The known endpoints as rooms over the address they fill in; the one in use is marked. A lone endpoint already in the field says nothing. -->
+  <div v-if="presets.length > 1 || presets.some(preset => !isActive(preset))" class="ag-choice-grid ag-rooms" data-pair :style="{ '--ag-rooms': presets.length }" role="group" :aria-label="t('admin.accounts.knownEndpoints')">
+    <ChoiceButton
       v-for="preset in presets"
       :key="preset.mode + ':' + preset.protocol + ':' + preset.url"
-      type="button"
       data-testid="cn-base-url-preset"
-      :class="[
-        'rounded-lg px-3 py-1 text-xs transition-colors',
-        isActive(preset)
-          ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-          : 'bg-gray-100 text-gray-700 hover:bg-primary-50 hover:text-primary-700 dark:bg-dark-600 dark:text-gray-300 dark:hover:bg-primary-900/30 dark:hover:text-primary-400'
-      ]"
+      :title="preset.url"
+      :label="preset.label"
+      :selected="isActive(preset)"
       @click="emit('select', preset)"
-    >
-      {{ preset.label }} ({{ displayUrl(preset.url) }})
-    </button>
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import ChoiceButton from '@/components/common/ChoiceButton.vue'
 import { CN_BASE_URL_PRESETS, type CnBaseUrlPreset } from './credentialsBuilder'
 
 // 国产供应商快捷端点：点击把预设地址（及对应账号类型/协议）回填到调用方。
@@ -39,6 +36,8 @@ const emit = defineEmits<{
   (e: 'select', preset: CnBaseUrlPreset): void
 }>()
 
+const { t } = useI18n()
+
 const presets = computed(() => {
   const all = CN_BASE_URL_PRESETS[props.platform] ?? []
   // 只按协议过滤：同协议下 payg/coding 两档都展示，点击即同时切换账号类型。
@@ -46,8 +45,7 @@ const presets = computed(() => {
   return all.filter(p => p.protocol === props.protocol)
 })
 
+// Two modes can share one address, so both the address and the mode name the chosen preset.
 const isActive = (preset: CnBaseUrlPreset) =>
-  (props.mode != null && preset.mode === props.mode) || preset.url === props.currentUrl
-
-const displayUrl = (url: string) => url.replace(/^https?:\/\//i, '')
+  preset.url === props.currentUrl && (props.mode == null || preset.mode === props.mode)
 </script>

@@ -20,13 +20,14 @@ for (const locale of ['en', 'zh'] as const) {
         return route.fulfill({ json: { code: 0, data: { items: accounts, total: accounts.length } } })
       })
       await gotoPortal(page, channel ? '/admin/channels/pricing?view=custom' : '/admin/groups')
-      await page.locator('main .ag-record-tools .btn-primary').click()
+      await page.locator('main .ag-record-toolbar .btn-primary').click()
       const dialog = page.getByRole('dialog').last()
       if (channel) {
         await dialog.getByRole('checkbox', { name: /OpenAI/i }).check()
         await dialog.getByRole('tab', { name: /OpenAI/i }).click()
         await dialog.getByRole('button', { name: /Add Rule|添加规则/ }).click()
       } else {
+        await dialog.getByRole('tab', { name: /Models|模型/ }).click()
         const routing = dialog.locator('[id$="-switch-create-form-model-routing-enabled"]')
         if (await routing.getAttribute('aria-checked') !== 'true') await routing.click()
         await dialog.getByRole('button', { name: /Add Routing Rule|添加路由规则/ }).click()

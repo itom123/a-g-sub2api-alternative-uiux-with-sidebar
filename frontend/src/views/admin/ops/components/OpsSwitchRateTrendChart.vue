@@ -16,8 +16,9 @@ import { Line } from '@/components/charts/runtime'
 import type { OpsThroughputTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
 import { meanOf, useChartKey, useKeyFocus } from '@/components/charts/chartKey'
 
 ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
@@ -27,6 +28,8 @@ interface Props {
   loading: boolean
   timeRange: string
   fullscreen?: boolean
+  /** Nothing could be read: not the same as no requests. */
+  failed?: boolean
 }
 
 const props = defineProps<Props>()
@@ -137,21 +140,18 @@ const options = computed(() => {
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700">
-    <div class="mb-4 flex shrink-0 items-center justify-between">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-        {{ t('admin.ops.switchRateTrend') }}
-        <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.switchRateTrend')" />
-      </h3>
-      <span ref="figureRoot" class="ag-chart-figure" data-testid="switch-rate-figure">{{ figure }}</span>
+  <section class="ag-plot-room" data-testid="ops-switches">
+    <TitleCard :title="t('admin.ops.switchRateTrend')">
+      <!-- Its own window, not the page's range. -->
+      <template #left><span class="ag-title-word">{{ t('admin.ops.switchWindow') }}</span></template>
+      <template #right><span ref="figureRoot" class="ag-title-word" data-testid="switch-rate-figure" :title="t('admin.ops.tooltips.switchRateTrend')">{{ figure }}</span></template>
+    </TitleCard>
+    <div v-if="state === 'ready' && chartData" class="ag-plot-body"><div class="ag-user-trend-plot">
+      <Line :aria-label="t('admin.ops.switchRateTrend')" :data="chartData" :options="options" :plugins="[key.plugin]" />
+    </div></div>
+    <div v-else class="ag-room-state">
+      <LoadingSpinner v-if="state === 'loading'" size="md" />
+      <EmptyState v-else shape="plot" compact :title="props.failed ? '—' : t('admin.ops.charts.emptyRequest')" />
     </div>
-
-    <div class="min-h-0 flex-1">
-      <Line :aria-label="t('admin.ops.switchRateTrend')" v-if="state === 'ready' && chartData" :data="chartData" :options="options" :plugins="[key.plugin]" />
-      <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else shape="plot" :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
-      </div>
-    </div>
-  </div>
+  </section>
 </template>

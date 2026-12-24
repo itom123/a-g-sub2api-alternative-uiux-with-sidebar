@@ -1,73 +1,56 @@
 <template>
-  <AuthLayout>
-    <div class="space-y-6">
-      <!-- Title -->
-      <div class="text-center">
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
-          {{ t('auth.verifyYourEmail') }}
-        </h2>
-        <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-          {{ t('auth.sendCodeDesc') }}
-          <span class="font-medium break-all text-gray-700 dark:text-gray-300">{{ email }}</span>
-        </p>
+  <AuthLayout :title="hasRegisterData ? t('auth.verifyYourEmail') : t('auth.sessionExpired')">
+    <div v-if="!hasRegisterData" class="ag-auth-step">
+      <div class="ag-auth-body ag-auth-say"><p role="alert"><Sentences :text="t('auth.sessionExpiredDesc')" /></p></div>
+      <div class="ag-floor">
+        <button type="button" class="btn btn-primary" @click="handleBack">{{ t('auth.backToRegistration') }}</button>
       </div>
+    </div>
 
-      <!-- No Data Warning -->
-      <div
-        v-if="!hasRegisterData"
-        class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800/50 dark:bg-amber-900/20"
-      >
-        <div class="flex items-start gap-3">
-          <div class="flex-shrink-0">
-            <Icon name="exclamationCircle" size="md" class="text-amber-500" />
+    <form v-else class="ag-auth-step" @submit.prevent="handleVerify">
+      <div class="ag-auth-step ag-auth-stage">
+        <div class="ag-form ag-auth-body">
+          <div>
+            <label for="code" class="input-label">{{ t('auth.verificationCode') }}</label>
+            <input
+              id="code"
+              v-model="verifyCode"
+              type="text"
+              required
+              autocomplete="one-time-code"
+              inputmode="numeric"
+              maxlength="6"
+              :disabled="isLoading"
+              class="input ag-auth-code"
+              :class="{ 'input-error': errors.code }"
+            />
+            <p class="input-hint">{{ t('auth.verificationCodeHint') }}</p>
           </div>
-          <div class="text-sm text-amber-700 dark:text-amber-400">
-            <p class="font-medium">{{ t('auth.sessionExpired') }}</p>
-            <p class="mt-1">{{ t('auth.sessionExpiredDesc') }}</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Verification Form -->
-      <form v-else @submit.prevent="handleVerify" class="space-y-5">
-        <!-- Verification Code Input -->
-        <div>
-          <label for="code" class="input-label text-center">
-            {{ t('auth.verificationCode') }}
-          </label>
-          <input
-            id="code"
-            v-model="verifyCode"
-            type="text"
-            required
-            autocomplete="one-time-code"
-            inputmode="numeric"
-            maxlength="6"
-            :disabled="isLoading"
-            class="input py-3 text-center font-mono text-xl tracking-[0.5em]"
-            :class="{ 'input-error': errors.code }"
-            placeholder="000000"
-          />
-          <p class="input-hint text-center">{{ t('auth.verificationCodeHint') }}</p>
-        </div>
-
-        <!-- Code Status -->
-        <div
-          v-if="codeSent"
-          class="rounded-xl border border-green-200 bg-green-50 p-4 dark:border-green-800/50 dark:bg-green-900/20"
-        >
-          <div class="flex items-start gap-3">
-            <div class="flex-shrink-0">
-              <Icon name="checkCircle" size="md" class="text-green-500" />
-            </div>
-            <p class="text-sm text-green-700 dark:text-green-400">
-              {{ t('auth.codeSentSuccess') }}
-            </p>
-          </div>
+          <button v-if="countdown > 0" type="button" disabled class="btn btn-secondary ag-auth-twin">
+            {{ t('auth.resendCountdown', { countdown }) }}
+          </button>
+          <button
+            v-else
+            type="button"
+            :disabled="isSendingCode || (turnstileEnabled && showResendTurnstile && !resendTurnstileToken)"
+            class="btn btn-secondary ag-auth-twin"
+            @click="handleResendCode"
+          >
+            {{
+              isSendingCode
+                ? t('auth.sendingCode')
+                : captchaEnabled && !showResendTurnstile
+                  ? t('auth.clickToResend')
+                  : t('auth.resendCode')
+            }}
+          </button>
+          <p class="ag-auth-line" role="status">
+            {{ codeSent ? t('auth.codeSentTo') : t('auth.sendCodeDesc') }} <strong>{{ email }}</strong>
+          </p>
         </div>
 
         <!-- Turnstile Widget for Resend -->
-        <div v-if="actionCaptchaEnabled || (turnstileEnabled && showResendTurnstile)">
+        <div v-if="actionCaptchaEnabled || (turnstileEnabled && showResendTurnstile)" class="ag-auth-captcha">
           <TurnstileWidget
             ref="turnstileRef"
             :site-key="turnstileSiteKey"
@@ -85,8 +68,7 @@
             @error="onTurnstileError"
           />
         </div>
-
-        <div v-if="pendingOAuthCreateCaptchaEnabled" class="space-y-2">
+        <div v-if="pendingOAuthCreateCaptchaEnabled" class="ag-auth-captcha">
           <TurnstileWidget
             ref="createAccountTurnstileRef"
             :site-key="turnstileSiteKey"
@@ -105,67 +87,22 @@
           />
         </div>
 
-        <!-- Why the last attempt failed; stays until the next attempt -->
-        <div
-          v-if="errorMessage"
-          role="alert"
-          data-testid="email-verify-error"
-          class="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-400"
-        >
-          <Icon name="exclamationCircle" size="sm" class="mt-0.5 flex-shrink-0" />
-          <span>{{ errorMessage }}</span>
-        </div>
-
-        <!-- Submit Button -->
-        <button
-          type="submit"
-          :disabled="isLoading || !verifyCode || (pendingOAuthCreateTurnstileRequired && !createAccountTurnstileToken)"
-          class="btn btn-primary w-full"
-        >
-          <Icon v-if="isLoading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-          <Icon v-else name="checkCircle" size="md" class="mr-2" />
-          {{ isLoading ? t('auth.verifying') : t('auth.verifyAndCreate') }}
-        </button>
-
-        <!-- Resend Code -->
-        <div class="text-center">
+        <div class="ag-floor">
+          <button type="button" class="btn btn-secondary" @click="handleBack">{{ t('auth.backToRegistration') }}</button>
           <button
-            v-if="countdown > 0"
-            type="button"
-            disabled
-            class="min-h-10 cursor-not-allowed text-sm text-gray-400 dark:text-dark-500"
+            type="submit"
+            :disabled="isLoading || !verifyCode || (pendingOAuthCreateTurnstileRequired && !createAccountTurnstileToken)"
+            class="btn btn-primary"
           >
-            {{ t('auth.resendCountdown', { countdown }) }}
-          </button>
-          <button
-            v-else
-            type="button"
-            @click="handleResendCode"
-            :disabled="
-              isSendingCode || (turnstileEnabled && showResendTurnstile && !resendTurnstileToken)
-            "
-            class="min-h-10 text-sm text-primary-600 transition-colors hover:text-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-400 dark:hover:text-primary-300"
-          >
-            <span v-if="isSendingCode">{{ t('auth.sendingCode') }}</span>
-            <span v-else-if="captchaEnabled && !showResendTurnstile">
-              {{ t('auth.clickToResend') }}
-            </span>
-            <span v-else>{{ t('auth.resendCode') }}</span>
+            <Icon v-if="isLoading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+            {{ isLoading ? t('auth.verifying') : t('auth.verifyAndCreate') }}
           </button>
         </div>
-      </form>
-    </div>
+      </div>
 
-    <!-- Footer -->
-    <template #footer>
-      <button
-        @click="handleBack"
-        class="flex min-h-10 items-center gap-2 text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-gray-300"
-      >
-        <Icon name="arrowLeft" size="sm" />
-        {{ t('auth.backToRegistration') }}
-      </button>
-    </template>
+      <!-- Why the last attempt failed; stays until the next attempt. -->
+      <p v-if="errorMessage" role="alert" data-testid="email-verify-error" class="ag-auth-error">{{ errorMessage }}</p>
+    </form>
   </AuthLayout>
 </template>
 
@@ -175,6 +112,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
 import Icon from '@/components/icons/Icon.vue'
+import Sentences from '@/components/auth/Sentences.vue'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
@@ -782,16 +720,3 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
   return buildAuthErrorMessage(error, { fallback })
 }
 </script>
-
-<style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-</style>

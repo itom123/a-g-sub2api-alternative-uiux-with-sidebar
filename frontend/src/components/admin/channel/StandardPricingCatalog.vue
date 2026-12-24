@@ -1,122 +1,85 @@
 <template>
-  <section class="standard-pricing" data-testid="standard-pricing-catalog" :aria-label="t('admin.channels.catalog.title')">
-    <div class="standard-pricing-summary">
-      <div class="standard-pricing-summary-item">
-        <span>{{ t('admin.channels.catalog.models') }}</span>
-        <strong>{{ total.toLocaleString() }}</strong>
-        <small>{{ t('admin.channels.catalog.referenceOnly') }}</small>
+  <TablePageLayout ref="listPage" class="standard-pricing" :cards="compactCards" data-testid="standard-pricing-catalog" role="region" :aria-label="t('admin.channels.catalog.title')">
+    <template v-if="$slots.tabs" #actions><slot name="tabs" /></template>
+    <template #filters>
+      <RecordToolbar>
+        <template #search>
+          <div class="relative w-full">
+            <Icon name="search" size="md" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+            <input
+              v-model="search"
+              type="search"
+              class="input pl-10"
+              :placeholder="t('admin.channels.catalog.search')"
+              :aria-label="t('admin.channels.catalog.search')"
+              :data-ag-short-prompt="t('common.search')"
+              data-testid="standard-pricing-search"
+            />
+          </div>
+        </template>
+        <template #tools>
+          <Select v-model="platform" :options="platformOptions" :aria-label="t('admin.channels.catalog.platform')" data-testid="standard-pricing-platform" />
+          <button type="button" class="btn btn-secondary" :disabled="loading" :title="refreshTitle" :aria-label="t('common.refresh')" @click="refresh">
+            <Icon name="refresh" size="md" :class="{ 'animate-spin': loading }" aria-hidden="true" />
+          </button>
+        </template>
+      </RecordToolbar>
+      <!-- What every figure below rests on: the rate, the unit, the catalogue's date. -->
+      <div class="ag-rooms standard-pricing-basis" data-stack style="--ag-rooms: 3">
+        <p v-if="hasExchangeRate" :title="currencyRate!.source">$1 = ¥{{ formatAmount(currencyRate!.cnyPerUsd) }} · {{ currencyRate!.rateDate }}</p>
+        <p v-else role="status">{{ t('admin.channels.catalog.exchangeUnavailable') }}</p>
+        <p :title="t('admin.channels.catalog.multiplierHint')">{{ t('admin.channels.catalog.basis') }}</p>
+        <p :title="t('admin.channels.catalog.referenceOnly')">{{ sourceUpdatedAt ? t('admin.channels.catalog.updated', { date: new Date(sourceUpdatedAt).toLocaleDateString(locale) }) : '—' }}</p>
       </div>
-      <div class="standard-pricing-summary-item standard-pricing-fx">
-        <span>{{ t('admin.channels.catalog.exchangeRate') }}</span>
-        <strong v-if="hasExchangeRate">$1 <span aria-hidden="true">=</span> ¥{{ formatAmount(currencyRate!.cnyPerUsd) }}</strong>
-        <strong v-else>—</strong>
-        <small v-if="hasExchangeRate">{{ currencyRate!.source }} · {{ t('admin.channels.catalog.rateDate') }} {{ currencyRate!.rateDate }}</small>
-        <small v-else>{{ t('admin.channels.catalog.exchangeUnavailable') }}</small>
+      <div v-if="error && items.length" role="alert" class="ag-title-card standard-pricing-alert">
+        <div class="ag-title-side" />
+        <p><strong>{{ t('admin.channels.catalog.loadFailed') }}</strong> {{ t('admin.channels.catalog.showingPrevious') }}</p>
+        <div class="ag-title-side"><button type="button" class="btn btn-secondary" :disabled="loading" @click="refresh">{{ t('admin.channels.catalog.retry') }}</button></div>
       </div>
-      <div class="standard-pricing-summary-item">
-        <span>{{ t('admin.channels.catalog.priceBasis') }}</span>
-        <strong>{{ t('admin.channels.catalog.beforeMultiplier') }}</strong>
-        <small>{{ t('admin.channels.catalog.multiplierHint') }}</small>
-      </div>
-    </div>
+    </template>
 
-    <div class="standard-pricing-tools">
-      <label class="standard-pricing-search">
-        <span class="sr-only">{{ t('admin.channels.catalog.search') }}</span>
-        <Icon name="search" size="sm" aria-hidden="true" />
-        <input v-model="search" type="search" :placeholder="t('admin.channels.catalog.search')" data-testid="standard-pricing-search" />
-      </label>
-      <label class="standard-pricing-platform">
-        <span class="sr-only">{{ t('admin.channels.catalog.platform') }}</span>
-        <select v-model="platform" data-testid="standard-pricing-platform">
-          <option value="all">{{ t('admin.channels.catalog.allPlatforms') }}</option>
-          <option v-for="option in platforms" :key="option.id" :value="option.id">{{ option.label }}</option>
-        </select>
-      </label>
-      <button type="button" class="btn btn-secondary standard-pricing-refresh" :disabled="loading" @click="refresh">
-        <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" aria-hidden="true" />
-        {{ t('common.refresh') }}
-      </button>
-    </div>
-
-    <div class="standard-pricing-caption">
-      <p>{{ t('admin.channels.catalog.units') }}</p>
-      <p v-if="sourceUpdatedAt">{{ locale.startsWith('zh') ? '目录更新于' : 'Catalog updated' }} {{ new Date(sourceUpdatedAt).toLocaleString(locale) }}</p>
-      <p v-if="fetchedAt">{{ t('admin.channels.catalog.fetchedAt') }} {{ fetchedAt }}</p>
-    </div>
-
-    <div v-if="error" role="alert" class="standard-pricing-message standard-pricing-error">
-      <div><strong>{{ t('admin.channels.catalog.loadFailed') }}</strong><p v-if="items.length">{{ t('admin.channels.catalog.showingPrevious') }}</p></div>
-      <button type="button" class="btn btn-secondary" :disabled="loading" @click="refresh">{{ t('admin.channels.catalog.retry') }}</button>
-    </div>
-    <div v-if="loading && !items.length" class="standard-pricing-message" role="status">{{ t('common.loading') }}</div>
-    <div v-else-if="!items.length && !error" class="standard-pricing-message">
-      <strong>{{ t('admin.channels.catalog.empty') }}</strong>
-      <p>{{ t('admin.channels.catalog.emptyHint') }}</p>
-    </div>
-
-    <div v-if="items.length" class="standard-pricing-scroll" tabindex="0" role="region" :aria-label="t('admin.channels.catalog.tableLabel')" :aria-busy="loading">
-      <table class="standard-pricing-table">
-        <thead>
-          <tr>
-            <th scope="col">{{ t('admin.channels.catalog.model') }}</th>
-            <th v-for="column in priceColumns" :key="column.key" scope="col">{{ t(column.label) }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="item in items" :key="`${item.platform}:${item.model}`" data-testid="standard-pricing-row" :data-model="item.model">
-            <th scope="row">
-              <span class="standard-pricing-provider">{{ platformDisplayName(item.platform) }}</span>
-              <code>{{ item.model }}</code>
-              <details v-if="hasExtraPricing(item.pricing)" class="standard-pricing-more">
-                <summary>{{ t('admin.channels.catalog.morePricing') }}</summary>
-                <dl>
-                  <template v-for="field in mediaColumns" :key="field.key">
-                    <template v-if="validPrice(item.pricing[field.key])">
-                      <dt>{{ t(field.label) }}</dt>
-                      <dd>{{ formatPair(item.pricing[field.key]) }}</dd>
-                    </template>
-                  </template>
-                  <template v-for="(value, effort) in item.pricing.reasoning_effort_multipliers" :key="effort">
-                    <dt>{{ t('admin.channels.catalog.reasoning') }} {{ effort }}</dt><dd>×{{ value }}</dd>
-                  </template>
-                  <template v-for="field in priorityColumns" :key="field.key">
-                    <template v-if="validPrice(item.pricing[field.key])"><dt>{{ t(field.label) }}</dt><dd>{{ formatPair(item.pricing[field.key]) }}</dd></template>
-                  </template>
-                  <template v-for="field in multiplierColumns" :key="field.key">
-                    <template v-if="validPrice(item.pricing[field.key])"><dt>{{ t(field.label) }}</dt><dd>×{{ item.pricing[field.key] }}</dd></template>
-                  </template>
-                  <template v-if="item.pricing.long_context_input_threshold != null && item.pricing.long_context_input_threshold > 0">
-                    <dt>{{ t('admin.channels.catalog.contextThreshold') }}</dt><dd>{{ item.pricing.long_context_input_threshold_inclusive ? '≥' : '>' }} {{ item.pricing.long_context_input_threshold.toLocaleString() }} Token</dd>
-                  </template>
-                </dl>
-              </details>
-            </th>
-            <td v-if="item.pricing.billing_mode === 'image'" :colspan="priceColumns.length" class="standard-pricing-image" data-price="image_price">
-              <span class="standard-pricing-image-label">{{ t('admin.channels.catalog.perImage') }}</span>
-              <span class="standard-pricing-cny" :data-testid="`${item.model}-image_price-cny`">{{ cnyPrice(item.pricing.image_price, 1) }}</span>
-              <small class="standard-pricing-usd">{{ usdPrice(item.pricing.image_price, 1) }}</small>
-            </td>
-            <template v-else>
-              <td v-for="column in priceColumns" :key="column.key" :data-price="column.key">
-                <span class="standard-pricing-cny" :data-testid="`${item.model}-${column.key}-cny`">{{ cnyPrice(item.pricing[column.key]) }}</span>
-                <small class="standard-pricing-usd">{{ usdPrice(item.pricing[column.key]) }}</small>
-              </td>
+    <template #table>
+      <DataTable :cards="compactCards" :columns="columns" :data="items" :loading="loading && !items.length" :row-key="(item: StandardPricingCatalogItem) => `${item.platform}:${item.model}`">
+        <template #cell-model="{ row }">
+          <span class="standard-pricing-model" data-testid="standard-pricing-row" :data-model="row.model">
+            <PlatformIcon :platform="row.platform" size="sm" :title="platformDisplayName(row.platform)" aria-hidden="true" />
+            <span class="sr-only">{{ platformDisplayName(row.platform) }}</span>
+            <span class="standard-pricing-name" :title="row.model">{{ row.model }}</span>
+          </span>
+        </template>
+        <template v-for="column in priceColumns" :key="column.key" #[`cell-${column.key}`]="{ row }">
+          <!-- An image is what the model puts out, priced by the piece. -->
+          <span v-if="row.pricing.billing_mode === 'image'" class="ag-cell-lines" :data-price="column.key === 'output_price' ? 'image_price' : undefined">
+            <template v-if="column.key === 'output_price'">
+              <span><span :data-testid="`${row.model}-image_price-cny`">{{ cnyPrice(row.pricing.image_price, 1) }}</span><template v-if="validPrice(row.pricing.image_price) && hasExchangeRate">{{ t('admin.channels.catalog.perImage') }}</template></span>
+              <span v-if="validPrice(row.pricing.image_price)">{{ usdPrice(row.pricing.image_price, 1) }}{{ t('admin.channels.catalog.perImage') }}</span>
             </template>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+            <span v-else>—</span>
+          </span>
+          <span v-else class="ag-cell-lines" :data-price="column.key">
+            <span :data-testid="`${row.model}-${column.key}-cny`">{{ cnyPrice(row.pricing[column.key]) }}</span>
+            <span v-if="validPrice(row.pricing[column.key])">{{ usdPrice(row.pricing[column.key]) }}</span>
+          </span>
+        </template>
+        <template #cell-extra="{ row }">
+          <HelpTooltip v-if="hasExtraPricing(row.pricing)" :spaced="false" width-class="w-max max-w-[384px]">
+            <template #trigger><span class="standard-pricing-more" :aria-label="`${t('admin.channels.catalog.morePricing')} · ${row.model}`" role="img"><Icon name="more" size="md" aria-hidden="true" /></span></template>
+            <dl class="standard-pricing-extra">
+              <template v-for="fact in extraPricing(row.pricing)" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></template>
+            </dl>
+          </HelpTooltip>
+        </template>
+        <template #empty>
+          <div v-if="error" role="alert"><EmptyState :title="t('admin.channels.catalog.loadFailed')" :action-text="t('admin.channels.catalog.retry')" :action-icon="false" @action="refresh" /></div>
+          <EmptyState v-else :title="t('admin.channels.catalog.empty')" />
+        </template>
+      </DataTable>
+    </template>
 
-    <div v-if="items.length" class="standard-pricing-footer">
-      <p>{{ t('admin.channels.catalog.defaultHint') }}</p>
-      <nav v-if="totalPages > 1" :aria-label="t('admin.channels.catalog.pagination')" class="standard-pricing-pages">
-        <button class="btn btn-secondary" type="button" :disabled="page === 1 || loading" @click="changePage(page - 1)">{{ t('pagination.previous') }}</button>
-        <span>{{ page }} / {{ totalPages }}</span>
-        <button class="btn btn-secondary" type="button" :disabled="page === totalPages || loading" @click="changePage(page + 1)">{{ t('pagination.next') }}</button>
-      </nav>
-    </div>
-  </section>
+    <template #pagination>
+      <Pagination v-if="total > 0" :page="page" :total="total" :page-size="pageSize" :show-page-size-selector="false" @update:page="changePage" />
+    </template>
+  </TablePageLayout>
 </template>
 
 <script setup lang="ts">
@@ -127,8 +90,21 @@ import type { ModelDefaultPricing, StandardPricingCatalogItem } from '@/api/admi
 import { listPlatforms, platformDisplayName } from '@/constants/platformCatalog'
 import { currencyRate, loadCurrencyRate } from '@/utils/currency'
 import Icon from '@/components/icons/Icon.vue'
+import type { Column } from '@/components/common/types'
+import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import Pagination from '@/components/common/Pagination.vue'
+import PlatformIcon from '@/components/common/PlatformIcon.vue'
+import Select from '@/components/common/Select.vue'
+import { useCompactCards } from '@/composables/useCompactCards'
 
 const { t, locale } = useI18n()
+// On a small laptop beside the open sidebar the records stand as cards.
+const listPage = ref<InstanceType<typeof TablePageLayout> | null>(null)
+const compactCards = useCompactCards(listPage)
 const items = ref<StandardPricingCatalogItem[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -146,13 +122,13 @@ let generation = 0
 let disposed = false
 
 type PriceKey = 'input_price' | 'output_price' | 'cache_write_price' | 'cache_write_1h_price' | 'cache_write_12h_price' | 'cache_read_price'
-const priceColumns: { key: PriceKey; label: string }[] = [
+const priceColumns: { key: PriceKey; label: string; short?: string }[] = [
   { key: 'input_price', label: 'admin.channels.form.inputPrice' },
   { key: 'output_price', label: 'admin.channels.form.outputPrice' },
-  { key: 'cache_write_price', label: 'admin.channels.form.cacheWrite5mPrice' },
-  { key: 'cache_write_1h_price', label: 'admin.channels.form.cacheWrite1hPrice' },
-  { key: 'cache_write_12h_price', label: 'admin.channels.form.cacheWrite12hPrice' },
-  { key: 'cache_read_price', label: 'admin.channels.form.cacheReadPrice' }
+  { key: 'cache_write_price', label: 'admin.channels.form.cacheWrite5mPrice', short: 'admin.channels.form.cacheWrite5mPriceShort' },
+  { key: 'cache_write_1h_price', label: 'admin.channels.form.cacheWrite1hPrice', short: 'admin.channels.form.cacheWrite1hPriceShort' },
+  { key: 'cache_write_12h_price', label: 'admin.channels.form.cacheWrite12hPrice', short: 'admin.channels.form.cacheWrite12hPriceShort' },
+  { key: 'cache_read_price', label: 'admin.channels.form.cacheReadPrice', short: 'admin.channels.form.cacheReadPriceShort' }
 ]
 const mediaColumns = [
   { key: 'image_input_price' as const, label: 'admin.channels.form.imageInputPrice' },
@@ -172,8 +148,17 @@ const multiplierColumns = [
   { key: 'long_context_input_multiplier' as const, label: 'admin.channels.catalog.contextInputMultiplier' },
   { key: 'long_context_output_multiplier' as const, label: 'admin.channels.catalog.contextOutputMultiplier' }
 ]
-const platforms = computed(() => listPlatforms().filter(item => item.litellm_provider).map(item => ({ id: item.id, label: item.display_name })))
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
+const platformOptions = computed(() => [
+  { value: 'all', label: t('admin.channels.catalog.allPlatforms') },
+  ...listPlatforms().filter(item => item.litellm_provider).map(item => ({ value: item.id, label: item.display_name }))
+])
+const columns = computed<Column[]>(() => [
+  { key: 'model', label: t('admin.channels.catalog.model'), mobileRole: 'title' },
+  ...priceColumns.map(column => ({ key: column.key, label: t(column.short ?? column.label), fullLabel: t(column.label), mobileRole: 'pair' as const })),
+  { key: 'extra', label: t('common.more'), mobileRole: 'corner' }
+])
+// The catalogue refreshes itself every minute; the button says when it last did.
+const refreshTitle = computed(() => fetchedAt.value ? `${t('common.refresh')} · ${t('admin.channels.catalog.fetchedAt')} ${fetchedAt.value}` : t('common.refresh'))
 const hasExchangeRate = computed(() => !!currencyRate.value && Number.isFinite(currencyRate.value.cnyPerUsd) && currencyRate.value.cnyPerUsd > 0)
 
 function validPrice(value: number | null | undefined): value is number {
@@ -191,6 +176,15 @@ function cnyPrice(value: number | null | undefined, scale = 1_000_000): string {
 }
 function formatPair(value: number | null | undefined): string {
   return `${cnyPrice(value)} / ${usdPrice(value)}`
+}
+function extraPricing(pricing: ModelDefaultPricing): { label: string; value: string }[] {
+  const pairs = [...mediaColumns, ...priorityColumns].filter(field => validPrice(pricing[field.key])).map(field => ({ label: t(field.label), value: formatPair(pricing[field.key]) }))
+  const efforts = Object.entries(pricing.reasoning_effort_multipliers || {}).map(([effort, value]) => ({ label: `${t('admin.channels.catalog.reasoning')} ${effort}`, value: `×${value}` }))
+  const multipliers = multiplierColumns.filter(field => validPrice(pricing[field.key])).map(field => ({ label: t(field.label), value: `×${pricing[field.key]}` }))
+  const threshold = pricing.long_context_input_threshold
+  return [...pairs, ...efforts, ...multipliers, ...(threshold != null && threshold > 0
+    ? [{ label: t('admin.channels.catalog.contextThreshold'), value: `${pricing.long_context_input_threshold_inclusive ? '≥' : '>'} ${threshold.toLocaleString()} Token` }]
+    : [])]
 }
 function hasExtraPricing(pricing: ModelDefaultPricing): boolean {
   return mediaColumns.some(column => validPrice(pricing[column.key]) && pricing[column.key]! > 0) ||
@@ -252,47 +246,29 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.standard-pricing { min-width: 0; }
-.standard-pricing-summary { display: grid; grid-template-columns: minmax(160px,.7fr) minmax(240px,1.2fr) minmax(200px,1fr); border: 1px solid var(--ag-rule); margin-bottom: 24px; }
-.standard-pricing-summary-item { display: flex; flex-direction: column; gap: 6px; padding: 19px 24px; min-width: 0; }
-.standard-pricing-summary-item + .standard-pricing-summary-item { border-left: 1px solid var(--ag-rule); }
-.standard-pricing-summary-item > span, .standard-pricing-summary-item small { font-size: 12px; line-height: 1.6; }
-.standard-pricing-summary-item strong { font-size: 24px; line-height: 1.3; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.standard-pricing-summary-item small:not(#ag), .standard-pricing-caption:not(#ag), .standard-pricing-provider:not(#ag), .standard-pricing-usd:not(#ag), .standard-pricing-footer > p:not(#ag) { color: color-mix(in srgb, var(--ag-ink) 62%, var(--ag-paper)) !important; }
-.standard-pricing-tools { display: flex; gap: 12px; align-items: center; }
-.standard-pricing-search { display: flex; align-items: center; gap: 10px; flex: 1; border: 1px solid var(--ag-rule); padding: 0 12px; min-height: 39px; min-width: 0; }
-.standard-pricing-search input:not(#ag) { flex: 1; min-width: 0; width: 100%; border: 0 !important; background: transparent; padding: 8px 0; outline: none; }
-.standard-pricing-search:focus-within { outline: 2px solid var(--ag-zone-connect); outline-offset: 2px; }
-.standard-pricing-platform select { min-height: 39px; padding: 8px 12px; max-width: 240px; background: var(--ag-paper); }
-.standard-pricing-refresh { display: inline-flex; gap: 8px; align-items: center; }
-.standard-pricing-caption { display: flex; justify-content: space-between; gap: 8px; margin: 12px 0; font-size: 12px; line-height: 1.6; }
-.standard-pricing-caption p { margin: 0; }
-.standard-pricing-message { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 160px; padding: 24px; border: 1px solid var(--ag-rule); text-align: center; }
-.standard-pricing-error { flex-direction: row; justify-content: space-between; min-height: auto; margin-bottom: 16px; text-align: left; }
-.standard-pricing-error:not(#ag) { border-color: var(--ag-crit) !important; }
-.standard-pricing-message p { margin: 4px 0 0; font-size: 13px; }
-.standard-pricing-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--ag-rule); }
-.standard-pricing-scroll:focus-visible { outline: 2px solid var(--ag-zone-connect); outline-offset: 3px; }
-.standard-pricing-table { width: 100%; min-width: 1080px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.standard-pricing-table th, .standard-pricing-table td { padding: 15px 12px; border-bottom: 1px solid var(--ag-rule); text-align: right; vertical-align: top; }
-.standard-pricing-table thead th { font-size: 12px; font-weight: 500; white-space: nowrap; padding-top: 12px; padding-bottom: 12px; }
-.standard-pricing-table tr:last-child th, .standard-pricing-table tr:last-child td { border-bottom: 0; }
-.standard-pricing-table th:first-child { text-align: left; width: 240px; min-width: 240px; position: sticky; left: 0; z-index: 1; }
-.standard-pricing-table th:first-child:not(#ag) { background: var(--ag-paper) !important; }
-.standard-pricing-table tbody th { font-weight: 500; }
-.standard-pricing-provider { display: block; font-size: 11px; line-height: 1.5; margin-bottom: 5px; }
-.standard-pricing-table code { display: block; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; max-width: 45ch; }
-.standard-pricing-cny { display: block; font-size: 14px; white-space: nowrap; }
-.standard-pricing-image { text-align: left !important; }
-.standard-pricing-image-label { display: block; font-size: 12px; margin-bottom: 6px; }
-.standard-pricing-usd { display: block; font-size: 11px; margin-top: 5px; white-space: nowrap; }
-.standard-pricing-more { font-size: 11px; margin-top: 8px; font-weight: 400; }
-.standard-pricing-more summary { cursor: pointer; }
-.standard-pricing-more dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin-top: 10px; }
-.standard-pricing-more dd { margin: 0; }
-.standard-pricing-footer { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding-top: 16px; }
-.standard-pricing-footer > p { font-size: 12px; max-width: 70ch; margin: 0; line-height: 1.6; }
-.standard-pricing-pages { display: flex; align-items: center; gap: 12px; font-size: 12px; }
-@media (max-width: 800px) { .standard-pricing-summary { grid-template-columns: 1fr 1fr; } .standard-pricing-summary-item:last-child { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--ag-rule); } .standard-pricing-summary-item { padding: 16px; } .standard-pricing-summary-item strong { font-size: 19px; } .standard-pricing-tools { flex-wrap: wrap; } .standard-pricing-search { flex-basis: 100%; } .standard-pricing-platform { flex: 1; min-width: 0; } .standard-pricing-platform select { width: 100%; max-width: none; } .standard-pricing-caption { flex-direction: column; } .standard-pricing-table th:first-child { width: 200px; min-width: 200px; max-width: 200px; } .standard-pricing-table th:first-child code { max-width: 24ch; } }
-@media (max-width: 420px) { .standard-pricing-summary { grid-template-columns: 1fr; } .standard-pricing-summary-item + .standard-pricing-summary-item { border-left: 0; border-top: 1px solid var(--ag-rule); } }
+/* Three facts in one band: they are read once, so they are captions, not figures. */
+:root body .standard-pricing-basis:not(#ag) { border-top: 1px solid var(--ag-rule); }
+:root body .standard-pricing-basis > p:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: 8px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; font-variant-numeric: tabular-nums; }
+:root body .standard-pricing-alert:not(#ag) { border-top: 1px solid var(--ag-rule); }
+:root body .standard-pricing-alert > p:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; margin: 0; padding: 8px var(--ag-u); font-size: var(--ag-type-body); text-align: center; color: var(--ag-crit-ink) !important; }
+/* The provider is its mark at the left wall; every name starts on one line beside it. */
+.standard-pricing-model { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 12px; }
+:root body .standard-pricing-name:not(#ag) { overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+/* A model's name is what a row is found by: it gets the room, the seven figures share the rest. */
+:root body .standard-pricing :deep(.table-wrapper tr > [data-column='model']):not(#ag):not(#ag) { width: 28%; }
+.standard-pricing-more { display: grid; place-items: center; width: 40px; height: 40px; margin-inline-end: -12px; }
+:root body .standard-pricing :deep(.table-wrapper tr > [data-column='extra']):not(#ag) { padding-inline-end: calc(var(--ag-u) * 1.5) !important; text-align: right; }
+:root body .standard-pricing :deep(.table-wrapper tr > [data-column='extra'] > .flex):not(#ag) { margin-inline: auto 0; }
+/* On a phone card the name and its mark have a line of their own, the prices stand in pairs below. */
+:root body .standard-pricing :deep(.data-card-roles > [data-mobile-role='title']):not(#ag) { flex-basis: calc(100% - 56px); min-height: 40px; }
+:root body .standard-pricing :deep(.data-card .standard-pricing-name):not(#ag) { white-space: normal; overflow-wrap: anywhere; }
+/* Six prices stand in two rows of three, on a phone in three pairs. */
+@media (min-width: 640px) { :root body .standard-pricing :deep(.data-card-roles > [data-mobile-role='pair']):not(#ag) { flex-basis: calc(33.33% - 16px); } }
+/* Beside the open sidebar of a small laptop the band is cut in thirds, so that the platform keeps its words. */
+@media (min-width: 1024px) {
+  :root body .standard-pricing.mobile-mode :deep(.ag-tool-band):not(#ag) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :root body .standard-pricing.mobile-mode :deep(.ag-record-tools):not(#ag) { grid-column: span 2; }
+}
+.standard-pricing-extra { display: grid; grid-template-columns: auto auto; gap: 4px var(--ag-u); margin: 0; font-variant-numeric: tabular-nums; }
+.standard-pricing-extra > dd { margin: 0; text-align: right; }
 </style>

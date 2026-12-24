@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...await importOriginal<typeof import('vue-i18n')>(),
@@ -20,9 +20,9 @@ vi.mock('@/api/admin', () => ({ adminAPI: { channelMonitorTemplate: { list } } }
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError }) }))
 const response = (name: string) => ({ items: [{ id: 1, name, provider: 'anthropic', body_override_mode: 'off' }] })
 function mountDialog() {
-  return shallowMount(MonitorTemplateManagerDialog, {
+  return mount(MonitorTemplateManagerDialog, {
     props: { show: true },
-    global: { stubs: { BaseDialog: { template: '<div><slot /></div>' } } },
+    global: { stubs: { BaseDialog: { template: '<div><slot /></div>' }, MonitorTemplateApplyPickerDialog: true, ConfirmDialog: true } },
   })
 }
 describe('monitor template list requests', () => {

@@ -34,14 +34,14 @@ describe("groupsOpenAIFast", () => {
 
   it("provides localized switch labels", () => {
     expect(zh.groups.openaiFast).toMatchObject({
-      title: expect.any(String),
+      section: expect.any(String),
       force: expect.any(String),
       hint: expect.stringContaining("service_tier=priority"),
       free: expect.any(String),
       freeHint: expect.stringContaining("Standard"),
     });
     expect(en.groups.openaiFast).toMatchObject({
-      title: expect.any(String),
+      section: expect.any(String),
       force: expect.any(String),
       hint: expect.stringContaining("service_tier=priority"),
       free: expect.any(String),

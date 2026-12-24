@@ -1,24 +1,16 @@
 <template>
-  <div class="table-page-layout" :class="{ 'mobile-mode': isMobile || cards }">
-    <!-- 固定区域：操作按钮 -->
+  <!-- One frame: controls, the list, its foot. The frame is as tall as the list needs and stops at the window. -->
+  <div class="table-page-layout ag-set" :class="{ 'mobile-mode': isMobile || cards }">
     <!-- Both toolbars fit themselves onto one line where they can (useToolbarFit, owner 6 December). -->
     <div v-if="$slots.actions" ref="actionsSection" class="layout-section-fixed" data-ag-toolbar>
       <slot name="actions" />
     </div>
-
-    <!-- 固定区域：搜索和过滤器 -->
     <div v-if="$slots.filters" ref="filtersSection" class="layout-section-fixed" data-ag-toolbar>
       <slot name="filters" />
     </div>
-
-    <!-- 滚动区域：表格 -->
-    <div class="layout-section-scrollable">
-      <div class="card table-scroll-container">
-        <slot name="table" />
-      </div>
+    <div class="layout-section-scrollable table-scroll-container">
+      <slot name="table" />
     </div>
-
-    <!-- 固定区域：分页器 -->
     <div v-if="$slots.pagination" class="layout-section-fixed">
       <slot name="pagination" />
     </div>
@@ -40,72 +32,22 @@ const isMobile = useMediaQuery('(max-width: 1023px)')
 </script>
 
 <style scoped>
-/* 桌面端：Flexbox 布局 */
-.table-page-layout {
-  @apply flex flex-col gap-6;
-  min-width: 0;
-  max-width: 100%;
-  height: calc(100dvh - var(--ag-header-height, 64px) - 2 * var(--ag-page-inset, 24px));
+.table-page-layout { max-width: 100%; }
+/* The frame stops at the window and the list scrolls inside it, between its controls and its foot. A column, not a grid: a
+   grid limited only by max-height keeps its rows at their full height, and the last rows and the pages are cut away. */
+:root body .table-page-layout.ag-set:not(.mobile-mode):not(#ag) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--ag-header-height, 64px) - 2 * var(--ag-page-inset, 32px) - var(--ag-above-list, 0px));
+  overflow: hidden;
 }
-
-.layout-section-fixed {
-  @apply flex-shrink-0 min-w-0;
+/* On a short window the frame keeps room for some rows and the page scrolls. */
+@media (max-height: 720px) {
+  :root body .table-page-layout.ag-set:not(.mobile-mode):not(#ag) { max-height: max(520px, calc(100dvh - var(--ag-header-height, 64px) - 2 * var(--ag-page-inset, 32px) - var(--ag-above-list, 0px))); }
 }
-
-.table-page-layout.mobile-mode {
-  height: auto;
-  gap: var(--ag-g-15);
-}
-
-.layout-section-scrollable {
-  @apply flex-1 min-h-0 min-w-0 flex flex-col;
-}
-
-/* 表格滚动容器 - 增强版表体滚动方案 */
-.table-scroll-container {
-  @apply flex flex-col overflow-hidden h-full bg-white dark:bg-dark-800 rounded-2xl border border-gray-200 dark:border-dark-700 shadow-sm;
-}
-
-.table-scroll-container :deep(.table-wrapper) {
-  @apply flex-1 overflow-x-auto overflow-y-auto;
-  /* 确保横向滚动条显示在最底部 */
-  scrollbar-gutter: stable;
-}
-
-.table-scroll-container :deep(table) {
-  @apply w-full;
-  min-width: max-content; /* 关键：确保表格宽度根据内容撑开，从而触发横向滚动 */
-  display: table; /* 使用标准 table 布局以支持 sticky 列 */
-}
-
-.table-scroll-container :deep(thead) {
-  @apply bg-gray-50/80 dark:bg-dark-800/80 backdrop-blur-sm;
-}
-
-.table-scroll-container :deep(tbody) {
-  /* 保持默认 table-row-group 显示，不使用 block */
-}
-
-.table-scroll-container :deep(th) {
-  @apply py-4 text-left text-sm font-medium text-gray-600 dark:text-dark-300 border-b border-gray-200 dark:border-dark-700;
-}
-
-.table-scroll-container :deep(td) {
-  @apply py-4 text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-dark-800;
-}
-
-/* 移动端：恢复正常滚动 */
-.table-page-layout.mobile-mode .table-scroll-container {
-  @apply h-auto overflow-visible border-none shadow-none bg-transparent;
-}
-
-.table-page-layout.mobile-mode .layout-section-scrollable {
-  @apply flex-none min-h-fit;
-}
-
-.table-page-layout.mobile-mode .table-scroll-container :deep(table) {
-  @apply flex-none;
-  display: table;
-  min-width: 100%;
-}
+.table-page-layout:not(.mobile-mode) > .layout-section-fixed { flex: none; }
+.layout-section-fixed { min-width: 0; }
+.layout-section-scrollable { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.table-page-layout:not(.mobile-mode) .table-scroll-container { overflow: hidden; }
+.table-scroll-container :deep(.table-wrapper) { flex: 1 1 auto; min-height: 0; overflow: auto; }
 </style>

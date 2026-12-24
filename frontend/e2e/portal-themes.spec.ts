@@ -61,11 +61,12 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: 900 })
       await prepare(page, theme)
       await gotoPortal(page, '/glaud')
-      await expect(page.getByRole('heading', { name: 'Glaud', exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Glaud transcription', exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Upload recording', exact: true })).toBeDisabled()
       const field = page.getByLabel('Audio or video file')
       expect((await field.boundingBox())!.width).toBeGreaterThan(100)
-      const surfaces = await page.locator('.glaud-block, .glaud-form input').evaluateAll(elements => elements.map(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color })))
+      const surfaces = await page.locator('.glaud-page :is(.ag-room-state, .ag-figures > div, .glaud-fold, .input)').evaluateAll(elements => elements.map(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color })))
+      expect(surfaces.length).toBeGreaterThan(5)
       for (const surface of surfaces) {
         // Paper stays white in light mode and black in dark mode (owner, 5 December); the palette supplies accents only.
         expect(surface.background).toBe(theme === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)')

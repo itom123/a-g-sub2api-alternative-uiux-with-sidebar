@@ -1,5 +1,5 @@
 <template>
-  <div v-if="exclusive.length || groups.public.length" class="flex flex-col items-start gap-1 text-xs">
+  <div v-if="exclusive.length || groups.public.length" class="ag-user-groups">
     <HelpTooltip
       v-if="exclusive.length"
       :spaced="false"
@@ -12,7 +12,7 @@
           ref="anchor"
           type="button"
           data-testid="user-exclusive-groups"
-          class="inline-flex min-h-6 items-center gap-1 whitespace-nowrap hover:underline"
+          class="ag-user-group-line hover:underline"
           :aria-expanded="open"
           :aria-controls="open ? menuId : undefined"
           :title="t('admin.users.clickToReplace')"
@@ -33,26 +33,24 @@
       width="content"
       :min-width="160"
       align="start"
-      class="group-options border border-gray-200 bg-white py-1 text-xs dark:border-dark-600 dark:bg-dark-700"
+      :label="t('admin.users.replaceGroup')"
+      class="group-options"
     >
-      <div class="border-b border-gray-100 px-3 py-1.5 dark:border-dark-600">
-        {{ t('admin.users.clickToReplace') }}
-      </div>
       <button
         v-for="group in exclusive"
         :key="group.id"
         type="button"
-        class="flex w-full items-center gap-2 px-3 py-2 text-left hover:underline"
+        :title="t('admin.users.replaceGroup')"
         @click="replaceGroup(group)"
       >
-        <Icon name="swap" size="compact" class="shrink-0" aria-hidden="true" />
+        <Icon name="swap" size="sm" class="shrink-0" aria-hidden="true" />
         <span class="min-w-0 [overflow-wrap:anywhere]">{{ group.name }}</span>
       </button>
     </FloatingMenu>
     <HelpTooltip
       v-if="groups.public.length"
       data-testid="user-public-groups"
-      class="min-h-6 cursor-help gap-1 whitespace-nowrap"
+      class="ag-user-group-line cursor-help"
       :spaced="false"
       width-class="w-max max-w-80"
     >
@@ -64,7 +62,7 @@
       <p v-for="group in groups.public" :key="group.id">{{ group.name }}</p>
     </HelpTooltip>
   </div>
-  <span v-else class="text-xs text-gray-400 dark:text-dark-500">-</span>
+  <span v-else>—</span>
 </template>
 
 <script setup lang="ts">
@@ -96,3 +94,9 @@ function replaceGroup(group: AdminGroup) {
   emit('replace', group)
 }
 </script>
+
+<style scoped>
+.ag-user-groups { display: grid; justify-items: center; }
+.data-card .ag-user-groups { justify-items: start; }
+:root body .ag-user-group-line:not(#ag) { display: inline-flex; align-items: center; gap: 4px; min-height: 20px; line-height: 20px; white-space: nowrap; }
+</style>

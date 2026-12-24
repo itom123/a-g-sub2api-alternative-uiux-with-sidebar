@@ -21,7 +21,7 @@
         :data-testid="testPrefix && testPrefix + '-selected-tags'"
       >
         <li v-for="account in accounts" :key="account.id">
-          <span v-if="account.name" :class="platformTextClass(platform)">{{ account.name }}</span>
+          <span v-if="account.name" :class="platformTextClass(platform)" :title="account.name">{{ account.name }}</span>
           <small>#{{ account.id }}</small>
           <button
             type="button"
@@ -84,10 +84,11 @@ async function remove(id: number) {
 
 <style scoped>
 .rule-account-search { min-width: 0; }
-.selected-accounts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
-.selected-accounts li { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: var(--ag-type-caption); }
-.selected-accounts span { min-width: 0; overflow-wrap: anywhere; }
-.selected-accounts small { flex: none; font-size: inherit; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
-.selected-accounts button { flex: none; display: grid; place-items: center; width: 32px; height: 32px; }
-.selected-accounts button:hover { outline: 1px solid currentColor; outline-offset: -4px; }
+/* A row for each: its name at the left, its number and the way out at the right, all as wide as the field they came from. */
+.selected-accounts { display: grid; margin: 0; padding: 0; list-style: none; }
+.selected-accounts li { display: flex; align-items: center; gap: 12px; min-width: 0; height: var(--ag-control); padding-left: 12px; border: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); border-bottom: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.selected-accounts span { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.selected-accounts small { flex: none; margin-left: auto; font-size: var(--ag-type-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
+.selected-accounts button { flex: none; display: grid; place-items: center; width: var(--ag-control); height: calc(100% + 1px); margin-top: -1px; }
+.selected-accounts button:is(:hover, :focus-visible) { outline: 1px solid currentColor; outline-offset: -5px; }
 </style>

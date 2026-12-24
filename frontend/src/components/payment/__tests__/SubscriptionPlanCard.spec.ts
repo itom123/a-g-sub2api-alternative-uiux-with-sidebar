@@ -84,9 +84,9 @@ describe("SubscriptionPlanCard", () => {
   // runtime 构建（v11 起 JIT 编译消息），按测试内 messages 的译文断言单位分支。
   it("renders plural admin-form validity units instead of mislabeled days (#4607)", () => {
     expect(mountPlanCard("openai", { validity_days: 1, validity_unit: "months" }).text()).toContain("/ month");
-    expect(mountPlanCard("openai", { validity_days: 3, validity_unit: "months" }).text()).toContain("/ 3months");
-    expect(mountPlanCard("openai", { validity_days: 2, validity_unit: "weeks" }).text()).toContain("/ 2weeks");
-    expect(mountPlanCard("openai", { validity_days: 30, validity_unit: "day" }).text()).toContain("/ 30days");
+    expect(mountPlanCard("openai", { validity_days: 3, validity_unit: "months" }).text()).toContain("/ 3 months");
+    expect(mountPlanCard("openai", { validity_days: 2, validity_unit: "weeks" }).text()).toContain("/ 2 weeks");
+    expect(mountPlanCard("openai", { validity_days: 30, validity_unit: "day" }).text()).toContain("/ 30 days");
   });
 
   it("displays CNY for plans regardless of legacy currency metadata", () => {
@@ -108,14 +108,9 @@ describe("SubscriptionPlanCard", () => {
 
     expect(title.text()).toBe(name);
     expect(title.attributes("title")).toBe(name);
-    expect(title.classes()).toEqual(expect.arrayContaining([
-      "min-w-0",
-      "h-12",
-      "break-words",
-      "line-clamp-2",
-      "[overflow-wrap:anywhere]",
-    ]));
-    expect(title.classes()).not.toContain("truncate");
+    // Two lines at most, and the whole name in the title: the band never grows with the name, and nothing is lost.
+    expect(title.get("span").classes()).toContain("line-clamp-2");
+    expect(title.get("span").classes()).not.toContain("truncate");
   });
 
   it("keeps title, badge, price, description, and purchase action in separate bounded regions", () => {
@@ -125,38 +120,47 @@ describe("SubscriptionPlanCard", () => {
       currency: "USD",
       description: "Includes advanced models and priority support.",
     });
-    const title = wrapper.get("h3");
-    const badge = wrapper.findAll("span").find((node) => node.text() === "OpenAI");
-    const price = wrapper.findAll("span").find((node) => node.text() === "123.45");
+    const [title, figure, ...rest] = wrapper.findAll("article > *");
+    const floor = rest.at(-1)!;
 
-    expect(title.element.parentElement?.classList).toContain("min-w-0");
-    expect(title.element.parentElement?.classList).toContain("flex-1");
-    expect(badge?.classes()).toContain("shrink-0");
-    expect([...(badge?.element.parentElement?.classList ?? [])]).toEqual(expect.arrayContaining([
-      "flex",
-      "items-center",
-      "justify-end",
-    ]));
-    expect(badge?.element.parentElement?.textContent).toContain("/ 30days");
-    expect(badge?.element.parentElement?.parentElement?.classList).toContain("shrink-0");
-    expect(price?.element.parentElement?.parentElement?.classList).toContain("shrink-0");
-    expect(wrapper.get("p").text()).toBe("Includes advanced models and priority support.");
-    expect(wrapper.get("button").text()).toBe("Subscribe now");
+    expect(title.element.tagName).toBe("H3");
+    expect(title.text()).toBe("Enterprise Global Acceleration Subscription with Priority Support");
+    expect(figure.get("strong").text()).toBe("¥123.45");
+    expect(figure.findAll("p").map((line) => line.text())).toEqual([
+      "OpenAI",
+      "CNY / 30 days",
+      "Includes advanced models and priority support.",
+    ]);
+    expect(figure.find("button").exists()).toBe(false);
+    expect(floor.get("button").text()).toBe("Subscribe now");
   });
 
   it("keeps short plan titles compact and aligned", () => {
     const wrapper = mountPlanCard("openai", { name: "Pro", description: "" });
     const title = wrapper.get("h3");
-    const badge = wrapper.findAll("span").find((node) => node.text() === "OpenAI");
 
     expect(title.text()).toBe("Pro");
     expect(title.attributes("title")).toBe("Pro");
-    expect(title.classes()).toEqual(expect.arrayContaining(["text-base", "font-bold", "h-12"]));
-    expect([...(badge?.element.parentElement?.classList ?? [])]).toEqual(expect.arrayContaining([
-      "flex",
-      "items-center",
-      "justify-end",
-    ]));
-    expect(badge?.element.parentElement?.textContent).toContain("/ 30days");
+    expect(wrapper.findAll("article > div:first-of-type p").map((line) => line.text())).toEqual(["OpenAI", "CNY / 30 days"]);
+  });
+
+  it("stands on the same rows as the plans beside it, whatever each of them has", () => {
+    const base = { group_platform: "openai", validity_days: 30, validity_unit: "day", rate_multiplier: 1, price: 10, description: "" };
+    const siblings = [
+      { ...base, id: 1, group_id: 1, name: "Small", features: ["Weekly allowance"], weekly_limit_usd: null },
+      { ...base, id: 2, group_id: 2, name: "Large", features: ["Weekly allowance", "All text models", "Email support"], weekly_limit_usd: 100, original_price: 20, peak_rate_enabled: true, peak_start: "09:00", peak_end: "18:00", peak_rate_multiplier: 2 },
+    ] as unknown as SubscriptionPlan[];
+    const [small, large] = siblings.map((plan) => mount(SubscriptionPlanCard, { props: { plan, siblings }, global: { plugins: [i18n, createPinia()] } }));
+
+    for (const card of [small, large]) {
+      expect(card.findAll("dl > div")).toHaveLength(3);
+      expect(card.findAll("li")).toHaveLength(3);
+      expect(card.find('[data-testid="plan-original-price"]').exists()).toBe(true);
+    }
+    expect(small.get("article").attributes("style")).toBe(large.get("article").attributes("style"));
+    expect(small.findAll("li").map((line) => line.text())).toEqual(["Weekly allowance", "", ""]);
+    expect(small.get('[data-testid="plan-original-price"]').text()).toBe("");
+    expect(small.findAll("dd").map((value) => value.text())).toEqual(["×1", "—", "Unlimited"]);
+    expect(large.findAll("dd")[1].text()).toContain("09:00-18:00 ×2");
   });
 });

@@ -1,40 +1,15 @@
 <template>
-  <!-- One rail of peer row actions, to the admin Groups standard (owner, 7 December 2026: "redesigned to the standard of
-       page in admin, groups … check all! admin or user"). On a table row every action is an equal square icon with no
-       caption: the label is the tooltip and the accessible name, so a long caption never widens the column. On a phone
-       card a finger cannot hover for the name, so the first actions carry their label beside the icon and the rest fold
-       into a More menu that names each one. Actions keep their order; a conditional action is left out rather than
+  <!-- One rail of peer row actions. A row offers the two things people do most; everything else is named in More, so
+       a table of twenty rows is not a wall of a hundred icons (DESIGN.md, Composition: rule 7). Actions keep their
+       order. On a table row an action is a square icon whose label is its tooltip and accessible name; on a phone card,
+       where a finger cannot hover for the name, it carries its label. A decision (批准 / 拒绝) is said in words everywhere:
+       `words`. A conditional action is left out rather than
        leaving a hole, and an unavailable one stays in place, disabled. -->
   <div
-    v-if="items.length && !mobile"
+    v-if="items.length"
     class="ag-row-actions"
-    role="group"
-    :aria-label="groupLabel"
-    data-testid="row-actions"
-  >
-    <button
-      v-for="item in items"
-      :key="item.key"
-      type="button"
-      class="ag-row-action"
-      :class="item.className"
-      :data-tone="item.tone"
-      :data-testid="item.testid"
-      :title="item.title || item.label"
-      :aria-label="item.label"
-      :aria-haspopup="item.haspopup ? 'menu' : undefined"
-      :aria-expanded="item.haspopup ? Boolean(item.expanded) : undefined"
-      :aria-busy="item.busy || undefined"
-      :disabled="item.disabled || item.busy"
-      @click="item.onSelect($event)"
-    >
-      <Icon :name="item.busy ? 'refresh' : item.icon" size="sm" :class="item.busy ? 'animate-spin' : undefined" aria-hidden="true" />
-    </button>
-  </div>
-  <div
-    v-else-if="items.length"
-    class="ag-row-actions"
-    data-phone
+    :data-phone="mobile ? '' : undefined"
+    :data-words="words && !mobile ? '' : undefined"
     role="group"
     :aria-label="groupLabel"
     data-testid="row-actions"
@@ -47,7 +22,8 @@
       :class="item.className"
       :data-tone="item.tone"
       :data-testid="item.testid"
-      :title="item.title && item.title !== item.label ? item.title : undefined"
+      :title="named ? (item.title && item.title !== item.label ? item.title : undefined) : item.title || item.label"
+      :aria-label="named ? undefined : item.label"
       :aria-haspopup="item.haspopup ? 'menu' : undefined"
       :aria-expanded="item.haspopup ? Boolean(item.expanded) : undefined"
       :aria-busy="item.busy || undefined"
@@ -55,7 +31,7 @@
       @click="item.onSelect($event)"
     >
       <Icon :name="item.busy ? 'refresh' : item.icon" size="sm" :class="item.busy ? 'animate-spin' : undefined" aria-hidden="true" />
-      <span class="ag-row-action-label">{{ item.label }}</span>
+      <span v-if="named" class="ag-row-action-label">{{ item.label }}</span>
     </button>
     <div v-if="folded.length" ref="moreAnchor" class="ag-row-action-more">
       <button
@@ -63,11 +39,13 @@
         class="ag-row-action"
         aria-haspopup="menu"
         :aria-expanded="moreOpen"
+        :title="mobile ? undefined : t('common.more')"
+        :aria-label="mobile ? undefined : t('common.more')"
         data-testid="row-actions-more"
         @click="moreOpen = !moreOpen"
       >
         <Icon name="more" size="sm" aria-hidden="true" />
-        <span class="ag-row-action-label">{{ t('common.more') }}</span>
+        <span v-if="mobile" class="ag-row-action-label">{{ t('common.more') }}</span>
       </button>
       <FloatingMenu
         v-model:open="moreOpen"
@@ -127,10 +105,13 @@ const props = withDefaults(defineProps<{
   actions: Array<RowActionItem | false | null | undefined>
   /** Phone card layout (DataTable passes `mobile` to its cell slots). */
   mobile?: boolean
-  /** How many actions a phone card shows with their names before the rest fold into More. */
-  phoneVisible?: number
+  /** How many actions a row or card shows before the rest fold into More. */
+  visible?: number
   label?: string
-}>(), { mobile: false, phoneVisible: 2, label: undefined })
+  /** Say the actions in words on a table row too. */
+  words?: boolean
+}>(), { mobile: false, visible: 2, label: undefined, words: false })
+const named = computed(() => props.mobile || props.words)
 
 const { t } = useI18n()
 const moreOpen = ref(false)
@@ -141,7 +122,7 @@ const groupLabel = computed(() => props.label || t('common.actions'))
 const own = computed(() => items.value.filter((item) => item.haspopup))
 const plain = computed(() => items.value.filter((item) => !item.haspopup))
 // Fold only when it saves room: a single leftover action is shown rather than hidden behind a menu of one.
-const foldAt = computed(() => (plain.value.length > props.phoneVisible + 1 ? props.phoneVisible : plain.value.length))
+const foldAt = computed(() => (plain.value.length > props.visible + 1 ? props.visible : plain.value.length))
 const shown = computed(() => [...plain.value.slice(0, foldAt.value), ...own.value])
 const folded = computed(() => plain.value.slice(foldAt.value))
 

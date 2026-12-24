@@ -8,7 +8,6 @@
       :disabled="state === 'verified'"
     >
       <Icon v-if="state === 'verified'" name="checkCircle" size="sm" class="aliyun-captcha-icon" aria-hidden="true" />
-      <Icon v-else name="shield" size="sm" class="aliyun-captcha-icon" aria-hidden="true" />
       <span>{{ buttonText }}</span>
     </button>
     <div :id="elementId"></div>
@@ -277,64 +276,10 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.aliyun-captcha-wrapper {
-  width: 100%;
-}
-
-.aliyun-captcha-button {
-  display: flex;
-  width: 100%;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 0.5rem;
-  border: 1px solid rgb(209 213 219);
-  background-color: rgb(249 250 251);
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: rgb(55 65 81);
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.aliyun-captcha-button:hover:not(:disabled) {
-  border-color: rgb(156 163 175);
-  background-color: rgb(243 244 246);
-}
-
-.aliyun-captcha-button--verified {
-  border-color: rgb(34 197 94);
-  background-color: rgb(240 253 244);
-  color: rgb(21 128 61);
-}
-
-:root.dark .aliyun-captcha-button,
-.dark .aliyun-captcha-button {
-  border-color: rgb(55 65 81);
-  background-color: rgb(31 41 55);
-  color: rgb(209 213 219);
-}
-
-:root.dark .aliyun-captcha-button:hover:not(:disabled),
-.dark .aliyun-captcha-button:hover:not(:disabled) {
-  border-color: rgb(75 85 99);
-  background-color: rgb(55 65 81);
-}
-
-:root.dark .aliyun-captcha-button--verified,
-.dark .aliyun-captcha-button--verified {
-  border-color: rgb(34 197 94);
-  background-color: rgb(20 83 45 / 0.3);
-  color: rgb(134 239 172);
-}
-
-.aliyun-captcha-icon {
-  height: 1rem;
-  width: 1rem;
-  flex-shrink: 0;
-}
+/* The check is a room of the frame like any other button. */
+.aliyun-captcha-wrapper { width: 100%; }
+:root body .aliyun-captcha-button:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: var(--ag-band); padding: 0 var(--ag-u); border: 0; background: var(--ag-paper); font-size: var(--ag-type-body); font-weight: 500; }
+:root body .aliyun-captcha-button:is(:hover, :focus-visible):not(:disabled):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body .aliyun-captcha-button:disabled:not(#ag) { opacity: 1 !important; }
+.aliyun-captcha-icon { flex: none; width: 20px; height: 20px; }
 </style>

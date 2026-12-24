@@ -6,81 +6,60 @@
     close-on-click-outside
     @close="handleClose"
   >
-    <form id="import-proxy-data-form" class="space-y-4" @submit.prevent="handleImport">
-      <div class="text-sm text-gray-600 dark:text-dark-300">
-        {{ t('admin.proxies.dataImportHint') }}
-      </div>
-      <div
-        class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-600 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400"
-      >
-        {{ t('admin.proxies.dataImportWarning') }}
-      </div>
-
-      <div>
-        <label class="input-label">{{ t('admin.proxies.dataImportFile') }}</label>
-        <div
-          class="flex items-center justify-between gap-3 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-3 dark:border-dark-600 dark:bg-dark-800"
+    <form id="import-proxy-data-form" @submit.prevent="handleImport">
+      <div class="ag-sections">
+        <!-- The file is one room, to press or to drop on, as in the account import. -->
+        <button
+          type="button"
+          class="proxy-import-file"
+          :data-over="dragging ? '' : undefined"
+          :title="fileName || undefined"
+          @click="openFilePicker"
+          @dragenter.prevent="dragging = true"
+          @dragover.prevent
+          @dragleave.prevent="dragging = false"
+          @drop.prevent="handleDrop"
         >
-          <div class="min-w-0">
-            <div class="truncate text-sm text-gray-700 dark:text-dark-200">
-              {{ fileName || t('admin.proxies.dataImportSelectFile') }}
-            </div>
-            <div class="text-xs text-gray-500 dark:text-dark-400">JSON (.json)</div>
-          </div>
-          <button type="button" class="btn btn-secondary shrink-0" @click="openFilePicker">
-            {{ t('common.chooseFile') }}
-          </button>
-        </div>
+          <Icon name="upload" size="lg" aria-hidden="true" />
+          <strong>{{ fileName || t('admin.proxies.dataImportChoose') }}</strong>
+        </button>
         <input
-          :aria-label="t('common.chooseFile')"
           ref="fileInput"
+          :aria-label="t('common.chooseFile')"
           type="file"
           class="hidden"
           accept="application/json,.json"
           @change="handleFileChange"
         />
-      </div>
+        <p v-if="!result" class="proxy-import-note">{{ t('admin.proxies.dataImportWarning') }}</p>
 
-      <div
-        v-if="result"
-        class="space-y-2 rounded-xl border border-gray-200 p-4 dark:border-dark-700"
-      >
-        <div class="text-sm font-medium text-gray-900 dark:text-white">
-          {{ t('admin.proxies.dataImportResult') }}
-        </div>
-        <div class="text-sm text-gray-700 dark:text-dark-300">
-          {{ t('admin.proxies.dataImportResultSummary', result) }}
-        </div>
-
-        <div v-if="errorItems.length" class="mt-2">
-          <div class="text-sm font-medium text-red-600 dark:text-red-400">
-            {{ t('admin.proxies.dataImportErrors') }}
-          </div>
-          <div
-            class="mt-2 max-h-48 overflow-auto rounded-lg bg-gray-50 p-3 font-mono text-xs dark:bg-dark-800"
-          >
-            <div v-for="(item, idx) in errorItems" :key="idx" class="whitespace-pre-wrap">
-              {{ item.kind }} {{ item.name || item.proxy_key || '-' }} — {{ item.message }}
+        <!-- What came of it: three counts, then each entry that failed and why. -->
+        <template v-if="result">
+          <dl class="ag-figures ag-rooms" style="--ag-rooms: 3" role="status" :aria-label="t('admin.proxies.dataImportResult')">
+            <div v-for="figure in resultFigures" :key="figure.label">
+              <dt>{{ figure.label }}</dt>
+              <dd>{{ figure.value }}</dd>
             </div>
-          </div>
-        </div>
+          </dl>
+          <SetSection v-if="errorItems.length" bare :title="t('admin.proxies.dataImportErrors')">
+            <ul class="proxy-import-errors">
+              <li v-for="(item, idx) in errorItems" :key="idx">
+                <span class="truncate" :title="item.name || item.proxy_key || item.kind">{{ item.name || item.proxy_key || item.kind }}</span>
+                <span class="badge badge-danger" :title="item.message"><span class="truncate">{{ item.message }}</span></span>
+              </li>
+            </ul>
+          </SetSection>
+        </template>
       </div>
     </form>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button class="btn btn-secondary" type="button" :disabled="importing" @click="handleClose">
-          {{ t('common.cancel') }}
-        </button>
-        <button
-          class="btn btn-primary"
-          type="submit"
-          form="import-proxy-data-form"
-          :disabled="importing"
-        >
-          {{ importing ? t('admin.proxies.dataImporting') : t('admin.proxies.dataImportButton') }}
-        </button>
-      </div>
+      <button class="btn btn-secondary" type="button" :disabled="importing" @click="handleClose">
+        {{ result ? t('common.close') : t('common.cancel') }}
+      </button>
+      <button class="btn btn-primary" type="submit" form="import-proxy-data-form" :disabled="importing">
+        {{ importing ? t('admin.proxies.dataImporting') : t('admin.proxies.dataImportButton') }}
+      </button>
     </template>
   </BaseDialog>
 </template>
@@ -89,6 +68,8 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import Icon from '@/components/icons/Icon.vue'
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import type { AdminDataImportResult } from '@/types'
@@ -115,8 +96,14 @@ const result = ref<AdminDataImportResult | null>(null)
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const fileName = computed(() => file.value?.name || '')
+const dragging = ref(false)
 
 const errorItems = computed(() => result.value?.errors || [])
+const resultFigures = computed(() => result.value ? [
+  { label: t('admin.proxies.dataImportCreated'), value: result.value.proxy_created },
+  { label: t('admin.proxies.dataImportReused'), value: result.value.proxy_reused },
+  { label: t('admin.proxies.dataImportFailedCount'), value: result.value.proxy_failed }
+] : [])
 
 watch(
   () => props.show,
@@ -139,6 +126,11 @@ const openFilePicker = () => {
 const handleFileChange = (event: Event) => {
   const target = event.target as HTMLInputElement
   file.value = target.files?.[0] || null
+}
+
+const handleDrop = (event: DragEvent) => {
+  dragging.value = false
+  if (!importing.value) file.value = event.dataTransfer?.files?.[0] || file.value
 }
 
 const handleClose = () => {
@@ -208,3 +200,16 @@ const handleImport = async () => {
   }
 }
 </script>
+
+<style scoped>
+.proxy-import-file { display: grid; align-content: center; justify-items: center; gap: 8px; width: 100%; min-height: 144px; padding: calc(var(--ag-u) * 1.5); text-align: center; overflow-wrap: anywhere; }
+.proxy-import-file > strong { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+.proxy-import-file:is(:hover, :focus-visible, [data-over]) { outline: 1px solid var(--ag-ink); outline-offset: -8px; }
+.proxy-import-file[data-over] { outline-width: 2px; }
+.proxy-import-note { margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
+/* What failed and, under it, why: rows of a list, all one height. */
+.proxy-import-errors { max-height: 260px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.proxy-import-errors > li { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: start; min-height: 64px; padding: 8px calc(var(--ag-u) * 1.5); }
+.proxy-import-errors > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
+.proxy-import-errors > li > * { max-width: 100%; }
+</style>

@@ -45,40 +45,42 @@ async function assertMonitorControlGeometry(monitor: Locator) {
   const geometry = await monitor.evaluate(root => {
     const rect = (element: Element) => {
       const box = element.getBoundingClientRect()
-      return { x: box.x, y: box.y, width: box.width, height: box.height, right: box.right, bottom: box.bottom }
+      return { x: box.x, y: box.y, width: box.width, height: box.height, right: box.right }
     }
-    const controlSize = Number.parseFloat(getComputedStyle(root).getPropertyValue('--ag-control'))
-    const iconSize = Number.parseFloat(getComputedStyle(root).getPropertyValue('--ag-icon-control'))
     return {
-      controlSize, iconSize, viewport: innerWidth, contentWidth: root.getBoundingClientRect().width,
-      filters: Array.from(root.querySelectorAll('.channel-overview-controls .ag-segmented, .channel-overview-controls select, .channel-overview-controls > button'), rect),
-      actions: Array.from(root.querySelectorAll('header button'), rect),
-      icons: Array.from(root.querySelectorAll('header button svg, .analytics-state svg'), rect),
+      iconSize: Number.parseFloat(getComputedStyle(root).getPropertyValue('--ag-icon-control')),
+      viewport: innerWidth,
+      head: Array.from(root.querySelector('header')!.querySelectorAll('.ag-title-side'), rect),
+      band: rect(root.querySelector('.channel-overview-controls')!),
+      rooms: Array.from(root.querySelectorAll('.channel-overview-controls > *'), rect),
+      icons: Array.from(root.querySelectorAll('header svg'), rect),
     }
   })
-  expect(geometry.filters.length).toBeGreaterThanOrEqual(3)
+  expect(geometry.rooms.length).toBeGreaterThanOrEqual(3)
   expect(geometry.icons.length).toBeGreaterThanOrEqual(4)
-  for (const control of [...geometry.filters, ...geometry.actions]) {
-    expect(Math.abs(control.height - geometry.controlSize)).toBeLessThanOrEqual(1)
-  }
   for (const icon of geometry.icons) {
     expect(icon.width).toBeGreaterThanOrEqual(geometry.iconSize - .5)
     expect(icon.height).toBeGreaterThanOrEqual(geometry.iconSize - .5)
   }
-  if (geometry.viewport < 640) {
-    for (const control of geometry.filters) {
-      expect(Math.abs(control.width - geometry.contentWidth)).toBeLessThanOrEqual(1)
-    }
+  // The two controls of the head are twins, as high as the band under it.
+  expect(geometry.head).toHaveLength(2)
+  for (const side of geometry.head) {
+    expect(Math.abs(side.height - 48)).toBeLessThanOrEqual(1)
+    expect(Math.abs(side.width - geometry.head[0]!.width)).toBeLessThanOrEqual(1)
   }
-  for (const [index, control] of geometry.filters.entries()) {
-    for (const other of geometry.filters.slice(index + 1)) {
-      // Wrapped phone rows remain independent; controls in the same row share their edges.
-      if (Math.abs(control.y - other.y) <= 1) {
-        expect(Math.abs(control.bottom - other.bottom)).toBeLessThanOrEqual(1)
-      }
-      const overlapX = Math.min(control.right, other.right) - Math.max(control.x, other.x)
-      const overlapY = Math.min(control.bottom, other.bottom) - Math.max(control.y, other.y)
-      expect(overlapX > 1 && overlapY > 1).toBe(false)
+  // The controls are rooms of one band: 48px high, one width, from wall to wall, none over another. On a phone they stand in pairs and a last odd one takes its row.
+  const rows = new Map<number, typeof geometry.rooms>()
+  for (const room of geometry.rooms) {
+    expect(Math.abs(room.height - 48)).toBeLessThanOrEqual(1)
+    rows.set(Math.round(room.y), [...(rows.get(Math.round(room.y)) ?? []), room])
+  }
+  if (geometry.viewport >= 768) expect(rows.size).toBe(1)
+  for (const row of rows.values()) {
+    expect(Math.abs(row[0]!.x - geometry.band.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(row.at(-1)!.right - geometry.band.right)).toBeLessThanOrEqual(1)
+    for (const [index, room] of row.entries()) {
+      expect(Math.abs(room.width - row[0]!.width)).toBeLessThanOrEqual(1)
+      if (index) expect(room.x).toBeGreaterThanOrEqual(row[index - 1]!.right - .5)
     }
   }
 }
@@ -100,7 +102,7 @@ for (const theme of ['light', 'dark'] as const) {
           const url = new URL(route.request().url())
           queries.push(url)
           const endpoint = url.pathname.split('/').at(-1)
-          const data = endpoint === 'config' ? config : endpoint === 'dimensions' ? { platforms: [{ value: 'openai', label: 'OpenAI', request_count: 100 }], groups: [{ id: 1, name: 'Production group', platform: 'openai', request_count: 100 }], models: [] }
+          const data = endpoint === 'config' ? config : endpoint === 'dimensions' ? { platforms: [{ value: 'openai', label: 'OpenAI', request_count: 100 }, { value: 'anthropic', label: 'Anthropic', request_count: 0 }], groups: [{ id: 1, name: 'Production group', platform: 'openai', request_count: 100 }, { id: 2, name: 'Research group', platform: 'openai', request_count: 0 }], models: [] }
             : endpoint === 'matrix' ? { coverage, group_by: 'platform_group', items: empty ? [] : [{ platform: 'openai', group_id: 1, group_name: 'Production group', metrics, health, buckets: [] }] }
               : endpoint === 'errors' ? { coverage, items: empty ? [] : [{ category: 'authentication', count: 4, rate: .04, ignored: true }, { category: 'upstream_5xx', count: 10, rate: .1 }] }
                 : empty ? { ...snapshot, trend: [], metrics: { ...metrics, request_count: 0, success_requests: 0, error_requests: 0, cache_rate_denominator: 0, ttft: { sample_count: 0, p50_ms: null, p95_ms: null, avg_ms: null } }, health: { ...health, overall: 'unknown', score: null } } : snapshot
@@ -112,11 +114,15 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(page.locator('main [role="tablist"]')).toHaveCount(0)
         await expect(monitor.getByTestId('monitor-health')).toContainText('65')
         await expect(monitor.getByTestId('monitor-success')).toContainText('90.0%')
-        await expect(monitor.locator('table')).toContainText('Production group')
+        await expect(monitor.locator('table').first()).toContainText('Production group')
         await assertMonitorControlGeometry(monitor)
-        await monitor.getByTestId('monitor-platform').selectOption('openai')
+        const choose = async (filter: string, option: string) => {
+          await monitor.getByTestId(filter).locator('.select-trigger').click()
+          await page.getByRole('option', { name: option, exact: true }).click()
+        }
+        await choose('monitor-platform', 'OpenAI')
         await expect.poll(() => queries.some(url => url.pathname.endsWith('/snapshot') && url.searchParams.get('platform') === 'openai')).toBe(true)
-        await monitor.getByTestId('monitor-group').selectOption('1')
+        await choose('monitor-group', 'Production group')
         await expect.poll(() => queries.some(url => url.pathname.endsWith('/snapshot') && url.searchParams.get('group_id') === '1')).toBe(true)
         await expect(monitor.getByTestId('monitor-health')).toContainText('65')
         await assertMonitorControlGeometry(monitor)

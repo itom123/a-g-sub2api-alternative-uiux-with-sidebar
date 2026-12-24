@@ -545,7 +545,9 @@ describe('GrokModelDiagnosticsPanel', () => {
     }))
     const root = wrapper.get('[data-testid="grok-model-diagnostics"]')
     expect(root.classes()).toEqual(expect.arrayContaining(['max-w-full', 'overflow-hidden', 'min-w-0']))
-    expect(root.classes().some(className => className.startsWith('dark:'))).toBe(true)
+    // Both themes come from the tokens of the shared frame: no part of the panel fixes a colour of its own.
+    expect(root.classes()).toContain('ag-sections')
+    expect(root.html()).not.toMatch(/(?:bg|text|border)-(?:white|black|gray|slate|red|amber|yellow|green|blue)/)
     await openDetails(wrapper)
     expect(wrapper.get('[data-testid="grok-diagnostics-endpoint"]').classes()).toContain('break-all')
     const model = wrapper.get('[data-testid="grok-diagnostics-model"]')
@@ -915,11 +917,11 @@ describe('GrokModelDiagnosticsPanel', () => {
     }))
     const line = () => wrapper.get('[data-testid="grok-diagnostics-last-success"]').text()
     expect(line()).toContain('上次成功：')
-    expect(line()).toContain('1分钟前')
+    expect(line()).toContain('1 分钟前')
     expect(line()).not.toContain(formatDateTime('2026-10-25T11:58:30.000Z'))
     await vi.advanceTimersByTimeAsync(30_000)
-    expect(line()).toContain('2分钟前')
-    expect(line()).not.toContain('1分钟前')
+    expect(line()).toContain('2 分钟前')
+    expect(line()).not.toContain('1 分钟前')
   })
 
   it('uses the English relative clock when the fixture locale is English', async () => {

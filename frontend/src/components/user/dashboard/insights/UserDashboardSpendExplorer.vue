@@ -1,57 +1,58 @@
 <template>
   <!-- Where the money goes (owner, 5 December: users should see directly which API key spends how much, and be able to
-       "twist" their own analysis to manage their balance). One ranked list, pivoted by key, model or group and
-       measured by spend, calls or tokens. Each row gives its share, cost per call and what the account price saved
-       against the standard price. A key opens its details below. Owner, 6 December: the three totals in the head's
-       corner read as "多余" and cost a row, so the switches take the head's right side and the totals close the list
-       on its foot line, beside the count. -->
-  <section class="card account-card account-explorer" data-testid="spend-explorer" aria-labelledby="account-explorer-title">
-    <header class="account-section-head">
-      <div>
-        <h3 id="account-explorer-title" class="account-section-title">{{ t('accountInsights.explorer.title') }}</h3>
-        <p class="account-section-meta">{{ t('accountInsights.explorer.subtitle') }}</p>
+       "twist" their own analysis to manage their balance). One ranked list, split by key, model or group and measured by
+       spend, calls or tokens; a figure opens the others behind it. A key opens its details below. The range's total is the
+       figure above the list (owner, 6 December: said here again it was "多余"), so the foot only says what that total would
+       have cost at the standard price. -->
+  <section class="account-explorer account-room" data-testid="spend-explorer" aria-labelledby="account-explorer-title">
+    <header class="ag-title-card">
+      <div class="ag-title-side">
+        <Select
+          class="ag-fill"
+          :model-value="dimension"
+          :options="dimensionOptions"
+          :searchable="false"
+          :aria-label="t('accountInsights.explorer.dimension')"
+          data-testid="explorer-dimension"
+          :data-value="dimension"
+          @update:model-value="dimension = $event as Dimension"
+        />
       </div>
-      <div class="account-explorer-controls">
-        <div class="ag-segmented" role="group" :aria-label="t('accountInsights.explorer.dimension')" data-testid="explorer-dimension">
-          <button v-for="choice in DIMENSIONS" :key="choice" type="button" :aria-pressed="dimension === choice" :data-value="choice" @click="dimension = choice">{{ t(`accountInsights.explorer.by.${choice}`) }}</button>
-        </div>
-        <div class="ag-segmented" role="group" :aria-label="t('accountInsights.explorer.measure')" data-testid="explorer-measure">
-          <button v-for="choice in MEASURES" :key="choice" type="button" :aria-pressed="measure === choice" :data-value="choice" @click="measure = choice">{{ t(`accountInsights.explorer.measures.${choice}`) }}</button>
-        </div>
+      <h3 id="account-explorer-title">{{ t('accountInsights.explorer.title') }}</h3>
+      <div class="ag-title-side">
+        <Select
+          class="ag-fill"
+          :model-value="measure"
+          :options="measureOptions"
+          :searchable="false"
+          :aria-label="t('accountInsights.explorer.measure')"
+          data-testid="explorer-measure"
+          :data-value="measure"
+          @update:model-value="measure = $event as Measure"
+        />
       </div>
     </header>
-
-    <EmptyState v-if="!rows.length" shape="rows" :title="loading ? t('accountInsights.common.loading') : t('accountInsights.explorer.empty')" />
+    <div class="account-room-body account-explorer-body">
+    <EmptyState v-if="!rows.length" shape="rows" compact :title="loading ? t('accountInsights.common.loading') : t('accountInsights.explorer.empty')" />
     <template v-else>
-      <div class="account-explorer-head" aria-hidden="true">
-        <span>{{ t(`accountInsights.explorer.names.${dimension}`) }}</span>
-        <span class="account-explorer-head-share">{{ t('accountInsights.explorer.shareOf', { measure: t(`accountInsights.explorer.measures.${measure}`) }) }}</span>
-        <span>{{ t(`accountInsights.explorer.measures.${measure}`) }}</span>
-        <span>{{ t('accountInsights.explorer.perCall') }}</span>
-        <span>{{ t('accountInsights.explorer.savedColumn') }}</span>
-      </div>
       <ol class="account-explorer-rows" data-testid="explorer-rows">
         <li v-for="row in rows" :key="row.id" class="account-explorer-row" :data-row="row.id" :data-other="row.other || undefined">
-          <button v-if="row.keyId !== undefined" type="button" class="account-explorer-name" :aria-label="t('accountInsights.explorer.openKey', { name: row.name })" @click="emit('select-key', row.keyId)">
+          <button v-if="row.keyId !== undefined" type="button" class="account-explorer-name" :title="row.name" :aria-label="t('accountInsights.explorer.openKey', { name: row.name })" @click="emit('select-key', row.keyId)">
             <span>{{ row.name }}</span><Icon name="chevronRight" size="sm" aria-hidden="true" />
           </button>
           <span v-else class="account-explorer-name" :title="row.name"><span>{{ row.name }}</span></span>
           <span class="account-explorer-bar" role="img" :aria-label="t('accountInsights.explorer.shareLabel', { name: row.name, share: row.shareText })"><i :style="{ width: `${row.share}%` }" /></span>
           <span class="account-explorer-share">{{ row.shareText }}</span>
-          <strong class="account-explorer-value">{{ row.valueText }}</strong>
-          <span class="account-explorer-cell account-explorer-call" :data-label="t('accountInsights.explorer.perCall')">{{ row.perCallText }}</span>
-          <span class="account-explorer-cell account-explorer-saved" :data-label="t('accountInsights.explorer.savedColumn')">{{ row.savedText }}</span>
+          <strong class="account-explorer-value"><ExactFigure :lines="row.lines">{{ row.valueText }}</ExactFigure></strong>
         </li>
       </ol>
-      <div class="account-explorer-foot">
-        <p>{{ footText }}</p>
-        <dl class="account-explorer-totals" data-testid="explorer-totals">
-          <div><dt>{{ t('accountInsights.explorer.paid') }}</dt><dd>{{ formatUsageMoney(paidUsd) }}</dd></div>
-          <div v-if="standardUsd !== null"><dt>{{ t('accountInsights.explorer.standard') }}</dt><dd>{{ formatUsageMoney(standardUsd) }}</dd></div>
-          <div v-if="savedUsd !== null && savedUsd > 0"><dt>{{ t('accountInsights.explorer.saved') }}</dt><dd>{{ formatUsageMoney(savedUsd) }}<small>{{ savedShare }}</small></dd></div>
-        </dl>
-      </div>
+      <!-- Said only where it differs from what was paid: a rate can also lie above the standard price. -->
+      <dl v-if="savedUsd !== null && Math.abs(savedUsd) > 0.0005" class="account-explorer-totals" data-testid="explorer-totals">
+        <div><dt>{{ t('accountInsights.explorer.standard') }}</dt><dd>{{ formatUsageMoney(standardUsd) }}</dd></div>
+        <div v-if="savedUsd > 0"><dt>{{ t('accountInsights.explorer.saved') }}</dt><dd>{{ formatUsageMoney(savedUsd) }}<small>{{ savedShare }}</small></dd></div>
+      </dl>
     </template>
+    </div>
   </section>
 </template>
 
@@ -60,9 +61,12 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import Select from '@/components/common/Select.vue'
+import ExactFigure from '@/components/admin/usage/ExactFigure.vue'
 import type { GroupStat, ModelStat, UsageStatsResponse } from '@/types'
 import type { DashboardKeyUsageRow } from './types'
 import { formatUsageInteger, formatUsageMoney, formatUsageTokens } from '@/utils/usageDisplay'
+import { currencyRate, formatCny } from '@/utils/currency'
 import { getLocale } from '@/i18n'
 
 const props = withDefaults(defineProps<{
@@ -81,6 +85,8 @@ const DIMENSIONS: Dimension[] = ['keys', 'models', 'groups']
 const MEASURES: Measure[] = ['cost', 'requests', 'tokens']
 const dimension = ref<Dimension>('keys')
 const measure = ref<Measure>('cost')
+const dimensionOptions = computed(() => DIMENSIONS.map((value) => ({ value, label: t(`accountInsights.explorer.by.${value}`) })))
+const measureOptions = computed(() => MEASURES.map((value) => ({ value, label: t(`accountInsights.explorer.measures.${value}`) })))
 /** Rows past this fold into one "other" row, so the list stays a ranking and not a ledger. */
 const SHOWN = 8
 
@@ -101,6 +107,12 @@ const items = computed<Item[]>(() => {
 
 const measureOf = (item: Item) => (measure.value === 'cost' ? item.cost : measure.value === 'requests' ? item.requests : item.tokens)
 const formatMeasure = (value: number) => (measure.value === 'cost' ? formatUsageMoney(value) : measure.value === 'requests' ? formatUsageInteger(value) : formatUsageTokens(value))
+/** One call can cost less than a cent. */
+function perCall(item: Item) {
+  const usd = item.cost / item.requests
+  const rate = currencyRate.value?.cnyPerUsd
+  return rate && usd > 0 && usd * rate < 0.01 ? formatCny(usd, 4) : formatUsageMoney(usd)
+}
 const percent = (value: number) => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: value > 0 && value < 1 ? 1 : 0 }).format(value)
 
 const rows = computed(() => {
@@ -125,8 +137,14 @@ const rows = computed(() => {
       share,
       shareText: `${percent(share)}%`,
       valueText: formatMeasure(value),
-      perCallText: item.requests > 0 ? formatUsageMoney(item.cost / item.requests) : '—',
-      savedText: saved !== null && saved > 0 ? formatUsageMoney(saved) : '—',
+      lines: [
+        ...(measure.value === 'cost' ? [] : [{ label: t('accountInsights.explorer.measures.cost'), value: formatUsageMoney(item.cost) }]),
+        ...(measure.value === 'requests' ? [] : [{ label: t('accountInsights.explorer.measures.requests'), value: formatUsageInteger(item.requests) }]),
+        ...(measure.value === 'tokens' ? [] : [{ label: t('accountInsights.explorer.measures.tokens'), value: formatUsageInteger(item.tokens) }]),
+        ...(item.requests > 0 ? [{ label: t('accountInsights.explorer.perCall'), value: perCall(item) }] : []),
+        ...(item.standard === null ? [] : [{ label: t('accountInsights.explorer.standard'), value: formatUsageMoney(item.standard) }]),
+        ...(saved !== null && saved > 0 ? [{ label: t('accountInsights.explorer.saved'), value: formatUsageMoney(saved) }] : []),
+      ],
     }
   })
 })
@@ -135,8 +153,4 @@ const paidUsd = computed(() => num(props.rangeStats?.total_actual_cost))
 const standardUsd = computed(() => (typeof props.rangeStats?.total_cost === 'number' ? props.rangeStats.total_cost : null))
 const savedUsd = computed(() => (standardUsd.value === null ? null : standardUsd.value - paidUsd.value))
 const savedShare = computed(() => (standardUsd.value && savedUsd.value ? `${percent((savedUsd.value / standardUsd.value) * 100)}%` : ''))
-const footText = computed(() => {
-  const count = items.value.filter((item) => measureOf(item) > 0 || item.cost > 0).length
-  return t(`accountInsights.explorer.foot.${dimension.value}`, { count, total: formatMeasure(rows.value.reduce((sum, row) => sum + measureOf(row), 0)) })
-})
 </script>

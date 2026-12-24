@@ -1,37 +1,14 @@
 <template>
-  <div class="space-y-4">
-    <button type="button" :disabled="disabled" class="btn btn-secondary w-full" @click="startLogin">
-      <svg
-        class="icon mr-2"
-        viewBox="0 0 24 24"
-        xmlns="http://www.w3.org/2000/svg"
-        width="20"
-        height="20"
-        aria-hidden="true"
-        style="flex-shrink: 0"
-      >
-        <rect x="0" y="0" width="24" height="24" fill="currentColor" />
-        <text
-          x="12"
-          y="17"
-          font-family="sans-serif"
-          font-size="13"
-          font-weight="bold"
-          fill="var(--ag-paper)"
-          text-anchor="middle"
-        >D</text>
-      </svg>
-      {{ t('auth.dingtalk.signIn') }}
-    </button>
-
-    <div v-if="showDivider" class="flex items-center gap-3">
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-      <span class="text-xs text-gray-500 dark:text-dark-400">
-        {{ t('auth.oauthOrContinue') }}
-      </span>
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-    </div>
-  </div>
+  <button
+    type="button"
+    :disabled="disabled"
+    class="btn btn-secondary ag-auth-door"
+    :aria-label="t('auth.dingtalk.signIn')"
+    @click="startLogin"
+  >
+    <span class="ag-auth-letter" data-letter="D" aria-hidden="true" />
+    {{ t('auth.dingtalkProviderName') }}
+  </button>
 </template>
 
 <script setup lang="ts">
@@ -40,13 +17,10 @@ import { useI18n } from 'vue-i18n'
 import type { OAuthLoginStart } from '@/api/auth'
 import { resolveAffiliateReferralCode, storeOAuthAffiliateCode } from '@/utils/oauthAffiliate'
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   disabled?: boolean
   affCode?: string
-  showDivider?: boolean
-}>(), {
-  showDivider: true
-})
+}>()
 const emit = defineEmits<{
   start: [request: OAuthLoginStart]
 }>()

@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Channel, CreateChannelRequest, UpdateChannelRequest } from '@/api/admin/channels'
 import ChannelsView from '@/views/admin/ChannelsView.vue'
-import { channelRoute, channelRows } from './channelViewFixtures'
+import { channelRoute, channelRows, openPlatform } from './channelViewFixtures'
 
 const { listChannels, createChannel, updateChannel, getGroups, showSuccess, showError } = vi.hoisted(() => ({
   listChannels: vi.fn(),
@@ -83,7 +83,7 @@ function makeChannel(features: Record<string, unknown>): Channel {
   }
 }
 
-function exposeCheckbox(wrapper: View) {
+function exposeSwitch(wrapper: View) {
   return wrapper.get('[data-testid="channel-expose-response-model"]')
 }
 
@@ -115,13 +115,13 @@ describe('ChannelsView expose response model', () => {
     const wrapper = mountView()
     await flushPromises()
     await clickButton(wrapper, 'admin.channels.createChannel')
-    expect((exposeCheckbox(wrapper).element as HTMLInputElement).checked).toBe(false)
+    expect(exposeSwitch(wrapper).attributes('aria-checked')).toBe('false')
     await wrapper.get('input[required]').setValue('Relay')
     await platformCheckbox(wrapper, 'anthropic').setValue(true)
-    await clickButton(wrapper, 'admin.groups.platforms.anthropic')
+    await openPlatform(wrapper, 'anthropic')
     await wrapper.findAll('label').find(label => label.text().includes('Anthropic group'))!
       .get('input[type="checkbox"]').setValue(true)
-    if (enabled) await exposeCheckbox(wrapper).setValue(true)
+    if (enabled) await exposeSwitch(wrapper).trigger('click')
 
     await wrapper.get('#channel-form').trigger('submit')
     await flushPromises()
@@ -130,7 +130,7 @@ describe('ChannelsView expose response model', () => {
     expect(createChannel.mock.calls[0][0].features_config.expose_response_model).toBe(enabled)
 
     await clickButton(wrapper, 'common.edit')
-    expect((exposeCheckbox(wrapper).element as HTMLInputElement).checked).toBe(enabled)
+    expect(exposeSwitch(wrapper).attributes('aria-checked')).toBe(String(enabled))
     wrapper.unmount()
   })
 
@@ -139,8 +139,8 @@ describe('ChannelsView expose response model', () => {
     const wrapper = mountView()
     await flushPromises()
     await clickButton(wrapper, 'common.edit')
-    expect((exposeCheckbox(wrapper).element as HTMLInputElement).checked).toBe(true)
-    await exposeCheckbox(wrapper).setValue(false)
+    expect(exposeSwitch(wrapper).attributes('aria-checked')).toBe('true')
+    await exposeSwitch(wrapper).trigger('click')
 
     await wrapper.get('#channel-form').trigger('submit')
     await flushPromises()

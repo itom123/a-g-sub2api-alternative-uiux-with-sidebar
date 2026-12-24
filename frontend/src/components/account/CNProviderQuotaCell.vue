@@ -1,12 +1,8 @@
 <template>
-  <div
-    v-if="visible"
-    data-test="cn-provider-quota"
-    class="min-w-[220px] space-y-1"
-  >
-    <!-- Tier rows: 5h + weekly utilization bars from the current snapshot/probe.
+  <div v-if="visible" data-test="cn-provider-quota" class="ag-usage-stack">
+    <!-- 5h + weekly (+ monthly) windows from the current snapshot/probe.
          复用账号页 UsageProgressBar：同阈值配色、同倒计时格式。 -->
-    <div v-if="data?.success && data.tiers?.length" class="space-y-1">
+    <div v-if="data?.success && data.tiers?.length" class="ag-usage-windows">
       <UsageProgressBar
         v-for="tier in data.tiers"
         :key="tier.window"
@@ -17,31 +13,20 @@
         :resets-at="tier.reset_at"
       />
     </div>
-
-    <!-- Explicit refresh action (aligned with the OpenAI "Query" / Grok "Probe"
-         buttons): a verb label tells users this chip is clickable. The previous
-         noun label ("5h/weekly") read as a passive caption and users could not
-         discover the manual refresh. -->
-    <div class="ag-usage-provider-actions flex flex-wrap items-center gap-1.5">
+    <p v-if="error" class="ag-usage-band" role="alert" data-tone="crit" :title="error">{{ truncatedError }}</p>
+    <!-- A verb: the earlier noun ("5h/weekly") read as a caption and nobody found the refresh. -->
+    <div class="ag-floor">
       <button
         type="button"
+        class="btn btn-secondary"
         data-test="cn-provider-quota-probe"
-        class="inline-flex items-center gap-0.5 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-medium leading-4 text-blue-600 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
         :disabled="loading"
         :title="t('admin.accounts.cnProviders.probeTooltip')"
         @click="handleProbe()"
       >
-        <Icon name="refresh" size="2xs" :class="{ 'animate-spin': loading }" />
+        <Icon v-if="loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
         {{ t('admin.accounts.cnProviders.probe') }}
       </button>
-    </div>
-
-    <div
-      v-if="error"
-      class="truncate text-[10px] leading-4 text-red-600 dark:text-red-400"
-      :title="error"
-    >
-      {{ truncatedError }}
     </div>
   </div>
 </template>
@@ -55,6 +40,7 @@ import type { CNProviderQuotaProbeResult } from '@/api/admin/cnProviders'
 import type { Account } from '@/types'
 import { cnQuotaCellVisible } from './credentialsBuilder'
 import UsageProgressBar from './UsageProgressBar.vue'
+import { useUsageNote } from './usageSummary'
 
 const props = defineProps<{
   account: Account
@@ -159,6 +145,9 @@ const truncatedError = computed(() => {
   if (!error.value) return ''
   return error.value.length > 80 ? `${error.value.slice(0, 80)}...` : error.value
 })
+
+useUsageNote(() => visible.value && Boolean(error.value) && { text: t('admin.accounts.usageError'), tone: 'warn' })
+useUsageNote(() => visible.value && loading.value && !data.value && { text: '', pending: true })
 
 const windowLabel = (window: string) => {
   if (window === 'weekly') return t('admin.accounts.cnProviders.windowWeekly')

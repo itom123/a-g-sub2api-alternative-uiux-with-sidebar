@@ -1,37 +1,47 @@
 <template>
-  <section class="gateway-devices" aria-labelledby="gateway-devices-title">
-    <div class="gateway-heading">
-      <div><h2 id="gateway-devices-title">{{ t('connections.gatewayDevices.title') }}</h2><p>{{ t('connections.gatewayDevices.description') }}</p></div>
-      <button type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="refresh">{{ t('connections.gatewayDevices.refresh') }}</button>
-    </div>
-    <p v-if="error" role="alert" class="ag-error">{{ error }}</p>
-    <p v-if="busy" role="status">{{ t('connections.gatewayDevices.loading') }}</p>
+  <!-- Every device is one part: its state and name across the top, what to compare as facts, its answer as the floor.
+       Requests come first, because they wait for one. -->
+  <section class="ag-section" aria-labelledby="gateway-devices-title" :aria-busy="busy || undefined">
+    <TitleCard :level="2" plain title-id="gateway-devices-title" :title="t('connections.gatewayDevices.title')">
+      <template #right><RefreshButton :loading="busy" :label="t('connections.gatewayDevices.refresh')" :disabled="busy" @refresh="refresh" /></template>
+    </TitleCard>
+    <p v-if="error" role="alert" class="gateway-line" data-tone="crit">{{ error }}</p>
+    <p v-if="busy && !inventory" role="status" class="gateway-line">{{ t('connections.gatewayDevices.loading') }}</p>
     <template v-if="inventory">
-      <h3>{{ t('connections.gatewayDevices.pending') }}</h3>
-      <p v-if="!inventory.pending.length">{{ t('connections.gatewayDevices.noPending') }}</p>
-      <article v-for="device in inventory.pending" :key="device.requestId" class="gateway-device">
-        <strong>{{ name(device) }}</strong>
-        <p v-if="device.platform">{{ t('connections.gatewayDevices.claimedPlatform') }}: {{ device.platform }}</p>
-        <small>{{ t('connections.gatewayDevices.identityHint') }}</small>
-        <code>{{ device.deviceId }}</code>
-        <p>{{ t('connections.gatewayDevices.requested') }}: {{ access(device) }}</p>
-        <p v-if="approved(device)">{{ t('connections.gatewayDevices.currentAccess') }}: {{ approved(device) }}</p>
-        <small>{{ t('connections.gatewayDevices.requestId') }}: {{ device.requestId }}</small>
-        <div class="gateway-device-actions">
-          <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="change('approve', device)">{{ t('connections.gatewayDevices.approve') }}</button>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="change('reject', device)">{{ t('connections.gatewayDevices.reject') }}</button>
+      <p v-if="inventory.pending.length" class="gateway-line">{{ t('connections.gatewayDevices.identityHint') }}</p>
+      <article v-for="device in inventory.pending" :key="device.requestId" class="ag-section gateway-device">
+        <TitleCard :title="name(device)">
+          <template #left><span class="badge badge-warning">{{ t('connections.gatewayDevices.pending') }}</span></template>
+        </TitleCard>
+        <FactList
+          :facts="[
+            { label: t('connections.gatewayEnrollment.fingerprint'), value: device.deviceId, wide: true },
+            { label: t('connections.gatewayDevices.requested'), value: access(device) },
+            { label: t('connections.gatewayDevices.currentAccess'), value: approved(device) },
+            { label: t('connections.gatewayDevices.claimedPlatform'), value: device.platform },
+            { label: t('connections.gatewayDevices.requestId'), value: device.requestId },
+          ]"
+        />
+        <div class="ag-floor">
+          <button type="button" class="btn btn-secondary" :disabled="busy" @click="change('reject', device)">{{ t('connections.gatewayDevices.reject') }}</button>
+          <button type="button" class="btn btn-primary" :disabled="busy" @click="change('approve', device)">{{ t('connections.gatewayDevices.approve') }}</button>
         </div>
       </article>
-      <h3>{{ t('connections.gatewayDevices.paired') }}</h3>
-      <p v-if="!inventory.paired.length">{{ t('connections.gatewayDevices.noPaired') }}</p>
-      <article v-for="device in inventory.paired" :key="device.deviceId" class="gateway-device">
-        <strong>{{ name(device) }}</strong>
-        <p v-if="device.platform">{{ t('connections.gatewayDevices.claimedPlatform') }}: {{ device.platform }}</p>
-        <code>{{ device.deviceId }}</code>
-        <p>{{ access(device) }}</p>
-        <small v-if="device.lastSeenAtMs">{{ t('connections.gatewayDevices.lastSeen') }}: {{ new Date(device.lastSeenAtMs).toLocaleString() }}</small>
-        <div class="gateway-device-actions"><button type="button" class="btn btn-danger btn-sm" :disabled="busy" @click="change('remove', device)">{{ t('connections.gatewayDevices.revoke') }}</button></div>
+      <article v-for="device in inventory.paired" :key="device.deviceId" class="ag-section gateway-device">
+        <TitleCard :title="name(device)">
+          <template #left><span class="badge badge-success">{{ t('connections.gatewayDevices.approved') }}</span></template>
+          <template #right><button type="button" class="btn btn-secondary gateway-revoke" :disabled="busy" @click="change('remove', device)">{{ t('connections.gatewayDevices.revoke') }}</button></template>
+        </TitleCard>
+        <FactList
+          :facts="[
+            { label: t('connections.gatewayEnrollment.fingerprint'), value: device.deviceId, wide: true },
+            { label: t('connections.gatewayDevices.access'), value: access(device), wide: true },
+            { label: t('connections.gatewayDevices.claimedPlatform'), value: device.platform },
+            { label: t('connections.gatewayDevices.lastSeen'), value: device.lastSeenAtMs ? formatDateTime(new Date(device.lastSeenAtMs)) : '' },
+          ]"
+        />
       </article>
+      <p v-if="!inventory.pending.length && !inventory.paired.length" class="ag-room-state">{{ t('connections.gatewayDevices.noPaired') }}</p>
     </template>
     <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </section>
@@ -39,7 +49,11 @@
 
 <script setup lang="ts">
 import ActionDialog from '@/components/common/ActionDialog.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
+import FactList from '@/components/common/FactList.vue'
 import { useActionDialog } from '@/composables/useActionDialog'
+import { formatDateTime } from '@/utils/format'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getOpenClawGatewayDevices, updateOpenClawGatewayDevice, type OpenClawGatewayDevice, type OpenClawGatewayInventory } from '@/api/openclaw'
@@ -95,14 +109,8 @@ onMounted(refresh)
 </script>
 
 <style scoped>
-.gateway-devices { padding: 1.5rem; border: 1px solid var(--ag-border, #333); border-radius: 1rem; margin-block: 1.5rem; }
-.gateway-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-.gateway-heading h2 { font-size: 1.2rem; font-weight: 600; }
-.gateway-heading p { margin-block: .5rem 1rem; }
-.gateway-devices h3 { margin-top: 1rem; font-weight: 600; }
-.gateway-device { padding-block: 1rem; border-bottom: 1px solid var(--ag-border, #333); }
-.gateway-device code { display: block; overflow-wrap: anywhere; font-size: .75rem; margin-block: .4rem; }
-.gateway-device small { display: block; overflow-wrap: anywhere; }
-.gateway-device-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
-@media (max-width: 640px) { .gateway-heading { flex-wrap: wrap; } }
+:root body .gateway-line:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
+:root body .gateway-line[data-tone='crit']:not(#ag), :root body .gateway-revoke:not(:disabled):not(#ag):not(#ag) { color: var(--ag-crit-ink) !important; }
+/* A Chinese sentence breaks after its marks and beside foreign words, never inside a word of its own. */
+:root:lang(zh) body .gateway-line:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
 </style>

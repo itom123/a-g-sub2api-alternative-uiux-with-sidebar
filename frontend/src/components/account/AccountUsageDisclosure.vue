@@ -4,10 +4,10 @@ import { isPhoneWidth } from '@/composables/usePhoneWidth'
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowReactive, useId, watch } from 'vue'
 import type { CSSProperties, ComputedRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { accountUsageSummaryKey } from './usageSummary'
-import type { UsageSummary } from './usageSummary'
+import { accountUsageAnchorKey, accountUsageNotesKey, accountUsageSummaryKey } from './usageSummary'
+import type { UsageNote, UsageSummary } from './usageSummary'
 
-defineProps<{ accountName: string }>()
+const props = defineProps<{ accountName: string }>()
 const { t } = useI18n()
 const panelId = useId()
 const root = ref<HTMLElement | null>(null)
@@ -17,8 +17,37 @@ const open = ref(false)
 const inline = ref(false)
 const position = ref<CSSProperties>({ visibility: 'hidden' })
 const summaries = shallowReactive(new Map<string, ComputedRef<UsageSummary>>())
+const notes = shallowReactive(new Map<string, ComputedRef<UsageNote | null>>())
 provide(accountUsageSummaryKey, summaries)
-const windows = computed(() => Array.from(summaries, ([id, summary]) => ({ id, ...summary.value })))
+provide(accountUsageNotesKey, notes)
+provide(accountUsageAnchorKey, root)
+
+type GlanceWindow = UsageSummary & { id: string }
+type GlanceNote = UsageNote & { id: string }
+/**
+ * A row holds two lines, whatever the provider reports. A state that needs action comes first; then the first window
+ * and the tightest of the others; then, if a line is left, a balance or today's traffic. Everything is in the details.
+ */
+const glance = computed(() => {
+  const windows: GlanceWindow[] = Array.from(summaries, ([id, summary]) => ({ id, ...summary.value }))
+  const said: GlanceNote[] = Array.from(notes, ([id, note]) => ({ id, ...note.value })).filter((note): note is GlanceNote => Boolean(note.text || note.pending))
+  const alert = said.find((note) => note.tone === 'crit') ?? said.find((note) => note.tone)
+  const left = alert ? 1 : 2
+  const others = windows.slice(alert ? 0 : 1)
+  const tightest = others.reduce<GlanceWindow | undefined>((best, next) => (!best || (next.load ?? -1) > (best.load ?? -1) ? next : best), undefined)
+  const shown = windows.filter((window) => window === tightest || (!alert && window === windows[0]))
+  const plain = said.filter((note) => !note.tone && !note.pending).slice(0, left - shown.length)
+  return { alert, windows: shown, plain, waiting: !alert && !shown.length && !plain.length && said.some((note) => note.pending) }
+})
+const empty = computed(() => !glance.value.alert && !glance.value.windows.length && !glance.value.plain.length)
+const sentence = (note: UsageNote) => note.title ?? [note.text, note.detail, note.value].filter(Boolean).join(' ')
+const reading = computed(() => [
+  glance.value.alert && sentence(glance.value.alert),
+  ...glance.value.windows.map((window) => `${window.label} ${window.caption} ${window.percent}`),
+  ...glance.value.plain.map(sentence),
+].filter(Boolean).join(', '))
+/** On a phone the details open inside the card, so the reading is not repeated above them. */
+const folded = computed(() => !(open.value && inline.value))
 let resizeObserver: ResizeObserver | undefined
 
 async function toggle() {
@@ -28,7 +57,7 @@ async function toggle() {
   open.value = true
   await nextTick()
   updatePosition()
-  content.value?.querySelector<HTMLButtonElement>('.ag-usage-popover-header button')?.focus({ preventScroll: true })
+  content.value?.querySelector<HTMLButtonElement>('.ag-usage-panel-head button')?.focus({ preventScroll: true })
 }
 
 function close(restoreFocus = false) {
@@ -121,56 +150,175 @@ onBeforeUnmount(removeListeners)
 
 <template>
   <div ref="root" class="ag-usage-preview">
+    <!-- One room of the row: two lines at most, each a name, a meter and a figure on the same three lines in every row. The
+         whole reading is the control that opens the details, so there is no button beside it. -->
     <button
       ref="trigger"
       type="button"
-      class="ag-usage-details-trigger"
+      class="ag-usage-glance"
       :aria-expanded="open"
       :aria-controls="panelId"
       aria-haspopup="dialog"
-      :aria-label="`${t(open ? 'admin.accounts.usageWindow.hideDetails' : 'admin.accounts.usageWindow.details')} · ${accountName}`"
-      :title="t('admin.accounts.usageWindow.detailsHint')"
+      :aria-label="[t(open ? 'admin.accounts.usageWindow.hideDetails' : 'admin.accounts.usageWindow.details'), props.accountName, reading].filter(Boolean).join(' · ')"
+      data-testid="account-usage-trigger"
       @click="toggle"
     >
-      {{ t(open ? 'admin.accounts.usageWindow.hideDetails' : 'admin.accounts.usageWindow.details') }}
-      <Icon :name="open ? 'chevronUp' : 'chevronDown'" size="compact" aria-hidden="true" />
+      <template v-if="folded">
+        <span v-if="glance.alert" class="ag-usage-glance-note" :data-pair="glance.alert.value ? '' : undefined" :data-tone="glance.alert.tone" :title="sentence(glance.alert)">
+          <span class="badge" :class="glance.alert.tone === 'crit' ? 'badge-danger' : 'badge-warning'"><span class="ag-usage-glance-word">{{ glance.alert.text }}</span></span>
+          <span v-if="glance.alert.value" class="ag-usage-glance-value">{{ glance.alert.value }}</span>
+        </span>
+        <span v-for="window in glance.windows" :key="window.id" class="ag-usage-glance-line" :data-tone="window.tone" data-testid="account-usage-line">
+          <span class="ag-usage-glance-name">{{ window.short }}</span>
+          <span class="ag-usage-glance-track" :data-tone="window.tone"><i v-if="window.utilization !== null" :style="{ width: `${window.utilization}%` }"></i></span>
+          <!-- Past healthy the signal's mark stands beside the figure, so that a glance down the column finds who needs a hand. -->
+          <span class="ag-usage-glance-value"><i v-if="window.tone === 'warn' || window.tone === 'crit'" class="badge" :class="window.tone === 'crit' ? 'badge-danger' : 'badge-warning'" aria-hidden="true"></i>{{ window.percent }}</span>
+        </span>
+        <span v-for="note in glance.plain" :key="note.id" class="ag-usage-glance-note" :data-pair="note.value ? '' : undefined" :title="sentence(note)">
+          <span class="ag-usage-glance-word">{{ note.text }}</span>
+          <span v-if="note.detail" class="ag-usage-glance-detail">{{ note.detail }}</span>
+          <span v-if="note.value" class="ag-usage-glance-value">{{ note.value }}</span>
+        </span>
+        <span v-if="glance.waiting" class="ag-usage-glance-note"><span class="inline-block h-3 w-24 animate-pulse rounded bg-gray-200 dark:bg-dark-600"></span></span>
+        <span v-else-if="empty" class="ag-usage-glance-note">—</span>
+      </template>
+      <span class="ag-usage-glance-more" aria-hidden="true"><Icon name="chevronDown" size="sm" /></span>
     </button>
-    <div v-if="open && !inline" class="ag-usage-preview-content ag-usage-retained-summary">
-      <div class="ag-account-usage">
-        <div class="space-y-1">
-          <div v-for="window in windows" :key="window.id" class="ag-usage-window">
-            <div class="ag-usage-window-heading">
-              <strong>{{ window.label }}</strong>
-              <span class="ag-usage-window-reading" :data-tone="window.tone"><Icon v-if="window.tone === 'warn' || window.tone === 'crit'" :name="window.tone === 'crit' ? 'xCircle' : 'exclamationTriangle'" size="xs" aria-hidden="true" />{{ window.caption }} {{ window.percent }}</span>
-            </div>
-            <div v-if="window.utilization !== null" class="ag-usage-meter" :data-tone="window.tone" role="progressbar" :aria-label="`${window.label} · ${window.caption}`" :aria-valuenow="window.utilization" aria-valuemin="0" aria-valuemax="100" :aria-valuetext="window.percent">
-              <span :style="{ width: `${window.utilization}%` }"></span>
-            </div>
-          </div>
-          <p v-if="!windows.length" class="ag-usage-summary-empty">{{ t('admin.accounts.usageWindow.detailsOpen') }}</p>
-        </div>
-      </div>
-    </div>
     <!-- Phones open the details in place, inside the card (owner, 7 December 2026); wider screens keep the anchored panel. -->
     <Teleport to="body" :disabled="!open || inline">
       <div
         ref="content"
         :id="panelId"
-        :class="open ? (inline ? 'ag-usage-popover ag-usage-inline' : 'ag-usage-popover') : 'ag-usage-preview-content'"
+        class="ag-usage-panel"
+        :hidden="!open"
         :data-inline="open && inline ? 'true' : undefined"
         :style="open && !inline ? position : undefined"
         :role="open ? 'dialog' : undefined"
-        :aria-label="open ? `${t('admin.accounts.columns.usageWindows')} · ${accountName}` : undefined"
+        :aria-label="open ? `${t('admin.accounts.columns.usageWindows')} · ${props.accountName}` : undefined"
       >
-        <div v-if="open" class="ag-usage-popover-header">
-          <div class="ag-usage-popover-identity">
-            <strong>{{ accountName }}</strong>
-            <span>{{ t('admin.accounts.columns.usageWindows') }}</span>
-          </div>
-          <button type="button" :aria-label="t('common.close')" @click="close(true)">×</button>
+        <div v-if="open && !inline" class="ag-usage-panel-head">
+          <strong>{{ props.accountName }}</strong>
+          <button type="button" :aria-label="t('common.close')" @click="close(true)"><Icon name="x" size="md" aria-hidden="true" /></button>
         </div>
         <slot />
       </div>
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+/* ---- the row's room: a name, a meter, a figure; the two outer thirds are twins, so the meters stand on one axis. Both
+   lines share the tracks: a figure with two decimals and its mark takes the room from both meters alike. */
+.ag-usage-preview { min-width: 0; width: 100%; }
+:root body .ag-usage-glance:not(#ag) { display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(48px, max-content); column-gap: 4px; align-content: center; justify-items: stretch; box-sizing: border-box; width: 100%; max-width: 184px; min-height: 40px; margin-inline: auto; padding: 0; border: 0; background: transparent; font-size: var(--ag-type-caption); line-height: 20px; }
+:root body .ag-usage-glance:is(:hover, :focus-visible, [aria-expanded='true']):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: 3px; }
+.ag-usage-glance-line { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; height: 20px; font-variant-numeric: tabular-nums; }
+.ag-usage-glance-name { text-align: left; white-space: nowrap; }
+/* The figure is ink; its mark and its bar carry the signal's colour, as in the details. */
+.ag-usage-glance-value { font-weight: 600; text-align: right; white-space: nowrap; }
+.ag-usage-glance-line > .ag-usage-glance-value { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.ag-usage-glance-track { position: relative; box-sizing: border-box; height: 8px; border: 1px solid var(--ag-rule); background: var(--ag-paper); }
+/* The judged window's colour (owner, 6 December 2026): teal healthy, orange near its limit, coral past it, in the row and in the details. */
+.ag-usage-glance-track > i { position: absolute; inset: 0 auto 0 0; background: var(--ag-series-1); }
+.ag-usage-glance-track[data-tone='good'] > i { background: var(--ag-good); }
+.ag-usage-glance-track[data-tone='warn'] > i { background: var(--ag-warn); }
+.ag-usage-glance-track[data-tone='crit'] > i { background: var(--ag-crit); }
+:root body .ag-usage-glance-note:not(#ag) { display: block; grid-column: 1 / -1; overflow: hidden; height: 20px; text-align: center; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* A state or a balance with its figure keeps the edges of the windows above it: its name left, its figure right. */
+:root body .ag-usage-glance-note[data-pair]:not(#ag):not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ag-usage-glance-note[data-pair] > :first-child { min-width: 0; text-align: left; }
+.ag-usage-glance-note[data-pair] > :not(:first-child) { flex: none; }
+/* In a laptop's row the longer English words leave no room for a third one; it is in the title and in the details. */
+.ag-usage-preview { container-type: inline-size; }
+@container (max-width: 160px) { :root[lang='en'] .ag-usage-glance-note[data-pair] > .ag-usage-glance-detail { display: none; } }
+:root body .ag-usage-glance-note > .badge:not(#ag):not(#ag) { max-width: 100%; }
+.ag-usage-glance-word { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
+:root body .ag-usage-glance-more:not(#ag) { display: none; }
+
+/* ---- the panel: a title card, then rooms and floors from wall to wall */
+:root body .ag-usage-panel[hidden]:not(#ag) { display: none; }
+:root body .ag-usage-panel:not(#ag) { position: fixed; z-index: 45; box-sizing: border-box; width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--ag-rule); background: var(--ag-paper); color: var(--ag-ink); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; white-space: normal; }
+.ag-usage-panel-head { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: var(--ag-band) minmax(0, 1fr) var(--ag-band); align-items: stretch; min-height: var(--ag-band); border-bottom: 1px solid var(--ag-rule); background: var(--ag-paper); }
+.ag-usage-panel-head > strong { display: flex; grid-column: 2; align-items: center; justify-content: center; padding: 8px 0; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+.ag-usage-panel-head > button { display: grid; place-items: center; min-height: var(--ag-band); }
+.ag-usage-panel-head > button:is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+
+.ag-usage-panel :deep(.ag-usage-stack) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; background: var(--ag-rule); }
+.ag-usage-panel :deep(.ag-usage-stack:empty), .ag-usage-panel :deep(.ag-usage-windows:empty) { display: none; }
+.ag-usage-panel :deep(.ag-usage-stack > :not(.ag-usage-stack, .ag-usage-windows, .ag-usage-grid, .ag-section, .ag-floor, .ag-rooms)) { background-color: var(--ag-paper); }
+.ag-usage-panel :deep(.ag-usage-windows) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background-color: var(--ag-rule); }
+.ag-usage-panel :deep(.ag-usage-windows > *) { background: var(--ag-paper); }
+.ag-usage-panel :deep(.ag-usage-windows > :last-child:nth-child(odd)) { grid-column: 1 / -1; }
+/* Three windows without traffic are thirds. */
+.ag-usage-panel :deep(.ag-usage-windows:has(> :nth-child(3):last-child):not(:has(.ag-usage-stats))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ag-usage-panel :deep(.ag-usage-windows:has(> :nth-child(3):last-child):not(:has(.ag-usage-stats)) > :last-child) { grid-column: auto; }
+
+.ag-usage-panel :deep(.ag-usage-window) { display: grid; align-content: start; justify-items: center; gap: 8px; min-width: 0; margin: 0; padding: var(--ag-u); border: 0; }
+.ag-usage-panel :deep(.ag-usage-window > *) { min-width: 0; max-width: 100%; }
+.ag-usage-panel :deep(.ag-usage-window-heading) { display: grid; justify-items: center; gap: 0; }
+.ag-usage-panel :deep(.ag-usage-window-heading > strong) { margin: 0; font-weight: 400; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+:root body .ag-usage-panel :deep(.ag-usage-window-reading:not(#ag)) { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: var(--ag-type-heading); font-weight: 700; line-height: 32px; font-variant-numeric: tabular-nums; }
+/* The mark hangs left of the figure; the figure keeps the axis. */
+:root body .ag-usage-panel :deep(.ag-usage-window-reading > .badge:not(#ag)) { position: absolute; right: calc(100% + 8px); }
+:root body .ag-usage-panel :deep(.ag-usage-window-reading[data-word]:not(#ag)) { font-size: var(--ag-type-body); }
+.ag-usage-panel :deep(.ag-usage-meter) { box-sizing: border-box; width: 100%; height: 12px; margin: 0; }
+.ag-usage-panel :deep(.ag-usage-recovery) { font-variant-numeric: tabular-nums; }
+.ag-usage-panel :deep(.ag-usage-recovery > strong) { white-space: nowrap; }
+.ag-usage-panel :deep(.ag-usage-hint) { cursor: help; text-decoration: underline dotted; text-underline-offset: 4px; }
+.ag-usage-panel :deep(.ag-usage-stats) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; width: 100%; margin: 0; padding: 8px 0 0; border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent); }
+.ag-usage-panel :deep(.ag-usage-stats > div) { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 24px; line-height: 24px; }
+.ag-usage-panel :deep(.ag-usage-stats :is(dt, dd)) { margin: 0; font-size: var(--ag-type-caption); line-height: 24px; }
+.ag-usage-panel :deep(.ag-usage-stats dt) { text-align: left; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+.ag-usage-panel :deep(.ag-usage-stats dd) { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* One thing said across the panel, on its axis. */
+:root body .ag-usage-panel :deep(.ag-usage-band:not(#ag)) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; min-height: 44px; margin: 0; padding: 8px var(--ag-u); font-size: var(--ag-type-caption); line-height: 20px; overflow-wrap: anywhere; }
+/* What needs action: the state's mark, then its words as running text, so that a long reason breaks like a sentence. */
+:root body .ag-usage-panel :deep(.ag-usage-band[data-tone='warn']:not(#ag)) { color: var(--ag-warn-ink) !important; }
+:root body .ag-usage-panel :deep(.ag-usage-band[data-tone='crit']:not(#ag)) { color: var(--ag-crit-ink) !important; }
+:root body .ag-usage-panel :deep(.ag-usage-band[data-tone]:not([data-tone='good'], [hidden]):not(#ag)) { display: block; padding-block: 12px; text-align: center; text-wrap: balance; }
+.ag-usage-panel :deep(.ag-usage-band[data-tone]:not([data-tone='good'])::before) { content: ''; display: inline-block; width: 10px; height: 8px; margin-inline-end: 8px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.ag-usage-panel :deep(.ag-usage-band[data-tone='crit']:not([data-tone='good'])::before) { height: 10px; clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%); }
+.ag-usage-panel :deep(.ag-usage-band[data-tone]:not([data-tone='good']) > * + *) { margin-inline-start: 8px; }
+.ag-usage-panel :deep(.ag-usage-band > svg) { flex: none; width: 16px; height: 16px; }
+.ag-usage-panel :deep(.ag-usage-band[hidden]) { display: none !important; }
+:root body .ag-usage-panel :deep(.ag-usage-band > :is(a, button):not(#ag)) { min-height: 28px; padding: 0; border: 0 !important; font-size: var(--ag-type-caption) !important; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.ag-usage-panel :deep(.ag-usage-band > li) { flex: 1 0 40%; list-style: none; font-variant-numeric: tabular-nums; }
+.ag-usage-panel :deep(.ag-figures dd) { overflow-wrap: anywhere; }
+:root body .ag-usage-panel :deep(.ag-figures > div:not(#ag)) { padding-inline: 8px; }
+:root body .ag-usage-panel :deep(.ag-figures[data-word] dd:not(#ag)) { font-size: var(--ag-type-body); line-height: 24px; }
+
+/* Figures over actions, column by column. A figure is a button: it asks the provider again. */
+.ag-usage-panel :deep(.ag-usage-grid) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(72px, auto) auto; gap: 1px; background: var(--ag-rule); }
+.ag-usage-panel :deep(.ag-usage-refer) { display: grid; grid-row: span 2; grid-template-rows: subgrid; gap: 1px; min-width: 0; background: var(--ag-rule); }
+:root body .ag-usage-panel :deep(.ag-usage-fact:not(#ag)) { display: grid; align-content: center; justify-items: center; gap: 4px; min-width: 0; padding: 8px; border: 0; background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: 16px; }
+.ag-usage-panel :deep(.ag-usage-fact > span) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+.ag-usage-panel :deep(.ag-usage-fact > strong) { max-width: 100%; font-size: var(--ag-type-body); font-weight: 700; line-height: 24px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+:root body .ag-usage-panel :deep(.ag-usage-fact:is(:hover, :focus-visible):not(:disabled):not(#ag)) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+/* What can be done is the floor under what is known: equal rooms; a room that is a fact and its refresh says both. */
+:root body .ag-usage-panel :deep(.ag-floor:not(#ag)) { margin: 0; padding: 0; }
+:root body .ag-usage-panel :deep(:is(.ag-floor, .ag-usage-grid, .ag-usage-refer) > .btn:not(#ag)) { justify-content: center; width: 100%; min-width: 0; height: auto; min-height: var(--ag-band); gap: 8px; padding: 4px 8px; border: 0 !important; font-size: var(--ag-type-body); white-space: normal; }
+@media (min-width: 640px) { :root body .ag-usage-panel :deep(:is(.ag-floor, .ag-usage-grid, .ag-usage-refer) > .btn:not(#ag)) { padding-inline: 4px; white-space: nowrap; } }
+:root body .ag-usage-panel :deep(.btn-secondary:not(#ag)) { background: var(--ag-paper) !important; }
+:root body .ag-usage-panel :deep(.btn:disabled:not(#ag)) { opacity: 1 !important; background: var(--ag-paper) !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+.ag-usage-panel :deep(.btn > svg) { flex: none; width: 16px; height: 16px; }
+/* Reading again is an icon alone everywhere (utils/refreshButtons.ts); here it fills its room like its neighbours. */
+:root body .ag-usage-panel :deep([data-ag-refresh-only][data-ag-refresh-only]:not(#ag):not(#ag)) { width: 100% !important; height: auto !important; min-height: var(--ag-band) !important; background: var(--ag-paper) !important; }
+.ag-usage-panel :deep(.btn > strong) { font-variant-numeric: tabular-nums; }
+
+/* ---- cards: the reading takes the card's width; on a phone the details open in place under it. The mark that says so
+   stands at the end of the section's own line, above the reading. */
+:root body .data-card .ag-usage-glance:not(#ag) { max-width: none; min-height: 24px; }
+:root body .data-card .ag-usage-glance-line:not(#ag) { height: 24px; }
+:root body .data-card .ag-usage-glance-more:not(#ag) { position: absolute; top: 2px; right: -12px; display: grid; place-items: center; width: var(--ag-control); height: var(--ag-control); }
+@media (min-width: 640px) { :root body .data-card .ag-usage-glance-more:not(#ag) { top: -10px; } }
+/* While the details are open the reading is folded away and the control is its mark, with a mark's own box. */
+:root body .data-card .ag-usage-glance:not(#ag):has(> .ag-usage-glance-more:only-child) { position: absolute; top: 2px; right: -12px; width: var(--ag-control); min-height: var(--ag-control); outline: 0; }
+:root body .data-card .ag-usage-glance > .ag-usage-glance-more:only-child:not(#ag) { position: static; }
+.ag-usage-glance[aria-expanded='true'] .ag-usage-glance-more { transform: rotate(180deg); }
+.ag-usage-glance:focus-visible > .ag-usage-glance-more:only-child { outline: 1px solid var(--ag-ink); outline-offset: -8px; }
+/* Inside a phone card the rooms run from wall to wall, down to the card's own floor. */
+:root body .ag-usage-panel[data-inline]:not(#ag) { position: static; z-index: auto; width: auto; max-height: none; margin: 0 calc(var(--ag-u) * -1) calc(var(--ag-u) * -1 - 1px); overflow: visible; border-width: 1px 0; }
+/* A window with its traffic needs the card's width; the others stay in halves or thirds. */
+.ag-usage-panel[data-inline] :deep(.ag-usage-windows > :has(.ag-usage-stats)) { grid-column: 1 / -1; }
+</style>

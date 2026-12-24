@@ -31,9 +31,10 @@ export function cnyNumber(usd: number | string | null | undefined, digits = 2): 
   return Number.isFinite(value) ? value.toFixed(digits) : '-'
 }
 
+/** An amount to read, with its thousands apart; `cnyNumber` gives the bare digits a field or a file needs. */
 export function formatCny(usd: number | string | null | undefined, digits = 2): string {
   const value = cnyNumber(usd, digits)
-  return value === '-' ? '-' : `¥${value}`
+  return value === '-' ? '-' : groupReading(`¥${value}`)
 }
 
 /** Group the whole part of a display reading. Keep the currency and trailing zeros. */

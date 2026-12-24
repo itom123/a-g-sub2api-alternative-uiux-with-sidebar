@@ -76,7 +76,7 @@ describe('per-plan subscription allowances', () => {
     expect(formatCompactBalance(12345678, 'en')).toBe('≈$12.3M')
     currencyRate.value = { cnyPerUsd: 7, source: 'test', rateDate: '', updatedAt: '', nextRefreshAt: '' }
     expect(formatCompactBalance(12345678, 'zh')).toBe('≈¥8640万')
-    expect(formatSubscriptionMoney(12345678)).toBe('¥86419746.00')
+    expect(formatSubscriptionMoney(12345678)).toBe('¥86,419,746.00')
   })
 
   it('uses two decimal places, including zero, and an honest USD fallback', () => {

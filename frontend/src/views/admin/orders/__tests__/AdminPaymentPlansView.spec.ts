@@ -105,7 +105,9 @@ describe('AdminPaymentPlansView', () => {
 
     await flushPromises()
 
-    expect(wrapper.text()).toContain('¥499.00CNY')
+    // The sign is the currency, as on every other price of the site: the code after it said the same again.
+    expect(wrapper.text()).toContain('¥499.00')
+    expect(wrapper.text()).not.toContain('CNY')
     expect(wrapper.text()).toContain('¥599.00')
     expect(wrapper.text()).toContain('¥10.00')
   })

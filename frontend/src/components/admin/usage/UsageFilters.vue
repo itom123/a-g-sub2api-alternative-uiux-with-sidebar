@@ -1,187 +1,49 @@
 <template>
-  <div :class="flat ? 'p-4 sm:p-6' : 'card p-6'">
-    <UsageFilterLayout :active-count="activeCount" :always-visible="mode === 'cleanup'">
+  <!-- The conditions that narrow the admin usage page: rooms under its title card, or labelled twin fields in the cleanup
+       dialog. Which conditions a view takes: usageFilterFields.ts. -->
+  <component :is="form ? 'div' : UsageFilterRooms" v-bind="form ? { class: 'ag-form' } : { count: fields.length, active: activeCount, onReset: () => emit('reset') }">
+    <template v-for="(field, index) in fields" :key="field.key === 'api_key_id' ? `${field.key}-${filters.user_id ?? 'all'}` : field.key">
       <AdminSearchField
-        ref="userSearch"
-        :id="`${fieldId}-user-keyword`"
-        :model-value="filters.user_id"
-        :label="t('admin.usage.userFilter')"
-        :placeholder="t('admin.usage.searchUserPlaceholder')"
-        :clear-label="t('admin.usage.clearUserFilter')"
-        :search="searchUsers"
-        @change="selectUser"
+        v-if="field.search"
+        :id="`${fieldId}-${field.id}`"
+        :ref="field.key === 'user_id' ? setUserSearch : undefined"
+        :data-set="isFilterSet(filters[field.key]) || undefined"
+        :model-value="filters[field.key]"
+        :label="field.label"
+        :placeholder="field.placeholder!"
+        :short-prompt="form ? undefined : field.placeholder"
+        :clear-label="field.clear!"
+        :search="field.search"
+        :list-on-focus="field.key === 'api_key_id'"
+        @change="field.key === 'user_id' ? selectUser($event) : choose(field.key, $event)"
       />
-      <AdminSearchField
-        :key="filters.user_id ?? 'all'"
-        :id="`${fieldId}-api-key-keyword`"
-        :model-value="filters.api_key_id"
-        :label="t('usage.apiKeyFilter')"
-        :placeholder="t('admin.usage.searchApiKeyPlaceholder')"
-        :clear-label="t('admin.usage.clearApiKeyFilter')"
-        :search="searchApiKeys"
-        list-on-focus
-        @change="filters.api_key_id = $event; emitChange()"
+      <div v-else-if="form" :class="{ 'ag-wide': index === fields.length - 1 && index % 2 === 0 }">
+        <label :for="`${fieldId}-${field.id}`" class="input-label">{{ field.label }}</label>
+        <Select :id="`${fieldId}-${field.id}`" v-bind="choice(field)" @update:model-value="filters[field.key] = $event" @change="emitChange" />
+      </div>
+      <Select
+        v-else
+        :id="`${fieldId}-${field.id}`"
+        v-bind="choice(field)"
+        :aria-label="field.label"
+        :title="field.label"
+        :data-set="isFilterSet(filters[field.key]) || undefined"
+        @update:model-value="filters[field.key] = $event"
+        @change="emitChange"
       />
-      <!-- Model Filter -->
-      <div>
-        <label :for="`${fieldId}-filters-model`" class="input-label">{{ t('usage.model') }}</label>
-        <Select
-          :id="`${fieldId}-filters-model`"
-          :model-value="filters.model ?? null"
-          :options="modelOptions"
-          searchable
-          @update:model-value="filters.model = $event"
-          @change="emitChange"
-        />
-      </div>
-
-      <AdminSearchField
-        :id="`${fieldId}-account-keyword`"
-        :model-value="filters.account_id"
-        :label="t('admin.usage.account')"
-        :placeholder="t('admin.usage.searchAccountPlaceholder')"
-        :clear-label="t('admin.usage.clearAccountFilter')"
-        :search="searchAccounts"
-        @change="filters.account_id = $event; emitChange()"
-      />
-
-      <!-- Request Type Filter (usage only) -->
-      <div v-if="mode !== 'errors'">
-        <label :for="`${fieldId}-filters-request-type`" class="input-label">{{ t('usage.type') }}</label>
-        <Select
-          :id="`${fieldId}-filters-request-type`"
-          :model-value="filters.request_type ?? null"
-          :options="requestTypeOptions"
-          @update:model-value="filters.request_type = $event"
-          @change="emitChange"
-        />
-      </div>
-
-      <!-- Native compaction is independent of the transport request type. -->
-      <div v-if="mode === 'usage' || mode === 'ranking'">
-        <label :for="`${fieldId}-filters-native-compaction-v2`" class="input-label">{{ t('usage.compactionFilter') }}</label>
-        <Select
-          :id="`${fieldId}-filters-native-compaction-v2`"
-          :model-value="filters.native_compaction_v2 ?? null"
-          :options="compactionOptions"
-          @update:model-value="filters.native_compaction_v2 = $event"
-          @change="emitChange"
-        />
-      </div>
-
-      <!-- Billing Type Filter (usage only) -->
-      <div v-if="mode !== 'errors'">
-        <label :for="`${fieldId}-filters-billing-type`" class="input-label">{{ t('admin.usage.billingType') }}</label>
-        <Select
-          :id="`${fieldId}-filters-billing-type`"
-          :model-value="filters.billing_type ?? null"
-          :options="billingTypeOptions"
-          @update:model-value="filters.billing_type = $event"
-          @change="emitChange"
-        />
-      </div>
-
-      <!-- Billing Mode Filter (usage only；用户排行的 user-breakdown 接口不支持该维度) -->
-      <div v-if="mode === 'usage'">
-        <label :for="`${fieldId}-filters-billing-mode`" class="input-label">{{ t('admin.usage.billingMode') }}</label>
-        <Select
-          :id="`${fieldId}-filters-billing-mode`"
-          :model-value="filters.billing_mode ?? null"
-          :options="billingModeOptions"
-          @update:model-value="filters.billing_mode = $event"
-          @change="emitChange"
-        />
-      </div>
-
-      <div v-if="mode === 'usage'">
-        <label :for="`${fieldId}-filters-upstream-model-mismatch`" class="input-label">{{ t('admin.usage.upstreamModelAudit') }}</label>
-        <Select
-          :id="`${fieldId}-filters-upstream-model-mismatch`"
-          :model-value="filters.upstream_model_mismatch ?? null"
-          :options="upstreamModelMismatchOptions"
-          @update:model-value="filters.upstream_model_mismatch = $event"
-          @change="emitChange"
-        />
-      </div>
-
-      <!-- Error Phase Filter (errors only) -->
-      <div v-if="mode === 'errors'">
-        <label :for="`${fieldId}-filters-error-phase`" class="input-label">{{ t('admin.ops.errorLog.type') }}</label>
-        <Select
-          :id="`${fieldId}-filters-error-phase`"
-          :model-value="filters.error_phase ?? null"
-          :options="errorPhaseOptions"
-          @update:model-value="filters.error_phase = $event"
-          @change="emitChange"
-        />
-      </div>
-
-      <!-- Error Category Filter (errors only) -->
-      <div v-if="mode === 'errors'">
-        <label :for="`${fieldId}-filters-error-category`" class="input-label">{{ t('usage.errors.category') }}</label>
-        <Select
-          :id="`${fieldId}-filters-error-category`"
-          :model-value="filters.error_category ?? null"
-          :options="errorCategoryOptions"
-          @update:model-value="filters.error_category = $event"
-          @change="emitChange"
-        />
-      </div>
-
-      <!-- Status Code Filter (errors only) -->
-      <div v-if="mode === 'errors'">
-        <label :for="`${fieldId}-filters-status-code`" class="input-label">{{ t('admin.ops.errorLog.status') }}</label>
-        <Select
-          :id="`${fieldId}-filters-status-code`"
-          :model-value="filters.status_code ?? null"
-          :options="statusCodeOptions"
-          @update:model-value="filters.status_code = $event"
-          @change="emitChange"
-        />
-      </div>
-
-      <!-- Group Filter -->
-      <div>
-        <label :for="`${fieldId}-filters-group-id`" class="input-label">{{ t('admin.usage.group') }}</label>
-        <Select
-          :id="`${fieldId}-filters-group-id`"
-          :model-value="filters.group_id ?? null"
-          :options="groupOptions"
-          searchable
-          @update:model-value="filters.group_id = $event"
-          @change="emitChange"
-        />
-      </div>
-
-      <template v-if="showActions" #actions>
-        <button type="button" @click="$emit('refresh')" class="btn btn-secondary">
-          {{ t('common.refresh') }}
-        </button>
-        <button type="button" @click="$emit('reset')" class="btn btn-secondary">
-          {{ t('common.reset') }}
-        </button>
-        <slot name="after-reset" />
-        <template v-if="mode === 'usage'">
-          <button type="button" @click="$emit('cleanup')" class="btn btn-danger">
-            {{ t('admin.usage.cleanup.button') }}
-          </button>
-          <button type="button" @click="$emit('export')" :disabled="exporting" class="btn btn-primary">
-            {{ t('usage.exportExcel') }}
-          </button>
-        </template>
-      </template>
-    </UsageFilterLayout>
-  </div>
+    </template>
+  </component>
 </template>
 
 <script setup lang="ts">
-import { useId, ref, onMounted, nextTick, toRef, watch, computed } from 'vue'
+import { useId, ref, onMounted, nextTick, shallowRef, toRef, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
-import UsageFilterLayout from '@/components/common/UsageFilterLayout.vue'
 import AdminSearchField, { type AdminSuggestion } from '../AdminSearchField.vue'
+import UsageFilterRooms from './UsageFilterRooms.vue'
+import { USAGE_FILTER_FIELDS, countUsageFilters, isFilterSet, type UsageFilterField, type UsageFilterMode } from './usageFilterFields'
 
 const fieldId = useId()
 
@@ -189,50 +51,23 @@ type ModelValue = Record<string, any>
 
 interface Props {
   modelValue: ModelValue
-  exporting: boolean
   startDate: string
   endDate: string
-  showActions?: boolean
   modelOptions?: string[]
-  /**
-   * errors 模式:隐藏用量专属字段/按钮,显示错误类型+状态码(错误请求 tab 用)
-   * ranking 模式:同 usage 但隐藏计费模式筛选与清理/导出按钮(用户排行 tab 用)
-   * cleanup 模式:只显示清理接口支持的筛选项(清理弹窗用)
-   */
-  mode?: 'usage' | 'errors' | 'ranking' | 'cleanup'
-  /** 嵌入统一卡片内使用：去掉自身卡片外观 */
-  flat?: boolean
+  /** Which view the conditions narrow; 'cleanup' draws them as a labelled form (清理弹窗). */
+  mode?: UsageFilterMode
 }
 
-const props = withDefaults(defineProps<Props>(), {
-  showActions: true,
-  mode: 'usage',
-  flat: false
-})
-const emit = defineEmits([
-  'update:modelValue',
-  'change',
-  'refresh',
-  'reset',
-  'export',
-  'cleanup'
-])
+const props = withDefaults(defineProps<Props>(), { mode: 'usage', modelOptions: undefined })
+const emit = defineEmits(['update:modelValue', 'change', 'reset'])
 
 const { t } = useI18n()
 const filters = toRef(props, 'modelValue')
+const form = computed(() => props.mode === 'cleanup')
+const activeCount = computed(() => countUsageFilters(filters.value, props.mode))
 
-const activeCount = computed(() => {
-  const fields = ['user_id', 'api_key_id', 'account_id', 'model', 'group_id']
-  if (props.mode === 'errors') fields.push('error_phase', 'error_category', 'status_code')
-  else {
-    fields.push('request_type', 'billing_type')
-    if (props.mode !== 'cleanup') fields.push('native_compaction_v2')
-    if (props.mode === 'usage') fields.push('billing_mode', 'upstream_model_mismatch')
-  }
-  return fields.filter(key => filters.value[key] != null && filters.value[key] !== '').length
-})
-
-const userSearch = ref<InstanceType<typeof AdminSearchField>>()
+const userSearch = shallowRef<InstanceType<typeof AdminSearchField>>()
+const setUserSearch = (field: unknown) => { userSearch.value = (field as InstanceType<typeof AdminSearchField> | null) ?? undefined }
 const groups = ref<SelectOption[]>([])
 
 const modelOptions = computed<SelectOption[]>(() => [
@@ -302,6 +137,39 @@ const upstreamModelMismatchOptions = computed<SelectOption[]>(() => [
   { value: false, label: t('admin.usage.upstreamModelMatchedOnly') }
 ])
 
+interface FilterRoom {
+  key: UsageFilterField
+  id: string
+  label: string
+  options?: SelectOption[]
+  searchable?: boolean
+  placeholder?: string
+  clear?: string
+  search?: (term: string, signal: AbortSignal) => Promise<AdminSuggestion[]>
+}
+const rooms = computed<Record<UsageFilterField, Omit<FilterRoom, 'key'>>>(() => ({
+  user_id: { id: 'user-keyword', label: t('admin.usage.userFilter'), placeholder: t('admin.usage.searchUserPlaceholder'), clear: t('admin.usage.clearUserFilter'), search: searchUsers },
+  api_key_id: { id: 'api-key-keyword', label: t('usage.apiKeyFilter'), placeholder: t('admin.usage.searchApiKeyPlaceholder'), clear: t('admin.usage.clearApiKeyFilter'), search: searchApiKeys },
+  model: { id: 'filters-model', label: t('usage.model'), options: modelOptions.value, searchable: true },
+  account_id: { id: 'account-keyword', label: t('admin.usage.account'), placeholder: t('admin.usage.searchAccountPlaceholder'), clear: t('admin.usage.clearAccountFilter'), search: searchAccounts },
+  group_id: { id: 'filters-group-id', label: t('admin.usage.group'), options: groupOptions.value, searchable: true },
+  request_type: { id: 'filters-request-type', label: t('usage.type'), options: requestTypeOptions.value },
+  // Native compaction is independent of the transport request type.
+  native_compaction_v2: { id: 'filters-native-compaction-v2', label: t('usage.compactionFilter'), options: compactionOptions.value },
+  billing_type: { id: 'filters-billing-type', label: t('admin.usage.billingType'), options: billingTypeOptions.value },
+  billing_mode: { id: 'filters-billing-mode', label: t('admin.usage.billingMode'), options: billingModeOptions.value },
+  upstream_model_mismatch: { id: 'filters-upstream-model-mismatch', label: t('admin.usage.upstreamModelAudit'), options: upstreamModelMismatchOptions.value },
+  error_phase: { id: 'filters-error-phase', label: t('admin.ops.errorLog.type'), options: errorPhaseOptions.value },
+  error_category: { id: 'filters-error-category', label: t('usage.errors.category'), options: errorCategoryOptions.value },
+  status_code: { id: 'filters-status-code', label: t('admin.ops.errorLog.status'), options: statusCodeOptions.value },
+}))
+const fields = computed<FilterRoom[]>(() => USAGE_FILTER_FIELDS[props.mode].map((key) => ({ key, ...rooms.value[key] })))
+const choice = (field: FilterRoom) => ({
+  modelValue: filters.value[field.key] ?? null,
+  options: field.options!,
+  ...(field.searchable ? { searchable: true } : {}),
+})
+
 const emitChange = () => emit('change')
 
 async function searchUsers(term: string, signal: AbortSignal): Promise<AdminSuggestion[]> {
@@ -320,10 +188,13 @@ async function searchAccounts(term: string, signal: AbortSignal): Promise<AdminS
   return items.map(account => ({ id: account.id, label: account.name }))
 }
 
-function selectUser(id: number | undefined) {
-  filters.value.user_id = id
-  filters.value.api_key_id = undefined
+function choose(key: UsageFilterField, id: number | undefined) {
+  filters.value[key] = id
   emitChange()
+}
+function selectUser(id: number | undefined) {
+  filters.value.api_key_id = undefined
+  choose('user_id', id)
 }
 
 watch(

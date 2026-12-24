@@ -578,6 +578,11 @@ function mountView() {
   });
 }
 
+/** A section of the page, found by its own heading and nothing else. */
+function sectionNamed(wrapper: ReturnType<typeof mountView>, title: string) {
+  return wrapper.findAll("section").find((node) => node.find("h2").exists() && node.get("h2").text() === title);
+}
+
 async function openPaymentTab(wrapper: ReturnType<typeof mountView>) {
   const paymentTabButton = wrapper
     .findAll("button")
@@ -635,10 +640,10 @@ describe("admin SettingsView email domain quota copy", () => {
 
     const zhQuotaHint = zhSettings.settings.registration.emailDomainQuotaHint;
     const enQuotaHint = enSettings.settings.registration.emailDomainQuotaHint;
-    expect(zhQuotaHint).toContain("其他可注册主域名各限注册一个账户");
-    expect(zhQuotaHint).toContain("关闭时非白名单域名直接拒绝");
+    expect(zhQuotaHint).toContain("白名单以外的每个主域名可注册一个账户");
+    expect(zhQuotaHint).toContain("关闭则直接拒绝");
     expect(enQuotaHint).toContain("one account");
-    expect(enQuotaHint).toContain("When disabled");
+    expect(enQuotaHint).toContain("off: none");
   });
 });
 
@@ -834,6 +839,80 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(showSuccess).toHaveBeenCalled();
   });
 
+  it("keeps a section's own save disabled until the section holds an unsaved change", async () => {
+    getPanelRateLimitSettings.mockResolvedValue({ enabled: true, user_rpm: 240, heavy_rpm: 60, exempt_admin: true, public_ip_rpm: 300 });
+    updatePanelRateLimitSettings.mockImplementation(async (payload) => payload);
+    const wrapper = mountView();
+    await flushPromises();
+    await openSecurityTab(wrapper);
+    const save = () => wrapper.get('[data-testid="panel-rate-limit-save"]');
+    const rpm = wrapper.get('[data-testid="panel-rate-limit-user-rpm"]');
+
+    expect(save().attributes("disabled")).toBeDefined();
+    await rpm.setValue("120");
+    expect(save().attributes("disabled")).toBeUndefined();
+    await rpm.setValue("240");
+    expect(save().attributes("disabled")).toBeDefined();
+
+    await rpm.setValue("120");
+    updatePanelRateLimitSettings.mockRejectedValueOnce(new Error("save failed"));
+    await save().trigger("click");
+    await flushPromises();
+    expect(save().attributes("disabled")).toBeUndefined();
+    await save().trigger("click");
+    await flushPromises();
+    expect(save().attributes("disabled")).toBeDefined();
+  });
+
+  it("offers to read a section again, never to save its defaults, when it could not be loaded", async () => {
+    updatePanelRateLimitSettings.mockClear();
+    getPanelRateLimitSettings.mockRejectedValueOnce(new Error("load failed"));
+    const wrapper = mountView();
+    await flushPromises();
+    await openSecurityTab(wrapper);
+    const section = sectionNamed(wrapper, "admin.settings.panelRateLimit.title")!;
+    expect(section.get('[role="alert"]').text()).toBe("admin.settings.failedToLoad");
+    expect(section.findAll('input, [role="switch"], .btn-primary')).toHaveLength(0);
+    getPanelRateLimitSettings.mockResolvedValue({ enabled: true, user_rpm: 90, heavy_rpm: 60, exempt_admin: true, public_ip_rpm: 300 });
+    await section.get('[data-testid="panel-rate-limit-save"]').trigger("click");
+    await flushPromises();
+    expect(updatePanelRateLimitSettings).not.toHaveBeenCalled();
+    expect((wrapper.get('[data-testid="panel-rate-limit-user-rpm"]').element as HTMLInputElement).value).toBe("90");
+    expect(wrapper.get('[data-testid="panel-rate-limit-save"]').attributes("disabled")).toBeDefined();
+  });
+
+  it("saves nothing, whoever asks, while the page's settings could not be loaded", async () => {
+    getSettings.mockRejectedValueOnce(new Error("load failed"));
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateSettings).not.toHaveBeenCalled();
+    expect(updateWebSearchEmulationConfig).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="settings-retry"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="settings-retry"]').exists()).toBe(false);
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the stored web search providers when only they could not be loaded", async () => {
+    getWebSearchEmulationConfig.mockRejectedValueOnce({ status: 500, message: "load failed" });
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledOnce();
+    expect(updateWebSearchEmulationConfig).not.toHaveBeenCalled();
+    await openGatewayTab(wrapper);
+    await wrapper.get('[data-testid="web-search-retry"]').trigger("click");
+    await flushPromises();
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateWebSearchEmulationConfig).toHaveBeenCalledOnce();
+  });
+
   it("does not render legacy visible payment method controls", async () => {
     const wrapper = mountView();
 
@@ -965,9 +1044,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await wrapper.get('[data-testid="captcha-provider-tencent"]').trigger("click");
     await flushPromises();
 
-    const card = wrapper
-      .findAll(".card")
-      .find((node) => node.text().includes("admin.settings.captcha.title"));
+    const card = sectionNamed(wrapper, "admin.settings.captcha.title");
     expect(card).toBeDefined();
     expect(card!.text()).not.toContain("admin.settings.turnstile.siteKey");
     expect(card!.get('a[href="https://console.cloud.tencent.com/captcha"]').exists()).toBe(true);
@@ -1007,9 +1084,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await wrapper.get('[data-testid="captcha-provider-tencent"]').trigger("click");
     await wrapper.get('[data-testid="tencent-captcha-region-intl"]').trigger("click");
 
-    const card = wrapper
-      .findAll(".card")
-      .find((node) => node.text().includes("admin.settings.captcha.title"));
+    const card = sectionNamed(wrapper, "admin.settings.captcha.title");
     expect(card).toBeDefined();
     expect(card!.get('a[href="https://console.tencentcloud.com/captcha/graphical"]').exists()).toBe(
       true,
@@ -1038,9 +1113,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await wrapper.get('[data-testid="captcha-provider-aliyun"]').trigger("click");
     await flushPromises();
 
-    const card = wrapper
-      .findAll(".card")
-      .find((node) => node.text().includes("admin.settings.captcha.title"));
+    const card = sectionNamed(wrapper, "admin.settings.captcha.title");
     expect(card).toBeDefined();
     expect(card!.text()).toContain("admin.settings.aliyunCaptcha.region");
     expect(card!.text()).not.toContain("admin.settings.turnstile.siteKey");
@@ -1164,9 +1237,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await flushPromises();
     await openSecurityTab(wrapper);
 
-    const card = wrapper
-      .findAll(".card")
-      .find((node) => node.text().includes("admin.settings.apiKeyAcl.title"));
+    const card = sectionNamed(wrapper, "admin.settings.apiKeyAcl.trustForwardedIp");
     expect(card).toBeDefined();
     const toggle = card!.get('input[type="checkbox"]');
     expect((toggle.element as HTMLInputElement).checked).toBe(false);

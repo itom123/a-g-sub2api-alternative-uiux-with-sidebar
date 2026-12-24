@@ -14,8 +14,9 @@ export async function doubledRules(page: Page): Promise<DoubledRule[]> {
       const rect = el.getBoundingClientRect()
       const style = getComputedStyle(el)
       return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none' && style.display !== 'contents'
-        // false inside a closed <details>, which keeps its content laid out with content-visibility: hidden
-        && ((el as Element & { checkVisibility?: (o: object) => boolean }).checkVisibility?.({ checkVisibilityCSS: true }) ?? true)
+        // false inside a closed <details>, which keeps its content laid out with content-visibility: hidden, and for a
+        // hint at rest, which waits at opacity 0
+        && ((el as Element & { checkVisibility?: (o: object) => boolean }).checkVisibility?.({ checkVisibilityCSS: true, opacityProperty: true }) ?? true)
     }
     type Side = 'Top' | 'Right' | 'Bottom' | 'Left'
     const drawn = (style: CSSStyleDeclaration, side: Side) => parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) >= 0.5
@@ -52,10 +53,14 @@ export async function doubledRules(page: Page): Promise<DoubledRule[]> {
     for (const el of document.querySelectorAll('body *')) {
       if (!visible(el)) continue
       const style = getComputedStyle(el)
-      const ring = (/\b0px 0px 0px [1-3]px/.test(style.boxShadow) && !style.boxShadow.includes('inset'))
-        // Tailwind's outline-none is a transparent 2px outline: not a line.
-        || (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1 && !/rgba\([^)]*,\s*0\)$|transparent/.test(style.outlineColor) && !el.matches(':focus, :focus-visible'))
-      const rect = el.getBoundingClientRect()
+      // Tailwind's outline-none is a transparent 2px outline: not a line.
+      const outlined = (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1 && !/rgba\([^)]*,\s*0\)$|transparent/.test(style.outlineColor) && !el.matches(':focus, :focus-visible'))
+      const ring = (/\b0px 0px 0px [1-3]px/.test(style.boxShadow) && !style.boxShadow.includes('inset')) || outlined
+      // An outline stands where its offset puts it: the line of a choice is drawn inside its room, 4px from the wall.
+      const own = el.getBoundingClientRect()
+      const bordered = (['Top', 'Right', 'Bottom', 'Left'] as Side[]).some(side => drawn(style, side))
+      const grow = outlined && !bordered ? parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth) : 0
+      const rect = new DOMRect(own.left - grow, own.top - grow, own.width + 2 * grow, own.height + 2 * grow)
       const clip = clipOf(el)
       // An edge is drawn only where it lies inside the clip box: an element scrolled wholly past a scrolling ancestor
       // (a checkbox at the end of a scrolled list) has no visible edge to double, whichever side it lies on.

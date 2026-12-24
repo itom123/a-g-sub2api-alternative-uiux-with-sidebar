@@ -1,34 +1,49 @@
 <template>
-  <div class="reference-maintenance">
-    <button type="button" class="btn btn-secondary btn-sm" :disabled="entry.models.length !== 1 || loading" @click="preview">{{ loading ? (zh ? '读取中…' : 'Loading…') : (zh ? '更新参考价' : 'Update from reference') }}</button>
-    <small v-if="entry.models.length > 1">{{ zh ? '多模型共价条目请先拆分，再按模型更新。' : 'Split shared-price entries before updating individual models.' }}</small>
-    <div v-if="opened" class="reference-preview" data-testid="reference-price-preview">
-      <strong>{{ zh ? '参考价更新预览' : 'Reference price preview' }}</strong>
-      <p v-if="reference?.source_updated_at">{{ zh ? '目录更新于' : 'Catalog updated' }} {{ new Date(reference.source_updated_at).toLocaleString(locale) }}</p>
-      <p>{{ zh ? '读取服务器当前参考目录。以下为 USD／百万 Token（图片按次）；仅更新已知基础价格，保留原有阶梯、分时及倍率。' : 'From the current server reference catalog. USD / million tokens (images per request). Only known base prices change; tiers, schedules and multipliers stay intact.' }}</p>
-      <p v-if="error" role="alert">{{ zh ? '未能读取参考价，请重试。草稿未更改。' : 'Could not load reference prices. The draft is unchanged.' }}</p>
-      <p v-else-if="!changes.length">{{ zh ? '没有可应用的新基础价格。缺失字段不会覆盖现有价格。' : 'No updated base prices to apply. Missing fields never overwrite existing prices.' }}</p>
-      <dl v-else><template v-for="change in changes" :key="change.key"><dt>{{ labels[change.key] ?? change.key }}</dt><dd>{{ entry[change.key] ?? '—' }} <span aria-hidden="true">→</span> <strong>{{ change.value }}</strong></dd></template></dl>
-      <p>{{ zh ? '应用只修改当前草稿；保存渠道后生效。保存后为固定覆盖价，不会自动跟随参考目录。' : 'Apply updates the draft only; save the channel to take effect. Saved overrides stay fixed until explicitly updated again.' }}</p>
-      <div class="reference-actions"><button type="button" class="btn btn-primary" :disabled="!changes.length || error" @click="apply">{{ zh ? '应用到草稿' : 'Apply to draft' }}</button><button type="button" class="btn btn-secondary" @click="opened = false">{{ zh ? '关闭预览' : 'Close preview' }}</button></div>
+  <!-- The button is one room of the price card's band, what it finds a room below: both are cells of the card's own grid. -->
+  <button
+    type="button"
+    class="reference-button"
+    :disabled="entry.models.length !== 1 || loading"
+    :aria-label="zh ? '更新参考价' : 'Update from reference'"
+    :title="entry.models.length > 1 ? (zh ? '多模型共价条目请先拆分，再按模型更新。' : 'Split shared-price entries before updating individual models.') : zh ? '更新参考价' : 'Update from reference'"
+    :aria-busy="loading || undefined"
+    @click="preview"
+  >
+    <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" aria-hidden="true" />
+  </button>
+  <section v-if="opened" class="reference-preview" data-testid="reference-price-preview" :aria-label="zh ? '参考价更新预览' : 'Reference price preview'">
+    <p v-if="loading" role="status">{{ zh ? '读取中…' : 'Loading…' }}</p>
+    <p v-else-if="error" role="alert">{{ zh ? '未能读取参考价，请重试。草稿未更改。' : 'Could not load reference prices. The draft is unchanged.' }}</p>
+    <p v-else-if="!changes.length">{{ zh ? '没有可应用的新基础价格。' : 'No updated base prices to apply.' }}</p>
+    <dl v-else class="reference-changes" :style="{ '--rooms': changes.length > 7 ? 4 : changes.length }">
+      <div v-for="change in changes" :key="change.key"><dt>{{ names[change.key] ?? change.key }}</dt><dd>{{ shown(entry[change.key]) }} <span aria-hidden="true">→</span> <strong>{{ shown(change.value) }}</strong></dd></div>
+    </dl>
+    <p v-if="reference && !loading && !error" class="reference-note">{{ currencyRate ? '¥' : 'USD' }}/{{ entry.billing_mode === 'token' ? 'MTok' : zh ? '张' : 'image' }}<template v-if="reference.source_updated_at"> · {{ zh ? '目录更新于' : 'Catalog updated' }} {{ new Date(reference.source_updated_at).toLocaleString(locale) }}</template> · {{ zh ? '应用后成为固定价，不再跟随目录；未列出的价格、阶梯、时段与倍率不变' : 'Applied prices stay fixed and stop following the catalog. Prices not listed, tiers, schedules and multipliers stay' }}</p>
+    <div class="ag-floor">
+      <button type="button" class="btn btn-secondary" @click="opened = false">{{ zh ? '关闭预览' : 'Close preview' }}</button>
+      <button v-if="changes.length" type="button" class="btn btn-primary" :disabled="error" @click="apply">{{ zh ? '应用到草稿' : 'Apply to draft' }}</button>
     </div>
-    <p v-if="applied" role="status">{{ zh ? '已应用到草稿，请保存渠道。' : 'Applied to draft. Save the channel to publish.' }}</p>
-  </div>
+  </section>
+  <p v-if="applied" class="reference-applied" role="status">{{ zh ? '已应用到草稿，请保存渠道。' : 'Applied to draft. Save the channel to publish.' }}</p>
 </template>
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import Icon from '@/components/icons/Icon.vue'
 import { getModelDefaultPricing, type ModelDefaultPricing } from '@/api/admin/channels'
 import type { PricingFormEntry } from '@/components/admin/channel/types'
+import { currencyRate, toCny } from '@/utils/currency'
 import { referencePricePatch } from './referenceImport'
-const props = defineProps<{ entry: PricingFormEntry }>()
+// The card says how it names its fields, so that a price has one name; both show yuan, the draft stays in dollars.
+const props = defineProps<{ entry: PricingFormEntry; labels?: Record<string, string> }>()
 const emit = defineEmits<{ update: [entry: PricingFormEntry] }>()
 const { locale } = useI18n()
 const zh = computed(() => locale.value.startsWith('zh'))
 const loading = ref(false), opened = ref(false), error = ref(false), applied = ref(false)
 const reference = ref<ModelDefaultPricing | null>(null)
 let generation = 0
-const labels = computed<Record<string, string>>(() => zh.value ? { input_price: '输入', output_price: '输出', cache_write_price: '缓存写入 5m', cache_write_1h_price: '缓存写入 1h', cache_write_12h_price: '缓存写入 12h', cache_read_price: '缓存读取', image_input_price: '图片输入', image_output_price: '图片输出', per_request_price: '每张图片' } : { input_price: 'Input', output_price: 'Output', cache_write_price: 'Cache write 5m', cache_write_1h_price: 'Cache write 1h', cache_write_12h_price: 'Cache write 12h', cache_read_price: 'Cache read', image_input_price: 'Image input', image_output_price: 'Image output', per_request_price: 'Per image' })
+const names = computed<Record<string, string>>(() => ({ ...(zh.value ? { input_price: '输入', output_price: '输出', cache_write_price: '缓存写入 5m', cache_write_1h_price: '缓存写入 1h', cache_write_12h_price: '缓存写入 12h', cache_read_price: '缓存读取', image_input_price: '图片输入', image_output_price: '图片输出', per_request_price: '每张图片' } : { input_price: 'Input', output_price: 'Output', cache_write_price: 'Cache write 5m', cache_write_1h_price: 'Cache write 1h', cache_write_12h_price: 'Cache write 12h', cache_read_price: 'Cache read', image_input_price: 'Image input', image_output_price: 'Image output', per_request_price: 'Per image' }), ...props.labels }))
+const shown = (usd: unknown) => usd == null || usd === '' ? '—' : currencyRate.value ? Number(toCny(Number(usd)).toPrecision(12)) : Number(usd)
 const patch = computed(() => reference.value ? referencePricePatch(props.entry, reference.value) : {})
 const changes = computed(() => Object.entries(patch.value).filter(([key,value]) => props.entry[key as keyof PricingFormEntry] == null || Number(props.entry[key as keyof PricingFormEntry]) !== value).map(([key,value]) => ({key: key as keyof PricingFormEntry, value})))
 watch(() => JSON.stringify([props.entry.models, props.entry.billing_mode]), () => { generation++; opened.value = false; reference.value = null; loading.value = false; applied.value = false })
@@ -47,11 +62,18 @@ function apply() {
 }
 </script>
 <style scoped>
-.reference-maintenance { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
-.reference-maintenance small { font-size: 11px; line-height: 19px; }
-.reference-preview { width: 100%; border: 1px solid var(--ag-rule); background: var(--ag-paper); padding: 15px; }
-.reference-preview > p, .reference-maintenance > p { font-size: 12px; line-height: 19px; margin: 9px 0; }
-.reference-preview dl { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 9px; font-size: 12px; margin: 15px 0; }
-.reference-preview dd { margin: 0; text-align: right; }
-.reference-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 15px; }
+:root body .reference-button:is(:hover, :focus-visible):not(:disabled):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body .reference-button:disabled:not(#ag) { opacity: 1 !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+/* Right under the band, before the card's own body. */
+.reference-preview, .reference-applied { order: 1; grid-column: 1 / -1; }
+.reference-preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-rule); }
+:root body .reference-preview > p:not(#ag), :root body .reference-applied:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); background: var(--ag-paper); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+:root body .reference-preview > .reference-note:not(#ag), :root body .reference-applied:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .reference-preview > [role='alert']:not(#ag) { color: var(--ag-crit-ink) !important; }
+.reference-changes { display: grid; grid-template-columns: repeat(var(--rooms), minmax(0, 1fr)); gap: 1px; margin: 0; }
+.reference-changes > div { display: grid; align-content: center; justify-items: center; gap: 4px; min-height: 64px; padding: 8px; background: var(--ag-paper); text-align: center; }
+:root body .reference-changes dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .reference-changes dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: 20px; font-variant-numeric: tabular-nums; }
+:root body .reference-preview > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+@media (max-width: 767px) { .reference-changes { display: flex; flex-wrap: wrap; } .reference-changes > div { flex: 1 1 calc(50% - 1px); } }
 </style>

@@ -132,28 +132,29 @@ describe('OpenCodeGoUsageCell', () => {
     expect(wrapper.emitted<OpenCodeGoUsageState[]>('updated')?.[0]?.[0]).toEqual(next)
   })
 
-  it('shows a status badge when the snapshot status is not ok', () => {
+  it('says so when the snapshot status is not ok', () => {
     const wrapper = mount(OpenCodeGoUsageCell, {
       props: { account: account(usageState({ snapshot: { status: 'unauthorized', last_attempt_at: '2026-07-22T12:00:00Z', next_refresh_at: '2026-07-22T13:00:00Z' } })) }
     })
     const badge = wrapper.get('[data-testid="opencode-go-status-badge"]')
     expect(badge.text()).toBe('unauthorized')
-    expect(badge.classes()).toEqual(expect.arrayContaining(['bg-amber-100', 'text-amber-700']))
+    expect(badge.attributes('data-tone')).toBe('warn')
+    expect(badge.attributes('role')).toBe('alert')
   })
 
-  it('shows a red badge for failed snapshots', () => {
+  it('marks a failed snapshot as critical', () => {
     const wrapper = mount(OpenCodeGoUsageCell, {
       props: { account: account(usageState({ snapshot: { status: 'failed', last_attempt_at: '2026-07-22T12:00:00Z', next_refresh_at: '2026-07-22T13:00:00Z', last_error: 'http_error' } })) }
     })
     const badge = wrapper.get('[data-testid="opencode-go-status-badge"]')
     expect(badge.text()).toBe('failed')
-    expect(badge.classes()).toEqual(expect.arrayContaining(['bg-red-100', 'text-red-700']))
+    expect(badge.attributes('data-tone')).toBe('crit')
   })
 
   it('renders a dash when the account is not eligible or has no state', () => {
     const wrapper = mount(OpenCodeGoUsageCell, { props: { account: account(usageState({ eligible: false })) } })
     expect(wrapper.find('[data-testid="opencode-go-usage-cell"]').exists()).toBe(false)
-    expect(wrapper.text()).toBe('-')
+    expect(wrapper.text()).toBe('—')
   })
 
   it('reacts to an account snapshot update', async () => {

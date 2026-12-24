@@ -1,88 +1,88 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('admin.users.editUser')"
-    width="normal"
-    @close="$emit('close')"
-  >
-    <form v-if="user" id="edit-user-form" @submit.prevent="handleUpdateUser" class="space-y-5">
-      <div>
-        <label :for="`${fieldId}-email`" class="input-label">{{ t('admin.users.email') }}</label>
-        <input :id="`${fieldId}-email`" v-model="form.email" type="email" class="input" />
-      </div>
-      <div>
-        <label :for="`${fieldId}-password`" class="input-label">{{ t('admin.users.password') }}</label>
-        <div class="flex gap-2">
-          <div class="relative flex-1">
-            <input :id="`${fieldId}-password`" v-model="form.password" type="text" class="input pr-10" :placeholder="t('admin.users.enterNewPassword')" />
-            <button :aria-label="t('admin.users.copyPassword')" v-if="form.password" type="button" @click="copyPassword" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700" :class="passwordCopied ? 'text-green-500' : 'text-gray-400'">
-              <Icon name="check" size="sm" v-if="passwordCopied" />
-              <Icon name="clipboard" size="sm" v-else />
-            </button>
+  <BaseDialog :show="show" :title="t('admin.users.editUser')" width="wide" @close="$emit('close')">
+    <form v-if="user" id="edit-user-form" @submit.prevent="handleUpdateUser">
+      <div class="ag-sections">
+        <SetSection :title="t('admin.users.sections.account')" :level="4">
+          <div>
+            <label :for="`${fieldId}-email`" class="input-label">{{ t('admin.users.email') }}</label>
+            <input :id="`${fieldId}-email`" v-model="form.email" type="email" class="input" />
           </div>
-          <button :aria-label="t('admin.users.generatePassword')" type="button" @click="generatePassword" class="btn btn-secondary px-3">
-            <Icon name="refresh" size="md" />
-          </button>
-        </div>
+          <div>
+            <label :for="`${fieldId}-password`" class="input-label">{{ t('admin.users.password') }}</label>
+            <div class="ag-field-mark" :style="{ '--marks': form.password ? 2 : 1 }">
+              <input :id="`${fieldId}-password`" v-model="form.password" type="text" class="input" :placeholder="t('admin.users.passwordUnchanged')" />
+              <button type="button" :aria-label="t('admin.users.generatePassword')" :title="t('admin.users.generatePassword')" @click="generatePassword">
+                <Icon name="refresh" size="md" />
+              </button>
+              <button v-if="form.password" type="button" :aria-label="t('admin.users.copyPassword')" :title="t('admin.users.copyPassword')" @click="copyPassword">
+                <Icon :name="passwordCopied ? 'check' : 'clipboard'" size="md" />
+              </button>
+            </div>
+          </div>
+          <div>
+            <label :for="`${fieldId}-username`" class="input-label">{{ t('admin.users.username') }}</label>
+            <input :id="`${fieldId}-username`" v-model="form.username" type="text" class="input" :placeholder="t('common.optional')" />
+          </div>
+          <div>
+            <label :for="`${fieldId}-role`" class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
+            <Select :id="`${fieldId}-role`"
+              v-model="form.role"
+              :options="roleOptions"
+              :searchable="false"
+            />
+          </div>
+          <div class="ag-wide">
+            <label :for="`${fieldId}-notes`" class="input-label">{{ t('admin.users.notes') }}</label>
+            <textarea :id="`${fieldId}-notes`" v-model="form.notes" rows="2" class="input" :placeholder="t('common.optional')"></textarea>
+          </div>
+        </SetSection>
+        <SetSection :title="t('admin.users.sections.limits')" :level="4">
+          <div>
+            <label :for="`${fieldId}-concurrency`" class="input-label">{{ t('admin.users.columns.concurrency') }}</label>
+            <input :id="`${fieldId}-concurrency`"
+              v-model.number="form.concurrency"
+              type="number"
+              min="0"
+              step="1"
+              class="input"
+              :placeholder="t('admin.users.form.concurrencyPlaceholder')"
+              data-test="concurrency-input"
+            />
+            <p class="input-hint">{{ t('admin.users.form.concurrencyHint') }}</p>
+          </div>
+          <div>
+            <label :for="`${fieldId}-rpm-limit`" class="input-label">{{ t('admin.users.form.rpmLimit') }}</label>
+            <input :id="`${fieldId}-rpm-limit`"
+              v-model.number="form.rpm_limit"
+              type="number"
+              min="0"
+              step="1"
+              class="input"
+              :placeholder="t('admin.users.form.rpmLimitPlaceholder')"
+            />
+            <p class="input-hint">{{ t('admin.users.form.rpmLimitHint') }}</p>
+          </div>
+          <SettingRow
+            class="ag-wide"
+            :label="t('admin.users.form.balanceOverflowAdminAllowed')"
+            :hint="t('admin.users.form.balanceOverflowAdminAllowedHint')"
+            :control-id="`${fieldId}-switch-balance-overflow-admin-allowed`"
+          >
+            <Toggle :id="`${fieldId}-switch-balance-overflow-admin-allowed`"
+              compact
+              :aria-label="t('admin.users.form.balanceOverflowAdminAllowed')"
+              v-model="form.balance_overflow_admin_allowed" data-test="balance-overflow-admin-toggle"
+            />
+          </SettingRow>
+        </SetSection>
+        <UserAttributeForm v-model="form.customAttributes" :user-id="user?.id" :title="t('admin.users.sections.attributes')" />
       </div>
-      <div>
-        <label :for="`${fieldId}-username`" class="input-label">{{ t('admin.users.username') }}</label>
-        <input :id="`${fieldId}-username`" v-model="form.username" type="text" class="input" />
-      </div>
-      <div>
-        <label :for="`${fieldId}-role`" class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
-        <Select :id="`${fieldId}-role`"
-          v-model="form.role"
-          :options="roleOptions"
-          :searchable="false"
-        />
-      </div>
-      <div>
-        <label :for="`${fieldId}-notes`" class="input-label">{{ t('admin.users.notes') }}</label>
-        <textarea :id="`${fieldId}-notes`" v-model="form.notes" rows="3" class="input"></textarea>
-      </div>
-      <div>
-        <label :for="`${fieldId}-concurrency`" class="input-label">{{ t('admin.users.columns.concurrency') }}</label>
-        <input :id="`${fieldId}-concurrency`"
-          v-model.number="form.concurrency"
-          type="number"
-          min="0"
-          step="1"
-          class="input"
-          :placeholder="t('admin.users.form.concurrencyPlaceholder')"
-          data-test="concurrency-input"
-        />
-        <p class="input-hint">{{ t('admin.users.form.concurrencyHint') }}</p>
-      </div>
-      <div>
-        <label :for="`${fieldId}-rpm-limit`" class="input-label">{{ t('admin.users.form.rpmLimit') }}</label>
-        <input :id="`${fieldId}-rpm-limit`"
-          v-model.number="form.rpm_limit"
-          type="number"
-          min="0"
-          step="1"
-          class="input"
-          :placeholder="t('admin.users.form.rpmLimitPlaceholder')"
-        />
-        <p class="input-hint">{{ t('admin.users.form.rpmLimitHint') }}</p>
-      </div>
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <label :for="`${fieldId}-switch-balance-overflow-admin-allowed`" class="input-label">{{ t('admin.users.form.balanceOverflowAdminAllowed') }}</label>
-          <p class="input-hint">{{ t('admin.users.form.balanceOverflowAdminAllowedHint') }}</p>
-        </div>
-        <Toggle :id="`${fieldId}-switch-balance-overflow-admin-allowed`"
-          :aria-label="t('admin.users.form.balanceOverflowAdminAllowed')"
-          v-model="form.balance_overflow_admin_allowed" data-test="balance-overflow-admin-toggle"
-        />
-      </div>
-      <UserAttributeForm v-model="form.customAttributes" :user-id="user?.id" />
     </form>
     <template #footer>
-      <div class="flex justify-end gap-3">
+      <div>
         <button @click="$emit('close')" type="button" class="btn btn-secondary">{{ t('common.cancel') }}</button>
         <button type="submit" form="edit-user-form" :disabled="submitting" class="btn btn-primary">
-          {{ submitting ? t('admin.users.updating') : t('common.update') }}
+          {{ submitting ? t('common.saving') : t('common.save') }}
         </button>
       </div>
     </template>
@@ -102,6 +102,8 @@ import { adminAPI } from '@/api/admin'
 import type { AdminUser, UserAttributeValuesMap } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
 import UserAttributeForm from '@/components/user/UserAttributeForm.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/composables/useStepUp'
@@ -185,3 +187,12 @@ const handleUpdateUser = async () => {
   } finally { submitting.value = false }
 }
 </script>
+
+<style scoped>
+/* A mark that acts on the field stands inside it, as the last square of its room. */
+.ag-field-mark { position: relative; }
+:root body .ag-field-mark > .input:not(#ag) { padding-inline-end: calc(var(--ag-control) * var(--marks, 1) + 4px); }
+.ag-field-mark > button { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--ag-control); height: var(--ag-control); }
+.ag-field-mark > button + button { right: var(--ag-control); }
+.ag-field-mark > button:is(:hover, :focus-visible) { outline: 1px solid currentColor; outline-offset: -5px; }
+</style>

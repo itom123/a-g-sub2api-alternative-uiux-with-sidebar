@@ -1,62 +1,46 @@
 <template>
-  <section ref="workspace" aria-labelledby="prompt-events-title" class="audit-events py-6">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 id="prompt-events-title" class="text-base font-semibold text-gray-950 dark:text-white">{{ t('admin.promptAudit.events.title') }}</h2>
-        <p class="mt-1 text-sm text-gray-500 dark:text-dark-300">{{ t('admin.promptAudit.events.description') }}</p>
+  <!-- One list. Find by a word, a verdict or a level; eight more fields wait behind 更多条件. A row says who, what was
+       found, what was asked, where and when, on two lines; everything else opens with it. -->
+  <section ref="workspace" class="ag-sections audit-events" :aria-label="t('admin.promptAudit.events.title')">
+    <form class="ag-sections" @submit.prevent="applyFilters">
+      <RecordToolbar>
+        <template #search>
+          <div class="relative">
+            <Icon name="search" size="md" class="absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            <input v-model="localFilters.keyword" type="text" class="input" :aria-label="t('admin.promptAudit.events.keyword')" :placeholder="t('admin.promptAudit.events.keyword')" @change="filtersChanged" />
+          </div>
+        </template>
+        <template #primary><button type="submit" class="btn btn-primary">{{ t('common.search') }}</button></template>
+        <template #tools>
+          <button type="button" class="btn btn-secondary" :aria-expanded="moreOpen" :aria-controls="moreId" data-test="more-filters" @click="moreOpen = !moreOpen">
+            {{ t('admin.promptAudit.events.moreFilters') }}<template v-if="moreCount && !moreOpen"> · {{ moreCount }}</template>
+            <Icon :name="moreOpen ? 'chevronUp' : 'chevronDown'" size="sm" aria-hidden="true" />
+          </button>
+          <button type="button" class="btn btn-danger" data-test="filter-delete" @click="$emit('preview-delete')">{{ t('admin.promptAudit.events.deleteByFilter') }}</button>
+        </template>
+        <template #fields>
+          <Select v-model="localFilters.decision" :options="decisionOptions" :searchable="false" :aria-label="t('admin.promptAudit.events.decision')" @update:model-value="filtersChanged" />
+          <Select v-model="localFilters.risk_level" :options="riskOptions" :searchable="false" :aria-label="t('admin.promptAudit.events.risk')" @update:model-value="filtersChanged" />
+        </template>
+      </RecordToolbar>
+      <div v-if="moreOpen" :id="moreId" class="ag-form">
+        <div v-for="field in moreFields" :key="field.key">
+          <label class="input-label" :for="`${moreId}-${field.key}`">{{ t(`admin.promptAudit.events.${field.label}`) }}</label>
+          <input :id="`${moreId}-${field.key}`" v-model="localFilters[field.key]" :type="field.type" class="input" @change="filtersChanged" />
+        </div>
       </div>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="selectedIds.length === 0" @click="$emit('batch-delete')">
-          {{ t('admin.promptAudit.events.deleteSelected', { count: selectedIds.length }) }}
-        </button>
-        <button type="button" class="btn btn-danger btn-sm" data-test="filter-delete" @click="$emit('preview-delete')">
-          {{ t('admin.promptAudit.events.deleteByFilter') }}
-        </button>
-      </div>
-    </div>
-
-    <form class="event-filters mt-5" @submit.prevent="applyFilters">
-      <label class="text-xs text-gray-600 dark:text-dark-200">
-        <span>{{ t('admin.promptAudit.events.decision') }}</span>
-        <select v-model="localFilters.decision" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.decision')" @change="filtersChanged">
-          <option value="">{{ t('common.all') }}</option>
-          <option value="pass">{{ t('admin.promptAudit.decisions.pass') }}</option>
-          <option value="flag">{{ t('admin.promptAudit.decisions.flag') }}</option>
-          <option value="critical">{{ t('admin.promptAudit.decisions.critical') }}</option>
-        </select>
-      </label>
-      <label class="text-xs text-gray-600 dark:text-dark-200">
-        <span>{{ t('admin.promptAudit.events.risk') }}</span>
-        <select v-model="localFilters.risk_level" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.risk')" @change="filtersChanged">
-          <option value="">{{ t('common.all') }}</option>
-          <option value="low">{{ t('admin.promptAudit.riskLevels.low') }}</option>
-          <option value="medium">{{ t('admin.promptAudit.riskLevels.medium') }}</option>
-          <option value="high">{{ t('admin.promptAudit.riskLevels.high') }}</option>
-          <option value="critical">{{ t('admin.promptAudit.riskLevels.critical') }}</option>
-        </select>
-      </label>
-      <FilterInput v-model="localFilters.endpoint" :label="t('admin.promptAudit.events.endpoint')" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.group_id" :label="t('admin.promptAudit.events.groupId')" type="number" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.user_id" :label="t('admin.promptAudit.events.userId')" type="number" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.api_key_id" :label="t('admin.promptAudit.events.apiKeyId')" type="number" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.request_id" :label="t('admin.promptAudit.events.requestId')" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.prompt_hash" :label="t('admin.promptAudit.events.promptHash')" @change="filtersChanged" />
-      <FilterInput v-model="localFilters.keyword" :label="t('admin.promptAudit.events.keyword')" @change="filtersChanged" />
-      <label class="text-xs text-gray-600 dark:text-dark-200">
-        <span>{{ t('admin.promptAudit.events.startAt') }}</span>
-        <input v-model="localFilters.start_at" type="datetime-local" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.startAt')" @change="filtersChanged" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-dark-200">
-        <span>{{ t('admin.promptAudit.events.endAt') }}</span>
-        <input v-model="localFilters.end_at" type="datetime-local" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.endAt')" @change="filtersChanged" />
-      </label>
-      <div class="flex flex-wrap items-end gap-2">
-        <button type="submit" class="btn btn-primary btn-sm">{{ t('common.search') }}</button>
-        <button type="button" class="btn btn-ghost btn-sm" @click="resetFilters">{{ t('common.reset') }}</button>
-      </div>
+      <div v-if="filtered" class="ag-floor"><button type="button" class="btn btn-secondary" @click="resetFilters">{{ t('common.reset') }}</button></div>
     </form>
-    <div v-if="error" role="alert" class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">{{ error }}</div>
-    <div class="event-list mt-5">
+
+    <div v-if="selectedIds.length" class="ag-floor">
+      <button type="button" class="btn btn-secondary" @click="$emit('selection', [])">{{ t('admin.promptAudit.events.clearSelection') }}</button>
+      <button type="button" class="btn btn-secondary events-delete" @click="$emit('batch-delete')">{{ t('admin.promptAudit.events.deleteSelected', { count: selectedIds.length }) }}</button>
+    </div>
+    <template v-if="error">
+      <p role="alert" class="ag-room-state">{{ error }}</p>
+      <div class="ag-floor"><button type="button" class="btn btn-secondary" data-test="retry-events" @click="applyFilters">{{ t('admin.promptAudit.actions.retry') }}</button></div>
+    </template>
+    <div v-else class="event-list">
       <DataTable
         :columns="columns"
         :data="events"
@@ -69,45 +53,29 @@
         :selection-label="(row: PromptAuditEvent) => t('admin.promptAudit.events.selectEvent', { id: row.id })"
         @update:selected-keys="keys => emit('selection', keys.map(Number))"
       >
-        <template #empty>
-          <p class="px-4 py-8 text-center text-sm">{{ t('admin.promptAudit.events.empty') }}</p>
-        </template>
-        <template #cell-time="{ row }">
-          <time :datetime="row.created_at" class="text-xs tabular-nums">{{ formatDate(row.created_at) }}</time>
-        </template>
+        <template #empty><EmptyState :title="t('admin.promptAudit.events.empty')" /></template>
         <template #cell-identity="{ row, mobile }">
-          <dl :data-test="`event-${row.id}`" class="event-identity-list grid gap-1 text-left">
-            <div v-for="item in identity(row)" :key="item.label" class="event-identity">
-              <dt :class="{ 'sr-only': !mobile }" class="text-xs text-gray-500 dark:text-dark-400">{{ item.label }}</dt>
-              <dd class="flex min-w-0 items-center gap-2 text-xs">
-                <span class="min-w-0 flex-1"><BreakableText :value="item.value" /></span>
-                <button
-                  v-if="item.value"
-                  type="button"
-                  class="ag-row-action"
-                  :aria-label="`${t('common.copy')} ${item.label}`"
-                  :title="`${t('common.copy')} ${item.label}`"
-                  @click="copyToClipboard(item.value)"
-                >
-                  <Icon name="copy" size="sm" />
-                </button>
-              </dd>
-            </div>
-          </dl>
-        </template>
-        <template #cell-group="{ row }">
-          <span>{{ row.snapshot.group_name || '—' }}</span>
-        </template>
-        <template #cell-route="{ row }">
-          <p class="font-medium"><BreakableText :value="row.snapshot.endpoint" /></p>
-          <p class="mt-1 text-xs text-gray-500"><BreakableText :value="row.snapshot.model" /> · <BreakableText :value="row.snapshot.protocol" /> · {{ row.snapshot.stage || 'http' }}</p>
+          <div class="ag-cell-lines event-lines" :data-test="`event-${row.id}`" :title="[row.snapshot.username, row.snapshot.user_email, row.snapshot.api_key_name].filter(Boolean).join(' · ')">
+            <span><BreakableText :value="row.snapshot.user_email || row.snapshot.username" :whole="!mobile" /></span>
+            <span><template v-if="row.snapshot.username && row.snapshot.user_email"><span><BreakableText :value="row.snapshot.username" :whole="!mobile" /></span> · </template><span><BreakableText :value="row.snapshot.api_key_name" :whole="!mobile" /></span></span>
+          </div>
         </template>
         <template #cell-result="{ row }">
-          <span class="text-sm font-semibold" :class="decisionClass(row.decision)">{{ formatDecisionRisk(row.decision, row.risk_level) }}</span>
-          <p class="mt-1 text-xs text-gray-500">{{ formatCategories(row.categories) }}</p>
+          <div class="ag-cell-lines event-lines" :title="row.categories.length ? formatCategories(row.categories) : undefined">
+            <strong :data-tone="decisionTone(row.decision)">{{ formatDecisionRisk(row.decision, row.risk_level) }}</strong>
+            <span v-if="row.categories.length">{{ formatCategories(row.categories) }}</span>
+          </div>
         </template>
-        <template #cell-preview="{ row }">
-          <p class="line-clamp-3 text-gray-600 dark:text-dark-300">{{ row.snapshot.redacted_preview || '—' }}</p>
+        <template #cell-preview="{ row }"><p class="event-preview" :title="row.snapshot.redacted_preview || undefined">{{ row.snapshot.redacted_preview || '—' }}</p></template>
+        <template #cell-route="{ row, mobile }">
+          <div class="ag-cell-lines event-lines" :title="`${row.snapshot.protocol} · ${row.snapshot.stage || 'http'}`">
+            <span><BreakableText :value="row.snapshot.model" :whole="!mobile" /></span>
+            <span><BreakableText :value="row.snapshot.endpoint" :whole="!mobile" /></span>
+          </div>
+        </template>
+        <template #cell-group="{ row }"><span class="event-group" :title="row.snapshot.group_name || undefined">{{ row.snapshot.group_name || '—' }}</span></template>
+        <template #cell-time="{ row }">
+          <time :datetime="row.created_at" class="ag-cell-lines event-lines"><span>{{ formatDate(row.created_at) }}</span><span>{{ formatClock(row.created_at) }}</span></time>
         </template>
         <template #cell-actions="{ row, mobile }">
           <RowActions
@@ -120,20 +88,22 @@
           />
         </template>
       </DataTable>
-      <Pagination :total="total" :page="page" :page-size="pageSize" @update:page="$emit('page', $event)" @update:page-size="$emit('page-size', $event)" />
     </div>
+    <div v-if="!error && total > 0"><Pagination :total="total" :page="page" :page-size="pageSize" @update:page="$emit('page', $event)" @update:page-size="$emit('page-size', $event)" /></div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, reactive, ref, watch } from 'vue'
+import { computed, h, reactive, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useElementSize } from '@vueuse/core'
 import DataTable from '@/components/common/DataTable.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import Select from '@/components/common/Select.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import Icon from '@/components/icons/Icon.vue'
 import type { Column } from '@/components/common/types'
-import { useClipboard } from '@/composables/useClipboard'
 import Pagination from '@/components/common/Pagination.vue'
 import type { PromptAuditEvent, PromptEventFilters } from '../types'
 import { cloneData, emptyEventFilters, SCANNER_CATALOG } from '../viewModel'
@@ -156,48 +126,50 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 const localFilters = reactive<PromptEventFilters>(cloneData(props.filters))
 watch(() => props.filters, (value) => Object.assign(localFilters, cloneData(value)), { deep: true })
-const { copyToClipboard } = useClipboard()
+
+/** Conditions few searches need; the button that folds them says how many are set. */
+const moreFields = [
+  { key: 'start_at', label: 'startAt', type: 'datetime-local' },
+  { key: 'end_at', label: 'endAt', type: 'datetime-local' },
+  { key: 'endpoint', label: 'endpoint', type: 'text' },
+  { key: 'group_id', label: 'groupId', type: 'number' },
+  { key: 'user_id', label: 'userId', type: 'number' },
+  { key: 'api_key_id', label: 'apiKeyId', type: 'number' },
+  { key: 'request_id', label: 'requestId', type: 'text' },
+  { key: 'prompt_hash', label: 'promptHash', type: 'text' },
+] as const
+const moreId = useId()
+const moreOpen = ref(false)
+/** Something narrows the list, so there is something to reset. */
+const filtered = computed(() => Object.values(localFilters).some((value) => String(value ?? '').trim()))
+const moreCount = computed(() => moreFields.filter((field) => String(localFilters[field.key] ?? '').trim()).length)
+const decisionOptions = computed(() => [
+  { value: '', label: t('admin.promptAudit.events.allDecisions') },
+  ...[...DECISIONS].map((value) => ({ value, label: translateDecision(value) })),
+])
+const riskOptions = computed(() => [
+  { value: '', label: t('admin.promptAudit.events.allRisks') },
+  ...[...RISK_LEVELS].map((value) => ({ value, label: translateRiskLevel(value) })),
+])
 const workspace = ref<HTMLElement>()
 const { width } = useElementSize(workspace)
 const columns = computed<Column[]>(() => [
-  { key: 'time', label: t('admin.promptAudit.events.time'), width: 116, mobileRole: 'title' },
-  { key: 'identity', label: t('admin.promptAudit.events.identity'), width: 222, mobileRole: 'block' },
-  { key: 'group', label: t('admin.promptAudit.events.group'), width: 96, mobileRole: 'block' },
-  { key: 'route', label: t('admin.promptAudit.events.route'), width: 151, mobileRole: 'block' },
+  { key: 'identity', label: t('admin.promptAudit.events.account'), fullLabel: t('admin.promptAudit.events.identity'), width: 232, mobileRole: 'title' },
   { key: 'result', label: t('admin.promptAudit.events.result'), width: 136, mobileRole: 'lead' },
-  { key: 'preview', label: t('admin.promptAudit.events.preview'), width: 158, mobileRole: 'block' },
-  { key: 'actions', label: t('admin.promptAudit.common.actions'), width: 98 },
+  { key: 'preview', label: t('admin.promptAudit.events.preview'), width: 200, mobileRole: 'block' },
+  { key: 'route', label: t('admin.promptAudit.events.route'), width: 152, mobileRole: 'pair' },
+  { key: 'group', label: t('admin.promptAudit.events.group'), width: 104, mobileRole: 'pair' },
+  { key: 'time', label: t('admin.promptAudit.events.time'), width: 96, mobileRole: 'corner' },
+  { key: 'actions', label: t('admin.promptAudit.common.actions'), width: 96 },
 ])
 // Also allow the table's 44 px selection column.
 const compactCards = computed(() => width.value > 0 && width.value < columns.value.reduce((sum, column) => sum + (column.width || 0), 44))
 
-function identity(event: PromptAuditEvent) {
-  return [
-    { label: t('admin.promptAudit.events.user'), value: event.snapshot.username },
-    { label: t('admin.promptAudit.events.email'), value: event.snapshot.user_email },
-    { label: t('admin.promptAudit.events.apiKey'), value: event.snapshot.api_key_name },
-  ]
+// Add line break opportunities without inserting characters into copied text. A table cell keeps its one line `whole`.
+function BreakableText({ value, whole }: { value?: string; whole?: boolean }) {
+  return whole ? value || '—' : (value || '—').split(/([@./_-])/).map((part, index) => index % 2 ? [part, h('wbr')] : part)
 }
-
-// Add line break opportunities without inserting characters into copied text.
-function BreakableText({ value }: { value?: string }) {
-  return (value || '—').split(/([@./_-])/).map((part, index) => index % 2 ? [part, h('wbr')] : part)
-}
-
-const FilterInput = defineComponent({
-  props: { modelValue: { type: String, required: true }, label: { type: String, required: true }, type: { type: String, default: 'text' } },
-  emits: ['update:modelValue', 'change'],
-  setup(componentProps, { emit: componentEmit }) {
-    return () => h('label', { class: 'text-xs text-gray-600 dark:text-dark-200' }, [
-      h('span', componentProps.label),
-      h('input', {
-        value: componentProps.modelValue, type: componentProps.type, class: 'input mt-1 w-full', 'aria-label': componentProps.label,
-        onInput: (event: Event) => componentEmit('update:modelValue', (event.target as HTMLInputElement).value),
-        onChange: () => componentEmit('change'),
-      }),
-    ])
-  },
-})
+BreakableText.props = { value: String, whole: Boolean }
 
 function filtersChanged() {
   emit('filters-change', cloneData(localFilters))
@@ -212,12 +184,13 @@ function resetFilters() {
   applyFilters()
 }
 function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'medium' }).format(new Date(value))
+  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'short' }).format(new Date(value))
 }
-function decisionClass(decision: string): string {
-  if (decision === 'critical') return 'text-red-700 dark:text-red-300'
-  if (decision === 'flag') return 'text-amber-700 dark:text-amber-300'
-  return 'text-emerald-700 dark:text-emerald-300'
+function formatClock(value: string): string {
+  return new Intl.DateTimeFormat(locale.value, { timeStyle: 'medium' }).format(new Date(value))
+}
+function decisionTone(decision: string): 'warn' | 'crit' | undefined {
+  return decision === 'critical' ? 'crit' : decision === 'flag' ? 'warn' : undefined
 }
 const DECISIONS = new Set(['pass', 'flag', 'critical'])
 const RISK_LEVELS = new Set(['low', 'medium', 'high', 'critical'])
@@ -234,53 +207,25 @@ function translateCategory(category: string): string {
     : category
 }
 function formatDecisionRisk(decision: string, riskLevel: string): string {
-  return `${translateDecision(decision)} · ${translateRiskLevel(riskLevel)}`
+  // The verdict and the level can be the same word: it is said once.
+  return [...new Set([translateDecision(decision), translateRiskLevel(riskLevel)])].join(' · ')
 }
 function formatCategories(categories: string[]): string {
-  if (!categories.length) return '—'
   return categories.map(translateCategory).join(', ')
 }
 </script>
 
 <style scoped>
-.audit-events { container-type: inline-size; }
-.event-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: end;
-  gap: var(--ag-g-12);
-}
-.event-filters > * { min-width: 0; }
-.event-list { overflow-wrap: anywhere; }
-.event-list :deep(.data-card-list) { padding-inline: 0 !important; }
-.event-list :deep([data-field="identity"] > .data-card-label) { display: none; }
-.event-identity-list { container-type: inline-size; }
-.event-identity {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-}
-@container (min-width: 20rem) {
-  .event-identity:has(dt:not(.sr-only)) {
-    grid-template-columns: 6rem minmax(0, 1fr);
-    gap: var(--ag-g-7);
-  }
-}
-.event-list :deep(td) { white-space: normal; overflow-wrap: anywhere; }
-@container (min-width: 22rem) {
-  .event-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .event-filters label:has([type="datetime-local"]), .event-filters > div { grid-column: span 2; }
-}
-@container (min-width: 32rem) {
-  .event-filters label:has([type="datetime-local"]), .event-filters > div { grid-column: auto; }
-}
-@container (min-width: 48rem) {
-  .event-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@container (min-width: 64rem) {
-  .event-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@container (min-width: 96rem) {
-  .event-filters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-}
+/* The word comes before the button that looks for it, on a narrow frame too. */
+.audit-events :deep(.ag-record-primary) { order: 0; }
+:root body .events-delete:not(#ag) { color: var(--ag-crit-ink) !important; }
+/* Two lines a cell, each on one line of its own; the whole of a long name is its hint and opens with the row. */
+.event-lines { width: 100%; }
+:root body .event-list :deep(.table-wrapper) .event-lines > :is(span, strong):not(#ag):not(#ag), :root body .event-list :deep(.table-wrapper) .event-group:not(#ag) { display: block; overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+.event-preview { display: -webkit-box; overflow: hidden; margin: 0; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.event-list :deep(.data-card) .event-lines { overflow-wrap: anywhere; }
+.event-list :deep(.data-card) .event-group { white-space: normal; overflow-wrap: anywhere; }
+:root body .event-lines strong[data-tone='warn']:not(#ag):not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .event-lines strong[data-tone='crit']:not(#ag):not(#ag) { color: var(--ag-crit-ink) !important; }
+.event-lines strong[data-tone]::before { content: '▲ '; }
 </style>

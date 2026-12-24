@@ -1,62 +1,38 @@
 <template>
+  <!-- One provider as a row of the list: name, methods, three switches, actions, on the columns of the list's head. -->
   <div
-    :class="[
-      'group relative rounded-lg border transition-all',
-      enabled ? 'border-gray-200 dark:border-dark-600' : 'border-gray-200 bg-gray-50 opacity-50 dark:border-dark-700 dark:bg-dark-800/50',
-    ]"
+    class="provider-row"
+    :data-off="!enabled || undefined"
     :title="!enabled ? t('admin.settings.payment.typeDisabled') + ' — ' + t('admin.settings.payment.enableTypesFirst') : undefined"
   >
-    <div :class="[
-      'flex items-center justify-between px-4 py-2.5',
-      !enabled && 'pointer-events-none',
-    ]">
-      <!-- Left: icon + name + key badge + type badges -->
-      <div class="flex items-center gap-3">
-        <div :class="[
-          'rounded-md p-1.5',
-          provider.enabled && enabled ? 'bg-green-100 dark:bg-green-900/30' : 'bg-gray-100 dark:bg-dark-700',
-        ]">
-          <Icon
-            name="server"
-            size="sm"
-            :class="provider.enabled && enabled ? 'text-green-600 dark:text-green-400' : 'text-gray-400'"
-          />
-        </div>
-        <span class="text-sm font-medium text-gray-900 dark:text-white">{{ provider.name }}</span>
-        <span class="text-xs text-gray-400 dark:text-gray-500">{{ keyLabel }}</span>
-        <span v-if="provider.payment_mode" class="text-xs text-gray-400 dark:text-gray-500">· {{ modeLabel }}</span>
-        <span v-if="enabled && availableTypes.length" class="text-xs text-gray-300 dark:text-gray-600">|</span>
-        <div v-if="enabled" class="flex items-center gap-1">
-          <button
-            v-for="pt in availableTypes"
-            :key="pt.value"
-            type="button"
-            @click="emit('toggleType', pt.value)"
-            :class="[
-              'rounded px-2 py-0.5 text-xs font-medium transition-all',
-              isSelected(pt.value)
-                ? 'bg-primary-500 text-white'
-                : 'bg-gray-100 text-gray-400 dark:bg-dark-700 dark:text-gray-500',
-            ]"
-          >{{ pt.label }}</button>
-        </div>
+    <div class="provider-name">
+      <span>{{ provider.name }}</span>
+      <span>{{ keyLabel }}<template v-if="provider.payment_mode"> · {{ modeLabel }}</template></span>
+    </div>
+    <div class="provider-methods" :class="!enabled && 'pointer-events-none'">
+      <div v-if="enabled && availableTypes.length" class="ag-segmented ag-segmented-sm" role="group" :aria-label="t('admin.settings.payment.supportedTypes')">
+        <button
+          v-for="pt in availableTypes"
+          :key="pt.value"
+          type="button"
+          :aria-pressed="isSelected(pt.value)"
+          @click="emit('toggleType', pt.value)"
+        >{{ pt.label }}</button>
       </div>
-
-      <!-- Right: toggles + actions -->
-      <div class="flex items-center gap-4">
-        <ToggleSwitch :label="t('common.enabled')" :checked="provider.enabled" @toggle="emit('toggleField', 'enabled')" />
-        <ToggleSwitch :label="t('admin.settings.payment.refundEnabled')" :checked="provider.refund_enabled" @toggle="emit('toggleField', 'refund_enabled')" />
-        <ToggleSwitch v-if="provider.refund_enabled" :label="t('admin.settings.payment.allowUserRefund')" :checked="provider.allow_user_refund" @toggle="emit('toggleField', 'allow_user_refund')" />
-        <div class="border-l border-gray-200 pl-3 dark:border-dark-600">
-          <RowActions
-            :label="`${t('common.actions')} · ${provider.name}`"
-            :actions="[
-              { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => emit('edit') },
-              { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => emit('delete') }
-            ]"
-          />
-        </div>
-      </div>
+      <span v-else-if="!enabled">{{ t('admin.settings.payment.typeDisabled') }}</span>
+    </div>
+    <ToggleSwitch :class="!enabled && 'pointer-events-none'" :label="t('common.enabled')" :checked="provider.enabled" @toggle="emit('toggleField', 'enabled')" />
+    <ToggleSwitch :class="!enabled && 'pointer-events-none'" :label="t('admin.settings.payment.refundEnabled')" :checked="provider.refund_enabled" @toggle="emit('toggleField', 'refund_enabled')" />
+    <ToggleSwitch v-if="provider.refund_enabled" :class="!enabled && 'pointer-events-none'" :label="t('admin.settings.payment.allowUserRefund')" :checked="provider.allow_user_refund" @toggle="emit('toggleField', 'allow_user_refund')" />
+    <span v-else class="provider-none" aria-hidden="true">—</span>
+    <div class="provider-actions" :class="!enabled && 'pointer-events-none'">
+      <RowActions
+        :label="`${t('common.actions')} · ${provider.name}`"
+        :actions="[
+          { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => emit('edit') },
+          { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => emit('delete') }
+        ]"
+      />
     </div>
   </div>
 </template>
@@ -65,7 +41,6 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RowActions from '@/components/common/RowActions.vue'
-import Icon from '@/components/icons/Icon.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
 import type { ProviderInstance } from '@/types/payment'
 import type { TypeOption } from './providerConfig'
@@ -107,3 +82,24 @@ function isSelected(type: string): boolean {
   return Array.isArray(props.provider.supported_types) && props.provider.supported_types.includes(type)
 }
 </script>
+
+<style scoped>
+.provider-row { display: grid; grid-template-columns: var(--provider-columns); align-items: center; justify-items: center; min-width: 0; min-height: 64px; }
+.provider-name { display: grid; justify-self: start; min-width: 0; padding: 8px 8px 8px 0; }
+:root body .provider-name > :first-child:not(#ag) { font-weight: 600; line-height: 24px; overflow-wrap: anywhere; }
+:root body .provider-name > :last-child:not(#ag), :root body .provider-methods > span:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
+.provider-methods { display: grid; justify-items: center; width: 100%; padding-inline: 8px; }
+:root body .provider-methods > .ag-segmented:not(#ag) { display: grid; width: auto; max-width: 100%; }
+.provider-actions { justify-self: end; padding-inline-end: 16px; }
+.provider-row[data-off] > :is(.record-switch, .provider-actions) { opacity: .5; }
+.provider-row :deep(.record-switch-name) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* A narrow frame: name and actions on one line, then the methods, then each switch with its word. */
+@container provider-list (max-width: 52rem) {
+  .provider-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-block: 8px; }
+  .provider-actions { grid-row: 1; grid-column: 2; padding-inline-end: 8px; }
+  .provider-methods { grid-column: 1 / -1; justify-items: stretch; padding: 4px 16px 4px 0; }
+  .provider-none { display: none; }
+  .provider-row :deep(.record-switch) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--ag-control); padding-inline-end: 16px; }
+  .provider-row :deep(.record-switch-name) { position: static; width: auto; height: auto; clip-path: none; }
+}
+</style>

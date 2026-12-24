@@ -1,128 +1,141 @@
 <template>
-  <BaseDialog :show="userId !== null" :title="detail?.email || t('engagement.title')" width="extra-wide" @close="emit('close')">
-    <p v-if="loading" class="ag-engagement-muted" role="status">{{ t('engagement.detail.loading') }}</p>
-    <div v-else-if="error" class="ag-engagement-error" role="alert">
-      <span>{{ error }}</span><button class="btn btn-secondary btn-sm" type="button" @click="load(userId)">{{ t('engagement.retry') }}</button>
+  <BaseDialog :show="userId !== null" :title="title" width="extra-wide" @close="emit('close')">
+    <!-- The four figures stand in the order of the table's columns; under them four views, each a pair of rooms. -->
+    <div v-if="!detail" class="ag-sections">
+      <p v-if="loading" class="ag-room-state" role="status">{{ t('engagement.detail.loading') }}</p>
+      <template v-else-if="error">
+        <p class="ag-room-state" role="alert">{{ error }}</p>
+        <div class="ag-floor"><button class="btn btn-secondary" type="button" @click="load(userId)">{{ t('engagement.retry') }}</button></div>
+      </template>
     </div>
-    <div v-if="detail" class="ag-engagement-detail" data-testid="engagement-detail">
-      <header class="ag-engagement-profile">
-        <span class="ag-engagement-state"><SignalIcon :aspect="conditionSignal(detail.condition)" :label="t(`engagement.conditions.${detail.condition}`)" aria-hidden="true" />{{ t(`engagement.conditions.${detail.condition}`) }}</span>
-        <span v-if="detail.username">{{ detail.username }}</span>
-        <span class="ag-engagement-muted">{{ t('engagement.level', { level: detail.level }) }}</span>
-      </header>
-      <dl class="ag-engagement-detail-stats">
-        <div><dt>{{ t('engagement.columns.p7') }}</dt><dd data-testid="engagement-detail-p7">{{ percent(detail.forecast.p_topup_7d) }}</dd></div>
-        <div><dt>{{ t('engagement.detail.next') }}</dt><dd>{{ nextTopupText(t, detail.forecast.next_topup_days) }}</dd></div>
-        <div><dt>{{ t('engagement.detail.balance') }}</dt><dd>{{ formatCny(detail.balance) }}<small>{{ runwayText(t, detail.runway_days) }}</small></dd></div>
-        <div><dt>{{ t('engagement.detail.expectedDaily') }}</dt><dd>{{ formatCny(detail.expected_daily_spend) }}</dd></div>
+    <div v-else class="ag-sections" data-testid="engagement-detail">
+      <dl class="ag-rooms ag-figures" data-pair style="--ag-rooms: 4" data-testid="engagement-detail-stats">
+        <div>
+          <dt>{{ t('engagement.columns.state') }}</dt>
+          <dd class="engagement-condition" :data-tone="['warn', 'crit'].includes(conditionTone(detail.condition)) ? conditionTone(detail.condition) : undefined">{{ t(`engagement.conditions.${detail.condition}`) }}</dd>
+          <dd class="ag-figure-note">{{ t('engagement.level', { level: detail.level }) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('engagement.detail.expectedDaily') }}</dt>
+          <dd>{{ formatCny(detail.expected_daily_spend) }}</dd>
+          <dd class="ag-figure-note" :title="t('engagement.detail.trend')">{{ detail.trend === null ? t('engagement.detail.trendNone') : t('engagement.detail.trendValue', { value: signedPercent(detail.trend) }) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('engagement.detail.balance') }}</dt>
+          <dd>{{ formatCny(detail.balance) }}</dd>
+          <dd class="ag-figure-note">{{ runwayText(t, detail.runway_days) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('engagement.columns.p7') }}</dt>
+          <dd data-testid="engagement-detail-p7">{{ percent(detail.forecast.p_topup_7d) }}</dd>
+          <dd class="ag-figure-note" :title="t('engagement.detail.next')">{{ t('engagement.detail.nextValue', { when: nextTopupText(t, detail.forecast.next_topup_days) }) }}</dd>
+        </div>
       </dl>
-      <div class="ag-engagement-detail-grid">
-        <section class="card ag-engagement-section">
-          <h4 class="ag-chart-title">{{ t('engagement.detail.forecast') }}</h4>
-          <dl class="ag-engagement-horizons">
-            <div><dt>{{ t('engagement.detail.p1') }}</dt><dd>{{ percent(detail.forecast.p_topup_1d) }}</dd></div>
-            <div><dt>{{ t('engagement.detail.p7') }}</dt><dd>{{ percent(detail.forecast.p_topup_7d) }}</dd></div>
-            <div><dt>{{ t('engagement.detail.p30') }}</dt><dd>{{ percent(detail.forecast.p_topup_30d) }}</dd></div>
-          </dl>
-          <figure class="ag-engagement-figure">
-            <figcaption>{{ t('engagement.detail.topupCurve') }}</figcaption>
-            <div class="ag-engagement-plot"><Line :data="topupChart" :options="percentOptions" :aria-label="t('engagement.detail.topupCurve')" role="img" /></div>
-          </figure>
-          <dl class="ag-engagement-facts">
-            <div><dt>{{ t('engagement.detail.amount') }}</dt><dd>{{ formatCny(detail.typical_topup) }}</dd></div>
-            <div><dt>{{ t('engagement.detail.hazardToday') }}</dt><dd>{{ percent(detail.topup_hazard_today) }}</dd></div>
-          </dl>
-          <h5>{{ t('engagement.detail.drivers') }}</h5>
-          <ul v-if="detail.drivers?.length" class="ag-engagement-drivers" data-layout="list">
-            <li v-for="driver in detail.drivers" :key="driver.feature" :data-effect="driver.effect > 0 ? 'up' : 'down'">{{ driverText(t, driver) }}</li>
-          </ul>
-          <p v-else class="ag-engagement-muted">{{ t('engagement.detail.noDrivers') }}</p>
-        </section>
-        <section class="card ag-engagement-section">
-          <h4 class="ag-chart-title">{{ t('engagement.detail.spending') }}</h4>
-          <dl class="ag-engagement-horizons ag-engagement-spend-estimates">
-            <div><dt>{{ t('engagement.detail.spend7') }}</dt><dd>{{ formatCny(detail.forecast.spend_7d.mean) }}<small>{{ range(detail.forecast.spend_7d) }}</small></dd></div>
-            <div><dt>{{ t('engagement.detail.spend30') }}</dt><dd>{{ formatCny(detail.forecast.spend_30d.mean) }}<small>{{ range(detail.forecast.spend_30d) }}</small></dd></div>
-          </dl>
-          <figure class="ag-engagement-figure">
-            <figcaption>{{ t('engagement.detail.spendCurve') }}</figcaption>
-            <div class="ag-engagement-plot"><Line :data="spendChart" :options="moneyOptions" :plugins="[spendTheme]" :aria-label="t('engagement.detail.spendCurve')" role="img" /></div>
-            <p class="ag-engagement-muted">{{ t('engagement.detail.spendKey') }}</p>
-          </figure>
-          <dl class="ag-engagement-facts">
-            <div><dt>{{ t('engagement.detail.pAlive') }}</dt><dd>{{ percent(detail.p_alive) }}</dd></div>
-            <div><dt>{{ t('engagement.detail.activeDay') }}</dt><dd>{{ percent(detail.active_day_chance) }}</dd></div>
-            <div><dt>{{ t('engagement.detail.meanPaidDay') }}</dt><dd>{{ formatCny(detail.mean_paid_day) }}</dd></div>
-            <div><dt>{{ t('engagement.detail.balanceShare') }}</dt><dd>{{ percent(detail.balance_share) }}</dd></div>
-            <div><dt>{{ t('engagement.detail.trend') }}</dt><dd>{{ detail.trend === null ? t('engagement.detail.trendNone') : signedPercent(detail.trend) }}</dd></div>
-          </dl>
-        </section>
-        <section class="card ag-engagement-section">
-          <h4 class="ag-chart-title">{{ t('engagement.detail.balanceAndHistory') }}</h4>
-          <dl class="ag-engagement-facts">
-            <div><dt>{{ t('engagement.detail.runway') }}</dt><dd>{{ runwayText(t, detail.runway_days) }}</dd></div>
-            <div><dt>{{ t('engagement.detail.deplete7') }}</dt><dd>{{ percent(detail.forecast.p_deplete_7d) }}</dd></div>
-            <div><dt>{{ t('engagement.detail.depletion') }}</dt><dd>{{ nextTopupText(t, detail.forecast.depletion_days) }}</dd></div>
-          </dl>
-          <h5>{{ t('engagement.detail.history') }}</h5>
-          <ul v-if="detail.topup_history?.length" class="ag-engagement-models">
-            <li v-for="move in detail.topup_history.slice(0, 10)" :key="move.at + move.amount">
-              <span>{{ formatDateTime(move.at) }}<small>{{ move.source === 'admin' ? t('engagement.detail.sourceAdmin') : t('engagement.detail.sourcePayment') }}</small></span>
-              <strong>{{ formatCny(move.amount) }}</strong>
-            </li>
-          </ul>
-          <p v-else class="ag-engagement-muted">{{ t('engagement.detail.noHistory') }}</p>
-        </section>
-        <section class="card ag-engagement-section">
-          <h4 class="ag-chart-title">{{ t('engagement.detail.usagePattern') }}</h4>
-          <dl class="ag-engagement-facts">
-            <div><dt>{{ t('engagement.detail.peakHours') }}</dt><dd>{{ hoursRange(detail.peak_hours) }}</dd></div>
-            <div><dt>{{ t('engagement.detail.weekdays') }}</dt><dd>{{ busiestDays }}</dd></div>
-          </dl>
-          <h5>{{ t('engagement.detail.models') }}</h5>
-          <ul v-if="detail.models?.length" class="ag-engagement-models">
-            <li v-for="model in detail.models" :key="model.model"><span>{{ model.model }}</span><strong>{{ percent(model.share) }}</strong></li>
-          </ul>
-          <p v-else class="ag-engagement-muted">{{ t('engagement.detail.noUsage') }}</p>
-        </section>
-      </div>
-      <section class="card ag-engagement-section">
-        <h4 class="ag-chart-title">{{ t('engagement.detail.engagement') }}</h4>
-        <dl class="ag-engagement-facts">
-          <div><dt>{{ t('engagement.detail.levelProgress') }}</dt><dd>{{ percent(detail.level_progress) }}</dd></div>
-          <div><dt>{{ t('engagement.detail.lifetimePoints') }}</dt><dd>{{ whole(detail.lifetime_points) }}</dd></div>
-          <div><dt>{{ t('engagement.detail.points30') }}</dt><dd>{{ whole(detail.points_30d) }}</dd></div>
-          <div><dt>{{ t('engagement.detail.commitment') }}</dt><dd>{{ t('engagement.detail.commitmentValue', { value: detail.engagement.commitment }) }}</dd></div>
-          <div><dt>{{ t('engagement.detail.weeks') }}</dt><dd>{{ detail.engagement.qualifying_weeks }} / {{ detail.engagement.lifetime_weeks }}</dd></div>
-          <div><dt>{{ t('engagement.detail.tenure') }}</dt><dd>{{ t('engagement.detail.days', { count: detail.engagement.tenure_days }) }}</dd></div>
-          <div><dt>{{ t('engagement.detail.vitality') }}</dt><dd>{{ percent(detail.vitality) }}</dd></div>
-          <div><dt>{{ t('engagement.detail.reserve') }}</dt><dd>{{ reserveDays }}</dd></div>
-          <div><dt>{{ t('engagement.detail.sustainable') }}</dt><dd>{{ percent(detail.sustainable_share) }}</dd></div>
+      <ViewTabs v-model="view" :tabs="views" :label="t('engagement.overview.customers')" :id-base="idBase" />
+
+      <div :id="`${idBase}-panel-${view}`" class="engagement-panel" role="tabpanel" :aria-labelledby="`${idBase}-tab-${view}`" tabindex="0">
+        <template v-if="view === 'forecast'">
+          <div class="ag-rooms" data-stack>
+            <section class="ag-section">
+              <TitleCard :level="4" :title="t('engagement.detail.chance')">
+                <template #left><span class="engagement-reading"><span>{{ t('engagement.detail.p1') }}</span><strong>{{ percent(detail.forecast.p_topup_1d) }}</strong></span></template>
+                <template #right><span class="engagement-reading"><span>{{ t('engagement.detail.p30') }}</span><strong>{{ percent(detail.forecast.p_topup_30d) }}</strong></span></template>
+              </TitleCard>
+              <figure class="engagement-figure">
+                <div class="engagement-plot"><Line :data="topupChart" :options="percentOptions" :aria-label="t('engagement.detail.topupCurve')" role="img" /></div>
+                <figcaption>{{ t('engagement.detail.topupCurve') }}</figcaption>
+              </figure>
+            </section>
+            <section class="ag-section">
+              <TitleCard :level="4" :title="t('engagement.detail.cumulative')">
+                <template #left><span class="engagement-reading" :title="range(detail.forecast.spend_7d)"><span>{{ t('engagement.detail.p7') }}</span><strong>{{ formatCny(detail.forecast.spend_7d.mean) }}</strong></span></template>
+                <template #right><span class="engagement-reading" :title="range(detail.forecast.spend_30d)"><span>{{ t('engagement.detail.p30') }}</span><strong>{{ formatCny(detail.forecast.spend_30d.mean) }}</strong></span></template>
+              </TitleCard>
+              <figure class="engagement-figure">
+                <div class="engagement-plot"><Line :data="spendChart" :options="moneyOptions" :plugins="[spendTheme]" :aria-label="t('engagement.detail.spendCurve')" role="img" /></div>
+                <figcaption>{{ t('engagement.detail.spendKey') }}</figcaption>
+              </figure>
+            </section>
+          </div>
+          <SetSection :level="4" bare :title="t('engagement.detail.drivers')">
+            <ul v-if="detail.drivers?.length" class="ag-rooms engagement-drivers" data-stack :style="{ '--ag-rooms': Math.min(4, detail.drivers.length) }">
+              <li v-for="driver in detail.drivers" :key="driver.feature"><span :data-effect="driver.effect > 0 ? 'up' : 'down'">{{ driverText(t, driver) }}</span></li>
+            </ul>
+            <p v-else class="engagement-none">{{ t('engagement.detail.noDrivers') }}</p>
+          </SetSection>
+        </template>
+
+        <div v-else-if="view === 'habits'" class="ag-rooms" data-stack>
+          <SetSection :level="4" bare :title="t('engagement.detail.spending')">
+            <FactList :columns="1" :facts="spendingFacts" />
+          </SetSection>
+          <SetSection :level="4" bare :title="t('engagement.detail.usagePattern')">
+            <FactList :columns="1" :facts="usageFacts" />
+          </SetSection>
+        </div>
+
+        <div v-else-if="view === 'money'" class="ag-rooms" data-stack>
+          <SetSection :level="4" bare :title="t('engagement.detail.outlook')">
+            <FactList :columns="1" :facts="moneyFacts" />
+          </SetSection>
+          <SetSection :level="4" bare :title="t('engagement.detail.history')">
+            <FactList v-if="detail.topup_history?.length" :columns="1" :facts="historyFacts" />
+            <p v-else class="ag-room-state">{{ t('engagement.detail.noHistory') }}</p>
+          </SetSection>
+        </div>
+
+        <!-- Nine readings, nine equal rooms: the view is as high as the others, so the rooms share its height. A phone reads
+             them as a list, name and figure on one line. -->
+        <FactList v-else-if="phone" :columns="1" :facts="indicatorFacts" />
+        <dl v-else class="ag-rooms ag-figures" data-words data-pair style="--ag-rooms: 3">
+          <div v-for="fact in indicatorFacts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
         </dl>
-      </section>
+      </div>
     </div>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, CategoryScale, Filler, LinearScale, LineElement, PointElement, Tooltip, type Plugin } from 'chart.js'
 import { Line } from '@/components/charts/runtime'
-import SignalIcon from '@/components/common/SignalIcon.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
+import FactList, { type Fact } from '@/components/common/FactList.vue'
 import { engagementAPI, type EngagementDetail, type EngagementInterval } from '@/api/admin/engagement'
-import { conditionSignal, driverText, hoursRange, nextTopupText, percent, runwayText } from './engagement'
+import { conditionTone, driverText, hoursRange, nextTopupText, percent, pinTicks, runwayText } from './engagement'
 import { formatCny, toCny } from '@/utils/currency'
 import { formatDateTime } from '@/utils/format'
+import { usePhoneWidth } from '@/composables/usePhoneWidth'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip)
 
 const props = defineProps<{ userId: number | null }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
+const phone = usePhoneWidth()
+
+type View = 'forecast' | 'habits' | 'money' | 'indicators'
+const idBase = useId()
+const view = ref<View>('forecast')
+const views = computed(() => [
+  { value: 'forecast' as const, label: t('engagement.detail.forecast') },
+  { value: 'habits' as const, label: t('engagement.detail.habits') },
+  { value: 'money' as const, label: t('engagement.detail.topups') },
+  { value: 'indicators' as const, label: t('engagement.detail.engagement') },
+])
 
 const detail = ref<EngagementDetail | null>(null)
+const title = computed(() => {
+  const customer = detail.value
+  if (!customer) return t('engagement.title')
+  // A long address may break after its @, never inside a word.
+  const email = customer.email.replace('@', '@\u200b')
+  return customer.username ? `${customer.username} · ${email}` : email
+})
 const loading = ref(false)
 const error = ref('')
 let controller: AbortController | undefined
@@ -130,6 +143,7 @@ let controller: AbortController | undefined
 async function load(id: number | null) {
   controller?.abort()
   detail.value = null
+  view.value = 'forecast'
   error.value = ''
   loading.value = false
   if (id === null) return
@@ -157,7 +171,7 @@ function signedPercent(value: number): string {
 }
 
 function range(iv: EngagementInterval): string {
-  return ` ${t('engagement.detail.interval', { low: formatCny(iv.p10), high: formatCny(iv.p90) })}`
+  return t('engagement.detail.interval', { low: formatCny(iv.p10), high: formatCny(iv.p90) })
 }
 
 const busiestDays = computed(() => {
@@ -174,6 +188,52 @@ const reserveDays = computed(() => {
   return t('engagement.detail.reserveDays', { days: Math.round(m.reserve / m.upkeep) })
 })
 
+const spendingFacts = computed<Fact[]>(() => {
+  const d = detail.value
+  return d ? [
+    { label: t('engagement.detail.pAlive'), value: percent(d.p_alive) },
+    { label: t('engagement.detail.activeDay'), value: percent(d.active_day_chance) },
+    { label: t('engagement.detail.meanPaidDay'), value: formatCny(d.mean_paid_day) },
+    { label: t('engagement.detail.balanceShare'), value: percent(d.balance_share) },
+  ] : []
+})
+const usageFacts = computed<Fact[]>(() => {
+  const d = detail.value
+  return d ? [
+    { label: t('engagement.detail.peakHours'), value: hoursRange(d.peak_hours) },
+    { label: t('engagement.detail.weekdays'), value: busiestDays.value },
+    ...(d.models?.length ? d.models.map((model) => ({ label: model.model, value: percent(model.share) })) : [{ label: t('engagement.detail.models'), value: '' }]),
+  ] : []
+})
+const moneyFacts = computed<Fact[]>(() => {
+  const d = detail.value
+  return d ? [
+    { label: t('engagement.detail.amount'), value: formatCny(d.typical_topup) },
+    { label: t('engagement.detail.hazardToday'), value: percent(d.topup_hazard_today) },
+    { label: t('engagement.detail.deplete7'), value: percent(d.forecast.p_deplete_7d) },
+    { label: t('engagement.detail.depletion'), value: nextTopupText(t, d.forecast.depletion_days) },
+  ] : []
+})
+const historyFacts = computed<Fact[]>(() => (detail.value?.topup_history ?? []).slice(0, 10).map((move) => ({
+  label: `${formatDateTime(move.at).split(/[ ,]/)[0]} · ${t(move.source === 'admin' ? 'engagement.detail.sourceAdmin' : 'engagement.detail.sourcePayment')}`,
+  value: formatCny(move.amount),
+  title: formatDateTime(move.at),
+})))
+const indicatorFacts = computed<Fact[]>(() => {
+  const d = detail.value
+  return d ? [
+    { label: t('engagement.detail.levelProgress'), value: percent(d.level_progress) },
+    { label: t('engagement.detail.lifetimePoints'), value: whole(d.lifetime_points) },
+    { label: t('engagement.detail.points30'), value: whole(d.points_30d) },
+    { label: t('engagement.detail.commitment'), value: t('engagement.detail.commitmentValue', { value: d.engagement.commitment }) },
+    { label: t('engagement.detail.weeks'), value: `${d.engagement.qualifying_weeks} / ${d.engagement.lifetime_weeks}` },
+    { label: t('engagement.detail.tenure'), value: t('engagement.detail.days', { count: d.engagement.tenure_days }) },
+    { label: t('engagement.detail.vitality'), value: percent(d.vitality) },
+    { label: t('engagement.detail.reserve'), value: reserveDays.value },
+    { label: t('engagement.detail.sustainable'), value: percent(d.sustainable_share) },
+  ] : []
+})
+
 /** The page's ink and a pale wash of it, read from the theme, for the datasets that draw their own strokes. */
 function inks(): { ink: string; wash: string } {
   const value = getComputedStyle(document.documentElement).getPropertyValue('--ag-ink').trim() || '#000000'
@@ -187,7 +247,7 @@ const days30 = computed(() => Array.from({ length: 30 }, (_, k) => t('engagement
 
 const topupChart = computed(() => ({
   labels: days30.value,
-  datasets: [{ label: t('engagement.detail.topupCurve'), data: (detail.value?.forecast.topup_cdf ?? []).map((p) => Math.round(p * 1000) / 10), fill: false, tension: 0.2 }],
+  datasets: [{ label: t('engagement.detail.chance'), data: (detail.value?.forecast.topup_cdf ?? []).map((p) => Math.round(p * 1000) / 10), fill: false, tension: 0.2 }],
 }))
 
 const spendChart = computed(() => {
@@ -239,13 +299,45 @@ const baseOptions = {
   elements: { point: { radius: 0, hitRadius: 12 } },
 }
 
+type Reading = { dataset: { label?: string }; parsed: { y: number | null } }
+const reads = (say: (value: number) => string) => ({ legend: { display: false }, tooltip: { callbacks: { label: (item: Reading) => `${item.dataset.label}: ${say(item.parsed.y ?? 0)}` } } })
+
 const percentOptions = {
   ...baseOptions,
-  scales: { y: { min: 0, max: 100, ticks: { callback: (value: string | number) => `${value}%` } }, x: { ticks: { maxTicksLimit: 5, maxRotation: 0 } } },
+  plugins: reads((value) => `${value}%`),
+  scales: { y: { min: 0, max: 100, ticks: { callback: (value: string | number) => `${value}%` } }, x: pinTicks([0, 10, 19, 29]) },
 }
 
-const moneyOptions = {
-  ...baseOptions,
-  scales: { y: { beginAtZero: true, ticks: { callback: (value: string | number) => `¥${Number(value).toLocaleString()}` } }, x: { ticks: { maxTicksLimit: 5, maxRotation: 0 } } },
-}
+// The first day, today and the last day, and the middle between each two.
+const moneyOptions = computed(() => {
+  const today = Math.max(0, Math.min(30, detail.value?.history.length ?? 0) - 1)
+  const ahead = detail.value?.forecast.spend_path?.length ?? 0
+  const points = [0, Math.round(today / 2), today, today + Math.round(ahead / 2), today + ahead]
+  return {
+    ...baseOptions,
+    plugins: reads((value) => `¥${value.toFixed(2)}`),
+    scales: { y: { beginAtZero: true, ticks: { callback: (value: string | number) => `¥${Number(value).toLocaleString()}` } }, x: pinTicks([...new Set(points)]) },
+  }
+})
 </script>
+
+<style scoped>
+.engagement-condition[data-tone]::before { content: '▲ '; }
+/* A chart's two readings flank its name, on the same two lines in both rooms. */
+.engagement-reading { display: grid; margin: auto; text-align: center; font-variant-numeric: tabular-nums; }
+:root body .engagement-reading > span:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+.engagement-reading > strong { font-size: var(--ag-type-body); line-height: 20px; }
+.engagement-figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; margin: 0; padding: calc(var(--ag-u) * 1.5) calc(var(--ag-u) * 1.5) var(--ag-u); }
+.engagement-plot { position: relative; min-width: 0; height: 240px; }
+:root body .engagement-figure > figcaption:not(#ag) { font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+/* Every view fills the same height, so choosing one moves nothing but its own content. */
+.engagement-panel { display: grid; grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; gap: 1px; background: var(--ag-rule); }
+.engagement-panel > .ag-facts { background: var(--ag-paper); }
+.engagement-panel > .ag-figures { grid-auto-rows: minmax(0, 1fr); }
+@media (min-width: 768px) { .engagement-panel { min-height: 464px; } }
+.engagement-drivers { margin: 0; padding: 0; list-style: none; }
+.engagement-drivers > li { display: flex; align-items: center; justify-content: center; min-height: 64px; padding: 8px var(--ag-u); text-align: center; text-wrap: balance; }
+.engagement-drivers [data-effect='up']::before { content: '↑ '; }
+.engagement-drivers [data-effect='down']::before { content: '↓ '; }
+:root body .engagement-none:not(#ag) { margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+</style>

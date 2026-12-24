@@ -1,37 +1,20 @@
 <template>
   <header class="ag-app-header glass sticky top-0 z-30 border-y border-gray-200/50 dark:border-dark-700/50">
     <div class="ag-header-content flex items-center justify-between gap-3 px-4 md:px-6">
-      <!-- Menu toggle -->
-      <button
-        type="button"
-        @click="toggleMobileSidebar"
-        class="ag-sidebar-toggle flex h-9 w-9 shrink-0 items-center justify-center"
-        :class="{ 'lg:hidden': !appStore.sidebarCollapsed, 'ag-glitch-in': glitchingIn }"
-        :aria-label="t('common.toggleMenu')"
-        :aria-expanded="isDesktop ? !appStore.sidebarCollapsed : appStore.mobileOpen"
-        aria-controls="app-sidebar"
-      >
-        <AgGlitchMark :size="36" decorative />
-      </button>
-
-      <!-- Location: zone / page. Below 1024px it wraps onto its own row under the actions. -->
-      <div class="ag-header-location min-w-0 flex-1">
-        <nav class="ag-breadcrumb" :aria-label="t('nav.breadcrumb')" data-testid="header-breadcrumb">
-          <template v-if="sectionLabel">
-            <span class="ag-breadcrumb-zone"><span class="ag-zone-mark" aria-hidden="true"></span>{{ sectionLabel }}</span>
-            <span class="ag-breadcrumb-sep" aria-hidden="true">/</span>
-          </template>
-          <h1 class="ag-breadcrumb-page hidden lg:block" :title="pageTitle">{{ pageTitle }}</h1>
-          <span class="ag-breadcrumb-page lg:hidden" aria-current="page">{{ pageTitle }}</span>
-        </nav>
-        <p v-if="pageDescription" class="ag-header-description hidden xl:block" :title="pageDescription">
-          {{ pageDescription }}
-        </p>
-      </div>
-
-      <!-- Right: the tools in one tight cluster (palette, notices, docs, language, rate), a rule, then the account
-           readouts (plan, cash) and the account. Every panel hangs from the header's bottom rule (useHeaderPanel). -->
-      <div class="ag-header-actions flex min-w-0 items-center justify-end">
+      <!-- Left: open the index, find a page, read the notices. -->
+      <div class="ag-header-actions ag-header-lead">
+        <!-- Menu toggle -->
+        <button
+          type="button"
+          @click="toggleMobileSidebar"
+          class="ag-sidebar-toggle flex h-9 w-9 shrink-0 items-center justify-center"
+          :class="{ 'lg:hidden': !appStore.sidebarCollapsed, 'ag-glitch-in': glitchingIn }"
+          :aria-label="t('common.toggleMenu')"
+          :aria-expanded="isDesktop ? !appStore.sidebarCollapsed : appStore.mobileOpen"
+          aria-controls="app-sidebar"
+        >
+          <AgGlitchMark :size="36" decorative />
+        </button>
         <div class="ag-header-tools">
           <!-- Command palette (Ctrl/⌘ K); phones navigate through the drawer -->
           <button
@@ -44,32 +27,27 @@
             @click="openPalette"
           >
             <Icon name="search" size="sm" />
-            <span class="sr-only 2xl:not-sr-only">{{ t('nav.palette.open') }}</span>
+            <span class="sr-only">{{ t('nav.palette.open') }}</span>
             <kbd class="ag-kbd hidden xl:inline">{{ shortcutLabel }}</kbd>
           </button>
 
-          <div v-if="user" class="hidden xl:block"><AnnouncementBell class="ag-header-menu ag-header-menu-icon" /></div>
-
-          <a
-            v-if="docUrl"
-            :href="docUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="ag-header-action hidden xl:inline-flex"
-            :aria-label="t('nav.docs')"
-            :title="t('nav.docs')"
-          >
-            <Icon name="book" size="sm" />
-            <span class="hidden 2xl:inline">{{ t('nav.docs') }}</span>
-          </a>
-
-          <div class="hidden xl:block"><LocaleSwitcher /></div>
-          <div class="hidden xl:block"><CurrencyMenu /></div>
+          <div v-if="user" class="hidden sm:block"><AnnouncementBell class="ag-header-menu ag-header-menu-icon" /></div>
         </div>
+      </div>
 
-        <!-- One rule parts the tools from the account readouts (no boxes; ag-system.css §4). -->
-        <span v-if="user" class="ag-header-divider hidden sm:block" aria-hidden="true"></span>
+      <!-- The page's title card, on the axis of the page below. Its squares take the colour of the part it belongs to. -->
+      <div class="ag-header-location min-w-0">
+        <nav class="ag-breadcrumb" :aria-label="t('nav.breadcrumb')" data-testid="header-breadcrumb">
+          <template v-if="sectionLabel">
+            <span class="sr-only">{{ sectionLabel }}</span>
+          </template>
+          <h1 class="ag-breadcrumb-page" :title="pageDescription || pageTitle">{{ pageTitle }}</h1>
+        </nav>
+      </div>
 
+      <!-- Right: what you have, then the account. Set-once choices (language, currency, docs) live in the account
+           menu at every width. -->
+      <div class="ag-header-actions flex min-w-0 items-center justify-end">
         <!-- Subscription Progress (for users with active subscriptions; not mounted at all when the feature is off) -->
         <SubscriptionProgressMini v-if="user && subscriptionFeatureEnabled" />
 
@@ -91,11 +69,11 @@
             @click="cashPanel.toggle"
           >
             <span class="ag-header-readout-caption">
-              {{ t('subscriptionProgress.cashBalance') }}<span v-if="frozenBalance > 0" class="hidden xl:inline"> · {{ balanceFrozenLabel }}</span>
+              {{ t('subscriptionProgress.cashBalance') }}
             </span>
             <span class="ag-header-readout-value ag-header-cash-value">{{ compactCash }}</span>
             <span v-if="compactCash !== formatHeaderMoney(availableBalance)" class="sr-only">{{ formatHeaderMoney(availableBalance) }}</span>
-            <span v-if="frozenBalance > 0" class="sr-only xl:hidden">{{ balanceFrozenLabel }}</span>
+            <span v-if="frozenBalance > 0" class="sr-only">{{ balanceFrozenLabel }}</span>
           </button>
           <div
             v-if="cashPanel.open.value"
@@ -105,7 +83,6 @@
             role="dialog"
             :aria-label="t('subscriptionProgress.cashBalance')"
           >
-            <p class="ag-hang-head"><span><span class="ag-hang-prompt" aria-hidden="true">&gt;</span>{{ t('subscriptionProgress.cashBalance') }}</span></p>
             <dl class="ag-hang-rows">
               <div><dt>{{ balanceAvailableText }}</dt><dd>{{ formatHeaderMoney(availableBalance) }}</dd></div>
               <div><dt>{{ balanceFrozenText }}</dt><dd :class="{ 'ag-hang-frozen': frozenBalance > 0 }">{{ formatHeaderMoney(frozenBalance) }}</dd></div>
@@ -129,10 +106,6 @@
               <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName">
               <span v-else>{{ userInitials }}</span>
             </span>
-            <span class="hidden max-w-48 text-left 2xl:block">
-              <span class="block truncate text-sm font-semibold" :title="displayName">{{ displayName }}</span>
-              <span class="ag-header-account-role block text-xs">{{ t('admin.users.roles.' + user.role) }}</span>
-            </span>
           </button>
 
           <div
@@ -142,7 +115,7 @@
             :aria-label="t('common.userMenu')"
             class="ag-hang-panel ag-hang-menu"
             data-flush="true"
-            :style="[accountPanel.style.value, { '--ag-hang-width': '16rem' }]"
+            :style="[accountPanel.style.value, { '--ag-hang-width': '19rem' }]"
           >
             <div class="ag-hang-menu-user">
               <div class="break-words text-sm font-semibold">{{ displayName }}</div>
@@ -156,13 +129,14 @@
               <div v-if="frozenBalance > 0" class="ag-hang-frozen mt-1 text-xs">{{ balanceFrozenText }} {{ formatHeaderMoney(frozenBalance) }}</div>
             </div>
 
-            <div class="ag-hang-menu-tools xl:hidden">
+            <div class="ag-hang-menu-tools">
               <LocaleSwitcher />
-              <CurrencyMenu embedded />
-              <AnnouncementBell />
+              <CurrencyMenu v-model:open="rateOpen" embedded />
+              <AnnouncementBell class="sm:hidden" />
             </div>
+            <div v-if="rateOpen" class="ag-hang-menu-rate" role="region" :aria-label="t('common.currency.title')" data-testid="account-rate"><CurrencyDetails /></div>
             <div class="ag-hang-menu-section">
-              <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="dropdown-item xl:hidden" @click="closeDropdown">
+              <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="dropdown-item" @click="closeDropdown">
                 <Icon name="book" size="sm" />{{ t('nav.docs') }}
               </a>
               <router-link to="/profile" @click="closeDropdown" class="dropdown-item">
@@ -213,6 +187,7 @@ import SubscriptionProgressMini from '@/components/common/SubscriptionProgressMi
 import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
 import Icon from '@/components/icons/Icon.vue'
 import CurrencyMenu from '@/components/common/CurrencyMenu.vue'
+import CurrencyDetails from '@/components/common/CurrencyDetails.vue'
 import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveRouteMetaKeys } from '@/router/title'
@@ -234,6 +209,8 @@ const dropdownRef = ref<HTMLElement | null>(null)
 const cashRef = ref<HTMLElement | null>(null)
 const accountPanel = useHeaderPanel(dropdownRef)
 const cashPanel = useHeaderPanel(cashRef)
+const rateOpen = ref(false)
+watch(accountPanel.open, () => { rateOpen.value = false })
 const contactInfo = computed(() => appStore.contactInfo)
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
 const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')

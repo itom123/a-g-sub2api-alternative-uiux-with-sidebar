@@ -2,13 +2,17 @@ export default {
   audit: {
     title: '操作日志',
     description: '记录管理员与用户的管理面操作，请求头凭证仅保留首尾、请求体已脱敏。日志无法单条删除，全量清理需二次验证。',
-    clearAll: '全部清理',
+    clearAll: '清空日志',
     empty: '暂无操作日志',
-    loadFailed: '加载操作日志失败',
+    noMatches: '没有符合条件的操作日志',
+    loadFailed: '操作日志加载失败',
     filters: {
-      all: '全部',
+      allMethods: '全部请求方法',
+      allAuthMethods: '全部认证方式',
+      allResults: '全部结果',
+      allTime: '全部时间',
       q: '关键字',
-      qPlaceholder: '路径 / 动作 / 操作者邮箱',
+      qPlaceholder: '路径、动作、操作者邮箱',
       actorEmail: '操作者邮箱',
       action: '动作',
       clientIp: '客户端 IP',
@@ -41,12 +45,12 @@ export default {
       extra: '附加信息'
     },
     clearConfirm: {
-      title: '清理全部操作日志',
-      message: '此操作将永久删除所有操作日志，且不可恢复。清理动作本身会被留痕记录。确定继续吗？',
+      title: '清空操作日志',
+      message: '全部操作日志永久删除，无法恢复。\n清空这一步本身会留下记录。',
       totpTitle: '输入二次验证码',
-      totpHint: '清理操作日志需要现场验证 TOTP 验证码。',
-      success: '已清理 {count} 条操作日志',
-      failed: '清理操作日志失败'
+      totpHint: '清空操作日志需要二次验证码。',
+      success: '已删除 {count} 条操作日志',
+      failed: '清空操作日志失败'
     }
   }
 }

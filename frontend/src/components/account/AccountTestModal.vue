@@ -51,7 +51,7 @@
           :disabled="loadingModels || status === 'connecting'"
           value-key="id"
           label-key="display_name"
-          :placeholder="loadingModels ? t('common.loading') + '...' : t('admin.accounts.selectTestModel')"
+          :placeholder="loadingModels ? t('common.loading') : t('admin.accounts.selectTestModel')"
         />
       </div>
 

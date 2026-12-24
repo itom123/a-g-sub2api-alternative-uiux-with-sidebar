@@ -129,10 +129,13 @@ export const glaudAPI = {
   }
 }
 
+/** What the service itself says. The transport's own English ("Request failed with status code 500") is left out: for that
+ *  every place has a sentence in the reader's language. */
 export function httpFailure(error: unknown) {
-  return (typeof error === 'object' && error !== null ? error : {}) as {
+  const failure = (typeof error === 'object' && error !== null ? error : {}) as {
     status?: number; code?: string; reason?: string; error?: string; message?: string
   }
+  return /^(Request failed with status code|Network error\b)/i.test(failure.message ?? '') ? { ...failure, message: undefined } : failure
 }
 
 export function isAccessDenied(error: unknown) {

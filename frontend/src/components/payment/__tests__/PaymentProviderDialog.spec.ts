@@ -89,7 +89,7 @@ function mountDialog(options: { editing?: ProviderInstance | null } = {}) {
           props: ['modelValue', 'options', 'disabled'],
           template: '<div />',
         },
-        ToggleSwitch: {
+        Toggle: {
           template: '<div />',
         },
       },
@@ -193,8 +193,13 @@ describe('PaymentProviderDialog payment guide', () => {
     ;(wrapper.vm as unknown as { reset: (key: string) => void }).reset(providerKey)
     await nextTick()
 
+    // The guide waits behind its named disclosure; opening it shows this provider's own summary.
+    const guide = wrapper.get('button[title="View payment guide"]')
+    expect(guide.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.text()).not.toContain(messages[summaryKey])
+    await guide.trigger('click')
+    expect(guide.attributes('aria-expanded')).toBe('true')
     expect(wrapper.text()).toContain(messages[summaryKey])
-    expect(wrapper.find('button[title="View payment guide"]').exists()).toBe(true)
   })
 
   it('shows Airwallex webhook event and API version guidance with the webhook URL', async () => {
@@ -263,7 +268,7 @@ describe('PaymentProviderDialog payment guide', () => {
     ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(provider)
     await nextTick()
 
-    await wrapper.find('button.btn-sm').trigger('click')
+    await wrapper.get('[data-testid="provider-add-method"]').trigger('click')
     await nextTick()
 
     const inputs = wrapper.findAll('input[type="text"]')
@@ -310,7 +315,7 @@ describe('PaymentProviderDialog payment guide', () => {
     ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(provider)
     await nextTick()
 
-    await wrapper.find('button.btn-sm').trigger('click')
+    await wrapper.get('[data-testid="provider-add-method"]').trigger('click')
     await nextTick()
 
     const inputs = wrapper.findAll('input[type="text"]')

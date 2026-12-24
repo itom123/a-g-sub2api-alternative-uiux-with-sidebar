@@ -370,7 +370,8 @@ describe('EditAccountModal', () => {
     const wrapper = mountModal(account)
 
     expect(wrapper.findComponent(ModelWhitelistSelectorStub).exists()).toBe(false)
-    await wrapper.get('[data-testid="edit-openai-passthrough-model-filter"]').setValue(true)
+    expect(wrapper.get('[data-testid="edit-openai-passthrough-model-filter"]').attributes('aria-checked')).toBe('false')
+    await wrapper.get('[data-testid="edit-openai-passthrough-model-filter"]').trigger('click')
     await wrapper.get('[data-testid="rewrite-to-snapshot"]').trigger('click')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
@@ -382,6 +383,21 @@ describe('EditAccountModal', () => {
     wrapper.unmount()
   })
 
+  it.each([
+    ['nothing', {}, false],
+    ['a switch', { openai_passthrough: true }, true],
+    ['a choice', { openai_compact_mode: 'force_on' }, true],
+    ['a restriction', { openai_image_size_tiers: ['1K'] }, true]
+  ])('the folded section says that something in it is set: %s', (_, extra, said) => {
+    const account = buildAccount()
+    account.extra = extra
+    const wrapper = mountModal(account)
+    const advanced = wrapper.get('[data-testid="account-advanced"]')
+    expect(advanced.get('[data-fold]').attributes('aria-expanded')).toBe('false')
+    expect(advanced.text().includes('admin.accounts.sections.inUse')).toBe(said)
+    wrapper.unmount()
+  })
+
   it('loads the saved model filter and removes it when passthrough is disabled', async () => {
     const account = buildAccount()
     account.extra = { openai_passthrough: true, openai_passthrough_model_filter: true }
@@ -389,7 +405,7 @@ describe('EditAccountModal', () => {
     checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
     const wrapper = mountModal(account)
 
-    expect(wrapper.get<HTMLInputElement>('[data-testid="edit-openai-passthrough-model-filter"]').element.checked).toBe(true)
+    expect(wrapper.get('[data-testid="edit-openai-passthrough-model-filter"]').attributes('aria-checked')).toBe('true')
     expect(wrapper.findComponent(ModelWhitelistSelectorStub).exists()).toBe(true)
     await wrapper.get('[data-testid="edit-openai-passthrough-toggle"]').trigger('click')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
@@ -1742,9 +1758,13 @@ describe('EditAccountModal', () => {
 
     expect(wrapper.text()).toContain('admin.accounts.openai.codexImageTool')
     expect(wrapper.text()).toContain('admin.accounts.openai.codexImageToolDesc')
-    expect(wrapper.text()).toContain('admin.accounts.openai.codexImageToolEnabledDesc')
 
-    await wrapper.get('button[data-testid="codex-image-tool-enabled"]').trigger('click')
+    const imageTool = wrapper.get<HTMLSelectElement>('[data-testid="edit-codex-image-tool-select"]')
+    expect(imageTool.element.value).toBe('disabled')
+    expect([...imageTool.element.options].map(option => option.value)).toEqual(['inherit', 'enabled', 'disabled', 'block'])
+    await imageTool.setValue('enabled')
+    // The field says what its present choice does.
+    expect(wrapper.text()).toContain('admin.accounts.openai.codexImageToolEnabledDesc')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
     expect(updateAccountMock).toHaveBeenCalledTimes(1)
@@ -1762,7 +1782,7 @@ describe('EditAccountModal', () => {
 
     const wrapper = mountModal(account)
 
-    await wrapper.get('button[data-testid="codex-image-tool-disabled"]').trigger('click')
+    await wrapper.get('[data-testid="edit-codex-image-tool-select"]').setValue('disabled')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
     expect(updateAccountMock).toHaveBeenCalledTimes(1)
@@ -1783,9 +1803,11 @@ describe('EditAccountModal', () => {
     const wrapper = mountModal(account)
 
     expect(wrapper.text()).toContain('admin.accounts.openai.codexImageToolBlock')
-    expect(wrapper.text()).toContain('admin.accounts.openai.codexImageToolBlockDesc')
 
-    await wrapper.get('button[data-testid="codex-image-tool-block"]').trigger('click')
+    const imageTool = wrapper.get<HTMLSelectElement>('[data-testid="edit-codex-image-tool-select"]')
+    expect(imageTool.element.value).toBe('enabled')
+    await imageTool.setValue('block')
+    expect(wrapper.text()).toContain('admin.accounts.openai.codexImageToolBlockDesc')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
     expect(updateAccountMock).toHaveBeenCalledTimes(1)
@@ -1805,7 +1827,9 @@ describe('EditAccountModal', () => {
 
     const wrapper = mountModal(account)
 
-    await wrapper.get('button[data-testid="codex-image-tool-inherit"]').trigger('click')
+    const imageTool = wrapper.get<HTMLSelectElement>('[data-testid="edit-codex-image-tool-select"]')
+    expect(imageTool.element.value).toBe('block')
+    await imageTool.setValue('inherit')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
     expect(updateAccountMock).toHaveBeenCalledTimes(1)
@@ -1827,9 +1851,11 @@ describe('EditAccountModal', () => {
 
     const wrapper = mountModal(account)
     expect(wrapper.text()).toContain('admin.accounts.openai.codexVideoReadBridge')
-    expect(wrapper.text()).toContain('admin.accounts.openai.codexVideoReadBridgeBadgeEnabled')
+    const bridge = wrapper.get<HTMLSelectElement>('[data-testid="edit-codex-video-read-bridge-select"]')
+    expect(bridge.element.value).toBe('enabled')
+    expect([...bridge.element.options].map(option => option.value).sort()).toEqual(['disabled', 'enabled', 'inherit'])
 
-    await wrapper.get('button[data-testid="codex-video-read-bridge-disabled"]').trigger('click')
+    await bridge.setValue('disabled')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
     expect(updateAccountMock).toHaveBeenCalledTimes(1)
@@ -1838,12 +1864,12 @@ describe('EditAccountModal', () => {
     expect(updateAccountMock.mock.calls[0]?.[1]?.extra?.openai).toEqual({ keep_me: 'ok' })
 
     updateAccountMock.mockClear()
-    await wrapper.get('button[data-testid="codex-video-read-bridge-enabled"]').trigger('click')
+    await bridge.setValue('enabled')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
     expect(updateAccountMock.mock.calls[0]?.[1]?.extra?.codex_video_read_bridge).toBe(true)
 
     updateAccountMock.mockClear()
-    await wrapper.get('button[data-testid="codex-video-read-bridge-inherit"]').trigger('click')
+    await bridge.setValue('inherit')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
     expect(updateAccountMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('codex_video_read_bridge')
     expect(updateAccountMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('codex_video_read_bridge_enabled')
@@ -1863,12 +1889,12 @@ describe('EditAccountModal', () => {
     const wrapper = mountModal(account)
     expect(wrapper.text()).toContain('admin.accounts.openai.codexVideoReadBridge')
     expect(wrapper.text()).toContain('admin.accounts.openai.codexVideoReadBridgeApiKeyDesc')
-    expect(wrapper.text()).toContain('admin.accounts.openai.codexVideoReadBridgeBadgeEnabled')
-    expect(wrapper.find('button[data-testid="codex-video-read-bridge-inherit"]').exists()).toBe(false)
-    expect(wrapper.find('button[data-testid="codex-video-read-bridge-enabled"]').exists()).toBe(true)
-    expect(wrapper.find('button[data-testid="codex-video-read-bridge-disabled"]').exists()).toBe(true)
+    const bridge = wrapper.get<HTMLSelectElement>('[data-testid="edit-codex-video-read-bridge-select"]')
+    expect(bridge.element.value).toBe('enabled')
+    // An API key has no channel to follow: on or off, nothing else.
+    expect([...bridge.element.options].map(option => option.value).sort()).toEqual(['disabled', 'enabled'])
 
-    await wrapper.get('button[data-testid="codex-video-read-bridge-disabled"]').trigger('click')
+    await bridge.setValue('disabled')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
     expect(updateAccountMock).toHaveBeenCalledTimes(1)
     expect(updateAccountMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('codex_video_read_bridge')
@@ -1876,29 +1902,31 @@ describe('EditAccountModal', () => {
     expect(updateAccountMock.mock.calls[0]?.[1]?.extra?.openai).toEqual({ keep_me: 'ok' })
 
     updateAccountMock.mockClear()
-    await wrapper.get('button[data-testid="codex-video-read-bridge-enabled"]').trigger('click')
+    await bridge.setValue('enabled')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
     expect(updateAccountMock.mock.calls[0]?.[1]?.extra?.codex_video_read_bridge).toBe(true)
     wrapper.unmount()
 
-    // Unset API key defaults to disabled badge.
+    // Unset API key defaults to disabled.
     const defaultAPIKey = buildAccount()
     defaultAPIKey.type = 'apikey'
     defaultAPIKey.extra = {}
     const defaultWrapper = mountModal(defaultAPIKey)
-    expect(defaultWrapper.text()).toContain('admin.accounts.openai.codexVideoReadBridgeBadgeDisabled')
+    expect(defaultWrapper.get<HTMLSelectElement>('[data-testid="edit-codex-video-read-bridge-select"]').element.value).toBe('disabled')
     defaultWrapper.unmount()
   })
 
   it('hides Codex video_read bridge control for setup-token and spark shadow accounts', () => {
     const setupTokenWrapper = mountModal(buildOpenAISetupTokenAccount())
-    expect(setupTokenWrapper.find('[data-testid="codex-video-read-bridge-enabled"]').exists()).toBe(false)
+    expect(setupTokenWrapper.find('[data-testid="edit-codex-image-tool-select"]').exists()).toBe(true)
+    expect(setupTokenWrapper.find('[data-testid="edit-codex-video-read-bridge-select"]').exists()).toBe(false)
     setupTokenWrapper.unmount()
 
     const shadowAccount = buildAccount()
     shadowAccount.parent_account_id = 99
     const shadowWrapper = mountModal(shadowAccount)
-    expect(shadowWrapper.find('[data-testid="codex-video-read-bridge-enabled"]').exists()).toBe(false)
+    expect(shadowWrapper.find('[data-testid="edit-codex-image-tool-select"]').exists()).toBe(true)
+    expect(shadowWrapper.find('[data-testid="edit-codex-video-read-bridge-select"]').exists()).toBe(false)
     shadowWrapper.unmount()
   })
 
@@ -2165,8 +2193,8 @@ describe('EditAccountModal OpenAI 自动使用重置卡', () => {
     expect(parent.find('[data-testid="auto-reset-credit-settings"]').exists()).toBe(true)
     expect((parent.get('[data-testid="auto-reset-credit-5h-threshold"]').element as HTMLInputElement).value).toBe('100')
     expect((parent.get('[data-testid="auto-reset-credit-7d-threshold"]').element as HTMLInputElement).value).toBe('100')
-    expect((parent.get('[data-testid="auto-reset-credit-5h-condition"]').element as HTMLInputElement).checked).toBe(true)
-    expect((parent.get('[data-testid="auto-reset-credit-7d-condition"]').element as HTMLInputElement).checked).toBe(true)
+    expect(parent.get('[data-testid="auto-reset-credit-5h-condition"]').attributes('aria-checked')).toBe('true')
+    expect(parent.get('[data-testid="auto-reset-credit-7d-condition"]').attributes('aria-checked')).toBe('true')
     expect(parent.get('[data-testid="auto-reset-credit-5h-threshold"]').attributes('disabled')).toBeDefined()
     parent.unmount()
 
@@ -2212,7 +2240,7 @@ describe('EditAccountModal OpenAI 自动使用重置卡', () => {
     updateAccountMock.mockResolvedValue(account)
     const wrapper = mountModal(account)
     await wrapper.get('[data-testid="auto-reset-credit-enabled"]').trigger('click')
-    await wrapper.get('[data-testid="auto-reset-credit-5h-condition"]').setValue(false)
+    await wrapper.get('[data-testid="auto-reset-credit-5h-condition"][aria-checked="true"]').trigger('click')
     expect(wrapper.get('[data-testid="auto-reset-credit-5h-threshold"]').attributes('disabled')).toBeDefined()
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
@@ -2228,8 +2256,8 @@ describe('EditAccountModal OpenAI 自动使用重置卡', () => {
   it('开启后不能取消所有触发条件', async () => {
     const wrapper = mountModal(buildOpenAIOAuthParentAccount())
     await wrapper.get('[data-testid="auto-reset-credit-enabled"]').trigger('click')
-    await wrapper.get('[data-testid="auto-reset-credit-5h-condition"]').setValue(false)
-    await wrapper.get('[data-testid="auto-reset-credit-7d-condition"]').setValue(false)
+    await wrapper.get('[data-testid="auto-reset-credit-5h-condition"][aria-checked="true"]').trigger('click')
+    await wrapper.get('[data-testid="auto-reset-credit-7d-condition"][aria-checked="true"]').trigger('click')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
     expect(updateAccountMock).not.toHaveBeenCalled()
     wrapper.unmount()
@@ -2254,7 +2282,7 @@ describe('EditAccountModal OpenAI 自动使用重置卡', () => {
     updateAccountMock.mockResolvedValue(account)
     const wrapper = mountModal(account)
     await wrapper.get('[data-testid="auto-reset-credit-5h-threshold"]').setValue('0')
-    await wrapper.get('[data-testid="auto-reset-credit-5h-condition"]').setValue(false)
+    await wrapper.get('[data-testid="auto-reset-credit-5h-condition"][aria-checked="true"]').trigger('click')
     await wrapper.get('[data-testid="auto-reset-credit-7d-threshold"]').setValue('100')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
@@ -2275,7 +2303,7 @@ describe('EditAccountModal OpenAI 自动使用重置卡', () => {
     const wrapper = mountModal(account)
     await wrapper.get('[data-testid="auto-reset-credit-enabled"]').trigger('click')
     await wrapper.get('[data-testid="auto-reset-credit-5h-threshold"]').setValue('0')
-    await wrapper.get('[data-testid="auto-reset-credit-5h-condition"]').setValue(false)
+    await wrapper.get('[data-testid="auto-reset-credit-5h-condition"][aria-checked="true"]').trigger('click')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
     expect(updateAccountMock).toHaveBeenCalledTimes(1)
@@ -2289,7 +2317,7 @@ describe('EditAccountModal OpenAI 自动使用重置卡', () => {
     expect(firstExtra).not.toHaveProperty('auto_reset_credit_5h_threshold')
 
     // 关闭总开关后即使双条件都取消勾选也允许保存
-    await wrapper.get('[data-testid="auto-reset-credit-7d-condition"]').setValue(false)
+    await wrapper.get('[data-testid="auto-reset-credit-7d-condition"][aria-checked="true"]').trigger('click')
     await wrapper.get('[data-testid="auto-reset-credit-enabled"]').trigger('click')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
     expect(updateAccountMock).toHaveBeenCalledTimes(2)
@@ -2301,8 +2329,8 @@ describe('EditAccountModal OpenAI 自动使用重置卡', () => {
 
     // 切换回无 *_disabled 字段的存量账号时默认双选
     await wrapper.setProps({ account: { ...buildOpenAIOAuthParentAccount(), id: 88, extra: {} } })
-    expect((wrapper.get('[data-testid="auto-reset-credit-5h-condition"]').element as HTMLInputElement).checked).toBe(true)
-    expect((wrapper.get('[data-testid="auto-reset-credit-7d-condition"]').element as HTMLInputElement).checked).toBe(true)
+    expect(wrapper.get('[data-testid="auto-reset-credit-5h-condition"]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.get('[data-testid="auto-reset-credit-7d-condition"]').attributes('aria-checked')).toBe('true')
     wrapper.unmount()
   })
 

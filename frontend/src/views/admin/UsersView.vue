@@ -1,30 +1,92 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
-      <!-- Single Row: Search, Filters, and Actions -->
+    <TablePageLayout ref="listPage" class="ag-users" :cards="compactCards">
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <!-- Left: Search + Active Filters -->
-          <div class="flex min-w-0 basis-full flex-wrap items-center gap-3 md:basis-auto md:flex-1">
-            <!-- Search Box -->
-            <div class="relative w-full md:w-64">
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                v-model="searchQuery"
-                type="text"
-                :placeholder="t('admin.users.searchUsers')"
-                :aria-label="t('admin.users.searchUsers')"
-                :title="t('admin.users.searchUsers')"
-                :data-ag-short-prompt="t('common.search')"
-                class="input pl-10"
-                @input="handleSearch"
-              />
-            </div>
-
+        <RecordToolbar>
+          <template #search>
+            <SearchInput
+              v-model="searchQuery"
+              :short-prompt="t('common.search')"
+              :placeholder="t('admin.users.searchUsers')"
+              @update:model-value="handleSearch"
+            />
+          </template>
+          <template #primary>
+            <button @click="showCreateModal = true" class="btn btn-primary">
+              <Icon name="plus" size="md" />
+              {{ t('admin.users.createUser') }}
+            </button>
+          </template>
+          <template #tools>
+              <!-- Refresh Button -->
+              <button
+                @click="loadUsers"
+                :disabled="loading"
+                class="btn btn-secondary"
+                :title="t('common.refresh')"
+              >
+                <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
+              </button>
+              <UserFilterChooser v-if="!phone" :built-in="builtInFilters" :own="attributeFilters" :visible="visibleFilters" @toggle="toggleFilter" />
+              <!-- Column Settings Dropdown -->
+              <div class="relative" ref="columnDropdownRef">
+                <button
+                  @click="showColumnDropdown = !showColumnDropdown"
+                  class="btn btn-secondary"
+                  :title="t('admin.users.columnSettings')"
+                  data-testid="users-column-toggle"
+                  aria-haspopup="menu"
+                  :aria-expanded="showColumnDropdown"
+                >
+                  <Icon name="columns" size="sm" />
+                  <span class="ag-tool-label">{{ t('admin.users.columnSettings') }}</span>
+                </button>
+                <!-- Dropdown menu: FloatingMenu keeps it on screen and scrolls a long list inside it -->
+                <FloatingMenu
+                  v-model:open="showColumnDropdown"
+                  :anchor="columnDropdownRef"
+                  role="menu"
+                  :label="t('admin.users.columnSettings')"
+                  data-testid="users-column-menu"
+                  class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                >
+                  <button
+                    v-for="col in toggleableColumns"
+                    :key="col.key"
+                    role="menuitemcheckbox"
+                    :aria-checked="isColumnVisible(col.key)"
+                    :disabled="isForcedVisibleColumn(col.key)"
+                    @click="toggleColumn(col.key)"
+                    :class="[
+                      'flex w-full items-center justify-between px-4 py-2 text-left text-sm',
+                      isForcedVisibleColumn(col.key)
+                        ? 'cursor-not-allowed text-gray-400 dark:text-gray-500'
+                        : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700'
+                    ]"
+                    :title="isForcedVisibleColumn(col.key) ? t('admin.users.columnAlwaysVisible') : ''"
+                  >
+                    <span>{{ col.label }}</span>
+                    <Icon
+                      v-if="isColumnVisible(col.key)"
+                      name="check"
+                      size="sm"
+                      :class="isForcedVisibleColumn(col.key) ? 'text-gray-400 dark:text-gray-500' : 'text-primary-500'"
+                    />
+                  </button>
+                </FloatingMenu>
+              </div>
+              <!-- Attributes Config Button -->
+              <button
+                @click="showAttributesModal = true"
+                class="btn btn-secondary"
+                :title="t('admin.users.attributes.configButton')"
+              >
+                <Icon name="cog" size="sm" />
+                <span class="ag-tool-label">{{ t('admin.users.attributes.configButton') }}</span>
+              </button>
+          </template>
+          <template v-if="visibleFilters.size > 0 || phone" #fields>
+            <PhoneFilterDisclosure :active-count="activeFilterCount">
             <!-- Role Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('role')" class="w-full sm:w-32">
               <Select
@@ -132,175 +194,15 @@
                 />
               </div>
             </template>
-          </div>
-
-          <!-- Right: Actions and Settings -->
-          <div class="flex w-full flex-wrap items-center justify-start gap-2 md:w-auto md:justify-end">
-            <!-- Mobile: Secondary buttons (icon only) -->
-            <div class="flex flex-wrap items-center gap-2 md:contents">
-              <!-- Refresh Button -->
-              <button
-                @click="loadUsers"
-                :disabled="loading"
-                class="btn btn-secondary px-2 md:px-3"
-                :title="t('common.refresh')"
-              >
-                <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-              </button>
-              <!-- Filter Settings Dropdown -->
-              <div class="relative" ref="filterDropdownRef">
-                <button
-                  @click="showFilterDropdown = !showFilterDropdown"
-                  class="btn btn-secondary px-2 md:px-3"
-                  :title="t('admin.users.filterSettings')"
-                  data-testid="users-filter-toggle"
-                  aria-haspopup="menu"
-                  :aria-expanded="showFilterDropdown"
-                >
-                  <Icon name="filter" size="sm" class="md:mr-1.5" />
-                  <span class="hidden md:inline">{{ t('admin.users.filterSettings') }}</span>
-                </button>
-                <!-- Dropdown menu: FloatingMenu keeps it on screen and scrolls a long list inside it -->
-                <FloatingMenu
-                  v-model:open="showFilterDropdown"
-                  :anchor="filterDropdownRef"
-                  role="menu"
-                  :label="t('admin.users.filterSettings')"
-                  data-testid="users-filter-menu"
-                  class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
-                >
-                  <!-- Built-in filters -->
-                  <button
-                    v-for="filter in builtInFilters"
-                    :key="filter.key"
-                    role="menuitemcheckbox"
-                    :aria-checked="visibleFilters.has(filter.key)"
-                    @click="toggleBuiltInFilter(filter.key)"
-                    class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-                  >
-                    <span>{{ filter.name }}</span>
-                    <Icon
-                      v-if="visibleFilters.has(filter.key)"
-                      name="check"
-                      size="sm"
-                      class="text-primary-500"
-                    />
-                  </button>
-                  <!-- Divider if custom attributes exist -->
-                  <div
-                    v-if="filterableAttributes.length > 0"
-                    class="my-1 border-t border-gray-100 dark:border-dark-700"
-                  ></div>
-                  <!-- Custom attribute filters -->
-                  <button
-                    v-for="attr in filterableAttributes"
-                    :key="attr.id"
-                    role="menuitemcheckbox"
-                    :aria-checked="visibleFilters.has(`attr_${attr.id}`)"
-                    @click="toggleAttributeFilter(attr)"
-                    class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-                  >
-                    <span>{{ attr.name }}</span>
-                    <Icon
-                      v-if="visibleFilters.has(`attr_${attr.id}`)"
-                      name="check"
-                      size="sm"
-                      class="text-primary-500"
-                    />
-                  </button>
-                </FloatingMenu>
-              </div>
-              <!-- Column Settings Dropdown -->
-              <div class="relative" ref="columnDropdownRef">
-                <button
-                  @click="showColumnDropdown = !showColumnDropdown"
-                  class="btn btn-secondary px-2 md:px-3"
-                  :title="t('admin.users.columnSettings')"
-                  data-testid="users-column-toggle"
-                  aria-haspopup="menu"
-                  :aria-expanded="showColumnDropdown"
-                >
-                  <Icon name="columns" size="sm" class="md:mr-1.5" />
-                  <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
-                </button>
-                <!-- Dropdown menu: FloatingMenu keeps it on screen and scrolls a long list inside it -->
-                <FloatingMenu
-                  v-model:open="showColumnDropdown"
-                  :anchor="columnDropdownRef"
-                  role="menu"
-                  :label="t('admin.users.columnSettings')"
-                  data-testid="users-column-menu"
-                  class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
-                >
-                  <button
-                    v-for="col in toggleableColumns"
-                    :key="col.key"
-                    role="menuitemcheckbox"
-                    :aria-checked="isColumnVisible(col.key)"
-                    :disabled="isForcedVisibleColumn(col.key)"
-                    @click="toggleColumn(col.key)"
-                    :class="[
-                      'flex w-full items-center justify-between px-4 py-2 text-left text-sm',
-                      isForcedVisibleColumn(col.key)
-                        ? 'cursor-not-allowed text-gray-400 dark:text-gray-500'
-                        : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700'
-                    ]"
-                    :title="isForcedVisibleColumn(col.key) ? t('admin.users.columnAlwaysVisible') : ''"
-                  >
-                    <span>{{ col.label }}</span>
-                    <Icon
-                      v-if="isColumnVisible(col.key)"
-                      name="check"
-                      size="sm"
-                      :class="isForcedVisibleColumn(col.key) ? 'text-gray-400 dark:text-gray-500' : 'text-primary-500'"
-                    />
-                  </button>
-                </FloatingMenu>
-              </div>
-              <!-- Attributes Config Button -->
-              <button
-                @click="showAttributesModal = true"
-                class="btn btn-secondary px-2 md:px-3"
-                :title="t('admin.users.attributes.configButton')"
-              >
-                <Icon name="cog" size="sm" class="md:mr-1.5" />
-                <span class="hidden md:inline">{{ t('admin.users.attributes.configButton') }}</span>
-              </button>
-            </div>
-
-            <button
-              v-if="selectedCount > 0"
-              class="btn btn-secondary flex-1 md:flex-initial"
-              data-test="bulk-edit-limits"
-              @click="showBulkEditModal = true"
-            >
-              <Icon name="users" size="md" class="mr-2" />
-              {{ t('admin.users.bulkLimits.action', { count: selectedCount }) }}
-            </button>
-
-            <button
-              v-if="selectedCount > 0"
-              class="btn btn-danger flex-1 md:flex-initial"
-              data-test="bulk-delete-users"
-              :disabled="bulkDeleting"
-              @click="bulkDeleteIds = [...selectedIds]"
-            >
-              <Icon name="trash" size="md" class="mr-2" />
-              {{ t('admin.users.bulkDelete.action', { count: selectedCount }) }}
-            </button>
-
-            <!-- Create User Button (full width on mobile, auto width on desktop) -->
-            <button @click="showCreateModal = true" class="btn btn-primary flex-1 whitespace-nowrap md:flex-initial">
-              <Icon name="plus" size="md" class="mr-2 shrink-0" />
-              {{ t('admin.users.createUser') }}
-            </button>
-          </div>
-        </div>
+            <UserFilterChooser v-if="phone" named :built-in="builtInFilters" :own="attributeFilters" :visible="visibleFilters" @toggle="toggleFilter" />
+            </PhoneFilterDisclosure>
+          </template>
+        </RecordToolbar>
       </template>
 
-      <!-- Users Table -->
       <template #table>
         <DataTable
+          :cards="compactCards"
           :columns="columns"
           :data="users"
           :loading="loading"
@@ -308,7 +210,6 @@
           selectable
           :selected-keys="selectedIds"
           :selection-label="getUserSelectionLabel"
-          :actions-count="7"
           :server-side-sort="true"
           default-sort-key="created_at"
           default-sort-order="desc"
@@ -316,47 +217,17 @@
           @sort="handleSort"
           @update:selected-keys="handleSelectedKeysUpdate"
         >
+          <!-- The name stands under the address until it has a column of its own. `live` is the green mark of whoever uses AG_> now
+               (owner, 6 December: "a green icon if they are using AG_>"). -->
           <template #cell-email="{ value, row }">
-            <div class="flex items-center gap-2">
-              <!-- Using AG_> now: a call in the last five minutes (owner, 6 December: "a green icon if they are using AG_>").
-                   A square that breathes like the dashboard's live markers, flush on the avatar's outer lower right corner:
-                   it sits on a frameless wrapper of the avatar's size, so the avatar's frame width cannot shift it. -->
-              <span class="ag-avatar-wrap">
-                <div
-                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
-                >
-                  <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
-                    {{ value.charAt(0).toUpperCase() }}
-                  </span>
-                </div>
-                <span
-                  v-if="activeUsers.has(row.id)"
-                  class="ag-live-dot ag-avatar-presence"
-                  data-testid="user-live"
-                  :title="t('admin.dashboard.activeNow')"
-                />
-              </span>
-              <span v-if="activeUsers.has(row.id)" class="sr-only">{{ t('admin.dashboard.activeNow') }}</span>
-              <span class="ag-user-email min-w-0 [overflow-wrap:anywhere] font-medium text-gray-900 dark:text-white" :title="value">{{ value }}</span>
-            </div>
+            <UserIdentityCell :name="value" :detail="isColumnVisible('username') ? undefined : row.username" :live="activeUsers.has(row.id)" />
           </template>
 
-          <template #cell-username="{ value }">
-            <span class="text-sm text-gray-700 dark:text-gray-300">{{ value || '-' }}</span>
-          </template>
+          <template #cell-username="{ value }">{{ value || '—' }}</template>
 
           <template #cell-notes="{ value, mobile }">
-            <div :class="mobile ? 'w-full' : 'max-w-xs'">
-              <span
-                v-if="value"
-                :title="value.length > 30 ? value : undefined"
-                class="block text-sm text-gray-600 dark:text-gray-400"
-                :class="mobile ? 'whitespace-pre-line' : 'truncate'"
-              >
-                {{ !mobile && value.length > 30 ? value.substring(0, 25) + '...' : value }}
-              </span>
-              <span v-else class="text-sm text-gray-400">-</span>
-            </div>
+            <span v-if="value" :title="value" :class="mobile ? 'whitespace-pre-line' : 'line-clamp-2'">{{ value }}</span>
+            <template v-else>—</template>
           </template>
 
           <!-- Dynamic attribute columns -->
@@ -365,20 +236,11 @@
             :key="def.id"
             #[`cell-attr_${def.id}`]="{ row }"
           >
-            <div class="max-w-xs">
-              <span
-                class="block truncate text-sm text-gray-700 dark:text-gray-300"
-                :title="getAttributeValue(row.id, def.id)"
-              >
-                {{ getAttributeValue(row.id, def.id) }}
-              </span>
-            </div>
+            <span class="line-clamp-2" :title="getAttributeValue(row.id, def.id)">{{ getAttributeValue(row.id, def.id) }}</span>
           </template>
 
           <template #cell-role="{ value }">
-            <span :class="['badge', value === 'admin' ? 'badge-purple' : 'badge-gray']">
-              {{ t('admin.users.roles.' + value) }}
-            </span>
+            <span :class="value === 'admin' ? 'font-semibold' : 'text-gray-600 dark:text-gray-400'">{{ t('admin.users.roles.' + value) }}</span>
           </template>
 
           <template #cell-groups="{ row }">
@@ -389,126 +251,86 @@
             />
           </template>
 
-          <template #cell-subscriptions="{ row }">
-            <div
-              v-if="row.subscriptions && row.subscriptions.length > 0"
-              class="flex flex-wrap gap-1.5"
-            >
-              <GroupBadge
-                v-for="sub in row.subscriptions"
-                :key="sub.id"
-                :name="sub.group?.name || ''"
-                :platform="sub.group?.platform"
-                :subscription-type="sub.group?.subscription_type"
-                :rate-multiplier="sub.group?.rate_multiplier"
-                :days-remaining="sub.expires_at ? getDaysRemaining(sub.expires_at) : null"
-                :title="sub.expires_at ? formatDateTime(sub.expires_at) : ''"
-              />
-            </div>
-            <span
-              v-else
-              class="inline-flex items-center gap-1.5 rounded-md bg-gray-50 px-2 py-1 text-xs text-gray-400 dark:bg-dark-700/50 dark:text-dark-500"
-            >
-              <Icon name="ban" size="xs" class="h-3.5 w-3.5" />
-              <span>{{ t('admin.users.noSubscription') }}</span>
-            </span>
+          <template #cell-subscriptions="{ row, mobile }">
+            <UserSubscriptionsCell :subscriptions="row.subscriptions" :all="mobile" />
           </template>
 
           <template #cell-balance="{ value, row }">
-            <div class="flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                class="min-h-[31px] whitespace-nowrap font-medium tabular-nums underline decoration-dashed underline-offset-4 hover:decoration-solid"
-                :title="t('admin.users.balanceHistoryTip')"
-                :aria-description="t('admin.users.balanceHistoryTip')"
-                @click="handleBalanceHistory(row)"
-              >
-                ¥{{ cnyNumber(value, 2) }}
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" @click.stop="handleDeposit(row)">
-                {{ t('admin.users.deposit') }}
-              </button>
-            </div>
-          </template>
-
-          <template #cell-balance_platform_quota="{ row }">
             <button
               type="button"
-              class="block text-left underline decoration-dashed decoration-gray-300 underline-offset-4 transition-colors hover:decoration-primary-400 dark:decoration-dark-500"
-              :title="t('admin.users.platformQuota.cellColumnTooltip')"
-              @click="handlePlatformQuota(row)"
+              class="ag-cell-link tabular-nums"
+              :title="t('admin.users.balanceHistoryTip')"
+              :aria-description="t('admin.users.balanceHistoryTip')"
+              @click="handleBalanceHistory(row)"
             >
-              <UserPlatformQuotaCell :quotas="platformQuotaStats[row.id]" />
+              {{ formatCny(value).replace('¥-', '-¥') }}
             </button>
           </template>
 
-          <!-- 用量列自定义表头：列名 + 单个排序图标按钮，点击展开"今日/近30天"菜单。
-               column.sortable=false，DataTable 内置点击逻辑不会触发；
-               菜单项三态循环：desc → asc → off。 -->
+          <template #cell-balance_platform_quota="{ row, mobile }">
+            <button
+              type="button"
+              class="ag-cell-link"
+              :title="t('admin.users.platformQuota.cellColumnTooltip')"
+              @click="handlePlatformQuota(row)"
+            >
+              <UserPlatformQuotaCell :quotas="platformQuotaStats[row.id]" :all="mobile" />
+            </button>
+          </template>
+
+          <!-- A usage column sorts by one of two spans: its name opens the choice, and says the chosen span and the direction.
+               Each choice turns desc → asc → off. The server sorts every matching user, not only this page. -->
           <template
             v-for="usageKey in USAGE_COLUMN_KEYS"
             :key="usageKey"
             #[`header-${usageKey}`]="{ column }"
           >
-            <div class="flex items-center gap-1.5">
-              <span>{{ column.label }}</span>
-              <div class="usage-sort-trigger relative" :ref="(el) => { usageSortAnchors[usageKey] = el as HTMLElement | null }">
+            <div class="usage-sort-trigger" :ref="(el) => { usageSortAnchors[usageKey] = el as HTMLElement | null }">
+              <button
+                type="button"
+                :aria-label="usageSortLabel(usageKey, column.label)"
+                :title="t('admin.users.sortAllMatchingUsers')"
+                aria-haspopup="menu"
+                :aria-expanded="openUsageSortMenu === usageKey"
+                :data-test="`usage-sort-trigger-${usageKey}`"
+                @click.stop="toggleUsageSortMenu(usageKey)"
+              >
+                {{ usageSort?.key === usageKey ? `${column.label} · ${usageSort.metric === 'today' ? t('admin.users.today') : t('admin.users.total')}` : column.label }}
+                <Icon
+                  :name="usageSort?.key !== usageKey ? 'sort' : usageSort.order === 'asc' ? 'arrowUp' : 'arrowDown'"
+                  size="sm"
+                  :data-active="usageSort?.key === usageKey || undefined"
+                  aria-hidden="true"
+                />
+              </button>
+              <FloatingMenu
+                :open="openUsageSortMenu === usageKey"
+                :anchor="usageSortAnchors[usageKey]"
+                width="content"
+                :min-width="160"
+                align="start"
+                role="menu"
+                :label="t('admin.users.sortBy')"
+                @update:open="(open) => { if (!open) openUsageSortMenu = null }"
+              >
                 <button
+                  v-for="metric in (['today', 'total'] as const)"
+                  :key="metric"
                   type="button"
-                  class="flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-gray-200 dark:hover:bg-dark-700"
-                  :class="usageSort && usageSort.key === usageKey
-                    ? 'text-primary-600 dark:text-primary-400'
-                    : 'text-gray-400 dark:text-dark-500'"
-                  :title="t('admin.users.sortBy')"
-                  :data-test="`usage-sort-trigger-${usageKey}`"
-                  @click.stop="toggleUsageSortMenu(usageKey)"
+                  role="menuitemradio"
+                  :aria-checked="isUsageSortActive(usageKey, metric)"
+                  :data-test="`usage-sort-${usageKey}-${metric}`"
+                  @click.stop="toggleUsageSort(usageKey, metric)"
                 >
-                  <span
-                    v-if="usageSort && usageSort.key === usageKey"
-                    class="text-[10px] normal-case font-medium tracking-normal"
-                  >{{ usageSort.metric === 'today' ? t('admin.users.today') : t('admin.users.total') }}</span>
-                  <Icon name="chevronUp" size="compact" v-if="usageSort && usageSort.key === usageKey" :class="{ 'rotate-180': usageSort.order === 'desc' }" />
-                  <Icon v-else name="sort" size="compact" aria-hidden="true" />
+                  <span>{{ metric === 'today' ? t('admin.users.today') : t('admin.users.total') }}</span>
+                  <Icon v-if="getUsageSortOrder(usageKey, metric)" :name="getUsageSortOrder(usageKey, metric) === 'asc' ? 'arrowUp' : 'arrowDown'" size="sm" aria-hidden="true" />
                 </button>
-                <!-- 弹出菜单：今日 / 近30天，点击进行三态循环切换。 -->
-                <FloatingMenu
-                  :open="openUsageSortMenu === usageKey"
-                  :anchor="usageSortAnchors[usageKey]"
-                  width="content"
-                  :min-width="120"
-                  role="menu"
-                  :label="t('admin.users.sortBy')"
-                  class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
-                  @update:open="(open) => { if (!open) openUsageSortMenu = null }"
-                >
-                  <button
-                    v-for="metric in (['today', 'total'] as const)"
-                    :key="metric"
-                    type="button"
-                    class="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-xs normal-case tracking-normal hover:bg-gray-100 dark:hover:bg-dark-700"
-                    :class="isUsageSortActive(usageKey, metric)
-                      ? 'font-medium text-primary-600 dark:text-primary-400'
-                      : 'text-gray-700 dark:text-gray-300'"
-                    :data-test="`usage-sort-${usageKey}-${metric}`"
-                    @click.stop="toggleUsageSort(usageKey, metric)"
-                  >
-                    <span>{{ metric === 'today' ? t('admin.users.today') : t('admin.users.total') }}</span>
-                    <Icon name="chevronUp" size="xs" v-if="getUsageSortOrder(usageKey, metric)" :class="{ 'rotate-180': getUsageSortOrder(usageKey, metric) === 'desc' }" />
-                  </button>
-                  <div class="mt-1 border-t border-gray-100 px-3 py-1 text-[10px] normal-case tracking-normal text-gray-400 dark:border-dark-700 dark:text-dark-500">
-                    {{ t('admin.users.sortAllMatchingUsers') }}
-                  </div>
-                </FloatingMenu>
-              </div>
+              </FloatingMenu>
             </div>
           </template>
 
           <template #cell-usage="{ row }">
-            <PlatformUsageBreakdown
-              :today="usageStats[row.id]?.today_actual_cost ?? 0"
-              :total="usageStats[row.id]?.total_actual_cost ?? 0"
-              :by-platform="usageStats[row.id]?.by_platform"
-            />
+            <PlatformCostCell :usage="usageStats[row.id]" :by-platform="usageStats[row.id]?.by_platform ?? []" />
           </template>
 
           <template #cell-usage_anthropic="{ row }">
@@ -535,65 +357,44 @@
           </template>
 
           <template #cell-status="{ value }">
-            <div class="flex items-center gap-1.5">
-              <span
-                :class="[
-                  'inline-block h-2 w-2 rounded-full',
-                  value === 'active' ? 'bg-green-500' : 'bg-red-500'
-                ]"
-              ></span>
-              <span class="text-sm text-gray-700 dark:text-gray-300">
-                {{ value === 'active' ? t('common.active') : t('admin.users.disabled') }}
-              </span>
-            </div>
-          </template>
-
-          <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
-          </template>
-
-          <template #cell-last_used_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">
-              {{ value ? formatDateTime(value) : '-' }}
+            <span :class="['badge', value === 'active' ? 'badge-success' : 'badge-gray']">
+              {{ value === 'active' ? t('common.active') : t('admin.users.disabled') }}
             </span>
           </template>
 
-          <template #cell-last_active_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">
-              {{ value ? formatDateTime(value) : '-' }}
-            </span>
+          <template v-for="dateKey in DATE_COLUMN_KEYS" :key="dateKey" #[`cell-${dateKey}`]="{ value, mobile }">
+            <RecordTime :value="value" :line="mobile" />
           </template>
 
           <template #cell-actions="{ row, mobile }">
-            <!-- Groups-standard icon rail (owner, 7 December 2026). An administrator cannot be disabled: the action stays in
-                 its column, unavailable, so More lines up on every row. -->
-            <RowActions
-              :mobile="mobile"
-              :label="`${t('common.actions')} · ${row.email}`"
-              :actions="[
-                { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => handleEdit(row) },
-                {
-                  key: 'toggle',
-                  icon: row.status === 'active' ? 'ban' : 'checkCircle',
-                  label: row.status === 'active' ? t('admin.users.disable') : t('admin.users.enable'),
-                  title: row.role === 'admin' ? t('admin.users.adminStaysEnabled') : undefined,
-                  disabled: row.role === 'admin',
-                  onSelect: () => handleToggleStatus(row)
-                },
-                { key: 'more', icon: 'more', label: t('common.more'), haspopup: true, expanded: activeMenuId === row.id, className: 'action-menu-trigger', onSelect: (event: MouseEvent) => openActionMenu(row, event) }
-              ]"
-            />
+            <!-- Groups-standard icon rail (owner, 7 December 2026): edit and deposit stand on the row, everything else about a user
+                 is named in More. An administrator cannot be disabled: the action stays in its place, unavailable, and says why. -->
+            <RowActions :mobile="mobile" :label="`${t('common.actions')} · ${row.email}`" :actions="rowActions(row)" />
           </template>
 
           <template #empty>
-            <EmptyState
-              :title="t('admin.users.noUsersYet')"
-              :description="t('admin.users.createFirstUser')"
-              :action-text="t('admin.users.createUser')"
-              @action="showCreateModal = true"
-            />
+            <!-- Failed, nothing matches, nothing yet: three different facts. Refresh and create stand in the toolbar already. -->
+            <EmptyState :title="t(loadFailed ? 'admin.users.failedToLoad' : searchQuery.trim() || activeFilterCount ? 'admin.users.noMatches' : 'admin.users.noUsersYet')" />
           </template>
         </DataTable>
+        <SelectionBand
+          v-if="selectedCount > 0"
+          :label="t('admin.users.bulkLimits.selectedCount', { count: selectedCount })"
+          @clear="clearSelection"
+        >
+          <button type="button" class="btn btn-secondary" data-test="bulk-edit-limits" @click="showBulkEditModal = true">
+            {{ t('admin.users.bulkLimits.act') }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger"
+            data-test="bulk-delete-users"
+            :disabled="bulkDeleting"
+            @click="bulkDeleteIds = [...selectedIds]"
+          >
+            {{ t('common.delete') }}
+          </button>
+        </SelectionBand>
       </template>
 
       <!-- Pagination -->
@@ -609,103 +410,11 @@
       </template>
     </TablePageLayout>
 
-    <!-- Action Menu (Teleported) -->
-    <Teleport to="body">
-      <div
-        v-if="activeMenuId !== null && menuPosition"
-        class="action-menu-content fixed z-[9999] w-48 overflow-y-auto rounded-xl bg-white shadow-lg ring-1 ring-black/5 dark:bg-dark-800 dark:ring-white/10"
-        style="max-height: calc(100dvh - 16px)"
-        :style="{ top: menuPosition.top + 'px', left: menuPosition.left + 'px' }"
-      >
-        <div class="py-1">
-          <template v-for="user in users" :key="user.id">
-            <template v-if="user.id === activeMenuId">
-              <!-- View API Keys -->
-              <button
-                @click="handleViewApiKeys(user); closeActionMenu()"
-                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-              >
-                <Icon name="key" size="sm" class="text-gray-400" />
-                {{ t('admin.users.apiKeys') }}
-              </button>
-
-              <button
-                data-testid="open-desktop-policy"
-                @click="desktopUser = user; closeActionMenu()"
-                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-              >
-                <Icon name="terminal" size="sm" class="text-gray-400" />
-                {{ t('admin.users.desktop.title') }}
-              </button>
-
-              <!-- Allowed Groups -->
-              <button
-                @click="handleAllowedGroups(user); closeActionMenu()"
-                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-              >
-                <Icon name="users" size="sm" class="text-gray-400" />
-                {{ t('admin.users.groups') }}
-              </button>
-
-              <div class="my-1 border-t border-gray-100 dark:border-dark-700"></div>
-
-              <!-- Deposit -->
-              <button
-                @click="handleDeposit(user); closeActionMenu()"
-                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-              >
-                <Icon name="plus" size="sm" class="text-emerald-500" />
-                {{ t('admin.users.deposit') }}
-              </button>
-
-              <!-- Withdraw -->
-              <button
-                @click="handleWithdraw(user); closeActionMenu()"
-                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-              >
-                <Icon name="minus" size="sm" class="text-amber-500" />
-                {{ t('admin.users.withdraw') }}
-              </button>
-
-              <!-- Platform Quotas -->
-              <button
-                @click="handlePlatformQuota(user); closeActionMenu()"
-                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-              >
-                <Icon name="chartBar" size="sm" class="text-gray-400" />
-                {{ t('admin.users.platformQuota.menuItem') }}
-              </button>
-
-              <!-- Balance History -->
-              <button
-                @click="handleBalanceHistory(user); closeActionMenu()"
-                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-              >
-                <Icon name="banknote" size="sm" class="text-gray-400" />
-                {{ t('admin.users.balanceHistory') }}
-              </button>
-
-              <div class="my-1 border-t border-gray-100 dark:border-dark-700"></div>
-
-              <!-- Delete (not for admin) -->
-              <button
-                v-if="user.role !== 'admin'"
-                @click="handleDelete(user); closeActionMenu()"
-                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
-              >
-                <Icon name="trash" size="sm" />
-                {{ t('common.delete') }}
-              </button>
-            </template>
-          </template>
-        </div>
-      </div>
-    </Teleport>
-
-    <ConfirmDialog :show="showDeleteDialog" :title="t('admin.users.deleteUser')" :message="t('admin.users.deleteConfirm', { email: deletingUser?.email })" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
+    <ConfirmDialog :show="showDeleteDialog" :title="t('admin.users.deleteUser')" :subject="deletingUser?.email" :message="t('admin.users.deleteEffect')" :confirm-text="t('common.delete')" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
     <ConfirmDialog
       :show="bulkDeleteIds.length > 0"
       :title="t('admin.users.bulkDelete.title')"
+      :subject="t('admin.users.bulkLimits.selectedCount', { count: bulkDeleteIds.length })"
       :message="t('admin.users.bulkDelete.confirm', { count: bulkDeleteIds.length })"
       :confirm-text="t('common.delete')"
       danger
@@ -737,15 +446,17 @@
 </template>
 
 <script setup lang="ts">
-import { cnyNumber } from '@/utils/currency'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
+import { formatCny } from '@/utils/currency'
 
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { useElementSize, useMediaQuery } from '@vueuse/core'
+import { usePhoneWidth } from '@/composables/usePhoneWidth'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useActiveUsers } from '@/composables/useActiveUsers'
 import { useTableSelection } from '@/composables/useTableSelection'
-import { formatDateTime } from '@/utils/format'
 import Icon from '@/components/icons/Icon.vue'
 
 const { t } = useI18n()
@@ -758,21 +469,26 @@ import type { Column } from '@/components/common/types'
 import type { SelectOption } from '@/components/common/Select.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import RowActions from '@/components/common/RowActions.vue'
+import RowActions, { type RowActionItem } from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import GroupBadge from '@/components/common/GroupBadge.vue'
+import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
 import Select from '@/components/common/Select.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { buildApiKeyGroupFilterOptions } from './apiKeyGroupFilterOptions'
 import UserAttributesConfigModal from '@/components/user/UserAttributesConfigModal.vue'
 import UserConcurrencyCell from '@/components/user/UserConcurrencyCell.vue'
-import PlatformUsageBreakdown from '@/components/user/PlatformUsageBreakdown.vue'
 import PlatformCostCell from '@/components/user/PlatformCostCell.vue'
 import UserPlatformQuotaCell from '@/components/user/UserPlatformQuotaCell.vue'
+import RecordTime from '@/components/admin/RecordTime.vue'
+import SelectionBand from '@/components/admin/SelectionBand.vue'
+import UserFilterChooser from '@/components/admin/user/UserFilterChooser.vue'
 import UserGroupCell from '@/components/admin/user/UserGroupCell.vue'
+import UserIdentityCell from '@/components/admin/user/UserIdentityCell.vue'
+import UserSubscriptionsCell from '@/components/admin/user/UserSubscriptionsCell.vue'
 import UserCreateModal from '@/components/admin/user/UserCreateModal.vue'
 import UserEditModal from '@/components/admin/user/UserEditModal.vue'
 import BulkEditUserModal from '@/components/admin/user/BulkEditUserModal.vue'
@@ -793,16 +509,17 @@ const attributeColumns = computed<Column[]>(() =>
     .map(def => ({
       key: `attr_${def.id}`,
       label: def.name,
-      sortable: false
+      sortable: false,
+      mobileRole: 'pair'
     }))
 )
 
 // Get formatted attribute value for display in table
 const getAttributeValue = (userId: number, attrId: number): string => {
   const userAttrs = userAttributeValues.value[userId]
-  if (!userAttrs) return '-'
+  if (!userAttrs) return '—'
   const value = userAttrs[attrId]
-  if (!value) return '-'
+  if (!value) return '—'
 
   // Find definition for this attribute
   const def = attributeDefinitions.value.find(d => d.id === attrId)
@@ -832,29 +549,31 @@ const getAttributeValue = (userId: number, attrId: number): string => {
   return value
 }
 
-// All possible columns (for column settings)
+// All possible columns (for column settings). The state stands last, next to the actions, as on every list. On a phone card
+// the e-mail is the title, the state its corner, and the default figures stand in full pairs under the role.
+const DATE_COLUMN_KEYS = ['last_active_at', 'last_used_at', 'created_at'] as const
 const allColumns = computed<Column[]>(() => [
-  { key: 'email', label: t('admin.users.columns.user'), sortable: true },
-  { key: 'id', label: t('admin.users.columns.id'), sortable: true },
-  { key: 'username', label: t('admin.users.columns.username'), sortable: true },
-  { key: 'notes', label: t('admin.users.columns.notes'), sortable: false, mobileLayout: 'stacked' },
+  { key: 'email', label: t('admin.users.columns.user'), sortable: true, mobileRole: 'title' },
+  { key: 'id', label: t('admin.users.columns.id'), sortable: true, mobileRole: 'pair' },
+  { key: 'username', label: t('admin.users.columns.username'), sortable: true, mobileRole: 'pair' },
+  { key: 'notes', label: t('admin.users.columns.notes'), sortable: false, mobileRole: 'block' },
   // Dynamic attribute columns
   ...attributeColumns.value,
-  { key: 'role', label: t('admin.users.columns.role'), sortable: true },
-  { key: 'groups', label: t('admin.users.columns.groups'), sortable: false },
-  { key: 'subscriptions', label: t('admin.users.columns.subscriptions'), sortable: false },
-  { key: 'balance', label: t('admin.users.columns.balance'), sortable: true },
-  { key: 'balance_platform_quota', label: t('admin.users.columns.balancePlatformQuota'), sortable: false },
-  { key: 'usage', label: t('admin.users.columns.usage'), sortable: false },
-  { key: 'usage_anthropic', label: t('admin.users.columns.usageAnthropic'), sortable: false },
-  { key: 'usage_openai', label: t('admin.users.columns.usageOpenAI'), sortable: false },
-  { key: 'usage_gemini', label: t('admin.users.columns.usageGemini'), sortable: false },
-  { key: 'usage_antigravity', label: t('admin.users.columns.usageAntigravity'), sortable: false },
-  { key: 'concurrency', label: t('admin.users.columns.concurrency'), sortable: true },
-  { key: 'status', label: t('admin.users.columns.status'), sortable: true },
-  { key: 'last_active_at', label: t('admin.users.columns.lastActive'), sortable: true },
-  { key: 'last_used_at', label: t('admin.users.columns.lastUsed'), sortable: true },
-  { key: 'created_at', label: t('admin.users.columns.created'), sortable: true },
+  { key: 'role', label: t('admin.users.columns.role'), sortable: true, mobileRole: 'lead' },
+  { key: 'groups', label: t('admin.users.columns.groups'), sortable: false, mobileRole: 'block' },
+  { key: 'subscriptions', label: t('admin.users.columns.subscriptions'), sortable: false, mobileRole: 'block' },
+  { key: 'balance', label: t('admin.users.columns.balance'), sortable: true, mobileRole: 'pair' },
+  { key: 'balance_platform_quota', label: t('admin.users.columns.balancePlatformQuota'), sortable: false, mobileRole: 'block' },
+  { key: 'usage', label: t('admin.users.columns.usage'), sortable: false, mobileRole: 'block' },
+  { key: 'usage_anthropic', label: t('admin.users.columns.usageAnthropic'), sortable: false, mobileRole: 'block' },
+  { key: 'usage_openai', label: t('admin.users.columns.usageOpenAI'), sortable: false, mobileRole: 'block' },
+  { key: 'usage_gemini', label: t('admin.users.columns.usageGemini'), sortable: false, mobileRole: 'block' },
+  { key: 'usage_antigravity', label: t('admin.users.columns.usageAntigravity'), sortable: false, mobileRole: 'block' },
+  { key: 'concurrency', label: t('admin.users.columns.concurrency'), sortable: true, mobileRole: 'pair' },
+  { key: 'last_active_at', label: t('admin.users.columns.lastActive'), sortable: true, mobileRole: 'pair' },
+  { key: 'last_used_at', label: t('admin.users.columns.lastUsed'), sortable: true, mobileRole: 'pair' },
+  { key: 'created_at', label: t('admin.users.columns.created'), sortable: true, mobileRole: 'pair' },
+  { key: 'status', label: t('admin.users.columns.status'), sortable: true, mobileRole: 'corner' },
   { key: 'actions', label: t('admin.users.columns.actions'), sortable: false }
 ])
 
@@ -867,9 +586,9 @@ const toggleableColumns = computed(() =>
 // This way, new columns are visible by default
 const hiddenColumns = reactive<Set<string>>(new Set())
 
-// Default hidden columns (columns hidden by default on first load)
+// Default hidden columns (columns hidden by default on first load): seven data columns stand in the frame without scrolling.
 const DEFAULT_HIDDEN_COLUMNS = [
-  'notes', 'groups', 'subscriptions', 'usage', 'concurrency',
+  'id', 'username', 'notes', 'groups', 'subscriptions', 'usage', 'concurrency',
   'usage_anthropic', 'usage_openai', 'usage_gemini', 'usage_antigravity',
   'balance_platform_quota'
 ]
@@ -884,10 +603,11 @@ const HIDDEN_COLUMNS_KEY = 'user-hidden-columns'
 // 并在 VERSION_NEW_HIDDEN_COLUMNS 中登记该版本新增的 key。
 // 这样老用户升级后这些新列会被自动隐藏一次，而不会影响他们对其它老列的偏好。
 const COLUMN_SETTINGS_VERSION_KEY = 'user-column-settings-version'
-const COLUMN_SETTINGS_VERSION = 3
+const COLUMN_SETTINGS_VERSION = 4
 const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
   2: ['usage_anthropic', 'usage_openai', 'usage_gemini', 'usage_antigravity'],
-  3: ['balance_platform_quota']
+  3: ['balance_platform_quota'],
+  4: ['id', 'username']
 }
 
 // Load saved column settings
@@ -917,8 +637,9 @@ const loadSavedColumns = () => {
         else localStorage.setItem(COLUMN_SETTINGS_VERSION_KEY, String(COLUMN_SETTINGS_VERSION))
       }
     } else {
-      // Use default hidden columns on first load
+      // Use default hidden columns on first load. Custom attributes wait in the column menu like every other extra column.
       DEFAULT_HIDDEN_COLUMNS.forEach(key => hiddenColumns.add(key))
+      attributeDefinitions.value.forEach(def => hiddenColumns.add(`attr_${def.id}`))
       localStorage.setItem(COLUMN_SETTINGS_VERSION_KEY, String(COLUMN_SETTINGS_VERSION))
     }
   } catch (e) {
@@ -985,8 +706,16 @@ const columns = computed<Column[]>(() =>
   )
 )
 
+// Too narrow for the seven columns of the composed table: the rows become cards. A reader who asked for more columns than
+// the frame holds keeps the table and scrolls it.
+const listPage = ref<InstanceType<typeof TablePageLayout> | null>(null)
+const { width: pageWidth } = useElementSize(listPage)
+const desktop = useMediaQuery('(min-width: 1024px)')
+const compactCards = computed(() => desktop.value && pageWidth.value > 0 && pageWidth.value < 900 && columns.value.length < 9)
+
 const users = ref<AdminUser[]>([])
 const loading = ref(false)
+const loadFailed = ref(false)
 const searchQuery = ref('')
 const USER_SORT_STORAGE_KEY = 'admin-users-table-sort'
 const loadInitialSortState = (): { sort_by: string; sort_order: 'asc' | 'desc' } => {
@@ -1073,27 +802,36 @@ const filters = reactive({
   apiKeyGroup: null as number | null  // group id bound to the user's API keys, null = all
 })
 const activeAttributeFilters = reactive<Record<number, string>>({})
+// Filters that narrow the list now: the count on the folded phone control.
+const activeFilterCount = computed(() =>
+  [filters.role, filters.status, filters.group, filters.apiKeyGroup, ...Object.values(activeAttributeFilters)].filter(Boolean).length
+)
 
 // Visible filters tracking (which filters are shown in the UI)
 // Keys: 'role', 'status', 'attr_${id}'
 const visibleFilters = reactive<Set<string>>(new Set())
 
+/** On a phone the filters fold away, and choosing which ones there are belongs to them. */
+const phone = usePhoneWidth()
+
 // Dropdown states
-const showFilterDropdown = ref(false)
 const showColumnDropdown = ref(false)
 
 // Dropdown refs for click outside detection
-const filterDropdownRef = ref<HTMLElement | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
 
 // localStorage keys
 const FILTER_VALUES_KEY = 'user-filter-values'
 const VISIBLE_FILTERS_KEY = 'user-visible-filters'
+// Every list opens with its filters in the second band; the reader's own choice replaces these two.
+const DEFAULT_VISIBLE_FILTERS = ['role', 'status']
 
 // All filterable attribute definitions (enabled attributes)
 const filterableAttributes = computed(() =>
   attributeDefinitions.value.filter(def => def.enabled)
 )
+
+const attributeFilters = computed(() => filterableAttributes.value.map(attr => ({ key: `attr_${attr.id}`, name: attr.name })))
 
 // Built-in filter definitions
 const builtInFilters = computed(() => [
@@ -1111,6 +849,8 @@ const loadSavedFilters = () => {
     if (savedVisible) {
       const parsed = JSON.parse(savedVisible) as string[]
       parsed.forEach(key => visibleFilters.add(key))
+    } else {
+      DEFAULT_VISIBLE_FILTERS.forEach(key => visibleFilters.add(key))
     }
     // Load filter values
     const savedValues = localStorage.getItem(FILTER_VALUES_KEY)
@@ -1203,6 +943,12 @@ const isUsageSortActive = (key: string, metric: UsageMetric) =>
   !!usageSort.value && usageSort.value.key === key && usageSort.value.metric === metric
 const getUsageSortOrder = (key: string, metric: UsageMetric): 'asc' | 'desc' | null =>
   isUsageSortActive(key, metric) ? usageSort.value!.order : null
+
+const usageSortLabel = (key: string, label: string) => {
+  const sort = usageSort.value
+  if (sort?.key !== key) return `${label} · ${t('admin.users.sortBy')}`
+  return `${label} · ${sort.metric === 'today' ? t('admin.users.today') : t('admin.users.total')} · ${sort.order === 'asc' ? '↑' : '↓'}`
+}
 
 // 三态循环：desc → asc → off。选完即关闭菜单（用户大多希望"选中即应用"，
 // 想再切换 order 时重新打开菜单点同一项即可）。
@@ -1363,78 +1109,31 @@ const refreshCurrentPageSecondaryData = () => {
   void loadUsersSecondaryData(userIds, undefined, seq)
 }
 
-// Action Menu State
-const activeMenuId = ref<number | null>(null)
-const menuPosition = ref<{ top: number; left: number } | null>(null)
-
-const openActionMenu = (user: AdminUser, e: MouseEvent) => {
-  if (activeMenuId.value === user.id) {
-    closeActionMenu()
-  } else {
-    const target = e.currentTarget as HTMLElement
-    if (!target) {
-      closeActionMenu()
-      return
-    }
-
-    const rect = target.getBoundingClientRect()
-    const menuWidth = 200
-    const padding = 8
-    const viewportWidth = window.innerWidth
-    const viewportHeight = window.innerHeight
-    const menuHeight = Math.min(320, viewportHeight - padding * 2)
-
-    let left, top
-
-    if (viewportWidth < 768) {
-      // 居中显示,水平位置
-      left = Math.max(padding, Math.min(
-        rect.left + rect.width / 2 - menuWidth / 2,
-        viewportWidth - menuWidth - padding
-      ))
-
-      // 优先显示在按钮下方
-      top = rect.bottom + 4
-
-      // 如果下方空间不够,显示在上方
-      if (top + menuHeight > viewportHeight - padding) {
-        top = rect.top - menuHeight - 4
-        // 如果上方也不够,就贴在视口顶部
-        if (top < padding) {
-          top = padding
-        }
-      }
-    } else {
-      left = Math.max(padding, Math.min(
-        e.clientX - menuWidth,
-        viewportWidth - menuWidth - padding
-      ))
-      top = e.clientY
-      if (top + menuHeight > viewportHeight - padding) {
-        top = viewportHeight - menuHeight - padding
-      }
-    }
-
-    menuPosition.value = { top, left }
-    activeMenuId.value = user.id
-  }
-}
-
-const closeActionMenu = () => {
-  activeMenuId.value = null
-  menuPosition.value = null
-}
+// The row shows the first two; the rest are named in More: money, access, then the account itself.
+const rowActions = (user: AdminUser): Array<RowActionItem | false> => [
+  { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => handleEdit(user) },
+  { key: 'deposit', icon: 'banknote', label: t('admin.users.deposit'), onSelect: () => handleDeposit(user) },
+  { key: 'withdraw', icon: 'minus', label: t('admin.users.withdraw'), onSelect: () => handleWithdraw(user) },
+  { key: 'history', icon: 'clock', label: t('admin.users.balanceHistory'), onSelect: () => handleBalanceHistory(user) },
+  { key: 'quota', icon: 'chartBar', label: t('admin.users.platformQuota.menuItem'), onSelect: () => handlePlatformQuota(user) },
+  { key: 'keys', icon: 'key', label: t('admin.users.apiKeys'), onSelect: () => handleViewApiKeys(user) },
+  { key: 'groups', icon: 'users', label: t('admin.users.groups'), onSelect: () => handleAllowedGroups(user) },
+  { key: 'desktop', icon: 'terminal', label: t('admin.users.desktop.title'), testid: 'open-desktop-policy', onSelect: () => { desktopUser.value = user } },
+  {
+    key: 'toggle',
+    icon: user.status === 'active' ? 'ban' : 'checkCircle',
+    label: user.status === 'active' ? t('admin.users.disable') : t('admin.users.enable'),
+    title: user.role === 'admin' ? t('admin.users.adminStaysEnabled') : undefined,
+    disabled: user.role === 'admin',
+    testid: 'user-toggle-status',
+    onSelect: () => handleToggleStatus(user)
+  },
+  user.role !== 'admin' && { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => handleDelete(user) }
+]
 
 // Close menu when clicking outside
 const handleClickOutside = (event: MouseEvent) => {
   const target = event.target as HTMLElement
-  if (!target.closest('.action-menu-trigger') && !target.closest('.action-menu-content')) {
-    closeActionMenu()
-  }
-  // Close filter dropdown when clicking outside
-  if (filterDropdownRef.value && !filterDropdownRef.value.contains(target)) {
-    showFilterDropdown.value = false
-  }
   // Close column dropdown when clicking outside
   if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
     showColumnDropdown.value = false
@@ -1463,14 +1162,6 @@ const balanceOperation = ref<'add' | 'subtract'>('add')
 const showBalanceHistoryModal = ref(false)
 const balanceHistoryUser = ref<AdminUser | null>(null)
 
-// 计算剩余天数
-const getDaysRemaining = (expiresAt: string): number => {
-  const now = new Date()
-  const expires = new Date(expiresAt)
-  const diffMs = expires.getTime() - now.getTime()
-  return Math.ceil(diffMs / (1000 * 60 * 60 * 24))
-}
-
 const loadAttributeDefinitions = async () => {
   try {
     attributeDefinitions.value = await adminAPI.userAttributes.listEnabledDefinitions()
@@ -1482,7 +1173,12 @@ const loadAttributeDefinitions = async () => {
 // Handle attributes modal close - reload definitions and users
 const handleAttributesModalClose = async () => {
   showAttributesModal.value = false
+  const known = new Set(attributeDefinitions.value.map(def => def.id))
   await loadAttributeDefinitions()
+  // A new attribute starts in the column menu; the reader's own choices stay as they are.
+  const added = attributeDefinitions.value.filter(def => !known.has(def.id))
+  added.forEach(def => hiddenColumns.add(`attr_${def.id}`))
+  if (added.length && localStorage.getItem(HIDDEN_COLUMNS_KEY)) saveColumnsToStorage()
   loadUsers()
 }
 
@@ -1521,6 +1217,7 @@ const loadUsers = async () => {
     if (signal.aborted) {
       return
     }
+    loadFailed.value = false
     users.value = response.items
     pagination.total = response.total
     pagination.pages = response.pages
@@ -1542,6 +1239,7 @@ const loadUsers = async () => {
     if (errorInfo?.name === 'AbortError' || errorInfo?.name === 'CanceledError' || errorInfo?.code === 'ERR_CANCELED') {
       return
     }
+    loadFailed.value = true
     const message = error.response?.data?.detail || error.message || t('admin.users.failedToLoad')
     appStore.showError(message)
     console.error('Error loading users:', error)
@@ -1624,6 +1322,12 @@ const toggleAttributeFilter = (attr: UserAttributeDefinition) => {
   saveFiltersToStorage()
   pagination.page = 1
   loadUsers()
+}
+
+const toggleFilter = (key: string) => {
+  const attribute = filterableAttributes.value.find(attr => `attr_${attr.id}` === key)
+  if (attribute) toggleAttributeFilter(attribute)
+  else toggleBuiltInFilter(key)
 }
 
 const updateAttributeFilter = (attrId: number, value: string) => {
@@ -1786,11 +1490,6 @@ const handleWithdrawFromHistory = () => {
   }
 }
 
-// 滚动时关闭菜单
-const handleScroll = () => {
-  closeActionMenu()
-}
-
 onMounted(async () => {
   await loadAttributeDefinitions()
   loadSavedFilters()
@@ -1803,13 +1502,30 @@ onMounted(async () => {
     loadAllGroupsForApiKeyFilter()
   }
   document.addEventListener('click', handleClickOutside)
-  window.addEventListener('scroll', handleScroll, true)
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside)
-  window.removeEventListener('scroll', handleScroll, true)
   clearTimeout(searchTimeout)
   abortController?.abort()
 })
 </script>
+
+<style scoped>
+/* An e-mail is long and every other reading here is short: the first column takes three shares, the rest share evenly.
+   With more columns than the frame holds the table scrolls, and the address keeps one width there. */
+:root body .ag-users :deep(.table-wrapper tr > [data-column='email']):not(#ag):not(#ag) { width: 30%; }
+@media (max-width: 1360px) { :root body .ag-users :deep(.table-wrapper tr > [data-column='email']):not(#ag):not(#ag) { width: 27%; } }
+:root body .ag-users :deep(.table-wrapper table:has(th:nth-child(10)) tr > [data-column='email']):not(#ag):not(#ag) { width: 344px; }
+:root body .ag-users :deep(.table-wrapper tr > [data-column^='usage_']):not(#ag) { width: 12%; }
+
+/* On a card the check mark and the state stand level with the square of the initial; from a tablet up the four figures share
+   one row. */
+.ag-users :deep(.data-card-roles > :is([data-mobile-role='select'], [data-mobile-role='corner'])) { min-height: 32px !important; }
+@media (min-width: 768px) { :root body .ag-users :deep(.data-card-roles > [data-mobile-role='pair']):not(#ag):not(#ag):not(#ag) { flex-basis: calc((100% - 3 * var(--ag-u)) / 4); } }
+
+/* The name of a usage column stands on the column's centre like every other; its mark hangs beside it. */
+.usage-sort-trigger { position: relative; }
+.usage-sort-trigger > button { position: relative; min-height: 24px; white-space: nowrap; }
+:root body .usage-sort-trigger > button > svg:not(#ag) { position: absolute; top: 50%; left: calc(100% + 2px); transform: translateY(-50%); color: var(--ag-ink); }
+</style>

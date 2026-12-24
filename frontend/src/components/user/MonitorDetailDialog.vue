@@ -2,59 +2,40 @@
   <BaseDialog
     :show="show"
     :title="title"
-    width="wide"
+    width="extra-wide"
     @close="$emit('close')"
   >
-    <div v-if="loading" class="py-8 text-center text-sm text-gray-500">
-      {{ t('common.loading') }}
-    </div>
-    <div v-else-if="!detail" class="py-8 text-center text-sm text-gray-500">
-      {{ t('channelStatus.detailLoadError') }}
-    </div>
-    <div v-else class="overflow-x-auto">
-      <table class="w-full text-left text-sm">
-        <thead class="border-b border-gray-200 dark:border-dark-700">
-          <tr class="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.model') }}</th>
-            <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.latestStatus') }}</th>
-            <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.latestLatency') }}</th>
-            <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.availability7d') }}</th>
-            <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.availability15d') }}</th>
-            <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.availability30d') }}</th>
-            <th class="py-2 pr-3">{{ t('channelStatus.detailColumns.avgLatency7d') }}</th>
+    <div class="ag-sections ag-plot-room" data-zone="observe">
+      <div v-if="loading" class="ag-room-state" role="status"><LoadingSpinner /><span class="sr-only">{{ t('common.loading') }}</span></div>
+      <EmptyState v-else-if="!detail" role="alert" :title="t('channelStatus.detailLoadError')"><template #action><button type="button" class="btn btn-secondary" @click="monitorId != null && load(monitorId)">{{ t('catalog.reload') }}</button></template></EmptyState>
+      <table v-else class="ag-ranks monitor-detail" style="--ag-ranks: 3">
+        <thead>
+          <tr>
+            <th scope="col">{{ t('channelStatus.detailColumns.model') }}</th>
+            <th scope="col">{{ t('channelStatus.detailColumns.latestStatus') }}</th>
+            <th scope="col">{{ t('channelStatus.detailColumns.latestLatency') }}</th>
+            <th scope="col">{{ t('channelStatus.detailColumns.avgLatency7d') }}</th>
+            <th scope="col">{{ t('channelStatus.detailColumns.availability7d') }}</th>
+            <th scope="col">{{ t('channelStatus.detailColumns.availability15d') }}</th>
+            <th scope="col">{{ t('channelStatus.detailColumns.availability30d') }}</th>
           </tr>
         </thead>
         <tbody>
-          <tr
-            v-for="m in detail.models"
-            :key="m.model"
-            class="border-b border-gray-100 dark:border-dark-800"
-          >
-            <td class="py-2 pr-3 font-medium text-gray-900 dark:text-gray-100">{{ formatMonitorModel(m.model) }}</td>
-            <td class="py-2 pr-3">
-              <span
-                class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px]"
-                :class="statusBadgeClass(m.latest_status)"
-              >
-                {{ statusLabel(m.latest_status) }}
-              </span>
-            </td>
-            <td class="py-2 pr-3 text-gray-700 dark:text-gray-300">{{ formatLatency(m.latest_latency_ms) }}</td>
-            <td class="py-2 pr-3 text-gray-700 dark:text-gray-300">{{ formatPercent(m.availability_7d) }}</td>
-            <td class="py-2 pr-3 text-gray-700 dark:text-gray-300">{{ formatPercent(m.availability_15d) }}</td>
-            <td class="py-2 pr-3 text-gray-700 dark:text-gray-300">{{ formatPercent(m.availability_30d) }}</td>
-            <td class="py-2 pr-3 text-gray-700 dark:text-gray-300">{{ formatLatency(m.avg_latency_7d_ms) }}</td>
+          <tr v-for="m in detail.models" :key="m.model">
+            <td class="ag-ranks-name" :title="formatMonitorModel(m.model)">{{ formatMonitorModel(m.model) }}</td>
+            <td :data-label="t('channelStatus.detailColumns.latestStatus')"><span class="monitor-detail-state" :data-state="monitorState(m.latest_status)"><StatusMark :state="monitorState(m.latest_status)" />{{ m.latest_status ? statusLabel(m.latest_status) : t('monitorCommon.notChecked') }}</span></td>
+            <td :data-label="t('channelStatus.detailColumns.latestLatency')">{{ ms(m.latest_latency_ms) }}</td>
+            <td :data-label="t('channelStatus.detailColumns.avgLatency7d')">{{ ms(m.avg_latency_7d_ms) }}</td>
+            <td :data-label="t('channelStatus.detailColumns.availability7d')">{{ percent(m.availability_7d) }}</td>
+            <td :data-label="t('channelStatus.detailColumns.availability15d')">{{ percent(m.availability_15d) }}</td>
+            <td :data-label="t('channelStatus.detailColumns.availability30d')">{{ percent(m.availability_30d) }}</td>
           </tr>
         </tbody>
       </table>
     </div>
 
     <template #footer>
-      <div class="flex justify-end">
-        <button @click="$emit('close')" class="btn btn-secondary">
-          {{ t('channelStatus.closeDetail') }}
-        </button>
-      </div>
+      <button type="button" class="btn btn-secondary" @click="$emit('close')">{{ t('channelStatus.closeDetail') }}</button>
     </template>
   </BaseDialog>
 </template>
@@ -69,6 +50,10 @@ import {
   type UserMonitorDetail,
 } from '@/api/channelMonitor'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import StatusMark from '@/components/user/monitor/StatusMark.vue'
+import { monitorState } from '@/components/user/monitor/statusCells'
 import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
 
 const props = defineProps<{
@@ -83,7 +68,10 @@ defineEmits<{
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const { statusLabel, statusBadgeClass, formatLatency, formatPercent, formatMonitorModel } = useChannelMonitorFormat()
+const { statusLabel, formatLatency, formatPercent, formatMonitorModel } = useChannelMonitorFormat()
+
+const ms = (value: number | null | undefined) => (value == null ? '—' : `${formatLatency(value)} ms`)
+const percent = (value: number | null | undefined) => (value == null || Number.isNaN(value) ? '—' : formatPercent(value))
 
 const detail = ref<UserMonitorDetail | null>(null)
 const loading = ref(false)
@@ -117,3 +105,18 @@ watch(
   { immediate: true },
 )
 </script>
+
+<style scoped>
+.monitor-detail-state { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; }
+:root body .monitor-detail-state[data-state='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .monitor-detail-state[data-state='bad']:not(#ag) { color: var(--ag-crit-ink) !important; }
+@container plot-room (min-width: 56rem) { :root body .monitor-detail tbody .ag-ranks-name:not(#ag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+/* On a phone each model is a room: its name on the axis, its six figures in three equal columns, each under its label. */
+@container plot-room (max-width: 55.99rem) {
+  :root body .monitor-detail > thead:not(#ag):not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root body .monitor-detail > thead > tr > th:not(#ag):not(#ag) { position: static; overflow: visible; }
+  :root body .monitor-detail tbody > tr:not(#ag):not(#ag) { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 16px; row-gap: 12px; }
+  :root body .monitor-detail tbody > tr > td:not(#ag):not(#ag) { width: auto; padding: 0; text-align: center; }
+  :root body .monitor-detail tbody > tr > td[data-label]:not(#ag)::before { content: attr(data-label); display: block; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+}
+</style>

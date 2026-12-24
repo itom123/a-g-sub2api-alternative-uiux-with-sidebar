@@ -48,7 +48,8 @@ const props = withDefaults(defineProps<{
   width: 240,
   minWidth: undefined,
   align: 'end',
-  maxHeight: 480,
+  // Not a whole number of 40px rows: a longer menu shows half of the next one.
+  maxHeight: 500,
   role: undefined,
   label: undefined,
   id: undefined,

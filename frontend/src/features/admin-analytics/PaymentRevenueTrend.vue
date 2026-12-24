@@ -3,7 +3,7 @@
     <ChartKey v-if="data.length" :sections="sections" layout="cells" :caption="caption" toggle @toggle="index => key.toggle(Number(index))" />
     <div class="analytics-trend">
       <Line :aria-label="label" v-if="data.length" :data="chartData" :options="options" :plugins="[key.plugin]" />
-      <p v-else>{{ empty }}</p>
+      <EmptyState v-else shape="plot" compact :title="empty" />
     </div>
   </div>
 </template>
@@ -14,6 +14,7 @@ import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement
 import { Line } from '@/components/charts/runtime'
 import type { DailyPaymentStats } from '@/types/payment'
 import { paymentMoney } from './paymentMetrics'
+import EmptyState from '@/components/common/EmptyState.vue'
 import ChartKey from '@/components/charts/ChartKey.vue'
 import { datasetRows, useChartKey, type ChartKeySection } from '@/components/charts/chartKey'
 

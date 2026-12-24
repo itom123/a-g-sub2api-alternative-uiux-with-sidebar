@@ -5,7 +5,7 @@ import type { EngagementCustomer, EngagementOverview } from '@/api/admin/engagem
 import { currencyRate } from '@/utils/currency'
 import EngagementView from '../EngagementView.vue'
 import {
-  conditionBreakdown, cumulativeTopups, driverText, hoursRange, matchesFilter, nextTopupText, percent, runwayText,
+  conditionBadge, conditionBreakdown, cumulativeTopups, driverText, hoursRange, matchesFilter, nextTopupText, percent, runwayText,
 } from '@/components/admin/engagement/engagement'
 
 const { getOverview, refresh, getCustomer } = vi.hoisted(() => ({
@@ -117,14 +117,13 @@ describe('EngagementView', () => {
   it('states its model, fit and backtest beside the figures', async () => {
     const wrapper = await mountPage()
     const model = wrapper.get('[data-testid="engagement-model"]')
-    expect(model.text()).toContain('engagement.model.summary')
-    expect(model.text()).toContain('"brier":"0.160"')
-    expect(model.text()).toContain('"base":"0.257"')
-    expect(model.text()).toContain('engagement.model.better')
-    expect(model.text()).toContain('38%')
+    // The folded title says which model it is and how its backtest went; the fold holds the rest.
+    expect(model.get('summary').text()).toContain('engagement-propensity-2')
+    expect(model.get('summary').text()).toContain('engagement.model.better{"value":"38%"}')
+    expect(model.findAll('[data-testid="engagement-model-fit"] > div').map((figure) => figure.get('dd').text()).slice(1)).toEqual(['engagement.detail.days{"count":30}', '0.160', '0.257'])
     expect(wrapper.get('[data-testid="engagement-stat-topups-7d"]').text()).toContain('engagement.people{"count":"1.0"}')
     expect(wrapper.get('[data-testid="engagement-stat-amount-30d"]').text()).toContain('¥210.00')
-    expect(wrapper.findAll('.ag-engagement-coefficients tbody tr')).toHaveLength(7)
+    expect(wrapper.findAll('[data-testid="engagement-coefficients"] dd')).toHaveLength(7)
   })
 
   it('lists customers with their chance, runway and reasons, and filters them', async () => {
@@ -165,7 +164,7 @@ describe('EngagementView', () => {
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('engagement.loadFailed')
     expect(wrapper.findAll('[data-test="row"]')).toHaveLength(3)
-    await wrapper.get('[role="alert"] button').trigger('click')
+    await wrapper.findAll('button').find((button) => button.text() === 'engagement.retry')!.trigger('click')
     await flushPromises()
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
@@ -197,6 +196,11 @@ describe('engagement formatting', () => {
     expect(driverText(t, { feature: 'overdue', effect: -0.3, value: 40.2, reference: 3.5 })).toBe('engagement.drivers.overdue.down{"value":"40","reference":"3.5"}')
     expect(hoursRange([21, 22, 23])).toBe('21:00–24:00')
     expect(hoursRange(null)).toBe('—')
+  })
+
+  it('marks a state as every other list does: filled, a triangle, a cross, an empty square', () => {
+    expect((['thriving', 'recovering', 'cooling', 'lapsing', 'lapsed', 'dormant'] as const).map(conditionBadge))
+      .toEqual(['badge-success', 'badge-success', 'badge-warning', 'badge-danger', 'badge-danger', 'badge-gray'])
   })
 
   it('files customers under the filters', () => {

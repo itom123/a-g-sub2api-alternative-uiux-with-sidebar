@@ -1,21 +1,18 @@
 <template>
-  <div class="space-y-4">
-    <!-- Headers key-value rows -->
-    <div>
-      <label class="input-label">{{ t('admin.channelMonitor.advanced.headers') }}</label>
-      <div class="space-y-1.5">
-        <div
-          v-for="(row, i) in headerRows"
-          :key="i"
-          class="flex items-center gap-2"
-        >
+  <!-- What a probe sends beyond the adapter's own request: headers, one row each on the title card's lines, and the body. -->
+  <div class="ag-sections">
+    <SetSection :title="t('admin.channelMonitor.advanced.headers')" bare>
+      <template #left />
+      <template #right><button type="button" class="btn btn-secondary" @click="addRow">{{ t('admin.channelMonitor.advanced.headerAddRow') }}</button></template>
+      <div class="ag-sections">
+        <div v-for="(row, i) in headerRows" :key="i" class="monitor-header-row">
           <input
             :aria-label="t('admin.channelMonitor.advanced.headerNamePlaceholder') + ' ' + (i + 1)"
             v-model="row.name"
             type="text"
             spellcheck="false"
             :placeholder="t('admin.channelMonitor.advanced.headerNamePlaceholder')"
-            class="input w-52 flex-none font-mono text-xs"
+            class="input"
             @blur="commitHeaders"
           />
           <input
@@ -24,88 +21,59 @@
             type="text"
             spellcheck="false"
             :placeholder="t('admin.channelMonitor.advanced.headerValuePlaceholder')"
-            class="input flex-1 font-mono text-xs"
+            class="input"
             @blur="commitHeaders"
           />
-          <button
-            type="button"
-            class="flex-none rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400"
-            :title="t('common.delete')"
-            @click="removeRow(i)"
-          >
-            <Icon name="x" size="sm" />
-          </button>
+          <!-- A lone empty row has nothing to delete. -->
+          <button v-if="headerRows.length > 1 || row.name || row.value" type="button" class="btn btn-secondary" :aria-label="`${t('common.delete')} ${row.name || i + 1}`" @click="removeRow(i)">{{ t('common.delete') }}</button>
+          <span v-else aria-hidden="true" />
         </div>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1 rounded border border-dashed border-gray-300 px-2 py-1 text-xs text-gray-500 hover:border-primary-400 hover:text-primary-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-primary-500 dark:hover:text-primary-400"
-          @click="addRow"
-        >
-          <Icon name="plus" size="compact" />
-          {{ t('admin.channelMonitor.advanced.headerAddRow') }}
-        </button>
+        <p v-if="headersError" class="monitor-config-line" role="alert"><StatusMark state="bad" />{{ headersError }}</p>
       </div>
-      <p v-if="headersError" class="mt-1 text-xs text-red-500">{{ headersError }}</p>
-      <p v-else class="mt-1 text-xs text-gray-400">
-        {{ t('admin.channelMonitor.advanced.headersHint') }}
-      </p>
-    </div>
+      <p v-if="!headersError" class="input-hint">{{ t('admin.channelMonitor.advanced.headersHint') }}</p>
+    </SetSection>
 
-    <!-- Body mode radio -->
-    <div>
-      <label class="input-label">{{ t('admin.channelMonitor.advanced.bodyMode') }}</label>
-      <div class="grid grid-cols-3 gap-3">
-        <button
-          v-for="opt in bodyModeOptions"
-          :key="opt.value"
-          type="button"
-          class="rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors"
-          :class="bodyModeButtonClass(opt.value)"
-          @click="updateBodyMode(opt.value)"
-        >
-          {{ opt.label }}
-        </button>
+    <SetSection :title="t('admin.channelMonitor.advanced.bodyMode')" bare>
+      <template #left />
+      <template v-if="bodyOverrideMode !== 'off'" #right>
+        <button type="button" class="btn btn-secondary" :disabled="!bodyText.trim()" @click="formatBody">{{ t('admin.channelMonitor.advanced.bodyJsonFormat') }}</button>
+      </template>
+      <div class="ag-sections">
+        <div class="ag-choice-grid ag-rooms" style="--ag-rooms: 3" role="group" :aria-label="t('admin.channelMonitor.advanced.bodyMode')">
+          <ChoiceButton v-for="opt in bodyModeOptions" :key="opt.value" :label="opt.label" :selected="bodyOverrideMode === opt.value" @click="updateBodyMode(opt.value)" />
+        </div>
+        <template v-if="bodyOverrideMode !== 'off'">
+          <!-- What the mode does to the check itself is read before the JSON is written. -->
+          <p class="monitor-config-line">{{ bodyModeHint }}</p>
+          <div class="monitor-config-body">
+            <label :for="`${fieldId}-body-text`" class="sr-only">{{ t('admin.channelMonitor.advanced.bodyJson') }}</label>
+            <textarea
+              :id="`${fieldId}-body-text`"
+              v-model="bodyText"
+              rows="10"
+              :placeholder="bodyPlaceholder"
+              class="input"
+              spellcheck="false"
+              :aria-invalid="bodyError ? true : undefined"
+              @blur="commitBody"
+            />
+            <p v-if="!bodyError" class="input-hint">{{ t('admin.channelMonitor.advanced.bodyJsonHint') }}</p>
+          </div>
+          <p v-if="bodyError" class="monitor-config-line" role="alert"><StatusMark state="bad" />{{ bodyError }}</p>
+        </template>
       </div>
-      <p class="mt-1 text-xs text-gray-400">
-        {{ bodyModeHint }}
-      </p>
-    </div>
-
-    <!-- Body JSON (仅当 mode != off) -->
-    <div v-if="bodyOverrideMode !== 'off'">
-      <div class="mb-1 flex items-center justify-between">
-        <label :for="`${fieldId}-body-text`" class="input-label !mb-0">{{ t('admin.channelMonitor.advanced.bodyJson') }}</label>
-        <button
-          type="button"
-          class="text-xs text-primary-600 hover:underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline dark:text-primary-400"
-          :disabled="!bodyText.trim()"
-          @click="formatBody"
-        >
-          {{ t('admin.channelMonitor.advanced.bodyJsonFormat') }}
-        </button>
-      </div>
-      <textarea :id="`${fieldId}-body-text`"
-        v-model="bodyText"
-        rows="10"
-        :placeholder="bodyPlaceholder"
-        class="input font-mono text-xs"
-        style="white-space: pre; overflow-wrap: normal; overflow-x: auto;"
-        spellcheck="false"
-        @blur="commitBody"
-      />
-      <p v-if="bodyError" class="mt-1 text-xs text-red-500">{{ bodyError }}</p>
-      <p v-else class="mt-1 text-xs text-gray-400">
-        {{ t('admin.channelMonitor.advanced.bodyJsonHint') }}
-      </p>
-    </div>
+      <p v-if="bodyOverrideMode === 'off'" class="input-hint">{{ bodyModeHint }}</p>
+    </SetSection>
   </div>
 </template>
 
 <script setup lang="ts">
-import Icon from '@/components/icons/Icon.vue'
 import { useId, computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { APIMode, BodyOverrideMode, Provider } from '@/api/admin/channelMonitor'
+import ChoiceButton from '@/components/common/ChoiceButton.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import StatusMark from '@/components/user/monitor/StatusMark.vue'
 import {
   API_MODE_RESPONSES,
   DEFAULT_GROK_MODEL,
@@ -282,14 +250,6 @@ const bodyModeOptions = computed<{ value: BodyOverrideMode; label: string }[]>((
   { value: 'replace', label: t('admin.channelMonitor.advanced.bodyModeReplace') },
 ])
 
-function bodyModeButtonClass(mode: BodyOverrideMode): string {
-  const active = props.bodyOverrideMode === mode
-  if (active) {
-    return 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300 dark:border-primary-400'
-  }
-  return 'border-gray-200 bg-white text-gray-600 hover:border-primary-300 dark:border-dark-700 dark:bg-dark-800 dark:text-gray-400'
-}
-
 const bodyModeHint = computed(() => {
   switch (props.bodyOverrideMode) {
     case 'merge':
@@ -321,3 +281,20 @@ const bodyPlaceholder = computed(() => {
   return '{\n  "model": "claude-x",\n  "messages": [{"role":"user","content":"hi"}],\n  "max_tokens": 10\n}'
 })
 </script>
+
+<style scoped>
+/* A header is a row on the title card's own lines: name, value, delete. */
+.monitor-header-row { display: grid; grid-template-columns: calc((100% - 3px) / 4) minmax(0, 1fr) calc((100% - 3px) / 4); gap: 1px; background: var(--ag-rule) !important; }
+.monitor-header-row > * { min-width: 0; background: var(--ag-paper); }
+:root body .monitor-header-row > .input:not(#ag):not(#ag) { width: 100%; height: var(--ag-band); margin: 0; padding: 0 16px; border: 0 !important; text-align: center; }
+:root body .monitor-header-row > .input:focus:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+:root body .monitor-header-row > .btn:not(#ag) { justify-content: center; width: 100%; height: var(--ag-band); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); }
+:root body .monitor-config-line:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); margin: 0; padding: 8px 24px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+:root body .monitor-config-body > textarea:not(#ag):not(#ag) { display: block; width: 100%; height: 240px; margin: 0; padding: 12px 24px; border: 0 !important; font-size: var(--ag-type-caption); line-height: 20px; white-space: pre; overflow: auto; overflow-wrap: normal; resize: vertical; }
+:root body .monitor-config-body > textarea:focus:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+@media (max-width: 767px) {
+  /* Name and its delete share a line, the value takes the next. */
+  .monitor-header-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .monitor-header-row > :nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
+}
+</style>

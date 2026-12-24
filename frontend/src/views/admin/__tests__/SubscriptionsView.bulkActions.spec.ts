@@ -110,7 +110,7 @@ describe('subscription bulk operations', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await wrapper.get('button[aria-label="admin.subscriptions.assignSubscription"]').trigger('click')
     const form = wrapper.get('#assign-subscription-form')
-    await form.get('input[type="checkbox"]').setValue(true)
+    await form.get('[data-test="batch-assign-toggle"]').trigger('click')
     const search = form.get('[data-assign-user-search] input')
     listUsers.mockResolvedValue({ items: [11, 22].map(id => ({ id, email: `user${id}@example.com` })) })
     for (const id of [11, 22]) {
@@ -129,7 +129,7 @@ describe('subscription bulk operations', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await wrapper.get('button[aria-label="admin.subscriptions.assignSubscription"]').trigger('click')
     const form = wrapper.get('#assign-subscription-form')
-    await form.get('input[type="checkbox"]').setValue(true)
+    await form.get('[data-test="batch-assign-toggle"]').trigger('click')
     form.getComponent({ name: 'Select' }).vm.$emit('update:modelValue', 7)
     const search = form.get('[data-assign-user-search] input')
     for (const id of [11, 22]) {

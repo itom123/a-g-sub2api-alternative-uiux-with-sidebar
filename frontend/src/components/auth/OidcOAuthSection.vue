@@ -1,22 +1,15 @@
 <template>
-  <div class="space-y-4">
-    <button type="button" :disabled="disabled" class="btn btn-secondary w-full" @click="startLogin">
-      <span
-        class="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary-100 text-xs font-semibold text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
-      >
-        {{ providerInitial }}
-      </span>
-      {{ t('auth.oidc.signIn', { providerName: normalizedProviderName }) }}
-    </button>
-
-    <div v-if="showDivider" class="flex items-center gap-3">
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-      <span class="text-xs text-gray-500 dark:text-dark-400">
-        {{ t('auth.oauthOrContinue') }}
-      </span>
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-    </div>
-  </div>
+  <button
+    type="button"
+    :disabled="disabled"
+    class="btn btn-secondary ag-auth-door"
+    :aria-label="t('auth.oidc.signIn', { providerName: normalizedProviderName })"
+    :title="normalizedProviderName"
+    @click="startLogin"
+  >
+    <span class="ag-auth-letter" :data-letter="providerInitial" aria-hidden="true" />
+    <span class="ag-auth-door-name">{{ normalizedProviderName }}</span>
+  </button>
 </template>
 
 <script setup lang="ts">
@@ -30,10 +23,8 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
   affCode?: string
   providerName?: string
-  showDivider?: boolean
 }>(), {
-  providerName: 'OIDC',
-  showDivider: true
+  providerName: 'OIDC'
 })
 const emit = defineEmits<{
   start: [request: OAuthLoginStart]

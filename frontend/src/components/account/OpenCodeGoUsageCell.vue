@@ -1,57 +1,48 @@
 <template>
-  <div
-    v-if="state?.eligible"
-    class="min-w-0 max-w-full space-y-1"
-    data-testid="opencode-go-usage-cell"
-  >
-    <UsageProgressBar
-      v-if="snapshot?.data?.rolling"
-      :label="t('admin.accounts.opencodeGo.rollingShort')"
-      :utilization="snapshot.data.rolling.percent"
-      :resets-at="snapshot.data.rolling.resets_at"
-      color="indigo"
-      data-testid="opencode-go-rolling"
-    />
-    <UsageProgressBar
-      v-if="snapshot?.data?.weekly"
-      :label="t('admin.accounts.opencodeGo.weeklyShort')"
-      :utilization="snapshot.data.weekly.percent"
-      :resets-at="snapshot.data.weekly.resets_at"
-      color="emerald"
-      data-testid="opencode-go-weekly"
-    />
-    <UsageProgressBar
-      v-if="snapshot?.data?.monthly"
-      :label="t('admin.accounts.opencodeGo.monthlyShort')"
-      :utilization="snapshot.data.monthly.percent"
-      :resets-at="snapshot.data.monthly.resets_at"
-      color="amber"
-      data-testid="opencode-go-monthly"
-    />
-    <span
+  <div v-if="state?.eligible" class="ag-usage-stack min-w-0 max-w-full" data-testid="opencode-go-usage-cell">
+    <p
       v-if="snapshot && snapshot.status !== 'ok'"
-      class="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium"
-      :class="snapshot.status === 'unauthorized'
-        ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
-        : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'"
+      class="ag-usage-band"
+      role="alert"
+      :data-tone="snapshot.status === 'unauthorized' ? 'warn' : 'crit'"
       data-testid="opencode-go-status-badge"
-    >
-      {{ statusLabel }}
-    </span>
-    <div class="ag-usage-provider-actions flex items-center pt-0.5">
-      <button
-        type="button"
-        class="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-blue-600 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
-        :disabled="refreshing"
-        data-testid="opencode-go-usage-query"
-        @click="refreshUsage"
-      >
-        <Icon name="refresh" size="2xs" :class="{ 'animate-spin': refreshing }" />
+    >{{ statusLabel }}</p>
+    <div class="ag-usage-windows">
+      <UsageProgressBar
+        v-if="snapshot?.data?.rolling"
+        :label="t('admin.accounts.opencodeGo.rollingShort')"
+        :utilization="snapshot.data.rolling.percent"
+        :resets-at="snapshot.data.rolling.resets_at"
+        color="indigo"
+        data-testid="opencode-go-rolling"
+      />
+      <UsageProgressBar
+        v-if="snapshot?.data?.weekly"
+        :label="t('admin.accounts.opencodeGo.weeklyShort')"
+        :utilization="snapshot.data.weekly.percent"
+        :resets-at="snapshot.data.weekly.resets_at"
+        color="emerald"
+        data-testid="opencode-go-weekly"
+      />
+      <UsageProgressBar
+        v-if="snapshot?.data?.monthly"
+        :label="t('admin.accounts.opencodeGo.monthlyShort')"
+        :utilization="snapshot.data.monthly.percent"
+        :resets-at="snapshot.data.monthly.resets_at"
+        color="amber"
+        data-testid="opencode-go-monthly"
+      />
+    </div>
+    <!-- What else the account's details know (today's traffic) stands over the button, which is the floor in every panel. -->
+    <slot />
+    <div class="ag-floor">
+      <button type="button" class="btn btn-secondary" :disabled="refreshing" data-testid="opencode-go-usage-query" @click="refreshUsage">
+        <Icon v-if="refreshing" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
         {{ t('admin.accounts.usageWindow.activeQuery') }}
       </button>
     </div>
   </div>
-  <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+  <p v-else class="ag-usage-band">—</p>
 </template>
 
 <script setup lang="ts">
@@ -61,6 +52,7 @@ import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { Account, OpenCodeGoUsageState } from '@/types'
 import UsageProgressBar from './UsageProgressBar.vue'
+import { useUsageNote } from './usageSummary'
 
 const props = defineProps<{ account: Account }>()
 const emit = defineEmits<{ updated: [state: OpenCodeGoUsageState] }>()
@@ -73,6 +65,8 @@ const statusLabel = computed(() => {
   if (snapshot.value?.status === 'failed') return t('admin.accounts.opencodeGo.failed')
   return t('admin.accounts.opencodeGo.ok')
 })
+
+useUsageNote(() => Boolean(state.value?.eligible && snapshot.value && snapshot.value.status !== 'ok') && { text: statusLabel.value, tone: 'warn' })
 
 watch(() => props.account.opencode_go_usage, (next) => {
   state.value = next

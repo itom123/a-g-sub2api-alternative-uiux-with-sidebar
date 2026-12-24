@@ -1,31 +1,33 @@
 <template>
-  <div class="card p-4">
-    <div ref="toolbar" class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3" data-ag-toolbar>
-      <div class="flex min-w-0 flex-wrap items-center gap-3">
-        <SearchInput
+  <RecordToolbar>
+    <template #search>
+      <SearchInput
           v-model="keyword"
           class="ag-filter-search min-w-0 flex-1 sm:max-w-64"
           :short-prompt="t('common.search')"
           :placeholder="t('payment.admin.searchOrders')"
           @search="apply"
         />
-        <PhoneFilterDisclosure :active-count="activeFilterCount">
+    </template>
+    <template #tools>
+      <button type="button" class="btn btn-secondary" :disabled="loading" :title="t('common.refresh')" @click="emit('refresh')">
+        <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
+      </button>
+    </template>
+    <template #fields>
+      <PhoneFilterDisclosure :active-count="activeFilterCount">
           <Select v-model="filters.status" :aria-label="t('payment.orders.status')" :options="statusFilterOptions" @change="apply" />
           <Select v-model="filters.payment_type" :aria-label="t('payment.orders.paymentMethod')" :options="paymentTypeFilterOptions" @change="apply" />
           <Select v-model="filters.order_type" :aria-label="t('payment.orders.orderType')" :options="orderTypeFilterOptions" @change="apply" />
         </PhoneFilterDisclosure>
-      </div>
-      <button type="button" class="btn btn-secondary" :disabled="loading" :title="t('common.refresh')" @click="emit('refresh')">
-        <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
-      </button>
-    </div>
-  </div>
+    </template>
+  </RecordToolbar>
 </template>
 
 <script setup lang="ts">
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useToolbarFit } from '@/composables/useToolbarFit'
 import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import Select from '@/components/common/Select.vue'
@@ -41,8 +43,6 @@ export interface OrderFiltersValue {
 defineProps<{ loading: boolean }>()
 const emit = defineEmits<{ filter: [filters: OrderFiltersValue]; refresh: [] }>()
 const { t } = useI18n()
-const toolbar = ref<HTMLElement | null>(null)
-useToolbarFit([toolbar])
 
 const keyword = ref('')
 const filters = reactive({ status: '', payment_type: '', order_type: '' })

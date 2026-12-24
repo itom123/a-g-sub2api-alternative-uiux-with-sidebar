@@ -1,500 +1,286 @@
 <template>
-  <div ref="rootRef" v-if="showUsageWindows" class="ag-account-usage" :aria-busy="loading || activeQueryLoading">
+  <div ref="rootRef" class="ag-usage-stack" :aria-busy="showUsageWindows ? loading || activeQueryLoading : undefined">
+    <!-- The details of an account's usage as rooms (AccountUsageDisclosure.vue holds the panel): what the provider says in
+         bands, its windows side by side, today's traffic, then what can be done as the floor. The table row reads the same
+         figures through useUsageNote and the windows' own summaries. -->
     <!-- Anthropic OAuth and Setup Token accounts: fetch real usage data -->
-    <template
-      v-if="
-        account.platform === 'anthropic' &&
-        (account.type === 'oauth' || account.type === 'setup-token')
-      "
-    >
-      <!-- Loading state -->
-      <div v-if="loading && !usageInfo" class="space-y-1.5">
-        <!-- OAuth: 3 rows, Setup Token: 1 row -->
-        <div class="flex items-center gap-1">
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-        </div>
-        <template v-if="account.type === 'oauth'">
-          <div class="flex items-center gap-1">
-            <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-            <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-            <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          </div>
-          <div class="flex items-center gap-1">
-            <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-            <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-            <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          </div>
-        </template>
-      </div>
-
-      <!-- Error state -->
-      <div v-else-if="error" class="text-xs text-red-500">
-        {{ error }}
-      </div>
-
-      <!-- Usage data -->
-      <div v-else-if="usageInfo" class="space-y-1">
+    <template v-if="showUsageWindows && account.platform === 'anthropic' && (account.type === 'oauth' || account.type === 'setup-token')">
+      <p v-if="loading && !usageInfo" class="ag-usage-band" role="status">{{ t('common.loading') }}</p>
+      <p v-else-if="error" class="ag-usage-band" role="alert" data-tone="crit">{{ error }}</p>
+      <template v-else-if="usageInfo">
         <!-- API error (degraded response) -->
-        <div v-if="usageInfo.error" class="text-xs text-amber-600 dark:text-amber-400 truncate max-w-[200px]" :title="usageInfo.error">
-          {{ usageInfo.error }}
+        <p v-if="usageInfo.error" class="ag-usage-band" role="alert" data-tone="warn">{{ usageInfo.error }}</p>
+        <div class="ag-usage-windows">
+          <UsageProgressBar
+            v-if="usageInfo.five_hour && anthropicFiveHourWindowReported"
+            :detailed="true"
+            :expire-at-reset="true"
+            label="5h"
+            :utilization="usageInfo.five_hour.utilization"
+            :resets-at="usageInfo.five_hour.resets_at"
+            :window-stats="usageInfo.five_hour.window_stats"
+            :estimated-total-cost="estimateWindowTotalCost(usageInfo.five_hour)"
+            color="indigo"
+          />
+          <!-- 7d Window (OAuth or Setup Token with passive samples) -->
+          <UsageProgressBar
+            v-if="usageInfo.seven_day"
+            :detailed="true"
+            :expire-at-reset="true"
+            label="7d"
+            :utilization="usageInfo.seven_day.utilization"
+            :resets-at="usageInfo.seven_day.resets_at"
+            :window-stats="usageInfo.seven_day.window_stats"
+            :estimated-total-cost="estimateWindowTotalCost(usageInfo.seven_day)"
+            color="emerald"
+          />
+          <!-- 7d Sonnet Window (OAuth only) -->
+          <UsageProgressBar
+            v-if="usageInfo.seven_day_sonnet"
+            :detailed="true"
+            :expire-at-reset="true"
+            label="7d S"
+            :utilization="usageInfo.seven_day_sonnet.utilization"
+            :resets-at="usageInfo.seven_day_sonnet.resets_at"
+            color="purple"
+          />
+          <!-- 7d Fable Window (7d_oi) -->
+          <UsageProgressBar
+            v-if="usageInfo.seven_day_fable"
+            :detailed="true"
+            :expire-at-reset="true"
+            label="7d F"
+            :utilization="usageInfo.seven_day_fable.utilization"
+            :resets-at="usageInfo.seven_day_fable.resets_at"
+            color="amber"
+          />
         </div>
-        <!-- 5h Window -->
-        <UsageProgressBar
-          :detailed="true"
-          v-if="usageInfo.five_hour && anthropicFiveHourWindowReported"
-          :expire-at-reset="true"
-          label="5h"
-          :utilization="usageInfo.five_hour.utilization"
-          :resets-at="usageInfo.five_hour.resets_at"
-          :window-stats="usageInfo.five_hour.window_stats"
-          :estimated-total-cost="estimateWindowTotalCost(usageInfo.five_hour)"
-          color="indigo"
-        />
-
-        <!-- 7d Window (OAuth or Setup Token with passive samples) -->
-        <UsageProgressBar
-          :detailed="true"
-          v-if="usageInfo.seven_day"
-          :expire-at-reset="true"
-          label="7d"
-          :utilization="usageInfo.seven_day.utilization"
-          :resets-at="usageInfo.seven_day.resets_at"
-          :window-stats="usageInfo.seven_day.window_stats"
-          :estimated-total-cost="estimateWindowTotalCost(usageInfo.seven_day)"
-          color="emerald"
-        />
-
-        <!-- 7d Sonnet Window (OAuth only) -->
-        <UsageProgressBar
-          :detailed="true"
-          v-if="usageInfo.seven_day_sonnet"
-          :expire-at-reset="true"
-          label="7d S"
-          :utilization="usageInfo.seven_day_sonnet.utilization"
-          :resets-at="usageInfo.seven_day_sonnet.resets_at"
-          color="purple"
-        />
-
-        <!-- 7d Fable Window (7d_oi) -->
-        <UsageProgressBar
-          :detailed="true"
-          v-if="usageInfo.seven_day_fable"
-          :expire-at-reset="true"
-          label="7d F"
-          :utilization="usageInfo.seven_day_fable.utilization"
-          :resets-at="usageInfo.seven_day_fable.resets_at"
-          color="amber"
-        />
-
-      </div>
-
-      <!-- No data yet -->
-      <div v-else class="space-y-1">
-        <div class="text-xs text-gray-400">-</div>
-      </div>
+        <p v-if="usageInfo.source === 'passive'" class="ag-usage-band">{{ t('admin.accounts.usageWindow.passiveSampled') }}</p>
+      </template>
       <!--
         One stable instance for every usage state, so a reset-credit query started
         while usage is still loading survives the usage response. The local query
-        button shares its row once usage data exists.
+        button shares its row.
       -->
-      <ClaudeResetCreditsCell :account="account" class="mt-1" @redeemed="loadActiveUsage">
-        <template v-if="usageInfo" #pre-actions>
-          <span
-            v-if="usageInfo.source === 'passive'"
-            class="ag-usage-source text-[9px] text-gray-400 dark:text-gray-500"
-          >
-            {{ t('admin.accounts.usageWindow.passiveSampled') }}
-          </span>
-          <HelpTooltip :content="t('admin.accounts.usageWindow.refreshHint')" width-class="w-80" class="ag-usage-action-help">
-            <template #trigger>
-              <button
-                type="button"
-                class="ag-usage-action inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/30 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                :disabled="activeQueryLoading || loading"
-                @click="loadActiveUsage"
-              >
-                <Icon name="refresh" size="2xs" :class="{ 'animate-spin': activeQueryLoading || loading }" />
-                {{ t('admin.accounts.usageWindow.activeQuery') }}
-              </button>
-            </template>
-          </HelpTooltip>
+      <ClaudeResetCreditsCell :account="account" @redeemed="loadActiveUsage">
+        <template #pre-actions>
+          <button type="button" class="btn btn-secondary" :disabled="activeQueryLoading || loading" :title="t('admin.accounts.usageWindow.refreshHint')" data-testid="usage-active-query" @click="loadActiveUsage">
+            <Icon v-if="activeQueryLoading || loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+            {{ t('admin.accounts.usageWindow.activeQuery') }}
+          </button>
         </template>
       </ClaudeResetCreditsCell>
     </template>
 
     <!-- OpenAI OAuth accounts: single source from /usage API -->
-    <template v-else-if="account.platform === 'openai' && account.type === 'oauth'">
-      <div
-        v-if="error || usageInfo?.error || usageInfo?.error_code"
-        role="alert"
-        class="mb-1 text-[10px] text-amber-700 dark:text-amber-300"
-      >
+    <template v-else-if="showUsageWindows && account.platform === 'openai' && account.type === 'oauth'">
+      <p v-if="openAIUsageFailed" class="ag-usage-band" role="alert" data-tone="warn">
         {{ t(hasOpenAIQuotaObservation
           ? 'admin.accounts.usageWindow.quotaRefreshFailedCached'
           : 'admin.accounts.usageWindow.quotaRefreshFailedUnknown') }}
-      </div>
-      <div v-if="hasOpenAIUsageFallback" class="space-y-1">
-        <UsageProgressBar
-          :detailed="true"
-          v-if="usageInfo?.five_hour && openAIFiveHourWindowReported"
-          label="5h"
-          :utilization="usageInfo.five_hour.utilization"
-          :utilization-unknown="usageInfo.five_hour.utilization_unknown"
-          :resets-at="usageInfo.five_hour.resets_at"
-          :window-stats="usageInfo.five_hour.window_stats"
-          :show-now-when-idle="true"
-          color="indigo"
-        />
-        <UsageProgressBar
-          :detailed="true"
-          v-if="usageInfo?.seven_day"
-          label="7d"
-          :utilization="usageInfo.seven_day.utilization"
-          :utilization-unknown="usageInfo.seven_day.utilization_unknown"
-          :resets-at="usageInfo.seven_day.resets_at"
-          :window-stats="usageInfo.seven_day.window_stats"
-          :estimated-total-cost="openAISevenDayEstimatedTotalCost"
-          :show-now-when-idle="true"
-          color="emerald"
-        />
-        <div v-if="hasOpenAIQuotaObservation" class="text-[10px] text-gray-500 dark:text-gray-400">
-          {{ t('admin.accounts.usageWindow.quotaObservedAt') }}
-          <time v-if="usageInfo?.updated_at" :datetime="usageInfo.updated_at">
-            {{ formatDateTime(usageInfo.updated_at) }}
-          </time>
+      </p>
+      <template v-if="hasOpenAIUsageFallback">
+        <div class="ag-usage-windows">
+          <UsageProgressBar
+            v-if="usageInfo?.five_hour && openAIFiveHourWindowReported"
+            :detailed="true"
+            label="5h"
+            :utilization="usageInfo.five_hour.utilization"
+            :utilization-unknown="usageInfo.five_hour.utilization_unknown"
+            :resets-at="usageInfo.five_hour.resets_at"
+            :window-stats="usageInfo.five_hour.window_stats"
+            :show-now-when-idle="true"
+            color="indigo"
+          />
+          <UsageProgressBar
+            v-if="usageInfo?.seven_day"
+            :detailed="true"
+            label="7d"
+            :utilization="usageInfo.seven_day.utilization"
+            :utilization-unknown="usageInfo.seven_day.utilization_unknown"
+            :resets-at="usageInfo.seven_day.resets_at"
+            :window-stats="usageInfo.seven_day.window_stats"
+            :estimated-total-cost="openAISevenDayEstimatedTotalCost"
+            :show-now-when-idle="true"
+            color="emerald"
+          />
+        </div>
+        <p v-if="hasOpenAIQuotaObservation" class="ag-usage-band">
+          <span>{{ t('admin.accounts.usageWindow.quotaObservedAt') }}</span>
+          <time v-if="usageInfo?.updated_at" :datetime="usageInfo.updated_at">{{ formatDateTime(usageInfo.updated_at) }}</time>
           <span v-else>{{ t('admin.accounts.usageWindow.quotaObservationUnknown') }}</span>
-        </div>
-        <!--
-          Upstream codex /wham/usage quota query + reset. The local active-sampling
-          refresh button is rendered via the pre-actions slot so the user sees a
-          single row of related buttons instead of two stacked rows.
-        -->
-        <OpenAIQuotaResetCell
-          :account="account"
-          @account-updated="handleQuotaResetAccountUpdated"
-          @account-error="emit('account-error', $event)"
-        >
-          <template #pre-actions>
-            <HelpTooltip :content="t('admin.accounts.usageWindow.refreshHint')" width-class="w-80" class="ag-usage-action-help">
-              <template #trigger>
-                <button
-                  type="button"
-                  class="ag-usage-action inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/30 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                  :disabled="activeQueryLoading || loading"
-                  @click="loadActiveUsage"
-                >
-                  <Icon name="refresh" size="2xs" :class="{ 'animate-spin': activeQueryLoading || loading }" />
-                  {{ t('admin.accounts.usageWindow.activeQuery') }}
-                </button>
-              </template>
-            </HelpTooltip>
-          </template>
-        </OpenAIQuotaResetCell>
-      </div>
-      <div v-else-if="loading" class="space-y-1.5">
-        <div class="flex items-center gap-1">
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-        </div>
-        <div class="flex items-center gap-1">
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-        </div>
-      </div>
-      <div v-else>
-        <div class="text-xs text-gray-400">-</div>
-        <!-- Always allow on-demand upstream quota query, even before local data exists. -->
-        <OpenAIQuotaResetCell
-          :account="account"
-          class="mt-1"
-          @account-updated="handleQuotaResetAccountUpdated"
-          @account-error="emit('account-error', $event)"
-        />
-      </div>
+        </p>
+      </template>
+      <p v-else-if="loading" class="ag-usage-band" role="status">{{ t('common.loading') }}</p>
+      <!-- Points, reset credits and invitations: each figure stands over what it allows. The local refresh shares the rows. -->
+      <OpenAIQuotaResetCell
+        :account="account"
+        @account-updated="handleQuotaResetAccountUpdated"
+        @account-error="emit('account-error', $event)"
+      >
+        <template #pre-actions>
+          <button type="button" class="btn btn-secondary" :disabled="activeQueryLoading || loading" :title="t('admin.accounts.usageWindow.refreshHint')" data-testid="usage-active-query" @click="loadActiveUsage">
+            <Icon v-if="activeQueryLoading || loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+            {{ t('admin.accounts.usageWindow.activeQuery') }}
+          </button>
+        </template>
+      </OpenAIQuotaResetCell>
     </template>
 
     <!-- Antigravity OAuth accounts: fetch usage from API -->
-    <template v-else-if="account.platform === 'antigravity' && account.type === 'oauth'">
-      <div v-if="todayStats" class="ag-readings mb-1 text-xs text-gray-500 dark:text-gray-400">
-        <span :title="t('admin.accounts.stats.requests')">{{ formatKeyRequests }} {{ t('admin.accounts.requestUnit') }}</span>
-        <span>{{ formatKeyTokens }}</span>
-        <span :title="t('usage.accountBilled')">A ¥{{ formatKeyCost }}</span>
-        <span v-if="todayStats.user_cost != null" :title="t('usage.userBilled')">U ¥{{ formatKeyUserCost }}</span>
-      </div>
-      <!-- 账户类型徽章 -->
-      <div v-if="antigravityTierLabel" class="mb-1 flex items-center gap-1">
-        <span
-          :class="[
-            'inline-block rounded px-1.5 py-0.5 text-[10px] font-medium',
-            antigravityTierClass
-          ]"
-        >
-          {{ antigravityTierLabel }}
-        </span>
-        <!-- 不合格账户警告图标 -->
-        <HelpTooltip
-          v-if="hasIneligibleTiers"
-          icon="exclamationCircle"
-          :spaced="false"
-          width-class="w-80"
-          :content="t('admin.accounts.ineligibleWarning')"
-        />
-      </div>
+    <template v-else-if="showUsageWindows && account.platform === 'antigravity' && account.type === 'oauth'">
+      <!-- 不合格账户警告 -->
+      <p v-if="hasIneligibleTiers" class="ag-usage-band" data-tone="warn">{{ t('admin.accounts.ineligibleWarning') }}</p>
 
       <!-- Forbidden state (403) -->
-      <div v-if="isForbidden" class="space-y-1">
-        <span
-          :class="[
-            'inline-block rounded px-1.5 py-0.5 text-[10px] font-medium',
-            forbiddenBadgeClass
-          ]"
-        >
-          {{ forbiddenLabel }}
-        </span>
-        <div v-if="validationURL" class="flex items-center gap-1">
-          <a
-            :href="validationURL"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-[10px] text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
-            :title="t('admin.accounts.openVerification')"
-          >
-            {{ t('admin.accounts.openVerification') }}
-          </a>
-          <button
-            type="button"
-            class="text-[10px] text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-            :title="t('admin.accounts.copyLink')"
-            @click="copyValidationURL"
-          >
-            {{ linkCopied ? t('admin.accounts.linkCopied') : t('admin.accounts.copyLink') }}
-          </button>
-        </div>
-      </div>
-
+      <p v-if="isForbidden" class="ag-usage-band" role="alert" data-tone="crit">
+        <strong>{{ forbiddenLabel }}</strong>
+      </p>
       <!-- Confirmed reauthorization requirement -->
-      <div v-else-if="needsReauth" class="space-y-1">
-        <span class="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">
-          {{ t('admin.accounts.needsReauth') }}
-        </span>
-      </div>
-
+      <p v-else-if="needsReauth" class="ag-usage-band" role="alert" data-tone="crit"><strong>{{ t('admin.accounts.needsReauth') }}</strong></p>
       <!-- Quota fetch status -->
-      <div v-else-if="usageInfo?.error" class="space-y-1">
-        <span class="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-          {{ usageErrorLabel }}
-        </span>
-      </div>
-
-      <!-- Loading state -->
-      <div v-else-if="loading" class="space-y-1.5">
-        <div class="flex items-center gap-1">
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-        </div>
-      </div>
-
-      <!-- Error state -->
-      <div v-else-if="error" class="text-xs text-red-500">
-        {{ error }}
-      </div>
+      <p v-else-if="usageInfo?.error" class="ag-usage-band" role="alert" data-tone="warn" :title="usageInfo.error">{{ usageErrorLabel }}</p>
+      <p v-else-if="loading" class="ag-usage-band" role="status">{{ t('common.loading') }}</p>
+      <p v-else-if="error" class="ag-usage-band" role="alert" data-tone="crit">{{ error }}</p>
 
       <!-- Real 5-hour and weekly windows per quota group (retrieveUserQuotaSummary) -->
-      <div v-else-if="antigravityQuotaGroupBars.length > 0" class="space-y-1">
+      <div v-else-if="antigravityQuotaGroupBars.length > 0" class="ag-usage-windows">
         <UsageProgressBar
           v-for="bar in antigravityQuotaGroupBars"
           :key="bar.key"
           :label="bar.label"
+          :name="bar.name"
           :title="bar.title"
           :utilization="bar.utilization"
           :resets-at="bar.resetsAt"
           :color="bar.color"
         />
-
-        <div v-if="aiCreditsDisplay" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-          <Icon name="banknote" size="sm" class="mr-1 inline-block align-middle" />{{ t('admin.accounts.aiCreditsBalance') }} {{ aiCreditsDisplay }}
-        </div>
       </div>
 
       <!-- Usage data from API -->
-      <div v-else-if="hasAntigravityQuotaFromAPI" class="space-y-1">
+      <div v-else-if="hasAntigravityQuotaFromAPI" class="ag-usage-windows">
         <!-- Gemini 3 Pro -->
         <UsageProgressBar
-          :detailed="true"
           v-if="antigravity3ProUsageFromAPI !== null"
+          :detailed="true"
           :label="t('admin.accounts.usageWindow.gemini3Pro')"
+          name="Gemini 3 Pro"
           :utilization="antigravity3ProUsageFromAPI.utilization"
           precise-percent
           :resets-at="antigravity3ProUsageFromAPI.resetTime"
           color="indigo"
         />
-
         <!-- Gemini 3 Flash -->
         <UsageProgressBar
-          :detailed="true"
           v-if="antigravity3FlashUsageFromAPI !== null"
+          :detailed="true"
           :label="t('admin.accounts.usageWindow.gemini3Flash')"
+          name="Gemini 3 Flash"
           :utilization="antigravity3FlashUsageFromAPI.utilization"
           precise-percent
           :resets-at="antigravity3FlashUsageFromAPI.resetTime"
           color="emerald"
         />
-
         <!-- Gemini 3 Image -->
         <UsageProgressBar
-          :detailed="true"
           v-if="antigravity3ImageUsageFromAPI !== null"
+          :detailed="true"
           :label="t('admin.accounts.usageWindow.gemini3Image')"
+          name="Gemini 3.1 Flash Image"
           :utilization="antigravity3ImageUsageFromAPI.utilization"
           precise-percent
           :resets-at="antigravity3ImageUsageFromAPI.resetTime"
           color="purple"
         />
-
         <!-- Claude -->
         <UsageProgressBar
-          :detailed="true"
           v-if="antigravityClaudeUsageFromAPI !== null"
+          :detailed="true"
           :label="t('admin.accounts.usageWindow.claude')"
           :utilization="antigravityClaudeUsageFromAPI.utilization"
           precise-percent
           :resets-at="antigravityClaudeUsageFromAPI.resetTime"
           color="amber"
         />
-
-        <div v-if="aiCreditsDisplay" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-          <Icon name="banknote" size="sm" class="mr-1 inline-block align-middle" />{{ t('admin.accounts.aiCreditsBalance') }} {{ aiCreditsDisplay }}
-        </div>
       </div>
-      <div v-else-if="aiCreditsDisplay" class="text-[10px] text-gray-500 dark:text-gray-400">
-        <Icon name="banknote" size="sm" class="mr-1 inline-block align-middle" />{{ t('admin.accounts.aiCreditsBalance') }} {{ aiCreditsDisplay }}
+      <p v-else-if="!aiCreditsDisplay && !todayStats" class="ag-usage-band">—</p>
+      <div v-if="isForbidden && validationURL" class="ag-floor">
+        <a class="btn btn-secondary" :href="validationURL" target="_blank" rel="noopener noreferrer">{{ t('admin.accounts.openVerification') }}</a>
+        <button type="button" class="btn btn-secondary" @click="copyValidationURL">{{ linkCopied ? t('admin.accounts.linkCopied') : t('admin.accounts.copyLink') }}</button>
       </div>
-      <div v-else class="text-xs text-gray-400">-</div>
+      <p v-if="aiCreditsDisplay && !antigravityBlocked" class="ag-usage-band">{{ t('admin.accounts.aiCreditsBalance') }} <strong>{{ aiCreditsDisplay }}</strong></p>
+      <AccountTodayFigures v-if="todayStats" :stats="todayStats" />
 
       <!--
         Query the upstream now, bypassing the server's usage cache (force=true), like the Claude
         and OpenAI cells: an account upgraded or reset upstream otherwise shows old figures for
         the cache TTL. Shown in every state, including errors, where a retry matters most.
       -->
-      <div v-if="!loading" class="mt-1">
-        <button
-          type="button"
-          class="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/30 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-          data-testid="antigravity-active-query"
-          :disabled="activeQueryLoading"
-          @click="loadActiveUsage"
-        >
-          <Icon name="refresh" size="2xs" :class="{ 'animate-spin': activeQueryLoading }" aria-hidden="true" />
+      <div v-if="!loading" class="ag-floor">
+        <button type="button" class="btn btn-secondary" data-testid="antigravity-active-query" :disabled="activeQueryLoading" @click="loadActiveUsage">
+          <Icon v-if="activeQueryLoading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
           {{ t('admin.accounts.usageWindow.activeQuery') }}
         </button>
       </div>
     </template>
 
     <!-- Grok OAuth accounts: passive xAI quota headers + local usage -->
-    <template v-else-if="account.platform === 'grok' && account.type === 'oauth'">
-      <div v-if="loading" class="space-y-1.5">
-        <div class="flex items-center gap-1">
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-        </div>
-      </div>
-      <div v-else-if="error" class="text-xs text-red-500">
-        {{ error }}
-      </div>
-      <div v-else-if="needsReauth" class="space-y-1">
-        <span class="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">
-          {{ t('admin.accounts.needsReauth') }}
-        </span>
-      </div>
-      <div v-else-if="isForbidden" class="space-y-1">
-        <span class="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
-          {{ usageInfo?.grok_entitlement_status || t('admin.accounts.forbidden') }}
-        </span>
-      </div>
-      <div v-else-if="usageInfo" class="space-y-1">
-        <!-- Free: only rolling 24h soft-gate bar. Paid: 7d + 30d + prepaid money. -->
-        <template v-if="grokIsFree">
-          <UsageProgressBar
-          :detailed="true"
-            v-if="grokFreeTokenBar"
-            label="24h"
-            :title="t('admin.accounts.usageWindow.grokFreeQuota24hHint', { limit: formatCompactNumber(grokFreeTokenBar.limit) })"
-            :utilization="grokFreeTokenBar.utilization"
-            :window-stats="grokFreeQuotaUsage"
-            :show-now-when-idle="true"
-            color="emerald"
-          />
-          <div v-else-if="grokQuotaUnknown" class="text-[10px] text-gray-500 dark:text-gray-400">
-            {{ grokQuotaUnknownLabel }}
+    <template v-else-if="showUsageWindows && account.platform === 'grok' && account.type === 'oauth'">
+      <p v-if="loading" class="ag-usage-band" role="status">{{ t('common.loading') }}</p>
+      <p v-else-if="error" class="ag-usage-band" role="alert" data-tone="crit">{{ error }}</p>
+      <p v-else-if="needsReauth" class="ag-usage-band" role="alert" data-tone="crit"><strong>{{ t('admin.accounts.needsReauth') }}</strong></p>
+      <p v-else-if="isForbidden" class="ag-usage-band" role="alert" data-tone="crit"><strong>{{ grokForbiddenLabel }}</strong></p>
+      <template v-else>
+        <template v-if="usageInfo">
+          <!-- Free: only rolling 24h soft-gate bar. Paid: 7d + 30d + prepaid money. -->
+          <div v-if="grokIsFree ? grokFreeTokenBar : grokWeeklyBillingBar || grokMonthlyBillingBar" class="ag-usage-windows">
+            <UsageProgressBar
+              v-if="grokIsFree && grokFreeTokenBar"
+              :detailed="true"
+              label="24h"
+              :title="t('admin.accounts.usageWindow.grokFreeQuota24hHint', { limit: formatCompactNumber(grokFreeTokenBar.limit) })"
+              :utilization="grokFreeTokenBar.utilization"
+              :window-stats="grokFreeQuotaUsage"
+              :show-now-when-idle="true"
+              color="emerald"
+            />
+            <UsageProgressBar
+              v-if="!grokIsFree && grokWeeklyBillingBar"
+              :detailed="true"
+              label="7d"
+              :utilization="grokWeeklyBillingBar.utilization"
+              :resets-at="grokWeeklyBillingBar.resetsAt"
+              :window-stats="grokWeeklyBillingBar.windowStats"
+              :show-now-when-idle="true"
+              color="indigo"
+            />
+            <UsageProgressBar
+              v-if="!grokIsFree && grokMonthlyBillingBar"
+              :detailed="true"
+              label="30d"
+              :utilization="grokMonthlyBillingBar.utilization"
+              :resets-at="grokMonthlyBillingBar.resetsAt"
+              :window-stats="grokMonthlyBillingBar.windowStats"
+              :show-now-when-idle="true"
+              color="indigo"
+            />
           </div>
+          <dl v-if="!grokIsFree && grokPrepaidMoneyLine" class="ag-figures ag-rooms" data-word data-stack :style="{ '--ag-rooms': Number(grokPrepaidMoneyLine.showPrepaid) + Number(grokPrepaidMoneyLine.showUsedLimit) }">
+            <div v-if="grokPrepaidMoneyLine.showPrepaid"><dt>{{ t('admin.accounts.usageWindow.grokPrepaid') }}</dt><dd>¥{{ grokPrepaidMoneyLine.prepaid }}</dd></div>
+            <div v-if="grokPrepaidMoneyLine.showUsedLimit"><dt>{{ t('admin.accounts.usageWindow.grokUsed') }}</dt><dd>¥{{ grokPrepaidMoneyLine.used }} / ¥{{ grokPrepaidMoneyLine.limit }}</dd></div>
+          </dl>
+          <p v-if="grokQuotaUnknown" class="ag-usage-band">{{ grokQuotaUnknownLabel }}</p>
+          <p v-if="usageInfo.error" class="ag-usage-band" role="alert" data-tone="warn" :title="usageInfo.error">{{ usageErrorLabel }}</p>
+          <p v-if="grokRetryAfterLabel" class="ag-usage-band" data-tone="warn">{{ t('admin.accounts.usageWindow.grokRetryAfter', { time: grokRetryAfterLabel }) }}</p>
         </template>
-        <template v-else>
-          <UsageProgressBar
-          :detailed="true"
-            v-if="grokWeeklyBillingBar"
-            label="7d"
-            :utilization="grokWeeklyBillingBar.utilization"
-            :resets-at="grokWeeklyBillingBar.resetsAt"
-            :window-stats="grokWeeklyBillingBar.windowStats"
-            :show-now-when-idle="true"
-            color="indigo"
-          />
-          <UsageProgressBar
-          :detailed="true"
-            v-if="grokMonthlyBillingBar"
-            label="30d"
-            :utilization="grokMonthlyBillingBar.utilization"
-            :resets-at="grokMonthlyBillingBar.resetsAt"
-            :window-stats="grokMonthlyBillingBar.windowStats"
-            :show-now-when-idle="true"
-            color="indigo"
-          />
-          <div
-            v-if="grokPrepaidMoneyLine"
-            class="flex flex-wrap items-center gap-1 text-[10px] text-gray-500 dark:text-gray-400"
-          >
-            <span
-              v-if="grokPrepaidMoneyLine.showPrepaid"
-              class="rounded bg-emerald-50 px-1 py-0.5 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
-              :title="t('admin.accounts.usageWindow.grokPrepaid')"
-            >
-              {{ t('admin.accounts.usageWindow.grokPrepaid') }} ¥{{ grokPrepaidMoneyLine.prepaid }}
-            </span>
-            <span
-              v-if="grokPrepaidMoneyLine.showUsedLimit"
-              :title="t('admin.accounts.usageWindow.grokMonthlyLimit')"
-            >
-              {{ t('admin.accounts.usageWindow.grokUsed') }}
-              {{ grokPrepaidMoneyLine.used }}/{{ grokPrepaidMoneyLine.limit }}
-            </span>
-          </div>
-          <div v-if="grokQuotaUnknown" class="text-[10px] text-gray-500 dark:text-gray-400">
-            {{ grokQuotaUnknownLabel }}
-          </div>
-        </template>
-        <div v-if="usageInfo.error" class="truncate text-xs text-amber-600 dark:text-amber-400 max-w-[200px]" :title="usageInfo.error">
-          {{ usageErrorLabel }}
-        </div>
-        <div v-if="grokRetryAfterLabel" class="text-[10px] text-amber-600 dark:text-amber-400">
-          {{ t('admin.accounts.usageWindow.grokRetryAfter', { time: grokRetryAfterLabel }) }}
-        </div>
+        <p v-else class="ag-usage-band">—</p>
         <GrokQuotaProbeCell :account="account" compact @probed="handleGrokProbed" />
-      </div>
-      <div v-else class="space-y-1">
-        <div class="text-xs text-gray-400">-</div>
-        <GrokQuotaProbeCell :account="account" compact @probed="handleGrokProbed" />
-      </div>
+      </template>
     </template>
 
     <!-- Multi-protocol API-key providers (CN vendors, OpenCode, Command Code):
          coding-plan / subscription quota windows or balance -->
-    <template v-else-if="isMultiProtocolApiKeyPlatform(account.platform)">
+    <template v-else-if="showUsageWindows && isMultiProtocolApiKeyPlatform(account.platform)">
       <!-- 挂在 CN 平台下的 Ollama Cloud 账号（资格由后端下发 eligible）：用量由
            Ollama 用量窗口负责。这类账号不是国产厂商订阅，CN 的额度/余额探测端点由
            base_url 衍生，对 ollama.com 会被后端出站 URL 白名单拒绝，渲染出来只会
@@ -518,40 +304,45 @@
         :account="account"
         @updated="handleOpenCodeGoUsageUpdated"
       />
-      <div v-else class="space-y-1">
+      <template v-else>
         <!-- 子单元格各自按 模式×平台 判定可见；两者都不可见时（智谱 payg 无公开
-             余额端点、coding 探测也不适用）才回落到占位符。 -->
-        <div
-          v-if="!cnQuotaCellVisible && !cnBalanceCellVisible"
-          class="text-xs text-gray-400"
-          :title="t('admin.accounts.cnProviders.noBalanceEndpoint')"
-        >-</div>
+             余额端点、coding 探测也不适用）才回落到占位说明。 -->
+        <p v-if="!cnQuotaCellVisible && !cnBalanceCellVisible" class="ag-usage-band" data-testid="usage-no-endpoint">{{ t('admin.accounts.cnProviders.noBalanceEndpoint') }}</p>
         <CNProviderQuotaCell :account="account" />
         <CNProviderBalanceCell :account="account" />
-      </div>
+      </template>
     </template>
 
     <!-- Gemini platform: show quota + local usage window -->
-    <template v-else-if="account.platform === 'gemini'">
-      <!-- Auth Type + Tier Badge (first line) -->
-      <div v-if="geminiAuthTypeLabel" class="mb-1 flex items-center gap-1">
-        <span
-          :class="[
-            'inline-block rounded px-1.5 py-0.5 text-[10px] font-medium',
-            geminiTierClass
-          ]"
-        >
-          {{ geminiAuthTypeLabel }}
-        </span>
-        <!-- Help icon -->
+    <template v-else-if="showUsageWindows && account.platform === 'gemini'">
+      <!-- Usage windows, or the unlimited flow -->
+      <p v-if="loading && !usageInfo" class="ag-usage-band" role="status">{{ t('common.loading') }}</p>
+      <p v-else-if="error" class="ag-usage-band" role="alert" data-tone="crit">{{ error }}</p>
+      <template v-else-if="geminiUsageAvailable">
+        <div class="ag-usage-windows">
+          <UsageProgressBar
+            v-for="bar in geminiUsageBars"
+            :key="bar.key"
+            :detailed="true"
+            :label="bar.label"
+            :utilization="bar.utilization"
+            :resets-at="bar.resetsAt"
+            :window-stats="bar.windowStats"
+            :color="bar.color"
+          />
+        </div>
+      </template>
+      <!-- Sign-in channel and level; its policy waits behind the word. Then what kind of figures these are. -->
+      <div v-if="geminiAuthTypeLabel || (geminiUsageAvailable && !error && !(loading && !usageInfo))" class="ag-usage-band">
         <HelpTooltip
-          v-if="showGeminiQuotaPolicy"
+          v-if="geminiAuthTypeLabel && showGeminiQuotaPolicy"
           data-testid="gemini-quota-policy"
           :dialog-label="t('admin.accounts.gemini.quotaPolicy.title')"
           trigger="click"
           :spaced="false"
           width-class="w-80"
         >
+          <template #trigger><strong class="ag-usage-hint">{{ geminiAuthTypeLabel }}</strong></template>
           <div class="mb-1 font-semibold">{{ t('admin.accounts.gemini.quotaPolicy.title') }}</div>
           <div class="mb-2">{{ t('admin.accounts.gemini.quotaPolicy.note') }}</div>
           <strong>{{ geminiQuotaPolicyChannel }}</strong>
@@ -561,195 +352,50 @@
             <Icon name="externalLink" size="compact" aria-hidden="true" />
           </a>
         </HelpTooltip>
+        <strong v-else-if="geminiAuthTypeLabel">{{ geminiAuthTypeLabel }}</strong>
+        <!-- AI Studio Client OAuth: unlimited flow (no usage tracking) -->
+        <span v-if="geminiAuthTypeLabel && geminiUnlimited">{{ t('admin.accounts.gemini.rateLimit.unlimited') }}</span>
+        <span v-if="geminiUsageAvailable && !error && !(loading && !usageInfo)">{{ t('admin.accounts.gemini.quotaPolicy.simulatedNote') || 'Simulated quota' }}</span>
       </div>
-
-      <!-- Usage data or unlimited flow -->
-      <div class="space-y-1">
-        <div
-          v-if="showGeminiTodayStats && todayStats"
-          class="mb-0.5 flex items-center"
-        >
-          <div class="ag-readings text-xs text-gray-500 dark:text-gray-400">
-            <span :title="t('admin.accounts.stats.requests')">
-              {{ formatKeyRequests }} {{ t('admin.accounts.requestUnit') }}
-            </span>
-            <span>
-              {{ formatKeyTokens }}
-            </span>
-            <span :title="t('usage.accountBilled')">
-              A ¥{{ formatKeyCost }}
-            </span>
-            <span
-              v-if="todayStats.user_cost != null"
-              :title="t('usage.userBilled')"
-            >
-              U ¥{{ formatKeyUserCost }}
-            </span>
-          </div>
-        </div>
-        <div
-          v-else-if="showGeminiTodayStats && todayStatsLoading"
-          class="mb-0.5 flex items-center gap-1"
-        >
-          <div class="h-3 w-10 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-8 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-12 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-        </div>
-        <!-- Vertex 设置了配额上限：显示配额进度条 -->
-        <template v-if="isGeminiVertex">
-          <UsageProgressBar
-            v-if="quotaDailyBar"
-            label="1d"
-            :utilization="quotaDailyBar.utilization"
-            :resets-at="quotaDailyBar.resetsAt"
-            color="indigo"
-          />
-          <UsageProgressBar
-            v-if="quotaWeeklyBar"
-            label="7d"
-            :utilization="quotaWeeklyBar.utilization"
-            :resets-at="quotaWeeklyBar.resetsAt"
-            color="emerald"
-          />
-          <UsageProgressBar
-            v-if="quotaTotalBar"
-            label="total"
-            :utilization="quotaTotalBar.utilization"
-            color="purple"
-          />
-        </template>
-        <div v-if="loading && !usageInfo" class="space-y-1">
-          <div class="flex items-center gap-1">
-            <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-            <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-            <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          </div>
-        </div>
-        <div v-else-if="error" class="text-xs text-red-500">
-          {{ error }}
-        </div>
-        <!-- Gemini: show daily usage bars when available -->
-        <div v-else-if="geminiUsageAvailable" class="space-y-1">
-          <UsageProgressBar
-          :detailed="true"
-            v-for="bar in geminiUsageBars"
-            :key="bar.key"
-            :label="bar.label"
-            :utilization="bar.utilization"
-            :resets-at="bar.resetsAt"
-            :window-stats="bar.windowStats"
-            :color="bar.color"
-          />
-          <p class="mt-1 text-[9px] leading-tight text-gray-400 dark:text-gray-500 italic">
-            * {{ t('admin.accounts.gemini.quotaPolicy.simulatedNote') || 'Simulated quota' }}
-          </p>
-        </div>
-        <!-- AI Studio Client OAuth: show unlimited flow (no usage tracking) -->
-        <div v-else-if="!showGeminiTodayStats" class="text-xs text-gray-400">
-          {{ t('admin.accounts.gemini.rateLimit.unlimited') }}
-        </div>
+      <!-- Vertex 设置了配额上限：显示配额进度条 -->
+      <div v-if="isGeminiVertex && hasApiKeyQuota" class="ag-usage-windows">
+        <UsageProgressBar v-if="quotaDailyBar" label="1d" :utilization="quotaDailyBar.utilization" :resets-at="quotaDailyBar.resetsAt" color="indigo" />
+        <UsageProgressBar v-if="quotaWeeklyBar" label="7d" :utilization="quotaWeeklyBar.utilization" :resets-at="quotaWeeklyBar.resetsAt" color="emerald" />
+        <UsageProgressBar v-if="quotaTotalBar" label="total" :utilization="quotaTotalBar.utilization" color="purple" />
       </div>
+      <AccountTodayFigures v-if="showGeminiTodayStats && todayStats" :stats="todayStats" />
     </template>
+
+    <!-- Gemini API Key accounts: show quota info -->
+    <AccountQuotaInfo v-else-if="!showUsageWindows && account.platform === 'gemini' && !isGeminiThirdPartyApiKey" :account="account" />
+
+    <!-- Key/Bedrock accounts: our own quotas and today's traffic. Ollama Cloud and OpenCode Go put their usage above and
+         their button, the panel's floor, under them.
+         按 state 存在与否挂载（不再要求 eligible）：ollama_cloud 本体平台不合格时后端也下发 state（带 eligible_reason），
+         cell 负责展示可解释提示；legacy 宿主平台仍是仅 eligible 下发，行为不变。Ollama 与 OpenCode 用量身份互斥（基址 host 不同）。 -->
+    <component :is="providerCell" v-else-if="!showUsageWindows" class="ag-usage-stack" v-bind="providerUsage ? { account } : {}" @updated="handleProviderUsageUpdated">
+      <!-- API Key accounts with quota limits -->
+      <div v-if="hasApiKeyQuota" class="ag-usage-windows">
+        <UsageProgressBar v-if="quotaDailyBar" :detailed="true" label="1d" :utilization="quotaDailyBar.utilization" :resets-at="quotaDailyBar.resetsAt" color="indigo" />
+        <UsageProgressBar v-if="quotaWeeklyBar" :detailed="true" label="7d" :utilization="quotaWeeklyBar.utilization" :resets-at="quotaWeeklyBar.resetsAt" color="emerald" />
+        <UsageProgressBar v-if="quotaTotalBar" :detailed="true" label="total" :utilization="quotaTotalBar.utilization" color="purple" />
+      </div>
+      <AccountTodayFigures v-if="todayStats" :stats="todayStats" />
+      <p v-else-if="todayStatsLoading" class="ag-usage-band" role="status">{{ t('common.loading') }}</p>
+      <!-- No data at all -->
+      <p v-else-if="!hasApiKeyQuota && !providerUsage" class="ag-usage-band">—</p>
+    </component>
 
     <!-- Other accounts: no usage window -->
-    <template v-else>
-      <div class="text-xs text-gray-400">-</div>
-    </template>
-  </div>
-
-  <!-- Non-OAuth/Setup-Token accounts -->
-  <div ref="rootRef" v-else class="ag-account-usage">
-    <!-- Gemini API Key accounts: show quota info -->
-    <AccountQuotaInfo v-if="account.platform === 'gemini' && !isGeminiThirdPartyApiKey" :account="account" />
-    <!-- Key/Bedrock accounts: show today stats + optional quota bars -->
-    <div v-else class="space-y-1">
-      <!-- 按 state 存在与否挂载（不再要求 eligible）：ollama_cloud 本体平台
-           不合格时后端也下发 state（带 eligible_reason），cell 负责展示可解释
-           提示；legacy 宿主平台仍是仅 eligible 下发，行为不变。 -->
-      <OllamaCloudUsageCell
-        v-if="account.ollama_cloud_usage"
-        :account="account"
-        @updated="handleOllamaCloudUsageUpdated"
-      />
-      <!-- 与上方 CN 分支结构对齐：Ollama 与 OpenCode 用量身份互斥（基址 host 不同），
-           v-else-if 提供结构性互斥保证，不改变实际渲染结果。 -->
-      <OpenCodeGoUsageCell
-        v-else-if="account.opencode_go_usage?.eligible"
-        :account="account"
-        @updated="handleOpenCodeGoUsageUpdated"
-      />
-      <!-- Today stats row (requests, tokens, cost, user_cost) -->
-      <div
-        v-if="todayStats"
-        class="mb-0.5 flex items-center"
-      >
-        <div class="ag-readings text-xs text-gray-500 dark:text-gray-400">
-          <span :title="t('admin.accounts.stats.requests')">
-            {{ formatKeyRequests }} {{ t('admin.accounts.requestUnit') }}
-          </span>
-          <span>
-            {{ formatKeyTokens }}
-          </span>
-          <span :title="t('usage.accountBilled')">
-            A ¥{{ formatKeyCost }}
-          </span>
-          <span
-            v-if="todayStats.user_cost != null"
-            :title="t('usage.userBilled')"
-          >
-            U ¥{{ formatKeyUserCost }}
-          </span>
-        </div>
-      </div>
-      <!-- Loading skeleton for today stats -->
-      <div
-        v-else-if="todayStatsLoading"
-        class="mb-0.5 flex items-center gap-1"
-      >
-        <div class="h-3 w-10 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-        <div class="h-3 w-8 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-        <div class="h-3 w-12 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-      </div>
-
-      <!-- API Key accounts with quota limits: show progress bars -->
-      <UsageProgressBar
-          :detailed="true"
-        v-if="quotaDailyBar"
-        label="1d"
-        :utilization="quotaDailyBar.utilization"
-        :resets-at="quotaDailyBar.resetsAt"
-        color="indigo"
-      />
-      <UsageProgressBar
-          :detailed="true"
-        v-if="quotaWeeklyBar"
-        label="7d"
-        :utilization="quotaWeeklyBar.utilization"
-        :resets-at="quotaWeeklyBar.resetsAt"
-        color="emerald"
-      />
-      <UsageProgressBar
-          :detailed="true"
-        v-if="quotaTotalBar"
-        label="total"
-        :utilization="quotaTotalBar.utilization"
-        color="purple"
-      />
-
-      <!-- No data at all -->
-      <div
-        v-if="!todayStats && !todayStatsLoading && !hasApiKeyQuota && !account.ollama_cloud_usage && !account.opencode_go_usage?.eligible"
-        class="text-xs text-gray-400"
-      >-</div>
-    </div>
+    <p v-else class="ag-usage-band">—</p>
   </div>
 </template>
 
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
-import { cnyNumber } from '@/utils/currency'
+import { cnyNumber, groupReading } from '@/utils/currency'
 
-import { ref, computed, onMounted, onBeforeUnmount, onUnmounted, watch } from 'vue'
+import { ref, computed, inject, onMounted, onBeforeUnmount, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { Account, AccountUsageInfo, GeminiCredentials, WindowStats } from '@/types'
@@ -761,6 +407,8 @@ import { supportsAccountQuota } from '@/utils/accountQuota'
 import UsageProgressBar from './UsageProgressBar.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import AccountQuotaInfo from './AccountQuotaInfo.vue'
+import AccountTodayFigures from './AccountTodayFigures.vue'
+import { accountUsageAnchorKey, useUsageNote, type UsageNote } from './usageSummary'
 import ClaudeResetCreditsCell from './ClaudeResetCreditsCell.vue'
 import OpenAIQuotaResetCell from './OpenAIQuotaResetCell.vue'
 import GrokQuotaProbeCell from './GrokQuotaProbeCell.vue'
@@ -820,6 +468,8 @@ watch(usageInfo, (usage) => {
   if (usage) emit('usage-loaded', usage)
 })
 const rootRef = ref<HTMLElement | null>(null)
+// In the accounts list these details are folded away; what scrolls into view is the row's reading.
+const anchorRef = inject(accountUsageAnchorKey, null)
 const isDesktopViewport = ref(
   typeof window === 'undefined' ? true : window.matchMedia(desktopViewportQuery).matches
 )
@@ -977,6 +627,7 @@ const antigravityQuotaGroupBars = computed(() => {
   const bars: Array<{
     key: string
     label: string
+    name: string
     title: string
     utilization: number
     resetsAt: string | null
@@ -994,6 +645,7 @@ const antigravityQuotaGroupBars = computed(() => {
       bars.push({
         key: `${group.key}-${window.window}`,
         label: t(labelKey),
+        name: `${group.name || family} · ${t(`admin.accounts.usageWindow.${weekly ? 'sevenDays' : 'fiveHours'}`).replace(/ /g, '\u00a0')}`,
         title: group.name,
         utilization: Math.round(window.utilization ?? 0),
         resetsAt: window.resets_at ?? null,
@@ -1077,28 +729,6 @@ const aiCreditsDisplay = computed(() => {
   const total = credits.reduce((sum, credit) => sum + (credit.amount ?? 0), 0)
   if (total <= 0) return null
   return total.toFixed(0)
-})
-
-// Antigravity 账户类型（从 load_code_assist 响应中提取）
-const antigravityTier = computed(() => {
-  const extra = props.account.extra as Record<string, unknown> | undefined
-  if (!extra) return null
-
-  const loadCodeAssist = extra.load_code_assist as Record<string, unknown> | undefined
-  if (!loadCodeAssist) return null
-
-  // 优先取 paidTier，否则取 currentTier
-  const paidTier = loadCodeAssist.paidTier as Record<string, unknown> | undefined
-  if (paidTier && typeof paidTier.id === 'string') {
-    return paidTier.id
-  }
-
-  const currentTier = loadCodeAssist.currentTier as Record<string, unknown> | undefined
-  if (currentTier && typeof currentTier.id === 'string') {
-    return currentTier.id
-  }
-
-  return null
 })
 
 // Gemini 账户类型（从 credentials 中提取）
@@ -1191,31 +821,9 @@ const geminiUserLevel = computed((): string | null => {
 const geminiAuthTypeLabel = computed(() => {
   if (props.account.platform !== 'gemini') return null
   if (!geminiChannelShort.value) return null
-  return geminiUserLevel.value ? `${geminiChannelShort.value} ${geminiUserLevel.value}` : geminiChannelShort.value
-})
-
-// Gemini 账户类型徽章样式（统一样式）
-const geminiTierClass = computed(() => {
-  // Use channel+level to choose a stable color without depending on raw tier_id variants.
-  const channel = geminiChannelShort.value
+  const names = { 'ai studio': 'AI Studio', vertex: 'Vertex', gcp: 'GCP', 'google one': 'Google One', client: 'Client' }
   const level = geminiUserLevel.value
-
-  if (channel === 'client' || channel === 'ai studio' || channel === 'vertex') {
-    return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
-  }
-
-  if (channel === 'google one') {
-    if (level === 'ultra') return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
-    if (level === 'pro') return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
-    return 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
-  }
-
-  if (channel === 'gcp') {
-    if (level === 'enterprise') return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
-    return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
-  }
-
-  return ''
+  return [names[geminiChannelShort.value], level && level[0].toUpperCase() + level.slice(1)].filter(Boolean).join(' ')
 })
 
 // Gemini 配额政策信息
@@ -1378,9 +986,7 @@ const grokMonthlyBillingBar = computed((): GrokQuotaBarInfo | null => {
     windowStats: grokLocalUsageMonthly.value
   }
 })
-const formatGrokMoney = (value?: number | null) => {
-  return cnyNumber(value, 2)
-}
+const formatGrokMoney = (value?: number | null) => groupReading(cnyNumber(value, 2))
 // Prepaid chip only when there is a positive prepaid balance.
 // Used/limit only when monthly limit is a positive number (0 means unlimited / unset).
 const grokPrepaidMoneyLine = computed(() => {
@@ -1465,34 +1071,6 @@ const grokRetryAfterLabel = computed(() => {
   return `${minutes}m`
 })
 
-// 账户类型显示标签
-const antigravityTierLabel = computed(() => {
-  switch (antigravityTier.value) {
-    case 'free-tier':
-      return t('admin.accounts.tier.free')
-    case 'g1-pro-tier':
-      return t('admin.accounts.tier.pro')
-    case 'g1-ultra-tier':
-      return t('admin.accounts.tier.ultra')
-    default:
-      return null
-  }
-})
-
-// 账户类型徽章样式
-const antigravityTierClass = computed(() => {
-  switch (antigravityTier.value) {
-    case 'free-tier':
-      return 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
-    case 'g1-pro-tier':
-      return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
-    case 'g1-ultra-tier':
-      return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
-    default:
-      return ''
-  }
-})
-
 // 检测账户是否有不合格状态（ineligibleTiers）
 const hasIneligibleTiers = computed(() => {
   const extra = props.account.extra as Record<string, unknown> | undefined
@@ -1531,13 +1109,6 @@ const forbiddenLabel = computed(() => {
     default:
       return t('admin.accounts.forbidden')
   }
-})
-
-const forbiddenBadgeClass = computed(() => {
-  if (forbiddenType.value === 'validation') {
-    return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300'
-  }
-  return 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
 })
 
 const linkCopied = ref(false)
@@ -1643,7 +1214,8 @@ const attachVisibilityObserver = () => {
     flushPendingAutoLoad()
     return
   }
-  if (!rootRef.value) return
+  const target = anchorRef?.value ?? rootRef.value
+  if (!target) return
 
   visibilityObserver = new IntersectionObserver((entries) => {
     if (!entries.some((entry) => entry.isIntersecting)) return
@@ -1655,7 +1227,7 @@ const attachVisibilityObserver = () => {
     rootMargin: '200px 0px',
     threshold: 0.01
   })
-  visibilityObserver.observe(rootRef.value)
+  visibilityObserver.observe(target)
 }
 
 const loadActiveUsage = async () => {
@@ -1762,26 +1334,43 @@ const handleOpenCodeGoUsageUpdated = (state: NonNullable<Account['opencode_go_us
   emit('account-updated', { ...props.account, opencode_go_usage: state })
 }
 
-// ===== Key account today stats formatters =====
+// ===== What the details and the table row say about a state =====
 
-const formatKeyRequests = computed(() => {
-  if (!props.todayStats) return ''
-  return formatCompactNumber(props.todayStats.requests, { allowBillions: false })
+const openAIUsageFailed = computed(() => Boolean(error.value || usageInfo.value?.error || usageInfo.value?.error_code))
+/** Ollama Cloud and OpenCode Go bring their own usage to a key account. */
+const providerUsage = computed(() => Boolean(props.account.ollama_cloud_usage || props.account.opencode_go_usage?.eligible))
+const providerCell = computed(() => props.account.ollama_cloud_usage ? OllamaCloudUsageCell : providerUsage.value ? OpenCodeGoUsageCell : 'div')
+const handleProviderUsageUpdated = (state: NonNullable<Account['ollama_cloud_usage']> & NonNullable<Account['opencode_go_usage']>) =>
+  props.account.ollama_cloud_usage ? handleOllamaCloudUsageUpdated(state) : handleOpenCodeGoUsageUpdated(state)
+/** The word says that the reading failed; the reason is what the provider or the network answered. */
+const readingFailed = computed<UsageNote | null>(() => {
+  if (needsReauth.value || isForbidden.value || !openAIUsageFailed.value) return null
+  const openAI = props.account.platform === 'openai'
+  // A refused question about an OpenAI quota does not make the account itself a limited one.
+  const text = openAI && usageInfo.value?.error_code === 'rate_limited' ? t('admin.accounts.opencodeGo.failed') : usageErrorLabel.value
+  const said = openAI ? t(`admin.accounts.usageWindow.${hasOpenAIQuotaObservation.value ? 'quotaRefreshFailedCached' : 'quotaRefreshFailedUnknown'}`) : text
+  return { text, title: [said, error.value || usageInfo.value?.error].filter(Boolean).join(' '), tone: 'warn' }
 })
+const antigravityBlocked = computed(() => Boolean(isForbidden.value || needsReauth.value || usageInfo.value?.error || loading.value || error.value))
+const grokForbiddenLabel = computed(() => usageInfo.value?.grok_entitlement_status || t('admin.accounts.forbidden'))
+const geminiUnlimited = computed(() => props.account.platform === 'gemini' && showUsageWindows.value && !showGeminiTodayStats.value &&
+  !(loading.value && !usageInfo.value) && !error.value && !geminiUsageAvailable.value)
+const saysToday = computed(() => !showUsageWindows.value || isGeminiVertex.value || (props.account.platform === 'antigravity' && props.account.type === 'oauth'))
 
-const formatKeyTokens = computed(() => {
-  if (!props.todayStats) return ''
-  return formatCompactNumber(props.todayStats.tokens)
-})
-
-const formatKeyCost = computed(() => {
-  if (!props.todayStats) return '0.00'
-  return cnyNumber(props.todayStats.cost)
-})
-
-const formatKeyUserCost = computed(() => {
-  if (!props.todayStats || props.todayStats.user_cost == null) return '0.00'
-  return cnyNumber(props.todayStats.user_cost)
+useUsageNote(() => needsReauth.value && { text: t('admin.accounts.needsReauth'), tone: 'crit' })
+useUsageNote(() => isForbidden.value && { text: props.account.platform === 'grok' ? grokForbiddenLabel.value : forbiddenLabel.value, tone: 'crit' })
+useUsageNote(() => readingFailed.value)
+useUsageNote(() => hasIneligibleTiers.value && { text: t('admin.accounts.usageWindow.ineligible'), tone: 'warn' })
+useUsageNote(() => Boolean(grokRetryAfterLabel.value) && { text: t('admin.accounts.usageWindow.grokRetryAfter', { time: grokRetryAfterLabel.value }), tone: 'warn' })
+useUsageNote(() => shouldFetchUsage.value && loading.value && !usageInfo.value && { text: '', pending: true })
+useUsageNote(() => Boolean(!grokIsFree.value && grokPrepaidMoneyLine.value?.showPrepaid) && { text: t('admin.accounts.usageWindow.grokPrepaid'), value: `¥${grokPrepaidMoneyLine.value?.prepaid}` })
+useUsageNote(() => Boolean(aiCreditsDisplay.value) && { text: t('admin.accounts.aiCreditsBalance'), value: String(aiCreditsDisplay.value) })
+useUsageNote(() => geminiUnlimited.value && { text: t('admin.accounts.gemini.rateLimit.unlimited') })
+useUsageNote(() => {
+  if (!saysToday.value) return null
+  if (!props.todayStats) return props.todayStatsLoading ? { text: '', pending: true } : null
+  const requests = formatCompactNumber(props.todayStats.requests, { allowBillions: false })
+  return { text: t('admin.accounts.usageWindow.today'), detail: `${requests} ${t('admin.accounts.requestUnit')}`, value: `¥${cnyNumber(props.todayStats.cost)}` }
 })
 
 onMounted(() => {
@@ -1874,7 +1463,7 @@ watch(
 )
 
 watch(
-  [rootRef, shouldLazyLoadOnMobile],
+  [rootRef, () => anchorRef?.value, shouldLazyLoadOnMobile],
   () => {
     if (shouldLazyLoadOnMobile.value) {
       attachVisibilityObserver()

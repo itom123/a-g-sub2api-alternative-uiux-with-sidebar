@@ -166,7 +166,7 @@ describe('PendingOAuthCreateAccountForm', () => {
     })
 
     expect(wrapper.text()).toContain('auth.createAccount')
-    expect(wrapper.text()).toContain('auth.alreadyHaveAccount')
+    expect(wrapper.text()).toContain('auth.oauthFlow.bindExistingAccount')
     const inputs = wrapper.findAll<HTMLInputElement>('input')
     expect(inputs.map(input => input.attributes('autocomplete'))).toEqual(['username', 'new-password', 'one-time-code'])
     expect(inputs.map(input => input.element.labels?.[0]?.textContent)).toEqual([

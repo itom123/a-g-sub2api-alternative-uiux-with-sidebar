@@ -4,6 +4,7 @@
       <div
         v-if="show"
         class="modal-overlay"
+        :data-zone="zone"
         :style="zIndexStyle"
         :aria-labelledby="dialogId"
         :aria-describedby="descriptionId"
@@ -59,6 +60,8 @@ import { useModalScrollLock } from '@/composables/useModalScrollLock'
 // A standalone dialog can also mount before the application installs its locale.
 const translate = getCurrentInstance()?.appContext.config.globalProperties.$t
 const dialogId = `modal-title-${++dialogIdCounter}`
+// Teleported to body, a dialog still belongs to the part of the product it was opened in.
+const zone = ref<string>()
 
 // 焦点管理
 const dialogRef = ref<HTMLElement | null>(null)
@@ -147,6 +150,7 @@ watch(
     if (isOpen) {
       // 保存当前焦点元素
       previousActiveElement = document.activeElement as HTMLElement
+      zone.value = document.querySelector<HTMLElement>('.ag-shell')?.dataset.zone
       // 使用CSS类而不是直接操作style,更易于管理多个对话框
       trackDialog(true)
 

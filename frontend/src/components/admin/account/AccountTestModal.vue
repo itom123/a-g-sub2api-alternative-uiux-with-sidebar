@@ -1,125 +1,54 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('admin.accounts.testAccountConnection')"
-    width="normal"
-    @close="handleClose"
-  >
-    <div class="space-y-4">
-      <!-- Account Info Card -->
-      <div
-        v-if="account"
-        class="flex items-center justify-between rounded-xl border border-gray-200 bg-gradient-to-r from-gray-50 to-gray-100 p-3 dark:border-dark-500 dark:from-dark-700 dark:to-dark-600"
-      >
-        <div class="flex items-center gap-3">
-          <div
-            class="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-primary-600"
-          >
-            <Icon name="play" size="md" class="text-white" />
-          </div>
-          <div>
-            <div class="font-semibold text-gray-900 dark:text-gray-100">{{ account.name }}</div>
-            <div class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-              <span
-                class="rounded bg-gray-200 px-1.5 py-0.5 text-[10px] font-medium uppercase dark:bg-dark-500"
-              >
-                {{ account.type }}
-              </span>
-              <span>{{ t('admin.accounts.account') }}</span>
-            </div>
-          </div>
+  <!-- What is asked under the account's name, what came back under it, and the verdict on the axis between the answer and
+       the two buttons. -->
+  <BaseDialog :show="show" :title="t('admin.accounts.testAccountConnection')" width="normal" @close="handleClose">
+    <div class="ag-sections">
+      <SetSection v-if="account" :title="account.name">
+        <!-- Mode first (Grok, OpenAI), then the model it can be asked for -->
+        <div v-if="isGrokAccount" :class="{ 'ag-wide': !showModelSelect }">
+          <label :for="`${fieldId}-grok-test-mode`" class="input-label">{{ t('admin.accounts.grok.testMode') }}</label>
+          <Select :id="`${fieldId}-grok-test-mode`" v-model="grokTestMode" :options="grokTestModeOptions" :disabled="status === 'connecting'" />
+          <p class="input-hint">{{ promptInputHint || t('admin.accounts.grok.testModeHint') }}</p>
         </div>
-        <span
-          :class="[
-            'rounded-full px-2.5 py-1 text-xs font-semibold',
-            account.status === 'active'
-              ? 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
-              : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
-          ]"
-        >
-          {{ account.status }}
-        </span>
-      </div>
 
-      <!-- Grok: mode first, then optional model / mode params -->
-      <div v-if="isGrokAccount" class="space-y-1.5">
-        <label :for="`${fieldId}-grok-test-mode`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.accounts.grok.testMode') }}
-        </label>
-        <Select :id="`${fieldId}-grok-test-mode`"
-          v-model="grokTestMode"
-          :options="grokTestModeOptions"
-          :disabled="status === 'connecting'"
-        />
-        <p class="text-xs text-gray-500 dark:text-gray-400">
-          {{ t('admin.accounts.grok.testModeHint') }}
-        </p>
-      </div>
+        <div v-if="isOpenAIAccount">
+          <label :for="`${fieldId}-test-mode`" class="input-label">{{ t('admin.accounts.openai.testMode') }}</label>
+          <Select :id="`${fieldId}-test-mode`" v-model="testMode" :options="openAITestModeOptions" :disabled="status === 'connecting'" />
+        </div>
 
-      <div v-if="showModelSelect" class="space-y-1.5">
-        <label :for="`${fieldId}-selected-model-id`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.accounts.selectTestModel') }}
-        </label>
-        <Select :id="`${fieldId}-selected-model-id`"
-          v-model="selectedModelId"
-          :options="modelOptionsForMode"
-          :disabled="loadingModels || status === 'connecting'"
-          value-key="id"
-          label-key="display_name"
-          :placeholder="loadingModels ? t('common.loading') + '...' : t('admin.accounts.selectTestModel')"
-        />
-      </div>
+        <div v-if="showModelSelect" :class="{ 'ag-wide': !isGrokAccount && !isOpenAIAccount }">
+          <label :for="`${fieldId}-selected-model-id`" class="input-label">{{ t('admin.accounts.testModel') }}</label>
+          <Select
+            :id="`${fieldId}-selected-model-id`"
+            v-model="selectedModelId"
+            :options="modelOptionsForMode"
+            :disabled="loadingModels || status === 'connecting'"
+            value-key="id"
+            label-key="display_name"
+            :placeholder="loadingModels ? t('common.loading') : t('admin.accounts.selectTestModel')"
+          />
+        </div>
 
-      <div v-if="isOpenAIAccount" class="space-y-1.5">
-        <label :for="`${fieldId}-test-mode`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.accounts.openai.testMode') }}
-        </label>
-        <Select :id="`${fieldId}-test-mode`"
-          v-model="testMode"
-          :options="openAITestModeOptions"
-          :disabled="status === 'connecting'"
-        />
-      </div>
-
-      <div v-if="supportsPromptInput" class="space-y-1.5">
         <TextArea
+          v-if="supportsPromptInput"
+          :id="`${fieldId}-prompt`"
           v-model="testPrompt"
+          class="ag-wide"
           :label="promptInputLabel"
           :placeholder="promptInputPlaceholder"
-          :hint="promptInputHint"
+          :hint="isGrokAccount ? undefined : promptInputHint"
           :disabled="status === 'connecting'"
           rows="3"
         />
-      </div>
-      <p
-        v-else-if="isGrokAccount && promptInputHint"
-        class="text-xs text-gray-500 dark:text-gray-400"
-      >
-        {{ promptInputHint }}
-      </p>
 
-      <!-- Optional media uploads for real generation / transcription -->
-      <div v-if="supportsImageUpload" class="space-y-1.5">
-        <label :for="`${fieldId}-image-file-input`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ imageUploadLabel }}
-        </label>
-        <div class="flex items-center gap-3">
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm shrink-0"
-            :disabled="status === 'connecting'"
-            @click="imageFileInput?.click()"
-          >
-            {{ t('admin.accounts.grok.chooseImageFile') }}
+        <!-- Optional media for a real generation or transcription: the field is the button, and then the file's name -->
+        <div v-if="supportsImageUpload" class="ag-wide">
+          <label :for="`${fieldId}-image-file-input`" class="input-label">{{ imageUploadLabel }}</label>
+          <button type="button" class="btn btn-secondary ag-test-file" :title="uploadName || undefined" :disabled="status === 'connecting'" @click="imageFileInput?.click()">
+            <span>{{ uploadName || t('admin.accounts.grok.chooseImageFile') }}</span>
           </button>
-          <span class="min-w-0 truncate text-xs text-gray-500 dark:text-gray-400">
-            {{
-              uploadName
-                ? t('common.selectedFile', { name: uploadName })
-                : t('common.noFileSelected')
-            }}
-          </span>
-          <input :id="`${fieldId}-image-file-input`"
+          <input
+            :id="`${fieldId}-image-file-input`"
             ref="imageFileInput"
             type="file"
             accept="image/png,image/jpeg,image/webp,image/gif"
@@ -127,38 +56,17 @@
             :disabled="status === 'connecting'"
             @change="onMediaFileChange"
           />
+          <p class="input-hint">{{ imageUploadHint }}</p>
+          <img v-if="uploadDataURL" :src="uploadDataURL" :alt="t('admin.accounts.grok.uploadPreviewAlt')" class="ag-test-upload" />
         </div>
-        <p class="text-xs text-gray-500 dark:text-gray-400">{{ imageUploadHint }}</p>
-        <div v-if="uploadDataURL" class="overflow-hidden rounded-lg border border-gray-200 dark:border-dark-500">
-          <img
-            :src="uploadDataURL"
-            :alt="t('admin.accounts.grok.uploadPreviewAlt')"
-            class="max-h-40 w-full object-contain bg-gray-50 dark:bg-dark-700"
-          />
-        </div>
-      </div>
 
-      <div v-if="supportsAudioUpload" class="space-y-1.5">
-        <label :for="`${fieldId}-audio-file-input`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.accounts.grok.audioUploadLabel') }}
-        </label>
-        <div class="flex items-center gap-3">
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm shrink-0"
-            :disabled="status === 'connecting'"
-            @click="audioFileInput?.click()"
-          >
-            {{ t('admin.accounts.grok.chooseAudioFile') }}
+        <div v-if="supportsAudioUpload" class="ag-wide">
+          <label :for="`${fieldId}-audio-file-input`" class="input-label">{{ t('admin.accounts.grok.audioUploadLabel') }}</label>
+          <button type="button" class="btn btn-secondary ag-test-file" :title="uploadName || undefined" :disabled="status === 'connecting'" @click="audioFileInput?.click()">
+            <span>{{ uploadName || t('admin.accounts.grok.chooseAudioFile') }}</span>
           </button>
-          <span class="min-w-0 truncate text-xs text-gray-500 dark:text-gray-400">
-            {{
-              uploadName
-                ? t('common.selectedFile', { name: uploadName })
-                : t('common.noFileSelected')
-            }}
-          </span>
-          <input :id="`${fieldId}-audio-file-input`"
+          <input
+            :id="`${fieldId}-audio-file-input`"
             ref="audioFileInput"
             type="file"
             accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"
@@ -166,153 +74,51 @@
             :disabled="status === 'connecting'"
             @change="onMediaFileChange"
           />
+          <p class="input-hint">{{ t('admin.accounts.grok.audioUploadHint') }}</p>
         </div>
-        <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.accounts.grok.audioUploadHint') }}</p>
-      </div>
+      </SetSection>
 
-      <!-- Terminal Output -->
-      <div class="relative">
-        <div
-          ref="terminalRef"
-          class="max-h-[240px] min-h-[120px] overflow-y-auto rounded-xl border border-gray-700 bg-gray-900 p-4 pr-12 font-mono text-sm [overflow-wrap:anywhere] dark:border-gray-800 dark:bg-black"
-        >
-          <!-- Status Line -->
-          <div v-if="status === 'idle'" class="flex items-center gap-2 text-gray-500">
-            <Icon name="play" size="sm" />
-            <span>{{ t('admin.accounts.readyToTest') }}</span>
-          </div>
-          <div v-else-if="status === 'connecting'" class="flex items-center gap-2 text-yellow-400">
-            <Icon name="refresh" size="sm" class="animate-spin" />
-            <span>{{ t('admin.accounts.connectingToApi') }}</span>
-          </div>
-
-          <!-- Output Lines -->
-          <div v-for="(line, index) in outputLines" :key="index" :class="line.class">
-            {{ line.text }}
-          </div>
-
-          <!-- Streaming Content -->
-          <div v-if="streamingContent" class="text-green-400">
-            {{ streamingContent }}<span class="animate-pulse">_</span>
-          </div>
-
-          <!-- Result Status -->
-          <div
-            v-if="status === 'success'"
-            class="mt-3 flex items-center gap-2 border-t border-gray-700 pt-3 text-green-400"
-          >
-            <Icon name="check" size="sm" />
-            <span>{{ t('admin.accounts.testCompleted') }}</span>
-          </div>
-          <div
-            v-else-if="status === 'error'"
-            class="mt-3 flex items-center gap-2 border-t border-gray-700 pt-3 text-red-400"
-          >
-            <Icon name="x" size="sm" />
-            <span>{{ errorMessage }}</span>
-          </div>
+      <SetSection :title="t('admin.accounts.testOutput')" bare>
+        <template v-if="outputLines.length" #right>
+          <button type="button" class="btn btn-secondary" :title="t('admin.accounts.copyOutput')" :aria-label="t('admin.accounts.copyOutput')" @click="copyOutput">
+            <Icon name="copy" size="md" aria-hidden="true" />
+          </button>
+        </template>
+        <div ref="terminalRef" class="ag-test-output" :data-empty="status === 'idle' && !outputLines.length ? '' : undefined">
+          <!-- Before a test: what will be asked -->
+          <p v-if="status === 'idle' && !outputLines.length">{{ testModeSummary }}</p>
+          <p v-for="(line, index) in outputLines" :key="index">{{ line }}</p>
+          <p v-if="streamingContent">{{ streamingContent }}<span class="animate-pulse">_</span></p>
         </div>
-
-        <button
-          v-if="outputLines.length"
-          type="button"
-          class="btn btn-secondary btn-icon btn-sm absolute right-2 top-2"
-          :title="t('admin.accounts.copyOutput')"
-          :aria-label="t('admin.accounts.copyOutput')"
-          @click="copyOutput"
-        >
-          <Icon name="copy" size="sm" />
-        </button>
-      </div>
+        <p v-if="status !== 'idle'" class="ag-test-verdict" :role="status === 'error' ? 'alert' : 'status'">
+          <template v-if="status === 'connecting'"><Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />{{ t('admin.accounts.connectingToApi') }}</template>
+          <span v-else-if="status === 'success'" class="badge badge-success">{{ t('admin.accounts.testCompleted') }}</span>
+          <span v-else class="badge badge-danger"><span>{{ errorMessage }}</span></span>
+        </p>
+      </SetSection>
 
       <AccountTestImages v-if="generatedImages.length" :images="generatedImages" />
 
-      <div v-if="generatedAudios.length > 0" class="space-y-2">
-        <div class="text-xs font-medium text-gray-600 dark:text-gray-300">
-          {{ t('admin.accounts.audioPreview') }}
-        </div>
-        <div
-          v-for="(audio, index) in generatedAudios"
-          :key="`audio-${index}`"
-          class="rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-500 dark:bg-dark-700"
-        >
-          <audio :src="audio.url" controls class="w-full" :type="audio.mimeType" />
-          <div class="mt-1 text-xs text-gray-500 dark:text-gray-300">{{ audio.mimeType || 'audio/*' }}</div>
-        </div>
-      </div>
+      <SetSection v-if="generatedAudios.length > 0" :title="t('admin.accounts.audioPreview')" bare>
+        <figure v-for="(audio, index) in generatedAudios" :key="`audio-${index}`" class="ag-test-media">
+          <audio :src="audio.url" controls :type="audio.mimeType" />
+          <figcaption>{{ audio.mimeType || 'audio/*' }}</figcaption>
+        </figure>
+      </SetSection>
 
-      <div v-if="generatedVideos.length > 0" class="space-y-2">
-        <div class="text-xs font-medium text-gray-600 dark:text-gray-300">
-          {{ t('admin.accounts.videoPreview') }}
-        </div>
-        <div
-          v-for="(video, index) in generatedVideos"
-          :key="`video-${index}`"
-          class="overflow-hidden rounded-xl border border-gray-200 bg-black dark:border-dark-500"
-        >
-          <video :src="video.url" controls class="max-h-[360px] w-full" :type="video.mimeType" />
-          <div class="border-t border-gray-100 bg-white px-3 py-1.5 text-xs text-gray-500 dark:border-dark-500 dark:bg-dark-700 dark:text-gray-300">
-            {{ video.mimeType || 'video/*' }}
-          </div>
-        </div>
-      </div>
-
-      <!-- Test Info -->
-      <div class="flex items-center justify-between px-1 text-xs text-gray-500 dark:text-gray-400">
-        <div class="flex items-center gap-3">
-          <span class="flex items-center gap-1">
-            <Icon name="navModelStatus" size="sm" />
-            {{ t('admin.accounts.testModel') }}
-          </span>
-        </div>
-        <span class="flex items-center gap-1">
-          <Icon name="chat" size="sm" />
-          {{ testModeSummary }}
-        </span>
-      </div>
+      <SetSection v-if="generatedVideos.length > 0" :title="t('admin.accounts.videoPreview')" bare>
+        <figure v-for="(video, index) in generatedVideos" :key="`video-${index}`" class="ag-test-media">
+          <video :src="video.url" controls :type="video.mimeType" />
+          <figcaption>{{ video.mimeType || 'video/*' }}</figcaption>
+        </figure>
+      </SetSection>
     </div>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button
-          @click="handleClose"
-          class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-300 dark:hover:bg-dark-500"
-        >
-          {{ t('common.close') }}
-        </button>
-        <button
-          @click="startTest"
-          :disabled="!canStartTest"
-          :class="[
-            'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-            !canStartTest
-              ? 'cursor-not-allowed bg-primary-400 text-white'
-              : status === 'success'
-                ? 'bg-green-500 text-white hover:bg-green-600'
-                : status === 'error'
-                  ? 'bg-orange-500 text-white hover:bg-orange-600'
-                  : 'bg-primary-500 text-white hover:bg-primary-600'
-          ]"
-        >
-          <Icon
-            v-if="status === 'connecting'"
-            name="refresh"
-            size="sm"
-            class="animate-spin"
-          />
-          <Icon v-else-if="status === 'idle'" name="play" size="sm" />
-          <Icon v-else name="refresh" size="sm" />
-          <span>
-            {{
-              status === 'connecting'
-                ? t('admin.accounts.testing')
-                : status === 'idle'
-                  ? t('admin.accounts.startTest')
-                  : t('admin.accounts.retry')
-            }}
-          </span>
-        </button>
-      </div>
+      <button type="button" class="btn btn-secondary" @click="handleClose">{{ t('common.close') }}</button>
+      <button type="button" class="btn btn-primary" :disabled="!canStartTest" @click="startTest">
+        {{ status === 'connecting' ? t('admin.accounts.testing') : status === 'idle' ? t('admin.accounts.startTest') : t('admin.accounts.retry') }}
+      </button>
     </template>
   </BaseDialog>
 </template>
@@ -323,6 +129,7 @@ import { useI18n } from 'vue-i18n'
 import AccountTestImages from '@/components/account/AccountTestImages.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import TextArea from '@/components/common/TextArea.vue'
 import { Icon } from '@/components/icons'
 import { useClipboard } from '@/composables/useClipboard'
@@ -335,11 +142,6 @@ const fieldId = useId()
 
 const { t } = useI18n()
 const { copyToClipboard } = useClipboard()
-
-interface OutputLine {
-  text: string
-  class: string
-}
 
 interface PreviewMedia {
   url: string
@@ -357,7 +159,7 @@ const emit = defineEmits<{
 
 const terminalRef = ref<HTMLElement | null>(null)
 const status = ref<'idle' | 'connecting' | 'success' | 'error'>('idle')
-const outputLines = ref<OutputLine[]>([])
+const outputLines = ref<string[]>([])
 const streamingContent = ref('')
 const errorMessage = ref('')
 const availableModels = ref<ClaudeModel[]>([])
@@ -715,8 +517,8 @@ const abortStream = () => {
   }
 }
 
-const addLine = (text: string, className: string = 'text-gray-300') => {
-  outputLines.value.push({ text, class: className })
+const addLine = (text: string) => {
+  outputLines.value.push(text)
   scrollToBottom()
 }
 
@@ -732,14 +534,14 @@ const startTest = async () => {
 
   resetState()
   status.value = 'connecting'
-  addLine(t('admin.accounts.startingTestForAccount', { name: props.account.name }), 'text-blue-400')
-  addLine(t('admin.accounts.testAccountTypeLabel', { type: props.account.type }), 'text-gray-400')
+  addLine(t('admin.accounts.startingTestForAccount', { name: props.account.name }))
+  addLine(t('admin.accounts.testAccountTypeLabel', { type: props.account.type }))
   if (isGrokAccount.value) {
     const modeLabel =
       grokTestModeOptions.value.find((o) => o.value === grokTestMode.value)?.label || grokTestMode.value
-    addLine(t('admin.accounts.grok.selectedTestMode', { mode: modeLabel }), 'text-gray-400')
+    addLine(t('admin.accounts.grok.selectedTestMode', { mode: modeLabel }))
   }
-  addLine('', 'text-gray-300')
+  addLine('')
 
   abortStream()
 
@@ -840,7 +642,7 @@ const startTest = async () => {
     status.value = 'error'
     const msg = error instanceof Error ? error.message : t('common.unknownError')
     errorMessage.value = msg
-    addLine(t('admin.accounts.errorPrefix', { message: msg }), 'text-red-400')
+    addLine(t('admin.accounts.errorPrefix', { message: msg }))
   } finally {
     if (abortController === request) abortController = null
   }
@@ -859,9 +661,9 @@ const handleEvent = (event: {
 }) => {
   switch (event.type) {
     case 'test_start':
-      addLine(t('admin.accounts.connectedToApi'), 'text-green-400')
+      addLine(t('admin.accounts.connectedToApi'))
       if (event.model) {
-        addLine(t('admin.accounts.usingModel', { model: event.model }), 'text-cyan-400')
+        addLine(t('admin.accounts.usingModel', { model: event.model }))
       }
       addLine(
         isGrokAccount.value
@@ -880,11 +682,9 @@ const handleEvent = (event: {
                       : t('admin.accounts.sendingTestMessage')
           : supportsImageTest.value
             ? t('admin.accounts.sendingImageRequest')
-            : t('admin.accounts.sendingTestMessage'),
-        'text-gray-400'
-      )
-      addLine('', 'text-gray-300')
-      addLine(t('admin.accounts.response'), 'text-yellow-400')
+            : t('admin.accounts.sendingTestMessage'))
+      addLine('')
+      addLine(t('admin.accounts.response'))
       break
 
     case 'content':
@@ -900,7 +700,7 @@ const handleEvent = (event: {
           url: event.image_url,
           mimeType: event.mime_type
         })
-        addLine(t('admin.accounts.imageReceived', { count: generatedImages.value.length }), 'text-purple-300')
+        addLine(t('admin.accounts.imageReceived', { count: generatedImages.value.length }))
       }
       break
 
@@ -910,7 +710,7 @@ const handleEvent = (event: {
           url: event.audio_url,
           mimeType: event.mime_type
         })
-        addLine(t('admin.accounts.audioReceived', { count: generatedAudios.value.length }), 'text-purple-300')
+        addLine(t('admin.accounts.audioReceived', { count: generatedAudios.value.length }))
       }
       break
 
@@ -920,20 +720,20 @@ const handleEvent = (event: {
           url: event.video_url,
           mimeType: event.mime_type
         })
-        addLine(t('admin.accounts.videoReceived', { count: generatedVideos.value.length }), 'text-purple-300')
+        addLine(t('admin.accounts.videoReceived', { count: generatedVideos.value.length }))
       }
       break
 
     case 'status':
       if (event.text) {
-        addLine(event.text, 'text-cyan-300')
+        addLine(event.text)
       }
       break
 
     case 'test_complete':
       // Move streaming content to output lines
       if (streamingContent.value) {
-        addLine(streamingContent.value, 'text-green-300')
+        addLine(streamingContent.value)
         streamingContent.value = ''
       }
       if (event.success) {
@@ -948,7 +748,7 @@ const handleEvent = (event: {
       status.value = 'error'
       errorMessage.value = event.error || t('common.unknownError')
       if (streamingContent.value) {
-        addLine(streamingContent.value, 'text-green-300')
+        addLine(streamingContent.value)
         streamingContent.value = ''
       }
       break
@@ -956,7 +756,7 @@ const handleEvent = (event: {
 }
 
 const copyOutput = () => {
-  const text = outputLines.value.map((l) => l.text).join('\n')
+  const text = outputLines.value.join('\n')
   copyToClipboard(text, t('admin.accounts.outputCopied'))
 }
 
@@ -987,3 +787,19 @@ watch(
   { immediate: true }
 )
 </script>
+
+<style scoped>
+.ag-test-output { max-height: 240px; min-height: 128px; overflow-y: auto; padding: var(--ag-u) calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; overflow-wrap: anywhere; }
+.ag-test-output > p { min-height: 20px; margin: 0; white-space: pre-wrap; }
+.ag-test-output[data-empty] { display: grid; place-items: center; text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+.ag-test-verdict { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); margin: 0; padding: 8px calc(var(--ag-u) * 1.5); border-top: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: 20px; }
+.ag-test-verdict > .badge { min-width: 0; max-width: 100%; }
+.ag-test-verdict > .badge > span { min-width: 0; overflow-wrap: anywhere; }
+:root body .ag-test-file:not(#ag) { justify-content: center; width: 100%; height: var(--ag-control); }
+.ag-test-file > span { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.ag-test-upload { display: block; width: 100%; max-height: 160px; margin-top: 8px; border: 1px solid var(--ag-rule); object-fit: contain; }
+.ag-test-media { margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); }
+.ag-test-media + .ag-test-media { border-top: 1px solid var(--ag-rule); }
+.ag-test-media > :is(audio, video) { display: block; width: 100%; max-height: 360px; }
+.ag-test-media > figcaption { margin-top: 8px; font-size: var(--ag-type-caption); line-height: 20px; text-align: center; }
+</style>

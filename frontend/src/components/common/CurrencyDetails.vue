@@ -19,5 +19,5 @@ import { buildApiUrl } from '@/api/url'
 import Icon from '@/components/icons/Icon.vue'
 
 const { t, locale } = useI18n()
-const shanghaiTime = (value: string) => new Date(value).toLocaleString(locale.value === 'zh' ? 'zh-CN' : 'en-GB', { timeZone: 'Asia/Shanghai', hour12: false })
+const shanghaiTime = (value: string) => new Date(value).toLocaleString(locale.value === 'zh' ? 'zh-CN' : 'en-GB', { timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short', hour12: false })
 </script>

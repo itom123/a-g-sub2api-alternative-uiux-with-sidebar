@@ -50,7 +50,9 @@ for (const locale of ['en', 'zh'] as const) {
       json: { code: 0, data: { items: [account], total: 1, page: 1, page_size: 20, pages: 1 } }
     }))
     await gotoPortal(page, '/admin/accounts')
-    await page.getByRole('button', { name: /Edit all results|编辑全部结果/ }).click()
+    await page.getByTestId('accounts-tools-toggle').click()
+    await page.getByRole('menuitem', { name: /Edit all results|编辑全部结果/ }).click()
+    await page.getByTestId('bulk-advanced').locator('[data-fold]').click()
     await page.locator('#bulk-edit-custom-error-codes-enabled').check()
     const picker = page.locator('#bulk-edit-custom-error-codes-body')
     const rate = picker.locator('.ag-choice').filter({ hasText: '429' })

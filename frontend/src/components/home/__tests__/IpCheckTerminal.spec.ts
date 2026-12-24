@@ -77,6 +77,36 @@ describe('IpCheckTerminal', () => {
     expect(wrapper.get('[role="alert"]').text()).toContain('查得有点频繁啦')
   })
 
+  it('keeps the answer on the page while it is asked again, and when that fails', async () => {
+    api.check.mockResolvedValueOnce(report())
+    const wrapper = render()
+    const run = () => wrapper.get('[data-testid="ip-check-run"]')
+    await run().trigger('click')
+    await flushPromises()
+    let fail: (error: Error) => void = () => {}
+    api.check.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
+    await run().trigger('click')
+    expect(run().attributes('disabled')).toBeDefined()
+    expect(run().text()).toBe(en.running)
+    expect(wrapper.get('[data-testid="ip-check-score"]').text()).toBe('55')
+    fail(new IpCheckError(429))
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Please try again in a minute')
+    expect(wrapper.get('[data-testid="ip-check-score"]').text()).toBe('55')
+    expect(wrapper.get('[data-check="tor"]').classes()).not.toContain('ag-ipcheck-later')
+    expect(run().attributes('disabled')).toBeUndefined()
+  })
+
+  it('breaks a long address only after its own marks', async () => {
+    api.check.mockResolvedValue(report({ ip: '2001:db8:1111:2222:3333:4444:5555:6666', version: 6 }))
+    const wrapper = render()
+    await wrapper.get('[data-testid="ip-check-run"]').trigger('click')
+    await flushPromises()
+    const address = wrapper.get('.ag-ipcheck-facts dd')
+    expect(address.text()).toBe('2001:db8:1111:2222:3333:4444:5555:6666')
+    expect(address.findAll('wbr')).toHaveLength(7)
+  })
+
   it('shows no score for a private address', async () => {
     api.check.mockResolvedValue(report({ public: false, verdict: 'local', checks: [], asn: undefined, as_name: undefined, prefix: undefined, country: undefined, type: 'unknown', score: 0 }))
     const wrapper = render()

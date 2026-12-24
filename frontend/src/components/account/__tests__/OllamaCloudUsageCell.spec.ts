@@ -102,13 +102,13 @@ describe('OllamaCloudUsageCell', () => {
 
     expect(wrapper.find('[data-testid="ollama-cloud-usage-details"]').exists()).toBe(false)
     const query = wrapper.get('[data-testid="ollama-cloud-usage-query"]')
-    expect(query.classes()).toEqual(expect.arrayContaining(['text-blue-600', 'hover:bg-blue-50']))
+    expect(query.classes()).toEqual(expect.arrayContaining(['btn', 'btn-secondary']))
     expect(query.text()).toContain('admin.accounts.usageWindow.activeQuery')
     expect(wrapper.text()).not.toContain('max')
     expect(wrapper.text()).not.toContain('gpt-oss:120b-cloud')
     // legacy 模式追加 balance 文本（不含信用池分母）。
     const balance = wrapper.get('[data-testid="ollama-cloud-balance"]')
-    expect(balance.text()).toBe('admin.accounts.ollamaCloud.balance: $0')
+    expect(balance.text()).toBe('admin.accounts.ollamaCloud.balance $0')
   })
 
   it('renders legacy 5h/7d window bars and skips the pool bar', () => {
@@ -139,7 +139,7 @@ describe('OllamaCloudUsageCell', () => {
       color: 'amber'
     })
     expect(wrapper.get('[data-testid="ollama-cloud-balance"]').text())
-      .toBe('admin.accounts.ollamaCloud.balance: $12.00 / $60')
+      .toBe('admin.accounts.ollamaCloud.balance $12.00 / $60')
     expect(wrapper.get('[data-testid="ollama-cloud-snapshot-time"]').text())
       .toContain('admin.accounts.ollamaCloud.updatedAt')
   })
@@ -153,7 +153,18 @@ describe('OllamaCloudUsageCell', () => {
 
     expect(wrapper.find('[data-testid="ollama-cloud-monthly-pool"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="ollama-cloud-balance"]').text())
-      .toBe('admin.accounts.ollamaCloud.balance: $12.00')
+      .toBe('admin.accounts.ollamaCloud.balance $12.00')
+  })
+
+  it.each([true, false])('puts what else the details know over its button (eligible: %s)', (eligible) => {
+    const wrapper = mount(OllamaCloudUsageCell, {
+      props: { account: account({ ...usageState(), eligible }) },
+      slots: { default: '<p data-testid="today">today</p>' }
+    })
+    const today = wrapper.get('[data-testid="today"]').element
+    const query = wrapper.find('[data-testid="ollama-cloud-usage-query"]')
+    expect(query.exists()).toBe(eligible)
+    if (eligible) expect(today.compareDocumentPosition(query.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('rejects ambiguous compound balance strings while accepting negative USD balances', () => {
@@ -216,8 +227,10 @@ describe('OllamaCloudUsageCell', () => {
     const wrapper = mount(OllamaCloudUsageCell, { props: { account: account(state) } })
 
     const hint = wrapper.get('[data-testid="ollama-cloud-usage-ineligible"]')
+    // The whole reason is on the page (it was cut to one line with the rest in a title).
     expect(hint.text()).toBe('admin.accounts.ollamaCloud.eligibleReason.unsupported_base_url')
-    expect(hint.attributes('title')).toBe('admin.accounts.ollamaCloud.eligibleReason.unsupported_base_url')
+    expect(hint.classes()).not.toContain('truncate')
+    expect(hint.attributes('data-tone')).toBe('warn')
   })
 
   it('keeps the dash placeholder when no state is available', () => {
@@ -227,6 +240,6 @@ describe('OllamaCloudUsageCell', () => {
 
     expect(wrapper.find('[data-testid="ollama-cloud-usage-ineligible"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="ollama-cloud-usage-cell"]').exists()).toBe(false)
-    expect(wrapper.get('span').classes()).toContain('text-sm')
+    expect(wrapper.text()).toBe('—')
   })
 })

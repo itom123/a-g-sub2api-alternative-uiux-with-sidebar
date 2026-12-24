@@ -54,8 +54,10 @@ describe('UserDashboardSubscriptions', () => {
     expect(wrapper.findAll('[data-period]')).toHaveLength(1)
     expect(wrapper.find('[data-period="daily"]').exists()).toBe(false)
     expect(wrapper.get('[data-period="weekly"]').text()).toContain('¥210.00')
-    expect(wrapper.get('[data-period="weekly"]').text()).toContain('¥490.00')
-    expect(wrapper.get('[data-period="weekly"]').text()).toContain('¥700.00')
+    // What is left is the figure; what was used of how much is its hint, and the bar's value.
+    const hint = wrapper.get('[data-period="weekly"] .dashboard-subscription-remaining').attributes('title')
+    expect(hint).toContain('¥490.00')
+    expect(hint).toContain('¥700.00')
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('70')
     expect(wrapper.find('[data-period="monthly"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('2026')
@@ -91,7 +93,7 @@ describe('UserDashboardSubscriptions', () => {
     const wrapper = render()
     expect(wrapper.get('[data-testid="subscription-refresh-error"]').text()).toContain('last successful snapshot')
     expect(wrapper.get('[data-period="weekly"]').text()).toContain('¥210.00')
-    expect(wrapper.text()).toContain('Updated')
+    expect(wrapper.get('[data-testid="subscription-refresh-error"]').text()).toContain('Updated')
   })
 
   it('does not render a confirmed empty or expired snapshot', () => {

@@ -1,39 +1,27 @@
 <template>
-  <header
-    class="ag-public-header glass sticky top-0 z-30 border-y border-gray-200/50 dark:border-dark-700/50"
-  >
-    <div class="mx-auto flex max-w-[1244px] flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
-      <!-- 左:站点 logo + 名称 -->
-      <RouterLink to="/home" class="flex min-w-0 items-center gap-3">
-        <template v-if="settings">
-          <!-- The mark is the letters AG: no wordmark beside it (owner, 6 December 2026); the name stays for screen readers. -->
-          <AgGlitchMark class="flex-shrink-0" :size="48" :label="siteName" />
-          <span class="sr-only">{{ siteName }}</span>
-        </template>
-        <template v-else>
-          <span class="h-9 w-9 flex-shrink-0 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700" aria-hidden="true"></span>
-          <span class="h-5 w-28 animate-pulse rounded bg-gray-200 dark:bg-dark-700" aria-hidden="true"></span>
-        </template>
-      </RouterLink>
-
-      <div class="flex flex-wrap items-center gap-3">
-      <CurrencyMenu />
-      <ThemeToggle />
-      <!-- 右:登录 / 回到后台 -->
-      <RouterLink
-        v-if="isAuthenticated"
-        :to="backTarget"
-        class="btn btn-primary"
-      >
-        {{ t('modelPlaza.nav.backToDashboard') }}
-      </RouterLink>
-      <RouterLink
-        v-else
-        :to="{ path: '/login', query: { redirect: '/model-plaza' } }"
-        class="btn btn-primary"
-      >
-        {{ t('modelPlaza.nav.login') }}
-      </RouterLink>
+  <!-- The visitor's header is the product's own: the mark on the left wall, the page's name on the axis of the frame below
+       it, the tools and the way in on the right wall. -->
+  <header class="ag-app-header ag-public-header glass sticky top-0 z-30 border-y border-gray-200/50 dark:border-dark-700/50">
+    <div class="ag-header-content flex items-center justify-between gap-3 px-4 md:px-6">
+      <div class="ag-header-actions ag-header-lead">
+        <RouterLink to="/home" class="plaza-home">
+          <template v-if="settings">
+            <!-- The mark is the letters AG: no wordmark beside it (owner, 6 December 2026); the name stays for screen readers. -->
+            <AgGlitchMark class="flex-shrink-0" :size="36" :label="siteName" />
+            <span class="sr-only">{{ siteName }}</span>
+          </template>
+          <span v-else class="plaza-home-wait" aria-hidden="true"></span>
+        </RouterLink>
+      </div>
+      <div class="ag-header-location min-w-0">
+        <div class="ag-breadcrumb"><h1 class="ag-breadcrumb-page">{{ t('modelPlaza.title') }}</h1></div>
+      </div>
+      <div class="ag-header-actions flex min-w-0 items-center justify-end">
+        <CurrencyMenu />
+        <ThemeToggle />
+        <!-- 右:登录 / 回到后台 -->
+        <RouterLink v-if="isAuthenticated" :to="backTarget" class="btn btn-primary">{{ t('modelPlaza.nav.backToDashboard') }}</RouterLink>
+        <RouterLink v-else :to="{ path: '/login', query: { redirect: '/model-plaza' } }" class="btn btn-primary">{{ t('modelPlaza.nav.login') }}</RouterLink>
       </div>
     </div>
   </header>
@@ -58,3 +46,10 @@ const siteName = computed(() => settings.value?.site_name || DEFAULT_SITE_NAME)
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const backTarget = computed(() => (authStore.isAdmin ? '/admin/dashboard' : '/dashboard'))
 </script>
+
+<style scoped>
+.plaza-home { display: inline-flex; align-items: center; min-height: 40px; }
+.plaza-home-wait { width: 36px; height: 36px; background: var(--ag-paper-2); }
+:root body .ag-public-header .btn-primary:not(#ag) { white-space: nowrap; }
+:root body .ag-public-header .ag-theme-toggle:not(#ag) { width: 40px; border: 0 !important; background: transparent !important; color: var(--ag-ink) !important; }
+</style>

@@ -1,85 +1,65 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.promptAudit.events.detailTitle')" width="extra-wide" @close="$emit('close')">
-    <div v-if="loading" class="py-12 text-center text-sm text-gray-500" aria-busy="true">{{ t('common.loading') }}</div>
-    <div v-else-if="event" class="event-detail flex min-w-0 flex-col">
-      <div class="ag-segmented" role="tablist" :aria-label="t('admin.promptAudit.events.detailTitle')" @keydown="navigateOptions">
-        <button v-for="tab in tabs" :key="tab" type="button" role="tab" :id="`${panelId}-${tab}`" :aria-controls="panelId" :aria-selected="activeTab === tab" :tabindex="activeTab === tab ? 0 : -1" class="rounded-md px-3 py-1.5 text-sm" :class="activeTab === tab ? 'bg-primary-50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-300' : 'text-gray-600 dark:text-dark-300'" @click="activeTab = tab">
-          {{ t(`admin.promptAudit.events.tabs.${tab}`) }}
-        </button>
-      </div>
+    <div class="ag-sections">
+      <p v-if="loading" class="ag-room-state" aria-busy="true" role="status">{{ t('common.loading') }}</p>
+      <template v-else-if="event">
+        <ViewTabs v-model="activeTab" :tabs="views" :label="t('admin.promptAudit.events.detailTitle')" :id-base="panelId" />
 
-      <!-- Fixed panel height so switching tabs does not resize the dialog -->
-      <div ref="scroller" class="event-content mt-5 h-[min(62vh,36rem)] overflow-y-auto" data-test="event-detail-tab-panel">
-        <div v-if="activeTab === 'summary'" class="event-columns grid gap-5" role="tabpanel" :id="panelId" :aria-labelledby="`${panelId}-${activeTab}`" tabindex="0">
-          <div>
-            <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.promptAudit.events.promptFull') }}</h4>
-            <pre tabindex="0" class="mt-2 max-h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-gray-50 p-4 text-sm text-gray-700 dark:bg-dark-900 dark:text-dark-200" data-test="summary-prompt-full">{{ displayPrompt(event) }}</pre>
-          </div>
-          <dl class="event-attributes text-sm">
-            <dt class="text-gray-500">{{ t('admin.promptAudit.events.decision') }}</dt><dd class="font-medium text-gray-900 dark:text-white">{{ formatDecisionAction(event.decision, event.action) }}</dd>
-            <dt class="text-gray-500">{{ t('admin.promptAudit.events.user') }}</dt><dd>{{ event.snapshot.username || '—' }}</dd>
-            <dt class="text-gray-500">{{ t('admin.promptAudit.events.email') }}</dt><dd>{{ event.snapshot.user_email || '—' }}</dd>
-            <dt class="text-gray-500">{{ t('admin.promptAudit.events.apiKey') }}</dt><dd>{{ event.snapshot.api_key_name || '—' }}</dd>
-            <dt class="text-gray-500">{{ t('admin.promptAudit.events.group') }}</dt><dd>{{ event.snapshot.group_name || '—' }}</dd>
-            <dt class="text-gray-500">{{ t('admin.promptAudit.events.model') }}</dt><dd>{{ event.snapshot.model || '—' }}</dd>
-            <dt class="text-gray-500">{{ t('admin.promptAudit.events.categories') }}</dt><dd>{{ formatCategories(event.categories) }}</dd>
-          </dl>
-        </div>
-
-        <div v-if="activeTab === 'risks'" class="space-y-5" role="tabpanel" :id="panelId" :aria-labelledby="`${panelId}-${activeTab}`" tabindex="0">
-          <div class="event-columns grid gap-4">
-            <section data-test="risk-prompt-preview">
-              <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.promptAudit.events.promptFull') }}</h4>
-              <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.promptAudit.events.promptFullHint') }}</p>
-              <pre tabindex="0" class="mt-2 h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-gray-50 p-4 text-sm text-gray-700 dark:bg-dark-900 dark:text-dark-200" data-test="risk-prompt-full">{{ displayPrompt(event) }}</pre>
-            </section>
-            <section data-test="risk-guard-return">
-              <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.promptAudit.events.guardReturn') }}</h4>
-              <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.promptAudit.events.guardReturnHint') }}</p>
-              <pre tabindex="0" class="mt-2 h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-gray-50 p-4 font-mono text-xs text-gray-700 dark:bg-dark-900 dark:text-dark-200">{{ formatGuardReturn(event) }}</pre>
-            </section>
-          </div>
-
-          <div class="space-y-3">
-            <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.promptAudit.events.riskSummaries') }}</h4>
-            <article v-for="issue in event.issue_summaries" :key="`${issue.scanner_id}-${issue.code}`" class="border-l-2 border-red-400 pl-4" data-test="risk-issue">
-              <div class="flex flex-wrap items-center gap-2">
-                <h5 class="font-medium text-gray-900 dark:text-white">{{ issueTitle(issue) }}</h5>
-                <span class="text-xs text-red-600 dark:text-red-300">{{ issueSeverity(issue) }} · {{ issueAction(issue) }}</span>
-              </div>
-              <p class="mt-1 text-sm text-gray-600 dark:text-dark-300">{{ issueDescription(issue) }}</p>
-              <dl class="mt-2 grid gap-1 text-xs text-gray-500 dark:text-dark-400 sm:grid-cols-2">
-                <div><dt class="inline text-gray-400">{{ t('admin.promptAudit.events.categories') }} · </dt><dd class="inline">{{ translateCategory(issue.category || issue.scanner_id) }}</dd></div>
-                <div><dt class="inline text-gray-400">{{ t('admin.promptAudit.events.score') }} · </dt><dd class="inline">{{ issue.score }}</dd></div>
-                <div class="sm:col-span-2"><dt class="inline text-gray-400">{{ t('admin.promptAudit.events.evidence') }} · </dt><dd class="inline break-words">{{ issue.evidence ? translateEvidence(issue.evidence) : '—' }}</dd></div>
+        <!-- Fixed panel height so switching tabs does not resize the dialog -->
+        <div ref="scroller" class="event-content h-[min(62vh,36rem)] overflow-y-auto" data-test="event-detail-tab-panel">
+          <div v-if="activeTab === 'summary'" class="ag-rooms event-pair" data-stack role="tabpanel" :id="`${panelId}-panel-summary`" :aria-labelledby="`${panelId}-tab-summary`" tabindex="0">
+            <SetSection bare :level="4" :title="t('admin.promptAudit.events.promptFull')">
+              <pre tabindex="0" class="event-text" data-test="summary-prompt-full">{{ displayPrompt(event) }}</pre>
+            </SetSection>
+            <SetSection bare :level="4" class="event-verdict" :data-tone="decisionTone(event.decision)" :title="formatDecisionAction(event.decision, event.action)">
+              <dl class="event-facts">
+                <div v-for="fact in identityFacts" :key="fact.label">
+                  <dt>{{ fact.label }}</dt>
+                  <dd><span>{{ fact.value || '—' }}</span>
+                    <button v-if="fact.copy && fact.value" type="button" class="ag-row-action" :aria-label="`${t('common.copy')} ${fact.label}`" :title="`${t('common.copy')} ${fact.label}`" @click="copyToClipboard(fact.value)"><Icon name="copy" size="sm" aria-hidden="true" /></button>
+                  </dd>
+                </div>
               </dl>
-            </article>
-            <p v-if="event.issue_summaries.length === 0" class="py-6 text-center text-sm text-gray-500">{{ t('admin.promptAudit.events.noRisks') }}</p>
+            </SetSection>
           </div>
-        </div>
 
-        <dl v-if="activeTab === 'technical'" class="event-attributes text-sm" role="tabpanel" :id="panelId" :aria-labelledby="`${panelId}-${activeTab}`" tabindex="0">
-          <dt class="text-gray-500">{{ t('admin.promptAudit.events.requestId') }}</dt><dd class="break-all font-mono">{{ event.snapshot.request_id || '—' }}</dd>
-          <dt class="text-gray-500">{{ t('admin.promptAudit.events.promptHash') }}</dt><dd class="break-all font-mono">{{ event.snapshot.prompt_hash }}</dd>
-          <dt class="text-gray-500">{{ t('admin.promptAudit.events.technical.scanner') }}</dt><dd>{{ event.scanner_backend }} · {{ event.scanner_version }}</dd>
-          <dt class="text-gray-500">{{ t('admin.promptAudit.events.technical.policy') }}</dt><dd>{{ event.policy_id }} · v{{ event.policy_version }}</dd>
-          <dt class="text-gray-500">{{ t('admin.promptAudit.events.technical.guardEndpoint') }}</dt><dd>{{ event.guard_endpoint_id }}</dd>
-          <dt class="text-gray-500">{{ t('admin.promptAudit.events.technical.config') }}</dt><dd>v{{ event.config_version }}</dd>
-          <dt class="text-gray-500">{{ t('admin.promptAudit.events.technical.chunks') }}</dt><dd>{{ event.chunk_total }}</dd>
-          <dt class="text-gray-500">{{ t('admin.promptAudit.events.technical.latency') }}</dt><dd>{{ event.latency_ms }} ms</dd>
-          <dt class="text-gray-500">{{ t('admin.promptAudit.events.stage') }}</dt><dd>{{ event.snapshot.stage || 'http' }}</dd>
-          <dt class="text-gray-500">{{ t('admin.promptAudit.events.technical.protocol') }}</dt><dd>{{ event.snapshot.protocol }} · {{ event.snapshot.endpoint }}</dd>
-        </dl>
-      </div>
+          <div v-if="activeTab === 'risks'" class="ag-sections" role="tabpanel" :id="`${panelId}-panel-risks`" :aria-labelledby="`${panelId}-tab-risks`" tabindex="0">
+            <article v-for="issue in event.issue_summaries" :key="`${issue.scanner_id}-${issue.code}`" class="ag-section" data-test="risk-issue">
+              <TitleCard :level="4" :title="issueTitle(issue)">
+                <template #left><span class="ag-title-word event-severity" :data-tone="['high', 'critical'].includes(issue.severity) ? 'crit' : issue.severity === 'medium' ? 'warn' : undefined">{{ issueSeverity(issue) }} · {{ issueAction(issue) }}</span></template>
+                <template #right><span class="ag-title-word">{{ t('admin.promptAudit.events.score') }} {{ issue.score }}</span></template>
+              </TitleCard>
+              <FactList v-if="issueFacts(issue).length" :columns="1" :facts="issueFacts(issue)" />
+            </article>
+            <p v-if="event.issue_summaries.length === 0" class="ag-room-state">{{ t('admin.promptAudit.events.noRisks') }}</p>
+            <div class="ag-rooms" data-stack>
+              <SetSection bare :level="4" :title="t('admin.promptAudit.events.promptFull')" data-test="risk-prompt-preview">
+                <pre tabindex="0" class="event-text overflow-auto" data-test="risk-prompt-full">{{ displayPrompt(event) }}</pre>
+              </SetSection>
+              <SetSection bare :level="4" :title="t('admin.promptAudit.events.guardReturn')" data-test="risk-guard-return">
+                <pre tabindex="0" class="event-text" :title="t('admin.promptAudit.events.guardReturnHint')">{{ formatGuardReturn(event) }}</pre>
+              </SetSection>
+            </div>
+          </div>
+
+          <div v-if="activeTab === 'technical'" role="tabpanel" :id="`${panelId}-panel-technical`" :aria-labelledby="`${panelId}-tab-technical`" tabindex="0"><FactList :facts="technicalFacts" /></div>
+        </div>
+        <p class="event-warning">{{ t('admin.promptAudit.events.promptFullHint') }}</p>
+      </template>
     </div>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import { navigateOptions } from '@/utils/optionNavigation'
-import { ref, useId, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
+import Icon from '@/components/icons/Icon.vue'
+import FactList, { type Fact } from '@/components/common/FactList.vue'
+import { useClipboard } from '@/composables/useClipboard'
 import type { PromptAuditEvent, PromptIssueSummary } from '../types'
 import { SCANNER_CATALOG } from '../viewModel'
 
@@ -90,6 +70,38 @@ const panelId = useId()
 const scroller = ref<HTMLElement>()
 const tabs = ['summary', 'risks', 'technical'] as const
 const activeTab = ref<(typeof tabs)[number]>('summary')
+const views = computed(() => tabs.map((value) => ({ value, label: t(`admin.promptAudit.events.tabs.${value}`), count: value === 'risks' ? props.event?.issue_summaries.length : undefined })))
+const { copyToClipboard } = useClipboard()
+const identityFacts = computed(() => {
+  const event = props.event
+  if (!event) return []
+  const { snapshot } = event
+  return [
+    { label: t('admin.promptAudit.events.user'), value: snapshot.username, copy: true },
+    { label: t('admin.promptAudit.events.email'), value: snapshot.user_email, copy: true },
+    { label: t('admin.promptAudit.events.apiKey'), value: snapshot.api_key_name, copy: true },
+    { label: t('admin.promptAudit.events.group'), value: snapshot.group_name },
+    { label: t('admin.promptAudit.events.model'), value: snapshot.model },
+    { label: t('admin.promptAudit.events.categories'), value: formatCategories(event.categories) },
+  ]
+})
+const technicalFacts = computed<Fact[]>(() => {
+  const event = props.event
+  if (!event) return []
+  const { snapshot } = event
+  return [
+    { label: t('admin.promptAudit.events.requestId'), value: snapshot.request_id, wide: true },
+    { label: t('admin.promptAudit.events.promptHash'), value: snapshot.prompt_hash, wide: true },
+    { label: t('admin.promptAudit.events.technical.scanner'), value: `${event.scanner_backend} · ${event.scanner_version}`, wide: true },
+    { label: t('admin.promptAudit.events.technical.policy'), value: `${event.policy_id} · v${event.policy_version}`, wide: true },
+    { label: t('admin.promptAudit.events.technical.guardEndpoint'), value: event.guard_endpoint_id, wide: true },
+    { label: t('admin.promptAudit.events.technical.protocol'), value: `${snapshot.protocol} · ${snapshot.endpoint}`, wide: true },
+    { label: t('admin.promptAudit.events.technical.config'), value: `v${event.config_version}` },
+    { label: t('admin.promptAudit.events.stage'), value: snapshot.stage || 'http' },
+    { label: t('admin.promptAudit.events.technical.chunks'), value: event.chunk_total },
+    { label: t('admin.promptAudit.events.technical.latency'), value: `${event.latency_ms} ms` },
+  ]
+})
 watch(() => props.event?.id, () => { activeTab.value = 'summary' })
 watch(activeTab, () => {
   if (scroller.value) scroller.value.scrollTop = 0
@@ -103,10 +115,13 @@ function displayPrompt(event: PromptAuditEvent): string {
   return event.snapshot.full_prompt || event.snapshot.redacted_preview || '—'
 }
 
+function decisionTone(decision: string): 'warn' | 'crit' | undefined {
+  return decision === 'critical' ? 'crit' : decision === 'flag' ? 'warn' : undefined
+}
 function formatDecisionAction(decision: string, action: string): string {
   const decisionLabel = DECISIONS.has(decision) ? t(`admin.promptAudit.decisions.${decision}`) : decision
   const actionLabel = ACTIONS.has(action) ? t(`admin.promptAudit.actions.${action}`) : action
-  return `${decisionLabel} · ${actionLabel}`
+  return [...new Set([decisionLabel, actionLabel])].join(' · ')
 }
 function translateCategory(category: string): string {
   return SCANNER_CATALOG.some((scanner) => scanner.id === category)
@@ -153,6 +168,14 @@ function issueDescription(issue: PromptIssueSummary): string {
   const label = t(key)
   return label === key ? issue.description : label
 }
+/** What the rule looks for, unless its name already says it, and the words that set it off. */
+function issueFacts(issue: PromptIssueSummary): Fact[] {
+  const description = issueDescription(issue)
+  return [
+    ...(description && description !== issueTitle(issue) ? [{ label: t('admin.promptAudit.events.finding'), value: description }] : []),
+    ...(issue.evidence ? [{ label: t('admin.promptAudit.events.evidence'), value: translateEvidence(issue.evidence), wide: true }] : []),
+  ]
+}
 function issueSeverity(issue: PromptIssueSummary): string {
   return RISK_LEVELS.has(issue.severity) ? t(`admin.promptAudit.riskLevels.${issue.severity}`) : issue.severity_label || issue.severity
 }
@@ -162,25 +185,26 @@ function issueAction(issue: PromptIssueSummary): string {
 </script>
 
 <style scoped>
-.event-content {
-  container-type: inline-size;
-  overflow-wrap: anywhere;
-  scroll-padding-block: var(--ag-g-9);
-}
-.event-columns { grid-template-columns: minmax(0, 1fr); }
-.event-columns > * { min-width: 0; }
-.event-attributes {
-  display: grid;
-  align-content: start;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--ag-g-4) var(--ag-g-15);
-}
-.event-attributes dt { font-size: var(--ag-type-caption); }
-.event-attributes dd { margin-block-end: var(--ag-g-9); }
-@container (min-width: 26rem) {
-  .event-attributes { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }
-}
-@container (min-width: 48rem) {
-  .event-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+.event-content { container-type: inline-size; scroll-padding-block: 8px; overflow-wrap: anywhere; }
+.event-pair { min-height: 100%; }
+/* What was said stands as it was said; it scrolls in its own room. */
+:root body .event-text:not(#ag) { height: 100%; min-height: 240px; max-height: min(54vh, 32rem); margin: 0; padding: var(--ag-u) calc(var(--ag-u) * 1.5); overflow: auto; border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.event-facts { margin: 0; padding: 8px calc(var(--ag-u) * 1.5); }
+:root body .event-facts > div:not(#ag) { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); align-items: center; column-gap: var(--ag-u); min-height: 48px; }
+:root body .event-facts > div + div:not(#ag) { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+:root body .event-facts dt:not(#ag) { font-size: var(--ag-type-caption); line-height: 24px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .event-facts dd:not(#ag) { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; margin: 0; font-weight: 600; text-align: right; }
+.event-facts dd > span { min-width: 0; overflow-wrap: anywhere; }
+.event-facts dd > button { flex: none; }
+/* The copy mark ends on the wall of the values under it: its cell, not the mark, reaches past the wall. */
+:root body .event-facts dd:has(> button):not(#ag) { margin-inline-end: -8px; }
+/* The verdict wears the mark and the ink it has in the list. */
+:root body .event-verdict[data-tone='warn'] :deep(h4):not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .event-verdict[data-tone='crit'] :deep(h4):not(#ag) { color: var(--ag-crit-ink) !important; }
+.event-verdict[data-tone] :deep(h4)::before { content: '▲'; margin-inline-end: -8px; }
+@media (max-width: 767px) { :root body .event-text:not(#ag):not(#ag) { padding-inline: var(--ag-u); } .event-facts { padding-inline: var(--ag-u); } }
+:root body .event-severity[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
+:root body .event-severity[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+.event-severity[data-tone]::before { content: '▲'; margin-inline-end: 8px; }
+:root body .event-warning:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; text-wrap: balance; }
 </style>

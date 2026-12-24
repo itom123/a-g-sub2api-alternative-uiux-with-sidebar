@@ -1,91 +1,49 @@
 <template>
-  <!-- 用量页"用户排行"tab 内容：无卡片外观，依赖父级统一卡片；筛选/时间范围复用页面级筛选栏 -->
-  <div>
-    <!-- Toolbar -->
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 dark:border-dark-700/50 sm:px-6">
-      <p class="text-xs text-gray-400 dark:text-gray-500">{{ t('admin.usage.tokenRanking.subtitle') }}</p>
-      <div class="flex items-center gap-3">
-        <span v-if="!loading && items.length > 0" class="text-xs text-gray-400 dark:text-gray-500">
-          {{ t('admin.usage.tokenRanking.userCount', { count: items.length }) }}
+  <!-- Who used the most in the page's period and conditions. A row opens that user's records. -->
+  <div ref="root" class="ag-rooms usage-ranking" style="--ag-rooms: 1">
+    <!-- The API ranks from the top, so a newly chosen figure starts there (the key mounts the list anew); the same figure
+         again turns the list over in place. -->
+    <DataTable
+      :key="sortBy"
+      :columns="columns"
+      :data="rows"
+      :loading="loading"
+      row-key="user_id"
+      clickable-rows
+      server-side-sort
+      :default-sort-key="sortBy"
+      default-sort-order="desc"
+      @sort="onSort"
+      @row-click="(row) => emit('select-user', row.user_id, row.email)"
+    >
+      <template #cell-user="{ row }">
+        <span class="usage-ranked" :title="`${rowHint(row)}\n${t('admin.usage.tokenRanking.rowHint')}`">
+          <span class="usage-rank">{{ row.rank }}</span>
+          <UserEmail :id="row.user_id" :email="row.email" />
         </span>
-        <div class="w-28">
-          <Select :aria-label="t('admin.usage.study.users')" v-model="limit" :options="limitOptions" @change="load" />
-        </div>
-      </div>
-    </div>
-
-    <!-- Table -->
-    <div class="overflow-x-auto">
-      <table class="w-full min-w-max divide-y divide-gray-200 dark:divide-dark-700">
-        <thead class="bg-gray-50 dark:bg-dark-800">
-          <tr>
-            <th class="w-16 px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-dark-400 sm:px-6">#</th>
-            <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-dark-400">
-              {{ t('admin.usage.tokenRanking.columns.user') }}
-            </th>
-            <th
-              v-for="col in sortableColumns"
-              :key="col.key"
-              class="cursor-pointer select-none whitespace-nowrap px-4 py-3 text-right text-xs font-medium uppercase tracking-wider transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
-              :class="sortBy === col.key ? 'text-primary-600 dark:text-primary-400' : 'text-gray-500 dark:text-dark-400'"
-              @click="setSort(col.key)"
-            >
-              {{ t(col.label) }}
-              <span v-if="sortBy === col.key" aria-hidden="true">↓</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900">
-          <tr v-if="loading">
-            <td :colspan="sortableColumns.length + 2" class="py-12 text-center">
-              <LoadingSpinner />
-            </td>
-          </tr>
-          <tr v-else-if="items.length === 0">
-            <td :colspan="sortableColumns.length + 2" class="p-0"><EmptyState :title="t('admin.dashboard.noDataAvailable')" /></td>
-          </tr>
-          <tr
-            v-for="(item, index) in items"
-            v-else
-            :key="item.user_id"
-            class="cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-dark-700/40"
-            :title="t('admin.usage.tokenRanking.rowHint')"
-            @click="$emit('select-user', item.user_id, item.email)"
-          >
-            <td class="px-4 py-3 sm:px-6">
-              <span
-                v-if="index < 3"
-                class="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold"
-                :class="RANK_BADGE_CLASSES[index]"
-              >{{ index + 1 }}</span>
-              <span v-else class="inline-block w-6 text-center text-sm tabular-nums text-gray-400">{{ index + 1 }}</span>
-            </td>
-            <td class="max-w-[260px] truncate px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-200" :title="item.email">
-              {{ item.email || `User #${item.user_id}` }}
-              <span class="ml-1 font-normal text-gray-400 dark:text-gray-500">#{{ item.user_id }}</span>
-            </td>
-            <td class="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums text-gray-500 dark:text-gray-400">{{ item.requests.toLocaleString() }}</td>
-            <td class="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums text-gray-500 dark:text-gray-400">{{ fmtTokens(item.input_tokens) }}</td>
-            <td class="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums text-gray-500 dark:text-gray-400">{{ fmtTokens(item.output_tokens) }}</td>
-            <td class="whitespace-nowrap px-4 py-3 text-right text-sm tabular-nums text-gray-500 dark:text-gray-400">{{ fmtTokens(item.cache_tokens) }}</td>
-            <td class="whitespace-nowrap px-4 py-3 text-right text-sm font-medium tabular-nums text-gray-900 dark:text-gray-100">{{ fmtTokens(item.total_tokens) }}</td>
-            <td class="whitespace-nowrap px-4 py-3 text-right text-sm font-medium tabular-nums text-green-600 dark:text-green-400">¥{{ fmtCost(item.actual_cost) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      </template>
+      <template v-for="metric in METRICS" :key="metric.key" #[`cell-${metric.key}`]="{ row }">
+        <span class="tabular-nums" :class="{ 'usage-ranked-by': metric.key === sortBy }" :title="metric.exact?.(row[metric.key])">{{ metric.format(row[metric.key]) }}</span>
+      </template>
+      <template #empty><EmptyState :title="t('admin.dashboard.noDataAvailable')" /></template>
+    </DataTable>
+    <div v-if="!loading && items.length"><div class="ag-pagination" data-single>
+      <p class="ag-pagination-count">{{ t('admin.usage.tokenRanking.userCount', { count: items.length }) }}</p>
+    </div></div>
   </div>
 </template>
 
 <script setup lang="ts">
-import EmptyState from '@/components/common/EmptyState.vue'
-import { ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getUserBreakdown, type UserBreakdownParams } from '@/api/admin/dashboard'
-import { formatCompactNumber, formatCostFixed } from '@/utils/format'
+import DataTable from '@/components/common/DataTable.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import UserEmail from './UserEmail.vue'
+import type { Column } from '@/components/common/types'
 import type { UserBreakdownItem } from '@/types'
-import Select from '@/components/common/Select.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { groupReading } from '@/utils/currency'
+import { formatCompactNumber, formatCostFixed } from '@/utils/format'
 
 const props = defineProps<{
   startDate: string
@@ -93,48 +51,51 @@ const props = defineProps<{
   filters: Record<string, unknown>
   model?: string
 }>()
-
-defineEmits<{ (e: 'select-user', userId: number, email: string): void }>()
+/** How many users the ranking holds; chosen in the page's tool row. */
+const limit = defineModel<number>('limit', { default: 50 })
+const emit = defineEmits<{ 'select-user': [userId: number, email: string] }>()
 
 const { t } = useI18n()
 
 type SortKey = NonNullable<UserBreakdownParams['sort_by']>
-const sortableColumns: { key: SortKey; label: string }[] = [
-  { key: 'requests', label: 'admin.usage.tokenRanking.columns.requests' },
-  { key: 'input_tokens', label: 'admin.usage.tokenRanking.columns.inputTokens' },
-  { key: 'output_tokens', label: 'admin.usage.tokenRanking.columns.outputTokens' },
-  { key: 'cache_tokens', label: 'admin.usage.tokenRanking.columns.cacheTokens' },
-  { key: 'total_tokens', label: 'admin.usage.tokenRanking.columns.totalTokens' },
-  { key: 'actual_cost', label: 'admin.usage.tokenRanking.columns.cost' },
+type RankedUser = UserBreakdownItem & { rank: number }
+const METRICS: Array<{ key: SortKey; label: string; format: (value: number) => string; exact?: (value: number) => string }> = [
+  { key: 'requests', label: 'requests', format: (value) => value.toLocaleString() },
+  { key: 'input_tokens', label: 'inputTokens', format: formatCompactNumber },
+  { key: 'output_tokens', label: 'outputTokens', format: formatCompactNumber },
+  { key: 'cache_tokens', label: 'cacheTokens', format: formatCompactNumber },
+  { key: 'total_tokens', label: 'totalTokens', format: formatCompactNumber },
+  { key: 'actual_cost', label: 'cost', format: (value) => `¥${groupReading(formatCostFixed(value, 2))}`, exact: (value) => `¥${groupReading(formatCostFixed(value, 4))}` },
 ]
+const columns = computed<Column[]>(() => [
+  { key: 'user', label: t('admin.usage.tokenRanking.columns.user'), mobileRole: 'title' },
+  ...METRICS.map((metric) => ({ key: metric.key, label: t(`admin.usage.tokenRanking.columns.${metric.label}`), sortable: true, mobileRole: 'pair' as const })),
+])
 
-const limitOptions = [
-  { value: 20, label: 'Top 20' },
-  { value: 50, label: 'Top 50' },
-  { value: 100, label: 'Top 100' },
-  { value: 200, label: 'Top 200' },
-]
-
-// 前三名金/银/铜徽章
-const RANK_BADGE_CLASSES = [
-  'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400',
-  'bg-gray-200 text-gray-600 dark:bg-gray-500/20 dark:text-gray-300',
-  'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-400',
-]
-
+const root = ref<HTMLElement | null>(null)
 const items = ref<UserBreakdownItem[]>([])
 const loading = ref(false)
 const sortBy = ref<SortKey>('total_tokens')
-const limit = ref(50)
+const order = ref<'asc' | 'desc'>('desc')
 let reqSeq = 0
 
-const fmtTokens = (v: number) => formatCompactNumber(v)
-const fmtCost = (v: number) => formatCostFixed(v, 4)
+const rows = computed<RankedUser[]>(() => {
+  const ranked = items.value.map((item, index) => ({ ...item, rank: index + 1 }))
+  return order.value === 'desc' ? ranked : ranked.reverse()
+})
+/** The number tells two accounts of one name apart; without an address it is the name already. */
+const rowHint = (user: UserBreakdownItem) => user.email ? `${user.email} · #${user.user_id}` : `#${user.user_id}`
 
-const setSort = (key: SortKey) => {
-  if (sortBy.value === key) return
-  sortBy.value = key
-  load()
+function onSort(key: string, next: 'asc' | 'desc') {
+  if (key === sortBy.value) {
+    order.value = next
+    return
+  }
+  const focused = root.value?.contains(document.activeElement) ?? false
+  sortBy.value = key as SortKey
+  order.value = 'desc'
+  void load()
+  if (focused) void nextTick(() => root.value?.querySelector<HTMLElement>('th[aria-sort="descending"]')?.focus())
 }
 
 const load = async () => {
@@ -160,12 +121,26 @@ const load = async () => {
   }
 }
 
-// Reload when the shared filters / date range / model change.
+// Reload when the shared filters, the date range, the model or the length of the list change.
 watch(
-  () => [props.startDate, props.endDate, props.model, JSON.stringify(props.filters)],
+  () => [props.startDate, props.endDate, props.model, limit.value, JSON.stringify(props.filters)],
   () => load(),
   { immediate: true }
 )
 
 defineExpose({ reload: load })
 </script>
+
+<style scoped>
+/* The rank is a column of its own inside the name's room, so the name's column is the wider for it. */
+:root body .usage-ranking :deep(.table-wrapper tr > [data-column='user']):not(#ag):not(#ag) { width: 26%; }
+.usage-ranked { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 8px; }
+:root body .usage-rank:not(#ag) { font-size: var(--ag-type-caption) !important; font-weight: 400; font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.usage-ranked-by { font-weight: 700; }
+/* Beside the open index a heading of two words takes two lines, no wider than its longer word, so that its mark stays
+   beside it; the band keeps its height. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  :root body .usage-ranking :deep(.table-wrapper.table-wrapper th[data-column]):not(#ag):not(#ag):not(#ag) { line-height: 16px; white-space: normal; word-break: keep-all; }
+  :root body .usage-ranking :deep(.table-wrapper.table-wrapper th[data-column] > .flex):not(#ag):not(#ag):not(#ag) { width: min-content; }
+}
+</style>

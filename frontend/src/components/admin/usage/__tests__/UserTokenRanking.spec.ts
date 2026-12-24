@@ -67,6 +67,13 @@ describe('UserTokenRanking', () => {
     expect(wrapper.emitted('select-user')![0]).toEqual([1, 'u1@test.com'])
   })
 
+  it('names a user by address and number in the hint, since two accounts can share a name', async () => {
+    getUserBreakdown.mockResolvedValue({ users: [item(1, 100), { ...item(2, 50), email: '' }] })
+    const wrapper = mountRanking()
+    await flushPromises()
+    expect(wrapper.findAll('.usage-ranked').map((cell) => cell.attributes('title')!.split('\n')[0])).toEqual(['u1@test.com · #1', '#2'])
+  })
+
   it('reloads when shared filters change', async () => {
     const wrapper = mountRanking()
     await flushPromises()

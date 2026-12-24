@@ -83,7 +83,8 @@ describe('StandardPricingCatalog', () => {
     listStandardPricing.mockResolvedValue(response({ found: true, billing_mode: 'image', image_price: 0.04 }))
     const wrapper = mountCatalog()
     await flushPromises()
-    expect(wrapper.get('[data-price="image_price"]').text()).toContain('admin.channels.catalog.perImage')
+    // The band above the table says "per million tokens": both amounts of an image carry their own unit.
+    expect(wrapper.get('[data-price="image_price"]').text()).toBe('¥0.28admin.channels.catalog.perImage$0.04admin.channels.catalog.perImage')
     expect(wrapper.get('[data-testid="gpt-example-image_price-cny"]').text()).toBe('¥0.28')
     expect(wrapper.get('[data-price="image_price"]').text()).toContain('$0.04')
     expect(wrapper.find('[data-price="input_price"]').exists()).toBe(false)

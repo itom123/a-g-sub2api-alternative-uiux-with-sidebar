@@ -40,8 +40,8 @@ for (const { path, rows, role } of desktopPages) {
       expect(rail.tops).toBe(1)
       expect(rail.unnamed).toBe(0)
       for (const [width, height] of rail.sizes) {
-        expect(width).toBe(31)
-        expect(height).toBe(31)
+        expect(width).toBe(32)
+        expect(height).toBe(32)
       }
     }
   })
@@ -87,6 +87,30 @@ for (const width of [320, 390]) {
     // Proxies has four actions: two named, two in More.
     await page.locator('[data-testid="row-actions-more"]').first().click()
     await expect(page.getByRole('menuitem')).toHaveCount(2)
+  })
+}
+
+// What can be done with chosen rows opens on the floor of their list. Above the list it pushed every row down at the first
+// tick, away from the pointer; on a phone it opened out of sight.
+for (const path of ['/admin/users', '/admin/subscriptions', '/admin/proxies', '/admin/redeem']) {
+  test(`choosing a row on ${path} moves no row and keeps its actions in the window`, async ({ page }, info) => {
+    await prepare(page, 'light', true, 'admin', 'en')
+    await routes(page)
+    await page.route(url => url.pathname === '/api/v1/admin/redeem-codes', route => route.fulfill({ json: { code: 0, data: { items: [1, 2].map(id => ({ id, code: `FIXTURE-${id}`, type: 'balance', value: 5, status: 'unused', used_by: null, used_at: null, created_at: '2026-12-07T10:00:00Z', expires_at: null })), total: 2, page: 1, page_size: 20, pages: 1 } } }))
+    await page.goto(path, { waitUntil: 'networkidle' })
+    const row = page.locator('main [data-test="select-row"]:visible').first()
+    await row.scrollIntoViewIfNeeded()
+    const before = (await row.boundingBox())!
+    await row.check()
+    const acts = page.locator('.ag-selection-rooms')
+    await expect(acts).toBeInViewport({ ratio: 1 })
+    expect(Math.abs((await row.boundingBox())!.y - before.y)).toBeLessThanOrEqual(1)
+    // Equal rooms: one line on a desk, two to a line on a phone.
+    const widths = await acts.evaluate(node => [...node.children].map(child => Math.round(child.getBoundingClientRect().width)))
+    if (info.project.name === 'desktop') expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1)
+    await page.locator('[data-test="clear-selection"]').click()
+    await expect(acts).toHaveCount(0)
+    await expect(row).not.toBeChecked()
   })
 }
 

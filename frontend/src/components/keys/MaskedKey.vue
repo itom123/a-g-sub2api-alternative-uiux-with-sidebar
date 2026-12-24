@@ -1,6 +1,6 @@
 <template>
-  <div class="flex items-center gap-1">
-    <code class="code whitespace-nowrap text-xs">{{ maskApiKey(value) }}</code>
+  <div class="masked-key">
+    <code>{{ maskApiKey(value) }}</code>
     <button
       type="button"
       class="ag-row-action"
@@ -24,3 +24,9 @@ defineEmits<{ copy: [] }>()
 const { t } = useI18n()
 const action = computed(() => t(props.copied ? 'keys.copied' : 'keys.copyToClipboard'))
 </script>
+
+<style scoped>
+.masked-key { display: flex; align-items: center; gap: 4px; height: 24px; }
+.masked-key > .ag-row-action { flex: none; margin-block: -4px; }
+:root body .masked-key > code:not(#ag):not(#ag) { padding: 0; background: transparent !important; font-size: var(--ag-type-caption); font-weight: 400; line-height: 24px; white-space: nowrap; }
+</style>

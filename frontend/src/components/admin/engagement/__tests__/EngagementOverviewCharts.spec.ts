@@ -5,7 +5,7 @@ import EngagementOverviewCharts from '../EngagementOverviewCharts.vue'
 
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...await importOriginal<typeof import('vue-i18n')>(),
-  useI18n: () => ({ t: (key: string) => key }),
+  useI18n: () => ({ t: (key: string, values?: { count?: string | number }) => key === 'engagement.people' ? `${values?.count} people` : key }),
 }))
 vi.mock('vue-chartjs', async () => {
   const { defineComponent } = await import('vue')
@@ -22,16 +22,24 @@ const overview = {
 describe('EngagementOverviewCharts', () => {
   it('changes the horizon while keeping the figure and cumulative curve in agreement', async () => {
     const wrapper = mount(EngagementOverviewCharts, { props: { overview } })
-    expect(wrapper.get('[data-testid="engagement-curve-total"]').text()).toBe('1.2')
+    expect(wrapper.get('[data-testid="engagement-curve-total"]').text()).toBe('1.2 people')
     expect(wrapper.findComponent({ name: 'ChartPlotStub' }).props('data').labels).toHaveLength(30)
     await wrapper.get('[data-testid="engagement-horizon-7"]').trigger('click')
     expect(wrapper.get('[data-testid="engagement-horizon-7"]').attributes('aria-pressed')).toBe('true')
     expect(wrapper.get('[data-testid="engagement-horizon-30"]').attributes('aria-pressed')).toBe('false')
     expect(wrapper.findComponent({ name: 'ChartPlotStub' }).props('data').datasets[0].data).toHaveLength(7)
-    expect(wrapper.get('[data-testid="engagement-curve-total"]').text()).toBe('0.4')
+    expect(wrapper.get('[data-testid="engagement-curve-total"]').text()).toBe('0.4 people')
+    // The axis names its first and its last day, at either horizon, and a point is read with its unit.
+    const plot = wrapper.findComponent({ name: 'ChartPlotStub' })
+    const days = () => { const axis = { ticks: [] as Array<{ value: number }> }; plot.props('options').scales.x.afterBuildTicks(axis); return axis.ticks.map((tick) => tick.value) }
+    expect(days()).toEqual([0, 2, 4, 6])
+    expect(plot.props('options').plugins.tooltip.callbacks.label({ parsed: { y: 1.489 } })).toBe('engagement.overview.expectedCustomers: 1.5 people')
+    await wrapper.get('[data-testid="engagement-horizon-30"]').trigger('click')
+    expect([days()[0], days().at(-1)]).toEqual([0, 29])
     // All six states remain visible, including states with zero customers.
-    expect(wrapper.findAll('.ag-engagement-distribution > li')).toHaveLength(6)
-    expect(wrapper.findAll('.ag-engagement-distribution-label strong').map((node) => node.text())).toEqual(['1', '0', '1', '0', '0', '0'])
+    const states = wrapper.findAll('[data-testid="engagement-distribution"] li')
+    expect(states).toHaveLength(6)
+    expect(states.map((state) => state.get('strong').text())).toEqual(['1', '0', '1', '0', '0', '0'])
     wrapper.unmount()
   })
 
@@ -41,7 +49,9 @@ describe('EngagementOverviewCharts', () => {
     })
     expect(wrapper.findComponent({ name: 'ChartPlotStub' }).exists()).toBe(false)
     expect(wrapper.text()).toContain('engagement.overview.noForecast')
-    expect(wrapper.findAll('.ag-engagement-state-meter span').every((bar) => bar.attributes('style') === 'width: 0%;')).toBe(true)
+    const bars = wrapper.findAll('[data-testid="engagement-distribution"] .ag-meter-fill')
+    expect(bars).toHaveLength(6)
+    expect(bars.every((bar) => bar.attributes('style') === 'width: 0%;')).toBe(true)
     wrapper.unmount()
   })
 })

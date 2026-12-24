@@ -1,27 +1,15 @@
 <template>
-  <section class="card ag-user-trend" data-testid="dashboard-user-trend" :aria-busy="loading || refreshing">
-    <header class="ag-chart-head">
-      <div class="ag-chart-head-copy">
-        <h3 class="ag-chart-title">{{ t('admin.dashboard.recentUsage') }}</h3>
-        <p class="ag-chart-hint">{{ t('admin.dashboard.userTrend.hint', { limit }) }}</p>
-      </div>
-      <div class="ag-segmented" role="group" :aria-label="t('admin.dashboard.userTrend.metric')">
-        <button
-          v-for="option in METRICS"
-          :key="option"
-          type="button"
-          :aria-pressed="metric === option"
-          @click="emit('update:metric', option)"
-        >
-          {{ metricLabel(option) }}
-        </button>
-      </div>
-    </header>
+  <section class="card ag-plot-room" data-testid="dashboard-user-trend" :aria-busy="loading || refreshing">
+    <TitleCard
+      :title="t('admin.dashboard.recentUsage')"
+      :right="{ value: metric, label: t('admin.dashboard.userTrend.metric'), options: METRICS.map((value) => ({ value, label: metricLabel(value) })) }"
+      @update:right="emit('update:metric', $event as typeof metric)"
+    />
 
-    <div v-if="loading && !series.length" class="ag-user-trend-state"><LoadingSpinner size="md" /></div>
-    <div v-else-if="!series.length" class="ag-user-trend-state"><EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" /></div>
-    <div v-else class="ag-golden-split ag-user-trend-body">
-      <div class="ag-user-trend-plot">
+    <div v-if="loading && !series.length" class="ag-room-state user-trend-state"><LoadingSpinner size="md" /></div>
+    <div v-else-if="!series.length" class="ag-room-state user-trend-state"><EmptyState shape="plot" compact :title="t('admin.dashboard.noDataAvailable')" /></div>
+    <div v-else class="ag-rooms" data-stack style="--ag-rooms: 2">
+      <div class="ag-plot-body"><div class="ag-user-trend-plot">
         <Line :data="chartData" :options="chartOptions" :plugins="[liveMarkerPlugin]" :update-mode="updateMode" :aria-label="t('admin.dashboard.userTrend.chartLabel', { count: series.length })" />
         <!-- Someone using AG_> now breathes at the end of their line (owner, 6 December: "呼吸闪烁 … for active users").
              The marker carries the user's rank from the list, so it names its user even when that row is scrolled away
@@ -35,7 +23,7 @@
           :style="{ left: `${marker.x}px`, top: `${marker.y}px`, '--ag-key': marker.colour }"
           aria-hidden="true"
         ><b class="ag-live-marker-rank" :data-side="marker.side">{{ marker.rank }}</b></span>
-      </div>
+      </div></div>
       <div class="ag-user-trend-list" data-testid="dashboard-user-trend-list">
         <div class="ag-user-trend-panel ag-user-roster">
           <div class="ag-user-trend-row ag-user-trend-columns" aria-hidden="true">
@@ -85,12 +73,14 @@
 </template>
 
 <script setup lang="ts">
+import TitleCard from '@/components/common/TitleCard.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Line } from '@/components/charts/runtime'
 import { CategoryScale, Chart as ChartJS, LineElement, LinearScale, PointElement, Tooltip, type TooltipItem } from 'chart.js'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { seriesLine } from '@/components/charts/inspector'
 import { useAgChartPalette, agOtherColor } from '@/composables/useAgChartPalette'
 import { cnyCost } from '@/utils/currency'
 import { formatCompactNumber } from '@/utils/format'
@@ -109,7 +99,6 @@ const props = defineProps<{
   dataMetric: UserTrendMetric
   loading?: boolean
   refreshing?: boolean
-  limit?: number
   /** Users with a call in the last few minutes, by id (useActiveUsers). */
   activeUsers?: Map<number, string>
 }>()
@@ -118,9 +107,10 @@ const emit = defineEmits<{ 'update:metric': [metric: UserTrendMetric] }>()
 const { t } = useI18n()
 const palette = useAgChartPalette()
 const METRICS: UserTrendMetric[] = ['tokens', 'actual_cost']
-const limit = computed(() => props.limit ?? 24)
 const highlight = ref<number | null>(null)
 const hidden = ref<Set<number>>(new Set())
+/** A line that is switched off cannot stand out, so its row leaves the others at full strength. */
+const pointed = computed(() => (highlight.value !== null && !hidden.value.has(highlight.value) ? highlight.value : null))
 
 const metricLabel = (metric: UserTrendMetric) => t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending')
 const format = (value: number) => (props.dataMetric === 'tokens' ? formatCompactNumber(value) : `¥${cnyCost(value)}`)
@@ -193,8 +183,8 @@ function colourOf(user: UserSeries): string {
 const chartData = computed(() => ({
   labels: axisLabels.value,
   datasets: series.value.map((user) => {
-    const active = highlight.value === user.id
-    const dimmed = highlight.value !== null && !active
+    const active = pointed.value === user.id
+    const dimmed = pointed.value !== null && !active
     // A highlighted context user is drawn in ink so it stands apart from the four series inks.
     const base = active && user.slot === null ? palette.value.ink : colourOf(user)
     const colour = dimmed ? withAlpha(base, user.slot === null ? 0.2 : 0.3) : base
@@ -210,7 +200,7 @@ const chartData = computed(() => ({
       pointBorderColor: base,
       borderWidth: active ? 3 : user.slot === null ? 1 : 2,
       borderDash: [],
-      pointRadius: 0,
+      pointRadius: axisLabels.value.length === 1 ? 3 : 0,
       pointHoverRadius: 3,
       tension: 0.15,
       fill: false,
@@ -240,7 +230,7 @@ const chartOptions = computed(() => ({
       },
       itemSort: (a: TooltipItem<'line'>, b: TooltipItem<'line'>) => Number(b.parsed.y) - Number(a.parsed.y),
       callbacks: {
-        label: (item: TooltipItem<'line'>) => `${format(Number(item.parsed.y))}  ${item.dataset.label ?? ''}`,
+        label: (item: TooltipItem<'line'>) => seriesLine(item, format),
         footer: (items: TooltipItem<'line'>[]) => {
           const index = items[0]?.dataIndex
           if (index === undefined) return ''
@@ -252,6 +242,8 @@ const chartOptions = computed(() => ({
   },
   scales: {
     x: {
+      // One time alone stands in the middle of the plot, as in the chart above.
+      offset: axisLabels.value.length === 1,
       grid: { display: false },
       ticks: {
         maxRotation: 0,
@@ -267,3 +259,17 @@ const chartOptions = computed(() => ({
   },
 }))
 </script>
+
+<style scoped>
+/* The states keep the plot's own height, so the rooms below never move. */
+.user-trend-state { min-height: 368px; }
+/* One line a user at every width: seven rows of 40px fill the list to its foot, and the name in full is the row's hint. */
+:root body .ag-user-trend-list .ag-user-trend-row:not(#ag):not(#ag) { box-sizing: border-box; --share: 60px; grid-template-columns: 20px 20px minmax(0, 1fr) auto var(--share); column-gap: 8px; height: var(--ag-control); min-height: var(--ag-control); padding-block: 0; }
+@media (max-width: 1279px) { :root body .ag-user-trend-list .ag-user-trend-row:not(#ag):not(#ag) { --share: 44px; } }
+@media (max-width: 389px) { :root body .ag-user-trend-list .ag-user-trend-row:not(#ag):not(#ag) { padding-inline: 16px; } }
+:root body .ag-user-trend-list .ag-user-trend-row > :is(.ag-user-trend-name, .ag-user-trend-value):not(#ag) { grid-column: auto; }
+.ag-user-trend-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1023px) { .ag-user-trend-list .ag-user-trend-rows { max-height: 280px; } }
+/* On a phone nothing stands beside the list, so it ends with its last row. */
+@media (max-width: 767px) { :root body .ag-set .ag-user-trend-list:not(#ag):not(#ag) { min-height: 0; } }
+</style>

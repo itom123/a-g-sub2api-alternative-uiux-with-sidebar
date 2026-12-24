@@ -18,7 +18,8 @@ for (const theme of ['light', 'dark'] as const) {
       await prepare(page, theme, true, 'admin')
       await page.route('**/api/v1/admin/openclaw/instances*', route => route.fulfill(fulfill({ items: [fleet, { ...fleet, id: 8, name: 'Second workspace' }] })))
       await page.goto('/glaud', { waitUntil: 'networkidle' })
-      await expect(page.getByRole('heading', { name: 'Glaud', exact: true })).toBeVisible()
+      // The page carries the name its link in the index has.
+      await expect(page.getByRole('heading', { name: 'Glaud transcription', exact: true })).toBeVisible()
       await noOverflow(page)
       expect((await page.locator('.glaud-page').boundingBox())!.width).toBeGreaterThan((await page.locator('.ag-workspace').boundingBox())!.width - 70)
       await page.screenshot({ path: info.outputPath(`glaud-${width}.png`), fullPage: true })
@@ -36,7 +37,8 @@ for (const theme of ['light', 'dark'] as const) {
       await page.screenshot({ path: info.outputPath(`fleet-${width}.png`), fullPage: true })
       if (width >= 1024) {
         await page.locator('.sidebar-logo').click()
-        await expect.poll(async () => (await page.locator('.fleet-page').boundingBox())!.width).toBeGreaterThan(rootWidth + 200)
+        // The page takes the index's room up to the frame's own limit (1344px), and stays centred beyond it.
+        await expect.poll(async () => (await page.locator('.fleet-page').boundingBox())!.width).toBeGreaterThanOrEqual(Math.min(rootWidth + 200, 1343))
         await noOverflow(page)
       }
       expect(errors).toEqual([])
@@ -83,7 +85,9 @@ test('the monitor preserves redacted and error-only traffic', async ({ page }) =
     await expect(row).not.toContainText('100.0%')
   }
   await expect(board.locator('[data-state=available]')).toHaveCount(0)
-  await expect(board.locator('.availability-row').filter({ hasText: 'observed-errors-only' }).locator('time')).toBeVisible()
+  // When it was last seen waits in the state's hint; it is read out with the state.
+  await expect(board.locator('.availability-row').filter({ hasText: 'observed-errors-only' }).locator('time')).toHaveCount(1)
+  await expect(board.locator('.availability-row').filter({ hasText: 'observed-errors-only' }).locator('.availability-result')).toHaveAttribute('title', /\d{1,2}:\d{2}/)
   await expect(board.locator('.availability-row').filter({ hasText: 'unobserved-model' }).locator('time')).toHaveCount(0)
   await noOverflow(page)
 })
@@ -120,7 +124,7 @@ test('empty observation windows stay compact and show the scoped catalog as unkn
   await expect(board.locator('[data-state=available], [data-state=issues]')).toHaveCount(0)
   await expect(board.locator('.availability-row time')).toHaveCount(0)
   await expect(board).not.toContainText('100.0%')
-  expect(await board.locator('.availability-filter').getAttribute('open')).toBeNull()
+  await expect(board.locator('#availability-basis')).toHaveCount(0)
   await noOverflow(page)
 })
 
@@ -134,7 +138,7 @@ test('token trend renders within the viewport with a single scale', async ({ pag
   await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
   const chart = page.getByTestId('dashboard-token-trend')
   await expect(chart.locator('canvas')).toBeVisible()
-  await expect(chart).toContainText('The four token types share one scale')
+  await expect(chart.getByTestId('chart-key').getByRole('checkbox')).toHaveCount(4)
   await chart.scrollIntoViewIfNeeded()
   const bounds = (await chart.locator('canvas').boundingBox())!
   expect(bounds.x).toBeGreaterThanOrEqual(0)
@@ -162,19 +166,21 @@ test('admin dashboard refreshes in place: figures glitch, charts stay, and who i
 
   // The quiet clock: on by default, remembered when turned off.
   const clock = page.getByTestId('dashboard-auto-refresh')
-  await expect(clock).toHaveAttribute('aria-pressed', 'true')
-  await clock.click()
-  await expect(clock).toHaveAttribute('aria-pressed', 'false')
+  const every = async (name: string) => { await clock.locator('.select-trigger').click(); await page.getByRole('option', { name, exact: true }).click() }
+  await expect(clock).toHaveAttribute('data-value', '30')
+  await every('Off')
+  await expect(clock).toHaveAttribute('data-value', '0')
   await page.reload({ waitUntil: 'networkidle' })
-  await expect(page.getByTestId('dashboard-auto-refresh')).toHaveAttribute('aria-pressed', 'false')
-  await page.getByTestId('dashboard-auto-refresh').click()
+  await expect(clock).toHaveAttribute('data-value', '0')
+  await every('30s')
+  await expect(clock).toHaveAttribute('data-value', '30')
 
   // A refresh changes the figure in place with the AG glitch (owner, 6 December: glitch and ASCII instead of the
   // split-flap, which nudged text up and down), never moves it vertically, and never blanks a chart.
-  const figure = page.locator('.card').filter({ hasText: 'Today Requests' }).locator('.ag-gv').first()
+  const figure = page.locator('[data-figure="requests"] .ag-gv').first()
   const before = await figure.textContent()
   const top = (await figure.boundingBox())!.y
-  await page.locator('.ag-dashboard-refresh button').last().click()
+  await page.getByTestId('dashboard-chart-controls').getByRole('button', { name: 'Refresh', exact: true }).click()
   await expect(page.locator('.ag-gv[data-frame]').first()).toBeAttached()
   expect((await figure.boundingBox())!.y).toBe(top)
   await expect(page.getByTestId('dashboard-token-trend').locator('canvas')).toBeVisible()
@@ -191,7 +197,8 @@ test('admin dashboard refreshes in place: figures glitch, charts stay, and who i
   expect(await users.getByTestId('dashboard-user-live').first().evaluate(el => getComputedStyle(el).borderRadius)).toBe('0px')
   const marker = await users.getByTestId('dashboard-user-live-marker').first().evaluate(el => ({ radius: getComputedStyle(el).borderRadius, transform: getComputedStyle(el).transform, width: el.getBoundingClientRect().width }))
   expect(marker.radius).toBe('0px')
-  expect(marker.transform).toBe('matrix(1, 0, 0, 1, -5, -5)')
+  expect(marker.width).toBe(8)
+  expect(marker.transform).toBe('matrix(1, 0, 0, 1, -4, -4)')
 
   // The users list marks the same people.
   await page.goto('/admin/users', { waitUntil: 'networkidle' })
@@ -231,10 +238,9 @@ test('admin time charts line up vertically and mark the same time together', asy
   await expect(token.getByTestId('token-trend-focus')).toHaveText('Range total')
 })
 
-test('admin dashboard fills quick actions in whole rows and lists many users beside their chart', async ({ page }, info) => {
+test('admin dashboard lists many users beside their chart, in a room of the same size', async ({ page }, info) => {
   await prepare(page, 'light', true, 'admin')
   await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
-  await expect(page.getByTestId('dashboard-quick-actions').locator('.ag-quick-tile')).toHaveCount(8)
 
   const panel = page.getByTestId('dashboard-user-trend')
   await panel.scrollIntoViewIfNeeded()
@@ -243,12 +249,12 @@ test('admin dashboard fills quick actions in whole rows and lists many users bes
   await expect(rows).toHaveCount(14)
   await expect(rows.first()).toContainText('studio-alpha')
   if (info.project.name === 'desktop') {
-    // Golden section: the plot is a golden rectangle and the list never makes the row taller than the plot.
-    const plot = (await panel.locator('.ag-user-trend-plot').boundingBox())!
+    // Two equal rooms (owner, 23 December): the list never makes the row taller than the plot.
+    const plot = (await panel.locator('.ag-plot-body').boundingBox())!
     const list = (await panel.getByTestId('dashboard-user-trend-list').boundingBox())!
     expect(Math.abs(list.height - plot.height)).toBeLessThanOrEqual(1)
-    expect(plot.width / plot.height).toBeCloseTo(1.618, 1)
-    expect(plot.width / (plot.width + list.width)).toBeGreaterThan(0.6)
+    expect(Math.abs(list.width - plot.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(list.y - plot.y)).toBeLessThanOrEqual(1)
   }
 
   // Hiding a user keeps everyone else and offers the way back.

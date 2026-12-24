@@ -3,6 +3,7 @@
 - **Date:** 2026-12-04 (Europe/London)
 - **Branch / worktree:** `design/ag-identity-navigation-20261204` at `worktrees/ag-identity-navigation-20261204`, based on `origin/main` 9994e3e85 (PR #51)
 - **Status:** implemented on this branch the same day (section 8); not merged, awaiting the owner's review. The companion spec is [`/DESIGN.md`](../../DESIGN.md); the visual board is [`AG-IDENTITY-NAVIGATION.html`](AG-IDENTITY-NAVIGATION.html); validated colour values and the zone-to-route map are in [`AG-IDENTITY-NAVIGATION.tokens.json`](AG-IDENTITY-NAVIGATION.tokens.json).
+- **Newer rules:** since 23 December 2026, [AG-COMPOSITION.md](AG-COMPOSITION.md) replaces the golden section, the golden ladder and the page layouts of this file. The colours, zones, signals and typefaces stay.
 - **Method:** source reading (`goblin.css`, `tailwind.config.js`, `AppSidebar.vue`, `AppHeader.vue`, router, i18n), baseline screenshots captured on 2026-12-03 from production-equivalent fixtures, ten DESIGN.md references from the VoltAgent collection, and computed colour checks (OKLab ΔE, Machado 2009 colour-vision simulation, WCAG contrast).
 
 ## Summary

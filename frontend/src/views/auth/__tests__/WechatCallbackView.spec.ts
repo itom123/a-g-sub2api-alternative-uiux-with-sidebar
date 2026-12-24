@@ -343,7 +343,7 @@ describe('WechatCallbackView', () => {
 
     expect(exchangePendingOAuthCompletionMock).not.toHaveBeenCalled()
     await wrapper.find('input[type="text"]').setValue('invite-code')
-    await wrapper.find('button').trigger('click')
+    await wrapper.get('button.btn-primary').trigger('click')
     await flushPromises()
 
     expect(apiClientPostMock).toHaveBeenCalledWith('/auth/oauth/wechat/complete-registration', {
@@ -507,7 +507,7 @@ describe('WechatCallbackView', () => {
     expect(checkboxes).toHaveLength(2)
     await checkboxes[0].setValue(false)
     await wrapper.get('input[type="text"]').setValue(' INVITE-CODE ')
-    await wrapper.get('button').trigger('click')
+    await wrapper.get('button.btn-primary').trigger('click')
     await flushPromises()
 
     expect(completeWeChatOAuthRegistrationMock).toHaveBeenCalledWith('INVITE-CODE', {
@@ -549,7 +549,7 @@ describe('WechatCallbackView', () => {
 
     await flushPromises()
     await wrapper.find('input[type="text"]').setValue('invite-code')
-    await wrapper.find('button').trigger('click')
+    await wrapper.get('button.btn-primary').trigger('click')
     await flushPromises()
 
     expect(completeWeChatOAuthRegistrationMock).toHaveBeenCalledWith('invite-code', {
@@ -1017,7 +1017,7 @@ describe('WechatCallbackView', () => {
     expect(wrapper.text()).toContain('o***g@example.com')
     expect(login2FAMock).not.toHaveBeenCalled()
 
-    await wrapper.get('[data-testid="wechat-bind-login-totp"]').setValue('123456')
+    await wrapper.get('[data-testid="wechat-bind-login-totp"] input[autocomplete="one-time-code"]').setValue('123456')
     await wrapper.get('[data-testid="wechat-bind-login-totp-submit"]').trigger('click')
     await flushPromises()
 

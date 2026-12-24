@@ -1,19 +1,26 @@
 <template>
-  <details class="glaud-block glaud-narrow">
+  <details class="glaud-fold">
     <summary>{{ t('glaud.preferences') }}</summary>
-    <form class="glaud-form" @submit.prevent="save">
-      <label>{{ t('glaud.language') }}
-        <select v-model="language">
-          <option value="">{{ t('glaud.usePortal') }}</option><option value="en">English</option><option value="zh">中文</option>
-          <option v-if="otherLanguage" :value="otherLanguage">{{ otherLanguage }}</option>
-        </select>
-      </label>
-      <label>{{ t('glaud.defaultFormat') }}
-        <select v-model="format"><option v-for="f in formats" :key="f" :value="f">{{ t('glaud.' + f) }}</option></select>
-      </label>
-      <label>{{ t('glaud.speakerNames') }}<textarea v-model="names" rows="3" /></label>
-      <button class="btn btn-secondary" :disabled="busy">{{ t('glaud.savePreferences') }}</button>
-      <p v-if="message" :role="failed ? 'alert' : 'status'">{{ message }}</p>
+    <form class="ag-section" @submit.prevent="save">
+      <div class="ag-form">
+        <div>
+          <label for="glaud-language" class="input-label">{{ t('glaud.language') }}</label>
+          <select id="glaud-language" v-model="language" class="input">
+            <option value="">{{ t('glaud.usePortal') }}</option><option value="en">English</option><option value="zh">中文</option>
+            <option v-if="otherLanguage" :value="otherLanguage">{{ otherLanguage }}</option>
+          </select>
+        </div>
+        <div>
+          <label for="glaud-format" class="input-label">{{ t('glaud.defaultFormat') }}</label>
+          <select id="glaud-format" v-model="format" class="input"><option v-for="f in formats" :key="f" :value="f">{{ t('glaud.' + f) }}</option></select>
+        </div>
+        <div class="ag-wide">
+          <label for="glaud-names" class="input-label">{{ t('glaud.speakerNames') }}</label>
+          <textarea id="glaud-names" v-model="names" class="input" rows="3" />
+        </div>
+      </div>
+      <p v-if="message" class="glaud-note" :role="failed ? 'alert' : 'status'">{{ message }}</p>
+      <div class="ag-floor"><button class="btn btn-primary" :disabled="busy || !changed">{{ t('glaud.savePreferences') }}</button></div>
     </form>
   </details>
 </template>
@@ -31,6 +38,9 @@ const language = ref(props.value.language || '')
 const otherLanguage = computed(() => ['', 'en', 'zh'].includes(props.value.language) ? '' : props.value.language)
 const format = ref(props.value.export_format)
 const names = ref(props.value.speaker_names.join('\n'))
+const speakers = computed(() => names.value.split(/\r?\n/).map(n => n.trim()).filter(Boolean))
+const changed = computed(() => language.value !== (props.value.language || '') || format.value !== props.value.export_format ||
+  speakers.value.join('\n') !== props.value.speaker_names.join('\n'))
 const busy = ref(false)
 const message = ref('')
 const failed = ref(false)
@@ -45,7 +55,7 @@ async function save() {
   message.value = ''
   try {
     const saved = await glaudAPI.preferences({ language: language.value, export_format: format.value,
-      speaker_names: names.value.split(/\r?\n/).map(n => n.trim()).filter(Boolean) })
+      speaker_names: speakers.value })
     emit('saved', saved)
     message.value = t('glaud.saved')
   } catch (e) {

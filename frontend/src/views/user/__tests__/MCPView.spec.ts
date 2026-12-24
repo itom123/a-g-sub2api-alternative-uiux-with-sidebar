@@ -19,6 +19,11 @@ const item: MCPGrant = {
   revoked_at: null, invalidated: false
 }
 const mounted: ReturnType<typeof mount>[] = []
+// One application is one record of the list: a table row, or a card on a narrow screen.
+const record = (wrapper: ReturnType<typeof mount>, id: string) => {
+  const element = wrapper.get(`[data-grant-id="${id}"]`).element.closest<HTMLElement>('tr, .data-card')!
+  return { text: () => element.textContent ?? '', revoke: () => element.querySelector<HTMLButtonElement>('[data-testid="revoke-grant"]') }
+}
 function render() {
   const wrapper = mount(MCPView, {
     global: {
@@ -48,7 +53,7 @@ describe('MCP OAuth connections', () => {
     await flushPromises()
     expect(getConnectionConfig).toHaveBeenCalledTimes(1)
     expect(listGrants).toHaveBeenCalledTimes(1)
-    expect((wrapper.get('#mcp-endpoint').element as HTMLInputElement).value).toBe('https://mcp.example.com/api/v1/mcp')
+    expect(wrapper.get('#mcp-endpoint').text()).toBe('https://mcp.example.com/api/v1/mcp')
     expect(wrapper.text()).toContain('mcp.connectStep2')
     expect(wrapper.text()).toContain('mcp.empty')
     expect(wrapper.find('form').exists()).toBe(false)
@@ -65,13 +70,14 @@ describe('MCP OAuth connections', () => {
     const wrapper = render()
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe('MCP public URL is not configured correctly')
-    expect((wrapper.get('#mcp-endpoint').element as HTMLInputElement).value).toBe('')
-    expect((wrapper.get('[data-testid="copy-endpoint"]').element as HTMLButtonElement).disabled).toBe(true)
-    expect(wrapper.find('[data-grant-id="grant-1"] button').exists()).toBe(true)
+    expect(wrapper.get('#mcp-endpoint').text()).toBe('')
+    // There is no address to copy, so asking again takes the place of copying.
+    expect(wrapper.find('[data-testid="copy-endpoint"]').exists()).toBe(false)
+    expect(Boolean(record(wrapper, 'grant-1').revoke())).toBe(true)
     await wrapper.get('[data-testid="retry-connection"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-    expect((wrapper.get('#mcp-endpoint').element as HTMLInputElement).value).toBe('https://mcp.example.com/api/v1/mcp')
+    expect(wrapper.get('#mcp-endpoint').text()).toBe('https://mcp.example.com/api/v1/mcp')
     expect((wrapper.get('[data-testid="copy-endpoint"]').element as HTMLButtonElement).disabled).toBe(false)
     expect(listGrants).toHaveBeenCalledTimes(1)
   })
@@ -85,17 +91,17 @@ describe('MCP OAuth connections', () => {
     expect((wrapper.get('[data-testid="copy-endpoint"]').element as HTMLButtonElement).disabled).toBe(true)
     resolveConfig({ resource: 'https://configured.example.com/api/v1/mcp' })
     await flushPromises()
-    expect((wrapper.get('#mcp-endpoint').element as HTMLInputElement).value).toBe('https://configured.example.com/api/v1/mcp')
+    expect(wrapper.get('#mcp-endpoint').text()).toBe('https://configured.example.com/api/v1/mcp')
   })
 
   it('loads authorized applications and shows their permissions', async () => {
     listGrants.mockResolvedValue([item, { ...item, id: 'grant-2', scope: 'admin', read_only: false }])
     const wrapper = render()
     await flushPromises()
-    expect(wrapper.get('[data-grant-id="grant-1"]').text()).toContain('Desktop assistant')
-    expect(wrapper.get('[data-grant-id="grant-1"]').text()).toContain('mcp.readOnly')
-    expect(wrapper.get('[data-grant-id="grant-2"]').text()).toContain('mcp.adminScope')
-    expect(wrapper.get('[data-grant-id="grant-2"]').text()).toContain('mcp.readWrite')
+    expect(record(wrapper, 'grant-1').text()).toContain('Desktop assistant')
+    expect(record(wrapper, 'grant-1').text()).toContain('mcp.readOnly')
+    expect(record(wrapper, 'grant-2').text()).toContain('mcp.adminScope')
+    expect(record(wrapper, 'grant-2').text()).toContain('mcp.readWrite')
   })
 
   it('keeps loading failures visible and can refresh', async () => {
@@ -113,13 +119,14 @@ describe('MCP OAuth connections', () => {
     listGrants.mockResolvedValue([item])
     const wrapper = render()
     await flushPromises()
-    await wrapper.get('[data-grant-id="grant-1"] button').trigger('click')
+    record(wrapper, 'grant-1').revoke()!.click()
+    await flushPromises()
     expect(revokeGrant).not.toHaveBeenCalled()
     await wrapper.get('[data-testid="confirm-revoke"]').trigger('click')
     await flushPromises()
     expect(revokeGrant).toHaveBeenCalledWith(item.id)
-    expect(wrapper.get('[data-grant-id="grant-1"]').text()).toContain('mcp.revoked')
-    expect(wrapper.find('[data-grant-id="grant-1"] button').exists()).toBe(false)
+    expect(record(wrapper, 'grant-1').text()).toContain('mcp.revoked')
+    expect(Boolean(record(wrapper, 'grant-1').revoke())).toBe(false)
     expect(showSuccess).toHaveBeenCalledWith('mcp.revokeSuccess')
   })
 
@@ -128,11 +135,12 @@ describe('MCP OAuth connections', () => {
     revokeGrant.mockRejectedValue({ message: 'Try again later' })
     const wrapper = render()
     await flushPromises()
-    await wrapper.get('[data-grant-id="grant-1"] button').trigger('click')
+    record(wrapper, 'grant-1').revoke()!.click()
+    await flushPromises()
     await wrapper.get('[data-testid="confirm-revoke"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe('Try again later')
-    expect(wrapper.get('[data-grant-id="grant-1"]').text()).toContain('mcp.active')
+    expect(record(wrapper, 'grant-1').text()).toContain('mcp.active')
     expect(wrapper.find('[data-testid="confirm-revoke"]').exists()).toBe(true)
   })
 
@@ -143,8 +151,8 @@ describe('MCP OAuth connections', () => {
     ])
     const wrapper = render()
     await flushPromises()
-    expect(wrapper.get('[data-grant-id="grant-1"]').text()).toContain('mcp.invalidated')
-    expect(wrapper.get('[data-grant-id="grant-2"]').text()).toContain('mcp.expired')
-    expect(wrapper.find('[data-grant-id="grant-1"] button').exists()).toBe(true)
+    expect(record(wrapper, 'grant-1').text()).toContain('mcp.invalidated')
+    expect(record(wrapper, 'grant-2').text()).toContain('mcp.expired')
+    expect(Boolean(record(wrapper, 'grant-1').revoke())).toBe(true)
   })
 })

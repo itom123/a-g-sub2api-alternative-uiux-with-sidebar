@@ -146,7 +146,7 @@ describe('EditAccountModal 账号自动停调阈值覆盖（套餐平台）', ()
 
       expect(wrapper.find('[data-testid="account-scheduling-threshold-section"]').exists()).toBe(true)
 
-      await wrapper.get('[data-testid="account-scheduling-threshold-override-enabled"]').setValue(true)
+      await wrapper.get('[data-testid="account-scheduling-threshold-override-enabled"][aria-checked="false"]').trigger('click')
       await wrapper.get('[data-testid="account-scheduling-threshold-override-value"]').setValue('50')
       await wrapper.get('form#edit-account-form').trigger('submit.prevent')
       await flushPromises()
@@ -173,12 +173,12 @@ describe('EditAccountModal 账号自动停调阈值覆盖（套餐平台）', ()
     updateAccountMock.mockResolvedValue(account)
     const wrapper = mountModal(account)
 
-    const enabled = wrapper.get<HTMLInputElement>('[data-testid="account-scheduling-threshold-override-enabled"]')
-    expect(enabled.element.checked).toBe(true)
+    const enabled = wrapper.get('[data-testid="account-scheduling-threshold-override-enabled"]')
+    expect(enabled.attributes('aria-checked')).toBe('true')
     const value = wrapper.get<HTMLInputElement>('[data-testid="account-scheduling-threshold-override-value"]')
     expect(value.element.value).toBe('50')
 
-    await enabled.setValue(false)
+    await enabled.trigger('click')
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
     await flushPromises()
 

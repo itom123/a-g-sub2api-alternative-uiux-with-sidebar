@@ -1,27 +1,13 @@
 <template>
-  <div v-if="visible" class="space-y-1">
-    <div class="ag-usage-provider-actions flex flex-wrap items-center gap-1.5">
-      <button
-        type="button"
-        class="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-cyan-700 transition-colors hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-cyan-300 dark:hover:bg-cyan-900/30"
-        :disabled="loading"
-        :title="t('admin.accounts.usageWindow.grokProbeTooltip')"
-        @click="handleProbe"
-      >
-        <Icon name="refresh" size="2xs" :class="{ 'animate-spin': loading }" />
+  <div v-if="visible" class="ag-usage-stack">
+    <!-- Compact mode: parent already shows 7d/30d/prepaid or 24h — only surface errors. -->
+    <p v-if="!compact && summary" class="ag-usage-band">{{ summary }}</p>
+    <p v-if="error" class="ag-usage-band" role="alert" data-tone="crit" :title="error">{{ truncatedError }}</p>
+    <div class="ag-floor">
+      <button type="button" class="btn btn-secondary" :disabled="loading" :title="t('admin.accounts.usageWindow.grokProbeTooltip')" data-testid="grok-quota-probe" @click="handleProbe">
+        <Icon v-if="loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
         {{ t('admin.accounts.usageWindow.grokProbe') }}
       </button>
-    </div>
-
-    <!-- Compact mode: parent already shows 7d/30d/prepaid or 24h — only surface errors. -->
-    <div
-      v-if="!compact && summary"
-      class="text-[10px] text-gray-600 dark:text-gray-300"
-    >
-      {{ summary }}
-    </div>
-    <div v-if="error" class="truncate text-[10px] text-red-600 dark:text-red-400" :title="error">
-      {{ truncatedError }}
     </div>
   </div>
 </template>

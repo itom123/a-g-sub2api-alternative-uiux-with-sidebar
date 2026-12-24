@@ -66,7 +66,7 @@ export default {
       title: '可用性趋势', description: '每行是一种渠道组合，每个方格代表一个统计区间；悬停或聚焦查看明细', wheelZoom: '在色块上滚轮放大（区间变窄、色块变宽）', wheelZoomX: '在色块上滚轮放大（区间变窄、色块变宽）', dimension: '渠道维度', emptyTitle: '当前筛选窗口没有矩阵数据', legendAria: '健康分数图例', bad: '差', good: '好', healthyLegend: '健康 (≥80)', warningLegend: '需关注 (50–79)', criticalLegend: '异常 (<50)', unknownLegend: '无流量 / 样本不足', noTraffic: '该区间无流量', noTrafficAt: '{time} · 无流量', scoreLine: '健康分 {score}', resetZoom: '重置缩放'
     },
     chart: {
-      title: '可用性趋势', description: '平滑趋势：错误率 · 首 Token P50 · 缓存率', emptyTitle: '当前筛选窗口没有趋势数据', errorLegend: '错误率（左轴 %）', cacheLegend: '缓存率（左轴 %）', ttftLegend: '首 Token P50（右轴）', errorDataset: '错误率趋势 %', cacheDataset: '缓存率趋势 %', ttftDataset: '首 Token 趋势 P50 (ms)', percentAxis: '比率 %', resetZoom: '重置缩放'
+      title: '可用性趋势', description: '平滑趋势：错误率 · 首 Token P50 · 缓存率', emptyTitle: '此窗口暂无趋势数据', errorLegend: '错误率（左轴 %）', cacheLegend: '缓存率（左轴 %）', ttftLegend: '首 Token P50（右轴）', errorDataset: '错误率', cacheDataset: '缓存命中率', ttftDataset: '首字延迟 P50', percentAxis: '比率 %', resetZoom: '重置缩放'
     },
     errorDetail: { http: 'HTTP {code}', upstream: '上游 {code}', noMessage: '无错误消息', empty: '仅展示分类占比（样本消息仅管理员可见）' },
     errorCategories: {
@@ -84,8 +84,8 @@ export default {
       description:
         '配置被动用量汇总维度（平台 / 模型 / 分组）与刷新频率。健康色与明细在用户端 /monitor 以比例、RPM/TPM 展示，不暴露绝对请求量。',
       save: '保存',
-      loading: '加载中...',
-      loadFailed: 'V2 配置加载失败',
+      loading: '加载中…',
+      loadFailed: '监控设置加载失败',
       saveSuccess: 'V2 监控配置已保存',
       saveFailed: 'V2 配置保存失败',
       modeBanner:
@@ -94,7 +94,7 @@ export default {
       modeV1: 'V1 主动探测',
       modeV2: 'V2 被动监控',
       enableTitle: '启用 V2 汇总',
-      enableHint: '在系统模式为 V2 时生效；关闭后仅停止本配置的汇总，系统模式开关仍在「功能开关」',
+      enableHint: '仅控制本配置的汇总，且需系统模式为 V2。系统开关在「功能开关」。',
       refreshTitle: '汇总频率',
       refreshHint: '影响矩阵时间粒度与刷新节奏',
       refreshAria: '汇总频率',
@@ -109,25 +109,26 @@ export default {
       groupsSelected: '已选择 {count} 个分组',
       groupsAll: '全部分组',
       groupsEmpty: '没有可选择的分组',
-      errorsTitle: '错误分类与忽略',
+      errorsTitle: '不计入健康的错误',
       errorsHint:
-        '勾选「忽略」的类别不计入错误率与健康分，仍在错误原因列表中以灰色显示并标记忽略。未匹配的错误归入「其他」。',
+        '勾选的类别不计入错误率与健康分数，仍列在错误分布中并注明。未匹配的错误归入「其他」。',
+      ignoredShort: '{ignored} / {total}',
       ignoredSummary: '已忽略 {ignored} 类 · 计入错误率 {counted} 类',
       healthTitle: '健康阈值',
       healthHint: '控制用户端色块和整体评分。默认阈值较宽松，避免少量错误或低缓存率立即显示异常。',
       fields: {
-        minimumSample: '最小样本数',
-        warningError: '错误率关注 %',
-        criticalError: '错误率异常 %',
-        targetTtft: 'TTFT 目标 ms',
-        warningTtft: 'TTFT 关注 ms',
-        criticalTtft: 'TTFT 异常 ms',
-        warningCache: '缓存率关注 %',
-        criticalCache: '缓存率异常 %',
+        minimumSample: '最低样本数',
+        warningError: '错误率关注线（%）',
+        criticalError: '错误率异常线（%）',
+        targetTtft: '首字延迟目标（毫秒）',
+        warningTtft: '首字延迟关注线（毫秒）',
+        criticalTtft: '首字延迟异常线（毫秒）',
+        warningCache: '缓存命中率关注线（%）',
+        criticalCache: '缓存命中率异常线（%）',
       },
       namedModelsEmpty: '各平台模型列表为空：将展示全部真实模型名（不归入「其他」）。',
       namedModelsCount: '将展示 {count} 个命名模型维度；名单外模型归入各平台「其他」。',
-      userContractTitle: '用户端展示约定',
+      userContractTitle: '设置说明',
       userContract: {
         health: '健康色三指标：错误率 60% + 首 Token P50 20% + 缓存率 20%（阈值可在上方配置）',
         trend: '趋势可切换色块矩阵 / 折线图（错误率 · 缓存率 · 首 Token）',

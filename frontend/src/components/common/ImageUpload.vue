@@ -1,61 +1,24 @@
 <template>
-  <div class="flex items-start gap-4">
-    <!-- Preview Box -->
-    <div class="flex-shrink-0">
-      <div
-        class="flex items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 dark:border-dark-600 dark:bg-dark-800"
-        :class="[previewSizeClass, { 'border-solid': !!modelValue }]"
-      >
+  <!-- A picture is a field like any other, one control high: what is set, the way to set it, the way to clear it. -->
+  <div>
+    <div class="ag-upload">
+      <span class="ag-upload-preview" aria-hidden="true">
         <!-- SVG mode: render inline -->
-        <span
-          v-if="mode === 'svg' && modelValue"
-          class="text-gray-600 dark:text-gray-300 [&>svg]:h-full [&>svg]:w-full"
-          :class="innerSizeClass"
-          v-html="sanitizedValue"
-        ></span>
+        <span v-if="mode === 'svg' && modelValue" class="ag-upload-mark" v-html="sanitizedValue"></span>
         <!-- Image mode: show as img -->
-        <img
-          v-else-if="mode === 'image' && modelValue"
-          :src="modelValue"
-          alt=""
-          class="h-full w-full object-contain"
-        />
-        <!-- Empty placeholder -->
-<Icon
-          v-else
-          name="photo"
-          :size="props.size === 'sm' ? 'md' : 'xl'"
-          class="text-gray-400 dark:text-dark-500"
-        />
-      </div>
+        <img v-else-if="mode === 'image' && modelValue" :src="modelValue" alt="" class="ag-upload-mark" />
+        <Icon v-else name="photo" size="sm" />
+      </span>
+      <label class="ag-upload-pick">
+        <input type="file" :accept="acceptTypes" class="sr-only" @change="handleUpload" />
+        {{ resolvedUploadLabel }}
+      </label>
+      <button v-if="modelValue" type="button" class="ag-upload-clear" :aria-label="resolvedRemoveLabel" :title="resolvedRemoveLabel" @click="removeImage">
+        <Icon name="x" size="sm" />
+      </button>
     </div>
-
-    <!-- Controls -->
-    <div class="flex-1 space-y-2">
-      <div class="flex items-center gap-2">
-        <label class="btn btn-secondary btn-sm cursor-pointer">
-          <input
-            type="file"
-            :accept="acceptTypes"
-            class="hidden"
-            @change="handleUpload"
-          />
-          <Icon name="upload" size="sm" class="mr-1.5" />
-          {{ resolvedUploadLabel }}
-        </label>
-        <button
-          v-if="modelValue"
-          type="button"
-          class="btn btn-secondary btn-sm text-red-600 hover:text-red-700 dark:text-red-400"
-          @click="removeImage"
-        >
-          <Icon name="trash" size="sm" class="mr-1.5" />
-          {{ resolvedRemoveLabel }}
-        </button>
-      </div>
-      <p v-if="hint" class="text-xs text-gray-500 dark:text-gray-400">{{ hint }}</p>
-      <p v-if="error" class="text-xs text-red-500">{{ error }}</p>
-    </div>
+    <p v-if="error" class="ag-upload-error" role="alert">{{ error }}</p>
+    <p v-else-if="hint" class="input-hint">{{ hint }}</p>
   </div>
 </template>
 
@@ -70,14 +33,12 @@ const { t } = useI18n()
 const props = withDefaults(defineProps<{
   modelValue: string
   mode?: 'image' | 'svg'
-  size?: 'sm' | 'md'
   uploadLabel?: string
   removeLabel?: string
   hint?: string
   maxSize?: number // bytes
 }>(), {
   mode: 'image',
-  size: 'md',
   uploadLabel: '',
   removeLabel: '',
   hint: '',
@@ -107,8 +68,6 @@ const sanitizedValue = computed(() =>
   props.mode === 'svg' ? sanitizeSvg(props.modelValue ?? '') : ''
 )
 
-const previewSizeClass = computed(() => props.size === 'sm' ? 'h-14 w-14' : 'h-20 w-20')
-const innerSizeClass = computed(() => props.size === 'sm' ? 'h-7 w-7' : 'h-12 w-12')
 function handleUpload(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -151,3 +110,15 @@ function handleUpload(event: Event) {
   input.value = ''
 }
 </script>
+
+<style scoped>
+.ag-upload { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 1px; height: var(--ag-control); border: 1px solid var(--ag-rule); background: var(--ag-rule); }
+.ag-upload:has(> .ag-upload-clear) { grid-template-columns: 38px minmax(0, 1fr) 38px; }
+.ag-upload > * { display: flex; align-items: center; justify-content: center; min-width: 0; background: var(--ag-paper); }
+.ag-upload-mark { display: block; width: 24px; height: 24px; object-fit: contain; }
+.ag-upload-mark :deep(svg) { width: 100%; height: 100%; }
+.ag-upload-pick { position: relative; padding: 0 12px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; cursor: pointer; }
+:root body .ag-upload-clear:not(#ag) { padding: 0; }
+.ag-upload-pick:hover, .ag-upload-pick:focus-within, :root body .ag-upload-clear:hover:not(#ag), :root body .ag-upload-clear:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+:root body .ag-upload-error:not(#ag) { margin: 4px 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: var(--ag-crit-ink) !important; }
+</style>

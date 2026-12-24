@@ -1,45 +1,26 @@
 <template>
-  <section v-if="aside && !embedded && !comparison" class="card ag-user-trend ag-token-trend" :aria-busy="loading">
-    <!-- Golden section like 最近使用 below it (ag-system.css §14): both time charts get one plot width, so a bucket
-         sits at the same x in each and they read vertically. The list gives range totals, or the hovered bucket's
-         values while either linked chart is hovered (chartTheme.ts, linked time charts). -->
-    <header class="ag-chart-head">
-      <div class="ag-chart-head-copy">
-        <h3 class="ag-chart-title">{{ t('admin.dashboard.tokenUsageTrend') }}</h3>
-        <p class="ag-chart-hint">{{ t('admin.dashboard.tokenTrend.hint') }}</p>
-      </div>
-    </header>
-    <div v-if="loading && !trendData.length" class="ag-user-trend-state"><LoadingSpinner /></div>
-    <div v-else-if="!chartData" class="ag-user-trend-state"><EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" /></div>
-    <div v-else class="ag-golden-split ag-user-trend-body">
-      <div ref="plotRoot" class="ag-user-trend-plot"><Line :aria-label="t('admin.dashboard.tokenUsageTrend')" :data="chartData" :options="lineOptions" :plugins="[key.plugin]" :update-mode="updateMode" /></div>
-      <!-- The key is the admin's separate list (ChartKey, ag-system.css §26): each series' drawn line, its total for the
-           range or the hovered time, and its share; a series can be switched off. -->
-      <div class="ag-user-trend-list" data-testid="dashboard-token-trend-list">
-        <ChartKey class="ag-user-trend-panel" layout="list" :sections="keySections" :caption="keyCaption" caption-testid="token-trend-focus" :footer="keyFooter" toggle @toggle="toggleKey" />
+  <!-- The plot and its key are halves, so a time stands at the same x in every time chart above or below it. The key reads
+       the range, or the hour under the pointer; the inspector at the pointer adds only what that hour cost. -->
+  <section v-if="!embedded && !comparison" class="card ag-plot-room ag-token-trend" :aria-busy="loading">
+    <TitleCard :title="t('admin.dashboard.tokenUsageTrend')">
+      <template #left><slot name="left" /></template>
+      <template #right><slot name="right" /></template>
+    </TitleCard>
+    <div v-if="loading && !trendData.length" class="ag-room-state token-trend-state"><LoadingSpinner /></div>
+    <div v-else-if="!chartData" class="ag-room-state token-trend-state"><EmptyState shape="plot" compact :title="t('admin.dashboard.noDataAvailable')" /></div>
+    <div v-else class="ag-rooms" data-stack style="--ag-rooms: 2">
+      <div class="ag-plot-body"><div ref="plotRoot" class="ag-user-trend-plot"><Line :aria-label="t('admin.dashboard.tokenUsageTrend')" :data="chartData" :options="lineOptions" :plugins="[key.plugin]" :update-mode="updateMode" /></div></div>
+      <div class="ag-plot-key" data-testid="dashboard-token-trend-list">
+        <ChartKey :sections="keySections" :caption="keyCaption" caption-testid="token-trend-focus" :footer="keyFooter" toggle @toggle="toggleKey" />
       </div>
     </div>
   </section>
-  <div v-else :class="embedded ? 'account-token-embedded min-w-0' : 'card p-4'">
-    <h3 v-if="!comparison" class="mb-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-semibold text-gray-900 dark:text-white">
-      {{ t('admin.dashboard.tokenUsageTrend') }}
-      <span class="text-xs font-normal text-gray-500 dark:text-gray-400">
-        {{ t('admin.dashboard.tokenUsageTrendHint') }}
-      </span>
-    </h3>
-    <div v-if="loading" class="ag-token-canvas flex items-center justify-center">
-      <LoadingSpinner />
+  <div v-else class="min-w-0" :class="{ 'account-token-embedded': embedded }">
+    <div v-if="loading" class="ag-token-canvas flex items-center justify-center"><LoadingSpinner /></div>
+    <div v-else-if="trendData.length > 0 && chartData" class="ag-token-canvas">
+      <Line :aria-label="t('admin.dashboard.tokenUsageTrend')" :data="chartData" :options="lineOptions" :plugins="comparison ? [...comparison.plugins, key.plugin] : [key.plugin]" :update-mode="updateMode" />
     </div>
-    <template v-else-if="trendData.length > 0 && chartData">
-      <!-- Outside a comparison, the key is the same array above the plot (the comparison's page draws its own). -->
-      <ChartKey v-if="!comparison" class="ag-token-key" layout="cells" :sections="keySections" :caption="keyCaption" caption-testid="token-trend-focus" :footer="keyFooter" toggle @toggle="toggleKey" />
-      <div class="ag-token-canvas">
-        <Line :aria-label="t('admin.dashboard.tokenUsageTrend')" :data="chartData" :options="lineOptions" :plugins="comparison ? [...comparison.plugins, key.plugin] : [key.plugin]" :update-mode="updateMode" />
-      </div>
-    </template>
-    <div v-else class="ag-token-canvas">
-      <EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" />
-    </div>
+    <div v-else class="ag-token-canvas"><EmptyState shape="plot" compact :title="t('admin.dashboard.noDataAvailable')" /></div>
   </div>
 </template>
 
@@ -47,6 +28,7 @@
 import EmptyState from '@/components/common/EmptyState.vue'
 import ChartKey from './ChartKey.vue'
 import { shareText, useChartKey, type ChartKeySection } from './chartKey'
+import { pairedLines } from './inspector'
 import { cnyNumber } from '@/utils/currency'
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -66,6 +48,7 @@ import {
   type Plugin
 } from 'chart.js'
 import { Line } from '@/components/charts/runtime'
+import TitleCard from '@/components/common/TitleCard.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import type { TrendDataPoint } from '@/types'
 import { comparisonDashes, comparisonScales, type TrendComparisonLayout } from './trendComparison'
@@ -91,8 +74,8 @@ const props = defineProps<{
   loading?: boolean
   embedded?: boolean
   hideYAxisTitle?: boolean
-  /** Golden section with a token list, for a page that stacks this chart over other time charts. */
-  aside?: boolean
+  /** The page shows the range's total above; the key's foot then says it only for a single hour. */
+  totalAbove?: boolean
   comparison?: { layout: TrendComparisonLayout; plugins: Plugin<'line'>[] }
 }>()
 
@@ -139,7 +122,7 @@ const keyCaption = computed(() => (focusIndex.value >= 0 ? axisLabel(chartLabels
 const keySections = computed<ChartKeySection[]>(() => [{
   key: 'tokens',
   title: t('admin.dashboard.tokenTrend.listLabel'),
-  valueLabel: 'Token',
+  valueLabel: t('admin.dashboard.tokens'),
   shareLabel: t('admin.dashboard.userTrend.share'),
   rows: tokenRows.value.map((row, index) => ({
     key: row.key,
@@ -151,7 +134,9 @@ const keySections = computed<ChartKeySection[]>(() => [{
     hidden: key.hidden.value.has(index),
   })),
 }])
-const keyFooter = computed(() => t('admin.dashboard.tokenTrend.summary', { rate: hitRate.value, total: formatTokens(tokenTotal.value) }))
+const keyFooter = computed(() => props.totalAbove && focusIndex.value < 0
+  ? `${t('usage.cacheHitRate')} ${hitRate.value}`
+  : t('admin.dashboard.tokenTrend.summary', { rate: hitRate.value, total: formatTokens(tokenTotal.value) }))
 function toggleKey(series: string) {
   const index = TOKEN_SERIES.findIndex((entry) => entry.key === series)
   if (index >= 0) key.toggle(index)
@@ -239,7 +224,7 @@ const lineOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
   animation: animation(),
-  ...(props.comparison ? { layout: { padding: { top: 8, right: 18, bottom: 0, left: 0 } } } : {}),
+  ...(props.comparison ? { layout: { padding: { top: 8, right: 56, bottom: 0, left: 0 } } } : {}),
   interaction: {
     intersect: false,
     mode: 'index' as const
@@ -261,25 +246,19 @@ const lineOptions = computed(() => ({
       }
     },
     tooltip: {
+      // The key beside the plot already reads this hour's tokens, so one line carries what they cost.
+      filter: (_: unknown, index: number) => index === 0,
       callbacks: {
-        label: (context: any) => {
-          return `${context.dataset.label}: ${formatTokens(context.raw)}`
-        },
-        footer: (tooltipItems: any) => {
-          const dataIndex = tooltipItems[0]?.dataIndex
-          if (dataIndex !== undefined && props.trendData[dataIndex]) {
-            const data = props.trendData[dataIndex]
-            const promptTokens = data.input_tokens + data.cache_read_tokens + data.cache_creation_tokens
-            const hitRate = promptTokens > 0 ? data.cache_read_tokens / promptTokens * 100 : 0
-            return `Cache Hit Rate: ${hitRate.toFixed(1)}%\nActual: ¥${formatCost(data.actual_cost)} | Standard: ¥${formatCost(data.cost)}`
-          }
-          return ''
-        }
-      }
-    }
+        label: (item: { dataIndex: number }) => costLines(item.dataIndex)[0],
+        labelColor: () => ({ borderColor: '', backgroundColor: '' }),
+        footer: (items: Array<{ dataIndex: number }>) => costLines(items[0]?.dataIndex)[1],
+      },
+    },
   },
   scales: props.comparison ? comparisonScales(props.comparison.layout, formatTokens) : {
     x: {
+      // One time alone stands in the middle of the plot, not on its wall.
+      offset: chartLabels.value.length === 1,
       grid: {
         color: chartColors.value.grid
       },
@@ -332,7 +311,18 @@ const formatTokens = (value: number): string => {
   return value.toLocaleString()
 }
 
-const formatCost = (value: number): string => {
-  return cnyNumber(value, 4)
+/** What the inspected time cost: the bill, and under it the standard price. */
+function costLines(index: number | undefined): string[] {
+  const point = index === undefined ? undefined : props.trendData[index]
+  if (!point) return ['', '']
+  return pairedLines([
+    [t('admin.dashboard.actual'), `¥${cnyNumber(point.actual_cost, 4)}`],
+    [t('admin.dashboard.standard'), `¥${cnyNumber(point.cost, 4)}`],
+  ])
 }
 </script>
+
+<style scoped>
+/* The states keep the plot's own height, so the rooms below never move. */
+.token-trend-state { min-height: 368px; }
+</style>

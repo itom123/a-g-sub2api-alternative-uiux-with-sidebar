@@ -189,7 +189,7 @@ describe('KeyUsageView daily detail', () => {
       global: {
         stubs: {
           RouterLink: { template: '<a><slot /></a>' },
-          LocaleSwitcher: true,
+          LocaleSwitcher: true, ThemeToggle: true,
           Icon: true,
         },
       },
@@ -220,7 +220,7 @@ describe('KeyUsageView daily detail', () => {
       global: {
         stubs: {
           RouterLink: { template: '<a><slot /></a>' },
-          LocaleSwitcher: true,
+          LocaleSwitcher: true, ThemeToggle: true,
           Icon: true,
         },
       },
@@ -255,22 +255,19 @@ describe('KeyUsageView daily detail', () => {
 
     await vi.advanceTimersByTimeAsync(55)
     await nextTick()
-    // Right-angle frame (no round arc): 136px sides inside a 160px box, starting at 12 o'clock.
-    expect(wrapper.find('circle.progress-ring').exists()).toBe(false)
-    const meter = wrapper.get('path.progress-ring')
-    expect(meter.attributes('d')).toBe('M80 12H148V148H12V12Z')
-    expect(meter.attributes('stroke-linejoin')).toBe('miter')
-    expect(meter.attributes('stroke-linecap')).toBe('butt')
-    const perimeter = 4 * 136
-    expect(Number(meter.attributes('stroke-dasharray'))).toBe(perimeter)
-    expect(Number(meter.attributes('stroke-dashoffset'))).toBeCloseTo(perimeter * 0.9, 1)
+    // The meter is the product's bar: it fills to the share that is used, and says it in words beside the figure.
+    const meter = wrapper.get('[role="meter"]')
+    expect(meter.attributes('aria-valuenow')).toBe('10')
+    expect(meter.get('.ag-meter-fill').attributes('style')).toContain('width: 10%')
+    expect(wrapper.get('.lookup-meter h2').text()).toBe('Total Quota · Used')
+    expect(wrapper.get('.lookup-meter .lookup-amount').text()).toMatch(/^¥.+ \/ ¥.+$/)
 
     wrapper.unmount()
   })
 
   function mountLookup() {
     return mount(KeyUsageView, {
-      global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, LocaleSwitcher: true, Icon: true } },
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, LocaleSwitcher: true, ThemeToggle: true, Icon: true } },
     })
   }
 
@@ -355,7 +352,7 @@ describe('KeyUsageView daily detail', () => {
       global: {
         stubs: {
           RouterLink: { template: '<a><slot /></a>' },
-          LocaleSwitcher: true,
+          LocaleSwitcher: true, ThemeToggle: true,
           Icon: true,
         },
       },
@@ -409,7 +406,7 @@ describe('KeyUsageView subscription feature flag', () => {
       global: {
         stubs: {
           RouterLink: { template: '<a><slot /></a>' },
-          LocaleSwitcher: true,
+          LocaleSwitcher: true, ThemeToggle: true,
           Icon: true,
         },
       },

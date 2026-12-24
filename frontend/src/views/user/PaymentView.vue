@@ -1,319 +1,171 @@
 <template>
   <AppLayout>
-    <div class="mx-auto max-w-4xl space-y-6">
-      <div class="flex justify-end">
-        <button type="button" data-testid="exit-checkout" class="btn btn-secondary" @click="goToDashboard">{{ t('payment.exitCheckout') }}</button>
-      </div>
+    <div class="ag-set" :aria-busy="loading">
+      <!-- The head never moves: the way out on the left in every state, what this is in the middle, and on the right whose
+           balance is topped up, or the way back to the plans. -->
+      <header class="ag-title-card pay-head">
+        <div class="ag-title-side">
+          <button type="button" data-testid="exit-checkout" class="btn btn-secondary" @click="goToDashboard">{{ t('payment.exitCheckout') }}</button>
+        </div>
+        <ViewTabs v-if="!loading && tabs.length > 1 && paymentPhase === 'select' && !selectedPlan && !submitting" v-model="activeTab" id-base="payment" :tabs="tabViews" :label="t('payment.title')" />
+        <h3 v-else-if="headTitle">{{ headTitle }}</h3>
+        <span v-else></span>
+        <div class="ag-title-side">
+          <button v-if="!loading && activeTab === 'subscription' && selectedPlan && paymentPhase === 'select'" type="button" class="btn btn-secondary" @click="leaveSubscriptionCheckout">{{ t('purchase.bill.back') }}</button>
+          <p v-else-if="showsAccount" class="pay-account" :title="accountName"><span>{{ t('payment.rechargeAccount') }}</span><strong>{{ accountName }}</strong></p>
+        </div>
+      </header>
+
       <PageLoading v-if="loading" />
       <template v-else>
-        <div v-if="activeTab === 'subscription' && sessionsError" role="alert" class="card space-y-3 p-5">
-          <p>{{ sessionsError }}</p>
-          <button class="btn btn-secondary" @click="retrySavedBills">{{ t('common.tryAgain') }}</button>
-        </div>
-        <!-- Tab Switcher (hide during payment and subscription confirm) -->
-        <div v-if="tabs.length > 1 && paymentPhase === 'select' && !selectedPlan" class="flex space-x-1 rounded-xl bg-gray-100 p-1 dark:bg-dark-800">
-          <button v-for="tab in tabs" :key="tab.key"
-            class="flex-1 rounded-lg px-4 py-2.5 text-sm font-medium transition-all"
-            :aria-pressed="activeTab === tab.key"
-            :class="activeTab === tab.key ? 'bg-white text-gray-900 shadow dark:bg-dark-700 dark:text-white' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'"
-            @click="activeTab = tab.key">{{ tab.label }}</button>
-        </div>
-        <!-- Payment in progress (shared by recharge and subscription) -->
-        <template v-if="paymentPhase === 'paying'">
-          <PaymentStatusPanel
-            :order-id="paymentState.orderId"
-            :amount="paymentState.amount"
-            :pay-amount="paymentState.payAmount"
-            :qr-code="paymentState.qrCode"
-            :expires-at="paymentState.expiresAt"
-            :payment-type="paymentState.paymentType"
-            :pay-url="paymentState.payUrl"
-            :order-type="paymentState.orderType"
-            :currency="paymentState.currency || selectedCurrency"
-            :out-trade-no="paymentState.outTradeNo"
-            :payment-session-id="paymentState.orderType === 'subscription' ? paymentSessionId || undefined : undefined"
-            :mobile-alipay-deep-link="paymentState.alipayMobilePrecreateDeepLink"
-            @done="onPaymentDone"
-            @exit="leaveSubscriptionCheckout"
-            @success="onPaymentSuccess"
-            @settled="onPaymentSettled"
-          />
+        <p v-if="activeTab === 'subscription' && sessionsError" role="alert" class="pay-alert">{{ sessionsError }} <button type="button" class="pay-retry" @click="retrySavedBills">{{ t('subscriptionProgress.retry') }}</button></p>
+
+        <!-- Paying: one state for both kinds of order -->
+        <PaymentStatusPanel
+          v-if="paymentPhase === 'paying'"
+          :order-id="paymentState.orderId"
+          :amount="paymentState.amount"
+          :pay-amount="paymentState.payAmount"
+          :qr-code="paymentState.qrCode"
+          :expires-at="paymentState.expiresAt"
+          :payment-type="paymentState.paymentType"
+          :pay-url="paymentState.payUrl"
+          :order-type="paymentState.orderType"
+          :currency="paymentState.currency || selectedCurrency"
+          :out-trade-no="paymentState.outTradeNo"
+          :payment-session-id="paymentState.orderType === 'subscription' ? paymentSessionId || undefined : undefined"
+          :mobile-alipay-deep-link="paymentState.alipayMobilePrecreateDeepLink"
+          @done="onPaymentDone"
+          @exit="leaveSubscriptionCheckout"
+          @success="onPaymentSuccess"
+          @settled="onPaymentSettled"
+        />
+        <!-- Making the order: the same state, before it has a number -->
+        <template v-else-if="submitting">
+          <PaymentState mark="wait" :title="t('common.processing')" />
+          <PaymentFacts :facts="creatingFacts" />
         </template>
-        <!-- Tab content (select phase) -->
-        <template v-else>
-          <!-- Neither top-up nor subscriptions available (balance recharge disabled via API while subscriptions are off) -->
-          <div v-if="tabs.length === 0" class="card py-16 text-center">
-            <p class="text-gray-500 dark:text-gray-400">{{ t('payment.billingUnavailable') }}</p>
+        <!-- Neither top-up nor subscriptions available (balance recharge disabled via API while subscriptions are off) -->
+        <EmptyState v-else-if="tabs.length === 0" :title="t('payment.billingUnavailable')" />
+
+        <!-- Top-up: the sum, the way to pay, what comes of it, one button -->
+        <template v-else-if="activeTab === 'recharge'">
+          <EmptyState v-if="enabledMethods.length === 0" :title="t('payment.notAvailable')" />
+          <template v-else>
+            <!-- 充值赠送活动文案（后台 Markdown 配置，空则不渲染） -->
+            <div v-if="renderedBonusNotice" class="markdown-body pay-notice" data-testid="recharge-bonus-notice" v-html="renderedBonusNotice"></div>
+            <AmountInput
+              v-model="amount"
+              :amounts="[10, 20, 50, 100, 200, 500, 1000, 2000, 5000]"
+              :min="globalMinAmount"
+              :max="globalMaxAmount"
+              :bonus-tiers="rechargeBonusTiers"
+              :bonus-mode="rechargeBonusMode"
+              :multiplier="balanceRechargeMultiplier"
+              :currency="selectedCurrency"
+              :error="amountError"
+            />
+            <PaymentMethodSelector :methods="methodOptions" :selected="selectedMethod" @select="selectedMethod = $event" />
+            <PaymentFacts v-if="rechargeFacts.length" :facts="rechargeFacts" />
+            <div class="ag-floor">
+              <button class="btn btn-primary" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">{{ validAmount > 0 ? `${t('payment.createOrder')} ${formatSelectedPaymentAmount(totalAmount)}` : t('payment.createOrder') }}</button>
+            </div>
+          </template>
+        </template>
+
+        <!-- One plan, before it is paid: its price as the page's figure, what is still to be said about it, one button -->
+        <template v-else-if="selectedPlan">
+          <div class="ag-star" data-testid="subscription-payment-progress">
+            <p class="account-caption">{{ [platformLabel(selectedPlan.group_platform || ''), selectedSession ? t('purchase.installment.total') : ''].filter(Boolean).join(' · ') }}</p>
+            <div class="account-hero-amount">
+              <p class="account-hero-figure" :style="{ '--ag-digits': planPrice.length }">{{ planPrice }}</p>
+            </div>
+            <p class="account-caption"><s v-if="selectedPlan.original_price && !selectedPlan.fixed_price_cny">{{ formatSelectedSubscriptionPaymentAmount(selectedPlan.original_price) }}</s> {{ [`${subscriptionCurrency} / ${planValiditySuffix}`, ...limitsLine(selectedPlan)].join(' · ') }}</p>
+            <p v-if="selectedPlan.description" class="account-caption">{{ subscriptionWeeklyCopy(selectedPlan.description) }}</p>
+            <p class="pay-sentence" role="status">{{ billSentence }}</p>
           </div>
-          <!-- Top-up Tab -->
-          <template v-else-if="activeTab === 'recharge'">
-            <!-- Recharge Account Card -->
-            <div class="card p-5">
-              <p class="text-xs font-medium text-gray-400 dark:text-gray-500">{{ t('payment.rechargeAccount') }}</p>
-              <p class="mt-1 text-base font-semibold text-gray-900 dark:text-white">{{ user?.username || '' }}</p>
-              <p class="mt-0.5 text-sm font-medium text-green-600 dark:text-green-400">{{ t('payment.currentBalance') }}: {{ formatCny(user?.balance) }}</p>
-            </div>
-            <div v-if="enabledMethods.length === 0" class="card py-16 text-center">
-              <p class="text-gray-500 dark:text-gray-400">{{ t('payment.notAvailable') }}</p>
-            </div>
-            <template v-else>
-            <div class="card p-6">
-              <!-- 充值赠送活动文案（后台 Markdown 配置，空则不渲染） -->
-              <div
-                v-if="renderedBonusNotice"
-                class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100 [&_a]:font-medium [&_a]:underline [&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_ol]:my-1 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:my-1 [&_strong]:font-semibold [&_ul]:my-1 [&_ul]:ml-5 [&_ul]:list-disc"
-                data-testid="recharge-bonus-notice"
-                v-html="renderedBonusNotice"
-              ></div>
-              <AmountInput
-                v-model="amount"
-                :amounts="[10, 20, 50, 100, 200, 500, 1000, 2000, 5000]"
-                :min="globalMinAmount"
-                :max="globalMaxAmount"
-                :bonus-tiers="rechargeBonusTiers"
-                :bonus-mode="rechargeBonusMode"
-                :multiplier="balanceRechargeMultiplier"
-                :currency="selectedCurrency"
-              />
-              <p v-if="amountError" class="mt-2 text-xs text-amber-600 dark:text-amber-300">{{ amountError }}</p>
-            </div>
-            <div v-if="enabledMethods.length >= 1" class="card p-6">
-              <PaymentMethodSelector
-                :methods="methodOptions"
-                :selected="selectedMethod"
-                @select="selectedMethod = $event"
-              />
-            </div>
-            <div v-if="validAmount > 0" class="card p-6">
-              <div class="space-y-2 text-sm">
-                <div class="flex justify-between">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('payment.paymentAmount') }}</span>
-                  <span :class="discountAmount > 0 ? 'text-gray-400 line-through dark:text-gray-500' : 'text-gray-900 dark:text-white'">{{ formatSelectedPaymentAmount(validAmount) }}</span>
-                </div>
-                <div v-if="discountAmount > 0" class="flex justify-between" data-testid="recharge-discount-row">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('payment.rechargeBonus.discountLabelWithPercent', { percent: formatRechargeBonusNumber(bonusQuote.percent) }) }}</span>
-                  <span class="font-medium text-red-600 dark:text-red-400">-{{ formatSelectedPaymentAmount(discountAmount) }}</span>
-                </div>
-                <div v-if="feeRate > 0" class="flex justify-between">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('payment.fee') }} ({{ feeRate }}%)</span>
-                  <span class="text-gray-900 dark:text-white">{{ formatSelectedPaymentAmount(feeAmount) }}</span>
-                </div>
-                <div v-if="showActualPay" class="flex justify-between border-t border-gray-200 pt-2 dark:border-dark-600">
-                  <span class="font-medium text-gray-700 dark:text-gray-300">{{ t('payment.actualPay') }}</span>
-                  <span class="text-lg font-bold text-primary-600 dark:text-primary-400">{{ formatSelectedPaymentAmount(totalAmount) }}</span>
-                </div>
-                <div v-if="showBonusRow" class="flex justify-between" :class="{ 'border-t border-gray-200 pt-2 dark:border-dark-600': !showActualPay }" data-testid="recharge-bonus-row">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('payment.rechargeBonus.amountLabelWithPercent', { percent: formatRechargeBonusNumber(bonusQuote.percent) }) }}</span>
-                  <span class="font-medium text-red-600 dark:text-red-400">+¥{{ cnyNumber(bonusQuote.bonus, 2) }}</span>
-                </div>
-                <div v-if="showCreditedBalance" class="flex justify-between" :class="{ 'border-t border-gray-200 pt-2 dark:border-dark-600': !showActualPay && !showBonusRow }" data-testid="recharge-credited-row">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('payment.creditedBalance') }}</span>
-                  <span :class="bonusQuote.percent > 0 ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-900 dark:text-white'">¥{{ cnyNumber(creditedAmount, 2) }}</span>
-                </div>
-                <p v-if="balanceRechargeMultiplier !== 1" class="border-t border-gray-200 pt-2 text-xs text-gray-500 dark:border-dark-600 dark:text-gray-400">
-                  {{ t('payment.rechargeRatePreview', { currency: selectedCurrency, usd: formatBalanceRechargeMultiplier(balanceRechargeMultiplier) }) }}
-                </p>
-              </div>
-            </div>
-            <button :class="['btn w-full py-3 text-base font-medium', paymentButtonClass]" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">
-              <span v-if="submitting" class="flex items-center justify-center gap-2">
-                <Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-                {{ t('common.processing') }}
-              </span>
-              <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(totalAmount) }}</span>
-            </button>
-            </template>
-          </template>
-          <!-- Subscribe Tab -->
-          <template v-else-if="activeTab === 'subscription'">
-            <!-- Subscription confirm (inline, replaces plan list) -->
-            <template v-if="selectedPlan">
-              <div class="card p-5">
-                <!-- Header: platform badge + plan name -->
-                <div class="mb-3 flex flex-wrap items-center gap-2">
-                  <span :class="['rounded-md border px-2 py-0.5 text-xs font-medium', planBadgeClass]">
-                    {{ platformLabel(selectedPlan.group_platform || '') }}
-                  </span>
-                  <h3 class="text-lg font-bold text-gray-900 dark:text-white">{{ selectedSession?.plan_name || selectedPlan.name }}</h3>
-                </div>
-                <!-- Price -->
-                <div class="flex items-baseline gap-2">
-                  <span v-if="selectedPlan.original_price && !selectedPlan.fixed_price_cny" class="text-sm text-gray-400 line-through dark:text-gray-500">
-                    {{ formatSelectedSubscriptionPaymentAmount(selectedPlan.original_price) }}
-                  </span>
-                  <span :class="['text-3xl font-bold', planTextClass]">{{ formatSubscriptionAmount(selectedSession?.target_amount ?? (checkoutQuote ? checkoutQuote.total_cents / 100 : subTotalAmount)) }}</span>
-                  <span class="text-sm text-gray-500 dark:text-gray-400">/ {{ planValiditySuffix }}</span>
-                </div>
-                <!-- Description -->
-                <p v-if="selectedPlan.description" class="mt-2 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
-                  {{ subscriptionWeeklyCopy(selectedPlan.description) }}
-                </p>
-                <details class="mt-4">
-                <summary class="cursor-pointer text-sm font-medium">{{ t('purchase.bill.details') }}</summary>
-                <div class="mt-3 grid grid-cols-2 gap-3">
-                  <div>
-                    <span class="text-xs text-gray-400 dark:text-gray-500">{{ t('payment.planCard.rate') }}</span>
-                    <div class="flex items-baseline">
-                      <span :class="['text-lg font-bold', planTextClass]">×{{ selectedPlan.rate_multiplier ?? 1 }}</span>
-                    </div>
-                  </div>
-                  <div v-if="planHasPeakRate(selectedPlan)">
-                    <span class="text-xs text-gray-400 dark:text-gray-500">{{ t('payment.planCard.peakRate') }}</span>
-                    <div class="text-sm font-semibold text-amber-700 dark:text-amber-300">
-                      {{ planPeakRateLabel(selectedPlan) }}
-                    </div>
-                  </div>
-                  <div v-if="selectedPlan.weekly_limit_usd != null">
-                    <span class="text-xs text-gray-400 dark:text-gray-500">{{ t('payment.planCard.weeklyLimit') }}</span>
-                    <div class="text-lg font-semibold text-gray-800 dark:text-gray-200">¥{{ cnyNumber(selectedPlan.weekly_limit_usd, 0) }}</div>
-                  </div>
-                </div>
-                </details>
-              </div>
-              <div v-if="enabledMethods.length > 1 && !sessionHasPendingOrder" class="card p-6">
-                <PaymentMethodSelector
-                  :methods="subMethodOptions"
-                  :selected="selectedMethod"
-                  @select="selectedMethod = $event"
-                />
-              </div>
-              <div v-if="feeRate > 0 && selectedPlan.price > 0 && !selectedPlan.fixed_price_cny" class="card p-6">
-                <div class="space-y-2 text-sm">
-                  <div class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">{{ t('payment.amountLabel') }}</span>
-                    <span class="text-gray-900 dark:text-white">{{ formatSelectedPaymentAmount(subPaymentAmount) }}</span>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-gray-500 dark:text-gray-400">{{ t('payment.fee') }} ({{ feeRate }}%)</span>
-                    <span class="text-gray-900 dark:text-white">{{ formatSelectedPaymentAmount(subFeeAmount) }}</span>
-                  </div>
-                  <div class="flex justify-between border-t border-gray-200 pt-2 dark:border-dark-600">
-                    <span class="font-medium text-gray-700 dark:text-gray-300">{{ t('payment.actualPay') }}</span>
-                    <span class="text-lg font-bold text-primary-600 dark:text-primary-400">{{ formatSelectedPaymentAmount(subTotalAmount) }}</span>
-                  </div>
-                </div>
-              </div>
-              <div v-if="selectedSession" class="card space-y-4 p-5" data-testid="subscription-payment-progress">
-                <h3 class="text-lg font-semibold">{{ t('purchase.bill.title') }}</h3>
-                <dl class="grid grid-cols-3 gap-3 text-sm">
-                  <div><dt>{{ t('purchase.installment.total') }}</dt><dd class="mt-1 font-semibold">{{ formatSubscriptionAmount(selectedSession.target_amount) }}</dd></div>
-                  <div><dt>{{ t('purchase.installment.paid') }}</dt><dd class="mt-1 font-semibold">{{ formatSubscriptionAmount(selectedSession.paid_amount) }}</dd></div>
-                  <div><dt>{{ t('purchase.installment.remaining') }}</dt><dd class="mt-1 font-semibold">{{ formatSubscriptionAmount(subscriptionInstallmentRemaining) }}</dd></div>
-                </dl>
-                <p v-if="selectedSession.status === 'CANCELLING'" role="status">{{ t('payment.cancellationChecking') }}</p>
-                <p v-else-if="selectedSession.status === 'CANCELLED'" role="status">{{ t('payment.qr.cancelled') }}</p>
-                <p v-else-if="selectedSession.status === 'FULFILLED'" role="status" class="font-medium text-green-700">{{ t('purchase.installment.allocated') }}</p>
-                <p v-else-if="['PAID', 'ALLOCATION_FAILED'].includes(selectedSession.status || '')" role="status">{{ t('purchase.installment.awaitingAllocation') }}</p>
-                <div v-if="sessionHasPendingOrder" class="space-y-3">
-                  <p role="status" class="text-sm">{{ t(checkoutQuote?.pending_order?.checking ? 'purchase.bill.checking' : 'purchase.installment.pending') }}</p>
-                  <button v-if="checkoutQuote?.pending_order && !checkoutQuote.pending_order.checking && selectedSession.status !== 'CANCELLING'" class="btn btn-primary w-full" @click="reopenPendingPayment">{{ t('purchase.bill.reopen') }}</button>
-                  <button class="btn btn-secondary w-full" :disabled="quoteLoading" @click="checkBillPayment">{{ t('purchase.bill.checkStatus') }}</button>
-                </div>
-                <button v-if="['PENDING', 'CANCELLING'].includes(selectedSession.status) && !selectedSession.paid_amount" type="button" data-testid="cancel-subscription-bill" class="btn btn-secondary w-full" :disabled="cancellingBill" @click="cancelPendingSubscription">{{ cancellingBill ? t('common.processing') : t('payment.qr.cancelOrder') }}</button>
-                <ol v-if="selectedSession.orders?.length" class="divide-y divide-gray-200 text-sm dark:divide-dark-600">
-                  <li v-for="order in selectedSession.orders" :key="order.id" class="flex justify-between gap-4 py-2">
-                    <div><span>#{{ order.installment_number || order.id }} · {{ formatSubscriptionAmount(order.pay_amount) }}</span><p class="mt-1 text-xs text-gray-500">{{ order.out_trade_no }} · {{ new Date(order.paid_at || order.created_at || order.expires_at).toLocaleString() }}</p></div>
-                    <span>{{ t('payment.status.' + order.status.toLowerCase()) }}</span>
-                  </li>
-                </ol>
-              </div>
-              <div v-else class="card space-y-4 p-5" data-testid="subscription-payment-progress">
-                <h3 class="text-lg font-semibold">{{ t('payment.confirmSubscription') }}</h3>
-                <p class="text-sm text-gray-500">{{ t('payment.oneTimeSubscription') }}</p>
-                <div class="flex items-baseline justify-between border-t border-gray-200 pt-3 dark:border-dark-600">
-                  <span class="font-medium text-gray-700 dark:text-gray-300">{{ t('payment.actualPay') }}</span>
-                  <span class="text-2xl font-bold text-primary-600 dark:text-primary-400">{{ formatSubscriptionAmount(subscriptionPaymentDue) }}</span>
-                </div>
-              </div>
-              <p v-if="quoteError" role="alert" class="text-sm text-red-600">{{ quoteError }} <button class="underline" @click="refreshCheckoutQuote">{{ t('common.tryAgain') }}</button></p>
-              <p v-if="selectedSession?.overpaid_amount" role="alert" class="text-sm text-amber-700">{{ t('purchase.bill.excess', {amount: formatSubscriptionAmount(selectedSession.overpaid_amount)}) }}</p>
-              <p v-if="!selectedSession && hasPlatformSubscription(selectedPlan)" role="status" class="text-sm text-gray-500">{{ t('payment.platformSubscriptionActive') }}</p>
-              <button v-if="(!selectedSession || canContinueLegacyBill) && !sessionHasPendingOrder" :class="['btn w-full py-3 text-base font-medium', paymentButtonClass]" :disabled="!canSubmitSubscription || submitting" @click="confirmSubscribe">
-                <span v-if="submitting" class="flex items-center justify-center gap-2">
-                  <Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-                  {{ t('common.processing') }}
-                </span>
-                <span v-else>{{ t('purchase.bill.pay', {amount: formatSubscriptionAmount(subscriptionPaymentDue)}) }}</span>
-              </button>
-              <button v-if="selectedPlan" class="btn btn-secondary w-full" @click="leaveSubscriptionCheckout">{{ t('purchase.bill.back') }}</button>
-            </template>
-            <!-- Plan list -->
-            <template v-else>
-              <div v-if="checkout.plans.length === 0" class="card py-16 text-center">
-                <Icon name="gift" size="xl" class="mx-auto mb-3 text-gray-300 dark:text-dark-600" />
-                <p class="text-gray-500 dark:text-gray-400">{{ t('payment.noPlans') }}</p>
-              </div>
-              <div v-else :class="planGridClass">
-                <SubscriptionPlanCard v-for="plan in checkout.plans" :key="plan.id" :plan="plan" :active-subscriptions="activeSubscriptions" @select="selectPlan" />
-              </div>
-              <!-- Active subscriptions (compact, below plan list) -->
-              <div v-if="activeSubscriptions.length > 0">
-                <p class="mb-2 text-xs font-medium text-gray-400 dark:text-gray-500">{{ t('payment.activeSubscription') }}</p>
-                <ul class="divide-y divide-gray-200 dark:divide-dark-700">
-                  <li v-for="sub in activeSubscriptions" :key="sub.id" class="min-w-0 space-y-1 py-3">
-                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span class="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{{ sub.group?.name || t('payment.groupFallback', { id: sub.group_id }) }}</span>
-                      <span class="text-xs text-gray-500 dark:text-gray-400">{{ platformLabel(sub.group?.platform || '') }}</span>
-                      <span class="ml-auto shrink-0 text-xs">{{ t('userSubscriptions.status.active') }}</span>
-                    </div>
-                    <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-gray-500 dark:text-gray-400">
-                      <span>{{ t('payment.planCard.rate') }} <bdi class="whitespace-nowrap">×{{ sub.group?.rate_multiplier ?? 1 }}</bdi></span>
-                      <span v-if="subscriptionHasPeakRate(sub)">{{ t('payment.planCard.peakRate') }} {{ subscriptionPeakRateLabel(sub) }}</span>
-                      <span v-if="sub.group?.weekly_limit_usd != null">{{ t('payment.planCard.weeklyLimit') }} <bdi class="whitespace-nowrap">¥{{ cnyNumber(sub.group.weekly_limit_usd, 0) }}</bdi></span>
-                      <span v-if="sub.expires_at">{{ t('userSubscriptions.daysRemaining', { days: getDaysRemaining(sub.expires_at) }) }}</span>
-                      <span v-else>{{ t('userSubscriptions.noExpiration') }}</span>
-                    </div>
-                  </li>
-                </ul>
-              </div>
-            </template>
-          </template>
+          <PaymentFacts v-if="planFacts.length" :facts="planFacts" />
+          <ol v-if="selectedSession?.orders?.length" class="pay-rows">
+            <li v-for="order in selectedSession.orders" :key="order.id" class="pay-row">
+              <span>#{{ order.installment_number || order.id }}</span>
+              <OrderNumber :value="order.out_trade_no || '—'" />
+              <span>{{ formatDateTime(order.paid_at || order.created_at || order.expires_at) }}</span>
+              <OrderStatusBadge :status="order.status" />
+              <span>{{ formatSubscriptionAmount(order.pay_amount) }}</span>
+            </li>
+          </ol>
+          <p v-if="quoteError" role="alert" class="pay-alert">{{ quoteError }} <button type="button" class="pay-retry" @click="refreshCheckoutQuote">{{ t('subscriptionProgress.retry') }}</button></p>
+          <p v-if="selectedSession?.overpaid_amount" role="alert">{{ t('purchase.bill.excess', {amount: formatSubscriptionAmount(selectedSession.overpaid_amount)}) }}</p>
+          <PaymentMethodSelector v-if="enabledMethods.length > 1 && canPay" :methods="subMethodOptions" :selected="selectedMethod" @select="selectedMethod = $event" />
+          <div v-if="canReopen" class="ag-floor">
+            <button class="btn btn-primary" @click="reopenPendingPayment">{{ t('purchase.bill.reopen') }}</button>
+          </div>
+          <div v-if="canPay" class="ag-floor">
+            <button class="btn btn-primary" :disabled="!canSubmitSubscription || submitting" @click="confirmSubscribe">{{ t('purchase.bill.pay', {amount: formatSubscriptionAmount(subscriptionPaymentDue)}) }}</button>
+          </div>
+          <div v-if="selectedSession && (sessionHasPendingOrder || canCancelBill)" class="ag-floor">
+            <button v-if="canCancelBill" type="button" data-testid="cancel-subscription-bill" class="btn btn-secondary" :disabled="cancellingBill" @click="cancelPendingSubscription">{{ cancellingBill ? t('common.processing') : t('payment.qr.cancelOrder') }}</button>
+            <button v-if="sessionHasPendingOrder" class="btn btn-secondary" :disabled="quoteLoading" @click="checkBillPayment">{{ t('purchase.bill.checkStatus') }}</button>
+          </div>
         </template>
-        <div v-if="activeTab === 'subscription' && paymentSessions.length" class="card p-5" data-testid="subscription-bill-history">
-          <h3 class="text-lg font-semibold">{{ t('purchase.bill.history') }}</h3>
-          <p class="mt-1 text-sm text-gray-500">{{ t('purchase.bill.saved') }}</p>
-          <ol class="mt-4 divide-y divide-gray-200 dark:divide-dark-600">
-            <li v-for="bill in paymentSessions" :key="bill.id">
-              <button class="flex w-full items-center justify-between gap-4 py-4 text-left" @click="openBill(bill)">
-                <div><p class="font-medium">{{ bill.plan_name || checkout.plans.find(plan => plan.id === bill.plan_id)?.name }} · #{{ bill.id }}</p><p class="mt-1 text-xs text-gray-500">{{ new Date(bill.created_at).toLocaleString() }} · {{ bill.status === 'FULFILLED' ? t('purchase.installment.allocated') : t('purchase.bill.open') }}</p></div>
-                <span class="shrink-0 tabular-nums">{{ formatPaymentAmount(bill.paid_amount, bill.currency, localeCode) }} / {{ formatPaymentAmount(bill.target_amount, bill.currency, localeCode) }}</span>
+
+        <!-- The plans, side by side, row by row -->
+        <template v-else>
+          <EmptyState v-if="checkout.plans.length === 0" :title="t('payment.noPlans')" />
+          <div v-else class="ag-rooms pay-plans" :style="{ '--ag-rooms': planColumns, '--pay-narrow': Math.min(planColumns, 3) === planColumns ? planColumns : 2 }">
+            <SubscriptionPlanCard v-for="plan in checkout.plans" :key="plan.id" :plan="plan" :siblings="checkout.plans" :active-subscriptions="activeSubscriptions" @select="selectPlan" />
+          </div>
+          <SetSection v-if="activeSubscriptions.length > 0" :title="t('payment.activeSubscription')" bare>
+            <ul class="ag-rooms" data-stack :style="{ '--ag-rooms': roomColumns(activeSubscriptions.length, 3) }">
+              <li v-for="(sub, index) in activeSubscriptions" :key="sub.id" class="ag-room pay-active" :style="lastRoom(index, activeSubscriptions.length, roomColumns(activeSubscriptions.length, 3))">
+                <strong>{{ sub.group?.name || t('payment.groupFallback', { id: sub.group_id }) }}</strong>
+                <span>{{ activeFacts(sub) }}</span>
+              </li>
+            </ul>
+          </SetSection>
+        </template>
+
+        <SetSection v-if="activeTab === 'subscription' && otherBills.length" :title="t('purchase.bill.history')" bare data-testid="subscription-bill-history">
+          <ol class="pay-rows">
+            <li v-for="bill in otherBills" :key="bill.id">
+              <button type="button" class="pay-row" @click="openBill(bill)">
+                <span>{{ bill.plan_name || checkout.plans.find(plan => plan.id === bill.plan_id)?.name }}</span>
+                <span>#{{ bill.id }}</span>
+                <span>{{ formatDateTime(bill.created_at) }}</span>
+                <OrderStatusBadge v-if="BILL_STATES[bill.status]" :status="BILL_STATES[bill.status]!" />
+                <span v-else>{{ t('purchase.bill.open') }}</span>
+                <!-- Paid of the whole; paid in full it is one sum -->
+                <span v-if="bill.paid_amount === bill.target_amount">{{ formatPaymentAmount(bill.target_amount, bill.currency, localeCode) }}</span>
+                <span v-else :title="`${t('purchase.installment.paid')} / ${t('purchase.installment.total')}`">{{ formatPaymentAmount(bill.paid_amount, bill.currency, localeCode) }} / {{ formatPaymentAmount(bill.target_amount, bill.currency, localeCode) }}</span>
               </button>
             </li>
           </ol>
-          <button v-if="historyPage * 20 < historyTotal" class="btn btn-secondary mt-3 w-full" :disabled="historyLoading" @click="loadHistory(true)">{{ t('purchase.bill.older') }}</button>
+        </SetSection>
+        <p v-if="activeTab === 'subscription' && paymentSessions.length" class="pay-foot">{{ t('purchase.bill.saved') }}</p>
+        <div v-if="activeTab === 'subscription' && paymentSessions.length && historyPage * 20 < historyTotal" class="ag-floor">
+          <button class="btn btn-secondary" :disabled="historyLoading" @click="loadHistory(true)">{{ t('purchase.bill.older') }}</button>
         </div>
-        <div v-if="(checkout.help_text || checkout.help_image_url) && paymentPhase === 'select' && !selectedPlan" class="card p-4">
-          <div class="flex flex-col items-center gap-3">
-            <img v-if="checkout.help_image_url" :src="checkout.help_image_url" alt=""
-              class="h-40 max-w-full cursor-pointer rounded-lg object-contain transition-opacity hover:opacity-80"
-              @click="previewImage = checkout.help_image_url" />
-            <div v-if="checkout.help_text" class="markdown-body w-full overflow-x-auto break-words" v-html="renderedHelpText"></div>
-          </div>
+
+        <!-- Help from the operator: the picture and its words are twins; one alone stands on the axis -->
+        <div v-if="(checkout.help_text || checkout.help_image_url) && paymentPhase === 'select' && !selectedPlan && !submitting" class="ag-rooms" data-stack :style="{ '--ag-rooms': checkout.help_text && checkout.help_image_url ? 2 : 1 }">
+          <div v-if="checkout.help_image_url" class="ag-room"><img :src="checkout.help_image_url" alt="" class="pay-help-image" @click="previewImage = checkout.help_image_url" /></div>
+          <div v-if="checkout.help_text" class="ag-room"><div class="markdown-body pay-help-words" v-html="renderedHelpText"></div></div>
         </div>
       </template>
     </div>
-    <!-- Renewal Plan Selection Modal -->
-    <Teleport to="body">
-      <Transition name="modal">
-        <div v-if="showRenewalModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" @click.self="closeRenewalModal">
-          <div class="relative flex max-h-full w-full max-w-lg flex-col rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-dark-700 dark:bg-dark-900">
-            <!-- Close button -->
-            <button :aria-label="t('common.close')" class="absolute right-4 top-4 rounded-lg p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-gray-200" @click="closeRenewalModal">
-              <Icon name="x" size="md" />
-            </button>
-            <h3 class="mb-4 shrink-0 text-lg font-semibold text-gray-900 dark:text-white">{{ t('payment.selectPlan') }}</h3>
-            <div class="min-h-0 space-y-4 overflow-y-auto">
-              <SubscriptionPlanCard v-for="plan in renewalPlans" :key="plan.id" :plan="plan" :active-subscriptions="activeSubscriptions" @select="selectPlanFromModal" />
-            </div>
-          </div>
+    <!-- Several plans of one group: which one to renew with -->
+    <BaseDialog :show="showRenewalModal" :title="t('payment.selectPlan')" :width="renewalPlans.length > 1 ? 'wide' : 'normal'" close-on-click-outside @close="closeRenewalModal">
+      <div class="ag-sections">
+        <div class="ag-rooms pay-plans" :style="{ '--ag-rooms': renewalColumns, '--pay-narrow': renewalColumns }">
+          <SubscriptionPlanCard v-for="plan in renewalPlans" :key="plan.id" :plan="plan" :siblings="renewalPlans" :active-subscriptions="activeSubscriptions" @select="selectPlanFromModal" />
         </div>
-      </Transition>
-    </Teleport>
-    <!-- Image Preview Overlay -->
+      </div>
+    </BaseDialog>
+    <!-- The help picture, full size -->
     <Teleport to="body">
       <Transition name="modal">
-        <div v-if="previewImage" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm" @click="previewImage = ''">
-          <img :src="previewImage" alt="" class="max-h-[85vh] max-w-[90vw] rounded-xl object-contain shadow-2xl" />
+        <div v-if="previewImage" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70" role="dialog" aria-modal="true" @click="previewImage = ''">
+          <img :src="previewImage" alt="" class="pay-help-large" />
         </div>
       </Transition>
     </Teleport>
@@ -323,7 +175,7 @@
 <script setup lang="ts">
 import { subscriptionWeeklyCopy } from '@/utils/subscriptionDisplay'
 import PageLoading from '@/components/common/PageLoading.vue'
-import { cnyNumber, formatCny } from '@/utils/currency'
+import { cnyNumber, groupReading, toCny } from '@/utils/currency'
 
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -339,13 +191,24 @@ import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { paymentAPI } from '@/api/payment'
 import { extractApiErrorMessage, extractI18nErrorMessage } from '@/utils/apiError'
 import { isMobileDevice } from '@/utils/device'
+import { formatDateTime } from '@/utils/format'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel, type PeakRateFields } from '@/utils/peak-rate'
-import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderRequest, CreateOrderResult, OrderType, PaymentSessionSummary, SubscriptionCheckout } from '@/types/payment'
+import type { UserSubscription } from '@/types'
+import type { SubscriptionPlan, CheckoutInfoResponse, CreateOrderRequest, CreateOrderResult, OrderStatus, OrderType, PaymentSessionSummary, SubscriptionCheckout } from '@/types/payment'
 import { formatBalanceRechargeMultiplier, formatRechargeBonusNumber, normalizeRechargeBonusMode, normalizeRechargeBonusTiers, quoteRechargeBonus } from '@/utils/rechargeBonus'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AmountInput from '@/components/payment/AmountInput.vue'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
-import { METHOD_ORDER, getPaymentPopupFeatures, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
+import PaymentState from '@/components/payment/PaymentState.vue'
+import PaymentFacts, { type PaymentFact } from '@/components/payment/PaymentFacts.vue'
+import OrderNumber from '@/components/payment/OrderNumber.vue'
+import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
+import { lastRoom, roomColumns } from '@/components/payment/rooms'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
+import { METHOD_ORDER, getPaymentPopupFeatures } from '@/components/payment/providerConfig'
 import {
   PAYMENT_RECOVERY_STORAGE_KEY,
   buildCreateOrderPayload,
@@ -357,10 +220,9 @@ import {
   type PaymentRecoverySnapshot,
   writePaymentRecoverySnapshot,
 } from '@/components/payment/paymentFlow'
-import { platformBadgeClass, platformTextClass, platformLabel } from '@/utils/platformColors'
+import { platformLabel } from '@/utils/platformColors'
 import SubscriptionPlanCard from '@/components/payment/SubscriptionPlanCard.vue'
 import PaymentStatusPanel from '@/components/payment/PaymentStatusPanel.vue'
-import Icon from '@/components/icons/Icon.vue'
 import { DEFAULT_PAYMENT_CURRENCY, formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
 import { planValiditySuffix as validitySuffixOf } from '@/components/payment/validity'
 import type { PaymentMethodOption } from '@/components/payment/PaymentMethodSelector.vue'
@@ -385,12 +247,21 @@ function getDaysRemaining(expiresAt: string): number {
   return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)))
 }
 
-function subscriptionHasPeakRate(sub: { group?: PeakRateFields | null }): boolean {
-  return hasPeakRate(sub.group)
+const peakRateLabel = (fields?: PeakRateFields | null) => formatPeakRateWindow(fields, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset))
+/** The limits of a plan or of a subscription, in one line. */
+function limitsLine(fields: (PeakRateFields & { rate_multiplier?: number; weekly_limit_usd?: number | null }) | null | undefined): string[] {
+  return [
+    `${t('payment.planCard.rate')} ×${fields?.rate_multiplier ?? 1}`,
+    ...(hasPeakRate(fields) ? [`${t('payment.planCard.peakRate')} ${peakRateLabel(fields)}`] : []),
+    ...(fields?.weekly_limit_usd ? [`${t('payment.planCard.weeklyLimit')} ${groupReading(`¥${cnyNumber(fields.weekly_limit_usd, 0)}`)}`] : []),
+  ]
 }
-
-function subscriptionPeakRateLabel(sub: { group?: PeakRateFields | null }): string {
-  return formatPeakRateWindow(sub.group, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset))
+function activeFacts(sub: UserSubscription): string {
+  return [
+    platformLabel(sub.group?.platform || ''),
+    ...limitsLine(sub.group),
+    sub.expires_at ? t('userSubscriptions.daysRemaining', { days: getDaysRemaining(sub.expires_at) }) : t('userSubscriptions.noExpiration'),
+  ].filter(Boolean).join(' · ')
 }
 
 const loading = ref(true)
@@ -424,6 +295,13 @@ const sessionHasPendingOrder = computed(() => !!checkoutQuote.value?.pending_ord
   || (!order.paid_at && !order.provider_closed && !['COMPLETED', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(order.status))
 ) ?? false))
 const canContinueLegacyBill = computed(() => selectedSession.value?.status === 'PENDING' && selectedSession.value.paid_amount > 0)
+const canPay = computed(() => (!selectedSession.value || canContinueLegacyBill.value) && !sessionHasPendingOrder.value)
+const canCancelBill = computed(() => !!selectedSession.value && ['PENDING', 'CANCELLING'].includes(selectedSession.value.status) && !selectedSession.value.paid_amount)
+/** A bill's state in the words of an order. One whose cancelling is still being checked has no word of its own: it says "view bill". */
+const BILL_STATES: Record<string, OrderStatus | undefined> = { PENDING: 'PENDING', PAID: 'PAID', ALLOCATION_FAILED: 'PAID', FULFILLED: 'COMPLETED', CANCELLED: 'CANCELLED', REFUNDED: 'REFUNDED' }
+/** The open bill is on the page already; the list holds the others. */
+const otherBills = computed(() => paymentSessions.value.filter(bill => bill.id !== paymentSessionId.value))
+const canReopen = computed(() => sessionHasPendingOrder.value && !!checkoutQuote.value?.pending_order && !checkoutQuote.value.pending_order.checking && selectedSession.value?.status !== 'CANCELLING')
 let sessionRefreshTimer: ReturnType<typeof setInterval> | undefined
 let sessionRefreshInFlight = false
 let disposed = false
@@ -727,6 +605,18 @@ const tabs = computed(() => {
   return result
 })
 
+const tabViews = computed(() => tabs.value.map(({ key, label }) => ({ value: key, label })))
+const accountName = computed(() => user.value?.username || user.value?.email || '')
+const showsAccount = computed(() => !loading.value && activeTab.value === 'recharge' && tabs.value.length > 0 && paymentPhase.value === 'select' && !submitting.value)
+/** What the page is about when there is nothing to switch between; the header already names the page itself. */
+const headTitle = computed(() => {
+  if (loading.value || tabs.value.length === 0) return ''
+  if (activeTab.value === 'recharge') return t('payment.tabTopUp')
+  if (selectedPlan.value) return selectedSession.value?.plan_name || selectedPlan.value.name
+  // Nothing to choose from: the page says so itself.
+  return checkout.value.plans.length ? t('payment.selectPlan') : ''
+})
+
 // tab 列表随 checkout（balance_disabled）与订阅开关变化。当前 tab 不在列表里时收敛到第一个可用 tab，
 // 两个方向都覆盖：关闭订阅 → 回到充值；仅订阅站点重新打开订阅 → 进入订阅。列表为空时模板展示不可用提示。
 watch(tabs, (available) => {
@@ -751,12 +641,8 @@ const subscriptionUsdToCnyRate = computed(() => {
 const rechargeBonusTiers = computed(() => normalizeRechargeBonusTiers(checkout.value.recharge_bonus_tiers))
 const rechargeBonusMode = computed(() => normalizeRechargeBonusMode(checkout.value.recharge_bonus_mode))
 
-// Adaptive grid: center single card, 2-col for 2 plans, 3-col for 3+
-const planGridClass = computed(() => {
-  const n = checkout.value.plans.length
-  if (n <= 2) return 'grid grid-cols-1 gap-5 sm:grid-cols-2'
-  return 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3'
-})
+/** Up to five plans stand in one row; more fold into full rows. */
+const planColumns = computed(() => roomColumns(checkout.value.plans.length, checkout.value.plans.length === 5 ? 5 : 4))
 
 // Check if an amount fits a method's [min, max]. 0 = no limit.
 function amountFitsMethod(amt: number, methodType: string): boolean {
@@ -867,12 +753,35 @@ const totalAmount = computed(() =>
     ? Math.round((payBaseAmount.value + feeAmount.value) * 100) / 100
     : payBaseAmount.value
 )
-const showActualPay = computed(() => feeRate.value > 0 || discountAmount.value > 0)
+/**
+ * What one unit of the payment credits, as the balance is shown. The multiplier counts ledger dollars, so it is converted
+ * like the credited sum beside it; one yuan for one yuan is no rate and says nothing.
+ */
+const creditedPerUnit = computed(() => {
+  const value = Number(toCny(balanceRechargeMultiplier.value).toFixed(2))
+  return !Number.isFinite(value) || balanceRechargeMultiplier.value === 1 || (value === 1 && selectedCurrency.value === 'CNY') ? null : value
+})
+/** What the sum becomes: only what differs from the figure above and from the total on the button. */
+const rechargeFacts = computed<PaymentFact[]>(() => {
+  if (validAmount.value <= 0) return []
+  const percent = formatRechargeBonusNumber(bonusQuote.value.percent)
+  const facts: PaymentFact[] = []
+  if (discountAmount.value > 0) facts.push({ key: 'discount', testid: 'recharge-discount-row', label: t('payment.rechargeBonus.discountLabelWithPercent', { percent }), value: `-${formatSelectedPaymentAmount(discountAmount.value)}` })
+  if (feeRate.value > 0) facts.push({ key: 'fee', label: `${t('payment.fee')} (${feeRate.value}%)`, value: formatSelectedPaymentAmount(feeAmount.value) })
+  if (showBonusRow.value) facts.push({ key: 'bonus', testid: 'recharge-bonus-row', label: t('payment.rechargeBonus.amountLabelWithPercent', { percent }), value: `+${groupReading(`¥${cnyNumber(bonusQuote.value.bonus, 2)}`)}` })
+  if (showCreditedBalance.value) facts.push({
+    key: 'credited', testid: 'recharge-credited-row', label: t('payment.creditedBalance'), value: groupReading(`¥${cnyNumber(creditedAmount.value, 2)}`),
+    note: creditedPerUnit.value != null ? t('payment.rechargeRatePreview', { currency: selectedCurrency.value, usd: formatBalanceRechargeMultiplier(creditedPerUnit.value) }) : undefined,
+  })
+  return facts
+})
 
 const amountError = computed(() => {
   if (validAmount.value <= 0) return ''
-  // No method can handle this amount
+  // No method can handle this amount: too little or too much for all of them, or it falls between two of them
   if (!enabledMethods.value.some((m) => amountFitsMethod(payBaseAmount.value, m))) {
+    if (globalMinAmount.value > 0 && payBaseAmount.value < globalMinAmount.value) return t('payment.amountTooLow', { min: formatSelectedPaymentAmount(globalMinAmount.value) })
+    if (globalMaxAmount.value > 0 && payBaseAmount.value > globalMaxAmount.value) return t('payment.amountTooHigh', { max: formatSelectedPaymentAmount(globalMaxAmount.value) })
     return t('payment.amountNoMethod')
   }
   // Selected method can't handle this amount (but others can)
@@ -967,21 +876,6 @@ watch(() => [payBaseAmount.value, selectedMethod.value] as const, ([amt, method]
   if (available) selectedMethod.value = available
 })
 
-// Payment button class: follows selected payment method color
-const paymentButtonClass = computed(() => {
-  const m = selectedMethod.value
-  if (!m) return 'btn-primary'
-  if (isBuiltInAlipayMethod(m)) return 'btn-alipay'
-  if (isBuiltInWxpayMethod(m)) return 'btn-wxpay'
-  if (m === 'stripe') return 'btn-stripe'
-  if (m === 'airwallex') return 'btn-airwallex'
-  return 'btn-primary'
-})
-
-// Subscription confirm: platform accent colors (clean card, no gradient)
-const planBadgeClass = computed(() => platformBadgeClass(selectedPlan.value?.group_platform || ''))
-const planTextClass = computed(() => platformTextClass(selectedPlan.value?.group_platform || ''))
-
 // Renewal modal state
 const showRenewalModal = ref(false)
 const renewGroupId = ref<number | null>(null)
@@ -995,13 +889,41 @@ const planValiditySuffix = computed(() => {
   return validitySuffixOf(selectedPlan.value, t)
 })
 
-function planHasPeakRate(plan: SubscriptionPlan): boolean {
-  return hasPeakRate(plan)
-}
+const renewalColumns = computed(() => roomColumns(renewalPlans.value.length, 3))
 
-function planPeakRateLabel(plan: SubscriptionPlan): string {
-  return formatPeakRateWindow(plan, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset))
-}
+const creatingFacts = computed<PaymentFact[]>(() => [
+  { key: 'due', label: t('payment.paymentAmount'), value: selectedPlan.value ? formatSubscriptionAmount(subscriptionPaymentDue.value) : formatSelectedPaymentAmount(totalAmount.value) },
+  { key: 'method', label: t('payment.paymentMethod'), value: selectedLimit.value?.display_name || t(`payment.methods.${selectedMethod.value}`, selectedMethod.value), words: true },
+])
+const planPrice = computed(() => formatSubscriptionAmount(selectedSession.value?.target_amount ?? (checkoutQuote.value ? checkoutQuote.value.total_cents / 100 : subTotalAmount.value)))
+/** What makes up the price, or what is left of it. */
+const planFacts = computed<PaymentFact[]>(() => {
+  const plan = selectedPlan.value
+  if (!plan) return []
+  if (selectedSession.value) return [
+    { key: 'paid', label: t('purchase.installment.paid'), value: formatSubscriptionAmount(selectedSession.value.paid_amount) },
+    { key: 'remaining', label: t('purchase.installment.remaining'), value: formatSubscriptionAmount(subscriptionInstallmentRemaining.value) },
+  ]
+  if (feeRate.value <= 0 || plan.price <= 0 || plan.fixed_price_cny) return []
+  return [
+    { key: 'base', label: t('payment.orders.amount'), value: formatSelectedPaymentAmount(subPaymentAmount.value) },
+    { key: 'fee', label: `${t('payment.fee')} (${feeRate.value}%)`, value: formatSelectedPaymentAmount(subFeeAmount.value) },
+  ]
+})
+/** The one thing to know before (or instead of) paying. */
+const billSentence = computed(() => {
+  const session = selectedSession.value
+  if (!session) {
+    if (hasPlatformSubscription(selectedPlan.value)) return t('payment.platformSubscriptionActive')
+    return t(subMethodOptions.value.some(method => method.available) ? 'payment.oneTimeSubscription' : 'payment.amountNoMethod')
+  }
+  if (session.status === 'CANCELLING') return t('payment.cancellationChecking')
+  if (session.status === 'CANCELLED') return t('payment.qr.cancelled')
+  if (session.status === 'FULFILLED') return t('purchase.installment.allocated')
+  if (['PAID', 'ALLOCATION_FAILED'].includes(session.status || '')) return t('purchase.installment.awaitingAllocation')
+  if (sessionHasPendingOrder.value) return t(checkoutQuote.value?.pending_order?.checking ? 'purchase.bill.checking' : 'purchase.installment.pending')
+  return ''
+})
 
 async function cancelPendingSubscription() {
   const sessionId = paymentSessionId.value
@@ -1528,3 +1450,52 @@ onMounted(async () => {
   }
 })
 </script>
+
+<style scoped>
+/* The tabs stand in the head's middle half, a quarter each. */
+@media (max-width: 767px) {
+  .pay-head > .ag-view-tabs { grid-row: 1; grid-column: 1 / -1; }
+  .pay-head > span { display: none; }
+}
+/* Whose balance: two lines on the quarter's centre, like the readouts in the header. */
+.pay-account { display: grid; align-content: center; justify-items: center; width: 100%; min-width: 0; margin: 0; padding: 0 8px; text-align: center; }
+:root body .pay-account > span:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .pay-account > strong:not(#ag) { max-width: 100%; overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+:root body .pay-alert:not(#ag) { color: var(--ag-crit-ink) !important; }
+.pay-retry { margin-inline-start: 8px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.pay-notice { padding: 12px calc(var(--ag-u) * 1.5); text-align: center; }
+.pay-notice :deep(:is(ul, ol)) { list-style: none; margin: 0; padding: 0; }
+.pay-notice :deep(p) { margin: 0; }
+/* Chinese breaks after a mark, not inside a word. */
+:root body .pay-sentence:not(#ag) { max-width: min(60ch, calc(100% - 4 * var(--ag-u))); margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+/* Nothing to say: it stays ready to be read out, and takes no line. */
+.pay-sentence:empty { position: absolute; }
+
+/* Plans: a column each on a wide window, never narrower than a price; one under the other on a phone. */
+.pay-plans { align-items: stretch; }
+@media (max-width: 1279px) { .pay-plans { grid-template-columns: repeat(var(--pay-narrow), minmax(0, 1fr)); } }
+@media (max-width: 767px) { .pay-plans { grid-template-columns: minmax(0, 1fr); } }
+:root body .pay-active:not(#ag) { gap: 4px; }
+:root body .pay-active > strong:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+:root body .pay-active > span:not(#ag) { font-size: var(--ag-type-caption); line-height: 16px; text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+
+/* Bills and payments: rows that mirror. The first word flush left, the sum flush right, the rest centred. */
+.pay-rows { margin: 0; padding: 0; list-style: none; }
+.pay-rows > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+:root body .pay-row:not(#ag) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(calc(var(--ag-u) * 10), 1fr); align-items: center; gap: 0 8px; width: 100%; min-height: calc(var(--ag-u) * 4); padding: 8px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.pay-row > * { min-width: 0; overflow-wrap: anywhere; }
+:root body .pay-row > :first-child:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; text-align: left; }
+:root body .pay-row > :last-child:not(#ag) { font-weight: 700; text-align: right; }
+:root body button.pay-row:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink) !important; outline-offset: -5px; }
+@media (max-width: 767px) {
+  :root body .pay-row:not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; padding: 12px var(--ag-u); text-align: left; }
+  /* The name and the sum, the number, then the date and the state. */
+  .pay-row > :last-child { grid-row: 1; grid-column: 2; }
+  .pay-row > :nth-child(2) { grid-column: 1 / -1; }
+  :root body .pay-row > :nth-child(4):not(#ag) { justify-self: end; text-align: right; }
+}
+:root body .pay-foot:not(#ag) { padding: 14px var(--ag-u); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.pay-help-image { height: 160px; max-width: 100%; object-fit: contain; cursor: zoom-in; }
+.pay-help-words { width: fit-content; max-width: min(100%, 72ch); overflow-x: auto; text-align: left; }
+.pay-help-large { max-width: 90vw; max-height: 85vh; object-fit: contain; cursor: zoom-out; }
+</style>

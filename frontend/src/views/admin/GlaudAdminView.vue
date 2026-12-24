@@ -1,61 +1,51 @@
 <template>
   <AppLayout>
-    <div class="ag-page glaud-page glaud-admin">
-      <TablePageLayout>
-        <template #actions>
-          <header class="glaud-line">
-            <div><h1 class="glaud-admin-title text-xl font-semibold">{{ t('glaud.adminTitle') }}</h1><p class="glaud-muted">{{ t('glaud.accessIntro') }}</p></div>
-            <button class="btn btn-secondary" :disabled="loading || busy" @click="refresh">{{ t('glaud.refresh') }}</button>
-          </header>
-          <p v-if="error" role="alert">{{ error }}</p>
-          <p v-if="notice" role="status">{{ notice }}</p>
+    <div class="ag-set glaud-page glaud-admin">
+      <ViewTabs :model-value="view" id-base="glaud" :tabs="tabs" :label="t('glaud.filter')" @update:model-value="!busy && (view = $event)" />
+      <RecordToolbar>
+        <template #search><SearchInput v-model="search" :placeholder="t('glaud.searchUsers')" /></template>
+        <template #tools>
+          <button type="button" class="btn btn-secondary" :title="t('glaud.refresh')" :disabled="loading || busy" @click="refresh">
+            <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" /><span class="ag-tool-label">{{ t('glaud.refresh') }}</span>
+          </button>
         </template>
-        <template #filters>
-          <div class="glaud-admin-filters">
-            <div class="glaud-tabs ag-segmented" role="tablist" @keydown="navigateOptions" :aria-label="t('glaud.filter')">
-              <button v-for="tab in tabs" :key="tab" role="tab" :aria-selected="view === tab" :tabindex="view === tab ? 0 : -1" :disabled="busy" @click="view = tab">
-                {{ t('glaud.' + tab) }} <span>{{ tab === 'members' ? overview?.approved ?? 0 : overview?.pending ?? 0 }}</span>
-              </button>
-            </div>
-            <label class="glaud-admin-search"><span class="sr-only">{{ t('glaud.searchUsers') }}</span><input v-model="search" type="search" class="input" :placeholder="t('glaud.searchUsers')" maxlength="200" :disabled="busy" /></label>
-          </div>
-        </template>
-        <template #table>
-          <DataTable :columns="columns" :data="overview?.entries || []" :loading="loading" row-key="user_id" :actions-count="2">
-            <template #cell-email="{ row }"><div class="glaud-account"><strong>{{ row.email }}</strong><span v-if="row.username" class="glaud-muted">{{ row.username }}</span></div></template>
-            <template #cell-reason="{ value }"><p class="glaud-request-reason">{{ value || '—' }}</p></template>
-            <template #cell-requested_at="{ value }"><time v-if="value" :datetime="value">{{ new Date(value).toLocaleString(locale) }}</time><span v-else>—</span></template>
-            <template #cell-delivery="{ value }"><span>{{ t('glaud.delivery.' + value) }}</span></template>
-            <template #cell-actions="{ row }">
-              <div class="glaud-actions" @click.stop>
-                <template v-if="view === 'requests'">
-                  <button class="btn btn-primary btn-sm" :disabled="busy" @click="decide(row, 'approve')">{{ t('glaud.approve') }}</button>
-                  <button class="btn btn-secondary btn-sm" :disabled="busy" @click="decide(row, 'reject')">{{ t('glaud.reject') }}</button>
-                </template>
-                <template v-else>
-                  <button v-if="['failed', 'pending'].includes(row.delivery)" class="btn btn-secondary btn-sm" :disabled="busy" @click="decide(row, 'retry-email')">{{ t(row.delivery === 'pending' ? 'glaud.sendEmail' : 'glaud.retryEmail') }}</button>
-                  <button class="btn btn-secondary btn-sm" :disabled="busy" @click="confirmEntry = row">{{ t('glaud.revoke') }}</button>
-                </template>
-              </div>
-            </template>
-            <template #empty><p class="p-8 text-center">{{ t('glaud.emptyEntries') }}</p></template>
-          </DataTable>
-        </template>
-        <template #pagination><Pagination :total="overview?.total || 0" :page="page" :page-size="pageSize" :page-size-options="[10, 20, 50, 100]" @update:page="page = $event" @update:page-size="pageSize = $event" /></template>
-      </TablePageLayout>
-      <details class="glaud-service-details"><summary>{{ t('glaud.health') }}</summary><GlaudHealth @denied="failed" /></details>
-      <ConfirmDialog :show="!!confirmEntry" :title="t('glaud.revoke')" :message="t('glaud.confirmRevoke', { email: confirmEntry?.email || '' })" :confirm-text="t('glaud.confirm')" danger @cancel="confirmEntry = undefined" @confirm="confirmRevoke" />
+      </RecordToolbar>
+      <!-- Nothing could be read: the reason stands in the list's place, never above an empty list that would say "none". -->
+      <p v-if="error && overview" class="glaud-note" role="alert">{{ error }}</p>
+      <EmptyState v-else-if="error" role="alert" :title="error" />
+      <p v-if="notice" class="glaud-note" role="status">{{ notice }}</p>
+
+      <DataTable v-if="overview || !error" :id="`glaud-panel-${view}`" role="tabpanel" :aria-labelledby="`glaud-tab-${view}`" :data-view="view" :columns="columns" :data="overview?.entries || []" :loading="loading" row-key="user_id" :actions-count="2">
+        <template #cell-email="{ row }"><span class="ag-cell-lines"><span class="truncate" :title="row.email"><BreakingText :text="row.email" /></span><span v-if="row.username" class="ag-cell-note truncate" :title="row.username">{{ row.username }}</span></span></template>
+        <template #cell-reason="{ value }"><RecordName v-if="value" :name="value" /><span v-else>—</span></template>
+        <template #cell-requested_at="{ value }"><time v-if="value" :datetime="value">{{ formatDateTimeToMinute(value, locale) }}</time><span v-else>—</span></template>
+        <!-- The column says what was sent; a card has no head, so there the state is a sentence. -->
+        <template #cell-delivery="{ row, mobile }"><span class="badge" :class="deliveryMark[(row as AdminEntry).delivery]" :title="mobile ? undefined : t('glaud.delivery.' + row.delivery)">{{ t((mobile ? 'glaud.delivery.' : 'glaud.deliveryStates.') + row.delivery) }}</span></template>
+        <template #cell-actions="{ row, mobile }"><RowActions :words="view === 'requests'" :actions="actionsFor(row as AdminEntry)" :mobile="mobile" :label="row.email" /></template>
+        <template #empty><EmptyState :title="t('glaud.emptyEntries')" /></template>
+      </DataTable>
+      <div v-if="overview || !error"><Pagination :total="overview?.total || 0" :page="page" :page-size="pageSize" :page-size-options="[10, 20, 50, 100]" @update:page="page = $event" @update:page-size="pageSize = $event" /></div>
+
+      <details class="glaud-fold glaud-service-details"><summary>{{ t('glaud.health') }}</summary><GlaudHealth @denied="failed" /></details>
+      <ConfirmDialog :show="!!confirmEntry" :title="t('glaud.revoke')" :message="t('glaud.confirmRevoke', { email: confirmEntry?.email || '' })" :confirm-text="t('glaud.revoke')" danger @cancel="confirmEntry = undefined" @confirm="confirmRevoke" />
     </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { navigateOptions } from '@/utils/optionNavigation'
+import Icon from '@/components/icons/Icon.vue'
+import BreakingText from '@/components/common/BreakingText.vue'
+import RowActions, { type RowActionItem } from '@/components/common/RowActions.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import RecordName from '@/components/common/RecordName.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
+import { formatDateTimeToMinute } from '@/utils/format'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { glaudAPI, httpFailure, type AdminAction, type AdminEntry, type AdminOverview } from '@/api/glaud'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -67,7 +57,15 @@ const { t, locale } = useI18n()
 const auth = useAuthStore()
 const overview = ref<AdminOverview>()
 const view = ref<'members' | 'requests'>('members')
-const tabs = ['members', 'requests'] as const
+const tabs = computed(() => {
+  const waiting = overview.value?.pending ?? 0
+  return [
+    { value: 'members' as const, label: t('glaud.members'), count: overview.value?.approved ?? 0 },
+    // An application waits for a decision, so its tab says so.
+    { value: 'requests' as const, label: t('glaud.requests'), alert: waiting ? { tone: 'warn' as const, text: String(waiting) } : undefined }
+  ]
+})
+const deliveryMark: Record<AdminEntry['delivery'], string> = { none: 'badge-gray', cancelled: 'badge-gray', sending: 'badge-gray', sent: 'badge-success', pending: 'badge-warning', unknown: 'badge-warning', failed: 'badge-danger' }
 const search = ref('')
 const page = ref(1)
 const pageSize = ref(20)
@@ -77,10 +75,21 @@ const error = ref('')
 const notice = ref('')
 const confirmEntry = ref<AdminEntry>()
 const columns = computed(() => [
-  {key: 'email', label: t('glaud.account')},
-  ...(view.value === 'requests' ? [{key:'reason', label:t('glaud.reason')}, {key:'requested_at',label:t('glaud.requestedAt')}] : [{key:'delivery',label:t('glaud.approvalEmail')}]),
-  {key:'actions',label:t('common.actions')}
+  {key: 'email', label: t('glaud.account'), mobileRole: 'title' as const},
+  ...(view.value === 'requests'
+    ? [{key: 'reason', label: t('glaud.purpose'), fullLabel: t('glaud.reason'), mobileRole: 'block' as const}, {key: 'requested_at', label: t('glaud.requestedAt'), mobileRole: 'block' as const}]
+    : [{key: 'delivery', label: t('glaud.approvalEmail'), mobileRole: 'lead' as const}]),
+  {key: 'actions', label: t('common.actions')}
 ])
+function actionsFor(entry: AdminEntry): RowActionItem[] {
+  if (view.value === 'requests') return [
+    { key: 'approve', icon: 'check', label: t('glaud.approve'), tone: 'go', disabled: busy.value, onSelect: () => void decide(entry, 'approve') },
+    { key: 'reject', icon: 'x', label: t('glaud.reject'), tone: 'danger', disabled: busy.value, onSelect: () => void decide(entry, 'reject') }
+  ]
+  const revoke: RowActionItem = { key: 'revoke', icon: 'ban', label: t('glaud.revoke'), tone: 'danger', disabled: busy.value, onSelect: () => { confirmEntry.value = entry } }
+  if (!['failed', 'pending'].includes(entry.delivery)) return [revoke]
+  return [{ key: 'email', icon: 'mail', label: t(entry.delivery === 'pending' ? 'glaud.sendEmail' : 'glaud.retryEmail'), disabled: busy.value, onSelect: () => void decide(entry, 'retry-email') }, revoke]
+}
 let controller: AbortController | undefined
 let timer: ReturnType<typeof setInterval>
 let debounce: ReturnType<typeof setTimeout>

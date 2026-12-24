@@ -21,7 +21,7 @@ async function selectUser() {
   const wrapper = mount(GroupRateMultipliersModal, {
     props: { show: false, group: { id: 1, name: 'Group', platform: 'openai' } as AdminGroup },
     global: { stubs: {
-      BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
+      BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' },
       Icon: true, PlatformIcon: true, Pagination: true
     } }
   })
@@ -54,5 +54,28 @@ describe('GroupRateMultipliersModal new override validation', () => {
     await wrapper.findAll('button').find(b => b.text() === 'common.save')!.trigger('click')
     await flushPromises()
     expect(mocks.batchSetGroupRateMultipliers).toHaveBeenCalledWith(1, [{ user_id: 7, rate_multiplier: value }])
+  })
+
+  it('closes the list of people on Escape before the dialog', async () => {
+    const wrapper = mount(GroupRateMultipliersModal, {
+      attachTo: document.body,
+      props: { show: false, group: { id: 1, name: 'Group', platform: 'openai' } as AdminGroup },
+      global: { stubs: { BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' }, Icon: true, Pagination: true } }
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    const search = wrapper.get('input[type="text"]')
+    await search.setValue('user')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    const escape = vi.fn()
+    document.addEventListener('keydown', escape)
+    expect(wrapper.findAll('.override-results button')).toHaveLength(1)
+    await search.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('.override-results').exists()).toBe(false)
+    expect(escape).not.toHaveBeenCalled()
+    await search.trigger('keydown', { key: 'Escape' })
+    expect(escape).toHaveBeenCalledTimes(1)
+    document.removeEventListener('keydown', escape)
   })
 })

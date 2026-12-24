@@ -2,13 +2,17 @@ export default {
   audit: {
     title: 'Audit Logs',
     description: 'Records management-plane operations by admins and users. Header credentials keep only their first/last characters and request bodies are redacted. Entries cannot be deleted individually; clearing all requires two-factor verification.',
-    clearAll: 'Clear All',
+    clearAll: 'Clear Logs',
     empty: 'No audit logs yet',
+    noMatches: 'No matching audit logs',
     loadFailed: 'Failed to load audit logs',
     filters: {
-      all: 'All',
+      allMethods: 'All methods',
+      allAuthMethods: 'All auth',
+      allResults: 'All results',
+      allTime: 'All time',
       q: 'Keyword',
-      qPlaceholder: 'Path / action / actor email',
+      qPlaceholder: 'Path, action or actor email',
       actorEmail: 'Actor Email',
       action: 'Action',
       clientIp: 'Client IP',
@@ -27,10 +31,10 @@ export default {
       method: 'Method',
       result: 'Result',
       clientIp: 'Client IP',
-      detail: 'Detail'
+      detail: 'Details'
     },
     detail: {
-      title: 'Audit Log Detail',
+      title: 'Audit Log Details',
       actorRole: 'Role',
       methodPath: 'Method / Path',
       latency: 'Latency',
@@ -41,11 +45,11 @@ export default {
       extra: 'Extra'
     },
     clearConfirm: {
-      title: 'Clear All Audit Logs',
-      message: 'This permanently deletes all audit logs and cannot be undone. The clear action itself is recorded. Continue?',
+      title: 'Clear Audit Logs',
+      message: 'Every audit log is deleted for good. This cannot be undone.\nThe clearing itself is recorded.',
       totpTitle: 'Enter Two-Factor Code',
       totpHint: 'Clearing audit logs requires a fresh TOTP verification.',
-      success: 'Cleared {count} audit log(s)',
+      success: 'Deleted {count} audit log(s)',
       failed: 'Failed to clear audit logs'
     }
   }

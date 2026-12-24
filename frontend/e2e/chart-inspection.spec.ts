@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { prepare, response } from './fixtures'
 import { gotoPortal } from './page-readiness'
+import { choose, openView } from './account-page'
 
 for (const [theme, language] of [['light', 'en'], ['dark', 'zh']] as const) {
   test(`keyboard chart inspection and linked keys · ${language} ${theme}`, async ({ page }, info) => {
@@ -53,31 +54,48 @@ for (const [theme, language] of [['light', 'en'], ['dark', 'zh']] as const) {
       } }))
     }
     await gotoPortal(page, '/dashboard')
-    await expect(page.locator('.account-models .ag-distribution-body')).toHaveCount(2)
-    await expect(page.locator('.account-trends canvas[tabindex]')).toHaveCount(0)
-    await expect(page.getByTestId('account-trends')).toHaveAttribute('tabindex', '0')
+    // The distributions are one ranked list; split by model it holds the longest names.
+    await choose(page, page.getByTestId('explorer-dimension').locator('.select-trigger'), language === 'zh' ? '按模型' : 'By model')
+    await expect(page.getByTestId('explorer-rows').locator('li')).not.toHaveCount(0)
+    // A chart is one stop of the keyboard: the room takes the focus, not the canvas inside it.
+    await openView(page, 'tokens')
+    const charts = page.getByTestId('account-insights-charts')
+    await expect(charts).toHaveCount(2)
+    await expect(charts.locator('canvas[tabindex]')).toHaveCount(0)
+    for (const chart of await charts.all()) await expect(chart).toHaveAttribute('tabindex', '0')
+    await openView(page, 'keys')
     const ranking = page.getByTestId('account-key-ranking')
     const widths = info.project.name === 'phone' ? [320, 390, 640, 768] : [1024, 1279, 1280, 1440, 1920]
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 })
       await expect.poll(() => page.evaluate(() => {
+        // The way into a key is no reading: its press area is wider than its sign, which keeps the wall's line.
         const items = document.querySelectorAll<HTMLElement>([
-          '.account-metric-value', '.account-share-name', '.account-models .ag-distribution-body',
-          '.account-models .ag-distribution-table', '.ag-key-ranking td', '.ag-key-sort',
+          '.ag-figures dd', '.account-hero-figure', '.account-explorer-share', '.account-explorer-value',
+          '.account-explorer-totals dd', '.ag-key-ranking td:not(:last-child)',
         ].join(','))
         return [...items].filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
           .map(el => [el.className, el.clientWidth, el.scrollWidth])
       }), { message: `full readings at ${width}px` }).toEqual([])
+      // The sign of a sort hangs beside its word, so that the word keeps the column's axis; both stay inside the column.
+      expect(await page.locator('.ag-key-sort:visible').evaluateAll(buttons => buttons.filter(button => {
+        const [cell, word, sign] = [button.closest('th')!, button.querySelector('span')!, button.querySelector('svg')!].map(part => part.getBoundingClientRect())
+        return word.left < cell.left - 1 || word.right > sign.left + 1 || sign.right > cell.right + 1
+      }).map(button => button.textContent)), `headings at ${width}px`).toEqual([])
+      // A name longer than its room is cut on one line, and its hint says it whole.
+      expect(await page.locator('.account-explorer-name, .account-key-name').evaluateAll(names => names
+        .filter(name => name.getAttribute('title') !== name.textContent!.trim()).map(name => name.textContent))).toEqual([])
     }
+    const calls = ranking.locator('thead th').filter({ hasText: language === 'zh' ? '调用次数' : 'Calls' })
     if (info.project.name === 'phone') {
       await ranking.getByRole('combobox').selectOption('calls')
       await expect(ranking.getByRole('combobox')).toHaveValue('calls')
       await ranking.locator('.ag-card-sort button').click()
     } else {
-      await ranking.locator('thead th').nth(4).getByRole('button').click()
-      await expect(ranking.locator('thead th').nth(4)).toHaveAttribute('aria-sort', 'descending')
-      await ranking.locator('thead th').nth(4).getByRole('button').click()
+      await calls.getByRole('button').click()
+      await expect(calls).toHaveAttribute('aria-sort', 'descending')
+      await calls.getByRole('button').click()
     }
-    await expect(ranking.locator('thead th').nth(4)).toHaveAttribute('aria-sort', 'ascending')
+    await expect(calls).toHaveAttribute('aria-sort', 'ascending')
   })
 }

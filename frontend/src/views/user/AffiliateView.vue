@@ -1,145 +1,56 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
+    <div class="ag-set">
       <PageLoading v-if="loading" />
-
-      <template v-else-if="detail">
-        <div class="account-kpis ag-affiliate-summary">
-          <AccountMetric
-            :label="t('affiliate.stats.rebateRate')"
-            :value="`${formattedRebateRate}%`"
-            :support="t('affiliate.stats.rebateRateHint', { count: detail.rebate_recharge_limit })"
-          />
-          <AccountMetric :label="t('affiliate.stats.invitedUsers')" :value="formatCount(detail.aff_count)" />
-          <AccountMetric :label="t('affiliate.stats.availableQuota')" :value="formatCurrency(detail.aff_quota)" />
-          <AccountMetric
-            :label="t('affiliate.stats.totalQuota')"
-            :value="formatCurrency(detail.aff_history_quota)"
-            :support="detail.aff_frozen_quota > 0 ? t('affiliate.stats.frozenQuota') + ' ' + formatCurrency(detail.aff_frozen_quota) : undefined"
-          />
+      <EmptyState v-else-if="!detail" :title="t('affiliate.loadFailed')" :action-text="t('subscriptionProgress.retry')" :action-icon="false" @action="loadAffiliateDetail()" />
+      <template v-else>
+        <!-- What it pays, whom it brought, what is ready, what it paid; under them the one step: into the balance -->
+        <PaymentFacts :facts="figures" />
+        <div class="ag-floor">
+          <button class="btn btn-primary" :disabled="transferring || refreshing || detail.aff_quota <= 0" :title="detail.aff_quota <= 0 ? t('affiliate.transfer.empty') : undefined" @click="transferQuota">
+            {{ transferring ? t('affiliate.transfer.transferring') : t('affiliate.transfer.button') }}
+          </button>
         </div>
 
-        <div class="card p-6">
-          <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('affiliate.title') }}</h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">{{ t('affiliate.description', { count: detail.rebate_recharge_limit, rate: `${formattedRebateRate}%` }) }}</p>
+        <!-- The code and the link are one thing written twice: twins -->
+        <div class="ag-rooms affiliate-twins" data-stack>
+          <SetSection :title="t('affiliate.yourCode')" bare>
+            <template #right>
+              <RefreshButton :label="t('affiliate.refresh.button')" :loading="refreshing" :disabled="refreshing || transferring" @refresh="showRefreshConfirm = true" />
+            </template>
+            <div class="ag-room affiliate-share"><code>{{ detail.aff_code }}</code></div>
+            <template #foot><button class="btn btn-secondary" :disabled="refreshing" @click="copyCode">{{ t('affiliate.copyCode') }}</button></template>
+          </SetSection>
+          <SetSection :title="t('affiliate.inviteLink')" bare>
+            <div class="ag-room affiliate-share"><code>{{ inviteLink }}</code></div>
+            <template #foot><button class="btn btn-secondary" :disabled="refreshing" @click="copyInviteLink">{{ t('affiliate.copyLink') }}</button></template>
+          </SetSection>
+        </div>
 
-          <div class="mt-5 grid gap-4 xl:grid-cols-2">
-            <div class="space-y-2">
-              <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('affiliate.yourCode') }}</p>
-              <div class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
-                <code class="min-w-0 break-all text-sm font-semibold text-gray-900 dark:text-white sm:flex-1 whitespace-normal">{{ detail.aff_code }}</code>
-                <button class="btn btn-secondary btn-sm w-full sm:w-auto sm:shrink-0" :disabled="refreshing" @click="copyCode">
-                  <Icon name="copy" size="sm" />
-                  <span>{{ t('affiliate.copyCode') }}</span>
-                </button>
+        <ViewTabs v-model="view" id-base="affiliate" :tabs="tabs" :label="t('affiliate.title')" />
+        <div v-show="view === 'people'" id="affiliate-panel-people" role="tabpanel" aria-labelledby="affiliate-tab-people" data-testid="affiliate-invitee-list">
+          <DataTable :columns="columns" :data="detail.invitees" row-key="user_id" :show-mobile-field="key => key !== 'created_at'">
+            <template #cell-email="{ row, mobile }">
+              <div class="ag-cell-lines" :title="row.email || row.username">
+                <span class="max-w-full lg:truncate">{{ row.email || row.username || '—' }}</span>
+                <span v-if="mobile"><span class="sr-only">{{ t('affiliate.invitees.columns.joinedAt') }} </span>{{ formatDateTime(row.created_at) || '—' }}</span>
               </div>
-            </div>
-
-            <div class="space-y-2">
-              <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('affiliate.inviteLink') }}</p>
-              <div class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
-                <code class="min-w-0 break-all text-sm text-gray-700 dark:text-gray-300 sm:flex-1 whitespace-normal">{{ inviteLink }}</code>
-                <button class="btn btn-secondary btn-sm w-full sm:w-auto sm:shrink-0" :disabled="refreshing" @click="copyInviteLink">
-                  <Icon name="copy" size="sm" />
-                  <span>{{ t('affiliate.copyLink') }}</span>
-                </button>
+            </template>
+            <template #cell-username="{ row }"><span class="block lg:truncate" :title="row.username">{{ (row.email && row.username) || '—' }}</span></template>
+            <template #cell-rebated_recharge_count="{ row }">
+              <div class="ag-cell-lines">
+                <span class="tabular-nums">{{ row.rebated_recharge_count ?? 0 }} / {{ detail.rebate_recharge_limit }}</span>
+                <span v-if="row.rebated_recharge_count >= detail.rebate_recharge_limit">{{ t('affiliate.invitees.limitReached') }}</span>
               </div>
-            </div>
-          </div>
-
-          <div class="mt-4 flex flex-col items-start gap-2">
-            <button class="btn btn-secondary btn-sm" :disabled="refreshing || transferring" @click="showRefreshConfirm = true">
-              <Icon name="refresh" size="sm" :class="{ 'animate-spin': refreshing }" />
-              <span>{{ refreshing ? t('affiliate.refresh.refreshing') : t('affiliate.refresh.button') }}</span>
-            </button>
-            <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('affiliate.refresh.hint') }}</p>
-          </div>
-
-          <div class="mt-5 rounded-xl border border-primary-200 bg-primary-50 p-4 dark:border-primary-900/40 dark:bg-primary-900/20">
-            <p class="text-sm font-medium text-primary-800 dark:text-primary-200">{{ t('affiliate.tips.title') }}</p>
-            <ul class="mt-2 space-y-1 text-sm text-primary-700 dark:text-primary-300">
-              <li>1. {{ t('affiliate.tips.line1') }}</li>
-              <li>2. {{ t('affiliate.tips.line2', { rate: `${formattedRebateRate}%`, count: detail.rebate_recharge_limit }) }}</li>
-              <li>3. {{ t('affiliate.tips.line3') }}</li>
-              <li>{{ t('affiliate.tips.counting') }}</li>
-              <li v-if="detail.rebate_freeze_hours > 0">{{ t('affiliate.tips.line4', { hours: detail.rebate_freeze_hours }) }}</li>
-              <li v-if="detail.rebate_duration_days > 0">{{ t('affiliate.tips.duration', { days: detail.rebate_duration_days }) }}</li>
-              <li v-if="detail.rebate_per_invitee_cap > 0">{{ t('affiliate.tips.cap', { amount: formatCurrency(detail.rebate_per_invitee_cap) }) }}</li>
-            </ul>
-          </div>
+            </template>
+            <template #cell-created_at="{ value }">{{ formatDateTime(value) || '—' }}</template>
+            <template #cell-total_rebate="{ value }"><strong>{{ groupReading(formatCurrency(value)) }}</strong></template>
+            <template #empty><EmptyState :title="t('affiliate.invitees.empty')" /></template>
+          </DataTable>
         </div>
-
-        <div class="card p-6">
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('affiliate.transfer.title') }}</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">{{ t('affiliate.transfer.description') }}</p>
-            </div>
-            <button
-              class="btn btn-primary"
-              :disabled="transferring || refreshing || detail.aff_quota <= 0"
-              @click="transferQuota"
-            >
-              <Icon v-if="transferring" name="refresh" size="sm" class="animate-spin" />
-              <Icon v-else name="banknote" size="sm" />
-              <span>{{ transferring ? t('affiliate.transfer.transferring') : t('affiliate.transfer.button') }}</span>
-            </button>
-          </div>
-          <p v-if="detail.aff_quota <= 0" class="mt-3 text-sm text-amber-600 dark:text-amber-400">
-            {{ t('affiliate.transfer.empty') }}
-          </p>
-        </div>
-
-        <div class="card p-6">
-          <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('affiliate.invitees.title') }}</h3>
-          <div v-if="detail.invitees.length === 0" class="mt-4 rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-dark-700 dark:text-dark-400">
-            {{ t('affiliate.invitees.empty') }}
-          </div>
-          <!-- Phones: one compact row per invitee (owner, 7 December 2026: the 560px table made a phone scroll sideways to
-               read each one). The email and its rebate on the first line, the rest under it; the table from 640px. -->
-          <ul v-if="detail.invitees.length > 0" class="ag-invitee-list sm:hidden" data-testid="affiliate-invitee-list">
-            <li v-for="item in detail.invitees" :key="item.user_id">
-              <div class="ag-invitee-line">
-                <strong>{{ item.email || item.username || '-' }}</strong>
-                <span class="ag-invitee-rebate">{{ formatCurrency(item.total_rebate) }}</span>
-              </div>
-              <p class="ag-invitee-meta">
-                <span v-if="item.email && item.username">{{ item.username }}</span>
-                <span>{{ t('affiliate.invitees.columns.rechargeCount') }} {{ item.rebated_recharge_count }} / {{ detail.rebate_recharge_limit }}<template v-if="item.rebated_recharge_count >= detail.rebate_recharge_limit"> · {{ t('affiliate.invitees.limitReached') }}</template></span>
-                <span>{{ formatDateTime(item.created_at) || '-' }}</span>
-              </p>
-            </li>
-          </ul>
-          <div v-if="detail.invitees.length > 0" class="mt-4 hidden overflow-x-auto sm:block">
-            <table class="w-full min-w-[560px] text-left text-sm">
-              <thead>
-                <tr class="border-b border-gray-200 text-gray-500 dark:border-dark-700 dark:text-dark-400">
-                  <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.email') }}</th>
-                  <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.username') }}</th>
-                  <th class="px-3 py-2 font-medium text-right">{{ t('affiliate.invitees.columns.rebate') }}</th>
-                  <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.rechargeCount') }}</th>
-                  <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.joinedAt') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="item in detail.invitees"
-                  :key="item.user_id"
-                  class="border-b border-gray-100 last:border-b-0 dark:border-dark-800"
-                >
-                  <td class="px-3 py-3 text-gray-900 dark:text-white">{{ item.email || '-' }}</td>
-                  <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{ item.username || '-' }}</td>
-                  <td class="px-3 py-3 text-right font-medium text-emerald-600 dark:text-emerald-400">{{ formatCurrency(item.total_rebate) }}</td>
-                  <td class="px-3 py-3 text-gray-700 dark:text-gray-300">
-                    <span class="tabular-nums">{{ item.rebated_recharge_count }} / {{ detail.rebate_recharge_limit }}</span>
-                    <span v-if="item.rebated_recharge_count >= detail.rebate_recharge_limit" class="ml-2 text-xs text-gray-500 dark:text-dark-400">{{ t('affiliate.invitees.limitReached') }}</span>
-                  </td>
-                  <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{ formatDateTime(item.created_at) || '-' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <ul v-show="view === 'rules'" id="affiliate-panel-rules" role="tabpanel" aria-labelledby="affiliate-tab-rules" class="affiliate-rules">
+          <li v-for="rule in rules" :key="rule">{{ rule }}</li>
+        </ul>
       </template>
     </div>
     <ConfirmDialog
@@ -154,13 +65,19 @@
 </template>
 
 <script setup lang="ts">
-import AccountMetric from '@/components/user/dashboard/AccountMetric.vue'
 import PageLoading from '@/components/common/PageLoading.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import Icon from '@/components/icons/Icon.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
+import type { Column } from '@/components/common/types'
+import PaymentFacts, { type PaymentFact } from '@/components/payment/PaymentFacts.vue'
+import { groupReading } from '@/utils/currency'
 import userAPI from '@/api/user'
 import type { UserAffiliateDetail } from '@/types'
 import { useAppStore } from '@/stores/app'
@@ -194,9 +111,41 @@ const formattedRebateRate = computed(() => {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toString()
 })
 
-function formatCount(value: number): string {
-  return value.toLocaleString()
-}
+const figures = computed<PaymentFact[]>(() => detail.value ? [
+  // How often the rate applies belongs to the rate: "10%" alone would promise it on every top-up.
+  { key: 'rate', label: `${t('affiliate.stats.rebateRate')} · ${t('affiliate.stats.rebateRateHint', { count: detail.value.rebate_recharge_limit })}`, value: `${formattedRebateRate.value}%` },
+  { key: 'invited', label: t('affiliate.stats.invitedUsers'), value: detail.value.aff_count.toLocaleString() },
+  { key: 'available', label: t('affiliate.stats.availableQuota'), value: groupReading(formatCurrency(detail.value.aff_quota)), note: detail.value.aff_frozen_quota > 0 ? `${t('affiliate.stats.frozenQuota')} ${groupReading(formatCurrency(detail.value.aff_frozen_quota))}` : undefined },
+  { key: 'total', label: t('affiliate.stats.totalQuota'), value: groupReading(formatCurrency(detail.value.aff_history_quota)) },
+] : [])
+
+type AffiliateTab = 'people' | 'rules'
+const view = ref<AffiliateTab>('people')
+const tabs = computed<Array<{ value: AffiliateTab; label: string }>>(() => [
+  { value: 'people', label: t('affiliate.invitees.title') },
+  { value: 'rules', label: t('affiliate.tips.title') },
+])
+// Phone card (owner, 7 December 2026: the 560px table made a phone scroll sideways): one compact card for each invitee.
+const columns = computed<Column[]>(() => [
+  { key: 'email', label: t('affiliate.invitees.columns.email'), mobileRole: 'title' },
+  { key: 'username', label: t('affiliate.invitees.columns.username'), mobileRole: 'pair' },
+  { key: 'rebated_recharge_count', label: t('affiliate.invitees.columns.rechargeCount'), mobileRole: 'pair' },
+  { key: 'created_at', label: t('affiliate.invitees.columns.joinedAt') },
+  { key: 'total_rebate', label: t('affiliate.invitees.columns.rebate'), mobileRole: 'corner' },
+])
+/** The terms, one to a line; a term that is not set is not said. */
+const rules = computed(() => {
+  const terms = detail.value
+  if (!terms) return []
+  return [
+    t('affiliate.tips.line2', { rate: `${formattedRebateRate.value}%`, count: terms.rebate_recharge_limit }),
+    t('affiliate.tips.counting'),
+    ...(terms.rebate_freeze_hours > 0 ? [t('affiliate.tips.line4', { hours: terms.rebate_freeze_hours })] : []),
+    ...(terms.rebate_duration_days > 0 ? [t('affiliate.tips.duration', { days: terms.rebate_duration_days })] : []),
+    ...(terms.rebate_per_invitee_cap > 0 ? [t('affiliate.tips.cap', { amount: formatCurrency(terms.rebate_per_invitee_cap) })] : []),
+    t('affiliate.tips.line3'),
+  ]
+})
 
 async function loadAffiliateDetail(silent = false): Promise<void> {
   if (!silent) {
@@ -261,3 +210,15 @@ onMounted(() => {
   void loadAffiliateDetail()
 })
 </script>
+
+<style scoped>
+/* Name, value and button of the twins stand on shared rows, however long a word is. */
+@media (min-width: 768px) {
+  .affiliate-twins > .ag-section { grid-template-rows: subgrid; grid-row: span 3; }
+}
+.affiliate-share { min-height: calc(var(--ag-u) * 6); }
+:root body .affiliate-share > code:not(#ag) { max-width: 100%; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+.affiliate-rules { margin: 0; padding: 0; list-style: none; }
+.affiliate-rules > li { display: grid; place-items: center; min-height: calc(var(--ag-u) * 4); padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
+.affiliate-rules > li + li { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+</style>

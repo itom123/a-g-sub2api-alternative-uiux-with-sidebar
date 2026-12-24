@@ -1,26 +1,36 @@
 <template>
-  <div class="ag-page glaud-page" :lang="locale">
-    <header class="glaud-heading">
-      <h1>{{ t('glaud.title') }}</h1>
-      <p>{{ t('glaud.intro') }}</p>
-    </header>
-    <div v-if="!state && !error" role="status">{{ t('glaud.loading') }}</div>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <button v-if="!state && error" class="btn btn-secondary" @click="refresh">{{ t('glaud.retry') }}</button>
-    <p v-if="state && !state.enabled">{{ t('glaud.unavailable') }}</p>
-    <template v-else-if="state?.access === 'approved'">
+  <!-- Members get the workspace. Everyone else gets one star of one size: where their request stands and what to do now. -->
+  <div class="ag-set glaud-page" :lang="locale">
+    <template v-if="state?.enabled && state.access === 'approved'">
       <GlaudRecordings :preferences="state.preferences" @denied="clearAccess" />
       <GlaudPreferences :value="state.preferences" @saved="savePreferences" @denied="clearAccess" />
     </template>
-    <section v-else-if="state?.enabled" class="glaud-block glaud-narrow">
-      <h2>{{ t('glaud.requestTitle') }}</h2>
-      <p v-if="state.access !== 'none'" role="status">{{ t('glaud.' + state.access) }}</p>
-      <form v-if="['none', 'expired', 'revoked', 'rejected'].includes(state.access)" class="glaud-form" @submit.prevent="submit">
-        <p>{{ t('glaud.invited') }}</p>
-        <label>{{ t('glaud.reason') }}<textarea v-model="reason" maxlength="500" rows="3" /></label>
-        <button class="btn btn-primary" :disabled="busy">{{ t('glaud.sendRequest') }}</button>
-      </form>
-      <button v-else class="btn btn-secondary" :disabled="busy" @click="refresh">{{ t('glaud.refresh') }}</button>
+    <section v-else class="ag-star glaud-access">
+      <p v-if="!state && !error" role="status">{{ t('glaud.loading') }}</p>
+      <template v-else-if="!state">
+        <p role="alert">{{ error }}</p>
+        <button type="button" class="btn btn-primary" data-span="quarter" @click="refresh">{{ t('glaud.retry') }}</button>
+      </template>
+      <p v-else-if="!state.enabled" role="status">{{ t('glaud.unavailable') }}</p>
+      <template v-else>
+        <h2>{{ t('glaud.requestTitle') }}</h2>
+        <p v-if="state.access !== 'none'" role="status">{{ t('glaud.' + state.access) }}</p>
+        <template v-if="canApply.includes(state.access)">
+          <p class="account-caption glaud-invited">{{ t('glaud.invited') }}</p>
+          <form data-span="half" @submit.prevent="submit">
+            <div>
+              <label for="glaud-reason" class="input-label">{{ t('glaud.reason') }}</label>
+              <textarea id="glaud-reason" v-model="reason" class="input" maxlength="500" rows="3" />
+            </div>
+            <p v-if="error" role="alert">{{ error }}</p>
+            <button class="btn btn-primary" :disabled="busy">{{ t('glaud.sendRequest') }}</button>
+          </form>
+        </template>
+        <template v-else>
+          <p v-if="error" role="alert">{{ error }}</p>
+          <RefreshButton size="md" :disabled="busy" :label="t('glaud.refresh')" @refresh="refresh" />
+        </template>
+      </template>
     </section>
   </div>
 </template>
@@ -33,10 +43,12 @@ import en from '@/i18n/locales/en/glaud'
 import zh from '@/i18n/locales/zh/glaud'
 import GlaudRecordings from './GlaudRecordings.vue'
 import GlaudPreferences from './GlaudPreferences.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
 import './glaud.css'
 
 const { locale: portalLocale } = useI18n({useScope: 'global'})
 const { t, locale } = useI18n({useScope: 'local', inheritLocale: false, messages: { en: {glaud: en}, zh: {glaud: zh} }})
+const canApply = ['none', 'expired', 'revoked', 'rejected']
 const state = ref<GlaudState>()
 const reason = ref('')
 const busy = ref(false)

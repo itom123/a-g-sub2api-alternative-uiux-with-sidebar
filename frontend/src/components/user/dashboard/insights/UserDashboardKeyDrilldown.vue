@@ -1,38 +1,22 @@
 <template>
-  <section class="card min-w-0 p-4" data-testid="account-key-drilldown">
-    <div class="mb-4 flex items-center justify-between gap-2">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('accountInsights.drilldown.title') }}{{ keyInfo ? ` · ${keyInfo.name}` : '' }}</h3>
-      <button type="button" class="btn btn-secondary px-2 py-1 text-xs" @click="emit('close')">{{ t('accountInsights.keys.closeDetails') }}</button>
-    </div>
-    <div class="grid min-w-0 gap-5 lg:grid-cols-1" data-testid="key-drilldown-panels">
-      <div class="min-w-0" data-testid="key-daily-usage">
-        <h4 class="mb-2 text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('accountInsights.drilldown.dailyUsage') }}</h4>
-        <LoadingSpinner v-if="dailyLoadingState" class="mx-auto" />
-        <p v-else-if="dailyError" role="alert" class="py-6 text-sm text-red-600 dark:text-red-400">{{ t('accountInsights.drilldown.unavailable') }}</p>
-        <template v-else-if="daily?.items?.length">
-          <div class="hidden max-w-full overflow-x-auto md:block"><table class="w-full table-fixed text-xs"><thead><tr class="text-left text-gray-500"><th class="py-1">{{ t('accountInsights.csv.range') }}</th><th class="py-1 text-right">{{ t('accountInsights.drilldown.dailyRequests') }}</th><th class="py-1 text-right">{{ t('accountInsights.drilldown.dailyTokens') }}</th><th class="py-1 text-right">{{ t('accountInsights.drilldown.input') }}</th><th class="py-1 text-right">{{ t('accountInsights.drilldown.cacheCreation') }}</th><th class="py-1 text-right">{{ t('accountInsights.drilldown.cacheRead') }}</th><th class="py-1 text-right">{{ t('accountInsights.drilldown.output') }}</th><th class="py-1 text-right">{{ t('accountInsights.charts.actual') }}</th></tr></thead><tbody><tr v-for="item in daily.items" :key="item.date" class="border-t border-gray-100 dark:border-dark-700"><td class="py-1">{{ item.date }}</td><td class="py-1 text-right">{{ item.requests }}</td><td class="py-1 text-right">{{ item.total_tokens }}</td><td class="py-1 text-right">{{ item.input_tokens }}</td><td class="py-1 text-right">{{ item.cache_write_tokens }}</td><td class="py-1 text-right">{{ item.cache_read_tokens }}</td><td class="py-1 text-right">{{ item.output_tokens }}</td><td class="py-1 text-right">{{ money(item.actual_cost) }}</td></tr></tbody></table></div>
-          <div class="space-y-3 text-xs md:hidden">
-            <dl v-for="item in daily.items" :key="item.date" class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-t border-gray-100 pt-2 dark:border-dark-700">
-              <dt class="font-medium text-gray-500 dark:text-gray-400">{{ t('accountInsights.csv.range') }}</dt><dd class="text-right tabular-nums text-gray-900 dark:text-white">{{ item.date }}</dd>
-              <dt class="text-gray-500 dark:text-gray-400">{{ t('accountInsights.drilldown.dailyRequests') }}</dt><dd class="text-right tabular-nums text-gray-900 dark:text-white">{{ item.requests }}</dd>
-              <dt class="text-gray-500 dark:text-gray-400">{{ t('accountInsights.drilldown.dailyTokens') }}</dt><dd class="text-right tabular-nums text-gray-900 dark:text-white">{{ item.total_tokens }}</dd>
-              <dt class="text-gray-500 dark:text-gray-400">{{ t('accountInsights.drilldown.input') }}</dt><dd class="text-right tabular-nums text-gray-900 dark:text-white">{{ item.input_tokens }}</dd>
-              <dt class="text-gray-500 dark:text-gray-400">{{ t('accountInsights.drilldown.cacheCreation') }}</dt><dd class="text-right tabular-nums text-gray-900 dark:text-white">{{ item.cache_write_tokens }}</dd>
-              <dt class="text-gray-500 dark:text-gray-400">{{ t('accountInsights.drilldown.cacheRead') }}</dt><dd class="text-right tabular-nums text-gray-900 dark:text-white">{{ item.cache_read_tokens }}</dd>
-              <dt class="text-gray-500 dark:text-gray-400">{{ t('accountInsights.drilldown.output') }}</dt><dd class="text-right tabular-nums text-gray-900 dark:text-white">{{ item.output_tokens }}</dd>
-              <dt class="text-gray-500 dark:text-gray-400">{{ t('accountInsights.charts.actual') }}</dt><dd class="text-right tabular-nums text-gray-900 dark:text-white">{{ money(item.actual_cost) }}</dd>
-            </dl>
-          </div>
-        </template>
-        <p v-else class="py-6 text-sm text-gray-500 dark:text-gray-400">{{ t('accountInsights.empty.noUsage') }}</p>
-      </div>
-      <div class="min-w-0" data-testid="key-model-split">
-        <h4 class="mb-2 text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('accountInsights.drilldown.modelSplit') }}</h4>
-        <LoadingSpinner v-if="modelsLoadingState" class="mx-auto" />
-        <p v-else-if="modelsError" role="alert" class="py-6 text-sm text-red-600 dark:text-red-400">{{ t('accountInsights.drilldown.unavailable') }}</p>
-        <div v-else-if="models.length" class="space-y-2"><div v-for="model in models" :key="model.model" class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 text-xs"><span class="min-w-0 break-words text-gray-700 dark:text-gray-300">{{ model.model }}</span><span class="shrink-0 whitespace-nowrap tabular-nums text-gray-500">{{ model.requests }} · {{ money(model.actual_cost) }}</span></div></div>
-        <EmptyState v-else compact :title="t('accountInsights.common.noData')" />
-      </div>
+  <!-- One key, day by day and model by model. It opens under the ranking and closes from its own title card. -->
+  <section class="ag-section" data-testid="account-key-drilldown" :aria-label="t('accountInsights.drilldown.title')">
+    <header class="ag-title-card">
+      <div class="ag-title-side" />
+      <h3 class="account-key-title" :title="keyInfo?.name">{{ keyInfo ? keyInfo.name : t('accountInsights.drilldown.title') }}</h3>
+      <div class="ag-title-side"><button type="button" class="btn btn-secondary" @click="emit('close')">{{ t('accountInsights.common.close') }}</button></div>
+    </header>
+    <!-- What the ranking has no room for below 1280px. -->
+    <dl v-if="row" class="ag-rooms ag-figures account-key-facts" data-pair data-words style="--ag-rooms: 3" data-testid="key-facts">
+      <div v-for="fact in facts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+    </dl>
+    <div class="ag-rooms" style="--ag-rooms: 1" data-testid="key-drilldown-panels">
+      <SetSection v-for="part in parts" :key="part.id" bare :level="4" :title="part.title" :data-testid="part.id">
+        <div v-if="part.loading" class="ag-room-state"><LoadingSpinner /></div>
+        <p v-else-if="part.failed" role="alert" class="ag-room-state">{{ t('accountInsights.drilldown.unavailable') }}</p>
+        <NumberTable v-else-if="part.rows.length" :columns="part.columns" :rows="part.rows" />
+        <div v-else class="ag-room-state"><EmptyState compact :title="part.empty" /></div>
+      </SetSection>
     </div>
   </section>
 </template>
@@ -42,13 +26,19 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import { cnyNumber } from '@/utils/currency'
+import SetSection from '@/components/common/SetSection.vue'
+import type { Column } from '@/components/common/types'
+import NumberTable from '../NumberTable.vue'
+import { cnyNumber, groupReading } from '@/utils/currency'
 import type { ModelStat } from '@/types'
-import type { DashboardKeyInfo } from './types'
+import type { DashboardKeyInfo, DashboardKeyUsageRow } from './types'
+import { formatDateTimeToMinute } from '@/utils/format'
 import type { ApiKeyDailyUsageResponse } from '@/api/usage'
 
 const props = withDefaults(defineProps<{
   keyInfo: DashboardKeyInfo | null
+  /** The key's own line of the ranking. */
+  row?: DashboardKeyUsageRow | null
   daily: ApiKeyDailyUsageResponse | null
   models: ModelStat[]
   loading: boolean
@@ -57,6 +47,7 @@ const props = withDefaults(defineProps<{
   dailyError?: boolean
   modelsError?: boolean
 }>(), {
+  row: null,
   dailyLoading: false,
   modelsLoading: false,
   dailyError: false,
@@ -70,6 +61,39 @@ const money = (value: number | null | undefined) => {
   const amount = Number(value)
   if (!Number.isFinite(amount)) return '—'
   const number = cnyNumber(amount)
-  return number === '-' ? `$${amount.toFixed(4)}` : `¥${number}`
+  return number === '-' ? `$${amount.toFixed(4)}` : `¥${groupReading(number)}`
 }
+const count = (value: number | null | undefined) => value == null || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString()
+const facts = computed(() => !props.row ? [] : [
+  { label: t('accountInsights.keys.lifetimeCost'), value: props.row.lifetimeCostUsd === null ? '—' : money(props.row.lifetimeCostUsd) },
+  { label: t('accountInsights.keys.tokens'), value: count(props.row.totalTokens) },
+  { label: t('accountInsights.keys.lastUse'), value: props.row.lastUsedAt ? formatDateTimeToMinute(props.row.lastUsedAt) : t('accountInsights.keys.neverUsed') },
+])
+/** Both tables name the same thing with the same word, and the kinds of token stand in the order of the chart's key. */
+const dailyColumns = computed<Column[]>(() => [
+  { key: 'date', label: t('accountInsights.charts.date'), mobileRole: 'title' },
+  { key: 'requests', label: t('accountInsights.charts.requests'), formatter: count, mobileRole: 'pair' },
+  { key: 'total_tokens', label: t('accountInsights.charts.tokens'), formatter: count, mobileRole: 'pair' },
+  { key: 'input_tokens', label: t('accountInsights.drilldown.input'), formatter: count, mobileRole: 'pair' },
+  { key: 'output_tokens', label: t('accountInsights.drilldown.output'), formatter: count, mobileRole: 'pair' },
+  { key: 'cache_write_tokens', label: t('accountInsights.drilldown.cacheCreation'), formatter: count, mobileRole: 'pair' },
+  { key: 'cache_read_tokens', label: t('accountInsights.drilldown.cacheRead'), formatter: count, mobileRole: 'pair' },
+  { key: 'actual_cost', label: t('accountInsights.charts.actual'), formatter: money, mobileRole: 'corner' },
+])
+const modelColumns = computed<Column[]>(() => [
+  { key: 'model', label: t('accountInsights.charts.model'), mobileRole: 'title' },
+  { key: 'requests', label: t('accountInsights.charts.requests'), formatter: count, mobileRole: 'pair' },
+  { key: 'total_tokens', label: t('accountInsights.charts.tokens'), formatter: count, mobileRole: 'pair' },
+  { key: 'actual_cost', label: t('accountInsights.charts.actual'), formatter: money, mobileRole: 'corner' },
+])
+const parts = computed(() => [
+  { id: 'key-daily-usage', title: t('accountInsights.drilldown.dailyUsage'), columns: dailyColumns.value, rows: props.daily?.items ?? [], loading: dailyLoadingState.value, failed: props.dailyError, empty: t('accountInsights.empty.noUsage') },
+  { id: 'key-model-split', title: t('accountInsights.drilldown.modelSplit'), columns: modelColumns.value, rows: props.models, loading: modelsLoadingState.value, failed: props.modelsError, empty: t('accountInsights.common.noData') },
+])
 </script>
+
+<style scoped>
+@media (min-width: 1280px) { :root body .account-key-facts:not(#ag) { display: none; } }
+/* A long key name keeps to the band's one line. */
+:root body .account-key-title:not(#ag):not(#ag) { display: block; align-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>

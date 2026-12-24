@@ -7,7 +7,7 @@ import {
   setPlatformCatalog
 } from '@/constants/platformCatalog'
 import ChannelsView from '@/views/admin/ChannelsView.vue'
-import { channelRoute } from './channelViewFixtures'
+import { channelFrame, channelRoute, openPlatform } from './channelViewFixtures'
 
 const { listChannels, getGroups, syncPricingModels, createChannel, updateChannel, showSuccess, showError } = vi.hoisted(() => ({
   listChannels: vi.fn(),
@@ -41,9 +41,7 @@ function mountView() {
       stubs: {
         PricingVisibilityPanel: true,
         AppLayout: defineComponent({ template: '<main><slot /></main>' }),
-        TablePageLayout: defineComponent({
-          template: '<section><slot name="filters" /><slot name="table" /><slot name="pagination" /></section>'
-        }),
+        TablePageLayout: channelFrame,
         BaseDialog: defineComponent({
           props: ['show'],
           template: '<section v-if="show"><slot /><slot name="footer" /></section>'
@@ -61,7 +59,7 @@ function mountView() {
         Icon: true,
         PlatformIcon: true,
         Toggle: true,
-        StandardPricingCatalog: true
+        StandardPricingCatalog: defineComponent({ name: 'StandardPricingCatalog', template: '<section><slot name="tabs" /></section>' })
       }
     }
   })
@@ -77,7 +75,7 @@ async function enablePlatform(wrapper: ReturnType<typeof mountView>, platform: s
   const label = wrapper.findAll('label').find(label => label.text() === `admin.groups.platforms.${platform}`)
   expect(label).toBeDefined()
   await label!.get('input[type="checkbox"]').setValue(true)
-  await wrapper.findAll('button.channel-tab').find(button => button.text() === `admin.groups.platforms.${platform}`)!.trigger('click')
+  await openPlatform(wrapper, platform)
 }
 
 function visibleSyncButtons(wrapper: ReturnType<typeof mountView>) {
@@ -103,10 +101,10 @@ describe('ChannelsView pricing model sync', () => {
   it('opens the standard catalog by default and switches views without saving channel prices', async () => {
     const wrapper = mountView()
     await flushPromises()
-    expect(wrapper.get('[data-testid="catalog-mode-standard"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="catalog-mode-standard"]').attributes('aria-selected')).toBe('true')
     expect(wrapper.findComponent({ name: 'StandardPricingCatalog' }).exists()).toBe(true)
     await wrapper.get('[data-testid="catalog-mode-custom"]').trigger('click')
-    expect(wrapper.get('[data-testid="catalog-mode-custom"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="catalog-mode-custom"]').attributes('aria-selected')).toBe('true')
     expect(wrapper.findComponent({ name: 'StandardPricingCatalog' }).exists()).toBe(false)
     await wrapper.get('[data-testid="catalog-mode-standard"]').trigger('click')
     expect(wrapper.findComponent({ name: 'StandardPricingCatalog' }).exists()).toBe(true)
@@ -207,8 +205,7 @@ describe('ChannelsView pricing model sync', () => {
     const wrapper = mountView()
     await openDialog(wrapper)
     await enablePlatform(wrapper, 'openai')
-    const addButtons = wrapper.findAll('button').filter(button => button.isVisible() && button.text() === '+ common.add')
-    await addButtons[1].trigger('click')
+    await wrapper.findAll('button').find(button => button.isVisible() && button.text() === 'admin.channels.form.addPricing')!.trigger('click')
     const pricing = wrapper.findComponent({ name: 'PricingEntryCard' })
     pricing.vm.$emit('update', { ...pricing.props('entry'), models: ['gpt-kept'], input_price: 99 })
     await flushPromises()
@@ -230,7 +227,7 @@ describe('ChannelsView pricing model sync', () => {
     const wrapper = mountView()
     await openDialog(wrapper)
     await enablePlatform(wrapper, 'openai')
-    await wrapper.findAll('button').filter(button => button.isVisible() && button.text() === '+ common.add')[1].trigger('click')
+    await wrapper.findAll('button').find(button => button.isVisible() && button.text() === 'admin.channels.form.addPricing')!.trigger('click')
     const pricing = wrapper.findComponent({ name: 'PricingEntryCard' })
     pricing.vm.$emit('update', { ...pricing.props('entry'), models: ['gpt-*'], input_price: 2 })
     await flushPromises()

@@ -27,6 +27,7 @@ const DataTableStub = {
     <div>
       <div v-for="row in data" :key="row.id">
         <slot name="cell-pay_amount" :value="row.pay_amount" :row="row" />
+        <slot name="cell-amount" :value="row.amount" :row="row" />
       </div>
     </div>
   `,
@@ -103,8 +104,8 @@ describe('admin order currency display', () => {
     const wrapper = mount(OrderTable, {
       props: {
         orders: [
-          orderFactory({ id: 1, currency: 'USD', amount: 100, pay_amount: 108 }),
-          orderFactory({ id: 2, currency: 'CNY', amount: 100, pay_amount: 108 }),
+          orderFactory({ id: 1, currency: 'USD', amount: 100, pay_amount: 108, order_type: 'balance', bonus_amount: 20 }),
+          orderFactory({ id: 2, currency: 'CNY', amount: 50, pay_amount: 58 }),
         ],
         loading: false,
         showUser: true,
@@ -118,9 +119,14 @@ describe('admin order currency display', () => {
     })
 
     const text = wrapper.text()
-    expect(text).toContain('¥108.00')
+    // A top-up: what was paid, and what it put on the balance with its bonus.
     expect(text).toContain('¥108.00')
     expect(text).toContain('¥100.00')
+    expect(text).toContain('payment.orders.bonusIncluded')
+    // A subscription puts nothing on the balance: the column names it instead of an amount.
+    expect(text).toContain('¥58.00')
+    expect(text).toContain('payment.admin.subscriptionOrder')
+    expect(text).not.toContain('¥50.00')
   })
 
   it('renders payment currency consistently in the admin order table', () => {

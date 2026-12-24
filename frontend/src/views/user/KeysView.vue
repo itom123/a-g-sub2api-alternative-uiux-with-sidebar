@@ -1,10 +1,9 @@
 <template>
   <AppLayout>
-    <TablePageLayout ref="keyPage" class="ag-keys-page" :cards="compactCards">
+    <TablePageLayout ref="keyPage" class="ag-keys-page" :cards="compactCards" :data-columns="byWords ? 'words' : undefined">
       <template #filters>
-        <div class="flex flex-col gap-3">
           <RecordToolbar>
-            <template #fields>
+            <template #search>
               <SearchInput
                 v-model="filterSearch"
                 :short-prompt="t('common.search')"
@@ -12,22 +11,12 @@
                 class="w-full sm:w-64"
                 @search="onFilterChange"
               />
-              <PhoneFilterDisclosure :active-count="keyFilterCount">
-                <Select
-                  :aria-label="t('keys.groupLabel')"
-                  :model-value="filterGroupId"
-                  class="w-40"
-                  :options="groupFilterOptions"
-                  @update:model-value="onGroupFilterChange"
-                />
-                <Select
-                  :aria-label="t('keys.statusLabel')"
-                  :model-value="filterStatus"
-                  class="w-40"
-                  :options="statusFilterOptions"
-                  @update:model-value="onStatusFilterChange"
-                />
-              </PhoneFilterDisclosure>
+            </template>
+            <template #primary>
+              <button @click="showCreateModal = true" class="btn btn-primary" data-testid="keys-create-btn">
+                <Icon name="plus" size="md" />
+                {{ t('keys.createKey') }}
+              </button>
             </template>
             <template #tools>
               <button
@@ -36,19 +25,20 @@
                 class="btn btn-secondary"
                 :title="t('common.refresh')"
               >
-                <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
+                <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
+                <span class="ag-tool-label">{{ t('common.refresh') }}</span>
               </button>
               <div class="relative" ref="columnDropdownRef">
                 <button
                   @click="showColumnDropdown = !showColumnDropdown"
-                  class="btn btn-secondary px-2 md:px-3"
+                  class="btn btn-secondary"
                   :title="t('keys.columnSettings')"
                   data-testid="keys-column-toggle"
                   aria-haspopup="menu"
                   :aria-expanded="showColumnDropdown"
                 >
-                  <Icon name="columns" size="sm" class="md:mr-1.5" />
-                  <span class="hidden md:inline">{{ t('keys.columnSettings') }}</span>
+                  <Icon name="columns" size="sm" />
+                  <span class="ag-tool-label">{{ t('keys.columnSettings') }}</span>
                 </button>
                 <!-- FloatingMenu keeps the column menu on screen and scrolls a long list inside it -->
                 <FloatingMenu
@@ -77,34 +67,27 @@
                   </button>
                 </FloatingMenu>
               </div>
-              <button @click="showCreateModal = true" class="btn btn-primary" data-testid="keys-create-btn">
-                <Icon name="plus" size="md" class="mr-2" />
-                {{ t('keys.createKey') }}
-              </button>
+            </template>
+            <template #fields>
+              <PhoneFilterDisclosure :active-count="keyFilterCount">
+                <Select
+                  :aria-label="t('keys.groupLabel')"
+                  :model-value="filterGroupId"
+                  class="w-40"
+                  :options="groupFilterOptions"
+                  @update:model-value="onGroupFilterChange"
+                />
+                <Select
+                  :aria-label="t('keys.statusLabel')"
+                  :model-value="filterStatus"
+                  class="w-40"
+                  :options="statusFilterOptions"
+                  @update:model-value="onStatusFilterChange"
+                />
+              </PhoneFilterDisclosure>
             </template>
           </RecordToolbar>
-          <EndpointPopover
-            v-if="publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0"
-            :api-base-url="publicSettings?.api_base_url || ''"
-            :custom-endpoints="publicSettings?.custom_endpoints || []"
-          />
-          <div v-if="selectedIds.length" class="flex flex-wrap items-center gap-3 text-sm">
-            <span class="text-gray-600 dark:text-gray-300">
-              {{ t('keys.bulkEdit.selectedCount', { count: selectedIds.length }) }}
-            </span>
-            <button
-              class="btn btn-primary btn-sm"
-              :disabled="loading"
-              data-test="bulk-edit-keys"
-              @click="showBulkEditModal = true"
-            >
-              {{ t('keys.bulkEdit.title') }}
-            </button>
-            <button class="btn btn-secondary btn-sm" @click="selectedIds = []">
-              {{ t('keys.bulkEdit.clearSelection') }}
-            </button>
-          </div>
-        </div>
+          <EndpointPopover v-if="hasEndpoints && !desktop" :api-base-url="publicSettings?.api_base_url || ''" :custom-endpoints="publicSettings?.custom_endpoints || []" />
       </template>
 
       <template #table>
@@ -132,7 +115,7 @@
           </template>
 
           <template #cell-name="{ value, row }">
-            <div class="ag-key-name flex items-center gap-1.5">
+            <div class="ag-key-name flex items-center gap-1.5" :title="value">
               <RecordName :name="value" />
               <Icon
                 v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0"
@@ -191,102 +174,75 @@
 
           <template #cell-usage="{ row }">
             <div class="ag-key-usage tabular-nums">
-              <div class="flex items-center gap-1.5">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('keys.today') }}</span>
-                <span
-                  v-if="usageLoading"
-                  data-test="usage-pending"
-                  class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
-                />
-                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white" :title="`¥${cnyNumber(usageStats[row.id].today_actual_cost, 4)}`">
-                  ¥{{ scanCost(usageStats[row.id].today_actual_cost) }}
-                </span>
-                <span v-else :title="t('usage.statsUnavailable')">—</span>
-              </div>
-              <div class="mt-0.5 flex items-center gap-1.5">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('keys.total') }}</span>
-                <span
-                  v-if="usageLoading"
-                  class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
-                />
-                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white" :title="`¥${cnyNumber(usageStats[row.id].total_actual_cost, 4)}`">
-                  ¥{{ scanCost(usageStats[row.id].total_actual_cost) }}
-                </span>
-                <span v-else :title="t('usage.statsUnavailable')">—</span>
-              </div>
-              <QuotaReading
-                v-if="row.quota > 0"
-                :label="t('keys.quota')"
-                :used="row.quota_used ?? 0"
-                :limit="row.quota"
-                class="mt-1"
-              />
+              <QuotaReading v-if="row.quota > 0" :label="t('keys.quota')" :used="row.quota_used ?? 0" :limit="row.quota" />
+              <span v-if="usageLoading" data-test="usage-pending" class="inline-block h-3 w-24 animate-pulse rounded bg-gray-200 dark:bg-dark-600" />
+              <p v-else-if="usageStats[row.id]" class="ag-key-spend">
+                <span :title="formatCny(usageStats[row.id].today_actual_cost, 4)">{{ t('keys.today') }} <strong>¥{{ scanCost(usageStats[row.id].today_actual_cost) }}</strong></span>
+                <span :title="formatCny(usageStats[row.id].total_actual_cost, 4)">{{ t('keys.total') }} <strong>¥{{ scanCost(usageStats[row.id].total_actual_cost) }}</strong></span>
+              </p>
+              <span v-else :title="t('usage.statsUnavailable')">—</span>
             </div>
           </template>
 
           <template #cell-rate_limit="{ row }">
-            <div v-if="row.rate_limit_5h > 0 || row.rate_limit_1d > 0 || row.rate_limit_7d > 0" class="ag-key-limits space-y-2">
-              <template v-for="period in rateWindows" :key="period">
-                <QuotaReading
-                  v-if="row[`rate_limit_${period}`] > 0"
-                  :label="period"
-                  :used="row[`usage_${period}`] ?? 0"
-                  :limit="row[`rate_limit_${period}`]"
-                  :reset="formatResetTime(row[`reset_${period}_at`])"
-                />
-              </template>
-              <!-- Reset button -->
+            <div v-if="row.rate_limit_5h > 0 || row.rate_limit_1d > 0 || row.rate_limit_7d > 0" class="ag-key-limits">
+              <div class="ag-key-windows">
+                <template v-for="period in rateWindows" :key="period">
+                  <QuotaReading
+                    v-if="row[`rate_limit_${period}`] > 0"
+                    :label="period"
+                    :used="row[`usage_${period}`] ?? 0"
+                    :limit="row[`rate_limit_${period}`]"
+                    :reset="formatResetTime(row[`reset_${period}_at`])"
+                  />
+                </template>
+              </div>
               <button
                 v-if="row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0"
-                @click.stop="confirmResetRateLimitFromTable(row)"
-                class="mt-0.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                type="button"
+                class="ag-key-reset"
                 :title="t('keys.resetRateLimitUsage')"
+                @click.stop="confirmResetRateLimitFromTable(row)"
               >
-                <Icon name="refresh" size="xs" />
                 {{ t('keys.resetUsage') }}
               </button>
             </div>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+            <span v-else>—</span>
           </template>
 
           <template #cell-expires_at="{ value }">
-            <span v-if="value" :class="[
-              'text-sm',
-              new Date(value) < new Date() ? 'text-red-500 dark:text-red-400' : 'text-gray-500 dark:text-dark-400'
-            ]">
-              {{ formatDateTime(value) }}
-            </span>
+            <span v-if="value" :class="['text-sm text-gray-500 dark:text-dark-400', { 'ag-key-past': isPast(value) }]" :title="isPast(value) ? t('keys.status.expired') : undefined">{{ formatDateTimeToMinute(value) }}</span>
             <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{ t('keys.noExpiration') }}</span>
           </template>
 
-          <template #cell-status="{ value }">
+          <template #cell-status="{ row }">
             <span :class="[
               'badge',
-              value === 'active' ? 'badge-success' :
-              value === 'quota_exhausted' ? 'badge-warning' :
-              value === 'expired' ? 'badge-danger' :
+              keyState(row) === 'active' ? 'badge-success' :
+              keyState(row) === 'quota_exhausted' ? 'badge-warning' :
+              keyState(row) === 'expired' ? 'badge-danger' :
               'badge-gray'
             ]">
-              {{ t('keys.status.' + value) }}
+              {{ t('keys.status.' + keyState(row)) }}
             </span>
           </template>
 
           <template #cell-last_used_at="{ value }">
             <span v-if="value" class="text-sm text-gray-500 dark:text-dark-400">
-              {{ formatDateTime(value) }}
+              {{ formatDateTimeToMinute(value) }}
             </span>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+            <span v-else>—</span>
           </template>
 
           <template #cell-last_used_ip="{ value }">
             <span v-if="value" class="text-sm text-gray-500 dark:text-dark-400">
               {{ value }}
             </span>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+            <span v-else>—</span>
           </template>
 
           <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
+            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTimeToMinute(value) }}</span>
           </template>
 
           <template #cell-actions="{ row, mobile }">
@@ -320,14 +276,12 @@
           </template>
 
           <template #empty>
-            <EmptyState
-              :title="t('keys.noKeysYet')"
-              :description="t('keys.createFirstKey')"
-              :action-text="t('keys.createKey')"
-              @action="showCreateModal = true"
-            />
+            <EmptyState :title="t(loadFailed ? 'keys.failedToLoad' : filterSearch.trim() || keyFilterCount ? 'keys.noMatches' : 'keys.noKeysYet')" />
           </template>
         </DataTable>
+        <SelectionBand v-if="selectedIds.length" :label="t('keys.bulkEdit.selectedCount', { count: selectedIds.length }, selectedIds.length)" @clear="selectedIds = []">
+          <button type="button" class="btn btn-secondary" :disabled="loading" data-test="bulk-edit-keys" @click="showBulkEditModal = true">{{ t('keys.bulkEdit.title') }}</button>
+        </SelectionBand>
       </template>
 
       <template #pagination>
@@ -339,483 +293,268 @@
           @update:page="handlePageChange"
           @update:pageSize="handlePageSizeChange"
         />
+        <!-- Where the keys are used: the plate at the foot of the frame, in view however long the list is -->
+        <EndpointPopover v-if="hasEndpoints && desktop" :api-base-url="publicSettings?.api_base_url || ''" :custom-endpoints="publicSettings?.custom_endpoints || []" />
       </template>
     </TablePageLayout>
 
-    <!-- Create/Edit Modal -->
+    <!-- Create and edit: one set (ag-composition.css §12). The provider's four rooms open onto the fields they decide.
+         Every option is a drawer: its name on the axis, its switch in the right quarter, its fields inside when it is on. -->
     <BaseDialog
       :show="showCreateModal || showEditModal"
       :title="showEditModal ? t('keys.editKey') : t('keys.createKey')"
-      width="normal"
+      width="wide"
       @close="closeModals"
     >
-      <form id="key-form" @submit.prevent="handleSubmit" class="space-y-5">
-        <div>
-          <label :for="`${fieldId}-form-data-name`" class="input-label">{{ t('keys.nameLabel') }}</label>
-          <input :id="`${fieldId}-form-data-name`"
-            v-model="formData.name"
-            type="text"
-            required
-            class="input"
-            :placeholder="t('keys.namePlaceholder')"
-            data-testid="key-form-name"
-          />
-        </div>
-
-        <fieldset v-if="!showEditModal" data-testid="key-form-provider">
-          <legend class="input-label">{{ t('keys.providerLabel') }}</legend>
-          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <label
-              v-for="provider in createProviderOptions"
-              :key="provider.value"
-              class="relative min-w-0"
-              :class="provider.count === 0 ? 'cursor-not-allowed' : 'cursor-pointer'"
-            >
-              <input
-                type="radio"
-                name="key-provider"
-                :value="provider.value"
-                :checked="createProvider === provider.value"
-                :disabled="provider.count === 0"
-                class="peer sr-only"
-                @change="selectCreateProvider(provider.value)"
-              />
-              <span
-                class="flex h-full flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white px-2 py-3 text-center transition-colors peer-checked:border-primary-500 peer-checked:bg-primary-50/60 peer-checked:ring-1 peer-checked:ring-primary-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-500 peer-disabled:opacity-40 dark:border-dark-600 dark:bg-dark-800 dark:peer-checked:border-primary-500 dark:peer-checked:bg-primary-500/10"
-                :class="provider.count > 0 && 'hover:border-primary-300 dark:hover:border-primary-700'"
-              >
-                <span class="flex h-8 items-center justify-center gap-1.5" aria-hidden="true">
-                  <span
-                    v-for="platform in KEY_GROUP_PROVIDER_ICONS[provider.value]"
-                    :key="platform"
-                    class="flex h-8 w-8 items-center justify-center rounded-lg"
-                    :class="platformBadgeLightClass(platform)"
-                  >
-                    <PlatformIcon :platform="platform" size="lg" />
-                  </span>
+      <form id="key-form" @submit.prevent="handleSubmit">
+        <div class="ag-sections" data-zone="connect">
+          <fieldset v-if="!showEditModal" class="ag-key-providers" data-testid="key-form-provider">
+            <legend class="sr-only">{{ t('keys.providerLabel') }}</legend>
+            <div class="ag-rooms" style="--ag-rooms: 4" data-pair>
+              <label v-for="provider in createProviderOptions" :key="provider.value" class="ag-key-provider" :title="t(`keys.providerHints.${provider.value}`)">
+                <input
+                  type="radio"
+                  name="key-provider"
+                  class="sr-only"
+                  :value="provider.value"
+                  :checked="createProvider === provider.value"
+                  :disabled="provider.count === 0"
+                  :aria-label="provider.label"
+                  :aria-describedby="`${fieldId}-provider-${provider.value}`"
+                  @change="selectCreateProvider(provider.value)"
+                />
+                <span class="ag-key-provider-marks" aria-hidden="true">
+                  <PlatformIcon v-for="platform in KEY_GROUP_PROVIDER_ICONS[provider.value]" :key="platform" :platform="platform" size="lg" />
                 </span>
-                <span class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ provider.label }}</span>
-              </span>
-              <span
-                v-if="createProvider === provider.value"
-                class="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-500 text-white"
-                aria-hidden="true"
+                <span>{{ provider.label }}</span>
+                <span :id="`${fieldId}-provider-${provider.value}`" class="sr-only">{{ t(`keys.providerHints.${provider.value}`) }}</span>
+              </label>
+            </div>
+            <p v-if="groups.length === 0" class="ag-key-note" role="status">{{ t('common.noGroupsAvailable') }}</p>
+          </fieldset>
+
+          <div class="ag-form ag-key-band">
+            <div :class="{ 'ag-wide': !showEditModal }">
+              <label :for="`${fieldId}-form-data-name`" class="input-label">{{ t('keys.nameLabel') }}</label>
+              <input
+                :id="`${fieldId}-form-data-name`"
+                v-model="formData.name"
+                type="text"
+                required
+                class="input"
+                :placeholder="t('keys.namePlaceholder')"
+                data-testid="key-form-name"
+              />
+            </div>
+
+            <div v-if="showEditModal">
+              <label :for="`${fieldId}-form-data-status`" class="input-label">{{ t('keys.statusLabel') }}</label>
+              <Select
+                :id="`${fieldId}-form-data-status`"
+                v-model="formData.status"
+                :options="statusOptions"
+                :placeholder="t('keys.selectStatus')"
+              />
+            </div>
+
+            <div>
+              <label class="input-label" for="key-form-group">{{ t('keys.groupLabel') }}</label>
+              <Select
+                :key="showEditModal ? 'edit' : createProvider"
+                id="key-form-group"
+                :aria-label="t('keys.groupLabel')"
+                v-model="formData.group_id"
+                :options="formGroupOptions"
+                :placeholder="t('keys.selectGroup')"
+                :empty-text="t('common.noGroupsAvailable')"
+                :searchable="true"
+                :search-placeholder="t('keys.searchGroup')"
+                :disabled="showEditModal && selectedKey !== null && isManagedOpenClawKey(selectedKey)"
+                data-testid="key-form-group"
               >
-                <Icon name="check" size="xs" />
-              </span>
-            </label>
-          </div>
-          <p class="mt-2 text-xs leading-5 text-gray-500 dark:text-gray-400" aria-live="polite">
-            {{ groups.length === 0 ? t('common.noGroupsAvailable') : t(`keys.providerHints.${createProvider}`) }}
-          </p>
-        </fieldset>
-
-        <div>
-          <label class="input-label" for="key-form-group">{{ t('keys.groupLabel') }}</label>
-          <Select
-            :key="showEditModal ? 'edit' : createProvider"
-            id="key-form-group"
-            :aria-label="t('keys.groupLabel')"
-            v-model="formData.group_id"
-            :options="formGroupOptions"
-            :placeholder="t('keys.selectGroup')"
-            :empty-text="t('common.noGroupsAvailable')"
-            :searchable="true"
-            :search-placeholder="t('keys.searchGroup')"
-            :disabled="showEditModal && selectedKey !== null && isManagedOpenClawKey(selectedKey)"
-            data-testid="key-form-group"
-          >
-            <template #selected="{ option }">
-              <GroupBadge
-                v-if="option"
-                :name="(option as unknown as GroupOption).label"
-                :platform="(option as unknown as GroupOption).platform"
-                :subscription-type="(option as unknown as GroupOption).subscriptionType"
-                :rate-multiplier="(option as unknown as GroupOption).rate"
-                :user-rate-multiplier="(option as unknown as GroupOption).userRate"
-                :peak-rate-enabled="(option as unknown as GroupOption).peakRateEnabled"
-                :peak-start="(option as unknown as GroupOption).peakStart"
-                :peak-end="(option as unknown as GroupOption).peakEnd"
-                :peak-rate-multiplier="(option as unknown as GroupOption).peakRateMultiplier"
-              />
-              <span v-else class="text-gray-400">{{ showEditModal && isManagedOpenClawKey(selectedKey) ? 'openai-龙虾 · Claw Hub' : t('keys.selectGroup') }}</span>
-            </template>
-            <template #option="{ option, selected }">
-              <GroupOptionItem
-                :name="(option as unknown as GroupOption).label"
-                :platform="(option as unknown as GroupOption).platform"
-                :subscription-type="(option as unknown as GroupOption).subscriptionType"
-                :rate-multiplier="(option as unknown as GroupOption).rate"
-                :user-rate-multiplier="(option as unknown as GroupOption).userRate"
-                :peak-rate-enabled="(option as unknown as GroupOption).peakRateEnabled"
-                :peak-start="(option as unknown as GroupOption).peakStart"
-                :peak-end="(option as unknown as GroupOption).peakEnd"
-                :peak-rate-multiplier="(option as unknown as GroupOption).peakRateMultiplier"
-                :description="(option as unknown as GroupOption).description"
-                :selected="selected"
-              />
-            </template>
-          </Select>
-        </div>
-
-        <!-- Custom Key Section (only for create) -->
-        <div v-if="!showEditModal" class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label :for="`${fieldId}-custom-key-enabled`" class="input-label mb-0">{{ t('keys.customKeyLabel') }}</label>
-            <Toggle :id="`${fieldId}-custom-key-enabled`" v-model="formData.use_custom_key" :aria-label="t('keys.customKeyLabel')" />
-          </div>
-          <div v-if="formData.use_custom_key">
-            <input :aria-label="t('keys.customKeyLabel')"
-              v-model="formData.custom_key"
-              type="text"
-              class="input font-mono"
-              :placeholder="t('keys.customKeyPlaceholder')"
-              :class="{ 'border-red-500 dark:border-red-500': customKeyError }"
-            />
-            <p v-if="customKeyError" class="mt-1 text-sm text-red-500">{{ customKeyError }}</p>
-            <p v-else class="input-hint">{{ t('keys.customKeyHint') }}</p>
-          </div>
-        </div>
-
-        <div v-if="showEditModal">
-          <label :for="`${fieldId}-form-data-status`" class="input-label">{{ t('keys.statusLabel') }}</label>
-          <Select :id="`${fieldId}-form-data-status`"
-            v-model="formData.status"
-            :options="statusOptions"
-            :placeholder="t('keys.selectStatus')"
-          />
-        </div>
-
-        <!-- IP Restriction Section -->
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label :for="`${fieldId}-switch-form-data-enable-ip-restriction`" class="input-label mb-0">{{ t('keys.ipRestriction') }}</label>
-            <Toggle :id="`${fieldId}-switch-form-data-enable-ip-restriction`" v-model="formData.enable_ip_restriction" :aria-label="t('keys.ipRestriction')" />
-          </div>
-
-          <div v-if="formData.enable_ip_restriction" class="space-y-4 pt-2">
-            <div>
-              <label :for="`${fieldId}-form-data-ip-whitelist`" class="input-label">{{ t('keys.ipWhitelist') }}</label>
-              <textarea :id="`${fieldId}-form-data-ip-whitelist`"
-                v-model="formData.ip_whitelist"
-                rows="3"
-                class="input font-mono text-sm"
-                :placeholder="t('keys.ipWhitelistPlaceholder')"
-              />
-              <p class="input-hint">{{ t('keys.ipWhitelistHint') }}</p>
+                <template #selected="{ option }">
+                  <GroupBadge
+                    v-if="option"
+                    :name="(option as unknown as GroupOption).label"
+                    :platform="(option as unknown as GroupOption).platform"
+                    :subscription-type="(option as unknown as GroupOption).subscriptionType"
+                    :rate-multiplier="(option as unknown as GroupOption).rate"
+                    :user-rate-multiplier="(option as unknown as GroupOption).userRate"
+                    :peak-rate-enabled="(option as unknown as GroupOption).peakRateEnabled"
+                    :peak-start="(option as unknown as GroupOption).peakStart"
+                    :peak-end="(option as unknown as GroupOption).peakEnd"
+                    :peak-rate-multiplier="(option as unknown as GroupOption).peakRateMultiplier"
+                  />
+                  <span v-else class="ag-key-unset">{{ showEditModal && isManagedOpenClawKey(selectedKey) ? 'openai-龙虾 · Claw Hub' : t('keys.selectGroup') }}</span>
+                </template>
+                <template #option="{ option, selected }">
+                  <GroupOptionItem
+                    :name="(option as unknown as GroupOption).label"
+                    :platform="(option as unknown as GroupOption).platform"
+                    :subscription-type="(option as unknown as GroupOption).subscriptionType"
+                    :rate-multiplier="(option as unknown as GroupOption).rate"
+                    :user-rate-multiplier="(option as unknown as GroupOption).userRate"
+                    :peak-rate-enabled="(option as unknown as GroupOption).peakRateEnabled"
+                    :peak-start="(option as unknown as GroupOption).peakStart"
+                    :peak-end="(option as unknown as GroupOption).peakEnd"
+                    :peak-rate-multiplier="(option as unknown as GroupOption).peakRateMultiplier"
+                    :description="(option as unknown as GroupOption).description"
+                    :selected="selected"
+                  />
+                </template>
+              </Select>
             </div>
 
             <div>
-              <label :for="`${fieldId}-form-data-ip-blacklist`" class="input-label">{{ t('keys.ipBlacklist') }}</label>
-              <textarea :id="`${fieldId}-form-data-ip-blacklist`"
-                v-model="formData.ip_blacklist"
-                rows="3"
-                class="input font-mono text-sm"
-                :placeholder="t('keys.ipBlacklistPlaceholder')"
-              />
-              <p class="input-hint">{{ t('keys.ipBlacklistHint') }}</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Quota Limit Section -->
-        <div class="space-y-3">
-          <label :for="`${fieldId}-form-data-quota`" class="input-label">{{ t('keys.quotaLimit') }}</label>
-          <!-- Switch commented out - always show input, 0 = unlimited
-          <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.quotaLimit') }}</label>
-            <Toggle v-model="formData.enable_quota" :aria-label="t('keys.quotaLimit')" />
-          </div>
-          -->
-
-          <div class="space-y-4">
-            <div>
-              <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">¥</span>
-                <CurrencyInput :id="`${fieldId}-form-data-quota`"
+              <label :for="`${fieldId}-form-data-quota`" class="input-label">{{ t('keys.quotaLimit') }}</label>
+              <div class="ag-key-money">
+                <CurrencyInput
+                  :id="`${fieldId}-form-data-quota`"
                   v-model.number="formData.quota"
                   type="number"
                   step="any"
                   min="0"
-                  class="input pl-7"
-                  :placeholder="t('keys.quotaAmountPlaceholder')"
+                  class="input"
+                  :placeholder="t('keys.unlimited')"
                 />
               </div>
               <p class="input-hint">{{ t('keys.quotaAmountHint') }}</p>
             </div>
-
-            <!-- Quota used display (only in edit mode) -->
-            <div v-if="showEditModal && selectedKey && selectedKey.quota > 0">
-              <label class="input-label">{{ t('keys.quotaUsed') }}</label>
-              <div class="flex items-center gap-2">
-                <div class="flex-1 rounded-lg bg-gray-100 px-3 py-2 dark:bg-dark-700">
-                  <span class="font-medium text-gray-900 dark:text-white">
-                    ¥{{ cnyNumber(selectedKey.quota_used ?? 0, 4) }}
-                  </span>
-                  <span class="mx-2 text-gray-400">/</span>
-                  <span class="text-gray-500 dark:text-gray-400">
-                    ¥{{ cnyNumber(selectedKey.quota ?? 0, 2) }}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  @click="confirmResetQuota"
-                  class="btn btn-secondary text-sm"
-                  :title="t('keys.resetQuotaUsed')"
-                >
-                  {{ t('keys.reset') }}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Rate Limit Section -->
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label :for="`${fieldId}-switch-form-data-enable-rate-limit`" class="input-label mb-0">{{ t('keys.rateLimitSection') }}</label>
-            <Toggle :id="`${fieldId}-switch-form-data-enable-rate-limit`" v-model="formData.enable_rate_limit" :aria-label="t('keys.rateLimitSection')" />
           </div>
 
-          <div v-if="formData.enable_rate_limit" class="space-y-4 pt-2">
-            <p class="input-hint -mt-2">{{ t('keys.rateLimitHint') }}</p>
-            <!-- 5-Hour Limit -->
-            <div>
-              <label :for="`${fieldId}-form-data-rate-limit-5h`" class="input-label">{{ t('keys.rateLimit5h') }}</label>
-              <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">¥</span>
-                <CurrencyInput :id="`${fieldId}-form-data-rate-limit-5h`"
-                  v-model.number="formData.rate_limit_5h"
-                  type="number"
-                  step="any"
-                  min="0"
-                  class="input pl-7"
-                  :placeholder="'0'"
-                />
-              </div>
-              <!-- Usage info (edit mode only) -->
-              <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_5h > 0" class="mt-2">
-                <div class="flex items-center gap-2">
-                  <div class="flex-1 rounded-lg bg-gray-100 px-3 py-2 dark:bg-dark-700 text-sm">
-                    <span :class="[
-                      'font-medium',
-                      selectedKey.usage_5h >= selectedKey.rate_limit_5h ? 'text-red-500' :
-                      selectedKey.usage_5h >= selectedKey.rate_limit_5h * 0.8 ? 'text-yellow-500' :
-                      'text-gray-900 dark:text-white'
-                    ]">
-                      ¥{{ cnyNumber(selectedKey.usage_5h ?? 0, 4) }}
-                    </span>
-                    <span class="mx-2 text-gray-400">/</span>
-                    <span class="text-gray-500 dark:text-gray-400">
-                      ¥{{ cnyNumber(selectedKey.rate_limit_5h ?? 0, 2) }}
-                    </span>
-                  </div>
-                </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                  <div
-                    :class="[
-                      'h-full rounded-full transition-all',
-                      selectedKey.usage_5h >= selectedKey.rate_limit_5h ? 'bg-red-500' :
-                      selectedKey.usage_5h >= selectedKey.rate_limit_5h * 0.8 ? 'bg-yellow-500' :
-                      'bg-green-500'
-                    ]"
-                    :style="{ width: Math.min((selectedKey.usage_5h / selectedKey.rate_limit_5h) * 100, 100) + '%' }"
-                  />
-                </div>
+          <!-- What the key has spent against each limit it has, and the way back to zero -->
+          <SetSection v-if="keyReadings.length" :title="t('keys.usage')" bare>
+            <div class="ag-rooms" :style="{ '--ag-rooms': keyReadings.length }" data-stack>
+              <div v-for="reading in keyReadings" :key="reading.label" class="ag-key-reading">
+                <QuotaReading :label="reading.label" :used="reading.used" :limit="reading.limit" :reset="reading.reset" />
               </div>
             </div>
-
-            <!-- Daily Limit -->
-            <div>
-              <label :for="`${fieldId}-form-data-rate-limit-1d`" class="input-label">{{ t('keys.rateLimit1d') }}</label>
-              <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">¥</span>
-                <CurrencyInput :id="`${fieldId}-form-data-rate-limit-1d`"
-                  v-model.number="formData.rate_limit_1d"
-                  type="number"
-                  step="any"
-                  min="0"
-                  class="input pl-7"
-                  :placeholder="'0'"
-                />
-              </div>
-              <!-- Usage info (edit mode only) -->
-              <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_1d > 0" class="mt-2">
-                <div class="flex items-center gap-2">
-                  <div class="flex-1 rounded-lg bg-gray-100 px-3 py-2 dark:bg-dark-700 text-sm">
-                    <span :class="[
-                      'font-medium',
-                      selectedKey.usage_1d >= selectedKey.rate_limit_1d ? 'text-red-500' :
-                      selectedKey.usage_1d >= selectedKey.rate_limit_1d * 0.8 ? 'text-yellow-500' :
-                      'text-gray-900 dark:text-white'
-                    ]">
-                      ¥{{ cnyNumber(selectedKey.usage_1d ?? 0, 4) }}
-                    </span>
-                    <span class="mx-2 text-gray-400">/</span>
-                    <span class="text-gray-500 dark:text-gray-400">
-                      ¥{{ cnyNumber(selectedKey.rate_limit_1d ?? 0, 2) }}
-                    </span>
-                  </div>
-                </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                  <div
-                    :class="[
-                      'h-full rounded-full transition-all',
-                      selectedKey.usage_1d >= selectedKey.rate_limit_1d ? 'bg-red-500' :
-                      selectedKey.usage_1d >= selectedKey.rate_limit_1d * 0.8 ? 'bg-yellow-500' :
-                      'bg-green-500'
-                    ]"
-                    :style="{ width: Math.min((selectedKey.usage_1d / selectedKey.rate_limit_1d) * 100, 100) + '%' }"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <!-- 7-Day Limit -->
-            <div>
-              <label :for="`${fieldId}-form-data-rate-limit-7d`" class="input-label">{{ t('keys.rateLimit7d') }}</label>
-              <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">¥</span>
-                <CurrencyInput :id="`${fieldId}-form-data-rate-limit-7d`"
-                  v-model.number="formData.rate_limit_7d"
-                  type="number"
-                  step="any"
-                  min="0"
-                  class="input pl-7"
-                  :placeholder="'0'"
-                />
-              </div>
-              <!-- Usage info (edit mode only) -->
-              <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_7d > 0" class="mt-2">
-                <div class="flex items-center gap-2">
-                  <div class="flex-1 rounded-lg bg-gray-100 px-3 py-2 dark:bg-dark-700 text-sm">
-                    <span :class="[
-                      'font-medium',
-                      selectedKey.usage_7d >= selectedKey.rate_limit_7d ? 'text-red-500' :
-                      selectedKey.usage_7d >= selectedKey.rate_limit_7d * 0.8 ? 'text-yellow-500' :
-                      'text-gray-900 dark:text-white'
-                    ]">
-                      ¥{{ cnyNumber(selectedKey.usage_7d ?? 0, 4) }}
-                    </span>
-                    <span class="mx-2 text-gray-400">/</span>
-                    <span class="text-gray-500 dark:text-gray-400">
-                      ¥{{ cnyNumber(selectedKey.rate_limit_7d ?? 0, 2) }}
-                    </span>
-                  </div>
-                </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                  <div
-                    :class="[
-                      'h-full rounded-full transition-all',
-                      selectedKey.usage_7d >= selectedKey.rate_limit_7d ? 'bg-red-500' :
-                      selectedKey.usage_7d >= selectedKey.rate_limit_7d * 0.8 ? 'bg-yellow-500' :
-                      'bg-green-500'
-                    ]"
-                    :style="{ width: Math.min((selectedKey.usage_7d / selectedKey.rate_limit_7d) * 100, 100) + '%' }"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <!-- Reset Rate Limit button (edit mode only) -->
-            <div v-if="showEditModal && selectedKey && (selectedKey.rate_limit_5h > 0 || selectedKey.rate_limit_1d > 0 || selectedKey.rate_limit_7d > 0)">
-              <button
-                type="button"
-                @click="confirmResetRateLimit"
-                class="btn btn-secondary text-sm"
-              >
+            <template v-if="quotaSpent || windowsSpent" #foot>
+              <button v-if="quotaSpent" type="button" class="btn btn-secondary" :title="t('keys.resetQuotaUsed')" @click="confirmResetQuota">
+                {{ t('keys.resetQuotaUsed') }}
+              </button>
+              <button v-if="windowsSpent" type="button" class="btn btn-secondary" @click="confirmResetRateLimit">
                 {{ t('keys.resetRateLimitUsage') }}
               </button>
-            </div>
-          </div>
-        </div>
+            </template>
+          </SetSection>
 
-        <label v-if="removingAllLimits" class="flex items-center gap-2">
-          <input v-model="confirmUnlimited" type="checkbox" required />
-          {{ t('harness.confirmUnlimited') }}
-        </label>
-        <p v-if="limitsConflict" role="alert" class="text-sm text-red-600">{{ t('harness.reviewChanges') }}</p>
+          <SetSection v-if="!showEditModal" :title="t('keys.customKeyLabel')">
+            <template #right><Toggle v-model="formData.use_custom_key" compact :aria-label="t('keys.customKeyLabel')" /></template>
+            <template v-if="formData.use_custom_key" #default>
+              <div class="ag-wide">
+                <input
+                  v-model="formData.custom_key"
+                  type="text"
+                  class="input font-mono"
+                  :aria-label="t('keys.customKeyLabel')"
+                  :aria-invalid="customKeyError ? true : undefined"
+                  :aria-describedby="`${fieldId}-custom-key-note`"
+                  :placeholder="t('keys.customKeyPlaceholder')"
+                />
+                <p v-if="customKeyError" :id="`${fieldId}-custom-key-note`" class="ag-key-error" role="alert">{{ customKeyError }}</p>
+                <p v-else :id="`${fieldId}-custom-key-note`" class="input-hint">{{ t('keys.customKeyHint') }}</p>
+              </div>
+            </template>
+          </SetSection>
 
-        <!-- Expiration Section -->
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label :for="`${fieldId}-switch-form-data-enable-expiration`" class="input-label mb-0">{{ t('keys.expiration') }}</label>
-            <Toggle :id="`${fieldId}-switch-form-data-enable-expiration`" v-model="formData.enable_expiration" :aria-label="t('keys.expiration')" />
-          </div>
+          <SetSection :title="t('keys.rateLimitSection')" bare>
+            <template #right><Toggle v-model="formData.enable_rate_limit" compact :aria-label="t('keys.rateLimitSection')" /></template>
+            <template v-if="formData.enable_rate_limit" #default>
+              <div class="ag-key-thirds">
+                <div v-for="period in rateWindows" :key="period">
+                  <label :for="`${fieldId}-form-data-rate-limit-${period}`" class="input-label">{{ t(`keys.rateLimit${period}`) }}</label>
+                  <div class="ag-key-money">
+                    <CurrencyInput
+                      :id="`${fieldId}-form-data-rate-limit-${period}`"
+                      v-model.number="formData[`rate_limit_${period}`]"
+                      type="number"
+                      step="any"
+                      min="0"
+                      class="input"
+                      :placeholder="t('keys.unlimited')"
+                    />
+                  </div>
+                  <p class="input-hint">{{ t('keys.rateLimitHint') }}</p>
+                </div>
+              </div>
+            </template>
+          </SetSection>
 
-          <div v-if="formData.enable_expiration" class="space-y-4 pt-2">
-            <!-- Quick select buttons (for both create and edit mode) -->
-            <div class="flex flex-wrap gap-2">
-              <button
-                v-for="days in ['7', '30', '90']"
-                :key="days"
-                type="button"
-                @click="setExpirationDays(parseInt(days))"
-                :class="[
-                  'rounded-lg px-3 py-1.5 text-sm transition-colors',
-                  formData.expiration_preset === days
-                    ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600'
-                ]"
-              >
-                {{ showEditModal ? t('keys.extendDays', { days }) : t('keys.expiresInDays', { days }) }}
-              </button>
-              <button
-                type="button"
-                @click="formData.expiration_preset = 'custom'"
-                :class="[
-                  'rounded-lg px-3 py-1.5 text-sm transition-colors',
-                  formData.expiration_preset === 'custom'
-                    ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600'
-                ]"
-              >
-                {{ t('keys.customDate') }}
-              </button>
-            </div>
+          <SetSection :title="t('keys.ipRestriction')">
+            <template #right><Toggle v-model="formData.enable_ip_restriction" compact :aria-label="t('keys.ipRestriction')" /></template>
+            <template v-if="formData.enable_ip_restriction" #default>
+              <div>
+                <label :for="`${fieldId}-form-data-ip-whitelist`" class="input-label">{{ t('keys.ipWhitelist') }}</label>
+                <textarea
+                  :id="`${fieldId}-form-data-ip-whitelist`"
+                  v-model="formData.ip_whitelist"
+                  rows="3"
+                  class="input font-mono"
+                  :placeholder="t('keys.ipWhitelistPlaceholder')"
+                />
+                <p class="input-hint">{{ t('keys.ipWhitelistHint') }}</p>
+              </div>
+              <div>
+                <label :for="`${fieldId}-form-data-ip-blacklist`" class="input-label">{{ t('keys.ipBlacklist') }}</label>
+                <textarea
+                  :id="`${fieldId}-form-data-ip-blacklist`"
+                  v-model="formData.ip_blacklist"
+                  rows="3"
+                  class="input font-mono"
+                  :placeholder="t('keys.ipBlacklistPlaceholder')"
+                />
+                <p class="input-hint">{{ t('keys.ipBlacklistHint') }}</p>
+              </div>
+            </template>
+          </SetSection>
 
-            <!-- Date picker (always show for precise adjustment) -->
-            <div>
-              <label :for="`${fieldId}-form-data-expiration-date`" class="input-label">{{ t('keys.expirationDate') }}</label>
-              <input :id="`${fieldId}-form-data-expiration-date`"
-                v-model="formData.expiration_date"
-                type="datetime-local"
-                class="input"
-              />
-              <p class="input-hint">{{ t('keys.expirationDateHint') }}</p>
-            </div>
+          <SetSection :title="t('keys.expiration')" bare>
+            <template #right><Toggle v-model="formData.enable_expiration" compact :aria-label="t('keys.expiration')" /></template>
+            <template v-if="formData.enable_expiration" #default>
+              <div class="ag-sections">
+                <div class="ag-rooms" style="--ag-rooms: 3" role="group" :aria-label="t('keys.expiration')">
+                  <button
+                    v-for="days in (['7', '30', '90'] as const)"
+                    :key="days"
+                    type="button"
+                    class="ag-choice"
+                    :aria-pressed="formData.expiration_preset === days"
+                    @click="setExpirationDays(parseInt(days))"
+                  >
+                    <span class="ag-choice-label">{{ showEditModal ? t('keys.extendDays', { days }) : t('keys.expiresInDays', { days }) }}</span>
+                  </button>
+                </div>
+                <div class="ag-form ag-key-band">
+                  <div class="ag-wide">
+                    <label :for="`${fieldId}-form-data-expiration-date`" class="input-label">{{ t('keys.expirationDate') }}</label>
+                    <input
+                      :id="`${fieldId}-form-data-expiration-date`"
+                      v-model="formData.expiration_date"
+                      type="datetime-local"
+                      class="input"
+                      @input="formData.expiration_preset = 'custom'"
+                    />
+                    <!-- The stored date is said only while the field above holds another one -->
+                    <p v-if="storedExpiration" class="input-hint" data-keep>{{ t('keys.currentExpiration') }} {{ storedExpiration }}</p>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </SetSection>
 
-            <!-- Current expiration display (only in edit mode) -->
-            <div v-if="showEditModal && selectedKey?.expires_at" class="text-sm">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('keys.currentExpiration') }}: </span>
-              <span class="font-medium text-gray-900 dark:text-white">
-                {{ formatDateTime(selectedKey.expires_at) }}
-              </span>
-            </div>
-          </div>
+          <label v-if="removingAllLimits" class="ag-key-note ag-key-confirm">
+            <input v-model="confirmUnlimited" type="checkbox" required />
+            <span>{{ t('harness.confirmUnlimited') }}</span>
+          </label>
+          <p v-if="limitsConflict" role="alert" class="ag-key-note ag-key-error">{{ t('harness.reviewChanges') }}</p>
         </div>
       </form>
       <template #footer>
-        <div class="flex justify-end gap-3">
-          <button @click="closeModals" type="button" class="btn btn-secondary">
-            {{ t('common.cancel') }}
-          </button>
-          <button
-            form="key-form"
-            type="submit"
-            :disabled="submitting"
-            class="btn btn-primary"
-          >
-            <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-            {{
-              submitting
-                ? t('keys.saving')
-                : showEditModal
-                  ? t('common.update')
-                  : t('common.create')
-            }}
-          </button>
-        </div>
+        <button type="button" class="btn btn-secondary" @click="closeModals">{{ t('common.cancel') }}</button>
+        <button form="key-form" type="submit" :disabled="submitting" class="btn btn-primary">
+          {{ submitting ? t('keys.saving') : showEditModal ? t('common.update') : t('common.create') }}
+        </button>
       </template>
     </BaseDialog>
 
@@ -843,7 +582,7 @@
     <ConfirmDialog
       :show="showResetQuotaDialog"
       :title="t('keys.resetQuotaTitle')"
-      :message="t('keys.resetQuotaConfirmMessage', { name: selectedKey?.name, used: cnyNumber(selectedKey?.quota_used, 4) })"
+      :message="t('keys.resetQuotaConfirmMessage', { name: selectedKey?.name, used: scanCost(selectedKey?.quota_used ?? 0) })"
       :confirm-text="t('keys.reset')"
       :cancel-text="t('common.cancel')"
       :danger="true"
@@ -901,27 +640,24 @@
         data-testid="key-group-picker"
         style="pointer-events: auto !important;"
       >
-        <!-- Shared viewport placement handles content width, scrolling, rotation
-             and keyboard bounds; the current group and pending state stay clear. -->
-        <div class="ag-group-picker-head">
-          <strong>{{ t('keys.groupPicker.title', { name: selectedKeyForGroup?.name ?? '' }) }}</strong>
-          <button type="button" class="btn btn-ghost btn-icon ag-group-picker-close" :aria-label="t('common.close')" data-testid="key-group-picker-close" @click="closeGroupPicker(true)"><Icon name="x" size="md" aria-hidden="true" /></button>
+        <!-- The same parts as a dialog's head and a select's list. Shared viewport placement handles width, scrolling,
+             rotation and keyboard bounds; the current group and pending state stay clear. -->
+        <div class="modal-header ag-group-picker-head">
+          <strong class="modal-title">{{ t('keys.groupPicker.title', { name: selectedKeyForGroup?.name ?? '' }) }}</strong>
+          <button type="button" class="ag-group-picker-close" :aria-label="t('common.close')" data-testid="key-group-picker-close" @click="closeGroupPicker(true)"><Icon name="x" size="md" aria-hidden="true" /></button>
+        </div>
+        <div class="select-search">
+          <Icon name="search" size="sm" />
+          <input
+            v-model="groupSearchQuery"
+            :aria-label="t('keys.searchGroup')"
+            type="search"
+            class="select-search-input"
+            :placeholder="t('keys.searchGroup')"
+            @click.stop
+          />
         </div>
         <p v-if="groupUpdatingKeyId !== null" class="ag-group-picker-pending" role="status">{{ t('keys.groupPicker.saving') }}</p>
-        <!-- Search box -->
-        <div class="border-b border-gray-100 p-2 dark:border-dark-700">
-          <div class="relative">
-            <Icon name="search" size="sm" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              v-model="groupSearchQuery"
-              :aria-label="t('keys.searchGroup')"
-              type="search"
-              class="input w-full min-w-0 pl-8"
-              :placeholder="t('keys.searchGroup')"
-              @click.stop
-            />
-          </div>
-        </div>
         <!-- Group list -->
         <div ref="groupListRef" class="ag-group-picker-options">
           <button
@@ -930,14 +666,9 @@
             :disabled="groupUpdatingKeyId !== null"
             :aria-current="selectedKeyForGroup?.group_id === option.value || (!selectedKeyForGroup?.group_id && option.value === null) ? 'true' : undefined"
             @click="changeGroup(selectedKeyForGroup!, option.value)"
-            :class="[
-              'flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-colors',
-              'border-b border-gray-100 last:border-0 dark:border-dark-700',
-              selectedKeyForGroup?.group_id === option.value ||
-              (!selectedKeyForGroup?.group_id && option.value === null)
-                ? 'select-option-selected'
-                : 'hover:bg-gray-100 dark:hover:bg-dark-700'
-            ]"
+            type="button"
+            class="ag-key-group-option"
+            :class="{ 'select-option-selected': selectedKeyForGroup?.group_id === option.value || (!selectedKeyForGroup?.group_id && option.value === null) }"
             :title="option.description || undefined"
           >
             <GroupOptionItem
@@ -958,7 +689,7 @@
             />
           </button>
           <!-- Empty state when search has no results -->
-          <div v-if="filteredGroupOptions.length === 0" class="py-4 text-center text-sm text-gray-400 dark:text-gray-500">
+          <div v-if="filteredGroupOptions.length === 0" class="select-empty">
             {{ t('keys.noGroupFound') }}
           </div>
         </div>
@@ -974,7 +705,7 @@ import Toggle from '@/components/common/Toggle.vue'
 import { isManagedOpenClawGroup } from '@/utils/openclaw'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
-import { cnyNumber } from '@/utils/currency'
+import { cnyNumber, formatCny, groupReading } from '@/utils/currency'
 
 	import { useId, ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
@@ -987,7 +718,9 @@ import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import RecordToolbar from '@/components/layout/RecordToolbar.vue'
+import SelectionBand from '@/components/admin/SelectionBand.vue'
 import QuotaReading from '@/components/common/QuotaReading.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import DataTable from '@/components/common/DataTable.vue'
 	import Pagination from '@/components/common/Pagination.vue'
@@ -1008,15 +741,15 @@ import KeyCardActions from '@/components/keys/KeyCardActions.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
 import type { Column } from '@/components/common/types'
 import type { BatchApiKeyUsageStats } from '@/api/usage'
-import { formatDateTime } from '@/utils/format'
+import { formatDateTimeToMinute } from '@/utils/format'
 import MaskedKey from '@/components/keys/MaskedKey.vue'
-import { useElementSize, useMediaQuery } from '@vueuse/core'
+import { useElementSize, useEventListener, useMediaQuery } from '@vueuse/core'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
-import { platformBadgeLightClass } from '@/utils/platformColors'
 import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
 import CcSwitchImportModal from '@/components/keys/CcSwitchImportModal.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { useFloatingPanel } from '@/composables/useFloatingPanel'
+import { useCompactCards } from '@/composables/useCompactCards'
 
 const fieldId = useId()
 
@@ -1063,13 +796,15 @@ const allColumns = computed<Column[]>(() => [
 ])
 
 const ALWAYS_VISIBLE_COLUMNS = new Set(['name', 'actions'])
-const DEFAULT_HIDDEN_COLUMNS = ['id', 'rate_limit', 'last_used_at', 'last_used_ip']
+const DEFAULT_HIDDEN_COLUMNS = ['id', 'current_concurrency', 'rate_limit', 'last_used_at', 'last_used_ip', 'created_at']
 const HIDDEN_COLUMNS_KEY = 'api-key-hidden-columns'
 const COLUMN_SETTINGS_VERSION_KEY = 'api-key-column-settings-version'
-const COLUMN_SETTINGS_VERSION = 3
+const COLUMN_SETTINGS_VERSION = 4
 const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
   2: ['last_used_ip'],
-  3: ['id']
+  3: ['id'],
+  // The list opens on what people check: name, group, usage, expiry, status. The rest is one press away.
+  4: ['current_concurrency', 'created_at']
 }
 
 const toggleableColumns = computed(() =>
@@ -1140,12 +875,14 @@ const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 const keyPage = ref<InstanceType<typeof TablePageLayout> | null>(null)
 const { width: pageWidth } = useElementSize(keyPage)
 const desktop = useMediaQuery('(min-width: 1024px)')
-const compactCards = computed(() => desktop.value && pageWidth.value > 0 && pageWidth.value < 1120)
-const foldKey = computed(() => desktop.value && pageWidth.value >= 1120 && pageWidth.value < 1300 && isColumnVisible('key'))
+const compactCards = useCompactCards(keyPage)
+const foldKey = computed(() => desktop.value && pageWidth.value >= 900 && isColumnVisible('key'))
 const columns = computed<Column[]>(() =>
   allColumns.value.filter(col => ALWAYS_VISIBLE_COLUMNS.has(col.key) ||
     (isColumnVisible(col.key) && !(col.key === 'key' && foldKey.value)))
 )
+// More than the six columns the list opens with, or the wide one of the limits: equal shares no longer hold the words.
+const byWords = computed(() => columns.value.length > 6 || isColumnVisible('rate_limit'))
 
 const apiKeys = ref<ApiKey[]>([])
 const selectedIds = ref<number[]>([])
@@ -1202,6 +939,7 @@ const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
 const groupSelectorKeyId = ref<number | null>(null)
 const publicSettings = ref<PublicSettings | null>(null)
+const hasEndpoints = computed(() => Boolean(publicSettings.value?.api_base_url || publicSettings.value?.custom_endpoints?.length))
 const dropdownRef = ref<HTMLElement | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
 const groupListRef = ref<HTMLElement | null>(null)
@@ -1214,6 +952,11 @@ useFloatingPanel({
   width: 560,
   align: 'start',
   maxHeight: 640,
+})
+// A turned phone or its keyboard can push the row below the shorter window, and an open picker leaves with its row:
+// keep the row in sight as long as somebody is choosing.
+useEventListener(window, 'resize', () => {
+  if (groupSelectorKeyId.value !== null) groupButtonRefs.value.get(groupSelectorKeyId.value)?.scrollIntoView?.({ block: 'nearest' })
 })
 let abortController: AbortController | null = null
 
@@ -1323,6 +1066,32 @@ const onStatusFilterChange = (value: string | number | boolean | null) => {
   onFilterChange()
 }
 
+// What the edited key has spent against each limit it has.
+const keyReadings = computed(() => {
+  const key = selectedKey.value
+  if (!showEditModal.value || !key) return []
+  return [
+    ...(key.quota > 0 ? [{ label: t('keys.quota'), used: key.quota_used ?? 0, limit: key.quota, reset: '' }] : []),
+    ...rateWindows.filter((period) => key[`rate_limit_${period}`] > 0).map((period) => ({
+      label: period,
+      used: key[`usage_${period}`] ?? 0,
+      limit: key[`rate_limit_${period}`],
+      reset: formatResetTime(key[`reset_${period}_at`])
+    }))
+  ]
+})
+const quotaSpent = computed(() => Boolean(selectedKey.value && selectedKey.value.quota > 0 && selectedKey.value.quota_used > 0))
+const windowsSpent = computed(() => {
+  const key = selectedKey.value
+  return Boolean(key && rateWindows.some((period) => key[`rate_limit_${period}`] > 0 && key[`usage_${period}`] > 0))
+})
+
+// The stored expiry, while the date field holds another one.
+const storedExpiration = computed(() => {
+  const stored = showEditModal.value ? selectedKey.value?.expires_at : null
+  return stored && formatDateTimeLocal(stored) !== formData.value.expiration_date ? formatDateTimeToMinute(stored) : ''
+})
+
 // Convert groups to Select options format with rate multiplier and subscription type
 const groupOptions = computed(() =>
   groups.value.map((group) => ({
@@ -1398,12 +1167,16 @@ const isAbortError = (error: unknown) => {
   return name === 'AbortError' || code === 'ERR_CANCELED'
 }
 
+/** A list that could not be read is not an empty list, and must not say so. */
+const loadFailed = ref(false)
+
 const loadApiKeys = async () => {
   abortController?.abort()
   const controller = new AbortController()
   abortController = controller
   const { signal } = controller
   loading.value = true
+  loadFailed.value = false
   usageStats.value = {}
   usageLoading.value = false
   try {
@@ -1439,6 +1212,7 @@ const loadApiKeys = async () => {
     if (isAbortError(error)) {
       return
     }
+    loadFailed.value = true
     appStore.showError(t('keys.failedToLoad'))
   } finally {
     if (abortController === controller) {
@@ -1563,7 +1337,7 @@ const toggleKeyStatus = async (key: ApiKey) => {
 
 // Scan values (owner, 7 December 2026: "¥0.0000" on every row): whole zero, two places, and four only below a fen so
 // a tiny charge never reads as zero. The exact four-place figure stays in the title.
-const scanCost = (value: number) => (!value ? '0' : Math.abs(value) < 0.01 ? cnyNumber(value, 4) : cnyNumber(value, 2))
+const scanCost = (value: number) => (!value ? '0' : groupReading(cnyNumber(value, Math.abs(value) < 0.01 ? 4 : 2)))
 
 // Routes the set-up flows can write (Default = the configured default address, '' keeps each flow's own fallback),
 // the same list the endpoint section shows and CC Switch offers.
@@ -1834,6 +1608,12 @@ const setExpirationDays = (days: number) => {
   formData.value.expiration_date = formatDateTimeLocal(expDate.toISOString())
 }
 
+// Turning the expiry on for a new key fills in the preset it shows as chosen, so the date is never an empty promise.
+watch(() => formData.value.enable_expiration, (enabled) => {
+  const { expiration_date: date, expiration_preset: preset } = formData.value
+  if (enabled && showCreateModal.value && !date && preset !== 'custom') setExpirationDays(Number(preset))
+})
+
 // Reset quota used for an API key
 const resetQuotaUsed = async () => {
   const key = selectedKey.value
@@ -1892,6 +1672,10 @@ const importToCcswitch = (row: ApiKey) => {
 
 const rateWindows = ['5h', '1d', '7d'] as const
 
+// The gateway refuses a key the moment its date has passed; the stored status may still say active then.
+const isPast = (value: string | null | undefined) => Boolean(value) && new Date(value!).getTime() < now.value.getTime()
+const keyState = (key: ApiKey) => key.status === 'active' && isPast(key.expires_at) ? 'expired' : key.status
+
 function formatResetTime(resetAt: string | null | undefined): string {
   if (!resetAt) return ''
   const diff = new Date(resetAt).getTime() - now.value.getTime()
@@ -1922,14 +1706,86 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* The create and edit dialog: only what the shared parts do not draw. */
+.ag-key-band, .ag-key-thirds, .ag-key-reading, .ag-key-note { background: var(--ag-paper); }
+.ag-key-providers { min-width: 0; margin: 0; padding: 0; background: var(--ag-rule); }
+.ag-key-provider { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: calc(var(--ag-u) * 6); padding: var(--ag-u) 8px; text-align: center; cursor: pointer; }
+.ag-key-provider-marks { display: flex; align-items: center; justify-content: center; gap: var(--ag-u); height: 24px; }
+/* The chosen provider opens into the fields it decides, like any chosen tab. */
+.ag-key-provider:has(:checked) { font-weight: 700; }
+.ag-key-provider:has(:checked)::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--ag-zone); }
+.ag-key-provider:has(:checked)::after { content: ''; position: absolute; inset: auto 0 -1px; height: 1px; background: var(--ag-paper); }
+.ag-key-provider:has(:focus-visible) { outline: 2px solid var(--ag-ink); outline-offset: -5px; }
+:root body .ag-key-provider:has(:disabled):not(#ag) { cursor: not-allowed; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+.ag-key-note { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: var(--ag-band); margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; }
+.ag-key-providers > .ag-key-note { border-top: 1px solid var(--ag-rule); }
+:root body .ag-key-error:not(#ag) { color: var(--ag-crit-ink) !important; }
+p.ag-key-error:not(.ag-key-note) { margin: 8px 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+.ag-key-money { position: relative; }
+.ag-key-money::before { content: '¥'; position: absolute; z-index: 1; top: 50%; left: 17px; transform: translateY(-50%); pointer-events: none; }
+:root body .ag-key-money > .input:not(#ag) { padding-inline-start: 36px; }
+:root body .ag-key-band .ag-group-badge:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-weight: 400; }
+:root body .ag-key-unset:not(#ag) { color: color-mix(in srgb, currentColor 65%, transparent) !important; }
+.ag-key-reading { padding: var(--ag-u) calc(var(--ag-u) * 1.5); }
+.ag-key-thirds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-u) calc(var(--ag-u) * 1.5); padding: calc(var(--ag-u) * 1.5); }
+@media (max-width: 767px) {
+  /* Two rows of providers: under the first row stands another provider, not the fields. */
+  .ag-key-provider:nth-child(-n + 2):has(:checked)::after { content: none; }
+  .ag-key-thirds { grid-template-columns: minmax(0, 1fr); padding: var(--ag-u); }
+  .ag-key-reading { padding-inline: var(--ag-u); }
+}
+/* The list. */
+/* The picker's name stands level with its close mark, on one line or two. */
+:root body .ag-group-picker-head > .modal-title:not(#ag):not(#ag) { align-self: center; }
+/* The group picker's rows: name at the left wall, rate at the right. */
+:root body .ag-key-group-option:not(#ag) { display: flex; align-items: center; width: 100%; min-height: 64px; padding: 8px calc(var(--ag-u) * 1.5) 7px; text-align: left; }
+.ag-key-group-option + .ag-key-group-option { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+.ag-key-group-option:not(.select-option-selected):is(:hover, :focus-visible) { background: var(--ag-paper-2); }
+.select-search { flex: none; }
+:root body .ag-key-reset:not(#ag) { min-height: 24px; text-decoration: underline; text-underline-offset: 4px; }
+:root body .ag-key-past:not(#ag) { color: var(--ag-crit-ink) !important; }
+.ag-key-limits, .ag-key-windows { display: grid; gap: 8px; }
+.ag-key-limits > .ag-key-reset { justify-self: center; }
+@media (max-width: 1023px) { :root body .ag-key-limits > .ag-key-reset:not(#ag) { min-height: var(--ag-control); padding-inline: var(--ag-u); } }
 .ag-key-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-wrap: pretty; }
 .ag-key-usage { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-.ag-key-usage > div:not(.ag-meter) { justify-content: space-between; flex-wrap: wrap; }
-.ag-key-usage > div > span { white-space: nowrap; }
 @media (min-width: 1024px) {
-  td .ag-key-name { max-width: clamp(12ch, 11cqi, 20ch); }
-  td .ag-key-group { max-width: clamp(146px, 13cqi, 245px); }
-  td .ag-key-usage, td .ag-key-limits { width: clamp(166px, 14cqi, 244px); }
+  /* One line for the name, one for the key: every row is as tall as the next. The whole name is its title. */
+  :root body .ag-keys-page :deep(.table-wrapper td):not(#ag):not(#ag) { height: 64px; padding-block: 4px 3px !important; }
+  td .ag-key-name { max-width: 100%; }
+  td .ag-key-name :deep(.ag-record-name) { min-width: 0; }
+  td .ag-key-name :deep(span.ag-record-name) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  td .ag-key-name :deep(details.ag-record-name:not([open]) > summary > span) { -webkit-line-clamp: 1; }
+  td .ag-key-group { display: flex; justify-content: center; }
+  :root body td .ag-key-group-button:not(#ag) { min-height: 40px; }
+  /* A group carries its rate and often a struck one: it needs more of the row than a key's name. One line; the title has the rest. */
+  :root body .ag-keys-page :deep(.table-wrapper tr > [data-column='name']):not(#ag):not(#ag) { width: 18%; }
+  :root body .ag-keys-page :deep(.table-wrapper tr > [data-column='group']):not(#ag):not(#ag) { width: 22%; }
+  /* Once shares of the frame no longer hold their words (byWords), a column is as wide as what it says, and what the window
+     does not hold scrolls under the name and the acts. */
+  :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper table):not(#ag):not(#ag) { min-width: max-content; table-layout: auto; }
+  :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column]:not([data-column='select'], [data-column='actions'])):not(#ag):not(#ag) { width: auto; padding-inline: 8px !important; }
+  :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column][data-column='name']):not(#ag):not(#ag) { width: 180px; padding-inline: 4px 12px !important; }
+  :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column][data-column='group']):not(#ag):not(#ag) { width: 196px; }
+  :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column][data-column='usage']):not(#ag):not(#ag) { width: 204px; }
+  :root body .ag-keys-page[data-columns='words'] :deep(.table-wrapper tr > [data-column][data-column='status']):not(#ag):not(#ag) { width: 92px; }
+  /* The windows of a key are a ledger: a line each over its own meter, the reset beside them, and the row stays as tall as the rest. */
+  :root body .ag-keys-page :deep(.table-wrapper td[data-column='rate_limit']):not(#ag):not(#ag) { padding-block: 2px 1px !important; }
+  td .ag-key-limits { display: grid; grid-template-columns: minmax(238px, max-content) auto; align-items: center; justify-content: center; column-gap: 12px; }
+  td .ag-key-windows { gap: 0; }
+  td .ag-key-windows > .ag-quota-reading { grid-template-columns: minmax(0, 1fr) 70px; grid-template-rows: 16px 2px; gap: 1px 12px; height: 20px; }
+  :root body td .ag-key-windows > .ag-quota-reading :deep(:is(.ag-quota-values, .ag-quota-reset)):not(#ag):not(#ag) { flex-wrap: nowrap; line-height: 16px; white-space: nowrap; }
+  :root body td .ag-key-windows > .ag-quota-reading > :deep(.ag-quota-reset):not(#ag):not(#ag) { grid-area: 1 / 2; justify-content: flex-start; }
+  :root body td .ag-key-windows > .ag-quota-reading > :deep(.ag-meter-track):not(#ag):not(#ag) { grid-area: 2 / 1 / auto / -1; height: 2px; border: 0 !important; background: color-mix(in srgb, currentColor 14%, transparent) !important; }
+  :root body td .ag-key-group-button :deep(.ag-group-name):not(#ag) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Very large amounts take two lines rather than their neighbour's room. */
+  td .ag-key-spend { flex-wrap: wrap; }
+  /* A second label (peak hours) stands under the first, in one piece. */
+  td .ag-key-group-button :deep(.ag-badge-label) { max-width: none; white-space: nowrap; }
+  td .ag-key-group-button :deep(.ag-group-badge:has(.ag-badge-label + .ag-badge-label)) { flex-wrap: wrap; justify-content: center; width: min-content; min-width: 128px; gap: 0 8px; }
+  td .ag-key-group-button :deep(.ag-badge-label + .ag-badge-label) { padding: 0; border: 0 !important; }
+  td .ag-key-usage { width: 192px; max-width: 100%; margin-inline: auto; }
+  .ag-keys-page[data-columns='words'] td .ag-key-usage { width: 188px; }
   .ag-keys-page :deep(th[data-column='current_concurrency'] > div > span:first-child) {
     max-width: 11ch;
     white-space: normal;

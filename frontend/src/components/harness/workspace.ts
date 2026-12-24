@@ -28,6 +28,9 @@ export function computersOf(employee: HarnessEmployee) {
   return employee.devices.filter(d => d.id && d.employee_id === employee.id)
 }
 
+/** The name its owner gave it, or the one it gave itself. */
+export const computerName = (d: HarnessDevice) => d.alias || d.hostname || ''
+
 export function isApproved({ employee, device }: ManagedComputer) {
   return employee.status === 'active' && device.status === 'active' && device.reauthorize_required === false
 }
@@ -76,12 +79,26 @@ export function employeeMatches(e: HarnessEmployee, query: string, includeRevoke
       .flatMap(d => [d.alias, d.hostname, d.id.slice(-8)]))
 }
 
+const dollars = { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' } as const
+
+/** An amount to its last decimal. */
 export function money(amount: number, locale: string) {
-  return Number.isFinite(amount)
-    ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 8 }).format(amount)
-    : '—'
+  return Number.isFinite(amount) ? new Intl.NumberFormat(locale, { ...dollars, maximumFractionDigits: 8 }).format(amount) : '—'
+}
+
+/** An amount as a column has room for it: to the cent, a whole limit without decimals, a trace never as nothing. Its title says `money`. */
+export function cents(amount: number, locale: string, limit = false) {
+  if (!Number.isFinite(amount)) return '—'
+  const minimumFractionDigits = limit && Number.isInteger(amount) ? 0 : 2
+  const write = new Intl.NumberFormat(locale, { ...dollars, minimumFractionDigits, maximumFractionDigits: 2 })
+  return amount > 0 && amount < 0.01 ? '<' + write.format(0.01) : write.format(amount)
 }
 
 export function date(value: string, locale: string) {
-  return Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(locale) : '—'
+  return Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(locale,
+    { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '—'
+}
+
+export function day(value: string, locale: string) {
+  return Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleDateString(locale, { dateStyle: 'short' }) : '—'
 }

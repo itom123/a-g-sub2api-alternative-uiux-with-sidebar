@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Channel, CreateChannelRequest, UpdateChannelRequest } from '@/api/admin/channels'
 import ChannelsView from '@/views/admin/ChannelsView.vue'
-import { channelRoute, channelRows } from './channelViewFixtures'
+import { channelRoute, channelRows, openPlatform } from './channelViewFixtures'
 
 const { listChannels, createChannel, updateChannel, getGroups, showSuccess, showError } = vi.hoisted(() => ({
   listChannels: vi.fn(),
@@ -74,7 +74,7 @@ function platformCheckbox(wrapper: View, platform: string) {
 
 function bedrockToggle(wrapper: View) {
   return wrapper.findAll('[role="switch"]')
-    .find(toggle => toggle.element.parentElement?.textContent?.includes('admin.channels.form.bedrockCCCompat'))!
+    .find(toggle => toggle.attributes('aria-label') === 'admin.channels.form.bedrockCCCompat')!
 }
 
 function makeChannel(features: Record<string, unknown>): Channel {
@@ -117,7 +117,7 @@ describe('ChannelsView Bedrock compatibility', () => {
     await clickButton(wrapper, 'admin.channels.createChannel')
     await wrapper.get('input[required]').setValue('Bedrock relay')
     await platformCheckbox(wrapper, 'anthropic').setValue(true)
-    await clickButton(wrapper, 'admin.groups.platforms.anthropic')
+    await openPlatform(wrapper, 'anthropic')
     await wrapper.findAll('label').find(label => label.text().includes('Anthropic group'))!
       .get('input[type="checkbox"]').setValue(true)
     if (enabled) await bedrockToggle(wrapper).trigger('click')
@@ -129,7 +129,7 @@ describe('ChannelsView Bedrock compatibility', () => {
     expect(createChannel.mock.calls[0][0].features_config.bedrock_cc_compat).toBe(enabled)
 
     await clickButton(wrapper, 'common.edit')
-    await clickButton(wrapper, 'admin.groups.platforms.anthropic')
+    await openPlatform(wrapper, 'anthropic')
     expect(bedrockToggle(wrapper).attributes('aria-checked')).toBe(String(enabled))
     wrapper.unmount()
   })
@@ -139,7 +139,7 @@ describe('ChannelsView Bedrock compatibility', () => {
     const wrapper = mountView()
     await flushPromises()
     await clickButton(wrapper, 'common.edit')
-    await clickButton(wrapper, 'admin.groups.platforms.anthropic')
+    await openPlatform(wrapper, 'anthropic')
     expect(bedrockToggle(wrapper).attributes('aria-checked')).toBe('true')
     if (!enabled) await bedrockToggle(wrapper).trigger('click')
 
@@ -153,7 +153,7 @@ describe('ChannelsView Bedrock compatibility', () => {
     })
 
     await clickButton(wrapper, 'common.edit')
-    await clickButton(wrapper, 'admin.groups.platforms.anthropic')
+    await openPlatform(wrapper, 'anthropic')
     expect(bedrockToggle(wrapper).attributes('aria-checked')).toBe(String(enabled))
     wrapper.unmount()
   })

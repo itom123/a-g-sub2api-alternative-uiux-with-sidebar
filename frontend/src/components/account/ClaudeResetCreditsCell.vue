@@ -1,90 +1,34 @@
 <template>
-  <div class="ag-usage-reset-controls space-y-1">
-    <!--
-      Same action row layout as OpenAIQuotaResetCell: the parent's local
-      "查询" button is passed in via #pre-actions so related buttons share one
-      row. The reset count only shows for Anthropic OAuth accounts; the slot always
-      renders. The count button is read-only; only the orange reset button,
-      after a query shows a redeemable credit and the operator confirms,
-      consumes one reset.
-    -->
-    <p v-if="visible" class="ag-usage-section-label">{{ t('admin.accounts.usageWindow.resetCredits') }}</p>
-    <div class="ag-usage-actions flex flex-wrap items-center gap-1.5">
-      <slot name="pre-actions" />
-
-      <HelpTooltip v-if="visible" :content="countButtonTitle" width-class="w-80" class="ag-usage-action-help">
-        <template #trigger>
-          <button
-            type="button"
-            data-testid="claude-reset-count"
-            class="ag-usage-action inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-blue-600 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
-            :disabled="loading || redeeming"
-            :title="countButtonTitle"
-            @click="refresh"
-          >
-            <Icon name="refresh" size="2xs" :class="{ 'animate-spin': loading }" />
-            {{ t('admin.accounts.claudeResetCredits.count') }}<span class="ml-0.5 tabular-nums">{{ status ? totalResets : t('admin.accounts.usageWindow.notQueried') }}</span>
-          </button>
-        </template>
-      </HelpTooltip>
-
-      <HelpTooltip v-if="visible" :content="redeemButtonTitle" width-class="w-80" class="ag-usage-action-help ag-usage-reset-help">
-        <template #trigger>
-          <button
-            type="button"
-            data-testid="claude-reset-redeem"
-            class="ag-usage-action ag-usage-reset-action inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-orange-600 transition-colors hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-orange-400 dark:hover:bg-orange-900/30"
-            :disabled="redeeming || loading || !canRedeem"
-            :title="redeemButtonTitle"
-            @click="openRedeemConfirm"
-          >
-            <Icon name="refresh" size="2xs" :class="{ 'animate-spin': redeeming }" />
-            {{ t('admin.accounts.claudeResetCredits.reset') }}
-          </button>
-        </template>
-      </HelpTooltip>
-    </div>
-    <p v-if="visible" class="ag-usage-note" aria-live="polite" data-testid="reset-availability">
-      {{ loading ? t('admin.accounts.usageWindow.checkingCredits') : redeeming ? t('admin.accounts.usageWindow.resettingWindow') : redeemButtonTitle }}
-    </p>
-
-
-    <div v-if="visible && status && (primaryCredit || !status.eligible || cooldownActive)" class="flex flex-wrap items-center gap-1">
-      <span
-        v-if="primaryCredit?.expires_at"
-        data-testid="claude-reset-expiry"
-        class="inline-flex max-w-full items-center rounded bg-gray-100 px-1.5 py-0.5 text-[10px] leading-4 text-gray-600 tabular-nums dark:bg-dark-800 dark:text-gray-300"
-        :title="creditTitle"
-      >
+  <div class="ag-usage-stack">
+    <!-- What was found out in bands, said once each; then one floor: read the windows again, read the count, spend a reset.
+         The count is read-only. Only the reset, after a query shows a redeemable credit and the operator confirms, consumes
+         one. Setup tokens have no credits: there the floor is the parent's refresh alone (#pre-actions). -->
+    <template v-if="visible">
+      <p class="ag-usage-band" aria-live="polite" data-testid="reset-availability" :data-tone="blocked ? 'warn' : undefined" :hidden="!availability">
+        <span :data-testid="heldBack">{{ availability }}</span>
+      </p>
+      <p v-if="primaryCredit?.expires_at" class="ag-usage-band" data-testid="claude-reset-expiry" :title="creditTitle">
         {{ t('admin.accounts.claudeResetCredits.expiresAt', { time: formatTime(primaryCredit.expires_at, 'short') }) }}
-      </span>
-      <span
-        v-if="status.eligible && totalResets > 0 && status.available_count === 0"
-        data-testid="claude-reset-not-usable"
-        class="text-[10px] text-gray-500 dark:text-gray-400"
-      >
-        {{ t('admin.accounts.claudeResetCredits.notUsableNow') }}
-      </span>
-      <span v-if="!status.eligible" class="text-[10px] text-amber-600 dark:text-amber-400">
-        {{ t('admin.accounts.claudeResetCredits.ineligible') }}
-      </span>
-      <span v-if="cooldownActive" data-testid="claude-reset-cooldown" class="text-[10px] text-amber-600 dark:text-amber-400">
-        {{ t('admin.accounts.claudeResetCredits.cooldown', { time: formatTime(status.cooldown_until!, 'short') }) }}
-      </span>
-    </div>
-
-    <div v-if="visible && error" role="alert" class="text-[10px] text-red-600 dark:text-red-400">
-      {{ t('admin.accounts.claudeResetCredits.error') }}
-    </div>
-    <div
-      v-if="visible && redeemFeedback"
-      data-testid="claude-reset-feedback"
-      :role="redeemFeedback.kind === 'success' ? 'status' : 'alert'"
-      class="text-[10px]"
-      :class="feedbackClass"
-      :title="redeemFeedback.text"
-    >
-      {{ redeemFeedback.text }}
+      </p>
+      <p v-if="error" role="alert" class="ag-usage-band" data-tone="crit">{{ t('admin.accounts.claudeResetCredits.error') }}</p>
+      <p
+        v-if="redeemFeedback"
+        class="ag-usage-band"
+        data-testid="claude-reset-feedback"
+        :role="redeemFeedback.kind === 'success' ? 'status' : 'alert'"
+        :data-tone="redeemFeedback.kind === 'success' ? undefined : redeemFeedback.kind === 'warning' ? 'warn' : 'crit'"
+      >{{ redeemFeedback.text }}</p>
+    </template>
+    <div v-if="visible || $slots['pre-actions']" class="ag-floor">
+      <slot name="pre-actions" />
+      <button v-if="visible" type="button" class="btn btn-secondary" data-testid="claude-reset-count" :disabled="loading || redeeming" :title="countButtonTitle" @click="refresh">
+        <Icon v-if="loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+        {{ t('admin.accounts.claudeResetCredits.count') }}<strong>{{ status ? totalResets : t('admin.accounts.usageWindow.notQueried') }}</strong>
+      </button>
+      <button v-if="visible" type="button" class="btn btn-primary" data-testid="claude-reset-redeem" :disabled="redeeming || loading || !canRedeem" :title="redeemButtonTitle" @click="openRedeemConfirm">
+        <Icon v-if="redeeming" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+        {{ t('admin.accounts.claudeResetCredits.reset') }}
+      </button>
     </div>
 
     <ConfirmDialog
@@ -113,7 +57,7 @@ import {
   type ClaudeResetOutcome
 } from '@/api/admin/claudeResetCredits'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import { formatDateTime, formatDateTimeToMinute } from '@/utils/format'
 
 const props = defineProps<{ account: Account }>()
 // Fired after a redemption attempt so the parent can refresh the usage row.
@@ -147,9 +91,7 @@ watch(() => [props.account.id, props.account.platform, props.account.type], () =
 const formatTime = (value: string, style: 'short' | 'full'): string => {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  const options: Intl.DateTimeFormatOptions = { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }
-  if (style === 'full') options.year = 'numeric'
-  return new Intl.DateTimeFormat(undefined, options).format(date)
+  return style === 'full' ? formatDateTimeToMinute(date) : formatDateTime(date, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace(', ', ' ')
 }
 
 // 与 Codex 的「次数」一致：显示持有的剩余次数，而不是此刻可兑换的次数
@@ -224,13 +166,16 @@ const confirmMessage = computed(() => {
   })
 })
 
-const feedbackClass = computed(() => {
-  switch (redeemFeedback.value?.kind) {
-    case 'success': return 'text-emerald-600 dark:text-emerald-400'
-    case 'warning': return 'text-amber-600 dark:text-amber-400'
-    default: return 'text-red-600 dark:text-red-400'
-  }
+// Said only when there is something to say: work in hand, or why a known credit cannot be spent. Before a query the count
+// itself says that it is not known; a reset that can be used says so by being enabled.
+const availability = computed(() => (loading.value || redeeming.value || (status.value && !canRedeem.value) ? redeemButtonTitle.value : ''))
+// Which of the two temporary reasons holds a known credit back.
+const heldBack = computed(() => {
+  if (!availability.value || loading.value || redeeming.value || !status.value) return undefined
+  if (cooldownActive.value) return 'claude-reset-cooldown'
+  return status.value.eligible && totalResets.value > 0 ? 'claude-reset-not-usable' : undefined
 })
+const blocked = computed(() => Boolean(status.value && !loading.value && !redeeming.value && (!status.value.eligible || cooldownActive.value)))
 
 function newOperationKey(accountID: number): string {
   const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`

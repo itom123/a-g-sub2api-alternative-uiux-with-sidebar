@@ -8,7 +8,7 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
+      t: (key: string, params?: Record<string, unknown>) => params?.count === undefined ? key : `${key}:${params.count}`
     })
   }
 })
@@ -26,15 +26,24 @@ const mountCell = (stats: WindowStats) => mount(AccountTodayStatsCell, { props: 
 describe('AccountTodayStatsCell upstream errors', () => {
   it('highlights a non-zero upstream error count', () => {
     const row = mountCell({ ...baseStats, upstream_errors: 12 }).get('[data-testid="today-upstream-errors"]')
-    expect(row.text()).toContain('admin.accounts.stats.upstreamErrors')
-    expect(row.text()).toContain('12')
+    expect(row.text()).toContain('admin.accounts.stats.errorCount:12')
     expect(row.find('.text-red-600').exists()).toBe(true)
   })
 
   it('shows zero without highlighting', () => {
     const row = mountCell({ ...baseStats, upstream_errors: 0 }).get('[data-testid="today-upstream-errors"]')
-    expect(row.text()).toContain('0')
+    expect(row.text()).toContain('admin.accounts.stats.errorCount:0')
     expect(row.find('.text-red-600').exists()).toBe(false)
+  })
+
+  it('names every figure of the day in the hint', async () => {
+    const wrapper = mount(AccountTodayStatsCell, { props: { stats: { ...baseStats, upstream_errors: 12 } }, global: { stubs: { Teleport: true } } })
+    await wrapper.get('.ag-account-today').trigger('focusin')
+    const tip = wrapper.get('[role="tooltip"]')
+    for (const name of ['admin.accounts.stats.requests', 'admin.accounts.stats.tokens', 'usage.accountBilled', 'usage.userBilled', 'admin.accounts.stats.upstreamErrors']) {
+      expect(tip.text()).toContain(name)
+    }
+    wrapper.unmount()
   })
 
   it('hides the row when the backend omits the count', () => {

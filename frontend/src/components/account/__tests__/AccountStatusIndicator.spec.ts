@@ -137,6 +137,38 @@ describe('AccountStatusIndicator', () => {
     expect(wrapper.text()).not.toContain('admin.accounts.status.tempUnschedulable')
   })
 
+  // "Which accounts need me, and why" is read down this column, without a pointer.
+  it('says why under an error, and keeps the whole reason for the hint', () => {
+    const reason = 'Token refresh failed (non-retryable): invalid_grant'
+    const wrapper = mount(AccountStatusIndicator, { props: { account: makeAccount({ status: 'error', error_message: reason }) } })
+    expect(wrapper.get('.badge').classes()).toContain('badge-danger')
+    expect(wrapper.get('[data-testid="account-status-reason"]').text()).toBe(reason)
+  })
+
+  it('keeps red for what needs a hand: a limit, an overload and a pause come back by themselves', () => {
+    for (const hold of ['rate_limit_reset_at', 'overload_until', 'temp_unschedulable_until']) {
+      const wrapper = mount(AccountStatusIndicator, { props: { account: makeAccount({ [hold]: '2099-07-11T13:00:00Z' }) } })
+      expect(wrapper.get('.badge').classes(), hold).toContain('badge-warning')
+      expect(wrapper.text(), hold).toContain('admin.accounts.status.rateLimitedAutoResume')
+    }
+  })
+
+  it('names an account past its date, stopped by it or not: the column with the date is hidden by default', () => {
+    const past = Date.parse('2026-01-02T03:04:00Z') / 1000
+    const stopped = mount(AccountStatusIndicator, { props: { account: makeAccount({ expires_at: past, auto_pause_on_expired: true, schedulable: false, rate_limit_reset_at: '2099-07-11T13:00:00Z' }) } })
+    expect(stopped.get('.badge').text()).toBe('admin.accounts.status.expired')
+    expect(stopped.get('.badge').classes()).toContain('badge-warning')
+    expect(stopped.get('[data-testid="account-status-reason"]').text()).toContain('2026')
+    expect(stopped.text()).not.toContain('admin.accounts.status.rateLimitedAutoResume')
+
+    const working = mount(AccountStatusIndicator, { props: { account: makeAccount({ expires_at: past, auto_pause_on_expired: false }) } })
+    expect(working.get('.badge').text()).toBe('admin.accounts.status.active')
+    expect(working.text()).toContain('admin.accounts.status.expired')
+
+    const ahead = mount(AccountStatusIndicator, { props: { account: makeAccount({ expires_at: 4102444800 }) } })
+    expect(ahead.text()).toBe('admin.accounts.status.active')
+  })
+
   it('模型限流 + overages 启用 + 无 AICredits key → 显示 ⚡ (credits_active)', () => {
     const wrapper = mount(AccountStatusIndicator, {
       props: {

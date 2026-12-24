@@ -48,6 +48,7 @@ describe('UserPlatformQuotaCell', () => {
   it('converts usage and limits to whole CNY and preserves unlimited windows', () => {
     const w = mount(UserPlatformQuotaCell, {
       props: {
+        all: true,
         quotas: [
           item({ platform: 'anthropic', daily_limit_usd: 100, daily_usage_usd: 30,
                  weekly_limit_usd: null, weekly_usage_usd: 0,
@@ -65,6 +66,7 @@ describe('UserPlatformQuotaCell', () => {
   it('多平台按固定顺序展示 TypeSafe，且仅展示有限额的平台', () => {
     const w = mount(UserPlatformQuotaCell, {
       props: {
+        all: true,
         quotas: [
           item({ platform: 'gemini', monthly_limit_usd: 50 }),
           item({ platform: 'typesafe', daily_limit_usd: 5 }),
@@ -77,5 +79,23 @@ describe('UserPlatformQuotaCell', () => {
     expect(text.indexOf('anthropic')).toBeLessThan(text.indexOf('gemini'))
     expect(text.indexOf('gemini')).toBeLessThan(text.indexOf('typesafe'))
     expect(text).not.toContain('openai')
+  })
+
+  it('a table row names the window that stops the user first and keeps every platform in its title', () => {
+    const w = mount(UserPlatformQuotaCell, {
+      props: {
+        quotas: [
+          item({ platform: 'gemini', monthly_limit_usd: 50, monthly_usage_usd: 5 }),
+          item({ platform: 'openai', daily_limit_usd: 10, daily_usage_usd: 8.5, weekly_limit_usd: 50, weekly_usage_usd: 20 }),
+        ],
+      },
+    })
+    expect(w.text()).toContain('openai +1')
+    expect(w.text()).toContain('admin.users.platformQuota.windowDaily 60/70')
+    expect(w.text()).not.toContain('gemini')
+    const title = w.get('.ag-cell-lines').attributes('title')!
+    expect(title.split('\n')).toHaveLength(2)
+    expect(title).toContain('openai: admin.users.platformQuota.windowDaily 60/70 · admin.users.platformQuota.windowWeekly 140/350 · admin.users.platformQuota.windowMonthly 0/—')
+    expect(title).toContain('gemini')
   })
 })

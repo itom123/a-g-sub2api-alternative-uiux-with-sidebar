@@ -1,228 +1,159 @@
 <template>
-  <div class="lookup relative flex min-h-screen flex-col">
-    <!-- Header (same pattern as HomeView) -->
-    <header class="ag-public-header sticky top-0 z-30 border-y border-gray-200 px-6 py-4 dark:border-dark-800">
-      <nav class="mx-auto flex max-w-6xl items-center justify-between">
-        <router-link to="/home" class="flex items-center gap-3">
-          <!-- The mark is the letters AG: no wordmark beside it (owner, 6 December 2026); the name stays for screen readers. -->
-          <AgGlitchMark class="shrink-0" :size="52" :label="siteName" />
-          <span class="sr-only">{{ siteName }}</span>
-        </router-link>
-        <div class="flex items-center gap-3">
-          <LocaleSwitcher />
-          <a
-            v-if="docUrl"
-            :href="docUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:text-dark-400 dark:hover:bg-dark-800 dark:hover:text-white"
-            :title="t('home.viewDocs')"
-          >
-            <Icon name="book" size="md" />
-          </a>
-          <button
-            @click="toggleTheme"
-            class="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:text-dark-400 dark:hover:bg-dark-800 dark:hover:text-white"
-            :title="isDark ? t('home.switchToLight') : t('home.switchToDark')"
-          >
-            <Icon v-if="isDark" name="sun" size="md" />
-            <Icon v-else name="moon" size="md" />
-          </button>
+  <div class="lookup" data-zone="observe">
+    <!-- The visitor's header is the product's own: the mark on the left wall, the page's name on the axis of the frame below
+         it, the tools on the right wall. -->
+    <header class="ag-app-header ag-public-header">
+      <div class="ag-header-content">
+        <div class="ag-header-actions ag-header-lead">
+          <router-link to="/home" class="lookup-home">
+            <!-- The mark is the letters AG: no wordmark beside it (owner, 6 December 2026); the name stays for screen readers. -->
+            <AgGlitchMark class="shrink-0" :size="36" :label="siteName" />
+            <span class="sr-only">{{ siteName }}</span>
+          </router-link>
         </div>
-      </nav>
+        <div class="ag-header-location min-w-0">
+          <div class="ag-breadcrumb"><h1 class="ag-breadcrumb-page">{{ t('keyUsage.title') }}</h1></div>
+        </div>
+        <div class="ag-header-actions lookup-tools">
+          <LocaleSwitcher />
+          <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="lookup-tool" :title="t('home.viewDocs')" :aria-label="t('home.viewDocs')"><Icon name="book" size="md" /></a>
+          <ThemeToggle />
+        </div>
+      </div>
     </header>
 
-    <!-- Main Content -->
-    <main class="lookup-main flex-1 w-full max-w-6xl mx-auto">
-      <!-- Hero -->
-      <div class="lookup-intro text-center">
-        <h1 class="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-gray-900 dark:text-white">
-          {{ t('keyUsage.title') }}
-        </h1>
-        <p class="text-gray-500 dark:text-dark-400 text-base max-w-md mx-auto">
-          {{ t('keyUsage.subtitle') }}
-        </p>
-      </div>
-
-      <!-- Input Section -->
-      <div class="max-w-xl mx-auto">
-        <div class="lookup-query">
-          <div class="min-w-0 relative">
-            <div class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-dark-500">
-              <Icon name="lock" size="md" />
-            </div>
+    <main class="lookup-main">
+      <div class="ag-set">
+        <!-- The question has the stage to itself; once answered it steps back into the frame's title card, the field on the
+             same two lines, and the answer takes the star. -->
+        <section class="lookup-query" :class="resultData ? 'ag-title-card' : 'ag-star'" :aria-label="t('keyUsage.query')">
+          <p id="lookup-note" class="lookup-note">{{ t('keyUsage.privacyNote') }}</p>
+          <div class="lookup-field" data-span="half">
+            <Icon name="lock" size="sm" aria-hidden="true" />
             <input
               id="lookup-key"
               v-model="apiKey"
+              class="input"
               :aria-label="t('common.apiKeyField')"
               aria-describedby="lookup-note"
               autocomplete="off"
               autocapitalize="off"
               spellcheck="false"
-              @input="clearResults"
               :type="keyVisible ? 'text' : 'password'"
               :placeholder="t('keyUsage.placeholder')"
-              class="input-ring w-full h-12 pl-12 pr-12 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 transition-all dark:border-dark-700 dark:bg-dark-900 dark:text-white dark:placeholder:text-dark-500"
+              @input="clearResults"
               @keydown.enter="!$event.isComposing && queryKey()"
             />
             <RevealButton v-model="keyVisible" aria-controls="lookup-key" :field="t('common.apiKeyField')" />
           </div>
-          <button
-            @click="queryKey()"
-            :disabled="isQuerying || invalidDates"
-            class="btn btn-primary lookup-submit"
-          >
-            <Icon v-if="isQuerying" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-            <Icon v-else name="search" size="sm" />
+          <button type="button" class="btn btn-primary lookup-submit" data-span="quarter" :disabled="isQuerying || invalidDates" @click="queryKey()">
             {{ isQuerying ? t('keyUsage.querying') : t('keyUsage.query') }}
           </button>
-        </div>
-        <p id="lookup-note" class="lookup-note mt-3 text-center">
-          {{ t('keyUsage.privacyNote') }}
-        </p>
+          <span class="sr-only" role="status">{{ isQuerying ? t('keyUsage.querying') : '' }}</span>
+        </section>
 
-        <div v-if="showDatePicker" class="lookup-dates">
-          <p id="lookup-period">{{ t('keyUsage.dateRange') }}</p>
-          <div class="ag-segmented" role="group" aria-labelledby="lookup-period">
-            <button
-              v-for="range in dateRanges"
-              :key="range.key"
-              type="button"
-              :aria-pressed="currentRange === range.key"
-              :disabled="isQuerying"
-              @click="setDateRange(range.key)"
-            >{{ range.label }}</button>
-          </div>
-          <div v-if="currentRange === 'custom'" class="lookup-custom">
-            <label>
-              {{ t('dates.startDate') }}
-              <input v-model="customStartDate" type="date" class="input" :disabled="isQuerying"
-                     :aria-invalid="invalidDates || undefined" :aria-describedby="invalidDates ? 'lookup-invalid' : undefined" />
-            </label>
-            <label>
-              {{ t('dates.endDate') }}
-              <input v-model="customEndDate" type="date" class="input" :disabled="isQuerying"
-                     :aria-invalid="invalidDates || undefined" :aria-describedby="invalidDates ? 'lookup-invalid' : undefined" />
-            </label>
-            <button type="button" class="btn btn-primary" :disabled="isQuerying || invalidDates" @click="queryKey()">
-              {{ t('keyUsage.apply') }}
-            </button>
-          </div>
-          <p v-if="invalidDates" id="lookup-invalid" role="alert">{{ t('keyUsage.invalidRange') }}</p>
-        </div>
-      </div>
+        <div v-if="resultData" class="lookup-results ag-sections" :aria-busy="isQuerying">
+          <section class="ag-star" aria-labelledby="lookup-remaining">
+            <h2 id="lookup-remaining" class="account-caption">{{ t('keyUsage.remainingQuota') }}</h2>
+            <p class="lookup-figure" :data-tone="remaining.tone" :style="{ '--ag-digits': remaining.text.length }"><span>{{ remaining.text }}</span></p>
+            <p v-if="statusInfo" class="lookup-status" role="status">
+              <span class="badge" :class="statusInfo.isActive ? 'badge-success' : 'badge-danger'">{{ statusInfo.statusText }}</span>
+              <span v-for="fact in facts" :key="fact.label">{{ fact.label }} <strong>{{ fact.value }}</strong></span>
+            </p>
+          </section>
 
-      <!-- Results Container -->
-      <div v-if="showResults" class="lookup-results" :aria-busy="isQuerying">
-        <div v-if="showLoading" class="lookup-loading" role="status">{{ t('keyUsage.querying') }}</div>
-        <div v-else-if="resultData" class="lookup-content">
-          <div v-if="statusInfo" class="lookup-status" role="status">
-            <strong>{{ statusInfo.label }}</strong>
-            <span :class="statusInfo.isActive ? 'text-emerald-600' : 'text-rose-600'">
-              {{ statusInfo.statusText }}
-            </span>
+          <div v-if="meters.length" class="ag-rooms" :style="{ '--ag-rooms': meters.length }" :data-pair="meters.length % 2 ? undefined : ''" :data-stack="meters.length % 2 ? '' : undefined">
+            <div v-for="(meter, index) in meters" :key="meter.title" class="lookup-meter ag-meter" :data-tone="meter.pct > 90 ? 'crit' : meter.pct > 70 ? 'warn' : undefined">
+              <h2 class="account-caption">{{ meter.title }} · {{ t('keyUsage.used') }}</h2>
+              <div role="meter" :aria-label="`${meter.title} · ${t('keyUsage.used')}`" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="meter.pct">
+                <strong aria-hidden="true">{{ displayPcts[index] ?? 0 }}%</strong>
+                <div class="ag-meter-track" aria-hidden="true"><span class="ag-meter-fill" :style="{ width: `${ringAnimated ? meter.pct : 0}%` }" /></div>
+              </div>
+              <p class="lookup-amount"><strong>{{ meter.amount }}</strong> / {{ meter.limit }}</p>
+              <p v-if="meter.resetAt" class="account-caption">{{ formatResetTime(meter.resetAt) }}</p>
+            </div>
           </div>
 
-          <div v-if="ringItems.length" class="lookup-meters">
-            <div v-for="(ring, i) in ringItems" :key="i" class="lookup-meter">
-              <h2><Icon :name="ring.iconType" size="sm" />{{ ring.title }}</h2>
-              <div
-                v-if="!ring.isBalance"
-                class="lookup-gauge"
-                role="meter"
-                :aria-label="ring.title"
-                aria-valuemin="0"
-                aria-valuemax="100"
-                :aria-valuenow="ring.pct"
-              >
-                <svg viewBox="0 0 160 160" aria-hidden="true">
-                  <path :d="RING_PATH" fill="none" stroke="currentColor" stroke-width="10" opacity="0.15" />
-                  <path
-                    :d="RING_PATH"
-                    class="progress-ring"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="10" stroke-linecap="butt" stroke-linejoin="miter"
-                    :stroke-dasharray="RING_PERIMETER"
-                    :stroke-dashoffset="getRingOffset(ring)"
-                  />
-                </svg>
-                <div aria-hidden="true">
-                  <strong>{{ displayPcts[i] ?? 0 }}%</strong>
-                  <span>{{ t('keyUsage.used') }}</span>
+          <!-- One ledger folded on the axis: what is counted in the middle, today on its left, all time on its right -->
+          <SetSection v-if="statRows.length" :title="t('keyUsage.tokenStats')" :level="2" bare>
+            <template #left><span class="ag-title-word">{{ t('keyUsage.dateRangeToday') }}</span></template>
+            <template #right><span class="ag-title-word">{{ t('keyUsage.allTime') }}</span></template>
+            <div class="ag-sections">
+              <dl class="lookup-stats">
+                <div v-for="row in statRows" :key="row.label">
+                  <dt>{{ row.label }}</dt>
+                  <dd><span class="sr-only">{{ t('keyUsage.dateRangeToday') }} </span>{{ row.today }}</dd>
+                  <dd><span class="sr-only">{{ t('keyUsage.allTime') }} </span>{{ row.total }}</dd>
                 </div>
-              </div>
-              <strong class="lookup-amount" :class="ring.isBalance ? 'lookup-balance' : getUsageColor(ring.pct)">
-                <span>{{ ring.amount }}</span>
-                <span v-if="ring.limit">/ {{ ring.limit }}</span>
-              </strong>
-              <span v-if="ring.resetAt" class="lookup-reset">{{ formatResetTime(ring.resetAt) }}</span>
+              </dl>
+              <dl class="ag-rooms ag-figures lookup-pace">
+                <div v-for="cell in paceCells" :key="cell.label"><dt>{{ cell.label }}</dt><dd>{{ cell.value }}</dd></div>
+              </dl>
             </div>
-          </div>
+          </SetSection>
 
-          <section v-if="detailRows.length" class="lookup-section">
-            <h2>{{ t('keyUsage.detailInfo') }}</h2>
-            <dl>
-              <div v-for="(row, i) in detailRows" :key="i" class="lookup-detail">
-                <dt><Icon :name="row.icon" size="sm" :class="row.iconColor" />{{ row.label }}</dt>
-                <dd :class="row.valueClass">{{ row.value }}</dd>
+          <SetSection v-if="showDailyUsage" :title="t('keyUsage.dailyDetail')" :level="2" bare>
+            <div class="ag-sections">
+              <div class="ag-rooms" style="--ag-rooms: 3" role="group" :aria-label="t('keyUsage.dailyDetail')">
+                <button
+                  v-for="option in dailyUsageOptions"
+                  :key="option.value"
+                  type="button"
+                  class="ag-choice"
+                  :aria-pressed="dailyUsageDays === option.value"
+                  :disabled="isQuerying || invalidDates"
+                  @click="setDailyUsageDays(option.value)"
+                ><span class="ag-choice-label">{{ option.label }}</span></button>
               </div>
-            </dl>
-          </section>
+              <KeyUsageBreakdown v-if="dailyUsageRows.length" :rows="dailyUsageRows" by="date" :label="t('keyUsage.dailyDetail')" />
+              <EmptyState v-else :title="t('keyUsage.noDailyUsage')" />
+            </div>
+          </SetSection>
 
-          <section v-if="usageStatCells.length" class="lookup-section">
-            <h2>{{ t('keyUsage.tokenStats') }}</h2>
-            <ReadingGrid class="lookup-stats" :items="usageStatCells" />
-          </section>
-
-          <section v-if="showDailyUsage" class="lookup-section">
-            <div class="lookup-heading">
-              <h2 id="lookup-daily">{{ t('keyUsage.dailyDetail') }}</h2>
-              <div class="ag-segmented ag-segmented-sm" role="group" aria-labelledby="lookup-daily">
-                <button v-for="option in dailyUsageOptions" :key="option.value" type="button"
-                        :aria-pressed="dailyUsageDays === option.value"
-                        :disabled="isQuerying || invalidDates" @click="setDailyUsageDays(option.value)">
-                  {{ option.label }}
-                </button>
+          <SetSection :title="t('keyUsage.modelStats')" :level="2" bare>
+            <div class="ag-sections">
+              <div class="lookup-dates ag-rooms" style="--ag-rooms: 4" role="group" :aria-label="t('keyUsage.dateRange')">
+                <button
+                  v-for="range in dateRanges"
+                  :key="range.key"
+                  type="button"
+                  class="ag-choice"
+                  :aria-pressed="currentRange === range.key"
+                  :disabled="isQuerying"
+                  @click="setDateRange(range.key)"
+                ><span class="ag-choice-label">{{ range.label }}</span></button>
               </div>
+              <div v-if="currentRange === 'custom'" class="lookup-custom ag-rooms" style="--ag-rooms: 3">
+                <label>
+                  <span class="sr-only">{{ t('dates.startDate') }}</span>
+                  <input v-model="customStartDate" type="date" class="input" :title="t('dates.startDate')" :disabled="isQuerying"
+                         :aria-invalid="invalidDates || undefined" :aria-describedby="invalidDates ? 'lookup-invalid' : undefined" />
+                </label>
+                <label>
+                  <span class="sr-only">{{ t('dates.endDate') }}</span>
+                  <input v-model="customEndDate" type="date" class="input" :title="t('dates.endDate')" :disabled="isQuerying"
+                         :aria-invalid="invalidDates || undefined" :aria-describedby="invalidDates ? 'lookup-invalid' : undefined" />
+                </label>
+                <button type="button" class="btn btn-primary" :disabled="isQuerying || invalidDates" @click="queryKey()">{{ t('keyUsage.apply') }}</button>
+              </div>
+              <p v-if="invalidDates" id="lookup-invalid" class="lookup-invalid" role="alert">{{ t('keyUsage.invalidRange') }}</p>
+              <p v-else-if="currentRange !== 'today'" class="lookup-period">{{ appliedPeriod }}</p>
+              <KeyUsageBreakdown v-if="modelStats.length" :rows="modelStats" by="model" :label="t('keyUsage.modelStats')" />
+              <EmptyState v-else :title="t('common.noData')" />
             </div>
-            <KeyUsageBreakdown v-if="dailyUsageRows.length" :rows="dailyUsageRows" by="date" />
-            <p v-else>{{ t('keyUsage.noDailyUsage') }}</p>
-          </section>
-
-          <section v-if="modelStats.length" class="lookup-section">
-            <div class="lookup-heading">
-              <h2 id="lookup-models">{{ t('keyUsage.modelStats') }}</h2>
-              <span>{{ appliedPeriod }}</span>
-            </div>
-            <KeyUsageBreakdown :rows="modelStats" by="model" />
-          </section>
+          </SetSection>
         </div>
       </div>
     </main>
 
-    <!-- Footer (same pattern as HomeView) -->
-    <footer class="relative z-10 border-t border-gray-200/50 px-6 py-8 dark:border-dark-800/50">
-      <div class="mx-auto flex max-w-6xl flex-col items-center justify-center gap-4 text-center sm:flex-row sm:text-left">
-        <p class="text-sm text-gray-500 dark:text-dark-400">
-          &copy; {{ currentYear }} {{ siteName }}. {{ t('home.footer.allRightsReserved') }}
-        </p>
-        <div class="flex items-center gap-4">
-          <a
-            v-if="docUrl"
-            :href="docUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-white"
-          >{{ t('home.docs') }}</a>
-        </div>
-      </div>
-    </footer>
+    <footer class="lookup-foot">© {{ currentYear }} {{ siteName }} · {{ t('auth.terminal.rights') }}</footer>
   </div>
 </template>
 
 <script setup lang="ts">
-import ReadingGrid from '@/components/common/ReadingGrid.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import ThemeToggle from '@/components/common/ThemeToggle.vue'
 import KeyUsageBreakdown from '@/components/keys/KeyUsageBreakdown.vue'
 import RevealButton from '@/components/common/RevealButton.vue'
 import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
@@ -233,7 +164,6 @@ import { useAppStore } from '@/stores'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import Icon from '@/components/icons/Icon.vue'
-import type { IconName } from '@/components/icons/iconPaths'
 import { buildGatewayUrl } from '@/api/client'
 import { formatDateLocalInput } from '@/utils/format'
 import { sanitizeUrl } from '@/utils/url'
@@ -248,16 +178,6 @@ const subscriptionFeatureEnabled = computed(() => resolveFeatureFlag(appStore.ca
 const siteName = computed(() => appStore.cachedPublicSettings?.site_name || appStore.siteName || DEFAULT_SITE_NAME)
 const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || ''))
 
-// ==================== Theme (same as HomeView) ====================
-
-const isDark = ref(document.documentElement.classList.contains('dark'))
-
-function toggleTheme() {
-  isDark.value = !isDark.value
-  document.documentElement.classList.toggle('dark', isDark.value)
-  localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
-}
-
 const currentYear = computed(() => new Date().getFullYear())
 
 // ==================== Key Query State ====================
@@ -265,9 +185,6 @@ const currentYear = computed(() => new Date().getFullYear())
 const apiKey = ref('')
 const keyVisible = ref(false)
 const isQuerying = ref(false)
-const showResults = computed(() => isQuerying.value || !!resultData.value)
-const showLoading = computed(() => isQuerying.value && !resultData.value)
-const showDatePicker = ref(false)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const resultData = shallowRef<any>(null)
 const now = ref(new Date())
@@ -336,12 +253,7 @@ function setDailyUsageDays(days: 7 | 30 | 90) {
   }
 }
 
-// ==================== Ring Animation ====================
-
-// Right-angle A.G. frame: starts at 12 o'clock and fills clockwise.
-const RING_INSET = 12
-const RING_PATH = `M80 ${RING_INSET}H${160 - RING_INSET}V${160 - RING_INSET}H${RING_INSET}V${RING_INSET}Z`
-const RING_PERIMETER = 4 * (160 - 2 * RING_INSET)
+// ==================== Meters: the figures count up as the bars fill ====================
 
 let unmounted = false
 const ringAnimated = ref(false)
@@ -358,14 +270,7 @@ interface RingItem {
   amount: string
   limit?: string
   isBalance?: boolean
-  iconType: 'clock' | 'calendar' | 'banknote'
   resetAt?: string | null
-}
-
-function getRingOffset(ring: RingItem): number {
-  if (!ringAnimated.value) return RING_PERIMETER
-  if (ring.isBalance) return 0
-  return RING_PERIMETER - (Math.min(ring.pct, 100) / 100) * RING_PERIMETER
 }
 
 function stopAnimation() {
@@ -377,12 +282,12 @@ function stopAnimation() {
 function showFinalMeters() {
   stopAnimation()
   ringAnimated.value = true
-  displayPcts.value = ringItems.value.map(item => item.pct)
+  displayPcts.value = meters.value.map(item => item.pct)
 }
 
 function triggerRingAnimation(items: RingItem[]) {
   stopAnimation()
-  if (motion.matches || document.hidden || items.every(item => item.isBalance)) {
+  if (motion.matches || document.hidden || !items.length) {
     showFinalMeters()
     return
   }
@@ -445,18 +350,16 @@ const ringItems = computed<RingItem[]>(() => {
   if (data.mode === 'quota_limited') {
     if (data.quota) {
       const pct = data.quota.limit > 0 ? Math.min(Math.round((data.quota.used / data.quota.limit) * 100), 100) : 0
-      items.push({ title: t('keyUsage.totalQuota'), pct, amount: money(data.quota.used), limit: money(data.quota.limit), iconType: 'banknote' })
+      items.push({ title: t('keyUsage.totalQuota'), pct, amount: money(data.quota.used), limit: money(data.quota.limit) })
     }
     if (data.rate_limits) {
       const windowLabels: Record<string, string> = { '5h': t('keyUsage.limit5h'), '1d': t('keyUsage.limitDaily'), '7d': t('keyUsage.limit7d') }
-      const windowIcons: Record<string, 'clock' | 'calendar'> = { '5h': 'clock', '1d': 'calendar', '7d': 'calendar' }
       for (const rl of data.rate_limits) {
         const pct = rl.limit > 0 ? Math.min(Math.round((rl.used / rl.limit) * 100), 100) : 0
         items.push({
           title: windowLabels[rl.window] || rl.window,
           pct,
           amount: money(rl.used), limit: money(rl.limit),
-          iconType: windowIcons[rl.window] || 'clock',
           resetAt: rl.reset_at,
         })
       }
@@ -470,122 +373,76 @@ const ringItems = computed<RingItem[]>(() => {
       for (const l of limits) {
         if (l.limit != null && l.limit > 0) {
           const pct = Math.min(Math.round((l.usage / l.limit) * 100), 100)
-          items.push({ title: l.label, pct, amount: money(l.usage), limit: money(l.limit), iconType: 'calendar' })
+          items.push({ title: l.label, pct, amount: money(l.usage), limit: money(l.limit) })
         }
       }
     }
     if (!data.subscription && data.balance != null) {
-      items.push({ title: t('keyUsage.walletBalance'), pct: 0, amount: money(data.balance), isBalance: true, iconType: 'banknote' })
+      items.push({ title: t('keyUsage.walletBalance'), pct: 0, amount: money(data.balance), isBalance: true })
     }
   }
 
   return items
 })
 
-interface DetailRow {
-  iconColor: string
-  icon: IconName
-  label: string
-  value: string
-  valueClass: string
-}
+// A balance is the star's own figure; only limits are measured.
+const meters = computed(() => ringItems.value.filter(item => !item.isBalance))
 
-function getUsageColor(pct: number): string {
-  if (pct > 90) return 'text-rose-500'
-  if (pct > 70) return 'text-amber-500'
-  return 'text-emerald-500'
-}
+// The page's one figure: what is left to spend, and whether that is little.
+const remaining = computed<{ text: string; tone?: 'warn' | 'crit' }>(() => {
+  const data = resultData.value
+  const weekly = data?.subscription
+  const left = data?.mode === 'quota_limited' ? data.quota?.remaining
+    : weekly ? (weekly.weekly_limit_usd > 0 ? Math.max(0, weekly.weekly_limit_usd - weekly.weekly_usage_usd) : null)
+      : data?.remaining ?? data?.balance
+  if (left == null) return { text: '—' }
+  const low = data.mode === 'quota_limited' ? left < data.quota.limit * 0.1 : left < 10
+  return { text: money(left), tone: left <= 0 ? 'crit' : low ? 'warn' : undefined }
+})
 
-const detailRows = computed<DetailRow[]>(() => {
+// What the figure belongs to and until when, on the status line below it.
+const facts = computed(() => {
   const data = resultData.value
   if (!data) return []
-
-  const rows: DetailRow[] = []
-
+  const rows: Array<{ label: string; value: string }> = []
   if (data.mode === 'quota_limited') {
-    if (data.quota) {
-      const remainColor = data.quota.remaining <= 0 ? 'text-rose-500'
-        : data.quota.remaining < data.quota.limit * 0.1 ? 'text-amber-500'
-        : 'text-emerald-500'
-      rows.push({
-        iconColor: 'text-emerald-500', icon: 'shield',
-        label: t('keyUsage.remainingQuota'), value: money(data.quota.remaining), valueClass: remainColor,
-      })
-    }
+    rows.push({ label: t('keyUsage.billingType'), value: statusInfo.value?.label ?? '' })
     if (data.expires_at) {
       const daysLeft = data.days_until_expiry
-      let expiryStr = formatDate(data.expires_at)
-      if (daysLeft != null) {
-        expiryStr += daysLeft > 0 ? ` ${t('keyUsage.daysLeft', { days: daysLeft })}` : daysLeft === 0 ? ` ${t('keyUsage.todayExpires')}` : ''
-      }
-      rows.push({
-        iconColor: 'text-amber-500', icon: 'calendar',
-        label: t('keyUsage.expiresAt'), value: expiryStr, valueClass: '',
-      })
+      // Chinese brackets bring their own space.
+      const gap = locale.value === 'zh' ? '' : ' '
+      const suffix = daysLeft == null ? '' : daysLeft > 0 ? gap + t('keyUsage.daysLeft', { days: daysLeft }, daysLeft) : daysLeft === 0 ? gap + t('keyUsage.todayExpires') : ''
+      rows.push({ label: t('keyUsage.expiresAt'), value: formatDate(data.expires_at) + suffix })
     }
-  } else {
-    rows.push({
-      iconColor: 'text-emerald-500', icon: 'check',
-      // 订阅功能关闭后这一行只会是「钱包余额」，标签改用不带「订阅」字样的「计费方式」。
-      label: subscriptionFeatureEnabled.value ? t('keyUsage.subscriptionType') : t('keyUsage.billingType'),
-      value: data.planName || t('keyUsage.walletBalance'), valueClass: '',
-    })
-
-    if (data.subscription) {
-      const sub = data.subscription
-      if (sub.expires_at) {
-        rows.push({
-          iconColor: 'text-amber-500', icon: 'calendar',
-          label: t('keyUsage.subscriptionExpires'), value: formatDate(sub.expires_at), valueClass: '',
-        })
-      }
-    }
-
-    const weekly = data.subscription
-    const remaining = weekly
-      ? (weekly.weekly_limit_usd > 0 ? Math.max(0, weekly.weekly_limit_usd - weekly.weekly_usage_usd) : null)
-      : data.remaining
-    const remainColor = remaining != null
-      ? (remaining <= 0 ? 'text-rose-500' : remaining < 10 ? 'text-amber-500' : 'text-emerald-500')
-      : ''
-    rows.push({
-      iconColor: 'text-emerald-500', icon: 'shield',
-      label: t('keyUsage.remainingQuota'), value: remaining != null ? money(remaining) : '-', valueClass: remainColor,
-    })
+    return rows
   }
-
+  // 订阅功能关闭后这一行只会是「钱包余额」，标签改用不带「订阅」字样的「计费方式」。
+  rows.push({ label: subscriptionFeatureEnabled.value ? t('keyUsage.subscriptionType') : t('keyUsage.billingType'), value: data.planName || t('keyUsage.walletBalance') })
+  if (data.subscription?.expires_at) rows.push({ label: t('keyUsage.subscriptionExpires'), value: formatDate(data.subscription.expires_at) })
   return rows
 })
 
-interface StatCell {
-  label: string
-  value: string
-}
-
-const usageStatCells = computed<StatCell[]>(() => {
+const statRows = computed(() => {
   const usage = resultData.value?.usage
   if (!usage) return []
-
-  const today = usage.today || {}
-  const total = usage.total || {}
-
+  const today = usage.today || {}, total = usage.total || {}
+  const count = (label: string, key: string) => ({ label: t(label), today: fmtNum(today[key]), total: fmtNum(total[key]) })
   return [
-    { label: t('keyUsage.todayRequests'), value: fmtNum(today.requests) },
-    { label: t('keyUsage.todayInputTokens'), value: fmtNum(today.input_tokens) },
-    { label: t('keyUsage.todayOutputTokens'), value: fmtNum(today.output_tokens) },
-    { label: t('keyUsage.todayTokens'), value: fmtNum(today.total_tokens) },
-    { label: t('keyUsage.todayCacheCreation'), value: fmtNum(today.cache_creation_tokens) },
-    { label: t('keyUsage.todayCacheRead'), value: fmtNum(today.cache_read_tokens) },
-    { label: t('keyUsage.todayCost'), value: money(today.actual_cost) },
-    { label: t('keyUsage.rpmTpm'), value: `${usage.rpm || 0} / ${usage.tpm || 0}` },
-    { label: t('keyUsage.totalRequests'), value: fmtNum(total.requests) },
-    { label: t('keyUsage.totalInputTokens'), value: fmtNum(total.input_tokens) },
-    { label: t('keyUsage.totalOutputTokens'), value: fmtNum(total.output_tokens) },
-    { label: t('keyUsage.totalTokensLabel'), value: fmtNum(total.total_tokens) },
-    { label: t('keyUsage.totalCacheCreation'), value: fmtNum(total.cache_creation_tokens) },
-    { label: t('keyUsage.totalCacheRead'), value: fmtNum(total.cache_read_tokens) },
-    { label: t('keyUsage.totalCost'), value: money(total.actual_cost) },
-    { label: t('keyUsage.avgDuration'), value: usage.average_duration_ms ? `${Math.round(usage.average_duration_ms)} ms` : '-' },
+    { label: t('keyUsage.cost'), today: money(today.actual_cost), total: money(total.actual_cost) },
+    count('keyUsage.requests', 'requests'),
+    count('keyUsage.totalTokens', 'total_tokens'),
+    count('keyUsage.inputTokens', 'input_tokens'),
+    count('keyUsage.outputTokens', 'output_tokens'),
+    count('keyUsage.cacheWriteTokens', 'cache_creation_tokens'),
+    count('keyUsage.cacheReadTokens', 'cache_read_tokens'),
+  ]
+})
+const paceCells = computed(() => {
+  const usage = resultData.value?.usage
+  if (!usage) return []
+  return [
+    { label: t('keyUsage.rpmTpm'), value: `${fmtNum(usage.rpm || 0)} / ${fmtNum(usage.tpm || 0)}` },
+    { label: t('keyUsage.avgDuration'), value: usage.average_duration_ms ? `${Math.round(usage.average_duration_ms)} ms` : '—' },
   ]
 })
 
@@ -599,6 +456,7 @@ interface DailyUsageRow {
   output_tokens: number
   cache_read_tokens: number
   cache_write_tokens: number
+  total_tokens?: number
   cost: number
   actual_cost?: number
 }
@@ -613,17 +471,17 @@ const showDailyUsage = computed(() => Boolean(resultData.value && Array.isArray(
 // ==================== Utility Functions ====================
 
 function money(value: number | null | undefined): string {
-  if (value == null || value < 0) return '-'
+  if (value == null || value < 0) return '—'
   return formatCny(Number(value))
 }
 
 function fmtNum(val: number | null | undefined): string {
-  if (val == null) return '-'
+  if (val == null) return '—'
   return val.toLocaleString()
 }
 
 function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '-'
+  if (!iso) return '—'
   const d = new Date(iso)
   const loc = locale.value === 'zh' ? 'zh-CN' : 'en-US'
   return d.toLocaleDateString(loc, { year: 'numeric', month: 'long', day: 'numeric' })
@@ -659,7 +517,6 @@ function clearResults() {
   request = null
   isQuerying.value = false
   resultData.value = null
-  showDatePicker.value = false
   currentRange.value = 'today'
   customStartDate.value = customEndDate.value = ''
   stopAnimation()
@@ -685,12 +542,10 @@ async function queryKey() {
     const start = params.get('start_date')!
     const end = params.get('end_date')!
     appliedPeriod.value = start === end ? start : `${start} – ${end}`
-    showDatePicker.value = true
     syncResetTimer()
     nextTick(() => {
-      if (!unmounted && resultData.value) triggerRingAnimation(ringItems.value)
+      if (!unmounted && resultData.value) triggerRingAnimation(meters.value)
     })
-    appStore.showSuccess(t('keyUsage.querySuccess'))
   } catch (err) {
     if (signal.aborted) return
     resultData.value = null
@@ -706,14 +561,6 @@ async function queryKey() {
 }
 
 // ==================== Lifecycle ====================
-
-function initTheme() {
-  const savedTheme = localStorage.getItem('theme')
-  if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-    isDark.value = true
-    document.documentElement.classList.add('dark')
-  }
-}
 
 function formatResetTime(resetAt: string | null | undefined): string {
   if (!resetAt) return ''
@@ -743,7 +590,6 @@ function onVisibilityChange() {
 }
 
 onMounted(() => {
-  initTheme()
   if (!appStore.publicSettingsLoaded) {
     appStore.fetchPublicSettings()
   }
@@ -762,77 +608,76 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.lookup {
-  --inset: var(--ag-g-15);
-  --line: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent);
+.lookup { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); min-height: 100dvh; background: var(--ag-paper); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.lookup > header { position: sticky; top: 0; z-index: 30; border-block: 1px solid var(--ag-rule); }
+:root body .lookup .ag-header-content:not(#ag), .lookup-main { width: 100%; max-width: calc(var(--ag-set-limit) + 2 * var(--ag-margin)); margin-inline: auto; padding-inline: var(--ag-margin); }
+:root body .lookup .ag-header-content:not(#ag) { height: 100%; }
+/* The last mark ends on the frame's own edge. */
+.lookup-tools { margin-inline-end: -10px; }
+.lookup-home { display: inline-flex; align-items: center; min-height: 40px; }
+.lookup-tools { display: flex; align-items: center; justify-content: flex-end; }
+:root body .lookup-tools > .lookup-tool:not(#ag), :root body .lookup-tools > .ag-theme-toggle:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; height: 40px; padding: 0; border: 0 !important; background: transparent !important; color: var(--ag-ink) !important; }
+.lookup-main { padding-block: var(--ag-margin); }
+.lookup-foot { padding: 14px var(--ag-margin); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+
+/* The question. Its field keeps one width and one height on the stage and in the title card. */
+.lookup-field { position: relative; }
+.lookup-field > svg { position: absolute; z-index: 1; top: 50%; left: 16px; pointer-events: none; transform: translateY(-50%); }
+:root body .lookup-field > input.input:not(#ag):not(#ag) { width: 100%; height: var(--ag-band); padding-inline: 48px; text-align: center; }
+:root body .lookup-submit:not(#ag) { height: var(--ag-band); }
+:root body .lookup-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.lookup-query.ag-title-card > .lookup-field { grid-column: 2; grid-row: 1; }
+.lookup-query.ag-title-card > .lookup-submit { grid-column: 3; grid-row: 1; }
+:root body .lookup-query.ag-title-card > .lookup-submit:not(#ag) { background: var(--ag-ink) !important; border: 0 !important; }
+:root body .lookup-query.ag-title-card > .lookup-submit:disabled:not(#ag):not(#ag) { background: var(--ag-paper) !important; }
+:root body .lookup-query.ag-title-card > .lookup-note:not(#ag) { display: flex; grid-column: 1; grid-row: 1; align-items: center; justify-content: center; padding: 4px var(--ag-u); line-height: 16px; }
+:root body .lookup-query.ag-title-card .input:not(#ag) { border: 0 !important; }
+.lookup-query > .sr-only { background: transparent; }
+.lookup-query.ag-star > .lookup-note { order: 1; }
+
+/* The answer */
+.lookup-results { font-variant-numeric: tabular-nums; }
+:root body .lookup-figure:not(#ag) { width: 100%; margin: 0; container-type: inline-size; font-weight: 700; line-height: 80px; }
+:root body .lookup-figure > span:not(#ag) { font-size: clamp(var(--ag-type-title), 160cqi / var(--ag-digits), var(--ag-g-64)); white-space: nowrap; }
+:root body .lookup-figure[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .lookup-figure[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
+:root body .lookup-status:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 24px; margin: 0; font-size: var(--ag-type-caption); line-height: 20px; }
+.lookup-meter { display: grid; align-content: start; justify-items: center; gap: 8px; padding: calc(var(--ag-u) * 1.5); text-align: center; }
+.lookup-meter > [role='meter'] { display: grid; gap: 8px; width: 100%; }
+/* A limit that stands alone keeps the measure of the star's own meters: from the first quarter line to the third. */
+@media (min-width: 768px) { .lookup-meter:only-child > [role='meter'] { width: 50%; } }
+:root body .lookup-meter > [role='meter'] > strong:not(#ag) { font-size: var(--ag-type-heading); line-height: 32px; }
+:root body .lookup-amount:not(#ag) { max-width: 100%; margin: 0; font-size: var(--ag-type-caption); line-height: 20px; overflow-wrap: anywhere; }
+.lookup-stats { display: grid; margin: 0; }
+.lookup-stats > div { display: grid; grid-template-columns: calc((100% - 3px) / 4) minmax(0, 1fr) calc((100% - 3px) / 4); align-items: center; min-height: var(--ag-band); text-align: center; }
+.lookup-stats > div + div { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+.lookup-stats dt { grid-column: 2; grid-row: 1; }
+.lookup-stats dd { grid-row: 1; min-width: 0; margin: 0; padding: 0 8px; font-weight: 600; overflow-wrap: anywhere; }
+.lookup-stats dd:nth-of-type(1) { grid-column: 1; }
+.lookup-stats dd:nth-of-type(2) { grid-column: 3; }
+:root body .lookup-pace dd:not(#ag) { font-size: var(--ag-type-title); line-height: 24px; }
+:root body .lookup .btn:disabled:not(#ag) { opacity: 1 !important; }
+:root body .lookup-custom input.input:not(#ag):not(#ag) { display: block; width: 100%; height: var(--ag-band); border: 0 !important; text-align: center; }
+:root body .lookup-custom > .btn:not(#ag) { height: var(--ag-band); border: 0 !important; background: var(--ag-ink) !important; }
+.lookup-period, .lookup-invalid { margin: 0; padding: 14px var(--ag-u); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; }
+:root body .lookup-invalid:not(#ag) { color: var(--ag-crit-ink) !important; }
+/* A quarter is too narrow for the note on a tablet or a phone: note, field and button are three bands. */
+@media (max-width: 1023px) {
+  :root body .lookup-query.ag-title-card:not(#ag) { grid-template-columns: minmax(0, 1fr); }
+  :root body .lookup-query.ag-title-card > *:not(#ag):not(.sr-only) { grid-column: 1; grid-row: auto; }
+  :root body .lookup-query.ag-title-card > .lookup-note:not(#ag) { min-height: var(--ag-band); }
 }
-@media (min-width: 768px) { .lookup { --inset: var(--ag-g-24); } }
-.lookup .ag-public-header, .lookup-main, .lookup > footer { padding-inline: var(--inset); }
-.lookup-main { padding-block: var(--ag-g-39); }
-.lookup-intro { text-wrap: balance; margin-bottom: var(--ag-g-24); }
-.lookup-query { display: grid; gap: var(--ag-g-12); }
-:root body .lookup-submit:not(#ag) { min-height: 48px; justify-content: center; }
-@media (min-width: 560px) {
-  .lookup-query { grid-template-columns: minmax(0, 1fr) auto; }
-  :root body .lookup-submit:not(#ag) { min-width: 9rem; }
+@media (max-width: 767px) {
+  :root body .lookup-figure:not(#ag) { line-height: 64px; }
+  .lookup-custom.ag-rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lookup-custom > .btn { grid-column: 1 / -1; }
+  /* The name of a count takes the line, its two figures share the next. */
+  .lookup-stats > div { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px 0; }
+  .lookup-stats dt { grid-column: 1 / -1; font-size: var(--ag-type-caption); line-height: 20px; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+  .lookup-stats dd { grid-row: 2; }
+  .lookup-stats dd:nth-of-type(2) { grid-column: 2; }
 }
-.lookup-note { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-wrap: pretty; }
-.lookup-dates { display: grid; gap: var(--ag-g-9); margin-top: var(--ag-g-24); }
-.lookup-dates > p { font-weight: 600; }
-.lookup-custom { display: grid; gap: var(--ag-g-12); align-items: end; }
-.lookup-custom label { display: grid; min-width: 0; gap: var(--ag-g-4); }
-.lookup-custom input { width: 100%; min-width: 0; }
-@media (min-width: 440px) {
-  .lookup-custom { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lookup-custom > button { grid-column: 1 / -1; }
-}
-@media (min-width: 560px) {
-  .lookup-custom { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
-  .lookup-custom > button { grid-column: auto; }
-}
-.lookup-results {
-  margin-top: var(--ag-g-24);
-  font-variant-numeric: tabular-nums;
-  container-type: inline-size;
-}
-.lookup-loading, .lookup-status, .lookup-meter { text-align: center; }
-.lookup-content { display: grid; gap: var(--ag-g-24); grid-template-columns: minmax(0, 1fr); }
-.lookup-status { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ag-g-12); overflow-wrap: anywhere; }
-.lookup-status span { border-inline-start: var(--line); padding-left: var(--ag-g-12); }
-.lookup-meters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: var(--ag-g-24) var(--ag-g-12);
-}
-.lookup-meter { display: flex; flex-direction: column; align-items: center; min-width: 0; gap: var(--ag-g-5); }
-.lookup-meter h2, .lookup-detail dt { display: flex; align-items: center; gap: var(--ag-g-9); }
-.lookup-meter h2 { font-size: var(--ag-type-body); font-weight: 600; }
-.lookup-gauge { width: min(100%, 9.5rem); position: relative; }
-.lookup-gauge svg { width: 100%; height: auto; }
-.lookup-gauge > div { position: absolute; inset: 0; display: grid; place-content: center; }
-.lookup-gauge strong, .lookup-balance { font-size: var(--ag-type-figure); }
-.lookup-amount, .lookup-reset { max-width: 100%; }
-.lookup-amount { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 0.55em; }
-.lookup-amount > span { white-space: nowrap; }
-.lookup-reset { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-.lookup-section { border-top: 1px solid var(--ag-ink); }
-.lookup-section > h2, .lookup-heading { padding-block: var(--ag-g-15); }
-.lookup-section h2 { font-size: var(--ag-type-title); font-weight: 600; }
-.lookup-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-12); }
-.lookup-detail { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--ag-g-5) var(--ag-g-15); border-top: var(--line); padding: var(--ag-g-12) 0; }
-.lookup-detail dd { font-weight: 600; }
-.lookup-detail dd { overflow-wrap: anywhere; }
-@container (min-width: 17rem) and (max-width: 54rem) {
-  .lookup-meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lookup-meter:last-child:nth-child(odd) { grid-column: 1 / -1; }
-}
-@container (max-width: 25rem) {
-  .lookup-meter h2 :deep(svg) { display: none; }
-  .lookup-meter h2 { font-size: 14px; }
-  .lookup-gauge { width: min(100%, 8rem); }
-  .lookup-amount:not(.lookup-balance) { font-size: 14px; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .progress-ring { transition: stroke-dashoffset 1s cubic-bezier(0.4, 0, 0.2, 1); }
-}
+@media (prefers-reduced-motion: no-preference) { .ag-meter-fill { transition: width 1s cubic-bezier(0.4, 0, 0.2, 1); } }
+/* Chinese lines break after a mark, never inside a word. */
+:root:lang(zh) body .lookup-note:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
 </style>

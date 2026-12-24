@@ -2,7 +2,7 @@
   <AppLayout>
     <div
       data-testid="profile-shell"
-      class="mx-auto max-w-[950px] space-y-6"
+      class="ag-set"
     >
       <ProfileInfoCard
         :user="user"
@@ -15,21 +15,15 @@
         :wechat-mp-enabled="wechatOAuthMPEnabled"
       />
 
-      <div
-        v-if="contactInfo"
-        class="card border-primary-200 bg-primary-50 p-6 dark:bg-primary-900/20"
-      >
-        <div class="flex items-center gap-4">
-          <div>
-            <h3 class="font-semibold text-primary-800 dark:text-primary-200">
-              {{ t('common.contactSupport') }}
-            </h3>
-            <p class="text-sm font-medium">{{ contactInfo }}</p>
-          </div>
-        </div>
+      <!-- Twins: the two secrets, then the two second steps. A room without its twin takes the row. -->
+      <div class="ag-rooms" data-stack>
+        <ProfilePasswordForm />
+        <ProfilePasskeyCard :enabled="passkeyEnabled" />
       </div>
-
-      <ProfilePasswordForm />
+      <div class="ag-rooms" data-stack>
+        <ProfileTotpCard />
+        <ProfileTelegramCard />
+      </div>
 
       <ProfileBalanceNotifyCard
         v-if="user && balanceLowNotifyEnabled"
@@ -40,10 +34,7 @@
         :user-email="user.email"
       />
 
-      <ProfileTelegramCard />
-
-      <ProfileTotpCard />
-      <ProfilePasskeyCard :enabled="passkeyEnabled" />
+      <p v-if="contactInfo" class="profile-contact">{{ t('common.contactSupport') }} <strong>{{ contactInfo }}</strong></p>
     </div>
   </AppLayout>
 </template>
@@ -112,3 +103,7 @@ onMounted(async () => {
   await Promise.all([profileRefresh, settingsLoad])
 })
 </script>
+
+<style scoped>
+.profile-contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; min-height: var(--ag-band); padding: 8px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
+</style>

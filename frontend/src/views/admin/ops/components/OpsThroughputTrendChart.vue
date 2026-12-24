@@ -4,14 +4,14 @@ import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, CategoryScale, Filler, Legend, LineElement, LinearScale, PointElement, Title, Tooltip } from 'chart.js'
 import { Line } from '@/components/charts/runtime'
 import type { ChartComponentRef } from '@/components/charts/runtime'
-import type { OpsThroughputGroupBreakdownItem, OpsThroughputPlatformBreakdownItem, OpsThroughputTrendPoint } from '@/api/admin/ops'
+import type { OpsThroughputTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
 import ChartKey from '@/components/charts/ChartKey.vue'
 import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'
-import { formatNumber } from '@/utils/format'
 
 ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
 
@@ -19,16 +19,14 @@ interface Props {
   points: OpsThroughputTrendPoint[]
   loading: boolean
   timeRange: string
-  byPlatform?: OpsThroughputPlatformBreakdownItem[]
-  topGroups?: OpsThroughputGroupBreakdownItem[]
   fullscreen?: boolean
+  /** Nothing could be read: not the same as nothing happened. */
+  failed?: boolean
 }
 
 const props = defineProps<Props>()
 const { t } = useI18n()
 const emit = defineEmits<{
-  (e: 'selectPlatform', platform: string): void
-  (e: 'selectGroup', groupId: number): void
   (e: 'openDetails'): void
 }>()
 
@@ -57,8 +55,8 @@ const colors = computed(() => ({
 
 const totalRequests = computed(() => sumNumbers(props.points.map((p) => p.request_count)))
 const key = useChartKey({ followHover: true })
-const keyRoot = ref<{ $el?: HTMLElement } | null>(null)
-const keyFocus = useKeyFocus(computed(() => keyRoot.value?.$el ?? null), () => (chartData.value?.labels ?? []) as string[], key)
+const keyRoot = ref<HTMLElement | null>(null)
+const keyFocus = useKeyFocus(keyRoot, () => (chartData.value?.labels ?? []) as string[], key)
 const keySections = computed<ChartKeySection[]>(() => {
   const data = chartData.value
   if (!data) return []
@@ -111,7 +109,7 @@ const options = computed(() => {
     maintainAspectRatio: false,
     interaction: { intersect: false, mode: 'index' as const },
     plugins: {
-      // The key sits outside the canvas (ChartKey above the plot).
+      // The key sits outside the canvas (ChartKey under the plot).
       legend: { display: false },
       tooltip: {
         backgroundColor: isDarkMode.value ? '#1f2937' : '#ffffff',
@@ -166,6 +164,8 @@ const options = computed(() => {
   }
 })
 
+const canZoom = computed(() => typeof (throughputChartRef.value?.chart as any)?.resetZoom === 'function')
+
 function resetZoom() {
   const chart: any = throughputChartRef.value?.chart
   if (chart && typeof chart.resetZoom === 'function') chart.resetZoom()
@@ -183,86 +183,37 @@ function downloadChart() {
 </script>
 
 <template>
-  <div class="flex h-full min-w-0 flex-col rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700">
-    <div
-      data-testid="throughput-chart-header"
-      class="mb-4 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <h3 class="flex min-w-0 items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-        {{ t('admin.ops.throughputTrend') }}
-        <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.throughputTrend')" />
-      </h3>
-      <div
-        data-testid="throughput-chart-toolbar"
-        class="flex w-full min-w-0 flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400 sm:w-auto sm:justify-end"
-      >
+  <section class="ag-plot-room" data-testid="ops-throughput">
+    <TitleCard :title="t('admin.ops.throughputTrend')" data-testid="throughput-chart-header">
+      <template #left>
+        <button v-if="!props.fullscreen" type="button" class="btn" aria-haspopup="dialog" :disabled="state !== 'ready'" :title="t('admin.ops.requestDetails.title')" @click="emit('openDetails')">
+          {{ t('admin.ops.requestDetails.details') }}
+        </button>
+      </template>
+      <template #right>
         <template v-if="!props.fullscreen">
-          <button
-            type="button"
-            class="inline-flex shrink-0 items-center rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:hover:bg-dark-800"
-            :disabled="state !== 'ready'"
-            :title="t('admin.ops.requestDetails.title')"
-            @click="emit('openDetails')"
-          >
-            {{ t('admin.ops.requestDetails.details') }}
-          </button>
-          <button
-            type="button"
-            class="inline-flex shrink-0 items-center rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:hover:bg-dark-800"
-            :disabled="state !== 'ready'"
-            :title="t('admin.ops.charts.resetZoomHint')"
-            @click="resetZoom"
-          >
+          <!-- Drawn only where the zoom plugin is installed: without it there is nothing to reset. -->
+          <button v-if="canZoom" type="button" class="btn" :disabled="state !== 'ready'" :title="t('admin.ops.charts.resetZoomHint')" @click="resetZoom">
             {{ t('admin.ops.charts.resetZoom') }}
           </button>
-          <button
-            type="button"
-            class="inline-flex shrink-0 items-center rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:hover:bg-dark-800"
-            :disabled="state !== 'ready'"
-            :title="t('admin.ops.charts.downloadChartHint')"
-            @click="downloadChart"
-          >
+          <button type="button" class="btn" :disabled="state !== 'ready'" :title="t('admin.ops.charts.downloadChartHint')" @click="downloadChart">
             {{ t('admin.ops.charts.downloadChart') }}
           </button>
         </template>
+      </template>
+    </TitleCard>
+    <template v-if="state === 'ready' && chartData">
+      <div class="ag-plot-body"><div class="ag-user-trend-plot">
+        <Line ref="throughputChartRef" :aria-label="t('admin.ops.throughputTrend')" :data="chartData" :options="options" :plugins="[key.plugin]" />
+      </div></div>
+      <!-- QPS and TPS as the range's average, or the hovered time's. -->
+      <div ref="keyRoot" class="ag-plot-key">
+        <ChartKey layout="cells" :strap="false" :sections="keySections" :caption="''" toggle @toggle="(index) => key.toggle(Number(index))" />
       </div>
+    </template>
+    <div v-else class="ag-room-state">
+      <LoadingSpinner v-if="state === 'loading'" size="md" />
+      <EmptyState v-else shape="plot" compact :title="props.failed ? '—' : t('admin.ops.charts.emptyRequest')" />
     </div>
-
-    <!-- Drilldown chips (baseline interaction: click to set global filter) -->
-    <div v-if="(props.topGroups?.length ?? 0) > 0" class="mb-3 flex flex-wrap gap-2">
-      <button
-        v-for="g in props.topGroups"
-        :key="g.group_id"
-        type="button"
-        class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1 text-[11px] font-semibold text-gray-700 hover:bg-gray-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-200 dark:hover:bg-dark-800"
-        @click="emit('selectGroup', g.group_id)"
-      >
-        <span class="max-w-[180px] truncate">{{ g.group_name || `#${g.group_id}` }}</span>
-        <span class="text-gray-400 dark:text-gray-500">{{ formatNumber(g.request_count) }}</span>
-      </button>
-    </div>
-
-    <div v-else-if="(props.byPlatform?.length ?? 0) > 0" class="mb-3 flex flex-wrap gap-2">
-      <button
-        v-for="p in props.byPlatform"
-        :key="p.platform"
-        type="button"
-        class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1 text-[11px] font-semibold text-gray-700 hover:bg-gray-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-200 dark:hover:bg-dark-800"
-        @click="emit('selectPlatform', p.platform)"
-      >
-        <span class="uppercase">{{ p.platform }}</span>
-        <span class="text-gray-400 dark:text-gray-500">{{ formatNumber(p.request_count) }}</span>
-      </button>
-    </div>
-
-    <!-- The key: QPS and TPS as the range's average (or the hovered time's), outside the canvas (ChartKey, §26). -->
-    <ChartKey v-if="state === 'ready' && chartData" ref="keyRoot" class="ag-ops-key" layout="cells" :strap="false" :sections="keySections" :caption="''" toggle @toggle="(index) => key.toggle(Number(index))" />
-    <div class="min-h-0 min-w-0 flex-1">
-      <Line :aria-label="t('admin.ops.throughputTrend')" v-if="state === 'ready' && chartData" ref="throughputChartRef" :data="chartData" :options="options" :plugins="[key.plugin]" />
-      <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else shape="plot" :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
-      </div>
-    </div>
-  </div>
+  </section>
 </template>

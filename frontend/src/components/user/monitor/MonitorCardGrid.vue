@@ -1,74 +1,69 @@
 <template>
-  <div>
-    <div
-      v-if="loading && items.length === 0"
-      class="grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
-    >
-      <div
-        v-for="i in 6"
-        :key="i"
-        class="p-5 rounded-2xl min-h-[280px] bg-white/70 dark:bg-dark-800/60 border border-gray-200/80 dark:border-dark-700/70 animate-pulse"
-      >
-        <div class="flex items-start gap-3">
-          <div class="w-9 h-9 rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="flex-1 space-y-2">
-            <div class="h-4 w-2/3 rounded bg-gray-200 dark:bg-dark-700"></div>
-            <div class="h-3 w-1/2 rounded bg-gray-200 dark:bg-dark-700"></div>
-          </div>
-          <div class="h-6 w-16 rounded-full bg-gray-200 dark:bg-dark-700"></div>
-        </div>
-        <div class="mt-5 grid grid-cols-2 gap-2">
-          <div class="h-16 rounded-xl bg-gray-100 dark:bg-dark-900/40"></div>
-          <div class="h-16 rounded-xl bg-gray-100 dark:bg-dark-900/40"></div>
-        </div>
-        <div class="mt-6 h-5 w-full rounded bg-gray-100 dark:bg-dark-900/40"></div>
+  <div class="monitor-list" data-testid="monitor-list">
+    <div v-if="loading && items.length === 0" class="ag-room-state" role="status"><LoadingSpinner /><span class="sr-only">{{ t('common.loading') }}</span></div>
+    <EmptyState v-else-if="failed && items.length === 0" role="alert" :title="t('channelStatus.loadError')"><template #action><button type="button" class="btn btn-secondary" @click="emit('reload')">{{ t('catalog.reload') }}</button></template></EmptyState>
+    <EmptyState v-else-if="items.length === 0" :title="t('channelStatus.empty.title')" />
+    <template v-else>
+      <div class="monitor-head" aria-hidden="true">
+        <span>{{ t('channelStatus.columns.name') }}</span>
+        <span>{{ t('monitorCommon.history60pts', { n: 60 }) }}</span>
+        <span>{{ t('monitorCommon.availabilityPrefix') }}</span>
       </div>
-    </div>
-
-    <EmptyState
-      v-else-if="items.length === 0"
-      :title="t('channelStatus.empty.title')"
-      :description="t('channelStatus.empty.description')"
-    />
-
-    <div
-      v-else
-      class="grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
-    >
-      <MonitorCard
-        v-for="item in items"
-        :key="item.id"
-        :item="item"
-        :window="window"
-        :availability-value="resolveAvailability(item)"
-        :countdown-seconds="countdownSeconds"
-        @click="emit('cardClick', item)"
-      />
-    </div>
+      <div class="monitor-rows">
+        <MonitorCard
+          v-for="item in items"
+          :key="item.id"
+          :item="item"
+          :window="window"
+          :availability-value="resolveAvailability(item)"
+          :countdown-seconds="countdownSeconds"
+          @click="emit('cardClick', item)"
+        />
+      </div>
+      <!-- One key for every strip above it. -->
+      <ul class="ag-rooms monitor-key" data-pair style="--ag-rooms: 4" :aria-label="t('monitorCommon.legend')">
+        <li v-for="entry in key" :key="entry.state"><StatusMark :state="entry.state" />{{ entry.label }}</li>
+      </ul>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { UserMonitorView, UserMonitorDetail } from '@/api/channelMonitor'
 import EmptyState from '@/components/common/EmptyState.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import MonitorCard from './MonitorCard.vue'
+import StatusMark from './StatusMark.vue'
 
 const props = defineProps<{
   items: UserMonitorView[]
   window: '7d' | '15d' | '30d'
   countdownSeconds: number
   loading: boolean
+  /** The last reading failed. */
+  failed?: boolean
   detailCache: Record<number, UserMonitorDetail>
 }>()
 
 const emit = defineEmits<{
   (e: 'cardClick', item: UserMonitorView): void
+  (e: 'reload'): void
 }>()
 
 const { t } = useI18n()
 
+const key = computed(() => [
+  { state: 'ok' as const, label: t('monitorCommon.status.operational') },
+  { state: 'warn' as const, label: t('monitorCommon.status.degraded') },
+  { state: 'bad' as const, label: t('monitorCommon.status.failed') },
+  { state: 'none' as const, label: t('monitorCommon.notChecked') },
+])
+
 function resolveAvailability(item: UserMonitorView): number | null {
+  // A channel that was never checked has no share of good checks, not a share of none.
+  if (!item.primary_status) return null
   if (props.window === '7d') {
     return item.availability_7d ?? null
   }
@@ -79,3 +74,21 @@ function resolveAvailability(item: UserMonitorView): number | null {
   return props.window === '15d' ? primary.availability_15d ?? null : primary.availability_30d ?? null
 }
 </script>
+
+<style scoped>
+/* The name on the left wall, sixty cells on the axis, the availability on the right wall; the head and every row
+   (MonitorCard.vue) read the same columns. */
+.monitor-list { --monitor-columns: minmax(0, 1fr) 358px minmax(0, 1fr); container: monitor-list / inline-size; min-width: 0; }
+/* Waiting, empty and failed stand at one height. */
+:root body .monitor-list:not(#ag):not(#ag) { min-height: 0; }
+.monitor-head { display: grid; grid-template-columns: var(--monitor-columns); align-items: center; column-gap: 24px; min-height: var(--ag-band); padding-inline: 24px; border-bottom: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: 20px; }
+.monitor-head > span { text-align: center; opacity: .72; }
+.monitor-head > :first-child { text-align: left; }
+.monitor-head > :last-child { text-align: right; }
+.monitor-rows { display: grid; gap: 1px; }
+:root body .monitor-key:not(#ag) { margin: 0; padding: 1px 0 0; list-style: none; }
+:root body .monitor-key > li:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); font-size: var(--ag-type-caption); line-height: 20px; }
+@container monitor-list (max-width: 55.99rem) { .monitor-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
+@container monitor-list (max-width: 20rem) { .monitor-head { grid-template-columns: auto auto auto; justify-content: space-between; column-gap: 8px; } }
+@media (max-width: 767px) { .monitor-head { padding-inline: 16px; } }
+</style>

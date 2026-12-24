@@ -3,7 +3,7 @@
     <div
       v-if="loading"
       role="status"
-      class="absolute inset-0 flex items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-sm text-gray-500 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400"
+      class="turnstile-loading"
     >
       {{ t('auth.captchaLoading') }}
     </div>
@@ -182,17 +182,10 @@ watch(
 </script>
 
 <style scoped>
-.turnstile-wrapper {
-  width: 100%;
-}
-
-.turnstile-container {
-  width: 100%;
-  min-height: 65px;
-}
-
-/* Make the Turnstile iframe fill the container width */
-.turnstile-container :deep(iframe) {
-  width: 100% !important;
-}
+/* The vendor's box stands on the axis at its own size (300 x 65), in a band of its own. */
+.turnstile-wrapper { width: 100%; max-width: 332px; margin-inline: auto; padding: 16px; }
+@media (max-width: 359px) { .turnstile-wrapper { padding-inline: 0; } }
+.turnstile-container { width: 100%; min-height: 65px; }
+.turnstile-container :deep(iframe) { width: 100% !important; }
+.turnstile-loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 </style>

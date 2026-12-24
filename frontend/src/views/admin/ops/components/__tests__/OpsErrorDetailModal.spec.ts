@@ -1,4 +1,4 @@
-import { flushPromises, shallowMount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import OpsErrorDetailModal from '../OpsErrorDetailModal.vue'
 
@@ -64,7 +64,7 @@ describe('OpsErrorDetailModal', () => {
       is_business_limited: false
     })
 
-    const wrapper = shallowMount(OpsErrorDetailModal, {
+    const wrapper = mount(OpsErrorDetailModal, {
       props: { show: true, errorId: 1, errorType: 'request' },
       global: {
         stubs: {
@@ -79,6 +79,9 @@ describe('OpsErrorDetailModal', () => {
     expect(wrapper.text()).toContain('admin.ops.errorDetail.upstreamStatus')
     expect(wrapper.text()).toContain('429')
     expect(wrapper.findAll('pre')).toHaveLength(2)
+    // The cause is the page's sentence; each payload that says something of its own has a tab.
+    expect(wrapper.get('[data-testid="error-detail-cause"]').text()).toBe('provider rate limit exhausted')
+    expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['admin.ops.errorDetail.payloads.client', 'admin.ops.errorDetail.payloads.upstream_message'])
     expect(wrapper.text()).not.toContain('admin.ops.errorDetail.payloads.upstream_detail')
     expect(wrapper.find('[data-testid="error-detail-reported-headers"]').exists()).toBe(false)
   })
@@ -102,7 +105,7 @@ describe('OpsErrorDetailModal', () => {
       ])
     })
 
-    const wrapper = shallowMount(OpsErrorDetailModal, {
+    const wrapper = mount(OpsErrorDetailModal, {
       props: { show: true, errorId: 2, errorType: 'request' },
       global: { stubs: { BaseDialog: { template: '<div><slot /></div>' }, Icon: true } }
     })
@@ -133,7 +136,7 @@ describe('OpsErrorDetailModal', () => {
       user_email: 'requester@example.test'
     })
 
-    const wrapper = shallowMount(OpsErrorDetailModal, {
+    const wrapper = mount(OpsErrorDetailModal, {
       props: { show: true, errorId: 2, errorType: 'request' },
       global: {
         stubs: {

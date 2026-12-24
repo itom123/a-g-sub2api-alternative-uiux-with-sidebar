@@ -1,63 +1,50 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('admin.users.createUser')"
-    width="normal"
-    @close="$emit('close')"
-  >
-    <form id="create-user-form" @submit.prevent="submit" class="space-y-5">
-      <div>
-        <label :for="`${fieldId}-email`" class="input-label">{{ t('admin.users.email') }}</label>
-        <input :id="`${fieldId}-email`" v-model="form.email" type="email" required class="input" :placeholder="t('admin.users.enterEmail')" />
-      </div>
-      <div>
-        <label :for="`${fieldId}-password`" class="input-label">{{ t('admin.users.password') }}</label>
-        <div class="flex gap-2">
-          <div class="relative flex-1">
-            <input :id="`${fieldId}-password`" v-model="form.password" type="text" required class="input pr-10" :placeholder="t('admin.users.enterPassword')" />
+  <BaseDialog :show="show" :title="t('admin.users.createUser')" width="wide" @close="$emit('close')">
+    <form id="create-user-form" @submit.prevent="submit">
+      <div class="ag-sections">
+        <SetSection :title="t('admin.users.sections.account')" :level="4">
+          <div>
+            <label :for="`${fieldId}-email`" class="input-label">{{ t('admin.users.email') }}</label>
+            <input :id="`${fieldId}-email`" v-model="form.email" type="email" required class="input" />
           </div>
-          <button :aria-label="t('admin.users.generatePassword')" type="button" @click="generateRandomPassword" class="btn btn-secondary px-3">
-            <Icon name="refresh" size="md" />
-          </button>
-        </div>
-      </div>
-      <div>
-        <label :for="`${fieldId}-username`" class="input-label">{{ t('admin.users.username') }}</label>
-        <input :id="`${fieldId}-username`" v-model="form.username" type="text" class="input" :placeholder="t('admin.users.enterUsername')" />
-      </div>
-      <div>
-        <label :for="`${fieldId}-role`" class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
-        <select :id="`${fieldId}-role`" v-model="form.role" class="input">
-          <option value="user">{{ t('admin.users.roles.user') }}</option>
-          <option value="admin">{{ t('admin.users.roles.admin') }}</option>
-        </select>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label :for="`${fieldId}-balance`" class="input-label">{{ t('admin.users.columns.balance') }}</label>
-          <CurrencyInput :id="`${fieldId}-balance`" v-model="form.balance" type="number" step="any" class="input" />
-        </div>
-        <div>
-          <label :for="`${fieldId}-concurrency`" class="input-label">{{ t('admin.users.columns.concurrency') }}</label>
-          <input :id="`${fieldId}-concurrency`" v-model.number="form.concurrency" type="number" class="input" />
-        </div>
-      </div>
-      <div>
-        <label :for="`${fieldId}-rpm-limit`" class="input-label">{{ t('admin.users.form.rpmLimit') }}</label>
-        <input :id="`${fieldId}-rpm-limit`"
-          v-model.number="form.rpm_limit"
-          type="number"
-          min="0"
-          step="1"
-          class="input"
-          :placeholder="t('admin.users.form.rpmLimitPlaceholder')"
-        />
-        <p class="input-hint">{{ t('admin.users.form.rpmLimitHint') }}</p>
+          <div>
+            <label :for="`${fieldId}-password`" class="input-label">{{ t('admin.users.password') }}</label>
+            <div class="ag-field-mark">
+              <input :id="`${fieldId}-password`" v-model="form.password" type="text" required class="input" />
+              <button type="button" :aria-label="t('admin.users.generatePassword')" :title="t('admin.users.generatePassword')" @click="generateRandomPassword">
+                <Icon name="refresh" size="md" />
+              </button>
+            </div>
+          </div>
+          <div>
+            <label :for="`${fieldId}-username`" class="input-label">{{ t('admin.users.username') }}</label>
+            <input :id="`${fieldId}-username`" v-model="form.username" type="text" class="input" :placeholder="t('common.optional')" />
+          </div>
+          <div>
+            <label :for="`${fieldId}-role`" class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
+            <Select :id="`${fieldId}-role`" v-model="form.role" :options="roleOptions" :searchable="false" />
+          </div>
+        </SetSection>
+        <SetSection class="ag-thirds" :title="t('admin.users.sections.balanceAndLimits')" :level="4">
+          <div>
+            <label :for="`${fieldId}-balance`" class="input-label">{{ t('admin.users.columns.balance') }}</label>
+            <MoneyField :id="`${fieldId}-balance`" v-model="form.balance" step="any" :placeholder="t('admin.users.form.balanceDefault')" />
+          </div>
+          <div>
+            <label :for="`${fieldId}-concurrency`" class="input-label">{{ t('admin.users.columns.concurrency') }}</label>
+            <input :id="`${fieldId}-concurrency`" v-model.number="form.concurrency" type="number" class="input" />
+          </div>
+          <div>
+            <label :for="`${fieldId}-rpm-limit`" class="input-label">{{ t('admin.users.form.rpmLimit') }}</label>
+            <input :id="`${fieldId}-rpm-limit`" v-model.number="form.rpm_limit" type="number" min="0" step="1" class="input" :placeholder="t('admin.users.form.rpmLimitPlaceholder')" />
+            <p class="input-hint">{{ t('admin.users.form.rpmLimitHint') }}</p>
+          </div>
+        </SetSection>
       </div>
     </form>
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button @click="$emit('close')" type="button" class="btn btn-secondary">{{ t('common.cancel') }}</button>
+      <div>
+        <button type="button" class="btn btn-secondary" @click="$emit('close')">{{ t('common.cancel') }}</button>
         <button type="submit" form="create-user-form" :disabled="loading" class="btn btn-primary">
           {{ loading ? t('admin.users.creating') : t('common.create') }}
         </button>
@@ -70,12 +57,14 @@
 </template>
 
 <script setup lang="ts">
-import CurrencyInput from '@/components/common/CurrencyInput.vue'
+import MoneyField from '@/components/admin/MoneyField.vue'
 
-import { useId, reactive, ref, watch } from 'vue'
+import { computed, useId, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'; import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import Select from '@/components/common/Select.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/composables/useStepUp'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
@@ -88,6 +77,10 @@ const appStore = useAppStore()
 
 const form = reactive({ email: '', password: '', username: '', notes: '', role: 'user' as 'user' | 'admin', balance: '', concurrency: 1, rpm_limit: 0 })
 
+const roleOptions = computed(() => [
+  { value: 'user', label: t('admin.users.roles.user') },
+  { value: 'admin', label: t('admin.users.roles.admin') }
+])
 const stepUp = useStepUp()
 const loading = ref(false)
 
@@ -128,3 +121,13 @@ const generateRandomPassword = () => {
   form.password = p
 }
 </script>
+
+<style scoped>
+/* A mark that acts on the field stands inside it, as the last square of its room. */
+.ag-field-mark { position: relative; }
+:root body .ag-field-mark > .input:not(#ag) { padding-inline-end: calc(var(--ag-control) * var(--marks, 1) + 4px); }
+.ag-field-mark > button { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: var(--ag-control); height: var(--ag-control); }
+.ag-field-mark > button + button { right: var(--ag-control); }
+.ag-field-mark > button:is(:hover, :focus-visible) { outline: 1px solid currentColor; outline-offset: -5px; }
+@media (min-width: 768px) { .ag-thirds :deep(.ag-form) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>

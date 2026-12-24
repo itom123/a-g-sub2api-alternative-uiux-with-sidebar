@@ -11,6 +11,9 @@ import './style.css'
 import '@fontsource-variable/noto-sans-sc'
 import './styles/goblin.css'
 import './styles/ag-system.css'
+import './styles/ag-composition.css'
+import './styles/ag-overlays.css'
+import { observeFieldHints } from '@/utils/fieldHints'
 import { observeIconOnlyButtons } from '@/utils/iconOnlyButtons'
 import { loadCurrencyRate, scheduleCurrencyRateCheck } from '@/utils/currency'
 
@@ -87,6 +90,7 @@ async function bootstrap() {
   app.mount('#app')
   // Icon-only buttons are drawn square (ag-system.css); upstream views do not mark them, so mark them here.
   observeIconOnlyButtons()
+  observeFieldHints()
 }
 
 bootstrap()

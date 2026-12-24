@@ -1,8 +1,9 @@
 <template>
+  <!-- The page's one word about money: what a price is per, and the rate it was converted at. -->
   <div class="pricing-currency" aria-live="polite">
     <template v-if="currencyRate">
-      <span class="pricing-currency-value">$1 = ¥{{ currencyRate.cnyPerUsd.toFixed(6) }}</span>
-      <span class="pricing-currency-date">{{ t('catalog.rateDate', { date: currencyRate.rateDate }) }}</span>
+      <span v-if="$slots.default" class="pricing-currency-part"><slot /></span>
+      <span class="pricing-currency-part"><span :title="`$1 = ¥${currencyRate.cnyPerUsd.toFixed(6)}`">$1 = ¥{{ currencyRate.cnyPerUsd.toFixed(4) }}</span><time :datetime="currencyRate.rateDate" :title="t('catalog.rateDate', { date: currencyRate.rateDate })">{{ currencyRate.rateDate }}</time></span>
     </template>
     <span v-else>{{ t('catalog.loadingFx') }}</span>
   </div>
@@ -13,7 +14,12 @@ import { currencyRate } from '@/utils/currency'
 const { t } = useI18n()
 </script>
 <style scoped>
-.pricing-currency { display: flex; flex-wrap: wrap; gap: 4px 15px; font-size: 12px; line-height: 19px; font-variant-numeric: tabular-nums; }
-.pricing-currency-value { font-weight: 600; }
-.pricing-currency-date { opacity: .72; }
+:root body .pricing-currency:not(#ag) { container: pricing-note / inline-size; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin: 0; font-size: var(--ag-type-caption); line-height: 20px; font-variant-numeric: tabular-nums; text-align: center; text-wrap: balance; }
+.pricing-currency-part { white-space: nowrap; }
+.pricing-currency-part > :deep(* + *)::before, .pricing-currency-part + .pricing-currency-part::before { content: '·'; margin-inline: 8px; }
+/* Too narrow for one line: the rate goes under what it is the rate of, and no line begins with a dot. */
+@container pricing-note (max-width: 43rem) {
+  .pricing-currency-part { flex: 1 1 100%; white-space: normal; text-wrap: balance; }
+  .pricing-currency-part + .pricing-currency-part::before { content: none; }
+}
 </style>

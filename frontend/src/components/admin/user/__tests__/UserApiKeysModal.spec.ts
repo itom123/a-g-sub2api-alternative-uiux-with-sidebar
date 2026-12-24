@@ -11,7 +11,7 @@ vi.mock('@/api/admin', () => ({ adminAPI: {
   apiKeys: { updateApiKeyGroup: updateGroup },
 } }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: vi.fn(), showSuccess: vi.fn() }) }))
-vi.mock('@/utils/format', () => ({ formatDateTime: (value: string) => value }))
+vi.mock('@/utils/format', () => ({ formatDateTime: (value: string) => value, formatDateTimeToMinute: (value: string) => value }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
 beforeEach(() => {

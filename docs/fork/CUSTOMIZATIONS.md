@@ -961,7 +961,7 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   ladder (DESIGN.md, "Golden ratio"): `docs-local/redesign-review/spacing-audit.mjs` lists any font size or control
   height off it. Guard tests: `navigation/__tests__/zones.spec.ts`,
   `components/layout/__tests__/CommandPalette.spec.ts`, `utils/__tests__/chartTheme.spec.ts`,
-  `utils/__tests__/iconOnlyButtons.spec.ts`, `components/admin/dashboard/__tests__/{userTrend,quickActions}.spec.ts`,
+  `utils/__tests__/iconOnlyButtons.spec.ts`, `components/admin/dashboard/__tests__/userTrend.spec.ts`,
   `views/admin/ops/components/__tests__/OpsDashboardHeader.spec.ts` (health bar, gauges, ladders, system rows).
 
 ## Standard pricing catalog and customer model access
@@ -1263,3 +1263,52 @@ builds can use the upstream supervisor and worker. See the
 
 Keep these rules in each upstream merge. Remove one only when upstream has an
 equivalent rule.
+
+## 41. Symmetrical composition of the interface
+
+The owner asked on 23 December 2026 for a full redesign: less, and in order. The
+rules are in `/DESIGN.md`, "Composition". The reasons and the checks are in
+[AG-COMPOSITION.md](AG-COMPOSITION.md). `AGENTS.md`, "Frontend", has the owner's
+rule about secondary labels and descriptions.
+
+**Fork-owned files**
+- `frontend/src/styles/ag-composition.css` (frames, rooms, title cards, forms,
+  lists, phone cards) and `ag-overlays.css` (dialogs, menus, hints, notices).
+  `main.ts` loads them after `goblin.css` and `ag-system.css`, in this order.
+- `frontend/src/components/common/`: `TitleCard`, `SetSection`, `SettingRow`,
+  `ViewTabs`, `RevealButton`, `BreakingText`, `FactList`, `ImageUpload`.
+- `frontend/src/components/admin/`: `SelectionBand`, `BulkField`, `RecordTime`.
+- `frontend/src/utils/`: `fieldHints.ts`, `breakText.ts`.
+- `frontend/e2e/`: `long-lists.spec.ts`, `field-hints.spec.ts`.
+
+**Hook points**
+- Almost each view of the portal uses these parts. When upstream changes a view,
+  take its logic, its API fields and its new controls. Put a new control into a
+  part above. Do not bring back cards, tinted boxes or a sentence under a field.
+- A new list uses `TablePageLayout`, `RecordToolbar`, `DataTable` with a
+  `mobileRole` for each column, and `RowActions`.
+- A new switch uses `SettingRow`. Its hint has three lines of 12px at most (about
+  64 Chinese or 108 Latin characters). A consequence has `keep`.
+
+**Files that this redesign retired**
+- Older sections of this file name some of them. Do not restore them in a merge:
+  `AdminQuickActions.vue`, `quickActions.ts`, `AutoRefreshButton.vue`,
+  `UsageDetailTabs.vue`, `UsageFilterLayout.vue`, `ExportProgressDialog.vue`,
+  `PlatformUsageBreakdown.vue`, `SliceKey.vue`, `AccountMetric.vue`,
+  `groupContrastPlugin.ts`, `ProviderIcon.vue`, `OpsDashboardSkeleton.vue`,
+  `analytics.css`, and in `components/user/dashboard/`: `UserDashboardQuickActions`,
+  `UserDashboardRecentUsage`, `UserDashboardHealthChip`, `UserDashboardRolling30d`.
+- Their functions stand in shared parts now. The sidebar and Ctrl K replace the
+  quick actions.
+
+**Rules that a merge can break without an error**
+- A scoped rule that is only `:root body :is(.a, .b)` never applies. Write each
+  selector on its own.
+- `goblin.css` removes the look of each class name that contains `text-`, `bg-`
+  or `border-`.
+- `container-type` on a room switches its `subgrid` off.
+- A list frame is a flex column. With only a `max-height`, it cuts its last rows
+  and its page buttons.
+
+The redesign changed no API call and no stored value. Recorded payloads of the
+account, group and channel forms are equal before and after.

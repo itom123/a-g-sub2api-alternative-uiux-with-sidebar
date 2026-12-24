@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Channel, CreateChannelRequest, UpdateChannelRequest } from '@/api/admin/channels'
 import ChannelsView from '@/views/admin/ChannelsView.vue'
-import { channelRoute, channelRows } from './channelViewFixtures'
+import { channelRoute, channelRows, openPlatform } from './channelViewFixtures'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
 
 const { list, create, update, getGroups, showError } = vi.hoisted(() => ({
@@ -100,11 +100,10 @@ describe('ChannelsView Ultra Fast pricing', () => {
     await wrapper.get('input[required]').setValue('Ultra Fast channel')
     await wrapper.findAll('label').find(label => label.text() === 'admin.groups.platforms.openai')!
       .get('input[type="checkbox"]').setValue(true)
-    await clickButton(wrapper, 'admin.groups.platforms.openai')
+    await openPlatform(wrapper, 'openai')
     await wrapper.findAll('label').find(label => label.text().includes('OpenAI group'))!
       .get('input[type="checkbox"]').setValue(true)
-    await wrapper.findAll('button').filter(button => button.text() === '+ common.add').at(-1)!.trigger('click')
-    await flushPromises()
+    await clickButton(wrapper, 'admin.channels.form.addPricing')
     const modelInput = wrapper.get('input[placeholder="admin.channels.form.modelsPlaceholder"]')
     await modelInput.setValue('gpt-6-astra')
     await modelInput.trigger('keydown', { key: 'Enter' })
@@ -129,7 +128,7 @@ describe('ChannelsView Ultra Fast pricing', () => {
 
     for (const [previous, next] of [['3', '1.25'], ['1.25', '']]) {
       await clickButton(wrapper, 'common.edit')
-      await clickButton(wrapper, 'admin.groups.platforms.openai')
+      await openPlatform(wrapper, 'openai')
       expect(multiplierInput(wrapper).value).toBe(previous)
       await setMultiplier(wrapper, next)
       await wrapper.get('#channel-form').trigger('submit')
@@ -138,7 +137,7 @@ describe('ChannelsView Ultra Fast pricing', () => {
       expect(update.mock.lastCall![1].model_pricing[0].ultrafast_multiplier).toBe(next ? Number(next) : null)
     }
     await clickButton(wrapper, 'common.edit')
-    await clickButton(wrapper, 'admin.groups.platforms.openai')
+    await openPlatform(wrapper, 'openai')
     expect(multiplierInput(wrapper).value).toBe('')
     wrapper.unmount()
   })

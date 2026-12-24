@@ -10,22 +10,26 @@ for (const width of [320, 390, 1440]) {
     await prepare(page, 'light', true, 'admin', 'en')
     await page.goto('/admin/usage', { waitUntil: 'networkidle' })
     const study = page.getByTestId('usage-study')
-    await expect(study.getByRole('heading', { level: 2 })).toHaveText('Models, users and speed')
+    // The page opens on it: requests over time, then who and what, then how fast.
+    await expect(study).toHaveAccessibleName('Models, users and speed')
+    await expect(study.getByRole('heading')).toHaveText(['Requests over time', 'Usage breakdown', 'Output speed', 'studio-alpha'])
     await expect(page.getByTestId('usage-study-focus')).toHaveText('Users of fixture-model-alpha')
     // The unrated user reads as missing, not as zero speed.
-    await expect(study.locator('.ag-study-speeds li').last()).toContainText('no rated requests')
+    await expect(study.getByTestId('usage-study-speeds').locator('li').last()).toContainText('no rated requests')
 
-    await page.getByTestId('usage-study-users').click()
+    await page.getByTestId('usage-study-pivot').click()
+    await page.getByRole('option', { name: 'Users' }).click()
     await page.getByTestId('usage-study-pick-u:101').click()
     await expect(page.getByTestId('usage-study-focus')).toHaveText('Models used by kai.wen')
-    await expect(study.locator('.ag-study-speed-name')).toHaveText(['fixture-model-gamma-with-a-long-name', 'fixture-model-beta', 'fixture-model-alpha'])
+    await expect(study.getByTestId('usage-study-speed-name')).toHaveText(['fixture-model-gamma-with-a-long-name', 'fixture-model-beta', 'fixture-model-alpha'])
 
-    // No control in the study stacks into full-width bars, and the page never scrolls sideways.
-    const segments = await study.locator('.ag-segmented > button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
-    expect(new Set(segments).size).toBe(1)
+    // Both choices of the breakdown stand on one line, and the page never scrolls sideways.
+    const choices = await study.locator('[data-testid="usage-study-pivot"], [data-testid="usage-study-measure"]').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+    expect(choices).toHaveLength(2)
+    expect(new Set(choices).size).toBe(1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 
-    await study.locator('.ag-study-speed').nth(1).click()
+    await study.getByTestId('usage-study-speeds').locator('button').nth(1).click()
     const listing = page.waitForRequest((request) => request.url().includes('/api/v1/admin/usage?') && request.url().includes('user_id=101') && request.url().includes('model=fixture-model-beta'))
     await page.getByTestId('usage-study-drill').click()
     await listing

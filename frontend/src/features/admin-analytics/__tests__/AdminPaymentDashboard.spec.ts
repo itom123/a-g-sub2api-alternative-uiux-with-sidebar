@@ -6,10 +6,10 @@ import Dashboard from '@/views/admin/orders/AdminPaymentDashboardView.vue'
 const { getDashboard } = vi.hoisted(() => ({ getDashboard: vi.fn() }))
 vi.mock('@/api/admin/payment', () => ({ adminPaymentAPI: { getDashboard }, default: { getDashboard } }))
 const stats = (amount: number) => ({ data: { total_amount: { CNY: amount }, today_amount: {}, avg_amount: {}, total_count: 1, today_count: 0, top_users: {}, daily_series: [], payment_methods: [] } })
-function view() {
+function view(PaymentRevenueTrend = true) {
   return mount(Dashboard, { global: {
     plugins: [createI18n({ legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false })],
-    stubs: { AppLayout: { template: '<div><slot /></div>' }, PaymentRevenueTrend: true, PageLoading: true, RouterLink: true, RefreshButton: true },
+    stubs: { AppLayout: { template: '<div><slot /></div>' }, PaymentRevenueTrend, PageLoading: true, RouterLink: true, RefreshButton: true },
   } })
 }
 beforeEach(() => vi.clearAllMocks())
@@ -26,6 +26,17 @@ describe('payment dashboard request lifecycle', () => {
     await flushPromises()
     expect(wrapper.get('[data-testid="payment-gross"]').text()).toContain('700')
     expect(getDashboard.mock.calls.map(call => call[0])).toEqual([30, 7])
+    wrapper.unmount()
+  })
+  // The owner, 5 December: "The display when there is no data in the operational monitor or any other screen [is] too empty."
+  it('draws the shape of the trend and of the lists while there are no payments', async () => {
+    getDashboard.mockResolvedValueOnce(stats(0))
+    const wrapper = view(false)
+    await flushPromises()
+    expect(wrapper.findAll('.empty-state[data-shape="plot"]')).toHaveLength(1)
+    const lists = wrapper.findAll('.empty-state[data-shape="rows"]')
+    expect(lists.length).toBeGreaterThan(0)
+    expect(lists.every(list => list.text().length > 1)).toBe(true)
     wrapper.unmount()
   })
   it('shows a recoverable first-load error, with no invented metrics', async () => {

@@ -29,7 +29,10 @@ for (const locale of ['zh', 'en'] as const) {
     const key = form.locator('[id$="-api-key-keyword"]')
     const account = form.locator('[id$="-account-keyword"]')
     const options = page.locator('.admin-search-options button[role="option"]')
+    // The conditions wait behind one control at every width.
+    await expect(user).toBeHidden()
     if (phone) await toggle.tap()
+    else await toggle.click()
     for (const input of [user, key, account]) {
       await expect(input).toHaveAccessibleName(/\S/)
       await expect(input).toHaveAttribute('aria-expanded', 'false')
@@ -63,38 +66,36 @@ for (const locale of ['zh', 'en'] as const) {
     await account.press('Enter')
     await expect(account).toHaveValue('Smith')
 
-    await page.setViewportSize({ width: 639, height: 800 })
-    if (!phone) await toggle.click()
-    await expect(toggle.locator('.ag-phone-filters-count')).toContainText('3')
-    await toggle.click()
-    await expect(user).toBeHidden()
-    await expect(toggle.locator('.ag-phone-filters-count')).toContainText('3')
-    for (const width of [640, 1200, 1440]) {
+    for (const width of [320, 390, 639, 640, 1200, 1440]) {
       await page.setViewportSize({ ...wide, width })
-      // Some WebKit desktops reserve a scrollbar inside a 640 px viewport.
-      const collapsed = await page.evaluate(() => !matchMedia('(min-width: 640px)').matches)
-      if (collapsed) {
-        await expect(toggle).toBeVisible()
-        await toggle.click()
-      } else {
-        await expect(toggle).toBeHidden()
-      }
+      await expect(toggle.locator('.ag-phone-filters-count')).toContainText('3')
+      await toggle.click()
+      await expect(user).toBeHidden()
+      await expect(toggle.locator('.ag-phone-filters-count')).toContainText('3')
+      await toggle.click()
       await expect(user).toBeVisible()
       await expect(key).toHaveValue('Project 7')
       await expect(user).toHaveValue(email)
-      await expect.poll(() => form.locator('.usage-fields').evaluate(el => {
+      await expect.poll(() => form.locator('.usage-filters').evaluate(el => {
         const controls = [...el.querySelectorAll<HTMLElement>('.select-value')]
         return controls.length > 0 && controls.every(label => label.scrollWidth <= label.clientWidth + 1)
           && el.scrollWidth <= el.clientWidth + 1
       })).toBe(true)
-      if (width > 640) await expect.poll(() => form.locator('.usage-fields').evaluate(el =>
-        new Set([...el.children].map(field => Math.round(field.getBoundingClientRect().bottom))).size
-      )).toBe(width === 1440 ? 2 : 3)
-      if (collapsed) await toggle.click()
+      // Ten conditions: four to a row and the last two as halves, pairs, or one by one; the way back closes them with a row.
+      await expect.poll(() => form.locator('.usage-filters').evaluate(el => {
+        const rows = new Map<number, number>()
+        for (const room of el.children) {
+          const rect = room.getBoundingClientRect()
+          rows.set(Math.round(rect.top), (rows.get(Math.round(rect.top)) ?? 0) + rect.width)
+        }
+        const full = el.getBoundingClientRect().width
+        return { rows: rows.size, even: [...rows.values()].every(width => full - width <= 5) }
+      })).toEqual({ rows: width >= 1024 ? 4 : width >= 375 ? 6 : 11, even: true })
     }
     if (phone) await page.setViewportSize(small)
-    await form.locator('.usage-filter-actions .btn-danger').click()
-    const dialog = page.locator('[role="dialog"]:has(.usage-fields)').last()
+    await page.locator('#usage-tab-usage').click()
+    await page.locator('[data-testid="usage-tools"] [data-tone="crit"]').click()
+    const dialog = page.locator('[role="dialog"]:has(.ag-form)').last()
     await expect(dialog).toBeVisible()
     await expect(dialog.getByTestId('phone-filters-toggle')).toHaveCount(0)
     await expect(dialog.locator('[id$="-user-keyword"]')).toHaveValue('#42')
@@ -102,7 +103,6 @@ for (const locale of ['zh', 'en'] as const) {
     await expect(dialog.locator('[id$="-account-keyword"]')).toHaveValue('#3')
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
-    if (phone) await toggle.click()
     await form.locator('.admin-search-field .admin-search-clear').first().click()
     await expect(user).toHaveValue('')
     await expect(key).toHaveValue('')
@@ -123,25 +123,24 @@ for (const locale of ['zh', 'en'] as const) {
     const form = page.locator('main .usage-filter-form').first()
     const toggle = form.getByTestId('phone-filters-toggle')
     if (phone) await toggle.tap()
-    const values = form.locator('.usage-fields .select-value')
+    else await toggle.click()
+    const values = form.locator('.usage-filters .select-value')
     const defaults = locale === 'zh'
       ? ['全部密钥', '全部模型', '全部分组', '全部类型']
-      : ['All API Keys', 'All Models', 'All Groups', 'All Types']
+      : ['All API keys', 'All models', 'All groups', 'All types']
     for (const [index, label] of defaults.entries()) await expect(values.nth(index)).toHaveText(label)
-    const type = form.locator('.usage-fields .select-trigger').nth(3)
+    // Nothing to take back yet: the way back waits in the eighth room.
+    const reset = form.getByRole('button', { name: locale === 'zh' ? '重置' : 'Reset', exact: true })
+    await expect(reset).toBeDisabled()
+    const type = form.locator('.usage-filters .select-trigger').nth(3)
     await type.click()
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await expect(values.nth(3)).not.toHaveText(defaults[3])
-    if (phone) {
-      await toggle.tap()
-      await expect(toggle.locator('.ag-phone-filters-count')).toContainText('1')
-    }
-    await form.getByRole('button', { name: locale === 'zh' ? '重置' : 'Reset', exact: true }).click()
-    if (phone) {
-      await expect(toggle.locator('.ag-phone-filters-count')).toHaveCount(0)
-      await toggle.tap()
-    }
+    await expect(toggle.locator('.ag-phone-filters-count')).toContainText('1')
+    await reset.click()
+    await expect(toggle.locator('.ag-phone-filters-count')).toHaveCount(0)
+    await expect(reset).toBeDisabled()
     await expect(values.nth(3)).toHaveText(defaults[3])
     await expect.poll(() => values.evaluateAll(fields =>
       fields.every(field => field.scrollWidth <= field.clientWidth + 1)

@@ -1,84 +1,54 @@
 <template>
-  <div class="space-y-4">
-    <!-- Quick Amount Buttons -->
-    <div>
-      <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-        {{ t('payment.quickAmounts') }}
-      </label>
-      <div class="grid grid-cols-3 gap-x-4 gap-y-4 pt-2">
-        <button
-          v-for="amt in filteredAmounts"
-          :key="amt"
-          type="button"
-          :class="[
-            'relative rounded-lg border-2 px-3 py-3 text-center font-medium transition-colors',
-            modelValue === amt
-              ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-900/40 dark:text-primary-300'
-              : quoteFor(amt).percent > 0
-                ? 'border-red-200 bg-white text-gray-700 hover:border-red-300 dark:border-red-500/40 dark:bg-dark-800 dark:text-gray-200 dark:hover:border-red-400/60'
-                : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200 dark:hover:border-dark-500',
-          ]"
-          :data-testid="`quick-amount-${amt}`"
-          @click="selectAmount(amt)"
-        >
-          <!-- 促销价签（单行）：仅命中档位的金额显示；红底白字、内圈点线、右侧圆孔、整体旋转 -->
-          <span
-            v-if="quoteFor(amt).percent > 0"
-            class="pointer-events-none absolute -right-2 -top-3 z-10 rotate-12"
-            data-testid="quick-amount-bonus-badge"
-          >
-            <span
-              class="relative flex items-center gap-1 whitespace-nowrap rounded bg-red-600 py-0.5 pl-1.5 pr-1 text-[11px] font-extrabold leading-tight tracking-tight text-white shadow-md ring-2 ring-white before:pointer-events-none before:absolute before:inset-[2px] before:rounded-sm before:border before:border-dotted before:border-white/70 dark:bg-red-500 dark:ring-dark-800"
-            >
-              <span>{{ badgeText(amt) }}</span>
-              <span class="h-1 w-1 shrink-0 rounded-full bg-white"></span>
-            </span>
-          </span>
-          <span class="block">{{ formatPaymentAmount(amt, currency) }}</span>
-          <!-- 配置了优惠阶梯时，所有按钮都显示第二行，保持高度一致：赠金显示到账 USD，折扣显示折后实付 -->
-          <span
-            v-if="showSecondLine"
-            :class="[
-              'mt-0.5 block text-[11px] font-normal leading-tight',
-              quoteFor(amt).percent > 0 ? 'text-red-600 dark:text-red-300' : 'text-gray-400 dark:text-gray-500',
-            ]"
-            data-testid="quick-amount-credited"
-          >{{ secondLine(amt) }}</span>
-        </button>
-      </div>
+  <!-- How much: the page's one figure, written on a line, and under it the usual sums. A row of sums is a power of ten,
+       a column is a 1, a 2 or a 5; a sum fills in the line, so the figure is always the one that counts. -->
+  <div class="ag-star pay-amount">
+    <label :for="fieldId" :class="error ? 'sr-only' : 'account-caption'">{{ t('payment.amountLabel') }}</label>
+    <p v-if="error" role="alert" class="pay-amount-error">{{ error }}</p>
+    <div class="pay-amount-line" data-span="half">
+      <span aria-hidden="true">{{ symbol }}</span>
+      <CurrencyInput v-if="currency === 'USD'" :id="fieldId" :model-value="modelValue" min="0" step="0.01" @update:model-value="emit('update:modelValue', $event === '' ? null : $event)" />
+      <input
+        v-else
+        :id="fieldId"
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        :value="customText"
+        :placeholder="placeholderText"
+        @input="handleInput"
+      />
+      <span>{{ code }}</span>
     </div>
-
-    <!-- Custom Amount Input -->
-    <div>
-      <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-        {{ t('payment.customAmount') }}
-      </label>
-      <div class="relative">
-        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-dark-500">
-          ¥
-        </span>
-        <CurrencyInput :aria-label="t('payment.customAmount')" v-if="currency === 'USD'" :model-value="modelValue" @update:model-value="emit('update:modelValue', $event === '' ? null : $event)" min="0" step="0.01" class="input w-full py-3 pl-8 pr-4" />
-        <input :aria-label="t('payment.customAmount')" v-else
-          type="text"
-          inputmode="decimal"
-          :value="customText"
-          :placeholder="placeholderText"
-          class="input w-full py-3 pl-8 pr-4"
-          @input="handleInput"
-        />
-      </div>
-    </div>
+  </div>
+  <div class="ag-rooms pay-amounts" role="group" :aria-label="t('payment.quickAmounts')" :style="{ '--ag-rooms': columns, '--pay-narrow': narrowColumns }">
+    <PaymentChoice
+      v-for="(amt, index) in filteredAmounts"
+      :key="amt"
+      :pressed="modelValue === amt"
+      :data-testid="`quick-amount-${amt}`"
+      :style="lastRoom(index, filteredAmounts.length, columns)"
+      @click="selectAmount(amt)"
+    >
+      {{ wholeAmount(amt) }}
+      <!-- With an offer running, every sum says what it gives (or costs), so all rooms keep one height. -->
+      <template v-if="showSecondLine" #note>
+        <strong v-if="quoteFor(amt).percent > 0" data-testid="quick-amount-bonus-badge">{{ badgeText(amt) }}</strong>
+        <span data-testid="quick-amount-credited">{{ secondLine(amt) }}</span>
+      </template>
+    </PaymentChoice>
   </div>
 </template>
 
 <script setup lang="ts">
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
-import { formatCny } from '@/utils/currency'
-import { ref, computed, watch } from 'vue'
+import { formatCny, groupReading } from '@/utils/currency'
+import { ref, computed, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RechargeBonusTier } from '@/types/payment'
 import { formatRechargeBonusNumber, quoteRechargeBonus, type RechargeBonusMode } from '@/utils/rechargeBonus'
-import { formatPaymentAmount } from './currency'
+import PaymentChoice from './PaymentChoice.vue'
+import { currencySymbol, formatPaymentAmount, normalizePaymentCurrency } from './currency'
+import { lastRoom, roomColumns } from './rooms'
 
 const props = withDefaults(defineProps<{
   amounts?: number[]
@@ -93,6 +63,8 @@ const props = withDefaults(defineProps<{
   multiplier?: number
   /** 支付币种（折扣模式第二行实付金额的币种与精度） */
   currency?: string
+  /** Why this sum cannot be paid; it takes the place of the field's name, so nothing moves. */
+  error?: string
 }>(), {
   amounts: () => [10, 20, 50, 100, 200, 500, 1000, 2000, 5000],
   min: 0,
@@ -101,6 +73,7 @@ const props = withDefaults(defineProps<{
   bonusMode: 'bonus',
   multiplier: 1,
   currency: undefined,
+  error: '',
 })
 
 const emit = defineEmits<{
@@ -109,12 +82,23 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+const fieldId = useId()
 const customText = ref('')
+// A USD channel is written in CNY and converted (CurrencyInput); every other currency is written as itself.
+const code = computed(() => props.currency === 'USD' ? 'CNY' : normalizePaymentCurrency(props.currency))
+const symbol = computed(() => currencySymbol(code.value))
+/** The usual sums are whole: "¥1,000", without the ".00" nine times over. */
+const wholeAmount = (amt: number) => groupReading(formatPaymentAmount(amt, props.currency)).replace(/\.0+$/, '')
 
 // 0 = no limit
 const filteredAmounts = computed(() =>
   props.amounts.filter((a) => (props.min <= 0 || a >= props.min) && (props.max <= 0 || a <= props.max))
 )
+
+/** Seven sums (up to 1,000, a usual limit) keep the threes of nine: two powers of ten and the last one alone in its row. */
+const columnsOf = (max?: number) => filteredAmounts.value.length === 7 ? 3 : roomColumns(filteredAmounts.value.length, max)
+const columns = computed(() => columnsOf())
+const narrowColumns = computed(() => columnsOf(3))
 
 const showSecondLine = computed(() => props.bonusTiers.length > 0)
 
@@ -144,15 +128,17 @@ function badgeText(amt: number): string {
 function secondLine(amt: number): string {
   const quote = quoteFor(amt)
   if (props.bonusMode === 'discount') {
-    return t('payment.rechargeBonus.payShort', { amount: formatPaymentAmount(quote.payBase, props.currency) })
+    return t('payment.rechargeBonus.payShort', { amount: groupReading(formatPaymentAmount(quote.payBase, props.currency)) })
   }
-  return t('payment.rechargeBonus.creditedShort', { amount: formatCny(quote.credited) })
+  return t('payment.rechargeBonus.creditedShort', { amount: groupReading(formatCny(quote.credited)) })
 }
 
+/** The limits, grouped as the sums below them are. */
 const placeholderText = computed(() => {
-  if (props.min > 0 && props.max > 0) return `${props.min} - ${props.max}`
-  if (props.min > 0) return `≥ ${props.min}`
-  if (props.max > 0) return `≤ ${props.max}`
+  const [min, max] = [props.min, props.max].map(limit => groupReading(String(limit)))
+  if (props.min > 0 && props.max > 0) return `${min} – ${max}`
+  if (props.min > 0) return `≥ ${min}`
+  if (props.max > 0) return `≤ ${max}`
   return t('payment.enterAmount')
 })
 
@@ -189,3 +175,21 @@ watch(() => props.modelValue, (v) => {
   }
 }, { immediate: true })
 </script>
+
+<style scoped>
+:root body .pay-amount:not(#ag) { align-content: center; }
+:root body .pay-amount-error:not(#ag) { margin: 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: 16px; color: var(--ag-crit-ink) !important; }
+/* A cheque's line: the sign at its start, the currency at its end, the sum on the axis between them. */
+.pay-amount-line { display: grid; grid-template-columns: calc(var(--ag-u) * 3) minmax(0, 1fr) calc(var(--ag-u) * 3); align-items: baseline; border-bottom: 1px solid var(--ag-rule); }
+:root body .pay-amount-line:focus-within:not(#ag) { box-shadow: inset 0 -3px 0 var(--ag-ink) !important; }
+.pay-amount-line > :first-child { text-align: left; }
+.pay-amount-line > :last-child { text-align: right; }
+:root body .pay-amount-line > span:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .pay-amount-line > input:not(#ag) { width: 100%; height: calc(var(--ag-u) * 4.5); padding: 0; border: 0 !important; outline: 0 !important; background: transparent !important; font-size: var(--ag-type-display); font-weight: 700; line-height: calc(var(--ag-u) * 4); text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; }
+:root body .pay-amount-line > input:not(#ag)::placeholder { font-size: var(--ag-type-heading); font-weight: 400; opacity: 1; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+.pay-amount-line > input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+@media (max-width: 767px) {
+  .pay-amounts { grid-template-columns: repeat(var(--pay-narrow), minmax(0, 1fr)); }
+  :root body .pay-amount-line > input:not(#ag) { font-size: var(--ag-type-hero); }
+}
+</style>

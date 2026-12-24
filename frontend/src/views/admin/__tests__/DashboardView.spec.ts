@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/te
 import { createPinia, setActivePinia } from 'pinia'
 
 import type { DashboardStats } from '@/types'
+import AdminUserTrendPanel from '@/components/admin/dashboard/AdminUserTrendPanel.vue'
 import DashboardView from '../DashboardView.vue'
 
 const { getSnapshotV2, getUserUsageTrend, getUserSpendingRanking } = vi.hoisted(() => ({
@@ -134,8 +135,43 @@ describe('admin DashboardView', () => {
       } }
     })
     await flushPromises()
-    const label = wrapper.findAll('p').find(el => el.text() === 'admin.dashboard.users')
-    expect(label?.element.nextElementSibling?.textContent?.trim()).toBe(expected)
+    const users = wrapper.get('[data-figure="users"]')
+    expect(users.get('dt').text()).toBe('admin.dashboard.users')
+    expect(users.get('dt + dd').text()).toBe(expected)
+  })
+
+  it.each(['mouseenter', 'focusin', 'click'])('opens the three costs in full on %s: today from the figure, the total from the line under it', async (event) => {
+    getSnapshotV2.mockResolvedValueOnce({
+      stats: {
+        ...createDashboardStats(),
+        today_actual_cost: 2110.3344, today_account_cost: 3.5, today_cost: 2800,
+        total_actual_cost: 68978963515.84, total_account_cost: null, total_cost: 68978963515.84,
+      },
+      trend: [], models: []
+    })
+    const wrapper = mount(DashboardView, {
+      global: { stubs: {
+        RouterLink: RouterLinkStub,
+        AppLayout: { template: '<div><slot /></div>' }, LoadingSpinner: true, Teleport: true,
+        Icon: true, DateRangePicker: true, Select: true, ModelDistributionChart: true,
+        TokenUsageTrend: true, Line: true
+      } }
+    })
+    await flushPromises()
+    const cost = wrapper.get('[data-figure="cost"]')
+    const [today, total] = cost.findAll('[tabindex="0"]')
+    expect([today!.text(), total!.text()]).toEqual(['¥2.11K', 'common.total ¥68.98B'])
+    const lines = () => wrapper.findAll('[role="tooltip"] dl > div').map((line) => [line.get('dt').text(), line.get('dd').text()])
+    expect(lines()).toEqual([])
+    await today!.trigger(event)
+    expect(lines()).toEqual([['admin.dashboard.actual', '¥2,110.33'], ['admin.dashboard.accountCost', '¥3.50'], ['admin.dashboard.standard', '¥2,800.00']])
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(lines()).toEqual([])
+    await total!.trigger(event)
+    expect(lines()).toEqual([['admin.dashboard.actual', '¥68,978,963,515.84'], ['admin.dashboard.accountCost', '—'], ['admin.dashboard.standard', '¥68,978,963,515.84']])
+    // The other figures are exact as they stand.
+    expect(wrapper.findAll('[data-testid="dashboard-figures"] [tabindex="0"]')).toHaveLength(2)
   })
 
   it('switches metrics and ignores a stale tokens response', async () => {
@@ -152,7 +188,12 @@ describe('admin DashboardView', () => {
     })
     await flushPromises()
     expect(getUserUsageTrend).toHaveBeenCalledWith(expect.objectContaining({ metric: 'tokens', limit: 24 }))
-    await wrapper.findAll('button').find(button => button.text() === 'admin.dashboard.actualSpending')!.trigger('click')
+    // The measure is the choice in the right quarter of the panel's title card.
+    const panel = wrapper.getComponent(AdminUserTrendPanel)
+    const measure = panel.findAllComponents({ name: 'Select' }).at(-1)!
+    expect((measure.props('options') as Array<{ value: string }>).map((option) => option.value)).toEqual(expect.arrayContaining(['tokens', 'actual_cost']))
+    measure.vm.$emit('update:modelValue', 'actual_cost')
+    await flushPromises()
     expect(getUserUsageTrend).toHaveBeenCalledWith(expect.objectContaining({ metric: 'actual_cost', limit: 24 }))
     await flushPromises()
     const chart = wrapper.findComponent({ name: 'Line' })
@@ -161,6 +202,28 @@ describe('admin DashboardView', () => {
     resolveTokens({ trend: [{ date: '2026-01-01', user_id: 1, username: 'tokens', email: '', requests: 1, tokens: 100, cost: 1, actual_cost: 1 }] })
     await flushPromises()
     expect(chart.props('data').datasets[0].data).toEqual([5])
+  })
+
+  it('says so when nothing came back, and asks again from its floor', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    getSnapshotV2.mockReset()
+    getSnapshotV2.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ stats: createDashboardStats(), trend: [], models: [] })
+    const wrapper = mount(DashboardView, {
+      global: { stubs: {
+        RouterLink: RouterLinkStub,
+        AppLayout: { template: '<div><slot /></div>' }, LoadingSpinner: true,
+        Icon: true, DateRangePicker: true, Select: true, ModelDistributionChart: true,
+        TokenUsageTrend: true, Line: true
+      } }
+    })
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe('admin.dashboard.failedToLoad')
+    expect(wrapper.find('[data-testid="dashboard-figures"]').exists()).toBe(false)
+    await wrapper.get('.ag-floor button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="dashboard-figures"] > div')).toHaveLength(8)
+    logged.mockRestore()
   })
 
   it('uses last 24 hours as default dashboard range', async () => {

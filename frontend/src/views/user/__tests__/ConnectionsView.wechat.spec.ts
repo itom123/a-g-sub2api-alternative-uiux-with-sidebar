@@ -45,7 +45,7 @@ async function render(existing: OpenClawConnection[] = []) {
   api.connections.mockResolvedValue(existing)
   const wrapper = mount(ConnectionsView, { global: { stubs: {
     AppLayout: { template: '<main><slot /></main>' },
-    BaseDialog: { props: ['show'], template: '<div v-if="show" class="dialog"><slot /></div>' },
+    BaseDialog: { props: ['show'], template: '<div v-if="show" class="dialog"><slot /><slot name="footer" /></div>' },
     GatewayDevices: true, GatewayEnrollment: true, RouterLink: true,
   } } })
   wrappers.push(wrapper)

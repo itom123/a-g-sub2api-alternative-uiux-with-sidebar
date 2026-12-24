@@ -1,23 +1,30 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import DataTable from '@/components/common/DataTable.vue'
 import UserDashboardErrors from '../UserDashboardErrors.vue'
 import type { DashboardErrorRow } from '../types'
-import { vi } from 'vitest'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 const item: DashboardErrorRow = { id: 4, created_at: '2026-10-31T12:00:00Z', model: 'model-a', inbound_endpoint: '/v1/messages', status_code: 429, category: 'rate_limit', platform: 'anthropic', message: 'safe message', key_name: 'my-key' }
+const render = (props: Record<string, unknown> = {}) => mount(UserDashboardErrors, { props: { items: [item], loading: false, unavailable: false, ...props }, global: { stubs: { LoadingSpinner: true } } })
+/** The list as a wide screen shows it, or as the cards of a phone. */
+const screen = (wide: boolean) => vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: wide, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() })))
 
 describe('UserDashboardErrors', () => {
   it('renders safe error fields and emits detail selection', async () => {
-    const wrapper = mount(UserDashboardErrors, { props: { items: [item], loading: false, unavailable: false } })
-    await wrapper.get('tbody tr').trigger('click')
+    screen(true)
+    const wrapper = render()
+    const row = wrapper.get('tbody tr[data-row-id], tbody tr:not([aria-hidden="true"])')
+    for (const text of ['model-a', '/v1/messages', 'my-key', '429', 'safe message', 'usage.errors.categories.rate_limit']) expect(row.text()).toContain(text)
+    await row.trigger('click')
     expect(wrapper.emitted('select-error')).toEqual([[4]])
-    expect(wrapper.text()).toContain('safe message')
     expect(wrapper.text()).not.toMatch(/error_body|secret|user_id/i)
+    vi.unstubAllGlobals()
   })
 
   it('distinguishes loading, unavailable, and no-error states', async () => {
-    const wrapper = mount(UserDashboardErrors, { props: { items: [], loading: true, unavailable: false }, global: { stubs: { LoadingSpinner: true } } })
+    const wrapper = render({ items: [], loading: true })
     expect(wrapper.findComponent({ name: 'LoadingSpinner' }).exists()).toBe(true)
     await wrapper.setProps({ loading: false, unavailable: true })
     expect(wrapper.text()).toContain('accountInsights.errors.unavailable')
@@ -25,27 +32,25 @@ describe('UserDashboardErrors', () => {
     expect(wrapper.text()).toContain('accountInsights.errors.noErrors')
   })
 
-  it('renders responsive stacked cards and a fitting desktop table without horizontal clipping', async () => {
-    const wrapper = mount(UserDashboardErrors, { props: { items: [item], loading: false, unavailable: false } })
-    expect(wrapper.find('.xl\\:hidden').exists()).toBe(true)
-    expect(wrapper.find('.xl\\:hidden article').text()).toContain('/v1/messages')
-    expect(wrapper.find('.xl\\:block table').classes()).toContain('table-fixed')
-    expect(wrapper.find('.xl\\:block table').classes()).not.toContain('min-w-[680px]')
-    expect(wrapper.find('colgroup col:nth-child(1)').classes()).toContain('min-w-[8rem]')
-    expect(wrapper.find('colgroup col:nth-child(4)').classes()).toContain('min-w-[3.5rem]')
-    expect(wrapper.find('colgroup col:nth-child(5)').classes()).toContain('min-w-[7rem]')
-    expect(wrapper.find('colgroup col:nth-child(6)').classes()).toContain('min-w-[9rem]')
-    expect(wrapper.find('thead th:nth-child(4)').classes()).toContain('px-3')
-    expect(wrapper.find('thead th:nth-child(5)').classes()).toContain('px-3')
-    expect(wrapper.find('thead th:nth-child(4)').classes()).not.toContain('pr-4')
-    expect(wrapper.find('thead th:nth-child(5)').classes()).not.toContain('pl-4')
-    expect(wrapper.find('tbody td:nth-child(1)').classes()).toContain('whitespace-nowrap')
-    expect(wrapper.find('tbody td:nth-child(4)').classes()).toContain('whitespace-nowrap')
-    expect(wrapper.find('tbody td:nth-child(5)').classes()).toContain('break-words')
-    expect(wrapper.find('tbody td:nth-child(6)').classes()).toContain('break-words')
-    expect(wrapper.find('tbody td:nth-child(7)').classes()).toContain('break-words')
-    expect(wrapper.find('tbody td:nth-child(7)').classes()).toContain('[overflow-wrap:break-word]')
-    await wrapper.find('.xl\\:hidden article').trigger('click')
-    expect(wrapper.emitted('select-error')).toEqual([[4]])
+  it('gives a phone cards with a place for every field, and a wide screen one line a name', async () => {
+    screen(false)
+    const cards = render()
+    expect(cards.find('table').exists()).toBe(false)
+    const card = cards.get('.data-card')
+    for (const text of ['model-a', '429', 'safe message', 'my-key']) expect(card.text()).toContain(text)
+    await card.trigger('click')
+    expect(cards.emitted('select-error')).toEqual([[4]])
+    // Seven fields, each with its role on the card; the endpoint waits behind "more".
+    const columns = cards.getComponent(DataTable).props('columns') as Array<{ key: string; mobileRole?: string }>
+    expect(columns.map((column) => column.key)).toEqual(['model', 'inbound_endpoint', 'key_name', 'category', 'status_code', 'message', 'created_at'])
+    expect(columns.every((column) => column.mobileRole)).toBe(true)
+
+    screen(true)
+    const wide = render()
+    expect(wide.find('.data-card').exists()).toBe(false)
+    // A name cut by its column says itself whole in its hint.
+    expect(wide.get('.account-error-line[title="/v1/messages"]').exists()).toBe(true)
+    expect(wide.get('.account-error-words').attributes('title')).toBe('safe message')
+    vi.unstubAllGlobals()
   })
 })

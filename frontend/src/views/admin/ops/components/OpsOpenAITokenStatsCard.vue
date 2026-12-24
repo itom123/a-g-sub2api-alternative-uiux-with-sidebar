@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import Select from '@/components/common/Select.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import { opsAPI, type OpsOpenAITokenStatsResponse, type OpsOpenAITokenStatsTimeRange } from '@/api/admin/ops'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
+import { opsAPI, type OpsOpenAITokenStatsItem, type OpsOpenAITokenStatsResponse, type OpsOpenAITokenStatsTimeRange } from '@/api/admin/ops'
 import { formatNumber } from '@/utils/format'
 
 interface Props {
@@ -21,9 +22,6 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const { t } = useI18n()
-
-// 与 DataTable 一致：< 768px 切换为卡片视图，避免宽表在移动端被截断。
-const isDesktopViewport = useMediaQuery('(min-width: 768px)')
 
 const loading = ref(false)
 const errorMessage = ref('')
@@ -71,14 +69,24 @@ const pageSizeOptions = computed(() => [
 ])
 
 function formatRate(v?: number | null): string {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return '-'
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '—'
   return v.toFixed(2)
 }
 
 function formatInt(v?: number | null): string {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return '-'
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '—'
   return formatNumber(Math.round(v))
 }
+
+const columns = computed<Array<{ key: string; label: string; text: (row: OpsOpenAITokenStatsItem) => string }>>(() => [
+  { key: 'model', label: t('admin.ops.openaiTokenStats.table.model'), text: (row) => row.model },
+  { key: 'requests', label: t('admin.ops.openaiTokenStats.table.requestCount'), text: (row) => formatInt(row.request_count) },
+  { key: 'speed', label: t('admin.ops.openaiTokenStats.table.avgTokensPerSec'), text: (row) => formatRate(row.avg_tokens_per_sec) },
+  { key: 'ttft', label: t('admin.ops.openaiTokenStats.table.avgFirstTokenMs'), text: (row) => formatRate(row.avg_first_token_ms) },
+  { key: 'output', label: t('admin.ops.openaiTokenStats.table.totalOutputTokens'), text: (row) => formatInt(row.total_output_tokens) },
+  { key: 'duration', label: t('admin.ops.openaiTokenStats.table.avgDurationMs'), text: (row) => formatInt(row.avg_duration_ms) },
+  { key: 'samples', label: t('admin.ops.openaiTokenStats.table.requestsWithFirstToken'), text: (row) => formatInt(row.requests_with_first_token) }
+])
 
 function buildParams() {
   const params: Record<string, any> = {
@@ -158,127 +166,49 @@ function onNextPage() {
 </script>
 
 <template>
-  <section class="card p-4 md:p-5">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h3 class="text-sm font-bold text-gray-900 dark:text-white">
-        {{ t('admin.ops.openaiTokenStats.title') }}
-      </h3>
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="w-36">
-          <Select :aria-label="t('admin.ops.systemLogs.timeRange')" v-model="timeRange" :options="timeRangeOptions" />
-        </div>
-        <div class="w-36">
-          <Select :aria-label="t('admin.dashboard.viewSwitch')" v-model="viewMode" :options="viewModeOptions" />
-        </div>
-        <div v-if="viewMode === 'topn'" class="w-28">
-          <Select :aria-label="t('admin.ops.openaiTokenStats.viewModeTopN')" v-model="topN" :options="topNOptions" />
-        </div>
-        <template v-else>
-          <div class="w-24">
-            <Select :aria-label="t('pagination.perPage')" v-model="pageSize" :options="pageSizeOptions" />
-          </div>
-          <button
-            class="btn btn-secondary btn-sm"
-            :disabled="loading || page <= 1"
-            @click="onPrevPage"
-          >
-            {{ t('admin.ops.openaiTokenStats.prevPage') }}
-          </button>
-          <button
-            class="btn btn-secondary btn-sm"
-            :disabled="loading || page >= totalPages"
-            @click="onNextPage"
-          >
-            {{ t('admin.ops.openaiTokenStats.nextPage') }}
-          </button>
-          <span class="text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.ops.openaiTokenStats.pageInfo', { page, total: totalPages }) }}
-          </span>
-        </template>
+  <section class="ag-section" data-testid="ops-token-stats">
+    <TitleCard :title="t('admin.ops.openaiTokenStats.title')">
+      <template #left><Select class="ag-fill" :aria-label="t('admin.ops.systemLogs.timeRange')" v-model="timeRange" :options="timeRangeOptions" :searchable="false" /></template>
+      <template #right>
+        <Select class="ag-fill" :aria-label="t('admin.dashboard.viewSwitch')" v-model="viewMode" :options="viewModeOptions" :searchable="false" />
+      </template>
+    </TitleCard>
+    <div class="ag-band">
+      <p v-if="errorMessage" class="ops-error" role="alert">{{ errorMessage }}</p>
+      <div v-if="loading" class="ag-room-state"><LoadingSpinner size="md" /></div>
+      <EmptyState v-else-if="items.length === 0" :title="errorMessage ? '—' : t('admin.ops.openaiTokenStats.empty')" />
+      <div v-else class="max-h-[420px] overflow-auto">
+        <table class="ag-ranks" style="--ag-ranks: 3">
+          <thead>
+            <tr>
+              <th v-for="column in columns" :key="column.key" scope="col">{{ column.label }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in items" :key="row.model">
+              <td v-for="(column, index) in columns" :key="column.key" :class="{ 'ag-ranks-name': index === 0 }" :data-label="column.label" :title="index === 0 ? row.model : column.label">{{ column.text(row) }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-    </div>
-
-    <div v-if="errorMessage" class="mb-4 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400">
-      {{ errorMessage }}
-    </div>
-
-    <div v-if="loading" class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-      {{ t('admin.ops.loadingText') }}
-    </div>
-
-    <EmptyState
-      v-else-if="items.length === 0"
-      :title="t('common.noData')"
-      :description="t('admin.ops.openaiTokenStats.empty')"
-    />
-
-    <div v-else class="space-y-3">
-      <div class="overflow-hidden rounded-xl border border-gray-200 dark:border-dark-700">
-        <div class="max-h-[420px] overflow-auto">
-          <div v-if="!isDesktopViewport" class="divide-y divide-gray-100 dark:divide-dark-800">
-            <div v-for="row in items" :key="row.model" class="space-y-2 p-3">
-              <div class="break-all text-xs font-medium text-gray-900 dark:text-gray-100">{{ row.model }}</div>
-              <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('admin.ops.openaiTokenStats.table.requestCount') }}</span>
-                  <span class="text-gray-700 dark:text-gray-200">{{ formatInt(row.request_count) }}</span>
-                </div>
-                <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('admin.ops.openaiTokenStats.table.avgTokensPerSec') }}</span>
-                  <span class="text-gray-700 dark:text-gray-200">{{ formatRate(row.avg_tokens_per_sec) }}</span>
-                </div>
-                <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('admin.ops.openaiTokenStats.table.avgFirstTokenMs') }}</span>
-                  <span class="text-gray-700 dark:text-gray-200">{{ formatRate(row.avg_first_token_ms) }}</span>
-                </div>
-                <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('admin.ops.openaiTokenStats.table.totalOutputTokens') }}</span>
-                  <span class="text-gray-700 dark:text-gray-200">{{ formatInt(row.total_output_tokens) }}</span>
-                </div>
-                <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('admin.ops.openaiTokenStats.table.avgDurationMs') }}</span>
-                  <span class="text-gray-700 dark:text-gray-200">{{ formatInt(row.avg_duration_ms) }}</span>
-                </div>
-                <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('admin.ops.openaiTokenStats.table.requestsWithFirstToken') }}</span>
-                  <span class="text-gray-700 dark:text-gray-200">{{ formatInt(row.requests_with_first_token) }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <table v-else class="min-w-full text-left text-xs md:text-sm">
-            <thead class="sticky top-0 z-10 bg-white dark:bg-dark-800">
-              <tr class="border-b border-gray-200 text-gray-500 dark:border-dark-700 dark:text-gray-400">
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.openaiTokenStats.table.model') }}</th>
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.openaiTokenStats.table.requestCount') }}</th>
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.openaiTokenStats.table.avgTokensPerSec') }}</th>
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.openaiTokenStats.table.avgFirstTokenMs') }}</th>
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.openaiTokenStats.table.totalOutputTokens') }}</th>
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.openaiTokenStats.table.avgDurationMs') }}</th>
-                <th class="px-2 py-2 font-semibold">{{ t('admin.ops.openaiTokenStats.table.requestsWithFirstToken') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="row in items"
-                :key="row.model"
-                class="border-b border-gray-100 text-gray-700 last:border-b-0 dark:border-dark-800 dark:text-gray-200"
-              >
-                <td class="px-2 py-2 font-medium">{{ row.model }}</td>
-                <td class="px-2 py-2">{{ formatInt(row.request_count) }}</td>
-                <td class="px-2 py-2">{{ formatRate(row.avg_tokens_per_sec) }}</td>
-                <td class="px-2 py-2">{{ formatRate(row.avg_first_token_ms) }}</td>
-                <td class="px-2 py-2">{{ formatInt(row.total_output_tokens) }}</td>
-                <td class="px-2 py-2">{{ formatInt(row.avg_duration_ms) }}</td>
-                <td class="px-2 py-2">{{ formatInt(row.requests_with_first_token) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <div v-if="viewMode === 'topn'" class="mt-3 text-xs text-gray-500 dark:text-gray-400">
-        {{ t('admin.ops.openaiTokenStats.totalModels', { total }) }}
-      </div>
+      <footer v-if="!loading && !errorMessage && total > 0" class="ops-pages">
+        <Select v-if="viewMode === 'topn'" class="ag-fill" :aria-label="t('admin.ops.openaiTokenStats.viewModeTopN')" v-model="topN" :options="topNOptions" :searchable="false" />
+        <Select v-else class="ag-fill" :aria-label="t('pagination.perPage')" v-model="pageSize" :options="pageSizeOptions" :searchable="false" />
+        <button v-if="viewMode === 'pagination'" type="button" class="btn btn-secondary" :disabled="loading || page <= 1" @click="onPrevPage">{{ t('admin.ops.openaiTokenStats.prevPage') }}</button>
+        <button v-if="viewMode === 'pagination'" type="button" class="btn btn-secondary" :disabled="loading || page >= totalPages" @click="onNextPage">{{ t('admin.ops.openaiTokenStats.nextPage') }}</button>
+        <p>{{ viewMode === 'pagination' ? t('admin.ops.openaiTokenStats.pageInfo', { page, total: totalPages }) : t('admin.ops.openaiTokenStats.totalModels', { total }) }}</p>
+      </footer>
     </div>
   </section>
 </template>
+
+<style scoped>
+:root body .ag-ranks td.ag-ranks-name:not(#ag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root body .ops-error:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; color: var(--ag-crit-ink) !important; }
+/* The foot is equal rooms: how many, back, on, and where you are. */
+.ops-pages { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; border-top: 1px solid var(--ag-rule); background: var(--ag-rule); }
+.ops-pages > * { min-width: 0; background: var(--ag-paper); }
+:root body .ops-pages > .btn:not(#ag) { justify-content: center; width: 100%; min-height: var(--ag-band); border: 0 !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); }
+:root body .ops-pages > p:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; font-size: var(--ag-type-caption); line-height: 20px; }
+@media (max-width: 767px) { .ops-pages { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>

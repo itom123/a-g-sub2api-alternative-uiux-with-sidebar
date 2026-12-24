@@ -1,106 +1,84 @@
 <template>
-  <!-- Which model, by whom, how fast (owner, 7 December 2026). One heading; the page's period, filters and model basis
-       drive every view; selections stay linked: a model lists its users, a user lists their models, and a row opens the
-       matching requests in the records below. -->
-  <section class="card ag-study" data-testid="usage-study" :aria-busy="loading">
-    <header class="ag-study-head">
-      <h2 class="ag-study-title">{{ t('admin.usage.study.title') }}</h2>
-      <p class="ag-study-scope">
-        <span>{{ t(`admin.usage.study.basis.${modelSource}`) }}</span>
-        <span v-if="loadedAt" data-testid="usage-study-freshness">{{ t('admin.usage.study.updated', { time: loadedAt }) }}</span>
-      </p>
-    </header>
+  <!-- Which model, by whom, how fast (owner, 7 December 2026). The page's period, conditions and model basis drive every
+       view, and the selections stay linked: a model lists its users, a user lists their models, a pair reads out below,
+       and its button opens the matching records. -->
+  <section class="ag-rooms usage-study" style="--ag-rooms: 1" data-testid="usage-study" :aria-label="t('admin.usage.study.title')" :aria-busy="loading">
+    <div v-if="error || !snapshot || !snapshot.models.length" class="ag-plot-room">
+      <TitleCard :title="t('admin.usage.study.title')" />
+      <p v-if="error" class="ag-room-state usage-study-state" role="status">{{ t('admin.usage.study.failed') }}</p>
+      <div v-else-if="!snapshot" class="ag-room-state usage-study-state" role="status"><LoadingSpinner /><span class="sr-only">{{ t('common.loading') }}</span></div>
+      <div v-else class="ag-room-state usage-study-state"><EmptyState shape="plot" compact :title="t('admin.dashboard.noDataAvailable')" /></div>
+    </div>
 
-    <p v-if="error" class="ag-study-state" role="status">{{ t('admin.usage.study.failed') }}</p>
-    <p v-else-if="loading && !snapshot" class="ag-study-state" role="status">{{ t('common.loading') }}</p>
-    <p v-else-if="snapshot && !snapshot.models.length" class="ag-study-state" role="status">{{ t('admin.dashboard.noDataAvailable') }}</p>
+    <template v-else>
+      <ChartTwins>
+        <!-- 1. Activity: completed requests per bucket, one line per busy model, the rest summed. -->
+        <section class="ag-plot-room" :aria-label="t('admin.usage.study.activity')">
+          <TitleCard :title="t('admin.usage.study.activity')" />
+          <p v-if="loadedAt" class="sr-only" data-testid="usage-study-freshness">{{ t('admin.usage.study.updated', { time: loadedAt }) }}</p>
+          <div class="ag-plot-body"><div class="ag-user-trend-plot">
+            <Line :data="activityData" :options="activityOptions" :aria-label="t('admin.usage.study.activityLabel')" />
+          </div></div>
+        </section>
 
-    <template v-else-if="snapshot">
-      <!-- 1. Activity: completed requests per bucket, one line per busy model, the rest summed. -->
-      <section class="ag-study-module" :aria-label="t('admin.usage.study.activity')">
-        <div class="ag-study-line">
-          <h3>{{ t('admin.usage.study.activity') }}</h3>
-          <span class="ag-study-quiet">{{ t(`admin.usage.study.perBucket.${snapshot.granularity}`) }}</span>
-        </div>
-        <div class="ag-study-plot">
-          <Line :data="activityData" :options="activityOptions" :aria-label="t('admin.usage.study.activityLabel')" />
-        </div>
-        <ul class="ag-study-legend" :aria-label="t('admin.usage.study.legend')">
-          <li v-for="line in activityLines" :key="line.model" :data-active="line.active ? 'true' : undefined">
-            <i :style="{ '--ag-key': line.colour }" :data-dash="line.dashed ? 'true' : undefined" aria-hidden="true" />{{ line.label }}
-          </li>
-        </ul>
-      </section>
+        <!-- 2. Composition: models or users by one measure. It is the plot's key, and the chosen row drives the rooms below. -->
+        <section class="ag-plot-room" :aria-label="t('admin.usage.study.composition')">
+          <TitleCard
+            :title="t('admin.dashboard.usageBreakdownTitle')"
+            :left="{ value: pivot, label: t('admin.usage.study.groupBy'), testid: 'usage-study-pivot', options: [{ value: 'models', label: t('admin.usage.study.models') }, { value: 'users', label: t('admin.usage.study.users') }] }"
+            :right="{ value: measure, label: t('admin.usage.study.measure'), testid: 'usage-study-measure', options: (['requests', 'tokens', 'actual_cost'] as const).map((value) => ({ value, label: t(`admin.usage.study.measures.${value}`) })) }"
+            @update:left="setPivot($event as typeof pivot)"
+            @update:right="measure = $event as typeof measure"
+          />
+          <div class="usage-study-key"><div>
+            <ChartKey
+              :sections="compositionKey"
+              :caption="t(`admin.usage.study.${pivot}`)"
+              :footer="pivot === 'users' && snapshot.users_truncated ? t('admin.usage.study.usersCut', { count: snapshot.users.length }) : ''"
+              :chosen="chosen?.key ?? null"
+              pick-testid="usage-study-pick"
+              @pick="choose"
+            />
+          </div></div>
+        </section>
+      </ChartTwins>
 
-      <div class="ag-study-split">
-        <!-- 2. Composition: Models / Users, one measure, ranked with thin share meters. -->
-        <section class="ag-study-module" :aria-label="t('admin.usage.study.composition')">
-          <div class="ag-study-tools">
-            <div class="ag-segmented ag-segmented-sm" role="group" :aria-label="t('admin.usage.study.groupBy')">
-              <button type="button" :aria-pressed="pivot === 'models'" data-testid="usage-study-models" @click="setPivot('models')">{{ t('admin.usage.study.models') }}</button>
-              <button type="button" :aria-pressed="pivot === 'users'" data-testid="usage-study-users" @click="setPivot('users')">{{ t('admin.usage.study.users') }}</button>
+      <ChartTwins>
+        <!-- 3. Speed of the selection, on one shared axis: the bar runs from the slow tail (p10) to the median. -->
+        <section class="ag-plot-room" :aria-label="t('admin.usage.study.performance')" aria-live="polite">
+          <TitleCard :title="t('admin.usage.study.performance')" />
+          <p class="sr-only" data-testid="usage-study-focus">{{ focusCaption }}</p>
+          <div class="usage-study-axis" aria-hidden="true"><span>0</span><span>{{ Number((scale / 2).toFixed(2)) }}</span><span>{{ scale }} {{ t('admin.usage.study.rateUnit') }}</span></div>
+          <ol class="usage-study-list" data-testid="usage-study-speeds">
+            <li v-for="row in performance" :key="row.key">
+              <button type="button" class="usage-study-row" :title="t('admin.usage.study.key')" :aria-pressed="focused?.key === row.key" :data-testid="`usage-study-speed-${row.key}`" @click="focusKey = row.key">
+                <span class="usage-study-name" data-testid="usage-study-speed-name">{{ row.label }}</span>
+                <span class="usage-study-value">{{ row.group.output_rate.p50 == null ? '—' : formatRate(row.group.output_rate.p50) }}</span>
+                <span v-if="row.group.output_rate.p50 != null" class="usage-study-track" role="img" :aria-label="rangeLabel(row)"><i :style="spanStyle(row)" /></span>
+                <span v-else class="usage-study-none">{{ t('admin.usage.study.noRate') }}</span>
+              </button>
+            </li>
+          </ol>
+        </section>
+
+        <!-- 4. The pair in focus, read out, with the way to its records as its floor. -->
+        <section v-if="focused" class="ag-plot-room" data-testid="usage-study-detail" :aria-label="detailTitle">
+          <header class="ag-title-card">
+            <div class="ag-title-side" />
+            <h3 :title="detailTitle"><span class="usage-study-name">{{ focused.label }}</span></h3>
+            <div class="ag-title-side" />
+          </header>
+          <dl class="ag-rooms ag-figures" style="--ag-rooms: 2">
+            <div v-for="figure in detailFigures" :key="figure.label">
+              <dt>{{ figure.label }}</dt>
+              <dd><GlitchValue :value="figure.value" /></dd>
+              <dd class="ag-figure-note">{{ figure.note }}</dd>
             </div>
-            <label class="ag-study-measure">
-              <span>{{ t('admin.usage.study.measure') }}</span>
-              <select v-model="measure" data-testid="usage-study-measure">
-                <option value="requests">{{ t('admin.usage.study.measures.requests') }}</option>
-                <option value="tokens">{{ t('admin.usage.study.measures.tokens') }}</option>
-                <option value="actual_cost">{{ t('admin.usage.study.measures.actual_cost') }}</option>
-              </select>
-            </label>
-          </div>
-          <ol class="ag-study-picks">
-            <li v-for="row in composition" :key="row.key">
-              <button
-                type="button"
-                class="ag-study-pick"
-                :aria-pressed="chosenKey === row.key"
-                :data-testid="`usage-study-pick-${row.key}`"
-                @click="choose(row.key)"
-              >
-                <span class="ag-study-pick-line">
-                  <strong>{{ row.label }}</strong>
-                  <span>{{ formatMeasure(row.value) }} <span class="ag-study-quiet">{{ formatShare(row.share) }}</span></span>
-                </span>
-                <span class="ag-study-track" aria-hidden="true"><span :style="{ width: `${row.share}%` }" /></span>
-              </button>
-            </li>
-          </ol>
-          <p v-if="pivot === 'users' && snapshot.users_truncated" class="ag-study-quiet">{{ t('admin.usage.study.usersCut', { count: snapshot.users.length }) }}</p>
+          </dl>
+          <p v-if="modelSource !== 'requested' && focused.model" class="usage-study-note">{{ t('admin.usage.study.basisNote') }}</p>
+          <div class="ag-floor usage-study-floor"><button type="button" class="btn btn-secondary" data-testid="usage-study-drill" @click="drill">{{ t('admin.usage.study.showRequests') }}</button></div>
         </section>
-
-        <!-- 3. Performance for the selection: p10 → median on one shared axis, sample counts, first token apart. -->
-        <section class="ag-study-module" :aria-label="t('admin.usage.study.performance')" aria-live="polite">
-          <div class="ag-study-line">
-            <h3>{{ t('admin.usage.study.performance') }}</h3>
-            <span class="ag-study-quiet">{{ t('admin.usage.study.rateUnit') }}</span>
-          </div>
-          <p class="ag-study-quiet" data-testid="usage-study-focus">{{ focusCaption }}</p>
-          <div class="ag-study-axis" aria-hidden="true"><span>0</span><span>{{ formatRate(scale / 2) }}</span><span>{{ formatRate(scale) }}</span></div>
-          <ol class="ag-study-speeds">
-            <li v-for="row in performance" :key="row.key" :data-active="focusKey === row.key ? 'true' : undefined">
-              <button type="button" class="ag-study-speed" :aria-pressed="focusKey === row.key" :data-testid="`usage-study-speed-${row.key}`" @click="focusKey = row.key">
-                <span class="ag-study-speed-name">{{ row.label }}</span>
-                <span class="ag-study-range" :aria-label="rangeLabel(row)">
-                  <template v-if="row.group.output_rate.p50 != null">
-                    <span class="ag-study-range-span" :style="spanStyle(row)" />
-                    <i class="ag-study-range-dot" :style="{ left: `${speedPosition(row.group.output_rate.p50, scale)}%` }" />
-                  </template>
-                </span>
-                <span class="ag-study-speed-rate">{{ row.group.output_rate.p50 == null ? '—' : formatRate(row.group.output_rate.p50) }}</span>
-              </button>
-              <p class="ag-study-sub">{{ subline(row) }}</p>
-            </li>
-          </ol>
-          <p class="ag-study-quiet">{{ t('admin.usage.study.key') }}</p>
-          <div v-if="focused" class="ag-study-detail" data-testid="usage-study-detail">
-            <strong>{{ detailTitle }}</strong>
-            <p>{{ t('admin.usage.study.detailLine', { requests: formatInteger(focused.group.requests), tokens: formatCompactNumber(focused.group.tokens), cost: `¥${cnyNumber(focused.group.actual_cost, 2)}` }) }}</p>
-            <button type="button" class="btn btn-secondary btn-sm" data-testid="usage-study-drill" @click="drill">{{ t('admin.usage.study.showRequests') }}</button>
-            <p v-if="modelSource !== 'requested' && focused.model" class="ag-study-quiet">{{ t('admin.usage.study.basisNote') }}</p>
-          </div>
-        </section>
-      </div>
+      </ChartTwins>
     </template>
   </section>
 </template>
@@ -108,12 +86,20 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import EmptyState from '@/components/common/EmptyState.vue'
+import GlitchValue from '@/components/common/GlitchValue.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
+import ChartKey from '@/components/charts/ChartKey.vue'
+import ChartTwins from '@/components/charts/ChartTwins.vue'
+import type { ChartKeySection } from '@/components/charts/chartKey'
+import { seriesLine } from '@/components/charts/inspector'
 import { Line } from '@/components/charts/runtime'
-import { CategoryScale, Chart as ChartJS, LineElement, LinearScale, PointElement, Tooltip } from 'chart.js'
+import { CategoryScale, Chart as ChartJS, LineElement, LinearScale, PointElement, Tooltip, type TooltipItem } from 'chart.js'
 import { adminAPI } from '@/api/admin'
 import { USAGE_PERFORMANCE_OTHERS, type UsagePerformanceResponse } from '@/api/admin/usage'
 import { agOtherColor, agSeriesColors, useAgChartPalette } from '@/composables/useAgChartPalette'
-import { cnyNumber } from '@/utils/currency'
+import { formatCny } from '@/utils/currency'
 import { formatCompactNumber } from '@/utils/format'
 import { compositionRows, groupKey, performanceRows, speedPosition, speedScale, type PerformanceRow, type StudyMeasure, type StudyPivot } from './usageStudy'
 
@@ -126,6 +112,8 @@ const props = defineProps<{
   filters: Record<string, unknown>
   modelSource: 'requested' | 'upstream' | 'mapping'
   granularity: 'hour' | 'day'
+  /** The page's time buckets, so this chart draws the same hours as the one above it. */
+  labels?: string[]
   /** Bumped by the page's apply/refresh, so the study reloads with everything else. */
   reloadToken?: number
 }>()
@@ -212,45 +200,55 @@ const detailTitle = computed(() => {
 // Activity: the busiest models in series inks with distinct dashes, the rest as one grey line. The chosen model (or
 // the chosen user's models) stays at full strength; the others step back but stay visible.
 const DASHES = [[], [6, 4], [2, 3], [10, 3, 2, 3], [14, 4], [4, 3, 4, 8]]
-const buckets = computed(() => [...new Set((snapshot.value?.activity ?? []).map((point) => point.bucket))].sort())
+const buckets = computed(() => {
+  const own = [...new Set((snapshot.value?.activity ?? []).map((point) => point.bucket))].sort()
+  // The page's buckets hold only when they cover these: a request may have finished in an hour the trend has not seen.
+  return props.labels?.length && own.every((bucket) => props.labels!.includes(bucket)) ? props.labels : own
+})
 const highlightedModels = computed(() => {
   if (!chosen.value || !snapshot.value) return new Set<string>()
   if (pivot.value === 'models') return new Set([chosen.value.group.model ?? ''])
   return new Set(snapshot.value.pairs.filter((pair) => pair.user_id === chosen.value!.group.user_id).map((pair) => pair.model ?? ''))
 })
 const activityLines = computed(() => {
-  const models = [...new Set((snapshot.value?.activity ?? []).map((point) => point.model))]
+  const points = snapshot.value?.activity ?? []
+  const models = [...new Set(points.map((point) => point.model))]
   const named = models.filter((model) => model !== USAGE_PERFORMANCE_OTHERS)
-  const ordered = [...named.sort((a, b) => (snapshot.value!.models.findIndex((m) => m.model === a)) - (snapshot.value!.models.findIndex((m) => m.model === b))), ...models.filter((model) => model === USAGE_PERFORMANCE_OTHERS)]
+  const place = (model: string) => snapshot.value!.models.findIndex((entry) => entry.model === model)
+  const ordered = [...named.sort((a, b) => place(a) - place(b)), ...models.filter((model) => model === USAGE_PERFORMANCE_OTHERS)]
   const colours = agSeriesColors(palette.value, named.length)
+  // The inspector's ground is the page's ink, so past the series inks a grey takes the other theme's counterpart there.
+  const inverse = agSeriesColors({ ...palette.value, dark: !palette.value.dark }, named.length)
   return ordered.map((model, index) => {
     const others = model === USAGE_PERFORMANCE_OTHERS
+    const counts = new Map(points.filter((point) => point.model === model).map((point) => [point.bucket, point.requests]))
     return {
       model,
       label: others ? t('admin.usage.study.others') : model,
       colour: others ? agOtherColor(palette.value) : colours[index]!,
+      swatch: others ? agOtherColor(palette.value) : (index < palette.value.series.length ? colours : inverse)[index]!,
       dash: others ? [1, 3] : DASHES[index % DASHES.length]!,
-      dashed: others || index % DASHES.length > 0,
-      active: !others && highlightedModels.value.has(model),
+      // A chosen model without a line of its own is part of the grey one.
+      active: others ? [...highlightedModels.value].some((name) => !named.includes(name)) : highlightedModels.value.has(model),
+      values: buckets.value.map((bucket) => counts.get(bucket) ?? 0),
     }
   })
 })
 const activityData = computed(() => ({
   labels: buckets.value,
   datasets: activityLines.value.map((line) => {
-    const counts = new Map((snapshot.value?.activity ?? []).filter((point) => point.model === line.model).map((point) => [point.bucket, point.requests]))
-    const dim = highlightedModels.value.size > 0 && !line.active
+    const dim = !line.active && activityLines.value.some((other) => other.active)
     return {
       label: line.label,
-      data: buckets.value.map((bucket) => counts.get(bucket) ?? 0),
+      data: line.values,
       agStyled: true,
       borderColor: dim ? `${line.colour}55` : line.colour,
       backgroundColor: line.colour,
       borderDash: line.dash,
       borderWidth: line.active ? 2.5 : 1.5,
-      pointRadius: 0,
+      pointRadius: buckets.value.length === 1 ? 3 : 0,
       pointHoverRadius: 3,
-      tension: 0.2,
+      tension: 0.15,
       fill: false,
       order: line.active ? 0 : 1,
     }
@@ -261,16 +259,40 @@ const activityOptions = computed(() => ({
   maintainAspectRatio: false,
   animation: false as const,
   interaction: { mode: 'index' as const, intersect: false },
-  plugins: { legend: { display: false } },
+  plugins: {
+    legend: { display: false },
+    tooltip: { callbacks: {
+      label: (item: TooltipItem<'line'>) => seriesLine(item, formatInteger),
+      // The lines that step back on the plot keep their full ink here.
+      labelColor: (item: { datasetIndex: number }) => { const colour = activityLines.value[item.datasetIndex]?.swatch ?? ''; return { borderColor: colour, backgroundColor: colour } },
+    } },
+  },
   scales: {
-    x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8, callback(this: { getLabelForValue(v: number): string }, value: string | number) { return this.getLabelForValue(Number(value)).replace(/^\d{4}-/, '') } } },
+    x: { offset: buckets.value.length === 1, grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8, callback(this: { getLabelForValue(v: number): string }, value: string | number) { return this.getLabelForValue(Number(value)).replace(/^\d{4}-/, '') } } },
     y: { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 5 } },
   },
 }))
+/** The list beside the plot: ranked by the measure, each model with its line as drawn. */
+const compositionKey = computed<ChartKeySection[]>(() => {
+  // A model outside the busiest ones is part of the grey line; users have none of their own.
+  const drawn = pivot.value === 'models' ? activityLines.value : []
+  const lines = new Map(drawn.map((line) => [`m:${line.model}`, line]))
+  const rest = lines.get(`m:${USAGE_PERFORMANCE_OTHERS}`)
+  return [{
+    key: 'composition',
+    title: t('admin.usage.study.composition'),
+    valueLabel: t(`admin.usage.study.measures.${measure.value}`),
+    shareLabel: t('admin.dashboard.userTrend.share'),
+    rows: composition.value.map((row) => ({
+      key: row.key, label: row.label, value: formatMeasure(row.value), share: formatShare(row.share),
+      colour: (lines.get(row.key) ?? rest)?.colour ?? '', dash: (lines.get(row.key) ?? rest)?.dash, toggle: false,
+    })),
+  }]
+})
 
 const formatInteger = (value: number) => Math.round(value).toLocaleString()
 function formatMeasure(value: number) {
-  if (measure.value === 'actual_cost') return `¥${cnyNumber(value, 2)}`
+  if (measure.value === 'actual_cost') return formatCny(value, 2)
   if (measure.value === 'tokens') return formatCompactNumber(value)
   return formatInteger(value)
 }
@@ -286,13 +308,17 @@ function rangeLabel(row: PerformanceRow) {
   if (rate.p50 == null) return t('admin.usage.study.noRate')
   return t('admin.usage.study.rangeLabel', { p10: formatRate(rate.p10 ?? rate.p50), p50: formatRate(rate.p50) })
 }
-function subline(row: PerformanceRow) {
-  const rate = row.group.output_rate
-  const ttft = row.group.first_token
-  const samples = rate.samples ? t('admin.usage.study.samples', { count: rate.samples }) : t('admin.usage.study.noRate')
-  const first = ttft.p50_ms != null ? t('admin.usage.study.ttft', { value: (ttft.p50_ms / 1000).toFixed(2), count: ttft.samples }) : t('admin.usage.study.noTtft')
-  return `${samples} · ${first}`
-}
+const detailFigures = computed(() => {
+  const group = focused.value?.group
+  if (!group) return []
+  const { output_rate: rate, first_token: first } = group
+  return [
+    { label: t('admin.usage.study.measures.requests'), value: formatInteger(group.requests), note: `${formatCompactNumber(group.tokens)} ${t('admin.usage.study.measures.tokens')}` },
+    { label: t('admin.usage.study.measures.actual_cost'), value: formatCny(group.actual_cost, 2), note: group.requests ? t('admin.usage.study.each', { cost: formatCny(group.actual_cost / group.requests, 4) }) : '\u00a0' },
+    { label: t('admin.usage.study.slowTail'), value: rate.p10 == null ? '—' : formatRate(rate.p10), note: rate.samples ? t('admin.usage.study.samples', { count: rate.samples }) : t('admin.usage.study.noRate') },
+    { label: t('admin.usage.study.firstToken'), value: first.p50_ms == null ? '—' : `${(first.p50_ms / 1000).toFixed(2)}s`, note: first.p50_ms == null ? t('admin.usage.study.noTtft') : t('admin.usage.study.times', { count: first.samples }) },
+  ]
+})
 function drill() {
   const row = focused.value
   if (!row) return
@@ -300,3 +326,39 @@ function drill() {
 }
 defineExpose({ reload: load, groupKey })
 </script>
+
+<style scoped>
+/* The states keep the plot's height, so nothing below moves when the figures arrive. */
+.usage-study-state { min-height: 368px; }
+/* The name and its median, then the bar from wall to wall on the axis they all share. The room holds five rows, whoever is
+   chosen above, so nothing below moves; the rest scroll. */
+.usage-study-axis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; box-sizing: border-box; height: 40px; padding: 0 calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+:root body .usage-study-axis:not(#ag) { border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+.usage-study-axis > :first-child { text-align: left; }
+.usage-study-axis > :last-child { text-align: right; }
+.usage-study-list { height: 320px; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+:root body .usage-study-row:not(#ag) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 4px var(--ag-u); box-sizing: border-box; width: 100%; height: 64px; padding: 0 calc(var(--ag-u) * 1.5); border: 0 !important; background: transparent !important; color: var(--ag-ink) !important; font-size: var(--ag-type-body); line-height: 24px; text-align: left; }
+:root body .usage-study-row *:not(#ag) { color: inherit !important; }
+.usage-study-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-study-value { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .usage-study-none:not(#ag) { grid-column: 1 / -1; font-size: var(--ag-type-caption); line-height: 12px; }
+.usage-study-track { position: relative; grid-column: 1 / -1; display: block; box-sizing: border-box; height: 12px; border: 1px solid var(--ag-rule); overflow: hidden; }
+:root body .usage-study-track > i:not(#ag) { position: absolute; inset-block: 0; min-width: 2px; background: var(--ag-series-1) !important; }
+/* The chosen row carries the zone's bar at the wall, as in the list above it. */
+:root body .usage-study-row[aria-pressed='true']:not(#ag)::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ag-zone); }
+:root body .usage-study-row[aria-pressed='true'] > .usage-study-name:not(#ag) { font-weight: 700; }
+:root body .usage-study-row:hover > .usage-study-name:not(#ag) { text-decoration: underline; text-underline-offset: 4px; }
+:root body .usage-study-row:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -4px; }
+:root body .usage-study-note:not(#ag) { margin: 0; padding: 12px var(--ag-u); border-top: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+:root body .usage-study-floor:not(#ag) { flex: none; margin: 0; padding: 0; border-top: 1px solid var(--ag-rule); }
+/* Beside the plot the key has the plot's height and scrolls inside it; under the plot it ends with its last row. */
+.usage-study-key { position: relative; flex: 1; min-height: 368px; background: var(--ag-paper); }
+.usage-study-key > div { position: absolute; inset: 0; display: flex; overflow-y: auto; overscroll-behavior: contain; }
+.usage-study-key :deep(.ag-chart-key) { min-width: 0; }
+@container chart-twins (max-width: 55.99rem) {
+  .usage-study-list { height: auto; max-height: 320px; }
+  .usage-study-key { min-height: 0; }
+  .usage-study-key > div { position: static; }
+}
+@media (max-width: 767px) { :root body .usage-study-row:not(#ag), :root body .usage-study-axis:not(#ag) { padding-inline: var(--ag-u); } }
+</style>

@@ -1,158 +1,59 @@
 <template>
-  <div class="space-y-6">
-    <section
-      data-testid="profile-overview-hero"
-      class="card overflow-hidden border border-primary-100/80 bg-gradient-to-br from-primary-50 via-white to-amber-50/70 dark:border-primary-900/40 dark:from-primary-950/40 dark:via-dark-900 dark:to-dark-950"
-    >
-      <div class="px-6 py-6 md:px-8">
-        <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
-          <div
-            class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-primary-500 to-primary-600 text-2xl font-bold text-white shadow-lg shadow-primary-500/20"
-          >
-            <img
-              v-if="avatarUrl"
-              :src="avatarUrl"
-              :alt="displayName"
-              class="h-full w-full object-cover"
-            >
-            <span v-else>{{ avatarInitial }}</span>
-          </div>
-
-          <div class="min-w-0 flex-1 space-y-5">
-            <div class="space-y-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <h2 class="min-w-0 [overflow-wrap:anywhere] text-2xl font-semibold text-gray-900 dark:text-white">
-                  {{ displayName }}
-                </h2>
-                <span class="inline-flex items-center gap-2">
-                  <span :class="['badge', user?.role === 'admin' ? 'badge-primary' : 'badge-gray']">
-                    {{ user?.role === 'admin' ? t('profile.administrator') : t('profile.user') }}
-                  </span>
-                  <span aria-hidden="true" class="text-xs">·</span>
-                  <span :class="['badge', user?.status === 'active' ? 'badge-success' : 'badge-danger']">
-                    {{ user?.status === 'active' ? t('common.active') : t('common.disabled') }}
-                  </span>
-                </span>
-              </div>
-
-              <div class="space-y-1">
-                <p class="text-sm text-gray-600 [overflow-wrap:anywhere] dark:text-gray-300">
-                  {{ primaryEmailDisplay }}
-                </p>
-                <div
-                  v-if="sourceHints.length"
-                  class="flex flex-wrap gap-2 text-xs text-gray-500 dark:text-gray-400"
-                >
-                  <span
-                    v-for="hint in sourceHints"
-                    :key="hint.key"
-                    class="inline-flex items-center gap-1 rounded-full bg-white/80 px-3 py-1 ring-1 ring-primary-100 dark:bg-dark-900/70 dark:ring-primary-900/40"
-                  >
-                    <Icon name="link" size="sm" />
-                    {{ hint.text }}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <ReadingGrid :items="overviewReadings" :columns="3" details />
-          </div>
-        </div>
+  <!-- The person is the page's star: portrait, name and one button on the axis, in a frame inside the frame. Four figures
+       stand under it in quarters, then the ways to sign in, one line each. Portrait and name are changed in one dialog. -->
+  <div class="ag-sections" data-testid="profile-main-column">
+    <section data-testid="profile-overview-hero" class="ag-star profile-star" :aria-labelledby="nameId">
+      <p class="account-caption">{{ user?.role === 'admin' ? t('profile.administrator') : t('profile.user') }}</p>
+      <ProfilePortrait :src="avatarUrl" :name="displayName" />
+      <h2 :id="nameId">{{ displayName }}</h2>
+      <div data-testid="profile-side-column" class="profile-sources">
+        <p v-for="hint in sourceHints" :key="hint.key" class="account-caption">{{ hint.text }}</p>
       </div>
+      <button type="button" class="btn btn-primary" data-span="quarter" data-testid="profile-edit" aria-haspopup="dialog" @click="editing = true">
+        {{ t('profile.editProfile') }}
+      </button>
     </section>
 
-    <div class="space-y-6">
-      <div data-testid="profile-main-column" class="space-y-6">
-        <section
-          data-testid="profile-basics-panel"
-          class="card border border-gray-100 bg-white/90 p-6 dark:border-dark-700 dark:bg-dark-900/50"
-        >
-          <div class="mb-5 flex items-start justify-between gap-4">
-            <div>
-              <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t('profile.basicsTitle') }}
-              </h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t('profile.basicsDescription') }}
-              </p>
-            </div>
-          </div>
-
-          <div class="grid gap-6 sm:grid-cols-1 md:grid-cols-2">
-            <div class="rounded-3xl border border-gray-100 bg-gray-50/80 p-5 dark:border-dark-700 dark:bg-dark-900/30">
-              <ProfileAvatarCard
-                :user="user"
-                embedded
-              />
-            </div>
-
-            <div class="rounded-3xl border border-gray-100 bg-gray-50/80 p-5 dark:border-dark-700 dark:bg-dark-900/30">
-              <ProfileEditForm
-                :initial-username="user?.username || ''"
-                embedded
-              />
-            </div>
-          </div>
-        </section>
-
-        <section
-          data-testid="profile-auth-bindings-panel"
-          class="card border border-gray-100 bg-white/90 p-6 dark:border-dark-700 dark:bg-dark-900/50"
-        >
-          <ProfileIdentityBindingsSection
-            :user="user"
-            :linuxdo-enabled="linuxdoEnabled"
-            :dingtalk-enabled="dingtalkEnabled"
-            :oidc-enabled="oidcEnabled"
-            :oidc-provider-name="oidcProviderName"
-            :wechat-enabled="wechatEnabled"
-            :wechat-open-enabled="wechatOpenEnabled"
-            :wechat-mp-enabled="wechatMpEnabled"
-            embedded
-            compact
-          />
-        </section>
+    <dl class="ag-rooms ag-figures" data-pair style="--ag-rooms: 4">
+      <div v-for="item in overviewReadings" :key="item.testId" class="reading-cell" :data-testid="item.testId">
+        <dt>{{ item.label }}</dt>
+        <dd :style="{ '--ag-digits': String(item.value).length }"><span :class="item.className">{{ item.value }}</span></dd>
       </div>
+    </dl>
 
-      <div data-testid="profile-side-column" class="space-y-6">
-        <section
-          v-if="sourceHints.length"
-          class="card border border-gray-100 bg-white/90 p-6 dark:border-dark-700 dark:bg-dark-900/50"
-        >
-          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
-            {{ t('profile.linkedProfileSources') }}
-          </h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            {{ t('profile.linkedProfileSourcesDescription') }}
-          </p>
+    <ProfileIdentityBindingsSection
+      data-testid="profile-auth-bindings-panel"
+      :user="user"
+      :linuxdo-enabled="linuxdoEnabled"
+      :dingtalk-enabled="dingtalkEnabled"
+      :oidc-enabled="oidcEnabled"
+      :oidc-provider-name="oidcProviderName"
+      :wechat-enabled="wechatEnabled"
+      :wechat-open-enabled="wechatOpenEnabled"
+      :wechat-mp-enabled="wechatMpEnabled"
+      compact
+    />
 
-          <div class="mt-5 grid gap-3">
-            <div
-              v-for="hint in sourceHints"
-              :key="hint.key"
-              class="flex items-start gap-3 rounded-2xl border border-gray-100 bg-gray-50/80 px-4 py-3 text-sm text-gray-600 dark:border-dark-700 dark:bg-dark-900/30 dark:text-gray-300"
-            >
-              <Icon name="link" size="sm" class="mt-0.5 text-gray-400 dark:text-gray-500" />
-              <span>{{ hint.text }}</span>
-            </div>
-          </div>
-        </section>
+    <BaseDialog :show="editing" :title="t('profile.editProfile')" width="narrow" @close="editing = false">
+      <div class="ag-sections" data-testid="profile-basics-panel">
+        <ProfileAvatarCard :user="user" />
+        <ProfileEditForm :initial-username="user?.username || ''" />
       </div>
-    </div>
+    </BaseDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { formatCny, groupReading } from '@/utils/currency'
 
-import { computed } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Icon from '@/components/icons/Icon.vue'
-import ReadingGrid from '@/components/common/ReadingGrid.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
 import ProfileAvatarCard from '@/components/user/profile/ProfileAvatarCard.vue'
 import ProfileEditForm from '@/components/user/profile/ProfileEditForm.vue'
 import ProfileIdentityBindingsSection from '@/components/user/profile/ProfileIdentityBindingsSection.vue'
-import type { User, UserAuthBindingStatus, UserAuthProvider, UserProfileSourceContext } from '@/types'
+import ProfilePortrait from '@/components/user/profile/ProfilePortrait.vue'
+import type { User, UserAuthProvider, UserProfileSourceContext } from '@/types'
 
 const props = withDefaults(defineProps<{
   user: User | null
@@ -174,52 +75,20 @@ const props = withDefaults(defineProps<{
 })
 
 const { t, locale } = useI18n()
-
-function normalizeBindingStatus(binding: boolean | UserAuthBindingStatus | undefined): boolean | null {
-  if (typeof binding === 'boolean') {
-    return binding
-  }
-  if (!binding) {
-    return null
-  }
-  if (typeof binding.bound === 'boolean') {
-    return binding.bound
-  }
-  return Boolean(binding.provider_subject || binding.issuer || binding.provider_key)
-}
-
-function isEmailBound(user: User | null | undefined): boolean {
-  if (typeof user?.email_bound === 'boolean') {
-    return user.email_bound
-  }
-
-  const nested = user?.auth_bindings?.email ?? user?.identity_bindings?.email
-  const normalized = normalizeBindingStatus(nested)
-  return normalized ?? false
-}
+const nameId = useId()
+const editing = ref(false)
 
 const avatarUrl = computed(() => props.user?.avatar_url?.trim() || '')
 const displayName = computed(() => props.user?.username?.trim() || props.user?.email?.trim() || t('profile.user'))
-const primaryEmailDisplay = computed(() => {
-  const email = props.user?.email?.trim() || ''
-  if (!email) {
-    return ''
-  }
-  if (email.endsWith('.invalid') && !isEmailBound(props.user)) {
-    return ''
-  }
-  return email
-})
-const avatarInitial = computed(() => displayName.value.charAt(0).toUpperCase() || 'U')
 const memberSinceLabel = computed(() => {
   const raw = props.user?.created_at?.trim()
   if (!raw) {
-    return '-'
+    return '—'
   }
 
   const date = new Date(raw)
   if (Number.isNaN(date.getTime())) {
-    return '-'
+    return '—'
   }
 
   return new Intl.DateTimeFormat(locale.value, {
@@ -242,17 +111,26 @@ const overviewReadings = computed(() => [
   {
     testId: 'profile-overview-metric-balance',
     label: t('profile.accountBalance'),
-    value: groupReading(formatCny(props.user?.balance || 0, 2))
+    value: groupReading(formatCny(props.user?.balance || 0, 2)),
+    className: 'ag-reading-number'
   },
   {
     testId: 'profile-overview-metric-concurrency',
     label: t('profile.concurrencyLimit'),
-    value: props.user?.concurrency || 0
+    value: props.user?.concurrency || 0,
+    className: 'ag-reading-number'
   },
   {
     testId: 'profile-overview-metric-member-since',
     label: t('profile.memberSince'),
-    value: memberSinceLabel.value
+    value: memberSinceLabel.value,
+    className: undefined
+  },
+  {
+    testId: 'profile-overview-metric-status',
+    label: t('profile.status'),
+    value: props.user?.status === 'active' ? t('common.active') : t('common.disabled'),
+    className: undefined
   }
 ])
 
@@ -360,3 +238,17 @@ const sourceHints = computed(() => {
   return hints
 })
 </script>
+
+<style scoped>
+.profile-star { padding-block: calc(var(--ag-u) * 2.5); }
+:root body .profile-star > h2:not(#ag) { margin: 0; font-size: var(--ag-type-hero); font-weight: 700; line-height: var(--ag-lead-hero); text-wrap: balance; }
+.profile-star > :deep(.profile-portrait) { max-width: none; }
+.profile-sources { display: grid; gap: 4px; text-wrap: balance; }
+.profile-sources:empty { display: none; }
+:root body .profile-star > .btn:not(#ag) { justify-content: center; height: var(--ag-band); }
+/* A balance of any length stays on one line in its quarter. */
+.ag-figures dd { container-type: inline-size; width: 100%; }
+:root body .ag-figures .ag-reading-number:not(#ag) { font-size: clamp(var(--ag-type-caption), 160cqi / var(--ag-digits), var(--ag-type-heading)); white-space: nowrap; }
+@media (max-width: 359px) { :root body .ag-figures > div:not(#ag) { padding-inline: 4px; } }
+@media (max-width: 767px) { :root body .profile-star > h2:not(#ag) { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); } }
+</style>

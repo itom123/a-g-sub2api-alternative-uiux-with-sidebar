@@ -1,11 +1,56 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { defineComponent, h, reactive, toRefs } from 'vue'
+import { createPinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+import ReAuthAccountModal from '../ReAuthAccountModal.vue'
+
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-i18n')>(),
+  useI18n: () => ({ t: (key: string) => key })
+}))
 
 const source = readFileSync(
   resolve(process.cwd(), 'src/components/admin/account/ReAuthAccountModal.vue'),
   'utf8'
 )
+
+describe('the footer of a sign-in', () => {
+  it('finishes a pasted secret where it finishes everything else, with one button', async () => {
+    const run = vi.fn()
+    const flow = reactive({ inputMethod: 'sso_cookie', authCode: '', oauthState: '', projectId: '', sessionKey: '', action: { label: 'x', disabled: true, run } as { label: string; disabled: boolean; run: () => void } | null })
+    const props: Record<string, unknown> = {}
+    const Flow = defineComponent({
+      props: ['floor', 'single'],
+      setup(own, { expose }) {
+        Object.assign(props, own)
+        expose({ ...toRefs(flow), reset: () => {} })
+        return () => h('div')
+      }
+    })
+    const wrapper = mount(ReAuthAccountModal, {
+      props: { show: true, account: { id: 9, name: 'Grok heavy', platform: 'grok', type: 'oauth', credentials: {}, extra: {} } as any },
+      global: {
+        plugins: [createPinia()],
+        stubs: { OAuthAuthorizationFlow: Flow, BaseDialog: { template: '<div><slot /><footer><slot name="footer" /></footer></div>' }, Icon: true }
+      }
+    })
+    await wrapper.vm.$nextTick()
+    expect(props).toEqual({ floor: false, single: '' })
+    const buttons = () => wrapper.findAll('footer button')
+    expect(buttons().map(button => button.text())).toEqual(['common.cancel', 'admin.accounts.oauth.completeAuth'])
+    expect(buttons()[1].attributes('disabled')).toBeDefined()
+    flow.action = { label: 'x', disabled: false, run }
+    await wrapper.vm.$nextTick()
+    await buttons()[1].trigger('click')
+    expect(run).toHaveBeenCalledTimes(1)
+    // The manual way takes the same place.
+    Object.assign(flow, { inputMethod: 'manual', action: null })
+    await wrapper.vm.$nextTick()
+    expect(buttons()).toHaveLength(2)
+  })
+})
 
 describe('ReAuthAccountModal Grok re-auth paths', () => {
   it('exposes SSO cookie and refresh-token options; password auth stays hidden', () => {

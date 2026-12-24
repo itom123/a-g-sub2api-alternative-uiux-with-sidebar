@@ -28,8 +28,8 @@ const deferred = () => {
   return { promise, resolve }
 }
 
-const pendingRows = (wrapper: VueWrapper) => wrapper.findAll('.bg-yellow-50')
-const pendingEmails = (wrapper: VueWrapper) => pendingRows(wrapper).map(row => row.get('span').text())
+const pendingRows = (wrapper: VueWrapper) => wrapper.findAll('[data-testid="balance-pending-email"]')
+const pendingEmails = (wrapper: VueWrapper) => pendingRows(wrapper).map(row => row.get('strong').text())
 
 const button = (wrapper: VueWrapper, text: string) =>
   wrapper.findAll('button').find(item => item.text() === text)!

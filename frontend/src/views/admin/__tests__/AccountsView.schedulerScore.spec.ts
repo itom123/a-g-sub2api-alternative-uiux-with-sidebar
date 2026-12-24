@@ -205,7 +205,7 @@ describe('admin AccountsView scheduler score column', () => {
     expect(ungroupedCell.exists()).toBe(true)
     expect(ungroupedCell.text()).toContain('1.234567')
     expect(ungroupedCell.text()).toContain('admin.accounts.schedulerScore.ungrouped')
-    expect(ungroupedCell.text()).not.toBe('-')
+    expect(ungroupedCell.text()).not.toBe('—')
   })
 
   it('renders per-group scores for grouped accounts', async () => {
@@ -230,9 +230,29 @@ describe('admin AccountsView scheduler score column', () => {
     expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]')).toContain('scheduler_score')
   })
 
+  it('puts the former defaults behind the column menu once, and keeps what an admin had turned on', async () => {
+    // Saved by the version before: today's traffic, the proxy, the rate, the notes and the score are all on by choice.
+    localStorage.setItem('account-hidden-columns', JSON.stringify(['capacity']))
+    localStorage.setItem('account-hidden-columns-version', 'scheduler-score-hidden-by-default')
+
+    mountView()
+    await flushPromises()
+
+    expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]').sort()).toEqual(
+      ['capacity', 'created_at', 'expires_at', 'groups', 'id', 'last_used_at', 'priority', 'upstream_billing_rate']
+    )
+    expect(listAccounts.mock.calls[0]?.[2]).toEqual(expect.objectContaining({ include_scheduler_score: '1' }))
+
+    // The second visit leaves the layout alone.
+    localStorage.setItem('account-hidden-columns', JSON.stringify(['capacity']))
+    mountView()
+    await flushPromises()
+    expect(JSON.parse(localStorage.getItem('account-hidden-columns') || '[]')).toEqual(['capacity'])
+  })
+
   it('requests scheduler scores when the migrated column settings explicitly show the column', async () => {
     localStorage.setItem('account-hidden-columns', JSON.stringify(['today_stats']))
-    localStorage.setItem('account-hidden-columns-version', 'scheduler-score-hidden-by-default')
+    localStorage.setItem('account-hidden-columns-version', 'five-columns-by-default')
 
     mountView()
     await flushPromises()
@@ -248,6 +268,6 @@ describe('admin AccountsView scheduler score column', () => {
 
     const emptyCell = wrapper.find('[data-test="scheduler-score-3"]')
     expect(emptyCell.exists()).toBe(true)
-    expect(emptyCell.text()).toBe('-')
+    expect(emptyCell.text()).toBe('—')
   })
 })

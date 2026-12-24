@@ -1,0 +1,66 @@
+<template>
+  <!-- One strip of equal cells, the oldest at the left. Every row of a page passes the same number of cells, so the cells
+       of all rows stand in one grid. A state is said twice, by height and by colour: full is well, two thirds is a
+       warning, a third is down, a line on the ground is no observation. -->
+  <span ref="strip" class="status-cells" role="img" :aria-label="label" :style="{ '--status-cells': cells.length }" @pointerover="point" @pointerleave="active = -1">
+    <span class="status-cells-grid">
+      <span v-for="(cell, index) in cells" :key="index" class="status-cell" :data-state="cell.state" :data-index="index" :data-active="active === index || undefined"><i /></span>
+    </span>
+    <Teleport v-if="active >= 0 && cells[active]?.lines.length" to="body">
+      <span ref="panel" class="ag-help-tooltip status-cell-panel" role="tooltip" :style="place">
+        <span v-for="(line, index) in cells[active].lines" :key="index">{{ line }}</span>
+      </span>
+    </Teleport>
+  </span>
+</template>
+
+<script setup lang="ts">
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { getTooltipPosition } from '@/utils/floatingPanel'
+import type { StatusCell } from './statusCells'
+
+defineProps<{
+  cells: StatusCell[]
+  /** What the strip says in one sentence, for readers who do not see it. */
+  label: string
+}>()
+
+const strip = ref<HTMLElement | null>(null)
+const panel = ref<HTMLElement | null>(null)
+const active = ref(-1)
+const place = ref({ top: '0px', left: '0px' })
+
+function point(event: PointerEvent) {
+  const cell = (event.target as HTMLElement).closest<HTMLElement>('.status-cell')
+  if (cell) active.value = Number(cell.dataset.index)
+}
+function hide() { active.value = -1 }
+watch(active, async (index) => {
+  window.removeEventListener('scroll', hide, true)
+  if (index < 0) return
+  window.addEventListener('scroll', hide, true)
+  await nextTick()
+  const cell = strip.value?.querySelector<HTMLElement>(`[data-index="${index}"]`)
+  if (!cell || !panel.value) return
+  const { width, height } = panel.value.getBoundingClientRect()
+  const { left, top } = getTooltipPosition(cell.getBoundingClientRect(), { width, height }, document.documentElement.clientWidth || window.innerWidth, window.innerHeight, 'top', 8, 16)
+  place.value = { top: `${top}px`, left: `${left}px` }
+})
+onBeforeUnmount(() => window.removeEventListener('scroll', hide, true))
+</script>
+
+<style scoped>
+/* Cells are whole pixels wide at every width of the page, so no cell is broader than its neighbour. What is left over
+   stands in equal parts at both ends; a strip that has a line of its own reaches both walls (--status-align). */
+:root body .status-cells:not(#ag) { container-type: inline-size; display: block; width: 100%; }
+:root body .status-cells-grid:not(#ag) { --gap: 2px; display: grid; grid-template-columns: repeat(var(--status-cells), minmax(0, 1fr)); grid-template-columns: repeat(var(--status-cells), round(down, (100cqi - (var(--status-cells) - 1) * var(--gap)) / var(--status-cells), 1px)); justify-content: var(--status-align, center); column-gap: var(--gap); height: 24px; }
+:root body .status-cell:not(#ag) { display: flex; align-items: flex-end; height: 24px; }
+:root body .status-cell > i:not(#ag) { display: block; width: 100%; height: 100%; background: var(--ag-zone); }
+:root body .status-cell[data-state='warn'] > i:not(#ag) { height: 16px; background: var(--ag-warn); }
+:root body .status-cell:is([data-state='issue'], [data-state='bad']) > i:not(#ag) { height: 8px; background: var(--ag-crit); }
+:root body .status-cell[data-state='seen'] > i:not(#ag) { background: transparent; border: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .status-cell[data-state='none'] > i:not(#ag) { height: 1px; background: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
+:root body .status-cell[data-active]:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: 1px; }
+:root body .status-cell-panel:not(#ag) { position: fixed; z-index: 99999; display: grid; padding: 8px 12px; pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status-cell-panel > span:first-child { font-weight: 700; }
+</style>

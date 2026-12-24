@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GatewayDevices from './GatewayDevices.vue'
 import { getOpenClawGatewayDevices, updateOpenClawGatewayDevice } from '@/api/openclaw'
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({ ...(await importOriginal<typeof import('vue-i18n')>()), useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('@/api/openclaw', () => ({ getOpenClawGatewayDevices: vi.fn(), updateOpenClawGatewayDevice: vi.fn() }))
 
 const pending = { deviceId: 'device-12345678', requestId: 'request-current', displayName: 'New browser', role: 'operator', scopes: ['operator.read'] }

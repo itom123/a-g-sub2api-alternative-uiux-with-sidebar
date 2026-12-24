@@ -7,13 +7,13 @@
       <template #trigger>
         <span class="sr-only">{{ label }}</span>
         <span>{{ used.short }}</span>
-        <span>/ {{ limit.short }}</span>
+        <span>/ {{ limit.short.replace(/^¥/, '') }}</span>
         <span v-if="suffix">{{ suffix }}</span>
       </template>
       <div class="space-y-1">
         <div class="font-semibold">{{ label }}</div>
         <div class="tabular-nums [overflow-wrap:anywhere]">{{ used.full }} / {{ limit.full }}</div>
-        <div v-if="tooltip">{{ tooltip }}</div>
+        <div v-if="tooltip" class="whitespace-pre-line">{{ tooltip }}</div>
       </div>
     </HelpTooltip>
     <span v-else class="capacity-figures" :title="label">
@@ -30,7 +30,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import HelpTooltip from './HelpTooltip.vue'
 import { compactNumber } from '@/utils/compactNumber'
-import { formatCny, groupReading } from '@/utils/currency'
+import { cnyNumber, formatCny, groupReading } from '@/utils/currency'
 
 type Kind = 'concurrency' | 'sessions' | 'rpm' | 'windowCost' | 'daily' | 'weekly' | 'total'
 const props = defineProps<{
@@ -67,11 +67,14 @@ const label = computed(() => {
 
 function figure(value: number) {
   const monetary = icon.value === 'banknote'
-  const text = monetary ? formatCny(value, props.kind === 'windowCost' ? 4 : 2) : String(value)
+  const text = monetary ? formatCny(value, 2) : String(value)
   const full = !Number.isFinite(value) || text === '-' ? '—' : groupReading(text)
   // Keep each number on one line in the 96 px account cell. The popover keeps all decimals.
+  // An amount of ten or more says its whole yuan, rounded down so that a limit never looks reached too early.
+  const amount = monetary ? Number(cnyNumber(value)) : value
+  if (monetary && full.length <= 8 && Math.abs(amount) >= 10) return { full, short: '¥' + Math.floor(amount) }
   if (full.length <= 8) return { full, short: full }
-  const short = monetary ? '¥' + compactNumber(Number(text.slice(1))) : compactNumber(value)
+  const short = (monetary ? '¥' : '') + compactNumber(amount)
   return { full, short }
 }
 const used = computed(() => figure(props.current))
@@ -88,14 +91,13 @@ const inspect = computed(() => !!props.tooltip || !!props.suffix ||
   max-width: 100%;
   align-self: flex-start;
 }
-.capacity-reading[data-tone] { border: 1px solid currentColor; padding-inline: 3px; }
-.capacity-reading[data-tone="warn"] { color: var(--ag-warn-ink); background: var(--ag-warn-soft); }
-.capacity-reading[data-tone="crit"] { color: var(--ag-crit-ink); background: var(--ag-crit-soft); }
+:root body .capacity-reading[data-tone="warn"]:not(#ag) { color: var(--ag-warn-ink) !important; font-weight: 600; }
+:root body .capacity-reading[data-tone="crit"]:not(#ag) { color: var(--ag-crit-ink) !important; font-weight: 600; }
 .capacity-figures {
   display: inline-flex;
   align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0 0.4ch;
+  flex-wrap: nowrap;
+  gap: 0 1ch;
   min-width: 0;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

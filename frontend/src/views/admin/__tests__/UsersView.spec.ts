@@ -110,6 +110,7 @@ const DataTableStub = {
         <slot name="cell-last_used_at" :value="row.last_used_at" :row="row" />
         <div :data-test="'actions-' + row.id"><slot name="cell-actions" :row="row" /></div>
       </div>
+      <slot v-if="!data.length" name="empty" />
     </div>
   `
 }
@@ -168,12 +169,13 @@ const mountBulkDeleteView = () => mount(UsersView, {
   }
 })
 
-const getToggleStatusButton = (wrapper: ReturnType<typeof mountBulkDeleteView>, id: number) => {
-  const button = wrapper
-    .get(`[data-test="actions-${id}"]`)
-    .findAll('button')
-    .find((candidate) => /admin\.users\.(disable|enable)$/.test(candidate.attributes('aria-label') || candidate.text()))
-  if (!button) throw new Error(`toggle status button not found for user ${id}`)
+/** The status toggle is named in the row's More menu: open it when it is closed and hand over the item. */
+const getToggleStatusButton = async (wrapper: ReturnType<typeof mountBulkDeleteView>, id: number) => {
+  const actions = wrapper.get(`[data-test="actions-${id}"]`)
+  const more = actions.get('[data-testid="row-actions-more"]')
+  if (more.attributes('aria-expanded') !== 'true') await more.trigger('click')
+  const button = actions.get('[data-testid="user-toggle-status"]')
+  expect(button.text()).toMatch(/^admin\.users\.(disable|enable)/)
   return button
 }
 
@@ -298,13 +300,13 @@ describe('admin UsersView', () => {
     await flushPromises()
     expect(wrapper.get('[data-test="row-state"]').text()).toBe('42:active:3,43:active:0')
 
-    await getToggleStatusButton(wrapper, 42).trigger('click')
+    await (await getToggleStatusButton(wrapper, 42)).trigger('click')
     await flushPromises()
 
     expect(toggleStatus.mock.calls).toEqual([[42, 'disabled']])
     expect(listUsers).toHaveBeenCalledTimes(1)
     expect(wrapper.get('[data-test="row-state"]').text()).toBe('42:disabled:3,43:active:0')
-    expect(getToggleStatusButton(wrapper, 42).attributes('aria-label')).toBe('admin.users.enable')
+    expect((await getToggleStatusButton(wrapper, 42)).text()).toBe('admin.users.enable')
     expect(showSuccess).toHaveBeenCalledWith('admin.users.userDisabled')
     wrapper.unmount()
   })
@@ -315,7 +317,7 @@ describe('admin UsersView', () => {
     const wrapper = mountBulkDeleteView()
     await flushPromises()
 
-    await getToggleStatusButton(wrapper, 42).trigger('click')
+    await (await getToggleStatusButton(wrapper, 42)).trigger('click')
     await flushPromises()
 
     expect(listUsers).toHaveBeenCalledTimes(1)
@@ -332,7 +334,7 @@ describe('admin UsersView', () => {
     const wrapper = mountBulkDeleteView()
     await flushPromises()
 
-    await getToggleStatusButton(wrapper, 42).trigger('click')
+    await (await getToggleStatusButton(wrapper, 42)).trigger('click')
     listUsers.mockImplementationOnce(() => new Promise(() => {}))
     await wrapper.get('[data-test="sort-last-used"]').trigger('click')
     await flushPromises()
@@ -347,6 +349,87 @@ describe('admin UsersView', () => {
 
     expect(listUsers).toHaveBeenCalledTimes(3)
     expect(wrapper.get('[data-test="row-state"]').text()).toBe('42:disabled:0')
+    wrapper.unmount()
+  })
+
+  it('tells a failed load, a search without matches and an empty list apart', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const none = { items: [], total: 0, page: 1, page_size: 20, pages: 0 }
+    listUsers.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+    const empty = () => wrapper.getComponent({ name: 'EmptyState' })
+    expect(empty().attributes('title')).toBe('admin.users.failedToLoad')
+    expect(showError).toHaveBeenCalledWith('offline')
+
+    listUsers.mockResolvedValue(none)
+    await wrapper.get('button[title="common.refresh"]').trigger('click')
+    await flushPromises()
+    expect(empty().attributes('title')).toBe('admin.users.noUsersYet')
+
+    vi.useFakeTimers()
+    await wrapper.get('input[type="text"]').setValue('nobody')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(listUsers).toHaveBeenLastCalledWith(1, 20, expect.objectContaining({ search: 'nobody' }), expect.any(Object))
+    expect(empty().attributes('title')).toBe('admin.users.noMatches')
+    errorSpy.mockRestore()
+    wrapper.unmount()
+  })
+
+  it('opens with the role and status filters and keeps the filters a reader chose instead', async () => {
+    const filters = (wrapper: ReturnType<typeof mountBulkDeleteView>) =>
+      wrapper.findAllComponents({ name: 'Select' }).map(select => select.attributes('aria-label'))
+    const fresh = mountBulkDeleteView()
+    await flushPromises()
+    expect(filters(fresh)).toEqual(['admin.users.columns.role', 'admin.users.columns.status'])
+    expect(listUsers).toHaveBeenLastCalledWith(1, 20, expect.objectContaining({ role: '', status: '' }), expect.any(Object))
+    await fresh.get('[data-testid="users-filter-toggle"]').trigger('click')
+    for (const item of fresh.findAll('[role="menuitemcheckbox"][aria-checked="true"]')) await item.trigger('click')
+    await flushPromises()
+    fresh.unmount()
+
+    const returning = mountBulkDeleteView()
+    await flushPromises()
+    expect(filters(returning)).toEqual([])
+    returning.unmount()
+  })
+
+  it('keeps custom attributes in the column menu until they are asked for, and respects a saved choice', async () => {
+    listEnabledDefinitions.mockResolvedValue([{ id: 5, key: 'company', name: 'Company', type: 'text', enabled: true }])
+    const fresh = mountBulkDeleteView()
+    await flushPromises()
+    expect(fresh.get('[data-test="columns"]').text()).not.toContain('attr_5')
+    await fresh.get('[data-testid="users-column-toggle"]').trigger('click')
+    const item = fresh.findAll('[role="menuitemcheckbox"]').find(option => option.text() === 'Company')!
+    expect(item.attributes('aria-checked')).toBe('false')
+    await item.trigger('click')
+    expect(fresh.get('[data-test="columns"]').text()).toContain('attr_5')
+    fresh.unmount()
+
+    const returning = mountBulkDeleteView()
+    await flushPromises()
+    expect(returning.get('[data-test="columns"]').text()).toContain('attr_5')
+    returning.unmount()
+  })
+
+  it('keeps an administrator enabled and offers no deletion, and names both for a customer', async () => {
+    listUsers.mockResolvedValue({
+      items: [createAdminUser({ id: 42, role: 'admin' }), createAdminUser({ id: 43 })],
+      total: 2, page: 1, page_size: 20, pages: 1
+    })
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+    const admin = await getToggleStatusButton(wrapper, 42)
+    expect(admin.attributes('disabled')).toBeDefined()
+    expect(admin.text()).toContain('admin.users.adminStaysEnabled')
+    expect(wrapper.get('[data-test="actions-42"]').text()).not.toContain('common.delete')
+    expect((await getToggleStatusButton(wrapper, 43)).attributes('disabled')).toBeUndefined()
+    const menu = wrapper.get('[data-test="actions-43"]').findAll('[role="menuitem"]').map(item => item.text())
+    expect(menu).toEqual([
+      'admin.users.withdraw', 'admin.users.balanceHistory', 'admin.users.platformQuota.menuItem', 'admin.users.apiKeys',
+      'admin.users.groups', 'admin.users.desktop.title', 'admin.users.disable', 'common.delete'
+    ])
     wrapper.unmount()
   })
 
@@ -385,7 +468,10 @@ describe('admin UsersView', () => {
 
     const columns = wrapper.get('[data-test="columns"]').text()
     const visibleColumns = columns.split(',')
-    expect(visibleColumns.slice(-4, -1)).toEqual(['last_active_at', 'last_used_at', 'created_at'])
+    expect(visibleColumns.slice(-5, -2)).toEqual(['last_active_at', 'last_used_at', 'created_at'])
+    // Seven data columns stand in the frame without scrolling; every other one waits in the column menu. The state stands
+    // last, next to the actions, as on every list.
+    expect(visibleColumns).toEqual(['email', 'role', 'balance', 'last_active_at', 'last_used_at', 'created_at', 'status', 'actions'])
     expect(visibleColumns).not.toContain('last_login_at')
 
     await wrapper.get('[data-test="sort-last-used"]').trigger('click')

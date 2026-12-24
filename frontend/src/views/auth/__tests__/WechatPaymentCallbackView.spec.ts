@@ -27,6 +27,7 @@ vi.mock('vue-router', () => ({
 }))
 
 vi.mock('vue-i18n', () => ({
+  createI18n: () => ({ global: { t: (key: string) => key } }),
   useI18n: () => ({
     t: (key: string) => {
       if (key === 'auth.wechatPayment.callbackTitle') return '正在恢复微信支付'
@@ -44,6 +45,10 @@ vi.mock('@/stores', () => ({
     showError: (...args: any[]) => showErrorMock(...args),
   }),
 }))
+
+// The sheet itself is AuthLayout's own subject; here it hands on the title it was given.
+const AuthLayout = { props: ['title'], template: '<main><h1>{{ title }}</h1><slot /></main>' }
+const mountView = () => mount(WechatPaymentCallbackView, { global: { stubs: { AuthLayout } } })
 
 describe('WechatPaymentCallbackView', () => {
   beforeEach(() => {
@@ -66,7 +71,7 @@ describe('WechatPaymentCallbackView', () => {
   it('redirects back to purchase with an opaque resume token from hash fragment', async () => {
     locationState.current.hash = '#wechat_resume_token=resume-token-123&redirect=%2Fpurchase%3Ffrom%3Dwechat'
 
-    mount(WechatPaymentCallbackView)
+    mountView()
     await flushPromises()
 
     expect(replaceMock).toHaveBeenCalledWith({
@@ -83,7 +88,7 @@ describe('WechatPaymentCallbackView', () => {
     locationState.current.hash =
       '#openid=openid-123&state=oauth-state&scope=snsapi_base&payment_type=wxpay_direct&amount=128&order_type=subscription&plan_id=7&redirect=%2Fpayment%3Ffrom%3Dwechat'
 
-    mount(WechatPaymentCallbackView)
+    mountView()
     await flushPromises()
 
     expect(replaceMock).toHaveBeenCalledWith({
@@ -105,12 +110,13 @@ describe('WechatPaymentCallbackView', () => {
   it('shows an error when the callback payload is missing the resume token', async () => {
     locationState.current.hash = '#payment_type=wxpay'
 
-    const wrapper = mount(WechatPaymentCallbackView)
+    const wrapper = mountView()
     await flushPromises()
 
     expect(replaceMock).not.toHaveBeenCalled()
-    expect(showErrorMock).toHaveBeenCalledWith('微信支付回调缺少恢复令牌。')
-    expect(wrapper.text()).toContain('微信支付回调缺少恢复令牌。')
+    // The page itself says why it stopped, once: no toast repeats it.
+    expect(wrapper.get('[role="alert"]').text()).toBe('微信支付回调缺少恢复令牌。')
+    expect(showErrorMock).not.toHaveBeenCalled()
     expect(wrapper.find('.bg-red-50').exists()).toBe(false)
   })
 })

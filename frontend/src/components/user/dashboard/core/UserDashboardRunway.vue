@@ -1,14 +1,28 @@
 <template>
   <!-- How long the balance lasts, measured against the user's own habits (owner, 6 December 2026: a fixed 7-to-90-day
        bar warned people who top up for a day all the time). The bar is their own cycle: full is how long their usual
-       full wallet lasts at their pace (runwayModel.ts). The pulse beside the title breathes with how fast the wallet is
-       being spent right now, and stops when nothing is being called. -->
-  <section class="account-runway" data-testid="balance-runway" aria-labelledby="account-runway-title" :data-basis="basis" :data-tone="model.tone">
-    <div class="account-runway-head">
-      <p id="account-runway-title" class="account-caption account-runway-title">
-        <SpendPulse data-testid="runway-pulse" :speed="model.pulse" :seconds="model.pulseSeconds" :tone="model.tone" :label="pulseLabel" />
-        {{ t('accountInsights.runway.title') }}
-      </p>
+       full wallet lasts at their pace (runwayModel.ts). The pulse breathes with how fast the wallet is being spent right
+       now, and stops when nothing is being called. The pace it assumes, and the switch that changes it, wait in the
+       disclosure: they explain the answer, they are not the answer. -->
+  <section class="account-runway" data-testid="balance-runway" :aria-label="t('accountInsights.runway.title')" :data-basis="basis" :data-tone="model.tone">
+    <div v-if="model.fill !== null && model.cycleHours !== null" data-span="half">
+      <OpsMeter
+        :value="model.fill * 100"
+        :tone="model.tone"
+        :ticks="TICKS"
+        :scale="open ? scale : []"
+        :label="t('accountInsights.runway.title')"
+        :value-text="headline"
+        data-testid="runway-meter"
+      />
+    </div>
+    <!-- The words stand on the axis by themselves, on one line or on two; the pulse hangs beside them. -->
+    <p class="account-runway-figure" data-testid="runway-days">
+      <strong><SpendPulse data-testid="runway-pulse" :speed="model.pulse" :seconds="model.pulseSeconds" :tone="model.tone" :label="pulseLabel" /><GlitchValue :value="headline" /></strong>
+      <span v-if="untilText">{{ untilText }}</span>
+    </p>
+    <details class="account-runway-how" data-span="half" data-testid="runway-how" @toggle="open = ($event.target as HTMLDetailsElement).open">
+      <summary>{{ t('accountInsights.runway.how') }}</summary>
       <div class="ag-segmented ag-segmented-sm account-runway-basis" role="group" :aria-label="t('accountInsights.runway.basis')">
         <button
           v-for="choice in BASES"
@@ -19,22 +33,9 @@
           @click="setBasis(choice)"
         >{{ t(`accountInsights.runway.bases.${choice}`) }}</button>
       </div>
-    </div>
-    <p class="account-runway-figure" data-testid="runway-days">
-      <strong><GlitchValue :value="headline" /></strong>
-      <span v-if="untilText">{{ untilText }}</span>
-    </p>
-    <OpsMeter
-      v-if="model.fill !== null && model.cycleHours !== null"
-      :value="model.fill * 100"
-      :tone="model.tone"
-      :ticks="TICKS"
-      :scale="scale"
-      :label="t('accountInsights.runway.title')"
-      :value-text="headline"
-      data-testid="runway-meter"
-    />
-    <p class="account-runway-note" data-testid="runway-note">{{ note }}</p>
+      <!-- One statement a line: a line never breaks inside "你平时的满额约 ¥840". -->
+      <p class="account-runway-note" data-testid="runway-note"><span v-for="part in note" :key="part">{{ part }}</span></p>
+    </details>
   </section>
 </template>
 
@@ -67,6 +68,7 @@ const props = withDefaults(defineProps<{
 })
 
 const { t } = useI18n()
+const open = ref(false)
 const BASES: RunwayBasis[] = ['auto', 'range', 'rolling30', 'today']
 // A new key: everyone starts on their habit, whatever they picked before the runway learnt habits.
 const STORAGE_KEY = 'account-insights:runway-basis-v2'
@@ -140,7 +142,17 @@ const note = computed(() => {
     ? t('accountInsights.runway.pace', { basis: t(`accountInsights.runway.paceBases.${paceSource}`), amount: formatUsageMoney(paceUsdPerHour) })
     : ''
   const usual = capacityUsd !== null && cycleHours !== null ? t('accountInsights.runway.usualWallet', { amount: formatUsageMoney(capacityUsd), span: span(cycleHours, 'short') }) : ''
-  return [pace, usual, t('accountInsights.runway.includesSubscription')].filter(Boolean).join(' · ')
+  return [pace, usual, t('accountInsights.runway.includesSubscription')].filter(Boolean)
 })
 const pulseLabel = computed(() => t(`accountInsights.runway.pulse.${model.value.pulse}`))
 </script>
+
+<style scoped>
+.account-runway-figure > strong { position: relative; }
+:root body .account-runway-figure .ag-spend-pulse:not(#ag):not(#ag) { position: absolute; top: calc(50% - 4px); right: calc(100% + 12px); }
+/* The four paces stand between the walls of the bar they change. */
+:root body .account-runway-basis:not(#ag):not(#ag) { width: 100%; }
+.account-runway-note > span { display: block; }
+/* Opened, it keeps the air it has when it is closed between its last line and the button. */
+.account-runway-how[open] { padding-bottom: 12px; }
+</style>

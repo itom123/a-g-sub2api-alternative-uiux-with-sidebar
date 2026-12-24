@@ -2,7 +2,8 @@ import { expect, type Page } from '@playwright/test'
 import type { ComparisonCanvas } from '../src/components/charts/trendComparison'
 
 export async function readPairedGeometry(page: Page) {
-  return page.getByTestId('account-trends').locator('canvas').evaluateAll(canvases => canvases.map(canvas => {
+  // The spending chart stands on the page, the token chart under its tab: two charts, one pair (open the tab first).
+  return page.getByTestId('account-insights-charts').locator('canvas').evaluateAll(canvases => canvases.map(canvas => {
     if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Expected a trend canvas')
     const chart = (canvas as ComparisonCanvas).accountTrendChart
     if (!chart?.data.labels) throw new Error('Native Chart.js instance is not ready')

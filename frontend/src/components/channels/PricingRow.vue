@@ -1,12 +1,11 @@
 <template>
-  <div class="flex justify-between gap-2">
-    <span class="text-gray-500 dark:text-gray-400">{{ label }}</span>
-    <span class="font-mono">{{ display }}</span>
-  </div>
+  <div class="pricing-row"><dt>{{ label }}</dt> <dd><PriceFigure :value="price" :extent="extent" :missing="missing" /><template v-if="unit && price">{{ ' ' }}<span>{{ unit }}</span></template></dd></div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import PriceFigure from '@/components/modelPlaza/PriceFigure.vue'
+import type { PriceExtent } from '@/components/modelPlaza/priceFigure'
 import { formatScaled } from '@/utils/pricing'
 
 const props = withDefaults(
@@ -15,11 +14,19 @@ const props = withDefaults(
     value: number | null
     unit: string
     scale: number
+    /** What the whole column needs, so its decimal points stand in one line. */
+    extent?: PriceExtent
+    missing?: string
   }>(),
-  { value: null }
+  { value: null, extent: undefined, missing: '' }
 )
 
-const display = computed(() =>
-  props.value == null ? '-' : `${formatScaled(props.value, props.scale)} ${props.unit}`
-)
+// formatScaled answers '-' while the exchange rate is not known: that is no price either.
+const price = computed(() => (props.value == null ? '' : formatScaled(props.value, props.scale).replace(/^-$/, '')))
 </script>
+
+<style scoped>
+.pricing-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.pricing-row > dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pricing-row > dd > span:last-child:not(:first-child) { font-weight: 400; }
+</style>

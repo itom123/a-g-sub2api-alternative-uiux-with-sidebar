@@ -1,37 +1,46 @@
 <template>
-  <section class="gateway-enrollment" aria-labelledby="gateway-enrollment-title">
-    <div class="gateway-heading"><div><h2 id="gateway-enrollment-title">{{ t('connections.gatewayEnrollment.title') }}</h2><p>{{ t('connections.gatewayEnrollment.description') }}</p></div></div>
-    <div class="enrollment-actions">
-      <button class="btn btn-secondary btn-sm" type="button" :disabled="busy || active" @click="create('ios')">{{ t('connections.gatewayEnrollment.iphone') }}</button>
-      <button class="btn btn-secondary btn-sm" type="button" :disabled="busy || active" @click="create('macos')">{{ t('connections.gatewayEnrollment.macos') }}</button>
-    </div>
-    <p v-if="error" class="ag-error" role="alert">{{ error }}</p>
-    <div v-if="enrollment" class="enrollment-code">
-      <p><strong>{{ t(`connections.gatewayEnrollment.${enrollment.client === 'ios' ? 'scanTitle' : 'macSetupTitle'}`, { client: 'iPhone' }) }}</strong></p>
-      <p class="enrollment-endpoint"><strong>{{ t('connections.gatewayEnrollment.endpoint') }}</strong> <code>{{ enrollment.gateway_url }}</code></p>
-      <p class="enrollment-warning">{{ t('connections.gatewayEnrollment.nativeOnlyHint') }}</p>
-      <canvas v-show="enrollment.state === 'created' && remainingSeconds > 0" ref="canvas" :aria-label="t('connections.pairingQr')"></canvas>
-      <p class="enrollment-expiry">{{ t('connections.gatewayEnrollment.expires', { time: new Date(enrollment.expires_at).toLocaleTimeString() }) }}</p>
-      <p role="status">{{ t(`connections.gatewayEnrollment.state.${enrollment.state}`) }}</p>
-      <p v-if="enrollment.delivery_uncertain" role="alert">{{ t('connections.gatewayEnrollment.deliveryUncertain') }}</p>
-      <p v-if="remainingSeconds > 0">{{ t('connections.gatewayEnrollment.countdown', { seconds: remainingSeconds }) }}</p>
-      <details v-if="enrollment.state === 'created' && remainingSeconds > 0"><summary>{{ t('connections.gatewayEnrollment.manual') }}</summary><code>{{ enrollment.setup_code }}</code></details>
-      <p v-if="enrollment.state === 'created'">{{ t('connections.gatewayEnrollment.approvalHint') }}</p>
-      <div v-if="enrollment.device" class="enrollment-review">
-        <p><strong>{{ t('connections.gatewayEnrollment.fingerprint') }}</strong></p>
-        <code>{{ enrollment.device.device_id }}</code>
-        <p v-if="enrollment.device.display_name">{{ t('connections.gatewayDevices.claimedName') }}: {{ enrollment.device.display_name }}</p>
-        <p v-if="enrollment.device.platform">{{ t('connections.gatewayDevices.claimedPlatform') }}: {{ enrollment.device.platform }}</p>
-        <p>{{ t('connections.gatewayDevices.requested') }}: {{ [...enrollment.device.roles, ...enrollment.device.scopes].join(', ') }}</p>
-        <small>{{ t('connections.gatewayDevices.requestId') }}: {{ enrollment.device.request_id }}</small>
-        <p v-if="enrollment.client === 'ios'">{{ t('connections.gatewayEnrollment.capabilityHint') }}</p>
-        <div v-if="enrollment.state === 'awaiting_approval' && remainingSeconds > 0" class="enrollment-actions">
-          <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="decide('approve')">{{ t('connections.gatewayDevices.approve') }}</button>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="decide('reject')">{{ t('connections.gatewayDevices.reject') }}</button>
-        </div>
+  <!-- Pairing is one thing at a time: choose the app, scan, compare, approve. Where it stands and how long it stays open
+       stand in the title's outer rooms; the floor holds what can be done now. -->
+  <section class="ag-section" aria-labelledby="gateway-enrollment-title">
+    <TitleCard :level="2" plain title-id="gateway-enrollment-title" :title="t('connections.gatewayEnrollment.title')">
+      <template #left><span v-if="enrollment" role="status" class="badge" :class="stateTone">{{ t(`connections.gatewayEnrollment.state.${enrollment.state}`) }}</span></template>
+      <template #right><span v-if="enrollment && remainingSeconds > 0" class="ag-title-word" :title="t('connections.gatewayEnrollment.expires', { time: formatDateTime(enrollment.expires_at, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) })">{{ t('connections.gatewayEnrollment.countdown', { seconds: remainingSeconds }) }}</span></template>
+    </TitleCard>
+    <p v-if="error" class="enrollment-line" data-tone="crit" role="alert">{{ error }}</p>
+    <template v-if="enrollment">
+      <p v-if="enrollment.delivery_uncertain" class="enrollment-line" data-tone="warn" role="alert">{{ t('connections.gatewayEnrollment.deliveryUncertain') }}</p>
+      <div v-show="enrollment.state === 'created' && remainingSeconds > 0" class="enrollment-code">
+        <strong>{{ t(`connections.gatewayEnrollment.${enrollment.client === 'ios' ? 'scanTitle' : 'macSetupTitle'}`, { client: 'iPhone' }) }}</strong>
+        <!-- A phone scans; a Mac is given the code itself, one click selects all of it. -->
+        <canvas v-show="enrollment.client === 'ios'" ref="canvas" :aria-label="t('connections.pairingQr')"></canvas>
+        <template v-if="enrollment.client === 'ios'">
+          <p>{{ t('connections.gatewayEnrollment.nativeOnlyHint') }}</p>
+          <details><summary>{{ t('connections.gatewayEnrollment.manual') }}</summary><code>{{ enrollment.setup_code }}</code></details>
+        </template>
+        <code v-else data-testid="enrollment-setup-code">{{ enrollment.setup_code }}</code>
       </div>
-      <p v-if="enrollment.client === 'macos' && enrollment.state === 'connected'">{{ t('connections.gatewayEnrollment.macReconnectHint') }}</p>
-      <button v-if="['created', 'awaiting_approval'].includes(enrollment.state)" type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="cancel">{{ t('connections.gatewayEnrollment.cancel') }}</button>
+      <FactList
+        :facts="[
+          { label: t('connections.gatewayEnrollment.endpoint'), value: enrollment.gateway_url, wide: true },
+          !!enrollment.device && { label: t('connections.gatewayEnrollment.fingerprint'), value: enrollment.device.device_id, wide: true },
+          !!enrollment.device && { label: t('connections.gatewayDevices.claimedName'), value: enrollment.device.display_name },
+          !!enrollment.device && { label: t('connections.gatewayDevices.claimedPlatform'), value: enrollment.device.platform },
+          !!enrollment.device && { label: t('connections.gatewayDevices.requested'), value: [...enrollment.device.roles, ...enrollment.device.scopes].join(', ') },
+          !!enrollment.device && { label: t('connections.gatewayDevices.requestId'), value: enrollment.device.request_id },
+        ]"
+      />
+      <p v-if="nextStep" class="enrollment-line">{{ nextStep }}</p>
+    </template>
+    <div v-if="enrollment && ['created', 'awaiting_approval'].includes(enrollment.state)" class="ag-floor">
+      <button type="button" class="btn btn-secondary" :disabled="busy" @click="cancel">{{ t('connections.gatewayEnrollment.cancel') }}</button>
+      <template v-if="enrollment.device && enrollment.state === 'awaiting_approval' && remainingSeconds > 0">
+        <button type="button" class="btn btn-secondary" :disabled="busy" @click="decide('reject')">{{ t('connections.gatewayDevices.reject') }}</button>
+        <button type="button" class="btn btn-primary" :disabled="busy" @click="decide('approve')">{{ t('connections.gatewayDevices.approve') }}</button>
+      </template>
+    </div>
+    <div v-if="!active" class="ag-floor">
+      <button class="btn btn-secondary" type="button" :disabled="busy" @click="create('ios')">{{ t('connections.gatewayEnrollment.iphone') }}</button>
+      <button class="btn btn-secondary" type="button" :disabled="busy" @click="create('macos')">{{ t('connections.gatewayEnrollment.macos') }}</button>
     </div>
     <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </section>
@@ -39,7 +48,10 @@
 
 <script setup lang="ts">
 import ActionDialog from '@/components/common/ActionDialog.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
+import FactList from '@/components/common/FactList.vue'
 import { useActionDialog } from '@/composables/useActionDialog'
+import { formatDateTime } from '@/utils/format'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import QRCode from 'qrcode'
@@ -58,6 +70,18 @@ let generation = 0
 const now = ref(Date.now())
 const remainingSeconds = computed(() => enrollment.value ? Math.max(0, Math.ceil((Date.parse(enrollment.value.expires_at) - now.value) / 1000)) : 0)
 const active = computed(() => Boolean(enrollment.value && !enrollment.value.delivery_uncertain && ['created', 'awaiting_approval', 'approved'].includes(enrollment.value.state) && remainingSeconds.value > 0))
+const stateTone = computed(() => {
+  const state = enrollment.value?.state ?? ''
+  if (state === 'connected') return 'badge-success'
+  return state === 'awaiting_approval' ? 'badge-warning' : 'badge-gray'
+})
+/** The one thing the owner has to know for the step they are at. */
+const nextStep = computed(() => {
+  const item = enrollment.value
+  if (item?.state === 'created') return t('connections.gatewayEnrollment.approvalHint')
+  if (item?.client === 'macos' && item.state === 'connected') return t('connections.gatewayEnrollment.macReconnectHint')
+  return item?.client === 'ios' && item.device ? t('connections.gatewayEnrollment.capabilityHint') : ''
+})
 function stopPolling() {
   generation++
   clearInterval(clockTimer)
@@ -155,15 +179,16 @@ onBeforeUnmount(() => { disposed = true; stopPolling() })
 </script>
 
 <style scoped>
-.gateway-enrollment { padding: 1.5rem; border: 1px solid var(--ag-border, #333); border-radius: 1rem; margin-block: 1.5rem; }
-.gateway-heading h2 { font-size: 1.2rem; font-weight: 600; }
-.gateway-heading p { margin-block: .5rem 1rem; }
-.enrollment-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
-.enrollment-code { display: grid; gap: .75rem; justify-items: start; margin-top: 1rem; }
-.enrollment-endpoint, .enrollment-warning { max-width: 42rem; overflow-wrap: anywhere; }
-.enrollment-warning { color: var(--ag-muted, #aab); }
-.enrollment-code canvas { background: white; padding: .5rem; border-radius: .5rem; }
-.enrollment-code code { display: block; max-width: 100%; overflow-wrap: anywhere; font-size: .7rem; }
-.enrollment-review { display: grid; gap: .75rem; max-width: 100%; padding-block: .75rem; border-block: 1px solid var(--ag-border, #333); }
-.enrollment-review code, .enrollment-review small { overflow-wrap: anywhere; }
+:root body .enrollment-line:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
+:root:lang(zh) body .enrollment-line:not(#ag), :root:lang(zh) body .enrollment-code p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+:root body .enrollment-line[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
+:root body .enrollment-line[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+/* The code stands on the axis, on white paper in both themes, or no camera reads it. */
+.enrollment-code { display: grid; justify-items: center; gap: var(--ag-u); padding: calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
+.enrollment-code canvas { max-width: 100%; background: #fff; }
+.enrollment-code p { max-width: 64ch; margin: 0; }
+.enrollment-code summary { list-style: none; width: fit-content; margin-inline: auto; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+:root body .enrollment-code summary:not(#ag):not(#ag)::before { content: none; }
+.enrollment-code code { display: block; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; user-select: all; }
+.enrollment-code details > code { margin-top: 8px; font-size: var(--ag-type-caption); line-height: 16px; }
 </style>

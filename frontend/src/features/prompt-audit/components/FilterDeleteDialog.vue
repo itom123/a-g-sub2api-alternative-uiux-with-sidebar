@@ -1,125 +1,100 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.promptAudit.events.filterDeleteDialogTitle')" width="wide" @close="$emit('close')">
-    <div class="space-y-5 text-sm">
-      <p class="text-gray-500 dark:text-dark-300">{{ t('admin.promptAudit.events.filterDeleteDialogDesc') }}</p>
-
-      <fieldset>
-        <legend class="text-xs font-medium text-gray-600 dark:text-dark-200">{{ t('admin.promptAudit.events.filterTimeRange') }}</legend>
-        <div class="mt-2 flex flex-wrap gap-2" role="radiogroup" :aria-label="t('admin.promptAudit.events.filterTimeRange')">
-          <label
-            v-for="option in DELETE_RANGE_PRESETS"
-            :key="option.id"
-            class="cursor-pointer"
-          >
-            <input v-model="preset" type="radio" name="prompt-delete-range" :value="option.id" class="peer sr-only" :data-test="`range-preset-${option.id}`" @change="criteriaChanged" />
-            <span class="inline-flex items-center rounded-full border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors peer-checked:border-red-500 peer-checked:bg-red-50 peer-checked:text-red-700 peer-focus-visible:ring-2 peer-focus-visible:ring-red-500/30 dark:border-dark-600 dark:text-dark-300 dark:peer-checked:border-red-500 dark:peer-checked:bg-red-950/40 dark:peer-checked:text-red-300">
+    <!-- How old, which, how many: three questions, then the act. -->
+    <div class="ag-sections">
+      <SetSection bare :level="4" :title="t('admin.promptAudit.events.filterTimeRange')">
+        <div class="ag-sections">
+          <div class="ag-rooms delete-ranges" data-pair style="--ag-rooms: 3" role="radiogroup" :aria-label="t('admin.promptAudit.events.filterTimeRange')">
+            <label v-for="option in DELETE_RANGE_PRESETS" :key="option.id" :data-checked="preset === option.id || undefined">
+              <input v-model="preset" type="radio" name="prompt-delete-range" :value="option.id" class="sr-only" :data-test="`range-preset-${option.id}`" @change="criteriaChanged" />
               {{ t(`admin.promptAudit.events.timePresets.${option.id}`) }}
-            </span>
-          </label>
+            </label>
+          </div>
+          <div v-if="preset === 'custom'" class="ag-form" data-test="custom-range">
+            <div>
+              <label class="input-label" :for="`${fieldId}-start`">{{ t('admin.promptAudit.events.startAt') }}</label>
+              <input :id="`${fieldId}-start`" v-model="local.start_at" type="datetime-local" class="input" :aria-label="t('admin.promptAudit.events.startAt')" @change="criteriaChanged" />
+            </div>
+            <div>
+              <label class="input-label" :for="`${fieldId}-end`">{{ t('admin.promptAudit.events.endAt') }}</label>
+              <input :id="`${fieldId}-end`" v-model="local.end_at" type="datetime-local" class="input" :aria-label="t('admin.promptAudit.events.endAt')" @change="criteriaChanged" />
+            </div>
+          </div>
         </div>
-        <p class="mt-2 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.promptAudit.events.filterTimeRangeHint') }}</p>
-        <div v-if="preset === 'custom'" class="mt-3 grid gap-3 sm:grid-cols-2" data-test="custom-range">
-          <label class="text-xs text-gray-600 dark:text-dark-200">
-            <span>{{ t('admin.promptAudit.events.startAt') }}</span>
-            <input v-model="local.start_at" type="datetime-local" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.startAt')" @change="criteriaChanged" />
-          </label>
-          <label class="text-xs text-gray-600 dark:text-dark-200">
-            <span>{{ t('admin.promptAudit.events.endAt') }}</span>
-            <input v-model="local.end_at" type="datetime-local" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.endAt')" @change="criteriaChanged" />
-          </label>
-          <p v-if="!canPreview" class="text-xs text-red-600 dark:text-red-400 sm:col-span-2">{{ t('admin.promptAudit.events.customRangeInvalid') }}</p>
-        </div>
-      </fieldset>
+      </SetSection>
 
-      <div class="grid gap-3 sm:grid-cols-2">
-        <label class="text-xs text-gray-600 dark:text-dark-200">
-          <span>{{ t('admin.promptAudit.events.decision') }}</span>
-          <select v-model="local.decision" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.decision')" data-test="delete-decision" @change="criteriaChanged">
+      <SetSection :level="4" :title="t('admin.promptAudit.events.conditions')">
+        <div>
+          <label class="input-label" :for="`${fieldId}-decision`">{{ t('admin.promptAudit.events.decision') }}</label>
+          <select :id="`${fieldId}-decision`" v-model="local.decision" class="input" :aria-label="t('admin.promptAudit.events.decision')" data-test="delete-decision" @change="criteriaChanged">
             <option value="">{{ t('common.all') }}</option>
             <option value="pass">{{ t('admin.promptAudit.decisions.pass') }}</option>
             <option value="flag">{{ t('admin.promptAudit.decisions.flag') }}</option>
             <option value="critical">{{ t('admin.promptAudit.decisions.critical') }}</option>
           </select>
-        </label>
-        <label class="text-xs text-gray-600 dark:text-dark-200">
-          <span>{{ t('admin.promptAudit.events.risk') }}</span>
-          <select v-model="local.risk_level" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.risk')" data-test="delete-risk" @change="criteriaChanged">
+        </div>
+        <div>
+          <label class="input-label" :for="`${fieldId}-risk`">{{ t('admin.promptAudit.events.risk') }}</label>
+          <select :id="`${fieldId}-risk`" v-model="local.risk_level" class="input" :aria-label="t('admin.promptAudit.events.risk')" data-test="delete-risk" @change="criteriaChanged">
             <option value="">{{ t('common.all') }}</option>
             <option value="low">{{ t('admin.promptAudit.riskLevels.low') }}</option>
             <option value="medium">{{ t('admin.promptAudit.riskLevels.medium') }}</option>
             <option value="high">{{ t('admin.promptAudit.riskLevels.high') }}</option>
             <option value="critical">{{ t('admin.promptAudit.riskLevels.critical') }}</option>
           </select>
-        </label>
-      </div>
+        </div>
+      </SetSection>
 
-      <details class="rounded-xl border border-gray-200 px-4 py-3 dark:border-dark-700/60" data-test="more-conditions">
-        <summary class="cursor-pointer select-none text-xs font-medium text-gray-600 dark:text-dark-200">{{ t('admin.promptAudit.events.moreConditions') }}</summary>
-        <div class="mt-3 grid gap-3 sm:grid-cols-2">
-          <label class="text-xs text-gray-600 dark:text-dark-200">
-            <span>{{ t('admin.promptAudit.events.endpoint') }}</span>
-            <input v-model="local.endpoint" type="text" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.endpoint')" @input="criteriaChanged" />
-          </label>
-          <label class="text-xs text-gray-600 dark:text-dark-200">
-            <span>{{ t('admin.promptAudit.events.keyword') }}</span>
-            <input v-model="local.keyword" type="text" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.keyword')" @input="criteriaChanged" />
-          </label>
-          <label class="text-xs text-gray-600 dark:text-dark-200">
-            <span>{{ t('admin.promptAudit.events.groupId') }}</span>
-            <input v-model="local.group_id" type="number" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.groupId')" @input="criteriaChanged" />
-          </label>
-          <label class="text-xs text-gray-600 dark:text-dark-200">
-            <span>{{ t('admin.promptAudit.events.userId') }}</span>
-            <input v-model="local.user_id" type="number" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.userId')" @input="criteriaChanged" />
-          </label>
+      <details class="delete-more" data-test="more-conditions" :open="moreCount > 0 || undefined">
+        <summary>{{ t('admin.promptAudit.events.moreFilters') }}<Icon name="chevronDown" size="sm" aria-hidden="true" /></summary>
+        <div class="ag-form">
+          <div v-for="field in moreFields" :key="field.key">
+            <label class="input-label" :for="`${fieldId}-${field.key}`">{{ t(`admin.promptAudit.events.${field.label}`) }}</label>
+            <input :id="`${fieldId}-${field.key}`" v-model="local[field.key]" :type="field.type" class="input" :aria-label="t(`admin.promptAudit.events.${field.label}`)" @input="criteriaChanged" />
+          </div>
         </div>
       </details>
 
-      <div v-if="preview" class="rounded-xl border border-red-200 bg-red-50/60 px-4 py-3 dark:border-red-900/60 dark:bg-red-950/20" data-test="delete-preview-result">
-        <p class="text-sm font-semibold text-red-700 dark:text-red-300">{{ t('admin.promptAudit.events.filterDeleteCount', { count: preview.matched_count }) }}</p>
-        <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-dark-300">
-          <dt>{{ t('admin.promptAudit.events.snapshotMax') }}</dt>
-          <dd>{{ preview.snapshot_max_id }}</dd>
-          <dt>{{ t('admin.promptAudit.events.filterHash') }}</dt>
-          <dd class="break-all font-mono">{{ preview.filter_hash }}</dd>
-          <dt>{{ t('admin.promptAudit.events.expiresAt') }}</dt>
-          <dd>{{ formatDate(preview.expires_at) }}</dd>
-        </dl>
-        <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">{{ t('admin.promptAudit.events.filterDeleteWarning') }}</p>
+      <div v-if="preview" class="ag-sections" data-test="delete-preview-result">
+        <!-- How many and what follows first: in a low window the proofs under them may need a scroll. -->
+        <p class="delete-count">{{ t('admin.promptAudit.events.filterDeleteCount', { count: preview.matched_count }) }}</p>
+        <p class="delete-line">{{ t('admin.promptAudit.events.filterDeleteWarning') }}</p>
+        <FactList :facts="[
+          { label: t('admin.promptAudit.events.snapshotMax'), value: preview.snapshot_max_id },
+          { label: t('admin.promptAudit.events.expiresAt'), value: formatDate(preview.expires_at) },
+          { label: t('admin.promptAudit.events.filterHash'), value: preview.filter_hash, wide: true },
+        ]" />
       </div>
-      <p v-else class="rounded-xl border border-dashed border-gray-300 px-4 py-3 text-xs text-gray-500 dark:border-dark-600 dark:text-dark-400" data-test="delete-preview-empty">
-        {{ t('admin.promptAudit.events.filterDeleteNeedPreview') }}
-      </p>
+      <p v-else class="delete-line" data-test="delete-preview-empty">{{ t('admin.promptAudit.events.filterDeleteNeedPreview') }}</p>
     </div>
 
     <template #footer>
-      <div class="flex flex-wrap items-center justify-end gap-3">
-        <p v-if="confirmDisabledReason" class="mr-auto text-xs text-gray-500 dark:text-dark-400" data-test="confirm-disabled-reason">
-          {{ t(confirmDisabledReason) }}
-        </p>
-        <button type="button" class="btn btn-secondary" @click="$emit('close')">{{ t('common.cancel') }}</button>
-        <button type="button" class="btn btn-secondary" :disabled="!canPreview || previewing || deleting" data-test="run-delete-preview" @click="requestPreview">
-          {{ previewing ? t('admin.promptAudit.events.filterDeletePreviewing') : t('admin.promptAudit.events.filterDeletePreviewAction') }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-danger"
-          :disabled="confirmDisabled"
-          :title="confirmDisabledReason ? t(confirmDisabledReason) : undefined"
-          data-test="confirm-filter-delete"
-          @click="requestConfirm"
-        >
-          {{ deleting ? t('common.submitting') : t('admin.promptAudit.events.confirmFilterDelete') }}
-        </button>
-      </div>
+      <p v-if="confirmDisabledReason" class="delete-reason" data-test="confirm-disabled-reason">{{ t(confirmDisabledReason) }}</p>
+      <button type="button" class="btn btn-secondary" @click="$emit('close')">{{ t('common.cancel') }}</button>
+      <button type="button" class="btn btn-secondary" :disabled="!canPreview || previewing || deleting" data-test="run-delete-preview" @click="requestPreview">
+        {{ previewing ? t('admin.promptAudit.events.filterDeletePreviewing') : t('admin.promptAudit.events.filterDeletePreviewAction') }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-danger"
+        :disabled="confirmDisabled"
+        :title="confirmDisabledReason ? t(confirmDisabledReason) : undefined"
+        data-test="confirm-filter-delete"
+        @click="requestConfirm"
+      >
+        {{ deleting ? t('common.submitting') : t('admin.promptAudit.events.confirmFilterDelete') }}
+      </button>
     </template>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import Icon from '@/components/icons/Icon.vue'
+import FactList from '@/components/common/FactList.vue'
 import type { PromptDeletePreview, PromptEventFilters } from '../types'
 import {
   DELETE_RANGE_PRESETS,
@@ -145,6 +120,15 @@ const emit = defineEmits<{
 }>()
 const { t, locale } = useI18n()
 
+const fieldId = useId()
+const moreFields = [
+  { key: 'endpoint', label: 'endpoint', type: 'text' },
+  { key: 'keyword', label: 'keyword', type: 'text' },
+  { key: 'group_id', label: 'groupId', type: 'number' },
+  { key: 'user_id', label: 'userId', type: 'number' },
+] as const
+/** Conditions taken over from the list are never hidden in the fold. */
+const moreCount = computed(() => moreFields.filter((field) => props.initialFilters[field.key].trim()).length)
 const preset = ref<DeleteRangePreset>('7d')
 const local = reactive<PromptEventFilters>(emptyEventFilters())
 
@@ -192,3 +176,16 @@ function formatDate(value: string): string {
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value))
 }
 </script>
+
+<style scoped>
+.delete-ranges > label { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); padding: 4px 8px; text-align: center; cursor: pointer; }
+:root body .delete-ranges > label[data-checked]:not(#ag) { background: var(--ag-ink); color: var(--ag-paper) !important; font-weight: 700; }
+.delete-ranges > label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -5px; }
+:root body .delete-more > summary:not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); padding: 0 var(--ag-u); font-size: var(--ag-type-body); font-weight: 500; list-style: none; cursor: pointer; }
+:root body .delete-more > summary:not(#ag):not(#ag)::before { content: none; }
+.delete-more[open] > summary { border-bottom: 1px solid var(--ag-rule); }
+.delete-more[open] > summary > svg { transform: rotate(180deg); }
+:root body .delete-line:not(#ag), :root body .delete-count:not(#ag) { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); text-align: center; text-wrap: balance; }
+:root body .delete-line:not(#ag) { font-size: var(--ag-type-caption); line-height: 20px; }
+:root body .delete-count:not(#ag), :root body .delete-reason:not(#ag) { font-weight: 700; color: var(--ag-crit-ink) !important; }
+</style>

@@ -1,230 +1,44 @@
 <template>
-  <div class="space-y-4">
-    <!-- ═══ Terminal States: show result, user clicks to return ═══ -->
+  <!-- One payment, from waiting to its end: its state (always the same size), its facts, and the ways on. -->
+  <PaymentState v-if="outcome === 'success'" mark="done" :title="t('payment.result.success')">
+    <p v-if="props.orderType === 'subscription'">{{ t('purchase.bill.received') }}</p>
+  </PaymentState>
+  <PaymentState v-else-if="outcome === 'cancelled'" mark="closed" :title="t('payment.qr.cancelled')" />
+  <PaymentState v-else-if="outcome === 'expired'" mark="late" :title="t('payment.qr.expired')">
+    <p>{{ t('payment.qr.expiredDesc') }}</p>
+  </PaymentState>
+  <!-- Waiting: a code to scan, the wallet app on this phone, or a window of the provider's. -->
+  <PaymentState v-else :mark="isMobileAlipayDeepLink && deepLinkState === 'backgrounded' ? 'app' : 'wait'" :title="waitingTitle" :data-test="showsFallback ? 'alipay-qr-fallback' : undefined">
+    <template v-if="showQRCode" #code><PaymentQrCode ref="qrView" :value="qrUrl" :method="paymentType" /></template>
+    <p v-if="showsFallback">{{ t('payment.qr.alipayFallbackHint') }}</p>
+    <!-- Leaving is safe and never cancels: said in every waiting state, before anyone leaves. -->
+    <p>{{ t('payment.leavePaymentHint') }}</p>
+    <span class="sr-only">{{ t('payment.qr.waitingPayment') }}</span>
+  </PaymentState>
 
-    <!-- Success -->
-    <template v-if="outcome === 'success'">
-      <div class="card p-6">
-        <div class="flex flex-col items-center space-y-4 py-4">
-          <div class="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
-            <Icon name="check" size="lg" class="text-green-500" />
-          </div>
-          <p class="text-lg font-bold text-gray-900 dark:text-white">{{ props.orderType === 'subscription' ? t('purchase.bill.received') : t('payment.result.success') }}</p>
-          <div v-if="paidOrder" class="w-full rounded-xl bg-gray-50 p-4 dark:bg-dark-800">
-            <div class="space-y-2 text-sm">
-              <div class="flex justify-between">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderId') }}</span>
-                <span class="font-medium text-gray-900 dark:text-white">#{{ paidOrder.id }}</span>
-              </div>
-              <div v-if="paidOrder.out_trade_no" class="flex justify-between">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderNo') }}</span>
-                <span class="font-medium text-gray-900 dark:text-white">{{ paidOrder.out_trade_no }}</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.amount') }}</span>
-                <span class="font-medium text-gray-900 dark:text-white">
-                  {{ formatCny(paidOrder.amount) }}
-                  <span v-if="(paidOrder.bonus_amount ?? 0) > 0" class="ml-1 text-xs font-normal text-amber-600 dark:text-amber-400">
-                    ({{ t('payment.orders.bonusIncluded', { amount: formatCny(paidOrder.bonus_amount ?? 0) }) }})
-                  </span>
-                </span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</span>
-                <span class="font-medium text-gray-900 dark:text-white">{{ formatGatewayAmount(paidOrder.pay_amount, paidOrder.currency) }}</span>
-              </div>
-            </div>
-          </div>
-          <button class="btn btn-primary" @click="handleDone">{{ t('common.confirm') }}</button>
-        </div>
-      </div>
-    </template>
+  <PaymentFacts :facts="facts" />
 
-    <!-- Cancelled -->
-    <template v-else-if="outcome === 'cancelled'">
-      <div class="card p-6">
-        <div class="flex flex-col items-center space-y-4 py-4">
-          <div class="flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-dark-700">
-            <Icon name="x" size="xl" class="text-gray-400 dark:text-gray-500" />
-          </div>
-          <p class="text-lg font-bold text-gray-900 dark:text-white">{{ t('payment.qr.cancelled') }}</p>
-          <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.cancelledDesc') }}</p>
-          <button class="btn btn-primary" @click="handleDone">{{ t('common.confirm') }}</button>
-        </div>
-      </div>
-    </template>
-
-    <!-- Expired / Failed -->
-    <template v-else-if="outcome === 'expired'">
-      <div class="card p-6">
-        <div class="flex flex-col items-center space-y-4 py-4">
-          <div class="flex h-16 w-16 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/30">
-            <Icon name="clock" size="xl" class="text-orange-500" />
-          </div>
-          <p class="text-lg font-bold text-gray-900 dark:text-white">{{ t('payment.qr.expired') }}</p>
-          <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.expiredDesc') }}</p>
-          <button class="btn btn-primary" @click="handleDone">{{ t('common.confirm') }}</button>
-        </div>
-      </div>
-    </template>
-
-    <!-- ═══ Active States: QR or Popup waiting ═══ -->
-
-    <!-- Mobile Alipay app handoff. The QR fallback stays hidden until launch timeout. -->
-    <template v-else-if="isMobileAlipayDeepLink">
-      <template v-if="!deepLinkFallbackVisible">
-        <div class="card p-6">
-          <div class="flex flex-col items-center space-y-4 py-4 text-center">
-            <Icon v-if="deepLinkState === 'launching'" name="loading" size="2xl" class="animate-spin text-[#00AEEF]" aria-hidden="true" />
-            <div
-              v-else
-              class="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 dark:bg-blue-950/30"
-            >
-              <Icon name="checkCircle" size="lg" class="text-[#00AEEF]" />
-            </div>
-            <p class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ deepLinkState === 'backgrounded' ? t('payment.qr.alipayContinueInApp') : t('payment.qr.alipayOpening') }}
-            </p>
-            <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.alipayWaitingHint') }}</p>
-            <button
-              v-if="deepLinkState === 'backgrounded'"
-              data-test="reopen-alipay"
-              class="btn btn-alipay inline-flex items-center gap-2 text-sm"
-              @click="reopenAlipay"
-            >
-              <Icon name="externalLink" size="sm" />
-              {{ t('payment.qr.reopenAlipay') }}
-            </button>
-            <button class="btn btn-secondary w-full" :disabled="cancelling" @click="handleCancel">
-              {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
-            </button>
-          </div>
-        </div>
-        <div class="card p-4 text-center">
-          <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.expiresIn') }}</p>
-          <p class="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{{ countdownDisplay }}</p>
-          <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">{{ t('payment.qr.waitingPayment') }}</p>
-        </div>
-      </template>
-      <template v-else>
-        <div data-test="alipay-qr-fallback" class="card p-6">
-          <div class="flex flex-col items-center space-y-4">
-            <div class="text-center">
-              <p class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('payment.qr.alipayFallbackTitle') }}</p>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.alipayFallbackHint') }}</p>
-            </div>
-            <div class="w-full space-y-2 border-y border-gray-100 py-3 text-sm dark:border-dark-600">
-              <div class="flex items-start justify-between gap-4">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</span>
-                <span class="font-semibold text-gray-900 dark:text-white">{{ displayPaymentAmount }}</span>
-              </div>
-              <div class="flex items-start justify-between gap-4">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderNo') }}</span>
-                <span class="max-w-[70%] break-all text-right font-mono text-xs text-gray-900 dark:text-white">
-                  {{ displayOrderNumber }}
-                </span>
-              </div>
-              <div class="flex items-start justify-between gap-4">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('payment.qr.expiresIn') }}</span>
-                <span class="font-semibold tabular-nums text-gray-900 dark:text-white">{{ countdownDisplay }}</span>
-              </div>
-            </div>
-            <div :class="['relative rounded-lg border-2 p-4', qrBorderClass]">
-              <canvas ref="qrCanvas" class="mx-auto"></canvas>
-              <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <span :class="['rounded-full p-2 shadow ring-2 ring-white', qrLogoBgClass]">
-                  <img :src="qrLogoIcon" alt="" class="h-5 w-5 brightness-0 invert" />
-                </span>
-              </div>
-            </div>
-            <p class="text-center text-sm leading-6 text-gray-600 dark:text-gray-300">
-              {{ t('payment.qr.alipaySaveAndScanHint') }}
-            </p>
-            <div class="grid w-full gap-2 sm:grid-cols-2">
-              <button
-                data-test="reopen-alipay"
-                class="btn btn-alipay inline-flex items-center justify-center gap-2"
-                @click="reopenAlipay"
-              >
-                <Icon name="externalLink" size="sm" />
-                {{ t('payment.qr.reopenAlipay') }}
-              </button>
-              <button
-                data-test="save-alipay-qr"
-                class="btn btn-secondary inline-flex items-center justify-center gap-2"
-                @click="saveQRCode"
-              >
-                <Icon name="download" size="sm" />
-                {{ t('payment.qr.saveQRCode') }}
-              </button>
-            </div>
-            <button class="btn btn-secondary w-full" :disabled="cancelling" @click="handleCancel">
-              {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
-            </button>
-          </div>
-        </div>
-      </template>
-    </template>
-
-    <!-- QR Code Mode -->
-    <template v-else-if="showQRCode">
-      <div class="card p-6">
-        <div class="flex flex-col items-center space-y-4">
-          <p class="text-lg font-semibold text-gray-900 dark:text-white">{{ scanTitle }}</p>
-          <div :class="['relative rounded-lg border-2 p-4', qrBorderClass]">
-            <canvas ref="qrCanvas" class="mx-auto"></canvas>
-            <!-- Brand logo overlay -->
-            <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <span :class="['rounded-full p-2 shadow ring-2 ring-white', qrLogoBgClass]">
-                <img :src="qrLogoIcon" alt="" class="h-5 w-5 brightness-0 invert" />
-              </span>
-            </div>
-          </div>
-          <p v-if="scanHint" class="text-center text-sm text-gray-500 dark:text-gray-400">{{ scanHint }}</p>
-          <button v-if="payUrl" class="btn btn-secondary text-sm" @click="reopenPopup">
-            {{ t('payment.qr.openPayWindow') }}
-          </button>
-        </div>
-      </div>
-      <div class="card p-4 text-center">
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.expiresIn') }}</p>
-        <p class="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{{ countdownDisplay }}</p>
-        <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">{{ t('payment.qr.waitingPayment') }}</p>
-      </div>
-      <button class="btn btn-secondary w-full" :disabled="cancelling" @click="handleCancel">
-        {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
-      </button>
-    </template>
-
-    <!-- Waiting for Popup/Redirect Mode -->
-    <template v-else>
-      <div class="card p-6">
-        <div class="flex flex-col items-center space-y-4 py-4">
-          <Icon name="loading" size="2xl" class="animate-spin text-primary-500" aria-hidden="true" />
-          <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.payInNewWindowHint') }}</p>
-          <button v-if="payUrl" class="btn btn-secondary text-sm" @click="reopenPopup">
-            {{ t('payment.qr.openPayWindow') }}
-          </button>
-        </div>
-      </div>
-      <div class="card p-4 text-center">
-        <p class="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{{ countdownDisplay }}</p>
-        <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">{{ t('payment.qr.waitingPayment') }}</p>
-      </div>
-      <button class="btn btn-secondary w-full" :disabled="cancelling" @click="handleCancel">
-        {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
-      </button>
-    </template>
-    <div v-if="!outcome" class="space-y-2">
-      <button type="button" data-test="leave-payment" class="btn btn-secondary w-full" @click="handleExit">{{ t('payment.dismissWaiting') }}</button>
-      <p class="text-center text-xs text-gray-500">{{ t('payment.leavePaymentHint') }}</p>
-    </div>
+  <div v-if="outcome" class="ag-floor">
+    <button class="btn btn-primary" @click="handleDone">{{ t('common.confirm') }}</button>
   </div>
+  <template v-else>
+    <div v-if="isMobileAlipayDeepLink && (showsFallback || deepLinkState === 'backgrounded')" class="ag-floor">
+      <button data-test="reopen-alipay" class="btn btn-primary" @click="reopenAlipay">{{ t('payment.qr.reopenAlipay') }}</button>
+      <button v-if="showsFallback" data-test="save-alipay-qr" class="btn btn-secondary" @click="saveQRCode">{{ t('payment.qr.saveQRCode') }}</button>
+    </div>
+    <div v-else-if="payUrl && !isMobileAlipayDeepLink" class="ag-floor">
+      <button data-test="reopen-payment" class="btn" :class="showQRCode ? 'btn-secondary' : 'btn-primary'" @click="reopenPopup">{{ t('payment.qr.openPayWindow') }}</button>
+    </div>
+    <div class="ag-floor">
+      <button type="button" data-test="leave-payment" class="btn btn-secondary" @click="handleExit">{{ t('payment.dismissWaiting') }}</button>
+      <button class="btn btn-secondary" :disabled="cancelling" @click="handleCancel">{{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}</button>
+    </div>
+  </template>
 </template>
 
 <script setup lang="ts">
-import { formatCny } from '@/utils/currency'
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { formatCny, groupReading } from '@/utils/currency'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePaymentStore } from '@/stores/payment'
 import { useAppStore } from '@/stores'
@@ -233,11 +47,9 @@ import { extractI18nErrorMessage } from '@/utils/apiError'
 import { getPaymentPopupFeatures, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
 import { formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
 import type { PaymentOrder } from '@/types/payment'
-import Icon from '@/components/icons/Icon.vue'
-import QRCode from 'qrcode'
-import alipayIcon from '@/assets/icons/alipay.svg'
-import wxpayIcon from '@/assets/icons/wxpay.svg'
-import paymentIcon from '@/assets/icons/payment.svg'
+import PaymentState from './PaymentState.vue'
+import PaymentFacts, { type PaymentFact } from './PaymentFacts.vue'
+import PaymentQrCode from './PaymentQrCode.vue'
 import {
   createAlipayDeepLinkLauncher,
   type AlipayDeepLinkLauncher,
@@ -268,7 +80,7 @@ const { t } = i18n
 const paymentStore = usePaymentStore()
 const appStore = useAppStore()
 
-const qrCanvas = ref<HTMLCanvasElement | null>(null)
+const qrView = ref<{ canvas: HTMLCanvasElement | null } | null>(null)
 const qrUrl = ref('')
 const remainingSeconds = ref(0)
 const cancelling = ref(false)
@@ -303,24 +115,7 @@ const isAlipay = computed(() => isBuiltInAlipayMethod(props.paymentType))
 const isWxpay = computed(() => isBuiltInWxpayMethod(props.paymentType))
 const isMobileAlipayDeepLink = computed(() => props.mobileAlipayDeepLink === true && isAlipay.value && !!qrUrl.value)
 const showQRCode = computed(() => !!qrUrl.value && (!isMobileAlipayDeepLink.value || deepLinkFallbackVisible.value))
-
-const qrBorderClass = computed(() => {
-  if (isAlipay.value) return 'border-[#00AEEF] bg-blue-50 dark:border-[#00AEEF]/70 dark:bg-blue-950/20'
-  if (isWxpay.value) return 'border-[#2BB741] bg-green-50 dark:border-[#2BB741]/70 dark:bg-green-950/20'
-  return 'border-gray-200 bg-white dark:border-dark-600 dark:bg-dark-800'
-})
-
-const qrLogoBgClass = computed(() => {
-  if (isAlipay.value) return 'bg-[#00AEEF]'
-  if (isWxpay.value) return 'bg-[#2BB741]'
-  return 'bg-gray-400'
-})
-
-const qrLogoIcon = computed(() => {
-  if (isAlipay.value) return alipayIcon
-  if (isWxpay.value) return wxpayIcon
-  return paymentIcon
-})
+const showsFallback = computed(() => isMobileAlipayDeepLink.value && deepLinkFallbackVisible.value)
 
 const scanTitle = computed(() => {
   if (isAlipay.value) return t('payment.qr.scanAlipay')
@@ -328,10 +123,10 @@ const scanTitle = computed(() => {
   return t('payment.qr.scanToPay')
 })
 
-const scanHint = computed(() => {
-  if (isAlipay.value) return t('payment.qr.scanAlipayHint')
-  if (isWxpay.value) return t('payment.qr.scanWxpayHint')
-  return ''
+const waitingTitle = computed(() => {
+  if (showsFallback.value) return t('payment.qr.alipayFallbackTitle')
+  if (isMobileAlipayDeepLink.value) return deepLinkState.value === 'backgrounded' ? t('payment.qr.alipayContinueInApp') : t('payment.qr.alipayOpening')
+  return showQRCode.value ? scanTitle.value : t('payment.qr.payInNewWindow')
 })
 
 const countdownDisplay = computed(() => {
@@ -346,6 +141,22 @@ const displayOrderNumber = computed(() => props.outTradeNo || `#${props.orderId}
 function formatGatewayAmount(value: number, currency?: string | null): string {
   return formatPaymentAmount(value, currency || paymentCurrency.value, localeCode.value)
 }
+
+const facts = computed<PaymentFact[]>(() => {
+  const order = paidOrder.value
+  const number = { key: 'number', label: t('payment.orders.orderNo'), value: order?.out_trade_no || displayOrderNumber.value, title: `#${order?.id ?? props.orderId}`, words: true }
+  if (order && outcome.value === 'success') {
+    const bonus = order.bonus_amount ?? 0
+    return [
+      { key: 'paid', label: t('payment.orders.payAmount'), value: formatGatewayAmount(order.pay_amount, order.currency) },
+      { key: 'amount', label: t('payment.orders.amount'), value: groupReading(formatCny(order.amount)), note: bonus > 0 ? t('payment.orders.bonusIncluded', { amount: groupReading(formatCny(bonus)) }) : undefined },
+      number,
+    ]
+  }
+  // Nobody has paid yet, or nobody will: the sum of the payment, not "paid".
+  const due = { key: 'due', label: t('payment.paymentAmount'), value: displayPaymentAmount.value }
+  return outcome.value ? [due, number] : [due, { key: 'left', label: t('payment.qr.expiresIn'), value: countdownDisplay.value }, number]
+})
 
 function isSuccessStatus(status: string | null | undefined): boolean {
   return status === 'COMPLETED' || status === 'PAID' || status === 'RECHARGING'
@@ -366,20 +177,10 @@ function setOutcome(next: PaymentOutcome) {
   emit('settled', next)
 }
 
-async function renderQR() {
-  await nextTick()
-  if (!showQRCode.value || !qrCanvas.value || !qrUrl.value) return
-  await QRCode.toCanvas(qrCanvas.value, qrUrl.value, {
-    width: 220, margin: 2,
-    errorCorrectionLevel: 'M',
-  })
-}
-
 function updateDeepLinkState(state: AlipayDeepLinkState) {
   deepLinkState.value = state
   if (state === 'fallback') {
     deepLinkFallbackVisible.value = true
-    renderQR()
   } else if (state === 'backgrounded') {
     deepLinkFallbackVisible.value = false
   }
@@ -390,7 +191,7 @@ function reopenAlipay() {
 }
 
 function saveQRCode() {
-  const canvas = qrCanvas.value
+  const canvas = qrView.value?.canvas
   if (!canvas) return
   const link = document.createElement('a')
   link.href = canvas.toDataURL('image/png')
@@ -514,9 +315,7 @@ if (props.expiresAt) {
 }
 startCountdown(seconds)
 pollTimer = setInterval(pollStatus, 3000)
-renderQR()
 
-watch([() => qrUrl.value, showQRCode], () => renderQR())
 onMounted(() => {
   if (!isMobileAlipayDeepLink.value) return
   alipayLauncher = createAlipayDeepLinkLauncher({

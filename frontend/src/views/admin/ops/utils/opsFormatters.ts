@@ -5,23 +5,7 @@
  * 同时避免引入额外 UI 依赖。
  */
 
-import type { OpsSeverity } from '@/api/admin/ops'
 import { formatBytes } from '@/utils/format'
-
-export function getSeverityClass(severity: OpsSeverity): string {
-  const classes: Record<string, string> = {
-    P0: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
-    P1: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
-    P2: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-    P3: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400'
-  }
-  return classes[String(severity || '')] || classes.P3
-}
-
-export function truncateMessage(msg: string, maxLength = 80): string {
-  if (!msg) return ''
-  return msg.length > maxLength ? msg.substring(0, maxLength) + '...' : msg
-}
 
 /**
  * 格式化日期时间（短格式，和旧 Ops 页面一致）。
@@ -67,6 +51,18 @@ export function formatHistoryLabel(date: string | undefined, timeRange: string):
     return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
   }
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+const two = (value: number) => String(value).padStart(2, '0')
+export const dayOf = (d: Date) => `${two(d.getMonth() + 1)}-${two(d.getDate())}`
+export const minuteOf = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`
+
+/** The two ends of a custom range; the day is said once when both fall on it. */
+export function formatTimeSpan(startTime: string, endTime: string): string {
+  const start = new Date(startTime)
+  const end = new Date(endTime)
+  const sameDay = start.toDateString() === end.toDateString()
+  return `${dayOf(start)} ${minuteOf(start)}–${sameDay ? '' : `${dayOf(end)} `}${minuteOf(end)}`
 }
 
 export function formatByteRate(bytes: number, windowMinutes: number): string {

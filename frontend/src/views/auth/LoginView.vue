@@ -1,26 +1,26 @@
 <template>
-  <AuthLayout :inert="show2FAModal">
-    <div class="space-y-6">
-      <!-- Title -->
-      <div class="text-center">
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
-          {{ t('auth.welcomeBack') }}
-        </h2>
-        <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-          {{ t('auth.signInToAccount') }}
-        </p>
-      </div>
-      <!-- Login Form -->
-      <form @submit.prevent="handleLogin" class="space-y-5">
-        <!-- Email Input -->
-        <div>
-          <label for="email" class="input-label">
-            {{ t('auth.emailLabel') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="mail" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
+  <AuthLayout :title="stepTitle">
+    <!-- Two-step verification and the terms take the form's own place in the frame. -->
+    <TotpLoginModal
+      v-if="show2FAModal"
+      ref="totpModalRef"
+      :temp-token="totpTempToken"
+      :user-email-masked="totpUserEmailMasked"
+      @verify="handle2FAVerify"
+      @cancel="handle2FACancel"
+    />
+    <LoginAgreementDialog
+      v-else-if="agreementOpen"
+      :documents="loginAgreementDocuments"
+      :updated-at="loginAgreementUpdatedAt"
+      @accept="acceptLoginAgreement"
+      @reject="rejectLoginAgreement"
+    />
+    <form v-show="!show2FAModal && !agreementOpen" class="ag-auth-step" @submit.prevent="handleLogin">
+      <div class="ag-auth-step ag-auth-stage">
+        <div class="ag-form ag-auth-body">
+          <div>
+            <label for="email" class="input-label">{{ t('auth.emailLabel') }}</label>
             <input
               id="email"
               v-model="formData.email"
@@ -29,49 +29,32 @@
               autofocus
               autocomplete="email"
               :disabled="authActionDisabled"
-              class="input pl-11"
+              class="input"
               :class="{ 'input-error': errors.email }"
-              :placeholder="t('auth.emailPlaceholder')"
             />
           </div>
-        </div>
-
-        <!-- Password Input -->
-        <div>
-          <label for="password" class="input-label">
-            {{ t('auth.passwordLabel') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="lock" size="md" class="text-gray-400 dark:text-dark-500" />
+          <div>
+            <label for="password" class="input-label">{{ t('auth.passwordLabel') }}</label>
+            <div class="relative">
+              <input
+                id="password"
+                v-model="formData.password"
+                :type="showPassword ? 'text' : 'password'"
+                required
+                autocomplete="current-password"
+                :disabled="authActionDisabled"
+                class="input pr-11"
+                :class="{ 'input-error': errors.password }"
+              />
+              <RevealButton v-model="showPassword" :disabled="authActionDisabled" aria-controls="password" />
             </div>
-            <input
-              id="password"
-              v-model="formData.password"
-              :type="showPassword ? 'text' : 'password'"
-              required
-              autocomplete="current-password"
-              :disabled="authActionDisabled"
-              class="input pl-11 pr-11"
-              :class="{ 'input-error': errors.password }"
-              :placeholder="t('auth.passwordPlaceholder')"
-            />
-            <RevealButton v-model="showPassword" :disabled="authActionDisabled" aria-controls="password" />
           </div>
-          <div class="mt-1 flex items-center justify-between">
-            <span></span>
-            <router-link
-              v-if="passwordResetEnabled && !backendModeEnabled"
-              to="/forgot-password"
-              class="text-sm font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
-            >
-              {{ t('auth.forgotPassword') }}
-            </router-link>
-          </div>
+          <router-link v-if="passwordResetEnabled && !backendModeEnabled" to="/forgot-password" class="ag-auth-line">
+            {{ t('auth.forgotPassword') }}
+          </router-link>
         </div>
 
-        <!-- Turnstile Widget -->
-        <div v-if="captchaEnabled">
+        <div v-if="captchaEnabled" class="ag-auth-captcha">
           <TurnstileWidget
             ref="turnstileRef"
             :turnstile-enabled="turnstileEnabled"
@@ -89,110 +72,74 @@
           />
         </div>
 
-        <!-- Submit Button -->
-        <button
-          ref="submitButton"
-          type="submit"
-          :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken)"
-          class="btn btn-primary w-full"
-        >
-          <Icon v-if="isLoading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-          <Icon v-else name="login" size="md" class="mr-2" />
-          {{ isLoading ? t('auth.signingIn') : t('auth.signIn') }}
-        </button>
-
         <LoginAgreementPrompt
           v-if="loginAgreementEnabled"
           :accepted="agreementAccepted"
           :documents="loginAgreementDocuments"
           :mode="loginAgreementMode"
-          :updated-at="loginAgreementUpdatedAt"
-          :visible="showAgreementModal"
           @accept="acceptLoginAgreement"
           @reject="rejectLoginAgreement"
           @open="showAgreementModal = true"
         />
 
-        <div v-if="showPasskeyLogin || showOAuthLogin" class="space-y-3 pt-1">
-          <div class="flex items-center gap-3">
-            <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-            <span class="text-xs text-gray-500 dark:text-dark-400">
-              {{ t('auth.oauthOrContinue') }}
-            </span>
-            <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-          </div>
-
-          <button
-            v-if="showPasskeyLogin"
-            type="button"
-            class="btn btn-secondary w-full"
-            :disabled="authActionDisabled"
-            @click="handlePasskeyLogin"
+        <div class="ag-floor">
+          <router-link
+            v-if="!backendModeEnabled && registrationEnabled"
+            to="/register"
+            class="btn btn-secondary"
           >
-            <Icon name="key" size="md" class="mr-2" />
-            {{ passkeyLoading ? t('auth.passkeySigningIn') : t('auth.passkeySignIn') }}
+            {{ t('auth.signUp') }}
+          </router-link>
+          <button
+            ref="submitButton"
+            type="submit"
+            :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken)"
+            class="btn btn-primary"
+          >
+            <Icon v-if="isLoading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+            {{ isLoading ? t('auth.signingIn') : t('auth.signIn') }}
           </button>
-
-          <EmailOAuthButtons
-            :disabled="authActionDisabled"
-            :github-enabled="githubOAuthEnabled"
-            :google-enabled="googleOAuthEnabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-
-          <LinuxDoOAuthSection
-            v-if="linuxdoOAuthEnabled"
-            :disabled="authActionDisabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-          <DingTalkOAuthSection
-            v-if="dingtalkOAuthEnabled"
-            :disabled="authActionDisabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-          <WechatOAuthSection
-            v-if="wechatOAuthEnabled"
-            :disabled="authActionDisabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-          <OidcOAuthSection
-            v-if="oidcOAuthEnabled"
-            :disabled="authActionDisabled"
-            :provider-name="oidcOAuthProviderName"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
         </div>
-      </form>
-    </div>
+      </div>
 
-    <!-- Footer -->
-    <template v-if="!backendModeEnabled && publicSettingsLoaded && registrationEnabled" #footer>
-      <p class="text-gray-500 dark:text-dark-400">
-        {{ t('auth.dontHaveAccount') }}
-        <router-link
-          to="/register"
-          class="font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
+      <div
+        v-if="showPasskeyLogin || showOAuthLogin"
+        class="ag-auth-doors"
+        role="group"
+        :aria-label="t('auth.oauthOrContinue')"
+        :data-doors="doorCount"
+        :style="{ '--doors': doorCount }"
+      >
+        <button
+          v-if="showPasskeyLogin"
+          type="button"
+          class="btn btn-secondary w-full ag-auth-door"
+          :disabled="authActionDisabled"
+          :aria-label="passkeyLoading ? t('auth.passkeySigningIn') : t('auth.passkeySignIn')"
+          @click="handlePasskeyLogin"
         >
-          {{ t('auth.signUp') }}
-        </router-link>
-      </p>
-    </template>
+          <Icon v-if="passkeyLoading" name="loading" class="animate-spin" aria-hidden="true" />
+          <Icon v-else name="key" aria-hidden="true" />
+          Passkey
+        </button>
+        <EmailOAuthButtons
+          :disabled="authActionDisabled"
+          :github-enabled="githubOAuthEnabled"
+          :google-enabled="googleOAuthEnabled"
+          @start="handleOAuthStart"
+        />
+        <LinuxDoOAuthSection v-if="linuxdoOAuthEnabled" :disabled="authActionDisabled" @start="handleOAuthStart" />
+        <DingTalkOAuthSection v-if="dingtalkOAuthEnabled" :disabled="authActionDisabled" @start="handleOAuthStart" />
+        <WechatOAuthSection v-if="wechatOAuthEnabled" :disabled="authActionDisabled" @start="handleOAuthStart" />
+        <OidcOAuthSection
+          v-if="oidcOAuthEnabled"
+          :disabled="authActionDisabled"
+          :provider-name="oidcOAuthProviderName"
+          @start="handleOAuthStart"
+        />
+      </div>
+    </form>
   </AuthLayout>
-
-  <!-- 2FA Modal -->
-  <TotpLoginModal
-    v-if="show2FAModal"
-    ref="totpModalRef"
-    :temp-token="totpTempToken"
-    :user-email-masked="totpUserEmailMasked"
-    @verify="handle2FAVerify"
-    @cancel="handle2FACancel"
-  />
 </template>
 
 <script setup lang="ts">
@@ -206,6 +153,7 @@ import DingTalkOAuthSection from '@/components/auth/DingTalkOAuthSection.vue'
 import OidcOAuthSection from '@/components/auth/OidcOAuthSection.vue'
 import WechatOAuthSection from '@/components/auth/WechatOAuthSection.vue'
 import EmailOAuthButtons from '@/components/auth/EmailOAuthButtons.vue'
+import LoginAgreementDialog from '@/components/auth/LoginAgreementDialog.vue'
 import LoginAgreementPrompt from '@/components/auth/LoginAgreementPrompt.vue'
 import TotpLoginModal from '@/components/auth/TotpLoginModal.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -244,8 +192,10 @@ const errorMessage = ref<string>('')
 const showPassword = ref<boolean>(false)
 const publicSettingsLoaded = ref<boolean>(false)
 
-// Public settings
-const registrationEnabled = ref<boolean>(false)
+// Public settings. The server injects them into the page, so the first frame already has its final rooms; every action
+// still waits for the answer of the request below.
+const injected = appStore.cachedPublicSettings
+const registrationEnabled = ref<boolean>(injected?.registration_enabled === true)
 const turnstileEnabled = ref<boolean>(false)
 const turnstileSiteKey = ref<string>('')
 const tencentCaptchaEnabled = ref<boolean>(false)
@@ -255,16 +205,16 @@ const aliyunCaptchaEnabled = ref<boolean>(false)
 const aliyunCaptchaSceneId = ref<string>('')
 const aliyunCaptchaPrefix = ref<string>('')
 const aliyunCaptchaRegion = ref<string>('cn')
-const linuxdoOAuthEnabled = ref<boolean>(false)
-const dingtalkOAuthEnabled = ref<boolean>(false)
-const wechatOAuthEnabled = ref<boolean>(false)
-const backendModeEnabled = ref<boolean>(false)
-const oidcOAuthEnabled = ref<boolean>(false)
-const oidcOAuthProviderName = ref<string>('OIDC')
-const githubOAuthEnabled = ref<boolean>(false)
-const googleOAuthEnabled = ref<boolean>(false)
-const passwordResetEnabled = ref<boolean>(false)
-const passkeyEnabled = ref<boolean>(false)
+const linuxdoOAuthEnabled = ref<boolean>(injected?.linuxdo_oauth_enabled === true)
+const dingtalkOAuthEnabled = ref<boolean>(injected?.dingtalk_oauth_enabled === true)
+const wechatOAuthEnabled = ref<boolean>(injected ? isWeChatWebOAuthEnabled(injected) : false)
+const backendModeEnabled = ref<boolean>(injected?.backend_mode_enabled === true)
+const oidcOAuthEnabled = ref<boolean>(injected?.oidc_oauth_enabled === true)
+const oidcOAuthProviderName = ref<string>(injected?.oidc_oauth_provider_name || 'OIDC')
+const githubOAuthEnabled = ref<boolean>(injected?.github_oauth_enabled === true)
+const googleOAuthEnabled = ref<boolean>(injected?.google_oauth_enabled === true)
+const passwordResetEnabled = ref<boolean>(injected?.password_reset_enabled === true)
+const passkeyEnabled = ref<boolean>(injected?.passkey_enabled === true)
 const loginAgreementEnabled = ref<boolean>(false)
 const loginAgreementMode = ref<'modal' | 'checkbox' | string>('modal')
 const loginAgreementUpdatedAt = ref<string>('')
@@ -339,6 +289,25 @@ const showOAuthLogin = computed(
       githubOAuthEnabled.value ||
       googleOAuthEnabled.value)
 )
+
+const doorCount = computed(
+  () =>
+    [
+      showPasskeyLogin,
+      githubOAuthEnabled,
+      googleOAuthEnabled,
+      linuxdoOAuthEnabled,
+      dingtalkOAuthEnabled,
+      wechatOAuthEnabled,
+      oidcOAuthEnabled
+    ].filter((door) => door.value).length
+)
+
+const agreementOpen = computed(() => loginAgreementEnabled.value && showAgreementModal.value)
+const stepTitle = computed(() => {
+  if (show2FAModal.value) return t('profile.totp.loginTitle')
+  return agreementOpen.value ? t('legal.loginAgreementPrompt.dialogTitle') : t('auth.welcomeBack')
+})
 
 watch(validationToastMessage, (value, previousValue) => {
   if (value && value !== previousValue) {
@@ -713,16 +682,3 @@ function handle2FACancel(): void {
   })
 }
 </script>
-
-<style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-</style>

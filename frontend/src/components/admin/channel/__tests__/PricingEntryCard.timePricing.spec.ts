@@ -1,4 +1,4 @@
-import { flushPromises, shallowMount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import PricingEntryCard from '../PricingEntryCard.vue'
 import type { PricingFormEntry } from '../types'
@@ -12,6 +12,13 @@ vi.mock('vue-i18n', async importOriginal => ({
   ...await importOriginal<typeof import('vue-i18n')>(),
   useI18n: () => ({ t: (key: string) => key }),
 }))
+
+// The card's own bands and tabs are real; the fields that bring their own behaviour are stand-ins.
+type CardProps = InstanceType<typeof PricingEntryCard>['$props']
+const mountCard = (props: CardProps) => mount(PricingEntryCard, {
+  props,
+  global: { stubs: { Select: true, CurrencyInput: true, IntervalRow: true, ModelTagInput: true, TimePricingSection: true, ReferencePricePreview: true, Icon: true } },
+})
 
 function createEntry(billingMode: PricingFormEntry['billing_mode'] = 'token'): PricingFormEntry {
   return {
@@ -37,36 +44,43 @@ function createEntry(billingMode: PricingFormEntry['billing_mode'] = 'token'): P
   }
 }
 
+describe('a folded price card', () => {
+  it('says that a range in it has no price, as its tab does once it is open', async () => {
+    const range = { min_tokens: 0, max_tokens: null, tier_label: '', input_price: null, output_price: null, cache_write_price: null, cache_read_price: null, input_multiplier: null, output_multiplier: null, cache_write_multiplier: null, cache_read_multiplier: null, per_request_price: null, sort_order: 0 }
+    const wrapper = mountCard({ entry: { ...createEntry(), models: ['gpt-fixture'], intervals: [range] } })
+    const name = () => wrapper.get('.price-entry-name button')
+    expect(name().attributes('aria-expanded')).toBe('false')
+    expect(name().text()).toContain('▲ admin.channels.form.noPriceYet')
+    await name().trigger('click')
+    expect(name().text()).not.toContain('▲')
+    expect(wrapper.get('[role="tab"][data-value="intervals"]').text()).toContain('▲')
+    await wrapper.setProps({ entry: { ...createEntry(), models: ['gpt-fixture'], intervals: [{ ...range, input_price: 1 }] } })
+    expect(wrapper.text()).not.toContain('▲')
+  })
+})
+
 describe('PricingEntryCard time pricing visibility', () => {
   it('is hidden by default', () => {
-    const wrapper = shallowMount(PricingEntryCard, {
-      props: { entry: createEntry() },
-    })
+    const wrapper = mountCard({ entry: createEntry() })
 
     expect(wrapper.findComponent({ name: 'TimePricingSection' }).exists()).toBe(false)
   })
 
   it('is shown for token pricing when explicitly enabled', () => {
-    const wrapper = shallowMount(PricingEntryCard, {
-      props: { entry: createEntry(), enableTimePricing: true },
-    })
+    const wrapper = mountCard({ entry: createEntry(), enableTimePricing: true })
 
     expect(wrapper.findComponent({ name: 'TimePricingSection' }).exists()).toBe(true)
   })
 
   it('is hidden for non-token pricing even when explicitly enabled', () => {
-    const wrapper = shallowMount(PricingEntryCard, {
-      props: { entry: createEntry('per_request'), enableTimePricing: true },
-    })
+    const wrapper = mountCard({ entry: createEntry('per_request'), enableTimePricing: true })
 
     expect(wrapper.findComponent({ name: 'TimePricingSection' }).exists()).toBe(false)
   })
 
   it('clears time periods when changing billing mode', () => {
     const entry = createEntry()
-    const wrapper = shallowMount(PricingEntryCard, {
-      props: { entry, enableTimePricing: true },
-    })
+    const wrapper = mountCard({ entry, enableTimePricing: true })
 
     wrapper.findComponent({ name: 'Select' }).vm.$emit('update:modelValue', 'image')
 
@@ -82,26 +96,24 @@ describe('PricingEntryCard time pricing visibility', () => {
 
 describe('PricingEntryCard request multipliers', () => {
   it('shows Fast and Flex controls only when explicitly enabled', () => {
-    const hidden = shallowMount(PricingEntryCard, { props: { entry: createEntry() } })
+    const hidden = mountCard({ entry: createEntry() })
     expect(hidden.text()).not.toContain('admin.channels.form.fastMultiplier')
 
-    const shown = shallowMount(PricingEntryCard, {
-      props: { entry: createEntry(), enableTierMultipliers: true },
-    })
+    const shown = mountCard({ entry: createEntry(), enableTierMultipliers: true })
     expect(shown.text()).toContain('admin.channels.form.fastMultiplier')
     expect(shown.text()).toContain('admin.channels.form.flexMultiplier')
     expect(shown.text()).toContain('admin.channels.form.reasoningEffortMultipliers')
   })
 
   it.each(['token', 'per_request', 'image', 'video'] as const)('supports every reasoning level for %s pricing and account statistics', billingMode => {
-    const wrapper = shallowMount(PricingEntryCard, { props: { entry: createEntry(billingMode) } })
+    const wrapper = mountCard({ entry: createEntry(billingMode) })
     expect(wrapper.findAll('[data-reasoning-effort]').map(input => input.attributes('data-reasoning-effort')))
       .toEqual(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
   })
 
   it('edits levels independently, then clears individual and all overrides', async () => {
     const entry = { ...createEntry(), reasoning_effort_multipliers: { high: 1.5, max: 3 } }
-    const wrapper = shallowMount(PricingEntryCard, { props: { entry } })
+    const wrapper = mountCard({ entry })
     const update = () => wrapper.emitted('update')!.at(-1)![0] as PricingFormEntry
 
     await wrapper.get('[data-reasoning-effort="high"]').setValue('0.75')
@@ -120,26 +132,20 @@ describe('PricingEntryCard request multipliers', () => {
   })
 
   it('clearing the last configured level restores default billing', async () => {
-    const wrapper = shallowMount(PricingEntryCard, {
-      props: { entry: { ...createEntry(), reasoning_effort_multipliers: { max: 3 } } },
-    })
+    const wrapper = mountCard({ entry: { ...createEntry(), reasoning_effort_multipliers: { max: 3 } } })
     await wrapper.get('[data-reasoning-effort="max"]').setValue('')
     expect((wrapper.emitted('update')![0][0] as PricingFormEntry).reasoning_effort_multipliers).toBeNull()
   })
 
   it('marks invalid multipliers and shows a validation error', () => {
-    const wrapper = shallowMount(PricingEntryCard, {
-      props: { entry: { ...createEntry(), reasoning_effort_multipliers: { high: 0, max: 2 } } },
-    })
+    const wrapper = mountCard({ entry: { ...createEntry(), reasoning_effort_multipliers: { high: 0, max: 2 } } })
     expect(wrapper.get('[data-reasoning-effort="high"]').attributes('aria-invalid')).toBe('true')
     expect(wrapper.get('[data-reasoning-effort="max"]').attributes('aria-invalid')).toBe('false')
     expect(wrapper.get('[role="alert"]').text()).toContain('reasoningEffortMultiplierPositive')
   })
 
   it('does not assign a model-specific multiplier to Fable', () => {
-    const wrapper = shallowMount(PricingEntryCard, {
-      props: { entry: { ...createEntry(), models: ['claude-fable-5-1'] } },
-    })
+    const wrapper = mountCard({ entry: { ...createEntry(), models: ['claude-fable-5-1'] } })
     expect(wrapper.get<HTMLInputElement>('[data-reasoning-effort="max"]').element.value).toBe('')
     expect(wrapper.get('[data-reasoning-effort="max"]').attributes('placeholder'))
       .toBe('admin.channels.form.reasoningEffortMultiplierDefault')
@@ -149,9 +155,7 @@ describe('PricingEntryCard request multipliers', () => {
     vi.mocked(channelsAPI.getModelDefaultPricing).mockResolvedValue({
       found: true, input_price: 3e-6, output_price: 15e-6,
     })
-    const wrapper = shallowMount(PricingEntryCard, {
-      props: { entry: { ...createEntry(), reasoning_effort_multipliers: { high: 0.5 } } },
-    })
+    const wrapper = mountCard({ entry: { ...createEntry(), reasoning_effort_multipliers: { high: 0.5 } } })
     wrapper.findComponent({ name: 'ModelTagInput' }).vm.$emit('update:models', ['example-model'])
     await flushPromises()
     expect(wrapper.emitted('update')!.at(-1)![0]).toMatchObject({

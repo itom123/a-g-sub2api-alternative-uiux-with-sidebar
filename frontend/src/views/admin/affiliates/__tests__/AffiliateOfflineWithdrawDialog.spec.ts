@@ -39,7 +39,7 @@ const BaseDialogStub = {
 function mountDialog() {
   return mount(AffiliateOfflineWithdrawDialog, {
     props: { show: true },
-    global: { stubs: { BaseDialog: BaseDialogStub } },
+    global: { stubs: { BaseDialog: BaseDialogStub, Teleport: true } },
   })
 }
 
@@ -74,10 +74,10 @@ function withdrawResponse(amount: number, availableAfter: number, replayed = fal
 async function pickUser(wrapper: VueWrapper, availableQuota: number) {
   lookupUsers.mockResolvedValue([{ id: 42, email: 'inviter@example.com', username: 'inviter' }])
   getUserOverview.mockResolvedValue(overviewWithQuota(availableQuota))
-  await wrapper.get('[data-test="withdraw-user-search"]').setValue('inviter')
+  await wrapper.get('[data-testid="withdraw-user-search"]').setValue('inviter')
   vi.advanceTimersByTime(300)
   await flushPromises()
-  await wrapper.get('[data-test="withdraw-user-option"]').trigger('click')
+  await wrapper.get('[data-testid="withdraw-user-dropdown"] [role="option"]').trigger('click')
   await flushPromises()
 }
 
@@ -131,14 +131,15 @@ describe('AffiliateOfflineWithdrawDialog', () => {
     getUserOverview.mockRejectedValue({ reason: 'USER_NOT_FOUND', message: 'user not found' })
     const wrapper = mountDialog()
 
-    await wrapper.get('[data-test="withdraw-user-search"]').setValue('fresh')
+    await wrapper.get('[data-testid="withdraw-user-search"]').setValue('fresh')
     vi.advanceTimersByTime(300)
     await flushPromises()
-    await wrapper.get('[data-test="withdraw-user-option"]').trigger('click')
+    await wrapper.get('[data-testid="withdraw-user-dropdown"] [role="option"]').trigger('click')
     await flushPromises()
 
     expect(showError).not.toHaveBeenCalled()
-    expect(wrapper.get('[data-test="withdraw-selected-user"]').text()).toContain('fresh@example.com')
+    expect((wrapper.get('[data-testid="withdraw-user-search"]').element as HTMLInputElement).value).toBe('fresh@example.com')
+    expect(wrapper.get('.admin-search-picked').text()).toBe('#7 · fresh')
     expect(wrapper.get('[data-test="withdraw-available-quota"]').text()).toBe('¥0.00')
     expect(wrapper.get('[data-test="withdraw-fill-all"]').attributes('disabled')).toBeDefined()
 
@@ -181,7 +182,8 @@ describe('AffiliateOfflineWithdrawDialog', () => {
     expect(wrapper.get('[data-test="withdraw-uncertain-hint"]').text()).toBe('admin.affiliates.withdraw.uncertainHint')
     expect(wrapper.get('[data-test="withdraw-amount"]').attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-test="withdraw-fill-all"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('[data-test="withdraw-clear-user"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('.admin-search-clear').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="withdraw-user-search"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-test="withdraw-amount-error"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="withdraw-submit"]').attributes('disabled')).toBeUndefined()
 

@@ -7,6 +7,20 @@ import en from '@/i18n/locales/en/adminAccessKeys'
 import { createI18n } from 'vue-i18n'
 const mountSettings = () => mount(AdminAccessKeysSettings, { global: { plugins: [createI18n({ legacy: false, locale: 'zh', messages: { zh: { adminAccessKeys: zh }, en: { adminAccessKeys: en } } })], stubs: { teleport: true } } })
 import { getAllIncludingInactive } from '@/api/admin/groups'
+import HelpTooltip from '@/components/common/HelpTooltip.vue'
+type Mounted = ReturnType<typeof mountSettings>
+// A row shows two actions as icons named by their label; the others are named in its More menu.
+const findAction = async (wrapper: Mounted, name: string) => {
+  const named = () => wrapper.findAll('button').find(button => button.attributes('aria-label') === name || button.text() === name)
+  const more = wrapper.find('[data-testid="row-actions-more"]')
+  if (!named() && more.exists() && more.attributes('aria-expanded') !== 'true') await more.trigger('click')
+  return named()
+}
+const act = async (wrapper: Mounted, name: string) => { await (await findAction(wrapper, name))!.trigger('click') }
+const isOn = (wrapper: Mounted, name: string) => wrapper.get(`[data-test="${name}"]`).attributes('aria-checked') === 'true'
+const turn = async (wrapper: Mounted, name: string, on: boolean) => {
+  if (isOn(wrapper, name) !== on) await wrapper.get(`[data-test="${name}"]`).trigger('click')
+}
 const mocks = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), update: vi.fn(), rotate: vi.fn(), revoke: vi.fn(), deleteRecord: vi.fn(), stepUp: vi.fn((fn: () => unknown) => fn()) }))
 vi.mock('@/api/admin/adminAccessKeys', () => mocks)
 vi.mock('@/api/admin/groups', () => ({ getAllIncludingInactive: vi.fn().mockResolvedValue([{ id: 7, name: '测试分组' }]) }))
@@ -28,7 +42,7 @@ describe('管理员受限密钥配置', () => {
     const wrapper = mountSettings()
     await flushPromises()
     expect(wrapper.get('[data-test="create"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('[role="alert"]').text()).toBe('加载失败')
+    expect(wrapper.get('[role="alert"]').text()).toContain('加载失败')
   })
 
   it('分组模型权限独立勾选并保留所选分组，不隐式授予账户或全站权限', async () => {
@@ -42,7 +56,7 @@ describe('管理员受限密钥配置', () => {
     await flushPromises()
     await wrapper.get('[data-test="create"]').trigger('click')
     await wrapper.get('[data-test="name"]').setValue('分组模型工具')
-    await wrapper.get('[data-test="groups-0"]').setValue(['7'])
+    await wrapper.get('[data-test="groups-0"] input[value="7"]').setValue(true)
     expect(wrapper.text()).toContain('分组模型白名单会限制分组可调用的模型')
     await wrapper.get('input[value="groups.models.read"]').setValue(true)
     await wrapper.get('input[value="groups.models.write"]').setValue(true)
@@ -60,7 +74,7 @@ describe('管理员受限密钥配置', () => {
     await flushPromises()
     await wrapper.get('[data-test="create"]').trigger('click')
     await wrapper.get('[data-test="name"]').setValue('自动化')
-    await wrapper.get('[data-test="groups-0"]').setValue(['7'])
+    await wrapper.get('[data-test="groups-0"] input[value="7"]').setValue(true)
     await wrapper.get('[data-test="add-rule"]').trigger('click')
     await wrapper.get('[data-test="save"]').trigger('click')
     await flushPromises()
@@ -93,9 +107,9 @@ describe('管理员受限密钥配置', () => {
     mocks.update.mockRejectedValueOnce(new Error('更新失败'))
     const wrapper = mountSettings()
     await flushPromises()
-    expect(wrapper.findAll('button').some(button => button.text() === '删除记录')).toBe(false)
+    expect(await findAction(wrapper, '删除记录')).toBeUndefined()
     const click = async (text: string) => {
-      await wrapper.findAll('button').find(button => button.text() === text)!.trigger('click')
+      await act(wrapper, text)
       await flushPromises()
     }
     await click('停用')
@@ -119,7 +133,7 @@ describe('管理员受限密钥配置', () => {
     await answerAction(wrapper)
     expect(wrapper.text()).toContain('adm_sc_1')
     expect(wrapper.text()).toContain('已撤销')
-    expect(wrapper.findAll('button').some(button => button.text() === '删除记录')).toBe(true)
+    expect(await findAction(wrapper, '删除记录')).toBeDefined()
     expect(mocks.stepUp).toHaveBeenCalledTimes(5)
     vi.restoreAllMocks()
   })
@@ -129,9 +143,9 @@ describe('管理员受限密钥配置', () => {
     mocks.list.mockResolvedValueOnce({ items: [item], permissions: [] })
     const wrapper = mountSettings()
     await flushPromises()
-    const remove = () => wrapper.findAll('button').find(button => button.text() === '删除记录')!
+    const remove = () => wrapper.findAll('button').find(button => button.attributes('aria-label') === '删除记录')!
     expect(remove()).toBeDefined()
-    expect(wrapper.findAll('button').some(button => button.text() === '永久撤销')).toBe(false)
+    expect(await findAction(wrapper, '永久撤销')).toBeUndefined()
     try {
       await remove().trigger('click')
       const message = await answerAction(wrapper, false)
@@ -173,10 +187,13 @@ describe('管理员受限密钥配置', () => {
     mocks.update.mockResolvedValueOnce(item)
     const wrapper = mountSettings()
     await flushPromises()
-    expect(wrapper.text()).toContain('测试分组')
     expect(wrapper.text()).toContain('全站权限：0 项')
+    // Each rule in full hangs from the counts.
+    await wrapper.getComponent(HelpTooltip).trigger('mouseenter')
+    await flushPromises()
+    expect(wrapper.get('[role="tooltip"]').text()).toContain('测试分组')
+    await act(wrapper, '编辑权限')
     expect(wrapper.text()).toContain('按操作和资源范围授权；未勾选操作不生效')
-    await wrapper.findAll('button').find(button => button.text() === '编辑权限')!.trigger('click')
     await wrapper.get('[data-test="name"]').setValue('新名称')
     expect(wrapper.text()).not.toContain('kiro')
     await wrapper.get('[data-test="save"]').trigger('click')
@@ -202,7 +219,7 @@ describe('管理员受限密钥配置', () => {
     mocks.update.mockResolvedValueOnce(item)
     const wrapper = mountSettings()
     await flushPromises()
-    await wrapper.findAll('button').find(button => button.text() === '编辑权限')!.trigger('click')
+    await act(wrapper, '编辑权限')
     await wrapper.get('[data-test="name"]').setValue('新名称')
     await wrapper.get('[data-test="save"]').trigger('click')
     await flushPromises()
@@ -215,7 +232,7 @@ describe('管理员受限密钥配置', () => {
     mocks.list.mockResolvedValueOnce({ items: [item], permissions: [] })
     const wrapper = mountSettings()
     await flushPromises()
-    const edit = async () => { await wrapper.findAll('button').find(button => button.text() === '编辑权限')!.trigger('click') }
+    const edit = async () => { await act(wrapper, '编辑权限') }
     const save = async () => { await wrapper.get('[data-test="save"]').trigger('click'); await flushPromises() }
     await edit()
     const local = '2099-02-03T04:05'
@@ -250,16 +267,18 @@ describe('全权兼容模式', () => {
     await flushPromises()
     await wrapper.get('[data-test="create"]').trigger('click')
     await wrapper.get('[data-test="name"]').setValue('兼容工具')
-    const toggle = wrapper.get<HTMLInputElement>('[data-test="full-access"]')
-    expect(toggle.element.checked).toBe(false)
-    await toggle.setValue(true)
+    expect(isOn(wrapper, 'full-access')).toBe(false)
+    await turn(wrapper, 'full-access', true)
     expect(wrapper.get('[data-test="full-access-confirm"]').attributes('disabled')).toBeDefined()
     await wrapper.get('[data-test="full-access-cancel"]').trigger('click')
-    expect(toggle.element.checked).toBe(false)
-    await toggle.setValue(true)
+    expect(isOn(wrapper, 'full-access')).toBe(false)
+    await turn(wrapper, 'full-access', true)
     await wrapper.get('[data-test="full-access-phrase"]').setValue('开启全权访问')
     await wrapper.get('[data-test="full-access-confirm"]').trigger('click')
     expect(wrapper.text()).toContain('资源规则已暂停')
+    // Suspended rules offer nothing to choose, so their tabs and their panels are gone.
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
+    expect(wrapper.find('[id$="-panel-rules"]').exists()).toBe(false)
     await wrapper.get('[data-test="save"]').trigger('click')
     await flushPromises()
     expect(mocks.create.mock.calls[0]![0]).toMatchObject({ policy: { full_access: true }, confirm_full_access: true })
@@ -272,10 +291,9 @@ describe('全权兼容模式', () => {
     const wrapper = mountSettings()
     await flushPromises()
     expect(wrapper.text()).toContain('全权访问')
-    await wrapper.findAll('button').find(b => b.text() === '编辑权限')!.trigger('click')
-    const toggle = wrapper.get<HTMLInputElement>('[data-test="full-access"]')
-    expect(toggle.element.checked).toBe(true)
-    await toggle.setValue(false)
+    await act(wrapper, '编辑权限')
+    expect(isOn(wrapper, 'full-access')).toBe(true)
+    await turn(wrapper, 'full-access', false)
     await wrapper.get('[data-test="save"]').trigger('click')
     await flushPromises()
     const input = mocks.update.mock.calls[0]![1]
@@ -292,7 +310,7 @@ describe('全权确认失败与重复开启', () => {
     await flushPromises()
     await wrapper.get('[data-test="create"]').trigger('click')
     await wrapper.get('[data-test="name"]').setValue('受限工具')
-    await wrapper.get('[data-test="full-access"]').setValue(true)
+    await turn(wrapper, 'full-access', true)
     expect(wrapper.get('[data-test="save"]').attributes('disabled')).toBeDefined()
     await wrapper.get('[data-test="save"]').trigger('click')
     expect(mocks.create).not.toHaveBeenCalled()
@@ -307,12 +325,13 @@ describe('全权确认失败与重复开启', () => {
     const wrapper = mountSettings()
     await flushPromises()
     await wrapper.get('[data-test="create"]').trigger('click')
-    await wrapper.get('[data-test="full-access"]').setValue(true)
+    await turn(wrapper, 'full-access', true)
     await wrapper.get('[data-test="full-access-phrase"]').setValue('开启全权访问')
     await wrapper.get('[data-test="full-access-confirm"]').trigger('click')
-    expect(wrapper.get('input[value="accounts.read"]').element.closest('fieldset[disabled]')).not.toBeNull()
-    await wrapper.get('[data-test="full-access"]').setValue(false)
-    await wrapper.get('[data-test="full-access"]').setValue(true)
+    // The suspended rules cannot be changed: they are not drawn while the key has full access.
+    expect(wrapper.find('input[value="accounts.read"]').exists()).toBe(false)
+    await turn(wrapper, 'full-access', false)
+    await turn(wrapper, 'full-access', true)
     expect(wrapper.get<HTMLInputElement>('[data-test="full-access-phrase"]').element.value).toBe('')
     expect(wrapper.get('[data-test="full-access-confirm"]').attributes('disabled')).toBeDefined()
   })

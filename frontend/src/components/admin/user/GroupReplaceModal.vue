@@ -1,70 +1,24 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.users.replaceGroupTitle')" width="narrow" @close="$emit('close')">
-    <div v-if="oldGroup" class="space-y-4">
-      <!-- 提示信息 -->
-      <p class="text-sm text-gray-600 dark:text-gray-400">
-        {{ t('admin.users.replaceGroupHint', { old: oldGroup.name }) }}
-      </p>
-
-      <!-- 当前分组 -->
-      <div class="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-dark-600 dark:bg-dark-800">
-        <div class="flex items-center gap-2">
-          <Icon name="shield" size="sm" class="text-purple-500" />
-          <span class="font-medium text-gray-900 dark:text-white">{{ oldGroup.name }}</span>
-          <Icon name="arrowRight" size="sm" class="ml-auto text-gray-400" />
-          <span v-if="selectedGroupId" class="font-medium text-primary-600 dark:text-primary-400">
-            {{ availableGroups.find(g => g.id === selectedGroupId)?.name }}
-          </span>
-          <span v-else class="text-sm text-gray-400">?</span>
+    <!-- The group that goes is the heading; the one that comes is chosen under it. -->
+    <div v-if="oldGroup" class="ag-sections">
+      <SetSection :title="oldGroup.name" :level="4" bare>
+        <div v-if="availableGroups.length > 0" class="ag-swap-choices" role="radiogroup" :aria-label="t('admin.users.selectNewGroup')">
+          <label v-for="group in availableGroups" :key="group.id" :data-chosen="selectedGroupId === group.id || undefined">
+            <input :name="`${fieldId}-selected-group-id`" type="radio" :value="group.id" v-model="selectedGroupId" class="sr-only" />
+            <PlatformIcon :platform="group.platform" size="sm" />
+            <span>{{ group.name }}</span>
+          </label>
         </div>
-      </div>
-
-      <!-- 可选分组列表 -->
-      <div v-if="availableGroups.length > 0" class="max-h-64 space-y-2 overflow-y-auto">
-        <label
-          v-for="group in availableGroups"
-          :key="group.id"
-          class="flex cursor-pointer items-center gap-3 rounded-lg border-2 p-3 transition-all"
-          :class="selectedGroupId === group.id
-            ? 'border-primary-400 bg-primary-50/50 dark:border-primary-500 dark:bg-primary-900/20'
-            : 'border-gray-200 hover:border-gray-300 dark:border-dark-600 dark:hover:border-dark-500'"
-        >
-          <input :name="`${fieldId}-selected-group-id`"
-            type="radio"
-            :value="group.id"
-            v-model="selectedGroupId"
-            class="sr-only"
-          />
-          <div
-            class="flex h-5 w-5 items-center justify-center rounded-full border-2 transition-all"
-            :class="selectedGroupId === group.id
-              ? 'border-primary-500 bg-primary-500'
-              : 'border-gray-300 dark:border-dark-500'"
-          >
-            <div v-if="selectedGroupId === group.id" class="h-2 w-2 rounded-full bg-white"></div>
-          </div>
-          <div class="flex-1">
-            <span class="font-medium text-gray-900 dark:text-white">{{ group.name }}</span>
-            <span class="ml-2 text-xs text-gray-400">{{ group.platform }}</span>
-          </div>
-        </label>
-      </div>
-
-      <!-- 无可选分组 -->
-      <div v-else class="py-6 text-center text-sm text-gray-400">
-        {{ t('admin.users.noOtherGroups') }}
-      </div>
+        <EmptyState v-else :title="t('admin.users.noOtherGroups')" />
+      </SetSection>
+      <p v-if="availableGroups.length > 0" class="ag-swap-note">{{ t('admin.users.replaceGroupEffect') }}</p>
     </div>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button @click="$emit('close')" class="btn btn-secondary px-5">{{ t('common.cancel') }}</button>
-        <button
-          @click="handleReplace"
-          :disabled="!selectedGroupId || submitting"
-          class="btn btn-primary px-6"
-        >
-          <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
+      <div>
+        <button type="button" class="btn btn-secondary" @click="$emit('close')">{{ t('common.cancel') }}</button>
+        <button type="button" class="btn btn-primary" :disabled="!selectedGroupId || submitting" @click="handleReplace">
           {{ submitting ? t('common.saving') : t('admin.users.replaceGroupConfirm') }}
         </button>
       </div>
@@ -80,7 +34,9 @@ import { adminAPI } from '@/api/admin'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import type { AdminUser, AdminGroup } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import PlatformIcon from '@/components/common/PlatformIcon.vue'
+import SetSection from '@/components/common/SetSection.vue'
 
 interface Props {
   show: boolean
@@ -130,3 +86,14 @@ const handleReplace = async () => {
   }
 }
 </script>
+
+<style scoped>
+.ag-swap-choices { max-height: 288px; overflow-y: auto; }
+.ag-swap-choices > label { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ag-band); padding: 8px var(--ag-u); text-align: center; overflow-wrap: anywhere; cursor: pointer; }
+.ag-swap-choices > label + label { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; }
+.ag-swap-choices > label:is(:hover, :focus-within) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+:root body .ag-swap-choices > label[data-chosen]:not(#ag) { background: var(--ag-ink) !important; font-weight: 700; }
+:root body .ag-swap-choices > label[data-chosen]:not(#ag), :root body .ag-swap-choices > label[data-chosen] > *:not(#ag) { color: var(--ag-paper) !important; }
+.ag-swap-choices > label[data-chosen]:is(:hover, :focus-within) { outline-color: var(--ag-paper); }
+.ag-swap-note { margin: 0; padding: 12px var(--ag-u); text-align: center; text-wrap: balance; }
+</style>

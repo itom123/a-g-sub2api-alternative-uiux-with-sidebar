@@ -3,7 +3,7 @@ export default {
     title: 'Telegram Bot',
     description: 'Let users check balance and usage in Telegram, and send alerts, daily reports and short notices.',
     setup: {
-      title: 'Bot',
+      title: 'Connection',
       description: 'Create a bot with BotFather and paste its token. Use a bot that no other program reads, such as OpenClaw: Telegram delivers a bot’s messages to only one program.',
       enabled: 'Enable bot',
       token: 'Bot token',
@@ -15,16 +15,15 @@ export default {
       newsChannelHint: 'Shown to users right after they link their account.',
       group: 'Discussion group link (optional)',
       groupHint: 'Users get it with /getchatlink. Make the bot a group admin that can add members, and turn on "Request admin approval" for this link. The bot approves linked users and declines everyone else, in every group where it is an admin.',
-      bot: 'Bot',
-      status: 'Status',
+      bot: 'Username',
       receiving: 'Receiving messages',
-      lastPoll: 'last checked {time}',
+      lastPoll: 'Last checked',
       waiting: 'Waiting for the first check',
       off: 'Off',
-      error: 'Problem (see below)',
+      error: 'Problem',
       linkedUsers: 'Linked users',
       linkedAdmins: 'Linked admins',
-      adminHint: 'Admins link Telegram the same way users do: Profile → Telegram. Alerts and reports go to linked admin accounts.'
+      adminHint: 'Admins link Telegram in Profile → Telegram. Alerts and reports go to linked admin accounts.'
     },
     notifications: {
       title: 'Notifications',
@@ -36,14 +35,14 @@ export default {
       reportTime: 'Send at',
       reportTimeHint: 'Server time zone: {timezone}'
     },
+    retry: 'Retry',
     save: 'Save',
     saved: 'Telegram settings saved',
-    test: 'Send test message',
+    test: 'Send test',
     testSent: 'Test message sent to {count} admin(s)',
     testNoAdmins: 'No linked admins yet. Link your own account on the Profile page first.',
     notice: {
       title: 'Short notice',
-      description: 'Send a short message to every linked user, for example a rate group change or an event.',
       placeholder: 'e.g. From Nov 1 the Claude group rate changes from 0.8x to 1.0x.',
       send: 'Send notice',
       confirmTitle: 'Send this notice?',

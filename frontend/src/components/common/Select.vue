@@ -210,10 +210,8 @@ const triggerRef = ref<HTMLButtonElement | null>(null)
 const searchInputRef = ref<HTMLInputElement | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
 const optionsListRef = ref<HTMLElement | null>(null)
-const dropdownMinimumWidth = 200
 
-// The teleported list stays inside the visible screen: at least the trigger's width (200px minimum), moved left rather
-// than squeezed at the right edge, opened on the side with room and capped to it (search row included) so the options
+// The teleported list stays inside the visible screen: at least the trigger's width, on the trigger's axis, opened on the side with room and capped to it (search row included) so the options
 // scroll inside it. It follows scrolling, resizing, rotation and the visual viewport while open, also inside dialogs.
 useFloatingPanel({
   open: isOpen,
@@ -221,8 +219,8 @@ useFloatingPanel({
   panel: dropdownRef,
   body: optionsListRef,
   width: 'anchor',
-  minWidth: dropdownMinimumWidth,
-  align: 'start'
+  // In a room both stand on one axis; from a field a wider list hangs by its left edge.
+  align: () => containerRef.value?.closest('.ag-tool-room, .ag-title-side, .ag-fill') ? 'center' : 'start'
 })
 
 // i18n placeholders
@@ -541,7 +539,7 @@ onUnmounted(() => {
 
 <style>
 .select-dropdown-portal {
-  @apply w-max min-w-[200px];
+  @apply w-max;
   /* A column: the search row keeps its place and only the options scroll when a short screen caps the height. */
   display: flex;
   flex-direction: column;

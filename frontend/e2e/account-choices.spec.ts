@@ -16,10 +16,9 @@ async function choiceIssues(form: Locator) {
       if (!button.getClientRects().length) continue
       const label = button.innerText.trim()
       const frame = button.getBoundingClientRect()
-      const style = getComputedStyle(button)
       const state = button.matches('[role="radio"]') ? 'aria-checked' : 'aria-pressed'
-      if (['Top', 'Bottom', 'Left', 'Right'].some(side => style.getPropertyValue('border-' + side.toLowerCase() + '-width') !== '1px')
-        || !/^(true|false)$/.test(button.getAttribute(state) || '')) issues.push(label + ' frame or state')
+      // The walls are the grid's own 1px gaps (ag-composition.css §13): a room draws no border.
+      if (!/^(true|false)$/.test(button.getAttribute(state) || '')) issues.push(label + ' state')
       if (button.scrollWidth > button.clientWidth + 1) issues.push(label + ' content')
       for (const child of button.querySelectorAll('svg, .ag-choice-label, .ag-choice-detail')) {
         const rect = child.getBoundingClientRect()
@@ -91,6 +90,8 @@ for (const locale of ['en', 'zh'] as const) {
           await expect(types.first()).toHaveAttribute('aria-pressed', 'true')
         }
       }
+      // Rare settings wait behind one name.
+      await form.getByTestId('account-advanced').locator('[data-fold]').click()
       const pause = form.getByRole('switch', { name: locale === 'zh' ? '出错时暂停调度' : 'Pause on error' })
       await pause.press('Space')
       await expect(pause).toBeChecked()
@@ -183,12 +184,14 @@ for (const locale of ['en', 'zh'] as const) {
     await page.locator('.btn-primary').filter({ hasText: /添加账号|Add Account|Create Account/i }).first().click()
     const form = page.locator('#create-account-form')
     const types = form.locator('.ag-choice-grid').first().locator('button')
+    const advanced = form.getByTestId('account-advanced')
+    await advanced.locator('[data-fold]').click()
     for (const [name, type] of [['Anthropic', 1], ['OpenAI', 0], ['OpenAI', 1], ['Gemini', 1]] as const) {
       await form.locator('.ag-platform-grid button').filter({ hasText: name }).click()
       await types.nth(type).click()
       await expect(types.nth(type)).toHaveAttribute('aria-pressed', 'true')
       if (name === 'OpenAI') {
-        await expect(form.locator('.ag-setting-field .select-trigger').first()).toBeVisible()
+        await expect(advanced.locator('.select-trigger').first()).toBeVisible()
       } else {
         const field = form.locator(name === 'Anthropic' ? 'select[id$="-auth-scheme"]' : '[data-testid="gemini-apikey-tier"]')
         await expect(field).toBeVisible()
@@ -196,7 +199,7 @@ for (const locale of ['en', 'zh'] as const) {
         expect(await cutChoices(field), name).toEqual([])
       }
       expect(await choiceIssues(form), name).toEqual([])
-      const issues = await form.locator('.ag-setting-field, .select-value').evaluateAll(elements =>
+      const issues = await form.locator('.ag-setting-name, .select-value').evaluateAll(elements =>
         elements.filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent?.trim())
       )
       expect(issues, name).toEqual([])

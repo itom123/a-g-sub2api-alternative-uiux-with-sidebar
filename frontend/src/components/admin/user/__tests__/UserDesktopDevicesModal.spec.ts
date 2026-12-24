@@ -1,13 +1,15 @@
 import { describe, beforeEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import type { AdminUser } from '@/types'
+import Select from '@/components/common/Select.vue'
 import UserDesktopDevicesModal from '../UserDesktopDevicesModal.vue'
 
 const { get, save, run } = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), run: vi.fn() }))
 vi.mock('@/components/auth/TotpStepUpDialog.vue', () => ({ default: { template: '<span />' } }))
 vi.mock('@/api/admin/desktopDevices', () => ({ getDesktopPolicy: get, setDesktopPolicy: save }))
 vi.mock('@/composables/useStepUp', () => ({ useStepUp: () => ({ run }), isStepUpCancelled: (e: unknown) => e === 'cancelled' }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (s: string) => s, locale: 'en' }) }))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (s: string) => s }) }))
+vi.mock('@/utils/format', () => ({ formatDateTimeToMinute: (value: string) => value }))
 
 const user = { id: 9, email: 'person@example.test' } as AdminUser
 const a = 'a'.repeat(32)
@@ -36,6 +38,20 @@ const open = async () => {
   return w
 }
 const action = (id: string) => '[data-testid="' + id + '"]'
+/** The list that carries a hook: what it holds, whether it is locked, and choosing in it. */
+const pick = (w: Awaited<ReturnType<typeof open>>, hook: string) => {
+  const list = w.findAllComponents(Select).find(item => item.element.matches(hook))
+  if (!list) throw new Error(`no list ${hook}`)
+  return {
+    value: list.props('modelValue'),
+    disabled: list.props('disabled'),
+    choose: async (value: string | number) => {
+      list.vm.$emit('update:modelValue', value)
+      list.vm.$emit('change', value, null)
+      await flushPromises()
+    }
+  }
+}
 describe('supervisor device access', () => {
   beforeEach(() => {
     vi.resetAllMocks()
@@ -46,12 +62,12 @@ describe('supervisor device access', () => {
     const w = await open()
     expect(get).toHaveBeenCalledWith(9)
     expect(w.findAll('[data-group]')).toHaveLength(2)
-    expect(w.get<HTMLSelectElement>('[data-group="2"]').element.value).toBe('51')
-    await w.get(action('device')).setValue(b)
-    expect(w.get<HTMLSelectElement>('[data-group="2"]').element.value).toBe('0')
-    expect(w.get<HTMLSelectElement>('[data-group="1"]').element.value).toBe('33')
-    await w.get('[data-group="1"]').setValue('41')
-    expect(w.get<HTMLSelectElement>(action('device')).element.disabled).toBe(true)
+    expect(pick(w, '[data-group="2"]').value).toBe(51)
+    await pick(w, action('device')).choose(b)
+    expect(pick(w, '[data-group="2"]').value).toBe(0)
+    expect(pick(w, '[data-group="1"]').value).toBe(33)
+    await pick(w, '[data-group="1"]').choose(41)
+    expect(pick(w, action('device')).disabled).toBe(true)
     await w.get(action('review')).trigger('click')
     expect(w.text()).toContain('desktop.change')
     expect(save).not.toHaveBeenCalled()
@@ -72,7 +88,7 @@ describe('supervisor device access', () => {
     get.mockResolvedValueOnce(stale)
     const w = await open()
     expect(w.text()).toContain('#211')
-    expect(w.get<HTMLSelectElement>(action('device')).element.disabled).toBe(false)
+    expect(pick(w, action('device')).disabled).toBe(false)
     await w.get(action('review')).trigger('click')
     save.mockRejectedValueOnce({ status: 409 })
     await w.get(action('confirm')).trigger('click')
@@ -87,7 +103,7 @@ describe('supervisor device access', () => {
   })
   it('prevents a cancelled challenge from disabling management and explains account-wide impact', async () => {
     const w = await open()
-    await w.get(action('managed')).setValue(false)
+    await w.get(action('managed')).trigger('click')
     await w.get(action('review')).trigger('click')
     expect(w.text()).toContain('desktop.disable')
     run.mockRejectedValueOnce('cancelled')
@@ -101,7 +117,7 @@ describe('supervisor device access', () => {
     get.mockResolvedValueOnce({ ...policy(), managed: false, devices: [] })
     const w = await open()
     expect(w.text()).toContain('desktop.empty')
-    await w.get(action('managed')).setValue(true)
+    await w.get(action('managed')).trigger('click')
     await w.get(action('review')).trigger('click')
     expect(w.text()).toContain('desktop.enable')
     save.mockResolvedValueOnce({ ...policy(), devices: [] })

@@ -152,7 +152,9 @@ describe('weekly-only admin subscription controls', () => {
     const table = wrapper.getComponent(DataTableStub)
     const columns = table.props('columns') as Column[]
     expect(columns.map(column => column.key)).toEqual(['user', 'group', 'weekly_usage', 'expires_at', 'status', 'actions'])
-    expect(columns.find(column => column.key === 'weekly_usage')).toMatchObject({ width: 280, minWidth: 260, sortable: false, mobileLayout: 'stacked' })
+    expect(columns.find(column => column.key === 'weekly_usage')).toMatchObject({ sortable: false, mobileLayout: 'stacked' })
+    // The columns take shares of the frame (this page's styles), so no pixel width can push the list out of it.
+    expect(columns.filter(column => column.width !== undefined || column.minWidth !== undefined)).toEqual([])
     expect(table.vm.$slots['cell-daily_usage']).toBeUndefined()
     expect(table.vm.$slots['cell-monthly_usage']).toBeUndefined()
     expect(wrapper.get('th[data-column="weekly_usage"]').text()).toBe('Weekly')

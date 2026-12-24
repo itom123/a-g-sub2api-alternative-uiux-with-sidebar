@@ -36,7 +36,7 @@ async function fixtures(page:Page){
    if(offline)return route.fulfill({status:503,json:{code:503,message:'offline'}})
    const now=Date.now(),at=new Date(now-60_000).toISOString()
    const coverage={data_through:at,computed_at:at,aggregation_lag_seconds:60,bucket_seconds:60,coverage_complete:true}
-   if(path.endsWith('/dimensions'))data={platforms:[{value:'openai',label:'OpenAI'}],groups:[group],models:[]}
+   if(path.endsWith('/dimensions'))data={platforms:[{value:'openai',label:'OpenAI'}],groups:[group,{...group,id:10,name:'研究'}],models:[]}
    else if(path.endsWith('/matrix'))data={coverage,group_by:'platform_group_model',items:[['gpt-working','healthy'],['gpt-failing','critical'],['gpt-new','unknown']].map(([model,state])=>({model,platform:'openai',group_id:9,group_name:'通用',metrics:metric,health:health(state),buckets:state==='unknown'?[]:[{bucket_start:at,metrics:metric,health:health(state)}]}))}
    else throw new Error('Unexpected expanded monitoring request: '+path)
   }else if(path==='/currency')return route.fulfill({json:{cnyPerUsd:7,source:'fixture',rateDate:'2026-12-10',updatedAt:'2026-12-10T12:00:00Z',nextRefreshAt:'2099-01-01T00:00:00Z'}})
@@ -69,19 +69,19 @@ for (const theme of ['light', 'dark'] as const) for (const width of [320, 1440])
    await page.screenshot({ path: info.outputPath(`shell-${name}-${theme}-${width}.png`), animations: 'disabled' })
   }
   const shell = page.getByTestId('model-availability')
-  await expect(shell.locator('.page-header .page-title')).toBeVisible()
-  await expect(shell.locator('.page-header .btn-secondary')).toBeVisible()
+  await expect(page.locator('.ag-app-header').getByRole('heading', { name: '模型状态' })).toBeVisible()
+  await expect(shell.getByRole('button', { name: '刷新状态', exact: true })).toBeVisible()
   const signal = await shell.evaluate(element => {
    const label = element.querySelector<HTMLElement>('[data-state=issues] .availability-result strong')!
    const root = getComputedStyle(document.documentElement)
    const probe = document.createElement('span'); probe.style.setProperty('color',root.getPropertyValue('--ag-crit-ink'),'important'); document.body.append(probe)
    const expected = getComputedStyle(probe).color; probe.remove()
    const second = element.querySelectorAll('.availability-row')[1]
-   return { actual:getComputedStyle(label).color, expected, rule:getComputedStyle(second).borderTopWidth }
+   return { actual:getComputedStyle(label).color, expected, rule:getComputedStyle(second,'::before').height }
   })
   expect(signal.actual).toBe(signal.expected)
   expect(signal.rule).toBe('1px')
-  expect(await shell.locator('.availability-filter').getAttribute('open')).toBeNull()
+  await expect(shell.locator('#availability-basis')).toHaveCount(0)
   const first = await shell.locator('.availability-row').first().boundingBox()
   expect(first!.y).toBeLessThan(520)
   const { writeFile } = await import('node:fs/promises')
@@ -99,14 +99,14 @@ for(const theme of ['light','dark'] as const)for(const locale of ['zh','en'] as 
   await expect(board.locator('[data-state=issues]')).toContainText('gpt-failing')
   await expect(board.locator('[data-state=available]')).toContainText('gpt-working')
   await expect(board.locator('[data-state=unknown]')).toContainText('gpt-new')
-  expect(await board.locator('.availability-filter').getAttribute('open')).toBeNull()
+  await expect(board.locator('#availability-basis')).toHaveCount(0)
   const first=await board.locator('.availability-row').first().boundingBox();expect(first!.y).toBeLessThan(520)
   await noOverflow(page);await page.screenshot({path:info.outputPath(`status-${theme}-${locale}-${width}.png`),fullPage:true})
   await audit(page, info, `status-audit-${theme}-${locale}-${width}`)
-  await board.locator('input[type=search]').fill('gpt-working');await expect(board.locator('.availability-row')).toHaveCount(1);await board.locator('input[type=search]').fill('')
-  await board.locator('.availability-filter summary').click();await board.locator('select').selectOption('9');await expect.poll(()=>mock.monitorCalls.some(u=>u.searchParams.get('group_id')==='9')).toBe(true)
+  const search=board.getByRole('textbox');await search.fill('gpt-working');await expect(board.locator('.availability-row')).toHaveCount(1);await search.fill('')
+  await board.locator('.availability-group .select-trigger').click();await page.getByRole('option',{name:'通用',exact:true}).click();await expect.poll(()=>mock.monitorCalls.some(u=>u.searchParams.get('group_id')==='9')).toBe(true)
   await expect(board.locator('[data-state=available]')).toHaveCount(1)
-  mock.offline();await board.locator('.availability-heading button').click();await expect(board.getByRole('alert')).toBeVisible();await expect(board.locator('[data-state=stale]')).toHaveCount(3)
+  mock.offline();await board.getByRole('button',{name:locale==='zh'?'刷新状态':'Refresh status',exact:true}).click();await expect(board.getByRole('alert')).toBeVisible();await expect(board.locator('[data-state=stale]')).toHaveCount(3)
   expect(mock.writes).toEqual([]);expect(mock.monitorCalls.every(u=>/\/(matrix|dimensions)$/.test(u.pathname))).toBe(true);expect(errors).toEqual([])
  })
 }
@@ -118,13 +118,14 @@ for(const theme of ['light','dark'] as const)for(const width of [390,1440]){
   await audit(page,info,`standard-pricing-audit-${theme}-${width}`)
   await page.goto('/model-plaza?embedded=1');await page.getByTestId('pricing-view-table').click();await expect(page.locator('.plaza-pricing-table')).toBeVisible();await noOverflow(page)
   await page.screenshot({path:info.outputPath(`pricing-${theme}-${width}.png`),fullPage:true})
-  const providerFilter=page.getByRole('combobox',{name:'供应商筛选'});await providerFilter.selectOption('anthropic');await expect(page.locator('.plaza-pricing-table')).toContainText('claude-working');await expect(page.locator('.plaza-pricing-table')).not.toContainText('gpt-working');await providerFilter.selectOption('all')
+  if(width<768)await page.locator('.ag-phone-filters-toggle').click();const providerFilter=page.getByRole('button',{name:'供应商筛选'});const choose=async(name:string)=>{await providerFilter.click();await page.getByRole('option',{name,exact:true}).click()}
+  await choose('Anthropic');await expect(page.locator('.plaza-pricing-table')).toContainText('claude-working');await expect(page.locator('.plaza-pricing-table')).not.toContainText('gpt-working');await choose('全部供应商')
   const controls=page.getByTestId('provider-pricing-controls');await controls.locator('summary').click()
   const toggle=controls.getByRole('switch',{name:'OpenAI 展示报价'});await expect(toggle).toHaveAttribute('aria-checked','true');expect(mock.writes).toEqual([])
   await toggle.click();await expect(toggle).toHaveAttribute('aria-checked','false');await expect(page.locator('.pricing-hidden-models')).toContainText('gpt-working')
   await page.reload();await controls.locator('summary').click();await expect(toggle).toHaveAttribute('aria-checked','false')
   await page.goto('/available-channels');await expect(page.getByTestId('provider-pricing-controls')).toBeVisible();await expect(page.locator('.configured-channel')).toHaveCount(1);await noOverflow(page)
-  await page.goto('/admin/channels/pricing?view=custom');await expect(page.locator('[data-testid=catalog-mode-custom]')).toHaveAttribute('aria-pressed','true')
+  await page.goto('/admin/channels/pricing?view=custom');await expect(page.locator('[data-testid=catalog-mode-custom]')).toHaveAttribute('aria-selected','true')
   await page.getByRole('button',{name:'维护报价',exact:true}).first().click()
   const update=page.getByRole('button',{name:'更新参考价',exact:true}).first();await expect(update).toBeVisible();await update.click();const preview=page.getByTestId('reference-price-preview');await expect(preview).toContainText('目录更新于')
   expect(mock.writes.every(path=>path==='/admin/settings/pricing-visibility')).toBe(true)

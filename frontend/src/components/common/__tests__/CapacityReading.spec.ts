@@ -61,6 +61,15 @@ describe('Capacity readings', () => {
     wrapper.unmount()
   })
 
+  it('abbreviates thousands, whose text carries a comma', () => {
+    currencyRate.value = { cnyPerUsd: 7 } as typeof currencyRate.value
+    const wrapper = mount(CapacityReading, { props: { current: 220.55, max: 1000, kind: 'total' } })
+    expect(wrapper.text()).toContain('¥1.54K')
+    expect(wrapper.text()).toContain('/ 7K')
+    expect(wrapper.text()).not.toContain('NaN')
+    wrapper.unmount()
+  })
+
   it('does not invent amounts when the currency rate is unavailable', async () => {
     currencyRate.value = null
     const wrapper = mount(CapacityReading, { props: { current: 0, max: 3, kind: 'weekly' } })
@@ -68,7 +77,8 @@ describe('Capacity readings', () => {
     expect(wrapper.text()).not.toContain('¥')
     currencyRate.value = { cnyPerUsd: 7, source: 'test', rateDate: '', updatedAt: '', nextRefreshAt: '' }
     await wrapper.vm.$nextTick()
-    expect(wrapper.text()).toContain('¥0.00/ ¥21.00')
+    // The unit once; a limit of ten or more in whole yuan. The hint keeps the exact amounts.
+    expect(wrapper.text()).toContain('¥0.00/ 21')
     wrapper.unmount()
   })
 })

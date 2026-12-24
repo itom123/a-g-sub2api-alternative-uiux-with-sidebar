@@ -1,71 +1,58 @@
 <template>
-  <section class="py-3 md:py-4">
-    <div class="flex items-center justify-end gap-3 flex-wrap">
-      <div
-        role="tablist" :aria-label="t('admin.dashboard.timeRange')" @keydown="navigateOptions"
-        class="ag-segmented ag-segmented-sm"
-      >
-        <button
-          v-for="opt in windowOptions"
-          :key="opt.value"
-          type="button"
-          role="tab"
-          :aria-selected="window === opt.value" :tabindex="window === opt.value ? 0 : -1"
-          class="px-3 py-1 rounded-lg transition-colors"
-          :class="window === opt.value
-            ? 'bg-white dark:bg-dark-700 shadow-sm text-gray-900 dark:text-white font-semibold'
-            : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-          @click="emit('update:window', opt.value)"
-        >
-          {{ opt.label }}
-        </button>
-      </div>
-
-      <span
-        class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold tracking-wider uppercase"
-        :class="overallChipClass"
-      >
-        <span
-          class="w-1.5 h-1.5 rounded-full mr-1.5"
-          :class="overallDotClass"
-        ></span>
-        {{ overallLabel }}
-      </span>
-
-      <button
-        type="button"
-        class="h-8 w-8 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-dark-700 transition-colors disabled:opacity-50"
-        :disabled="loading"
-        :title="t('common.refresh')"
-        @click="emit('refresh')"
-      >
-        <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-      </button>
-
-      <AutoRefreshButton
-        v-if="autoRefresh"
-        :enabled="autoRefresh.enabled.value"
-        :interval-seconds="autoRefresh.intervalSeconds.value"
-        :countdown="autoRefresh.countdown.value"
-        :intervals="autoRefresh.intervals"
-        @update:enabled="autoRefresh.setEnabled"
-        @update:interval="autoRefresh.setInterval"
+  <!-- The page's title card: over which days, how it stands as a whole, how often it is read again. -->
+  <header class="ag-title-card monitor-hero">
+    <div class="ag-title-side">
+      <Icon name="calendar" size="sm" class="ag-fill-mark" aria-hidden="true" />
+      <Select
+        class="ag-fill"
+        :model-value="window"
+        :options="windowOptions"
+        :searchable="false"
+        :aria-label="t('admin.dashboard.timeRange')"
+        :data-value="window"
+        data-testid="monitor-window"
+        @update:model-value="emit('update:window', $event as MonitorWindow)"
       />
     </div>
-  </section>
+    <h2 :data-state="empty ? undefined : overallStatus"><StatusMark :state="overallMark" />{{ overallLabel }}<StatusMark :state="overallMark" /></h2>
+    <div class="ag-title-side">
+      <div class="account-refresh">
+        <RefreshButton
+          :loading="loading"
+          :countdown="autoRefresh?.enabled.value ? autoRefresh.countdown.value : null"
+          :interval="autoRefresh?.intervalSeconds.value"
+          @refresh="emit('refresh')"
+        />
+        <Select
+          v-if="autoRefresh"
+          class="ag-fill"
+          :model-value="autoRefresh.enabled.value ? autoRefresh.intervalSeconds.value : 0"
+          :options="refreshOptions"
+          :searchable="false"
+          :aria-label="t('common.autoRefresh.title')"
+          :title="autoRefresh.enabled.value ? t('common.autoRefresh.countdown', { seconds: autoRefresh.countdown.value }) : undefined"
+          data-testid="monitor-refresh-interval"
+          @update:model-value="chooseInterval(Number($event))"
+        />
+      </div>
+    </div>
+  </header>
 </template>
 
 <script setup lang="ts">
-import { navigateOptions } from '@/utils/optionNavigation'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
-import AutoRefreshButton from '@/components/common/AutoRefreshButton.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
+import Select from '@/components/common/Select.vue'
+import StatusMark from './StatusMark.vue'
 export type MonitorWindow = '7d' | '15d' | '30d'
 export type OverallStatus = 'operational' | 'degraded'
 
 const props = defineProps<{
   overallStatus: OverallStatus
+  /** No channel has been read yet, or there is none: nothing can be said to be fine. */
+  empty?: boolean
   intervalSeconds: number
   window: MonitorWindow
   loading: boolean
@@ -92,26 +79,23 @@ const windowOptions = computed<{ value: MonitorWindow; label: string }[]>(() => 
   { value: '30d', label: t('channelStatus.windowTab.30d') },
 ])
 
-const overallLabel = computed(() => t(`channelStatus.overall.${props.overallStatus}`))
+const overallLabel = computed(() => (props.empty ? t('monitorCommon.notChecked') : t(`channelStatus.overall.${props.overallStatus}`)))
+const overallMark = computed(() => (props.empty ? 'none' : props.overallStatus === 'operational' ? 'ok' : 'warn'))
 
-const overallChipClass = computed(() => {
-  switch (props.overallStatus) {
-    case 'operational':
-      return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-    case 'degraded':
-    default:
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
-  }
-})
-
-const overallDotClass = computed(() => {
-  switch (props.overallStatus) {
-    case 'operational':
-      return 'bg-emerald-500 animate-pulse'
-    case 'degraded':
-    default:
-      return 'bg-amber-500 animate-pulse'
-  }
-})
-
+/** Off, or every so many seconds: one choice instead of a switch and a list. */
+const refreshOptions = computed(() => [
+  { value: 0, label: t('accountInsights.refreshInterval.short.off') },
+  ...(props.autoRefresh?.intervals ?? []).map((seconds) => ({ value: seconds, label: t('common.autoRefresh.seconds', { n: seconds }) })),
+])
+function chooseInterval(seconds: number) {
+  const auto = props.autoRefresh
+  if (!auto) return
+  if (seconds > 0) auto.setInterval(seconds)
+  if (auto.enabled.value !== seconds > 0) auto.setEnabled(seconds > 0)
+}
 </script>
+
+<style scoped>
+/* The state's own mark stands on both sides of its word, where every other title has the zone's square. */
+:root body .monitor-hero > h2:not(#ag)::before, :root body .monitor-hero > h2:not(#ag)::after { content: none; }
+</style>

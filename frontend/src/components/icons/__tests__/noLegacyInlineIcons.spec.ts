@@ -7,7 +7,7 @@ const sources = import.meta.glob('/src/**/*.vue', { query: '?raw', import: 'defa
 
 const brandFiles = [
   'components/common/PlatformIcon.vue', 'components/common/ModelIcon.vue', 'components/common/GrokFreeIcon.vue',
-  'components/user/monitor/ProviderIcon.vue', 'components/auth/GitHubMark.vue', 'components/auth/GoogleMark.vue',
+  'components/auth/GitHubMark.vue', 'components/auth/GoogleMark.vue',
   'components/auth/LinuxDoOAuthSection.vue', 'components/auth/DingTalkOAuthSection.vue', 'views/user/StripePaymentView.vue',
   'components/icons/Icon.vue',
   // The glitching AG mark is the brand mark itself, drawn frame by frame (owner, 6 December 2026).

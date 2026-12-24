@@ -25,7 +25,7 @@ async function openGroup() {
   const wrapper = mount(GroupRPMOverridesModal, {
     props: { show: false, group: group(1) },
     global: { stubs: {
-      BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
+      BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' },
       PlatformIcon: true, Pagination: true
     } }
   })
@@ -84,7 +84,7 @@ describe('group RPM override request ownership', () => {
     await wrapper.get('tbody input[type="number"]').setValue('200')
     await wrapper.setProps({ show: false })
     await wrapper.setProps({ show: true, group: group(2) })
-    expect(wrapper.findAll('button').some(button => button.text() === 'common.save')).toBe(false)
+    expect(wrapper.findAll('button').find(button => button.text() === 'common.save')!.attributes('disabled')).toBeDefined()
   })
 
   it('ignores a request failure after unmounting', async () => {

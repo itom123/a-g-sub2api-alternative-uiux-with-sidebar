@@ -1,23 +1,28 @@
 <template>
   <AppLayout>
-    <MonitorHero
-      :overall-status="overallStatus"
-      :interval-seconds="DEFAULT_INTERVAL_SECONDS"
-      :window="currentWindow"
-      :loading="loading"
-      :auto-refresh="autoRefresh"
-      @update:window="handleWindowChange"
-      @refresh="refresh()"
-    />
-
-    <MonitorCardGrid
-      :items="items"
-      :window="currentWindow"
-      :countdown-seconds="countdown"
-      :loading="loading"
-      :detail-cache="detailCache"
-      @card-click="openDetail"
-    />
+    <div class="ag-set" data-testid="channel-status">
+      <p v-if="failed && items.length" class="monitor-alert" role="alert"><StatusMark state="warn" />{{ t('channelStatus.staleNote') }}</p>
+      <MonitorHero
+        :overall-status="overallStatus"
+        :empty="unknown"
+        :interval-seconds="DEFAULT_INTERVAL_SECONDS"
+        :window="currentWindow"
+        :loading="loading"
+        :auto-refresh="autoRefresh"
+        @update:window="handleWindowChange"
+        @refresh="refresh()"
+      />
+      <MonitorCardGrid
+        :items="items"
+        :window="currentWindow"
+        :countdown-seconds="countdown"
+        :loading="loading"
+        :failed="failed"
+        :detail-cache="detailCache"
+        @card-click="openDetail"
+        @reload="refresh()"
+      />
+    </div>
 
     <MonitorDetailDialog
       :show="showDetail"
@@ -46,7 +51,9 @@ import MonitorHero, {
 } from '@/components/user/monitor/MonitorHero.vue'
 import MonitorCardGrid from '@/components/user/monitor/MonitorCardGrid.vue'
 import MonitorDetailDialog from '@/components/user/MonitorDetailDialog.vue'
-import { DEFAULT_INTERVAL_SECONDS, STATUS_OPERATIONAL } from '@/constants/channelMonitor'
+import StatusMark from '@/components/user/monitor/StatusMark.vue'
+import { checkedLately, monitorState } from '@/components/user/monitor/statusCells'
+import { DEFAULT_INTERVAL_SECONDS } from '@/constants/channelMonitor'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 
 const { t } = useI18n()
@@ -55,6 +62,8 @@ const appStore = useAppStore()
 // ── State ──
 const items = ref<UserMonitorView[]>([])
 const loading = ref(false)
+/** The last reading failed: what stands on the page is older than it looks. */
+const failed = ref(false)
 const currentWindow = ref<MonitorWindow>('7d')
 const detailCache = reactive<Record<number, UserMonitorDetail>>({})
 const showDetail = ref(false)
@@ -73,14 +82,11 @@ const autoRefresh = useAutoRefresh({
 const countdown = autoRefresh.countdown
 
 // ── Computed ──
-const overallStatus = computed<OverallStatus>(() => {
-  if (items.value.length === 0) return 'operational'
-  for (const it of items.value) {
-    if (it.primary_status === 'failed' || it.primary_status === 'error') return 'degraded'
-    if (it.primary_status !== STATUS_OPERATIONAL) return 'degraded'
-  }
-  return 'operational'
-})
+/** How each channel stands now; an answer from long ago says nothing about it. */
+const states = computed(() => items.value.map(item => checkedLately(item.timeline, Date.now()) ? monitorState(item.primary_status) : 'none'))
+const overallStatus = computed<OverallStatus>(() => states.value.every(state => state === 'ok') ? 'operational' : 'degraded')
+/** Nothing can be said of the whole when nothing was read, or nothing was checked of late. */
+const unknown = computed(() => failed.value || states.value.every(state => state === 'none'))
 
 const detailTitle = computed(() => {
   return detailTarget.value?.name || t('channelStatus.detailTitle')
@@ -96,9 +102,11 @@ async function reload(silent = false) {
     const res = await listChannelMonitorViews({ signal: ctrl.signal })
     if (ctrl.signal.aborted || abortController !== ctrl) return
     items.value = res.items || []
+    failed.value = false
   } catch (err: unknown) {
     const e = err as { name?: string; code?: string }
     if (e?.name === 'AbortError' || e?.code === 'ERR_CANCELED') return
+    failed.value = true
     appStore.showError(extractApiErrorMessage(err, t('channelStatus.loadError')))
   } finally {
     if (abortController === ctrl) {
@@ -171,3 +179,7 @@ onBeforeUnmount(() => {
   if (abortController) abortController.abort()
 })
 </script>
+
+<style scoped>
+:root body .monitor-alert:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: var(--ag-band); margin: 0; padding: 8px 24px; font-size: var(--ag-type-body); line-height: 24px; text-align: center; text-wrap: balance; }
+</style>

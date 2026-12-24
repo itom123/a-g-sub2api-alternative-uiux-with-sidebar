@@ -1,172 +1,115 @@
 <template>
-  <div class="rounded-2xl border border-gray-200 bg-gray-50 p-4 dark:border-dark-700 dark:bg-dark-800/50">
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <div class="text-sm font-medium text-gray-900 dark:text-white">
-          {{ t('admin.announcements.form.targetingMode') }}
-        </div>
-        <div class="mt-1 text-xs text-gray-500 dark:text-dark-400">
-          {{ mode === 'all' ? t('admin.announcements.form.targetingAll') : t('admin.announcements.form.targetingCustom') }}
-        </div>
-      </div>
-
-      <div class="ag-radio-options" role="radiogroup" :aria-label="t('admin.announcements.form.targetingMode')">
-        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-          <input
-            type="radio"
-            name="announcement-targeting-mode"
-            value="all"
-            :checked="mode === 'all'"
-            @change="setMode('all')"
-            class="h-4 w-4"
-          />
-          {{ t('admin.announcements.form.targetingAll') }}
-        </label>
-        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-          <input
-            type="radio"
-            name="announcement-targeting-mode"
-            value="custom"
-            :checked="mode === 'custom'"
-            @change="setMode('custom')"
-            class="h-4 w-4"
-          />
-          {{ t('admin.announcements.form.targetingCustom') }}
-        </label>
-      </div>
+  <!-- Who sees it: everyone, or whoever meets one of the groups. Inside a group every line has to hold. -->
+  <SetSection :title="t('admin.announcements.form.targetingMode')">
+    <div class="ag-segmented ag-wide w-full" role="group" :aria-label="t('admin.announcements.form.targetingMode')">
+      <button type="button" data-targeting-mode="all" :aria-pressed="mode === 'all'" @click="setMode('all')">
+        {{ t('admin.announcements.form.targetingAll') }}
+      </button>
+      <button type="button" data-targeting-mode="custom" :aria-pressed="mode === 'custom'" @click="setMode('custom')">
+        {{ t('admin.announcements.form.targetingCustom') }}
+      </button>
     </div>
+  </SetSection>
 
-    <div v-if="mode === 'custom'" class="mt-4 space-y-4">
-      <div class="flex items-center justify-between">
-        <div class="text-sm font-medium text-gray-900 dark:text-white">
-          OR
-          <span class="ml-1 text-xs font-normal text-gray-500 dark:text-dark-400">
-            ({{ anyOf.length }}/50)
-          </span>
-        </div>
+  <template v-if="mode === 'custom'">
+    <SetSection
+      v-for="(group, groupIndex) in anyOf"
+      :key="groupIndex"
+      bare
+      :title="t('admin.announcements.form.conditionGroup', { index: groupIndex + 1 })"
+    >
+      <template #right>
         <button
           type="button"
           class="btn btn-secondary"
-          :disabled="anyOf.length >= 50"
-          @click="addOrGroup"
+          :aria-label="`${t('common.delete')} ${t('admin.announcements.form.conditionGroup', { index: groupIndex + 1 })}`"
+          @click="removeOrGroup(groupIndex)"
         >
-          <Icon name="plus" size="sm" class="mr-1" />
-          {{ t('admin.announcements.form.addOrGroup') }}
+          {{ t('common.delete') }}
         </button>
-      </div>
-
-      <div v-if="anyOf.length === 0" class="rounded-xl border border-dashed border-gray-300 p-4 text-sm text-gray-500 dark:border-dark-600 dark:text-dark-400">
-        {{ t('admin.announcements.form.targetingCustom') }}: {{ t('admin.announcements.form.addOrGroup') }}
-      </div>
-
-      <div
-        v-for="(group, groupIndex) in anyOf"
-        :key="groupIndex"
-        class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-dark-700 dark:bg-dark-800"
-      >
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <div class="text-sm font-medium text-gray-900 dark:text-white">
-              {{ t('admin.announcements.form.targetingCustom') }} #{{ groupIndex + 1 }}
-              <span class="ml-2 text-xs font-normal text-gray-500 dark:text-dark-400">AND ({{ (group.all_of?.length || 0) }}/50)</span>
+      </template>
+      <div class="ag-sections">
+        <template v-for="(cond, condIndex) in (group.all_of || [])" :key="condIndex">
+          <!-- One condition is one band on the quarter lines: what, how, how much, away with it. -->
+          <div class="ag-tool-band targeting-line" :data-type="cond.type" role="group" :aria-label="t('admin.announcements.form.conditionLine', { index: condIndex + 1 })">
+            <div class="ag-tool-room">
+              <Select
+                :aria-label="t('admin.announcements.form.conditionType')"
+                :model-value="cond.type"
+                :options="conditionTypeOptions"
+                @update:model-value="(v) => setConditionType(groupIndex, condIndex, v as any)"
+              />
+              <Select
+                v-if="cond.type !== 'subscription'"
+                :aria-label="t('admin.announcements.form.operator')"
+                :model-value="cond.operator"
+                :options="balanceOperatorOptions"
+                @update:model-value="(v) => setOperator(groupIndex, condIndex, v as any)"
+              />
             </div>
-            <div class="mt-1 text-xs text-gray-500 dark:text-dark-400">
-              {{ t('admin.announcements.form.addAndCondition') }}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            class="btn btn-secondary"
-            @click="removeOrGroup(groupIndex)"
-          >
-            <Icon name="trash" size="sm" class="mr-1" />
-            {{ t('common.delete') }}
-          </button>
-        </div>
-
-        <div class="mt-4 space-y-3">
-          <div
-            v-for="(cond, condIndex) in (group.all_of || [])"
-            :key="condIndex"
-            class="rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-dark-700 dark:bg-dark-900/30"
-          >
-            <div class="flex flex-col gap-3 md:flex-row md:items-end">
-              <div class="w-full md:w-52">
-                <label :for="`${fieldId}-cond-type-${groupIndex}-${condIndex}`" class="input-label">{{ t('admin.announcements.form.conditionType') }}</label>
-                <Select :id="`${fieldId}-cond-type-${groupIndex}-${condIndex}`"
-                  :model-value="cond.type"
-                  :options="conditionTypeOptions"
-                  @update:model-value="(v) => setConditionType(groupIndex, condIndex, v as any)"
+            <p v-if="cond.type === 'subscription'" class="targeting-count">
+              {{ t('admin.announcements.form.selectedPackages', { count: chosenPackages(groupIndex, condIndex) }, chosenPackages(groupIndex, condIndex)) }}
+            </p>
+            <div class="ag-tool-room">
+              <div v-if="cond.type !== 'subscription'" class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true">¥</span>
+                <CurrencyInput
+                  :aria-label="t('admin.announcements.form.balanceValue')"
+                  :title="t('admin.announcements.form.balanceValue')"
+                  :model-value="String(cond.value ?? '')"
+                  type="number"
+                  step="any"
+                  class="input"
+                  @update:model-value="(v) => setBalanceValue(groupIndex, condIndex, String(v))"
                 />
               </div>
-
-              <div v-if="cond.type === 'subscription'" class="flex-1">
-                <label class="input-label">{{ t('admin.announcements.form.selectPackages') }}</label>
-                <GroupSelector
-                  v-model="subscriptionSelections[groupIndex][condIndex]"
-                  :groups="groups"
-                />
-              </div>
-
-              <div v-else class="flex flex-1 flex-col gap-3 sm:flex-row">
-                <div class="w-full sm:w-44">
-                  <label :for="`${fieldId}-cond-operator-${groupIndex}-${condIndex}`" class="input-label">{{ t('admin.announcements.form.operator') }}</label>
-                  <Select :id="`${fieldId}-cond-operator-${groupIndex}-${condIndex}`"
-                    :model-value="cond.operator"
-                    :options="balanceOperatorOptions"
-                    @update:model-value="(v) => setOperator(groupIndex, condIndex, v as any)"
-                  />
-                </div>
-                <div class="w-full sm:flex-1">
-                  <label class="input-label">{{ t('admin.announcements.form.balanceValue') }}</label>
-                  <CurrencyInput
-                    :aria-label="t('admin.announcements.form.balanceValue')"
-                    :model-value="String(cond.value ?? '')"
-                    type="number"
-                    step="any"
-                    class="input"
-                    @update:model-value="(v) => setBalanceValue(groupIndex, condIndex, String(v))"
-                  />
-                </div>
-              </div>
-
-              <div class="flex justify-end">
-                <button
-                  type="button"
-                  class="btn btn-secondary"
-                  @click="removeAndCondition(groupIndex, condIndex)"
-                >
-                  <Icon name="trash" size="sm" class="mr-1" />
-                  {{ t('common.delete') }}
-                </button>
-              </div>
+              <button
+                type="button"
+                class="btn btn-secondary"
+                :aria-label="`${t('common.delete')} ${t('admin.announcements.form.conditionLine', { index: condIndex + 1 })}`"
+                @click="removeAndCondition(groupIndex, condIndex)"
+              >
+                {{ t('common.delete') }}
+              </button>
             </div>
           </div>
-
-          <div class="flex justify-end">
-            <button
-              type="button"
-              class="btn btn-secondary"
-              :disabled="(group.all_of?.length || 0) >= 50"
-              @click="addAndCondition(groupIndex)"
-            >
-              <Icon name="plus" size="sm" class="mr-1" />
-              {{ t('admin.announcements.form.addAndCondition') }}
-            </button>
+          <div v-if="cond.type === 'subscription'" class="ag-form">
+            <GroupSelector
+              v-model="subscriptionSelections[groupIndex][condIndex]"
+              class="ag-wide"
+              role="group"
+              :aria-label="t('admin.announcements.form.conditionSubscription')"
+              hide-label
+              :groups="groups"
+            />
           </div>
-        </div>
+        </template>
       </div>
+      <template #foot>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="(group.all_of?.length || 0) >= 50"
+          @click="addAndCondition(groupIndex)"
+        >
+          {{ t('admin.announcements.form.addAndCondition') }}
+        </button>
+      </template>
+    </SetSection>
 
-      <div v-if="validationError" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/30 dark:bg-red-900/10 dark:text-red-300">
-        {{ validationError }}
-      </div>
+    <div v-if="validationError" class="ag-bulk-count" role="alert">
+      <span class="badge badge-warning">{{ validationError }}</span>
     </div>
-  </div>
+    <div class="ag-tool-room">
+      <button type="button" class="btn btn-secondary" :disabled="anyOf.length >= 50" @click="addOrGroup">
+        {{ t('admin.announcements.form.addOrGroup') }}
+      </button>
+    </div>
+  </template>
 </template>
 
 <script setup lang="ts">
-import { useId, computed, reactive, watch } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
   AdminGroup,
@@ -178,11 +121,9 @@ import type {
 } from '@/types'
 
 import Select from '@/components/common/Select.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import GroupSelector from '@/components/common/GroupSelector.vue'
-import Icon from '@/components/icons/Icon.vue'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
-
-const fieldId = useId()
 
 const { t } = useI18n()
 
@@ -322,6 +263,10 @@ function setBalanceValue(groupIndex: number, condIndex: number, raw: string) {
 // Then we mirror it back to targeting.group_ids via a watcher.
 const subscriptionSelections = reactive<Record<number, Record<number, number[]>>>({})
 
+function chosenPackages(groupIndex: number, condIndex: number) {
+  return subscriptionSelections[groupIndex]?.[condIndex]?.length ?? 0
+}
+
 function ensureSelectionPath(groupIndex: number, condIndex: number) {
   if (!subscriptionSelections[groupIndex]) subscriptionSelections[groupIndex] = {}
   if (!subscriptionSelections[groupIndex][condIndex]) subscriptionSelections[groupIndex][condIndex] = []
@@ -410,3 +355,17 @@ const validationError = computed(() => {
   return ''
 })
 </script>
+
+<style scoped>
+/* Quarters, like the group's own title above: what stands in the first, away with it in the last, whatever is asked between.
+   A dialog keeps its halves where a page's toolbar already stacks; on a phone a line stands in halves and the ticks below
+   say how many. */
+.targeting-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.targeting-line[data-type='subscription'] { grid-template-columns: calc((100% - 3px) / 4) minmax(0, 1fr) calc((100% - 3px) / 4); }
+.targeting-count { display: grid; place-items: center; min-height: var(--ag-band); margin: 0; background: var(--ag-paper); }
+@media (max-width: 639px) {
+  .targeting-line[data-type='balance'] { grid-template-columns: minmax(0, 1fr); }
+  .targeting-line[data-type='subscription'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .targeting-count { display: none; }
+}
+</style>

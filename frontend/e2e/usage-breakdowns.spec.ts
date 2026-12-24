@@ -40,12 +40,18 @@ for (const role of ['admin', 'user'] as const) {
         json: { code: 0, data: { ...records, items, total: 2 } },
       }))
       await gotoPortal(page, path)
+      if (role === 'admin') await page.locator('#usage-tab-usage').click()
       const tokens = page.locator('[data-breakdown="tokens"]').first()
       const cost = page.locator('[data-breakdown="cost"]').first()
       const panel = page.locator('.usage-breakdown[role="tooltip"]')
       await expect(tokens).toBeVisible()
       if (phone) {
-        const rows = page.locator('.usage-records .data-card')
+        // The endpoint waits in the column menu; a row without one draws no empty line.
+        await page.getByTestId('usage-column-settings').tap()
+        await page.locator('.ag-floating-menu button').filter({ hasText: locale === 'zh' ? '端点' : 'Endpoint' }).first().tap()
+        await page.keyboard.press('Escape')
+        const rows = page.locator('.usage-log .data-card')
+        for (const row of [rows.first(), rows.last()]) await row.getByRole('button', { name: locale === 'zh' ? '更多信息' : 'More information', exact: true }).tap()
         await expect(rows.first().locator('[data-field="endpoint"]')).toContainText('/v1/responses')
         await expect(rows.last().locator('[data-field="endpoint"]')).toHaveCount(0)
         await expect(rows.last().locator('[data-field="cost"]')).toContainText('0.000000')

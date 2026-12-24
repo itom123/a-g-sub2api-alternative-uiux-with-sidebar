@@ -1,64 +1,43 @@
 <template>
-  <div v-if="status?.available" class="card" data-testid="profile-telegram-card">
-    <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-      <h2 class="text-lg font-medium text-gray-900 dark:text-white">
-        {{ t('telegramBot.title') }}
-      </h2>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-        {{ t('telegramBot.description') }}
-      </p>
-    </div>
+  <section v-if="status?.available" class="ag-section telegram-card" data-testid="profile-telegram-card" :aria-label="t('telegramBot.title')">
+    <TitleCard v-if="!props.page" :title="t('telegramBot.title')" />
 
-    <div class="px-6 py-6">
-      <!-- Linked -->
-      <div v-if="status.linked" class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p class="font-medium text-gray-900 dark:text-white">{{ t('telegramBot.linked') }}</p>
-          <p v-if="status.telegram_username" class="text-sm text-gray-500 dark:text-gray-400">
-            {{ t('telegramBot.linkedAs', { username: '@' + status.telegram_username }) }}
-          </p>
-          <p v-if="status.linked_at" class="text-sm text-gray-500 dark:text-gray-400">
-            {{ t('telegramBot.linkedAt', { date: formatDate(status.linked_at) }) }}
-          </p>
-        </div>
-        <button type="button" class="btn btn-outline-danger" :disabled="busy" @click="showUnlinkDialog = true">
+    <template v-if="status.linked">
+      <div :class="props.page ? 'ag-star' : 'ag-room profile-state'">
+        <span class="badge badge-success">{{ t('telegramBot.linked') }}</span>
+        <strong v-if="status.telegram_username" class="telegram-name" :title="t('telegramBot.linkedAs', { username: '@' + status.telegram_username })">@{{ status.telegram_username }}</strong>
+        <time v-if="status.linked_at" class="account-caption" :datetime="status.linked_at">{{ t('telegramBot.linkedAt', { date: formatDateOnly(status.linked_at) }) }}</time>
+      </div>
+      <div class="ag-floor">
+        <button type="button" class="btn btn-secondary btn-outline-danger" :disabled="busy" aria-haspopup="dialog" @click="showUnlinkDialog = true">
           {{ t('telegramBot.unlink') }}
         </button>
       </div>
+    </template>
 
-      <!-- Not linked -->
-      <div v-else class="space-y-4">
-        <div>
-          <p class="font-medium text-gray-700 dark:text-gray-300">{{ t('telegramBot.notLinked') }}</p>
-          <p class="text-sm text-gray-500 dark:text-gray-400">
-            {{ t('telegramBot.notLinkedHint') }}
-            <span class="font-mono">@{{ status.bot_username }}</span>
-          </p>
-        </div>
-
-        <div v-if="status.bind_code" class="space-y-3 rounded-lg bg-gray-50 p-4 dark:bg-dark-800">
-          <p class="text-sm text-gray-600 dark:text-gray-400">{{ t('telegramBot.codeHint') }}</p>
-          <div class="flex items-center gap-2">
-            <code class="flex-1 truncate rounded bg-white px-3 py-2 font-mono text-sm dark:bg-dark-900" data-testid="telegram-bind-command">{{ bindCommand }}</code>
-            <button type="button" class="btn btn-secondary btn-sm" @click="copyToClipboard(bindCommand, t('telegramBot.copied'))">
-              {{ t('telegramBot.copy') }}
-            </button>
+    <!-- Not linked: the message, whom to send it to, what the link opens to the chat, and why the code is private. Opening the
+         app stands on the axis. -->
+    <template v-else>
+      <div :class="props.page ? 'ag-star' : 'ag-room profile-state'">
+        <span class="badge badge-gray">{{ t('telegramBot.notLinked') }}</span>
+        <template v-if="status.bind_code">
+          <code class="telegram-message" data-testid="telegram-bind-command">{{ bindCommand }}</code>
+          <p>{{ t('telegramBot.codeHint', { bot: '@' + status.bot_username }) }}</p>
+          <a v-if="props.page" :href="openLink" target="_blank" rel="noopener noreferrer" class="btn btn-primary" data-span="quarter">{{ t('telegramBot.openTelegram') }}</a>
+          <div class="telegram-terms">
+            <p class="account-caption">{{ t('telegramBot.description') }}</p>
+            <p class="account-caption">{{ t('telegramBot.codePrivate') }}</p>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <a :href="openLink" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-              {{ t('telegramBot.openTelegram') }}
-            </a>
-            <button type="button" class="btn btn-secondary" :disabled="busy" @click="checkLinked">
-              {{ t('telegramBot.checkLinked') }}
-            </button>
-            <button type="button" class="btn btn-secondary" :disabled="busy" @click="showResetDialog = true">
-              {{ t('telegramBot.resetCode') }}
-            </button>
-          </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('telegramBot.codePrivate') }}</p>
-        </div>
+        </template>
+        <p v-else>@{{ status.bot_username }}</p>
       </div>
-    </div>
+      <div v-if="status.bind_code" class="ag-floor telegram-tools">
+        <a v-if="!props.page" :href="openLink" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">{{ t('telegramBot.openTelegram') }}</a>
+        <button type="button" class="btn btn-secondary" @click="copyToClipboard(bindCommand, t('telegramBot.copied'))">{{ t('telegramBot.copy') }}</button>
+        <button type="button" class="btn btn-secondary" :disabled="busy" @click="checkLinked">{{ t('telegramBot.checkLinked') }}</button>
+        <button type="button" class="btn btn-secondary" :disabled="busy" aria-haspopup="dialog" @click="showResetDialog = true">{{ t('telegramBot.resetCode') }}</button>
+      </div>
+    </template>
 
     <ConfirmDialog
       :show="showUnlinkDialog"
@@ -77,6 +56,10 @@
       @confirm="resetCode"
       @cancel="showResetDialog = false"
     />
+  </section>
+  <div v-else-if="props.page" class="ag-room-state" role="status">
+    <LoadingSpinner v-if="!loaded" size="xl" />
+    <p v-else>{{ t('telegramBot.unavailable') }}</p>
   </div>
 </template>
 
@@ -84,9 +67,15 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
+import { formatDateOnly } from '@/utils/format'
 import { telegramAPI, type TelegramLinkStatus } from '@/api/telegram'
 import { useClipboard } from '@/composables/useClipboard'
 import { useAppStore } from '@/stores/app'
+
+/** `page`: the card is the whole page. The header says its name, and the message to send is the page's star. */
+const props = defineProps<{ page?: boolean }>()
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -156,9 +145,24 @@ async function unlink(): Promise<void> {
   }
 }
 
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString()
-}
-
-onMounted(loadStatus)
+const loaded = ref(false)
+onMounted(async () => {
+  await loadStatus()
+  loaded.value = true
+})
 </script>
+
+<style scoped>
+.profile-state { gap: 4px; min-height: calc(var(--ag-u) * 6); }
+.telegram-message { display: block; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); overflow-wrap: anywhere; user-select: all; }
+.ag-star > :is(.telegram-message, .telegram-name) { font-size: var(--ag-type-figure); line-height: var(--ag-lead-figure); }
+:root body .ag-star > .btn:not(#ag) { justify-content: center; height: var(--ag-band); }
+:root body .telegram-tools > .btn:not(#ag):not(#ag) { padding-inline: 4px !important; text-align: center; white-space: nowrap; }
+/* Four words in half a page: two by two as soon as one of them would break. */
+.telegram-card { container-type: inline-size; }
+@container (max-width: 34rem) { :root body .telegram-tools:has(> :nth-child(4)):not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .ag-star > :is(.telegram-message, .telegram-name) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); } }
+.telegram-terms { display: grid; gap: 4px; text-wrap: balance; }
+/* Sentences of this length are read at body size on a phone. */
+@media (max-width: 639px) { :root body .telegram-terms > p:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
+</style>

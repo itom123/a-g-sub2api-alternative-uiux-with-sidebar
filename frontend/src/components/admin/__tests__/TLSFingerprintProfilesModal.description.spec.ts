@@ -27,7 +27,7 @@ async function openProfiles() {
   const wrapper = mount(TLSFingerprintProfilesModal, {
     props: { show: false },
     global: { stubs: {
-      BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
+      BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' },
       ConfirmDialog: true, Icon: true
     } }
   })

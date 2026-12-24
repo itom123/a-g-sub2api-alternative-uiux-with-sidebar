@@ -38,7 +38,7 @@ it('submits exact fractional USD limits and blocks a stale edit after key replac
   const wrapper = mount(HarnessView, { attachTo: document.body, global: { stubs: { RouterLink: true } } })
   try {
     await flushPromises()
-    await wrapper.findAll('button').find(button => button.text() === 'harness.limits')!.trigger('click')
+    await wrapper.findAll('button').find(button => button.attributes('aria-label') === 'harness.limits')!.trigger('click')
     const form = wrapper.get('#harness-limits-form').element as HTMLFormElement
     const fields = wrapper.findAll('#harness-limits-form input[type="number"]')
     expect(fields).toHaveLength(4)

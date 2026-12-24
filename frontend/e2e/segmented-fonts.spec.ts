@@ -6,7 +6,7 @@ async function layoutFrames(page: Page) {
 }
 
 async function clippedLabels(page: Page) {
-  return page.locator('main.ag-workspace').evaluate(root => [...root.querySelectorAll('.ag-segmented, .tabs')]
+  return page.locator('main.ag-workspace').evaluate(root => [...root.querySelectorAll('.ag-segmented, .tabs, .ag-view-tabs, .ag-title-card, .ag-tool-room')]
     .filter(group => group.getClientRects().length)
     .flatMap(group => [...group.querySelectorAll('button')]
       .filter(button => button.getClientRects().length && button.scrollWidth > button.clientWidth + 1)
@@ -27,7 +27,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.route('**/setup/status', route => route.fulfill({ json: { code: 0, data: { needs_setup: false, step: 'complete' } } }))
       await prepare(page, theme, true, 'admin', 'en')
       await page.goto('/admin/dashboard', { waitUntil: 'domcontentloaded' })
-      await expect(page.getByRole('button', { name: 'Actual spending (¥)', exact: true }).first()).toBeVisible()
+      await expect(page.locator('main .ag-title-card button').first()).toBeVisible()
       await expect.poll(() => fontRequests.length).toBeGreaterThan(0)
       await layoutFrames(page)
       await layoutFrames(page)

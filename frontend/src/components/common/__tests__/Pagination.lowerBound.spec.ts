@@ -7,8 +7,8 @@ import zh from '@/i18n/locales/zh/dashboard'
 
 describe('Pagination with a lower bound from the server', () => {
   it.each([
-    ['zh', '至少 21 条结果', '第 1 页，至少 2 页', '共 21 条结果', '第 1 / 2 页', '下一页'],
-    ['en', 'of at least 21 results', 'Page 1 of at least 2', 'of 21 results', 'Page 1 of 2', 'Next']
+    ['zh', '至少 21', '第 1 页，至少 2 页', '共 21', '第 1 / 2 页', '下一页'],
+    ['en', 'of at least 21', 'Page 1 of at least 2', 'of 21', 'Page 1 of 2', 'Next']
   ])('distinguishes exact and lookahead totals on mobile and desktop (%s)', async (locale, minimum, pages, exact, exactPages, next) => {
     const wrapper = mount(Pagination, {
       props: { page: 1, pageSize: 20, total: 21, totalIsLowerBound: true, showPageSizeSelector: false },

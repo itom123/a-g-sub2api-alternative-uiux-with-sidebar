@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import UserOrdersView from '../UserOrdersView.vue'
 import Select from '@/components/common/Select.vue'
 import Pagination from '@/components/common/Pagination.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 
 const api = vi.hoisted(() => ({ getMyOrders: vi.fn(), getRefundEligibleProviders: vi.fn() }))
 vi.mock('@/api/payment', () => ({ paymentAPI: api }))
@@ -50,5 +51,23 @@ describe('order status filtering', () => {
     await wrapper.get('[title="common.refresh"]').trigger('click')
     await flushPromises()
     expect(api.getMyOrders).toHaveBeenLastCalledWith({ page: 4, page_size: 20, status: undefined })
+  })
+})
+
+describe('a failed load', () => {
+  it('says so in the empty list and loads again on retry', async () => {
+    api.getMyOrders.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mount(UserOrdersView, {
+      global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, BaseDialog: true, Icon: true, Pagination: true, teleport: true } }
+    })
+    await flushPromises()
+    const empty = wrapper.getComponent(EmptyState)
+    expect(empty.text()).toContain('payment.orders.loadFailed')
+
+    api.getMyOrders.mockResolvedValueOnce({ data: { items: [], total: 0 } })
+    await empty.get('button').trigger('click')
+    await flushPromises()
+    expect(api.getMyOrders).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).not.toContain('payment.orders.loadFailed')
   })
 })

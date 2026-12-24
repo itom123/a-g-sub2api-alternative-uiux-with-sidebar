@@ -115,7 +115,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(dialog).not.toContainText(/Usage Town|\u5c0f\u9547/)
     const dialogBounds = await dialog.boundingBox()
     expect(dialogBounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
-    await expect(dialog.locator('.ag-engagement-detail-stats > div')).toHaveCount(4)
+    await expect(dialog.getByTestId('engagement-detail-stats').locator('> div')).toHaveCount(4)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
     // The dialog fades in; the picture is of the settled dialog.
     await page.waitForTimeout(400)
@@ -151,8 +151,8 @@ test('narrow layout, failed refresh, empty population and a customer without his
   const body = page.locator('.modal-body')
   expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
   // All lower sections can be reached with the dialog's own scroll, including the indicators.
-  await page.getByText('Engagement indicators', { exact: true }).scrollIntoViewIfNeeded()
-  await expect(page.getByText('Engagement indicators', { exact: true })).toBeVisible()
+  await page.getByRole('tab', { name: 'Indicators' }).click()
+  await expect(page.getByText('Level progress', { exact: true })).toBeVisible()
   await page.screenshot({ path: info.outputPath('engagement-narrow-detail-bottom.png') })
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('engagement-detail')).toHaveCount(0)

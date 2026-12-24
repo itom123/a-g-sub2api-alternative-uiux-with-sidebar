@@ -10,6 +10,8 @@ const messages: Record<string, string> = {
   'admin.dashboard.promptTokensAxis': 'Input / output tokens',
   'admin.dashboard.hitRateAxis': 'Hit rate',
   'admin.dashboard.noDataAvailable': 'No data available',
+  'admin.dashboard.tokenTrend.summary': 'Cache Hit Rate: {rate} · {total} in total',
+  'usage.cacheHitRate': 'Cache Hit Rate:',
 }
 
 vi.mock('vue-i18n', async () => {
@@ -17,7 +19,7 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => messages[key] ?? key,
+      t: (key: string, params?: Record<string, unknown>) => (messages[key] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(params?.[name])),
     }),
   }
 })
@@ -30,13 +32,17 @@ vi.mock('vue-chartjs', () => ({
   },
 }))
 
+/** The key's foot: what the plotted tokens add up to. */
+const foot = (wrapper: ReturnType<typeof mount>) => wrapper.get('.ag-chart-key-foot').text()
+
 describe('TokenUsageTrend', () => {
   it('keeps the shared-chart card by default and supports a cardless embedded mode', async () => {
     const wrapper = mount(TokenUsageTrend, { props: { trendData: [] } })
-    expect(wrapper.classes()).toContain('card')
+    expect(wrapper.find('section.card.ag-plot-room h3').text()).toBe('Token Usage Trend')
     await wrapper.setProps({ embedded: true })
-    expect(wrapper.classes()).not.toContain('card')
-    expect(wrapper.classes()).toContain('account-token-embedded')
+    expect(wrapper.find('.card').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Token Usage Trend')
+    expect(wrapper.find('.account-token-embedded').exists()).toBe(true)
   })
   it('only applies aligned scales and an external legend when comparison is requested', async () => {
     const wrapper = mount(TokenUsageTrend, { props: { trendData: [{ date: '2026-11-01', requests: 1, input_tokens: 10, output_tokens: 1, cache_creation_tokens: 0, cache_read_tokens: 0, cost: 1, actual_cost: 1 }] } })
@@ -46,8 +52,10 @@ describe('TokenUsageTrend', () => {
     expect(wrapper.findAll('[data-testid="chart-key"] [role="checkbox"]')).toHaveLength(4)
     expect(wrapper.get('[data-testid="token-trend-focus"]').text()).toBe('admin.dashboard.tokenTrend.range')
     await wrapper.setProps({ comparison: { layout: { labels: ['2026-11-01'], tickIndices: [0], gutter: 80, maximum: 100 }, plugins: [] } })
-    const options = line.props('options') as any
+    // A compared chart is drawn inside another card, without the title and the key of this one.
+    const options = wrapper.findComponent({ name: 'Line' }).props('options') as any
     expect(options.plugins.legend.display).toBe(false)
+    expect(wrapper.find('[data-testid="chart-key"]').exists()).toBe(false)
     expect(options.scales.y.max).toBe(100)
     const axis = { width: 0 }; options.scales.y.afterFit(axis); expect(axis.width).toBe(80)
     expect(wrapper.find('h3').exists()).toBe(false)
@@ -89,13 +97,11 @@ describe('TokenUsageTrend', () => {
       },
     })
 
-    const options = wrapper.findComponent({ name: 'Line' }).props('options') as any
-    const tooltip = options.plugins.tooltip.callbacks.footer([{ dataIndex: 0 }])
     // Hit rate = 1500 / (500 + 1500 + 0) * 100 = 75%
-    expect(tooltip).toContain('Cache Hit Rate: 75.0%')
+    expect(foot(wrapper)).toContain('Cache Hit Rate: 75.0%')
   })
 
-  it('returns 0 hit rate when all prompt tokens are zero', () => {
+  it('leaves the hit rate open when no prompt token was sent', () => {
     const wrapper = mount(TokenUsageTrend, {
       props: {
         trendData: [
@@ -118,9 +124,8 @@ describe('TokenUsageTrend', () => {
       },
     })
 
-    const options = wrapper.findComponent({ name: 'Line' }).props('options') as any
-    const tooltip = options.plugins.tooltip.callbacks.footer([{ dataIndex: 0 }])
-    expect(tooltip).toContain('Cache Hit Rate: 0.0%')
+    expect(foot(wrapper)).toContain('Cache Hit Rate: —')
+    expect(foot(wrapper)).not.toMatch(/NaN|%/)
   })
 
   it('includes cache_creation_tokens in denominator for Anthropic models', () => {
@@ -146,10 +151,30 @@ describe('TokenUsageTrend', () => {
       },
     })
 
-    const options = wrapper.findComponent({ name: 'Line' }).props('options') as any
-    const tooltip = options.plugins.tooltip.callbacks.footer([{ dataIndex: 0 }])
     // Hit rate = 500 / (200 + 500 + 300) * 100 = 50%
-    expect(tooltip).toContain('Cache Hit Rate: 50.0%')
+    expect(foot(wrapper)).toContain('Cache Hit Rate: 50.0%')
+  })
+
+  it('leaves the total to the page where it stands above the chart, and says what a time cost at the pointer only', async () => {
+    const wrapper = mount(TokenUsageTrend, { props: { trendData: [{ date: '2026-05-08', requests: 1, input_tokens: 200, output_tokens: 50, cache_creation_tokens: 300, cache_read_tokens: 500, cost: 0.02, actual_cost: 0.01, total_tokens: 1050 }] } })
+    expect(foot(wrapper)).toBe('Cache Hit Rate: 50.0% · 1.05K in total')
+    await wrapper.setProps({ totalAbove: true })
+    expect(foot(wrapper)).toBe('Cache Hit Rate: 50.0%')
+    const { label, footer } = (wrapper.findComponent({ name: 'Line' }).props('options') as any).plugins.tooltip.callbacks
+    expect(label({ dataIndex: 0 })).toContain('0.0100')
+    expect(footer([{ dataIndex: 0 }])).toContain('0.0200')
+    // One under the other: both names start and both figures end on the same edge.
+    expect(label({ dataIndex: 0 })).toHaveLength(footer([{ dataIndex: 0 }]).length)
+    expect(footer([])).toBe('')
+  })
+
+  it('stands one time alone in the middle of the plot', async () => {
+    const day = (date: string) => ({ date, requests: 1, input_tokens: 1, output_tokens: 1, cache_creation_tokens: 0, cache_read_tokens: 0, cost: 0, actual_cost: 0, total_tokens: 2 })
+    const wrapper = mount(TokenUsageTrend, { props: { trendData: [day('2026-05-08')] } })
+    const offset = () => (wrapper.findComponent({ name: 'Line' }).props('options') as any).scales.x.offset
+    expect(offset()).toBe(true)
+    await wrapper.setProps({ trendData: [day('2026-05-08'), day('2026-05-09')] })
+    expect(offset()).toBe(false)
   })
 
   it('plots all four token series against one zero-based left axis with an optional title', async () => {
@@ -220,18 +245,20 @@ describe('TokenUsageTrend', () => {
     expect(chartData.labels).toEqual(['2026-05-07', '2026-05-08'])
   })
 
-  it('aside mode lists the token mix and follows the bucket hovered in its time group', async () => {
+  it('lists the token mix beside the plot and follows the bucket hovered in its time group', async () => {
     const host = document.createElement('div')
     host.dataset.agTimeGroup = 'token-spec'
     document.body.appendChild(host)
     const point = (date: string, input: number, output: number, creation: number, read: number) => ({ date, requests: 1, input_tokens: input, output_tokens: output, cache_creation_tokens: creation, cache_read_tokens: read, cost: 0, actual_cost: 0 })
     const wrapper = mount(TokenUsageTrend, {
       attachTo: host,
-      props: { aside: true, hideYAxisTitle: true, trendData: [point('2026-05-07', 300, 100, 0, 100), point('2026-05-08', 100, 100, 100, 200)] },
+      props: { hideYAxisTitle: true, trendData: [point('2026-05-07', 300, 100, 0, 100), point('2026-05-08', 100, 100, 100, 200)] },
       global: { stubs: { LoadingSpinner: true } },
     })
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('.ag-golden-split').exists()).toBe(true)
+    // The plot and its key are halves.
+    const halves = wrapper.get('.ag-plot-room > .ag-rooms').element as HTMLElement
+    expect([halves.style.getPropertyValue('--ag-rooms'), halves.children.length]).toEqual(['2', 2])
     expect((wrapper.findComponent({ name: 'Line' }).props('options') as any).plugins.legend.display).toBe(false)
     const rows = () => wrapper.findAll('[data-testid="dashboard-token-trend-list"] li').map(row =>
       ['.ag-chart-key-name > span', '.ag-chart-key-value', '.ag-chart-key-share'].map(selector => row.get(selector).text()).join(' '))

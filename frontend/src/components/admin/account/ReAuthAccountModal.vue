@@ -1,124 +1,30 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('admin.accounts.reAuthorizeAccount')"
-    width="normal"
-    @close="handleClose"
-  >
-    <div v-if="account" class="space-y-4">
-      <!-- Account Info -->
-      <div
-        class="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-dark-600 dark:bg-dark-700"
-      >
-        <div class="flex items-center gap-3">
-          <div
-            :class="[
-              'flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br',
-              isOpenAILike
-                ? 'from-green-500 to-green-600'
-                : isGemini
-                  ? 'from-blue-500 to-blue-600'
-                  : isAntigravity
-                    ? 'from-purple-500 to-purple-600'
-                    : isGrok
-                      ? 'from-zinc-700 to-zinc-900'
-                      : 'from-orange-500 to-orange-600'
-            ]"
-          >
-            <Icon name="sparkles" size="md" class="text-white" />
+  <!-- Whose sign-in it is; which kind, where there is a choice; then the sign-in itself. -->
+  <BaseDialog :show="show" :title="t('admin.accounts.reAuthorizeAccount')" width="normal" @close="handleClose">
+    <div v-if="account" class="ag-sections">
+      <SetSection :title="account.name" bare>
+        <!-- Add Method Selection (Claude only) -->
+        <template v-if="isAnthropic || isGemini" #default>
+        <fieldset v-if="isAnthropic">
+          <legend class="sr-only">{{ t('admin.accounts.oauth.authMethod') }}</legend>
+          <div class="ag-rooms ag-radio-options" style="--ag-rooms: 2">
+            <label>
+              <input v-model="addMethod" :name="`${fieldId}-add-method`" type="radio" value="oauth" />
+              <span>{{ t('admin.accounts.types.oauth') }}</span>
+            </label>
+            <label>
+              <input v-model="addMethod" :name="`${fieldId}-add-method`" type="radio" value="setup-token" />
+              <span>{{ t('admin.accounts.setupTokenLongLived') }}</span>
+            </label>
           </div>
-          <div>
-            <span class="block font-semibold text-gray-900 dark:text-white">{{
-              account.name
-            }}</span>
-            <span class="text-sm text-gray-500 dark:text-gray-400">
-              {{
-                isOpenAI
-                  ? t('admin.accounts.openaiAccount')
-                  : isGemini
-                    ? t('admin.accounts.geminiAccount')
-                    : isAntigravity
-                      ? t('admin.accounts.antigravityAccount')
-                      : isGrok
-                        ? t('admin.accounts.grokAccount')
-                        : t('admin.accounts.claudeCodeAccount')
-              }}
-            </span>
-          </div>
-        </div>
-      </div>
+        </fieldset>
 
-      <!-- Add Method Selection (Claude only) -->
-      <fieldset v-if="isAnthropic" class="border-0 p-0">
-        <legend class="input-label">{{ t('admin.accounts.oauth.authMethod') }}</legend>
-        <div class="ag-radio-options mt-2">
-          <label class="flex cursor-pointer items-center">
-            <input :name="`${fieldId}-add-method`"
-              v-model="addMethod"
-              type="radio"
-              value="oauth"
-              class="mr-2 text-primary-600 focus:ring-primary-500"
-            />
-            <span class="text-sm text-gray-700 dark:text-gray-300">{{
-              t('admin.accounts.types.oauth')
-            }}</span>
-          </label>
-          <label class="flex cursor-pointer items-center">
-            <input :name="`${fieldId}-add-method`"
-              v-model="addMethod"
-              type="radio"
-              value="setup-token"
-              class="mr-2 text-primary-600 focus:ring-primary-500"
-            />
-            <span class="text-sm text-gray-700 dark:text-gray-300">{{
-              t('admin.accounts.setupTokenLongLived')
-            }}</span>
-          </label>
-        </div>
-      </fieldset>
-
-      <!-- Gemini OAuth Type Display (read-only) -->
-      <div v-if="isGemini" class="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-dark-600 dark:bg-dark-700">
-        <div class="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.accounts.oauth.gemini.oauthTypeLabel') }}
-        </div>
-        <div class="flex items-center gap-3">
-          <div
-            :class="[
-              'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-              geminiOAuthType === 'google_one'
-                ? 'bg-purple-500 text-white'
-                : geminiOAuthType === 'code_assist'
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-amber-500 text-white'
-            ]"
-          >
-            <Icon v-if="geminiOAuthType === 'google_one'" name="user" size="sm" />
-            <Icon v-else-if="geminiOAuthType === 'code_assist'" name="cloud" size="sm" />
-            <Icon v-else name="sparkles" size="sm" />
-          </div>
-          <div>
-            <span class="block text-sm font-medium text-gray-900 dark:text-white">
-              {{
-                geminiOAuthType === 'google_one'
-                  ? 'Google One'
-                  : geminiOAuthType === 'code_assist'
-                    ? t('admin.accounts.gemini.oauthType.builtInTitle')
-                    : t('admin.accounts.gemini.oauthType.customTitle')
-              }}
-            </span>
-            <span class="text-xs text-gray-500 dark:text-gray-400">
-              {{
-                geminiOAuthType === 'google_one'
-                  ? t('admin.accounts.gemini.oauthType.googleOneDesc')
-                  : geminiOAuthType === 'code_assist'
-                    ? t('admin.accounts.gemini.oauthType.builtInDesc')
-                    : t('admin.accounts.gemini.oauthType.customDesc')
-              }}
-            </span>
-          </div>
-        </div>
-      </div>
+        <!-- Gemini's kind of sign-in was chosen when the account was made (read-only) -->
+        <dl v-else class="ag-figures ag-rooms ag-reauth-facts" style="--ag-rooms: 1">
+          <div><dt>{{ t('admin.accounts.oauth.gemini.oauthTypeLabel') }}</dt><dd>{{ geminiOAuthType === 'google_one' ? 'Google One' : t(geminiOAuthType === 'code_assist' ? 'admin.accounts.gemini.oauthType.builtInTitle' : 'admin.accounts.gemini.oauthType.customTitle') }}</dd></div>
+        </dl>
+        </template>
+      </SetSection>
 
       <OAuthAuthorizationFlow
         ref="oauthFlowRef"
@@ -134,38 +40,30 @@
         :show-sso-option="isGrok"
         :show-email-password-option="false"
         :allow-multiple="false"
+        single
         :method-label="t('admin.accounts.inputMethod')"
         :platform="isOpenAI ? 'openai' : isGemini ? 'gemini' : isAntigravity ? 'antigravity' : isGrok ? 'grok' : 'anthropic'"
         :show-project-id="isGemini && geminiOAuthType === 'code_assist'"
         :initial-input-method="grokInitialInputMethod"
+        :floor="false"
         @generate-url="handleGenerateUrl"
         @cookie-auth="handleCookieAuth"
         @validate-refresh-token="handleValidateRefreshToken"
         @import-sso="handleGrokImportSSO"
       />
-
     </div>
 
-    <template #footer>
-      <div v-if="account" class="flex justify-between gap-3">
-        <button type="button" class="btn btn-secondary" @click="handleClose">
-          {{ t('common.cancel') }}
-        </button>
-        <button
-          v-if="isManualInputMethod"
-          type="button"
-          :disabled="!canExchangeCode"
-          class="btn btn-primary"
-          @click="handleExchangeCode"
-        >
-          <Icon v-if="currentLoading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-          {{
-            currentLoading
-              ? t('admin.accounts.oauth.verifying')
-              : t('admin.accounts.oauth.completeAuth')
-          }}
-        </button>
-      </div>
+    <template v-if="account" #footer>
+      <button type="button" class="btn btn-secondary" @click="handleClose">{{ t('common.cancel') }}</button>
+      <button v-if="isManualInputMethod" type="button" class="btn btn-primary" :disabled="!canExchangeCode" @click="handleExchangeCode">
+        <Icon v-if="currentLoading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+        {{ t(currentLoading ? 'admin.accounts.oauth.verifying' : 'admin.accounts.oauth.completeAuth') }}
+      </button>
+      <!-- A pasted secret (RT, SSO, sessionKey) is finished in the same place. -->
+      <button v-else-if="oauthFlowRef?.action" type="button" class="btn btn-primary" :disabled="oauthFlowRef.action.disabled" data-testid="reauth-secret" @click="oauthFlowRef.action.run()">
+        <Icon v-if="currentLoading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+        {{ t(currentLoading ? 'admin.accounts.oauth.verifying' : 'admin.accounts.oauth.completeAuth') }}
+      </button>
     </template>
   </BaseDialog>
 </template>
@@ -186,6 +84,7 @@ import { useAntigravityOAuth } from '@/composables/useAntigravityOAuth'
 import { useGrokOAuth } from '@/composables/useGrokOAuth'
 import type { Account } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import Icon from '@/components/icons/Icon.vue'
 import OAuthAuthorizationFlow from '@/components/account/OAuthAuthorizationFlow.vue'
 
@@ -197,6 +96,8 @@ interface OAuthFlowExposed {
   projectId: string
   sessionKey: string
   inputMethod: AuthInputMethod
+  /** What the pasted secret can do; nothing for the manual way. */
+  action?: { label: string; disabled: boolean; run: () => void } | null
   reset: () => void
 }
 
@@ -732,3 +633,8 @@ const handleGrokValidateRefreshToken = async (refreshTokenInput: string) => {
   }
 }
 </script>
+
+<style scoped>
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+:root body .ag-reauth-facts dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: 24px; }
+</style>

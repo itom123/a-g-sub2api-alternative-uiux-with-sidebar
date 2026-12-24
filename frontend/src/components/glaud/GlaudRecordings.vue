@@ -1,30 +1,46 @@
 <template>
-  <div class="glaud-library" :class="{ 'has-selection': !!selected }">
-    <GlaudUpload class="glaud-upload-panel" @queued="queued" @denied="emit('denied')" />
-    <div class="glaud-workbench">
-      <section class="glaud-library-pane" :aria-label="t('glaud.recordings')">
-        <header class="glaud-line"><h2>{{ t('glaud.recordings') }} <span class="glaud-count">{{ jobs?.length ?? 0 }}</span></h2><button class="btn btn-secondary btn-sm" :disabled="loading" @click="refresh">{{ t('glaud.refresh') }}</button></header>
-        <label class="glaud-library-search"><span class="sr-only">{{ t('glaud.searchRecordings') }}</span><input v-model="query" type="search" :placeholder="t('glaud.searchRecordings')" /></label>
-        <p v-if="notice" role="status">{{ notice }}</p><p v-if="error" role="alert">{{ error }}</p>
-        <p v-if="!jobs && loading" class="glaud-empty">{{ t('glaud.loading') }}</p>
-        <div v-if="jobs && !jobs.length" class="glaud-empty"><Icon name="waveform" size="lg" /><p>{{ t('glaud.noRecordings') }}</p></div>
-        <p v-else-if="jobs?.length && !filteredJobs.length" class="glaud-empty">{{ t('glaud.noRecordingMatches') }}</p>
-        <ul v-if="filteredJobs.length" class="glaud-rows glaud-record-list">
-          <li v-for="job in filteredJobs" :key="job.job_id">
-            <button type="button" class="glaud-record" :aria-pressed="selected === job.job_id" @click="select(job.job_id)">
-              <strong>{{ job.name || t('glaud.untitled') }}</strong><span class="glaud-status">{{ t('glaud.jobStates.' + job.status) }}</span>
-              <time :datetime="job.created_at">{{ new Date(job.created_at).toLocaleString(locale) }}</time>
-            </button>
-          </li>
-        </ul>
-        <footer class="glaud-library-footer">
-          <p>{{ t('glaud.retention') }}</p>
-          <template v-if="storage"><meter :value="storage.used_bytes" :max="storage.limit_bytes" :aria-label="t('glaud.storageLabel')" /><p>{{ t('glaud.storage', {used:(storage.used_bytes/2**30).toFixed(2),limit:storage.limit_bytes/2**30,count:storage.recordings,max:storage.recording_limit}) }}</p></template>
-        </footer>
+  <!-- Send, choose, read. The list and the reader are twins; on a phone the reader takes the list's place. -->
+  <div class="ag-sections" :class="{ 'has-selection': !!selected }">
+    <GlaudUpload class="glaud-upload-panel" :notice="notice" :problem="jobs ? error : ''" @queued="queued" @denied="emit('denied')" />
+
+    <div class="ag-rooms" :class="{ 'glaud-bench': jobs?.length }" data-stack :style="{ '--ag-rooms': jobs?.length ? 2 : 1 }">
+      <section class="ag-section glaud-library-pane" aria-labelledby="glaud-recordings">
+        <TitleCard :title="t('glaud.recordings')" title-id="glaud-recordings" :level="2" plain>
+          <template #right><RefreshButton size="md" :loading="loading" :disabled="loading" :label="t('glaud.refresh')" @refresh="refresh" /></template>
+        </TitleCard>
+        <div v-if="jobs?.length" class="ag-tool-room glaud-library-search">
+          <input v-model="query" type="search" class="input" :aria-label="t('glaud.searchRecordings')" :placeholder="t('glaud.searchRecordings')" />
+        </div>
+        <div class="glaud-list">
+          <ul v-if="filteredJobs.length" class="glaud-record-list">
+            <li v-for="job in filteredJobs" :key="job.job_id">
+              <button type="button" class="glaud-record" :aria-pressed="selected === job.job_id" @click="select(job.job_id)">
+                <strong :title="job.name || undefined">{{ job.name || t('glaud.untitled') }}</strong>
+                <span class="badge" :class="marks[job.status]">{{ t('glaud.jobStates.' + job.status) }}</span>
+                <time :datetime="job.created_at">{{ formatDateTimeToMinute(job.created_at, locale) }}</time>
+              </button>
+            </li>
+          </ul>
+          <EmptyState v-else-if="error && !jobs" role="alert" :title="error" />
+          <EmptyState v-else-if="jobs" :title="t(jobs.length ? 'glaud.noRecordingMatches' : 'glaud.noRecordings')" />
+          <p v-else class="ag-room-state" role="status">{{ t('glaud.loading') }}</p>
+        </div>
       </section>
-      <GlaudTranscript v-if="selected" :key="selected" :id="selected" :preferences="preferences" @denied="emit('denied')" @removed="removed" @close="selected = ''" />
-      <section v-else class="glaud-reader-placeholder"><Icon name="waveform" size="xl" /><h2>{{ t('glaud.readerTitle') }}</h2><p>{{ t('glaud.selectRecording') }}</p></section>
+      <template v-if="jobs?.length">
+        <GlaudTranscript v-if="selected" :key="selected" :id="selected" :preferences="preferences" @denied="emit('denied')" @removed="removed" @close="selected = ''" />
+        <p v-else class="ag-room-state glaud-reader-placeholder">{{ t('glaud.selectRecording') }}</p>
+      </template>
     </div>
+
+    <dl class="ag-rooms ag-figures glaud-figures" data-pair>
+      <div v-for="item in figures" :key="item.label">
+        <dt>{{ item.label }}</dt>
+        <dd :data-tone="item.tone">
+          <span><i v-if="item.tone === 'warn' || item.tone === 'crit'" class="badge" :class="item.tone === 'crit' ? 'badge-danger' : 'badge-warning'" aria-hidden="true"></i>{{ item.value }}</span>
+          <div v-if="item.percent !== undefined" class="ag-usage-meter" :data-tone="item.tone" role="meter" :aria-label="item.label" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(item.percent)" :aria-valuetext="item.value"><span :style="{ width: item.percent + '%' }"></span></div>
+        </dd>
+      </div>
+    </dl>
   </div>
 </template>
 
@@ -32,9 +48,12 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { glaudAPI, httpFailure, isAccessDenied, type Preferences, type Recording, type Storage } from '@/api/glaud'
+import { formatDateTimeToMinute } from '@/utils/format'
 import GlaudTranscript from './GlaudTranscript.vue'
 import GlaudUpload from './GlaudUpload.vue'
-import Icon from '@/components/icons/Icon.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
 
 defineProps<{preferences: Preferences}>()
 const emit = defineEmits<{denied: []}>()
@@ -44,6 +63,19 @@ const storage = ref<Storage>()
 const selected = ref('')
 const query = ref('')
 const filteredJobs = computed(() => (jobs.value || []).filter(job => (job.name || t('glaud.untitled')).toLocaleLowerCase().includes(query.value.trim().toLocaleLowerCase())))
+const marks: Record<Recording['status'], string> = { queued: 'badge-gray', decoding: 'badge-gray', transcribing: 'badge-gray', analyzing: 'badge-gray', done: 'badge-success', failed: 'badge-danger' }
+// How much of the member's own room is taken.
+const figures = computed(() => {
+  const s = storage.value
+  const share = (used: number, limit: number) => {
+    const percent = limit > 0 ? Math.min(100, Math.max(0, used / limit * 100)) : 100
+    return { percent, tone: percent >= 90 ? 'crit' : percent >= 75 ? 'warn' : 'good' }
+  }
+  return [
+    { label: t('glaud.savedCount'), ...(s ? { value: `${s.recordings} / ${s.recording_limit}`, ...share(s.recordings, s.recording_limit) } : { value: '—', percent: undefined, tone: undefined }) },
+    { label: t('glaud.storageUsed'), ...(s ? { value: `${(s.used_bytes / 2 ** 30).toFixed(2)} / ${s.limit_bytes / 2 ** 30} GiB`, ...share(s.used_bytes, s.limit_bytes) } : { value: '—', percent: undefined, tone: undefined }) }
+  ]
+})
 const loading = ref(false)
 const error = ref('')
 const notice = ref('')

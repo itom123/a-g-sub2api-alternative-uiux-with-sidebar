@@ -98,10 +98,12 @@ describe('Prompt Audit components', () => {
       worker_count: 4, queue_capacity: 100, scanners: SCANNER_CATALOG.map((item) => item.id), all_groups: false, group_ids: [1, 99],
       endpoints: [endpoint()], config_version: 1, updated_at: '', updated_by: 0, change_summary: '',
     }
-    const wrapper = mount(PolicyPanel, {
-      props: { draft, groups: [{ id: 1, name: 'Alpha', platform: 'openai', status: 'active' }, { id: 2, name: 'Beta', platform: 'claude', status: 'inactive' }] },
-    })
+    const known = [{ id: 1, name: 'Alpha', platform: 'openai', status: 'active' }, { id: 2, name: 'Beta', platform: 'claude', status: 'inactive' }]
+    const wrapper = mount(PolicyPanel, { props: { draft, groups: known } })
     expect(wrapper.text()).toContain('99')
+    // Two groups are read at once; a search for them would change nothing. From the seventh on it is there.
+    expect(wrapper.find('[aria-label="admin.promptAudit.policy.searchGroups"]').exists()).toBe(false)
+    await wrapper.setProps({ groups: [...known, ...[3, 4, 5, 6, 7].map((id) => ({ id, name: `Group ${id}`, platform: 'openai', status: 'active' }))] })
     expect(wrapper.findAll('input[type="checkbox"]').filter((input) => SCANNER_CATALOG.some((scanner) => input.attributes('aria-label') === `admin.promptAudit.scanners.${scanner.id}`))).toHaveLength(9)
     await wrapper.get('[aria-label="admin.promptAudit.policy.searchGroups"]').setValue('Beta')
     expect(wrapper.text()).toContain('Beta')
@@ -130,6 +132,31 @@ describe('Prompt Audit components', () => {
     expect(wrapper.emitted('preview-delete')).toHaveLength(1)
     await wrapper.get('[aria-label="admin.promptAudit.events.selectEvent"]').setValue(true)
     expect(wrapper.emitted('selection')?.at(-1)?.[0]).toEqual([1])
+  })
+
+  it('offers another try in place of a list that could not be read', async () => {
+    const wrapper = mount(EventWorkspace, {
+      props: { events: [], total: 0, page: 1, pageSize: 20, filters: { ...emptyEventFilters(), keyword: 'studio' }, selectedIds: [], loading: false, error: 'offline' },
+      global: { plugins: [createPinia()], stubs: { Pagination: PaginationStub } },
+    })
+    expect(wrapper.get('[role="alert"]').text()).toBe('offline')
+    await wrapper.get('[data-test="retry-events"]').trigger('click')
+    expect(wrapper.emitted('search')?.at(-1)?.[0]).toMatchObject({ keyword: 'studio' })
+  })
+
+  it('folds eight conditions away, counts the ones that are set, and offers a reset only when something narrows the list', async () => {
+    const wrapper = mount(EventWorkspace, {
+      props: { events: [], total: 0, page: 1, pageSize: 20, filters: { ...emptyEventFilters(), group_id: '3', request_id: 'req-1' }, selectedIds: [], loading: false, error: '' },
+      global: { plugins: [createPinia()], stubs: { Pagination: PaginationStub } },
+    })
+    const more = wrapper.get('[data-test="more-filters"]')
+    expect(more.text()).toContain('· 2')
+    await more.trigger('click')
+    expect(wrapper.findAll('.ag-form input')).toHaveLength(8)
+    const reset = () => wrapper.findAll('button').find((button) => button.text() === 'common.reset')
+    await reset()!.trigger('click')
+    expect(wrapper.emitted('search')?.at(-1)?.[0]).toEqual(emptyEventFilters())
+    expect(reset()).toBeUndefined()
   })
 
   it('resolves delete range presets to an epoch start and a cutoff end', () => {
@@ -273,6 +300,10 @@ describe('Prompt Audit components', () => {
     expect(wrapper.get('[data-test="risk-guard-return"]').text()).toContain('"decision": "admin.promptAudit.decisions.critical"')
     expect(wrapper.get('[data-test="risk-guard-return"]').text()).toContain('admin.promptAudit.scanners.sexual_content_or_sexual_acts')
     expect(wrapper.get('[data-test="risk-issue"]').text()).toContain('admin.promptAudit.scanners.sexual_content_or_sexual_acts')
+    // What the rule looks for stands beside its name, unless both say the same.
+    expect(wrapper.get('[data-test="risk-issue"]').text()).toContain('Sexual content or sexual acts')
+    await wrapper.setProps({ event: { ...event, issue_summaries: [{ ...event.issue_summaries[0], description: 'admin.promptAudit.scanners.sexual_content_or_sexual_acts' }] } })
+    expect(wrapper.get('[data-test="risk-issue"]').text()).not.toContain('admin.promptAudit.events.finding')
   })
 
   it('falls back to the redacted preview for events stored before full prompts were kept', async () => {

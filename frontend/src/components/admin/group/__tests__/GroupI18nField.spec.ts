@@ -194,4 +194,19 @@ describe('GroupI18nField', () => {
 
     expect(menuItems(wrapper)).toHaveLength(0)
   })
+
+  it('closes its menu on Escape and leaves the dialog around it open', async () => {
+    const { wrapper } = mountField({ text: '标准', i18n: {} })
+    const escape = vi.fn()
+    document.addEventListener('keydown', escape)
+    await trigger(wrapper).trigger('click')
+    await trigger(wrapper).trigger('keydown', { key: 'Escape' })
+    expect(menuItems(wrapper)).toHaveLength(0)
+    expect(document.activeElement).toBe(trigger(wrapper).element)
+    expect(escape).not.toHaveBeenCalled()
+    // With the menu closed the key belongs to the dialog again.
+    await trigger(wrapper).trigger('keydown', { key: 'Escape' })
+    expect(escape).toHaveBeenCalledTimes(1)
+    document.removeEventListener('keydown', escape)
+  })
 })

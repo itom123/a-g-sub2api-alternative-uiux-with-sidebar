@@ -1,13 +1,12 @@
 export default {
   batchImageGuide: {
-    title: '图片批量生成',
+    title: '批量生图',
     description: '一次提交多条提示词，任务完成后可统一下载图片结果'
   },
   // Home Page
   home: {
     viewOnGithub: '在 GitHub 上查看',
     viewDocs: '查看文档',
-    docs: '文档',
     switchToLight: '切换到浅色模式',
     switchToDark: '切换到深色模式',
     dashboard: '控制台',
@@ -124,10 +123,10 @@ export default {
     privacyNote: '本页会将密钥发送至用量服务进行查询，不会保存密钥。',
     dateRange: '模型用量范围',
     active: '正常',
-    exhausted: '额度已用完',
+    exhausted: '额度用完',
     expired: '已过期',
     unknown: '未知',
-    resetAfter: '{time} 后重置',
+    resetAfter: '{time}后重置',
     invalidRange: '请选择开始和结束日期。结束日期不能早于开始日期。',
     daysHours: '{days} 天 {hours} 小时',
     hoursMinutes: '{hours} 小时 {minutes} 分钟',
@@ -138,7 +137,7 @@ export default {
     dateRange90d: '90 天',
     dateRangeCustom: '自定义',
     apply: '应用',
-    used: '已使用',
+    used: '已用',
     detailInfo: '密钥详情',
     tokenStats: '用量概览',
     dailyDetail: '每日用量',
@@ -149,7 +148,6 @@ export default {
     requests: '请求数',
     inputTokens: '输入 Tokens',
     outputTokens: '输出 Tokens',
-    cacheCreationTokens: '缓存创建',
     cacheReadTokens: '缓存读取',
     cacheWriteTokens: '缓存写入',
     totalTokens: '总 Tokens',
@@ -167,8 +165,8 @@ export default {
     // Detail rows
     remainingQuota: '剩余额度',
     expiresAt: '过期时间',
-    todayExpires: '(今日到期)',
-    daysLeft: '({days} 天)',
+    todayExpires: '（今日到期）',
+    daysLeft: '（还剩 {days} 天）',
     usedQuota: '已用额度',
     resetNow: '即将重置',
     subscriptionType: '订阅类型',
@@ -183,6 +181,7 @@ export default {
     todayCacheRead: '今日缓存读取',
     todayCost: '今日费用',
     rpmTpm: 'RPM / TPM',
+    allTime: '累计',
     totalRequests: '累计请求',
     totalInputTokens: '累计输入',
     totalOutputTokens: '累计输出',
@@ -204,15 +203,12 @@ export default {
     title: 'AG_> 安装向导',
     description: '配置您的 AG_> 实例',
     database: {
-      title: '数据库配置',
-      description: '连接到您的 PostgreSQL 数据库',
       host: '主机',
       port: '端口',
       username: '用户名',
       password: '密码',
       databaseName: '数据库名称',
       sslMode: 'SSL 模式',
-      passwordPlaceholder: '密码',
       ssl: {
         disable: '禁用',
         require: '要求',
@@ -221,44 +217,38 @@ export default {
       }
     },
     redis: {
-      title: 'Redis 配置',
-      description: '连接到您的 Redis 服务器',
       host: '主机',
       port: '端口',
-      username: '用户名（可选）',
-      password: '密码（可选）',
+      username: '用户名',
+      password: '密码',
       database: '数据库',
-      usernamePlaceholder: '默认用户留空',
-      passwordPlaceholder: '密码',
+      usernamePlaceholder: '留空即默认用户',
       enableTls: '启用 TLS',
       enableTlsHint: '连接 Redis 时使用 TLS（公共 CA 证书）'
     },
     admin: {
       title: '管理员账户',
-      description: '创建您的管理员账户',
       email: '邮箱',
       password: '密码',
       confirmPassword: '确认密码',
       passwordPlaceholder: '至少 8 个字符',
-      confirmPasswordPlaceholder: '确认密码',
-      passwordMismatch: '密码不匹配'
+      passwordMismatch: '两次密码不一致'
     },
     ready: {
       title: '准备安装',
-      description: '检查您的配置并完成安装',
       database: '数据库',
       redis: 'Redis',
       adminEmail: '管理员邮箱'
     },
     status: {
-      testing: '测试中...',
+      testing: '测试中…',
       success: '连接成功',
       testConnection: '测试连接',
-      installing: '安装中...',
+      installing: '安装中…',
       completeInstallation: '完成安装',
       completed: '安装完成！',
-      redirecting: '正在跳转到登录页面...',
-      restarting: '服务正在重启，请稍候...',
+      redirecting: '正在跳转到登录页面…',
+      restarting: '服务正在重启，请稍候…',
       timeout: '服务重启时间超出预期，请手动刷新页面。'
     }
   },

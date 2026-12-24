@@ -132,6 +132,31 @@ describe('PlazaGroupSection 长上下文说明', () => {
   })
 })
 
+describe('PlazaGroupSection title card', () => {
+  it('says the rate once: the group rate, or the personal one beside the struck-out group rate', () => {
+    const plain = mountSection(group({ rate_multiplier: 0.25 }))
+    expect(plain.get('.pricing-group-rate').text()).toBe('分组倍率0.25×')
+    expect(plain.find('.pricing-group-rate s').exists()).toBe(false)
+    const personal = mountSection(group({ rate_multiplier: 1, user_rate_multiplier: 0.8 }))
+    expect(personal.get('.pricing-group-rate s').text()).toBe('1×')
+    expect(personal.get('.pricing-group-rate strong').text()).toBe('0.8×')
+    expect(personal.get('.pricing-group-rate').text()).toContain('个人倍率')
+  })
+  it('opens the reference prices of its table, and offers that only where there are any', async () => {
+    const wrapper = mountSection(group())
+    const toggle = wrapper.get('button[aria-expanded]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.findComponent(PlazaModelPricingTable).props('reference')).toBe(false)
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.findComponent(PlazaModelPricingTable).props('reference')).toBe(true)
+    await toggle.trigger('click')
+    expect(wrapper.findComponent(PlazaModelPricingTable).props('reference')).toBe(false)
+    const none = mountSection(group({ models: [{ ...ladderModel(1), official_pricing: null }] }))
+    expect(none.find('button[aria-expanded]').exists()).toBe(false)
+  })
+})
+
 describe('PlazaGroupSection 高峰配置传递', () => {
   it('分组启用高峰时把窗口描述与倍率传给价格表', () => {
     const wrapper = mountSection(

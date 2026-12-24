@@ -41,6 +41,22 @@ describe('recharge amount input', () => {
   })
 })
 
+describe('the rooms of the usual sums', () => {
+  it.each([
+    [0, 0, 9, 3],
+    [1, 1000, 7, 3],
+    [1, 2000, 8, 4],
+    [1, 500, 6, 3],
+  ])('between %i and %i stand %i sums, %i in a row', (min, max, count, columns) => {
+    const wrapper = mount(AmountInput, { props: { modelValue: null, min, max } })
+    const rooms = wrapper.findAll('[data-testid^="quick-amount-"]')
+    expect(rooms).toHaveLength(count)
+    expect((wrapper.get('.pay-amounts').element as HTMLElement).style.getPropertyValue('--ag-rooms')).toBe(String(columns))
+    // One that would stand alone takes its row.
+    expect((rooms.at(-1)!.element as HTMLElement).style.gridColumn).toBe(count % columns === 1 ? '1 / -1' : '')
+  })
+})
+
 describe('recharge bonus hints on quick amounts', () => {
   const tiers = [
     { min_amount: 100, bonus_percent: 20 },

@@ -1,35 +1,23 @@
 <template>
   <AppLayout>
-    <div class="mx-auto max-w-lg space-y-6 py-8">
-      <button type="button" data-testid="exit-airwallex-payment" class="btn btn-secondary w-full" @click="leavePayment">{{ t('payment.dismissWaiting') }}</button>
-      <PageLoading v-if="loading" />
-
-      <div v-else-if="errorMessage" class="card p-8 text-center">
-        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-          <Icon name="exclamationCircle" size="xl" class="text-red-500" />
-        </div>
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('payment.airwallexLoadFailed') }}</h3>
-        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ errorMessage }}</p>
-        <button class="btn btn-primary mt-6" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
-      </div>
-
-      <div v-else class="card p-6">
-        <div class="flex flex-col items-center space-y-4 py-4">
-          <Icon name="loading" size="2xl" class="animate-spin text-emerald-500" aria-hidden="true" />
-          <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.payInNewWindowHint') }}</p>
-        </div>
+    <div class="ag-set">
+      <PaymentState v-if="loading" mark="wait" :title="t('common.loading')" />
+      <PaymentState v-else-if="errorMessage" mark="fail" :title="t('payment.airwallexLoadFailed')"><p>{{ errorMessage }}</p></PaymentState>
+      <PaymentState v-else mark="wait" :title="t('payment.qr.payInNewWindow')" />
+      <div class="ag-floor">
+        <button type="button" data-testid="exit-airwallex-payment" class="btn btn-secondary" @click="leavePayment">{{ t('payment.dismissWaiting') }}</button>
+        <button v-if="!loading && errorMessage" class="btn btn-primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
       </div>
     </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import PageLoading from '@/components/common/PageLoading.vue'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import Icon from '@/components/icons/Icon.vue'
+import PaymentState from '@/components/payment/PaymentState.vue'
 import {
   PAYMENT_RECOVERY_STORAGE_KEY,
   readPaymentRecoverySnapshot,

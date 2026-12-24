@@ -1,74 +1,73 @@
 <template>
-  <div class="min-h-screen bg-gray-50 px-4 py-10 dark:bg-dark-900">
-    <div class="mx-auto max-w-2xl">
-      <PageLoading v-if="isProcessing">
-        <h1 class="mt-4 text-lg font-semibold text-gray-900 dark:text-white">
-          {{ t('auth.oauth.callbackTitle') }}
-        </h1>
-        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
-          {{ t('auth.oauth.callbackHint') }}
-        </p>
-      </PageLoading>
+  <AuthLayout :title="stepTitle">
+    <div class="ag-auth-step">
+      <div class="ag-auth-step ag-auth-stage">
+        <div v-if="isProcessing" class="ag-auth-body ag-auth-say"><LoadingSpinner /></div>
 
-      <div v-else-if="needsRegistrationCompletion" class="card p-6">
-        <h1 class="text-lg font-semibold text-gray-900 dark:text-white">
-          {{ t('auth.oidc.callbackTitle', { providerName }) }}
-        </h1>
-        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
-          {{ registrationHint }}
-        </p>
-
-        <div class="mt-6 space-y-4">
-          <div>
-            <label :for="`${fieldId}-registration-email`" class="input-label">{{ t('auth.emailLabel') }}</label>
-            <input :id="`${fieldId}-registration-email`"
-              class="input w-full"
-              type="email"
-              :value="registrationEmail"
-              readonly
-              disabled
-            />
-          </div>
-          <div>
-            <label :for="`${fieldId}-password`" class="input-label">{{ t('auth.passwordLabel') }}</label>
-            <input :id="`${fieldId}-password`"
-              v-model="password"
-              type="password"
-              class="input w-full"
-              :placeholder="t('auth.createPasswordPlaceholder')"
-              :disabled="isSubmitting"
-              autocomplete="new-password"
-              @keyup.enter="handleSubmitRegistration"
-            />
-          </div>
-          <div>
-            <label :for="`${fieldId}-confirm-password`" class="input-label">{{ t('auth.confirmPassword') }}</label>
-            <input :id="`${fieldId}-confirm-password`"
-              v-model="confirmPassword"
-              type="password"
-              class="input w-full"
-              :placeholder="t('auth.confirmPasswordPlaceholder')"
-              :disabled="isSubmitting"
-              autocomplete="new-password"
-              @keyup.enter="handleSubmitRegistration"
-            />
-          </div>
-          <div v-if="invitationRequired">
-            <label :for="`${fieldId}-invitation-code`" class="input-label">{{ t('auth.invitationCodeLabel') }}</label>
-            <input :id="`${fieldId}-invitation-code`"
-              v-model="invitationCode"
-              type="text"
-              class="input w-full"
-              :placeholder="t('auth.invitationCodePlaceholder')"
-              :disabled="isSubmitting"
-              @keyup.enter="handleSubmitRegistration"
-            />
-          </div>
-          <p v-if="registrationError" class="text-sm text-red-600 dark:text-red-400">
-            {{ registrationError }}
+        <div v-else-if="needsRegistrationCompletion" class="ag-form ag-auth-body">
+          <!-- The address comes from the provider and cannot change, so it is a line and not a field. -->
+          <p class="ag-auth-line ag-auth-address" data-testid="registration-email">
+            <span class="sr-only">{{ t('auth.emailLabel') }}: </span>{{ registrationEmail }}
           </p>
+          <!-- For the browser's password manager: the new password belongs to this address. -->
+          <input class="sr-only" type="email" autocomplete="username" :value="registrationEmail" readonly tabindex="-1" aria-hidden="true" />
+          <OAuthField
+            v-if="invitationRequired"
+            v-model="invitationCode"
+            class="ag-wide"
+            kind="invitation"
+            :hint="t('auth.oidc.invitationRequired', { providerName })"
+            :disabled="isSubmitting"
+            @keyup.enter="handleSubmitRegistration"
+          />
+          <OAuthField
+            v-model="password"
+            kind="new-password"
+            :hint="t('auth.passwordHint')"
+            :disabled="isSubmitting"
+            @keyup.enter="handleSubmitRegistration"
+          />
+          <OAuthField
+            v-model="confirmPassword"
+            kind="confirm-password"
+            :disabled="isSubmitting"
+            @keyup.enter="handleSubmitRegistration"
+          />
+        </div>
+
+        <div v-else-if="invalidCallback" class="ag-auth-body ag-auth-say">
+          <p role="alert"><Sentences :text="t('auth.oauth.invalidCallbackHint')" /></p>
+        </div>
+
+        <!-- An administrator copies these three values back to the authorization that opened this page. -->
+        <div v-else class="ag-form ag-auth-body">
+          <div v-for="field in handoff" :key="field.id" :class="{ 'ag-wide': field.id === 'full-url' }">
+            <label :for="`${fieldId}-${field.id}`" class="input-label">{{ field.label }}</label>
+            <div class="relative">
+              <input :id="`${fieldId}-${field.id}`" class="input pr-11" :value="field.value" readonly />
+              <button
+                type="button"
+                class="ag-auth-copy"
+                :disabled="!field.value"
+                :aria-label="`${t('common.copy')} ${field.label}`"
+                :title="t('common.copy')"
+                @click="copy(field.value)"
+              >
+                <Icon name="copy" aria-hidden="true" />
+                <span class="sr-only">{{ t('common.copy') }}</span>
+              </button>
+            </div>
+          </div>
+          <p class="ag-auth-line">{{ t('auth.oauth.callbackHint') }}</p>
+        </div>
+
+        <div class="ag-floor">
+          <button class="btn" :class="invalidCallback ? 'btn-primary' : 'btn-secondary'" type="button" @click="router.replace('/login')">
+            {{ t('auth.backToLogin') }}
+          </button>
           <button
-            class="btn btn-primary w-full"
+            v-if="needsRegistrationCompletion && !isProcessing"
+            class="btn btn-primary"
             type="button"
             :disabled="isSubmitting || !canSubmitRegistration"
             @click="handleSubmitRegistration"
@@ -77,78 +76,20 @@
           </button>
         </div>
       </div>
-
-      <div v-else-if="invalidCallback" class="card p-6 text-center">
-        <h1 class="text-lg font-semibold text-gray-900 dark:text-white">
-          {{ t('auth.oauth.invalidCallbackTitle') }}
-        </h1>
-        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
-          {{ t('auth.oauth.invalidCallbackHint') }}
-        </p>
-        <button class="btn btn-primary mt-6" type="button" @click="router.replace('/login')">
-          {{ t('auth.backToLogin') }}
-        </button>
-      </div>
-
-      <div v-else class="card p-6">
-        <h1 class="text-lg font-semibold text-gray-900 dark:text-white">
-          {{ t('auth.oauth.callbackTitle') }}
-        </h1>
-        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
-          {{ t('auth.oauth.callbackHint') }}
-        </p>
-
-        <div class="mt-6 space-y-4">
-          <div>
-            <label :for="`${fieldId}-code`" class="input-label">{{ t('auth.oauth.code') }}</label>
-            <div class="flex gap-2">
-              <input :id="`${fieldId}-code`" class="input flex-1 font-mono text-sm" :value="code" readonly />
-              <button class="btn btn-secondary" type="button" :disabled="!code" @click="copy(code)">
-                {{ t('common.copy') }}
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label :for="`${fieldId}-state`" class="input-label">{{ t('auth.oauth.state') }}</label>
-            <div class="flex gap-2">
-              <input :id="`${fieldId}-state`" class="input flex-1 font-mono text-sm" :value="state" readonly />
-              <button
-                class="btn btn-secondary"
-                type="button"
-                :disabled="!state"
-                @click="copy(state)"
-              >
-                {{ t('common.copy') }}
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label :for="`${fieldId}-full-url`" class="input-label">{{ t('auth.oauth.fullUrl') }}</label>
-            <div class="flex gap-2">
-              <input :id="`${fieldId}-full-url`" class="input flex-1 font-mono text-xs" :value="fullUrl" readonly />
-              <button
-                class="btn btn-secondary"
-                type="button"
-                :disabled="!fullUrl"
-                @click="copy(fullUrl)"
-              >
-                {{ t('common.copy') }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <p v-if="registrationError" class="ag-auth-error" role="alert">{{ registrationError }}</p>
     </div>
-  </div>
+  </AuthLayout>
 </template>
 
 <script setup lang="ts">
-import PageLoading from '@/components/common/PageLoading.vue'
 import { useId, computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { AuthLayout } from '@/components/layout'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import Icon from '@/components/icons/Icon.vue'
+import OAuthField from '@/components/auth/OAuthField.vue'
+import Sentences from '@/components/auth/Sentences.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { useAppStore, useAuthStore } from '@/stores'
 import { apiClient } from '@/api/client'
@@ -215,11 +156,16 @@ const fullUrl = computed(() => {
 const providerName = computed(() =>
   pendingProvider.value === 'google' ? 'Google' : 'GitHub'
 )
-const registrationHint = computed(() =>
-  invitationRequired.value
-    ? t('auth.oidc.invitationRequired', { providerName: providerName.value })
-    : t('auth.oidc.completeRegistration')
-)
+const stepTitle = computed(() => {
+  if (isProcessing.value) return t('auth.signingIn')
+  if (needsRegistrationCompletion.value) return t('auth.oauthFlow.title', { providerName: providerName.value })
+  return t(invalidCallback.value ? 'auth.oauth.invalidCallbackTitle' : 'auth.oauth.callbackTitle')
+})
+const handoff = computed(() => [
+  { id: 'code', label: t('auth.oauth.code'), value: code.value },
+  { id: 'state', label: t('auth.oauth.state'), value: state.value },
+  { id: 'full-url', label: t('auth.oauth.fullUrl'), value: fullUrl.value }
+])
 const canSubmitRegistration = computed(() => {
   if (!registrationEmail.value.trim()) return false
   if (password.value.length < 6) return false

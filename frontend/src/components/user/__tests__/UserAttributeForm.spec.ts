@@ -33,3 +33,14 @@ describe('UserAttributeForm numeric values', () => {
     expect(input.attributes()).toMatchObject({ min: '-10', max: '100', type: 'number' })
   })
 })
+
+describe('UserAttributeForm rows', () => {
+  it('pairs the fields and gives a field without a neighbour the whole row', async () => {
+    const field = (id: number, type: string) => ({ id, name: `Field ${id}`, type, options: [] })
+    mocks.listEnabledDefinitions.mockResolvedValue([field(1, 'text'), field(2, 'textarea'), field(3, 'text'), field(4, 'date'), field(5, 'select')])
+    const wrapper = mount(UserAttributeForm, { props: { modelValue: {}, title: 'More' }, global: { stubs: { Select: true } } })
+    await flushPromises()
+    expect(wrapper.get('h4').text()).toBe('More')
+    expect(wrapper.findAll('.ag-form > div').map(row => row.classes('ag-wide'))).toEqual([true, true, false, false, true])
+  })
+})

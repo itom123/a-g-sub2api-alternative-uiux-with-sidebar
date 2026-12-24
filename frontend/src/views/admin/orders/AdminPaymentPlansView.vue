@@ -1,93 +1,85 @@
 <template>
   <AppLayout>
-    <div class="space-y-4">
-      <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-dark-600 dark:bg-dark-800">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('payment.admin.subscriptionAccess.title', '订阅入口访问名单') }}</h2>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.subscriptionAccess.description') }}</p>
-          </div>
+    <div ref="listPage" class="ag-set">
+      <ViewTabs v-model="view" id-base="plans" :tabs="tabs" :label="t('payment.admin.plansPageTitle')" />
+
+      <div v-show="view === 'plans'" id="plans-panel-plans" class="ag-sections" role="tabpanel" aria-labelledby="plans-tab-plans">
+        <!-- Refresh in the left quarter, the one thing to make on the axis, the right quarter its empty answer -->
+        <header class="ag-title-card">
+          <div class="ag-title-side"><RefreshButton :loading="plansLoading" :disabled="plansLoading" @refresh="loadPlans" /></div>
+          <div class="ag-tool-room plans-make"><button class="btn btn-primary" @click="openPlanEdit(null)">{{ t('payment.admin.createPlan') }}</button></div>
+          <div class="ag-title-side"></div>
+        </header>
+        <div>
+          <DataTable :cards="compactCards" :columns="planColumns" :data="plans" :loading="plansLoading" :show-mobile-field="(key, row) => key !== 'sort_order' && (key !== 'group' || !!row.group_id)">
+            <template #cell-name="{ value, row, mobile }">
+              <div class="ag-cell-lines"><span>{{ value }}</span><span>#{{ row.id }}<template v-if="mobile"> · {{ t('payment.admin.sortOrder') }} {{ row.sort_order }}</template></span></div>
+            </template>
+            <template #cell-group="{ row }">
+              <span v-if="isGroupMissing(row.group_id)" class="badge badge-danger">{{ t('payment.admin.groupMissing') }} #{{ row.group_id }}</span>
+              <GroupBadge
+                v-else-if="getGroup(row.group_id)"
+                :name="getGroup(row.group_id)!.name"
+                :platform="getGroup(row.group_id)!.platform"
+                :rate-multiplier="getGroup(row.group_id)!.rate_multiplier"
+              />
+              <template v-else>—</template>
+            </template>
+            <template #cell-price="{ value, row }">
+              <div class="ag-cell-lines">
+                <strong>{{ groupReading(row.fixed_price_cny != null ? `¥${Number(row.fixed_price_cny).toFixed(2)}` : formatCny(value ?? 0)) }}</strong>
+                <s v-if="row.original_price && row.fixed_price_cny == null">{{ groupReading(formatCny(row.original_price)) }}</s>
+              </div>
+            </template>
+            <template #cell-validity_days="{ row }">{{ planValidity(row, t) }}</template>
+            <template #cell-for_sale="{ value, row }">
+              <Toggle
+                :model-value="value"
+                @update:model-value="toggleForSale(row)"
+                :aria-label="t('payment.admin.forSale') + ' · ' + row.name"
+                compact
+              />
+            </template>
+            <template #cell-actions="{ row, mobile }">
+              <RowActions
+                :mobile="mobile"
+                :label="`${t('common.actions')} · ${row.name}`"
+                :actions="[
+                  { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => openPlanEdit(row) },
+                  { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => confirmDeletePlan(row) }
+                ]"
+              />
+            </template>
+            <template v-if="plansFailed" #empty><EmptyState :title="t('payment.admin.plansLoadFailed')" :action-text="t('subscriptionProgress.retry')" :action-icon="false" @action="loadPlans" /></template>
+          </DataTable>
+        </div>
+      </div>
+
+      <!-- Who may open the subscription entry: find an account, tick it, save -->
+      <div v-show="view === 'access'" id="plans-panel-access" class="ag-sections" role="tabpanel" aria-labelledby="plans-tab-access">
+        <RecordToolbar>
+          <template #search>
+            <input v-model="accessSearch" type="search" class="input"
+              :aria-label="t('payment.admin.subscriptionAccess.search')"
+              :placeholder="t('payment.admin.subscriptionAccess.searchPrompt')" @keyup.enter="!$event.isComposing && loadAccessUsers()" />
+          </template>
+          <template #tools><button class="btn btn-secondary" :disabled="accessUsersLoading" @click="loadAccessUsers">{{ t('common.search') }}</button></template>
+        </RecordToolbar>
+        <p v-if="accessError" role="alert" class="access-error">{{ accessError }}</p>
+        <AccountPicks :accounts="accessUsers" :picked="accountAllowed" :disabled="!accessLoaded" @toggle="toggleAccountAccess" />
+        <p class="access-note">{{ t('payment.admin.subscriptionAccess.searchHint') }}</p>
+        <div class="ag-floor">
           <button class="btn btn-primary" :disabled="accessSaving || !accessLoaded" @click="saveSubscriptionAccess">
             {{ accessSaving ? t('common.saving', '保存中…') : t('common.save', '保存') }}
           </button>
         </div>
-        <div class="mt-3 flex flex-col gap-2 sm:flex-row">
-          <input v-model="accessSearch" class="input min-w-0 sm:flex-1"
-            :aria-label="t('payment.admin.subscriptionAccess.search')"
-            :placeholder="t('payment.admin.subscriptionAccess.searchPrompt')" @keyup.enter="!$event.isComposing && loadAccessUsers()" />
-          <button class="btn btn-secondary" :disabled="accessUsersLoading" @click="loadAccessUsers">{{ t('common.search') }}</button>
-        </div>
-        <div class="mt-3 max-h-56 divide-y divide-gray-200 overflow-y-auto dark:divide-dark-600">
-          <label v-for="account in accessUsers" :key="account.id" class="flex cursor-pointer items-center gap-3 py-3">
-            <input type="checkbox" :checked="accountAllowed(account)" :disabled="!accessLoaded" @change="toggleAccountAccess(account, ($event.target as HTMLInputElement).checked)" />
-            <span class="min-w-0 text-sm"><span class="block break-words font-medium">{{ account.username || account.email }}</span><span class="block truncate text-xs text-gray-500">{{ account.email }}</span></span>
-          </label>
-        </div>
-        <p class="mt-2 text-xs text-gray-500">{{ t('payment.admin.subscriptionAccess.searchHint') }}</p>
-        <p v-if="accessError" class="mt-2 text-xs text-red-600 dark:text-red-400">{{ accessError }}</p>
       </div>
-
-      <!-- Actions -->
-      <div class="flex items-center justify-end gap-2">
-        <button @click="loadPlans" :disabled="plansLoading" class="btn btn-secondary" :title="t('common.refresh')">
-          <Icon name="refresh" size="md" :class="plansLoading ? 'animate-spin' : ''" />
-        </button>
-        <button @click="openPlanEdit(null)" class="btn btn-primary">{{ t('payment.admin.createPlan') }}</button>
-      </div>
-
-      <!-- Plans Table -->
-      <DataTable :columns="planColumns" :data="plans" :loading="plansLoading">
-        <template #cell-name="{ value, row }">
-          <span class="text-sm font-medium" :class="getPlanNameClass(row.group_id)">{{ value }}</span>
-        </template>
-        <template #cell-group_id="{ value }">
-          <span v-if="isGroupMissing(value)" class="text-sm">
-            <span class="text-gray-400">#{{ value }}</span>
-            <span class="ml-1 badge badge-danger">{{ t('payment.admin.groupMissing') }}</span>
-          </span>
-          <GroupBadge
-            v-else-if="getGroup(value)"
-            :name="getGroup(value)!.name"
-            :platform="getGroup(value)!.platform"
-            :rate-multiplier="getGroup(value)!.rate_multiplier"
-          />
-          <span v-else class="text-sm text-gray-400">-</span>
-        </template>
-        <template #cell-price="{ value, row }">
-          <div class="text-sm">
-            <span class="font-medium text-gray-900 dark:text-white">{{ row.fixed_price_cny != null ? `¥${Number(row.fixed_price_cny).toFixed(2)}` : formatCny(value ?? 0) }}</span>
-            <span class="ml-1 text-xs text-gray-400">CNY</span>
-            <span v-if="row.original_price && row.fixed_price_cny == null" class="ml-1 text-xs text-gray-400 line-through">{{ formatCny(row.original_price) }}</span>
-          </div>
-        </template>
-        <template #cell-validity_days="{ value, row }">
-          <span class="text-sm">{{ value }} {{ t('payment.admin.' + (row.validity_unit || 'days')) }}</span>
-        </template>
-        <template #cell-for_sale="{ value, row }">
-          <Toggle
-            :model-value="value"
-            @update:model-value="toggleForSale(row)"
-            :aria-label="t('payment.admin.forSale') + ' · ' + row.name"
-            compact
-          />
-        </template>
-        <template #cell-actions="{ row, mobile }">
-          <RowActions
-            :mobile="mobile"
-            :label="`${t('common.actions')} · ${row.name}`"
-            :actions="[
-              { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => openPlanEdit(row) },
-              { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => confirmDeletePlan(row) }
-            ]"
-          />
-        </template>
-      </DataTable>
     </div>
 
     <!-- Plan Edit Dialog -->
     <PlanEditDialog :show="showPlanDialog" :plan="editingPlan" :groups="groups" :payment-config="paymentConfig" @close="showPlanDialog = false" @saved="loadPlans" />
 
-    <ConfirmDialog :show="showDeletePlanDialog" :title="t('payment.admin.deletePlan')" :message="t('payment.admin.deletePlanConfirm')" :confirm-text="t('common.delete')" danger @confirm="handleDeletePlan" @cancel="showDeletePlanDialog = false" />
+    <ConfirmDialog :show="showDeletePlanDialog" :title="t('payment.admin.deletePlan')" :message="t('payment.admin.deletePlanConfirm')" :subject="plans.find(plan => plan.id === deletingPlanId)?.name" :confirm-text="t('common.delete')" danger @confirm="handleDeletePlan" @cancel="showDeletePlanDialog = false" />
   </AppLayout>
 </template>
 
@@ -96,6 +88,7 @@ import Toggle from '@/components/common/Toggle.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
+import { useCompactCards } from '@/composables/useCompactCards'
 import { adminPaymentAPI } from '@/api/admin/payment'
 import type { AdminPaymentConfig } from '@/api/admin/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
@@ -108,14 +101,28 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
+import ViewTabs from '@/components/common/ViewTabs.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
+import AccountPicks from '@/components/admin/payment/AccountPicks.vue'
+import { planValidity } from '@/components/payment/validity'
 import PlanEditDialog from './PlanEditDialog.vue'
-import { formatCny } from '@/utils/currency'
-import { platformTextClass } from '@/utils/platformColors'
+import { formatCny, groupReading } from '@/utils/currency'
 
 const { t } = useI18n()
 const appStore = useAppStore()
+
+const listPage = ref<HTMLElement | null>(null)
+const compactCards = useCompactCards(listPage)
+
+type PlansTab = 'plans' | 'access'
+const view = ref<PlansTab>('plans')
+const tabs = computed<Array<{ value: PlansTab; label: string }>>(() => [
+  { value: 'plans', label: t('payment.admin.tabPlanConfig') },
+  { value: 'access', label: t('payment.admin.subscriptionAccess.title') },
+])
 
 // ==================== Groups ====================
 
@@ -185,15 +192,10 @@ function isGroupMissing(id: number): boolean {
   return id > 0 && !groups.value.find(g => g.id === id)
 }
 
-function getPlanNameClass(groupId: number): string {
-  const group = getGroup(groupId)
-  return group ? platformTextClass(group.platform) : 'text-gray-900 dark:text-white'
-}
-
-
 // ==================== Plans ====================
 
 const plansLoading = ref(false)
+const plansFailed = ref(false)
 const plans = ref<SubscriptionPlan[]>([])
 const showPlanDialog = ref(false)
 const showDeletePlanDialog = ref(false)
@@ -201,13 +203,12 @@ const editingPlan = ref<SubscriptionPlan | null>(null)
 const deletingPlanId = ref<number | null>(null)
 
 const planColumns = computed((): Column[] => [
-  { key: 'id', label: 'ID' },
-  { key: 'name', label: t('payment.admin.planName') },
-  { key: 'group_id', label: t('payment.admin.group') },
-  { key: 'price', label: t('payment.admin.price') },
-  { key: 'validity_days', label: t('payment.admin.validity') },
-  { key: 'for_sale', label: t('payment.admin.forSale') },
+  { key: 'name', label: t('payment.admin.planName'), mobileRole: 'title' },
+  { key: 'group', label: t('payment.admin.group'), mobileRole: 'lead' },
+  { key: 'price', label: t('payment.admin.price'), mobileRole: 'pair' },
+  { key: 'validity_days', label: t('payment.admin.validity'), mobileRole: 'pair' },
   { key: 'sort_order', label: t('payment.admin.sortOrder') },
+  { key: 'for_sale', label: t('payment.admin.forSale'), mobileRole: 'corner' },
   { key: 'actions', label: t('common.actions') },
 ])
 
@@ -222,8 +223,9 @@ async function loadPlans() {
         ? p.features.split('\n').map((f: string) => f.trim()).filter(Boolean)
         : (p.features || []),
     }))
+    plansFailed.value = false
   }
-  catch (err: unknown) { appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))) }
+  catch (err: unknown) { plansFailed.value = true; appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))) }
   finally { plansLoading.value = false }
 }
 
@@ -259,3 +261,9 @@ onMounted(() => {
   loadPlans()
 })
 </script>
+
+<style scoped>
+.plans-make { grid-area: 1 / 2; }
+:root body .access-error:not(#ag) { margin: 0; padding: 14px calc(var(--ag-u) * 1.5); line-height: 20px; text-align: center; color: var(--ag-crit-ink) !important; }
+:root body .access-note:not(#ag) { margin: 0; padding: 14px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+</style>

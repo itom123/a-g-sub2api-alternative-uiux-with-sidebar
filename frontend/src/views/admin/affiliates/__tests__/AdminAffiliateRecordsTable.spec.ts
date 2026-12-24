@@ -82,6 +82,7 @@ describe('AdminAffiliateRecordsTable', () => {
   })
 
   it('renders non-order rebate accruals with empty order fields', async () => {
+    localStorage.setItem('admin-affiliate-rebates-hidden-columns', '[]')
     listRebateRecords.mockResolvedValue(page([
       {
         order_id: null,
@@ -105,11 +106,11 @@ describe('AdminAffiliateRecordsTable', () => {
     await flushPromises()
 
     const row = wrapper.get('[data-test="row-0"]')
-    expect(row.get('[data-test="cell-order"]').text()).toBe('-')
-    expect(row.get('[data-test="cell-order_amount"]').text()).toBe('-')
-    expect(row.get('[data-test="cell-pay_amount"]').text()).toBe('-')
-    expect(row.get('[data-test="cell-payment_type"]').text()).toBe('-')
-    expect(row.get('[data-test="cell-order_status"]').text()).toBe('-')
+    expect(row.get('[data-test="cell-order"]').text()).toBe('—')
+    expect(row.get('[data-test="cell-order_amount"]').text()).toBe('—')
+    expect(row.get('[data-test="cell-pay_amount"]').text()).toBe('—')
+    expect(row.get('[data-test="cell-payment_type"]').text()).toBe('—')
+    expect(row.get('[data-test="cell-order_status"]').text()).toBe('—')
     expect(row.get('[data-test="cell-rebate_amount"]').text()).toBe('¥2.00')
     expect(wrapper.find('[data-test="affiliate-withdraw-open"]').exists()).toBe(false)
   })

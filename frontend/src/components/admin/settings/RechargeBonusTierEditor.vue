@@ -1,187 +1,111 @@
 <template>
-  <div class="card" data-testid="recharge-bonus-tier-editor">
-    <!-- Header：与服务商管理卡片同款 -->
-    <div class="border-b border-gray-100 px-4 py-3 dark:border-dark-700">
-      <div class="flex items-center justify-between gap-3">
-        <div class="min-w-0">
-          <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-            {{ t('admin.settings.payment.rechargeBonus.label') }}
-          </h2>
-          <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.settings.payment.rechargeBonus.hint') }}
-          </p>
-        </div>
+  <SetSection bare :level="2" :title="t('admin.settings.payment.rechargeBonus.label')" data-testid="recharge-bonus-tier-editor">
+    <!-- One way for the whole ladder: a bonus on top, or money off. -->
+    <template #right>
+      <div class="ag-tool-room tier-modes" role="group" :aria-label="t('admin.settings.payment.rechargeBonus.modeLabel')">
         <button
+          v-for="option in modeOptions"
+          :key="option.value"
           type="button"
-          class="btn btn-primary btn-sm shrink-0"
-          :disabled="tiers.length >= MAX_RECHARGE_BONUS_TIERS"
-          data-testid="recharge-bonus-tier-add"
-          @click="addTier"
-        >
-          <Icon name="plus" size="sm" class="mr-1" />
-          {{ t('admin.settings.payment.rechargeBonus.addTier') }}
-        </button>
+          class="btn"
+          :class="currentMode === option.value ? 'btn-primary' : 'btn-secondary'"
+          :aria-pressed="currentMode === option.value"
+          :data-testid="`recharge-bonus-mode-${option.value}`"
+          @click="setMode(option.value)"
+        >{{ option.label }}</button>
       </div>
-    </div>
-
-    <div class="space-y-4 p-4">
-      <!-- 模式：整条阶梯共用 -->
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.settings.payment.rechargeBonus.modeLabel') }}
-        </span>
-        <div
-          class="ag-segmented ag-segmented-sm"
-          role="group"
+    </template>
+    <div class="ag-sections">
+      <p class="tier-line">{{ t(currentMode === 'discount' ? 'admin.settings.payment.rechargeBonus.modeDiscountHint' : 'admin.settings.payment.rechargeBonus.modeBonusHint') }}</p>
+      <div v-if="tiers.length" class="tier-head" aria-hidden="true"><span></span><span>{{ t('admin.settings.payment.rechargeBonus.minAmountLabel') }} ¥</span><span>{{ percentLabel }} %</span><span></span></div>
+      <p v-else class="tier-line" role="status">{{ t('admin.settings.payment.rechargeBonus.empty') }}</p>
+      <div v-for="(tier, index) in tiers" :key="index" class="ag-tier" data-testid="recharge-bonus-tier-row">
+        <FieldBand
+          :rooms="2"
+          :index="index + 1"
+          headed
+          :remove-label="t('admin.settings.payment.rechargeBonus.removeTier')"
+          remove-testid="recharge-bonus-tier-remove"
+          @remove="removeTier(index)"
         >
-          <button
-            v-for="option in modeOptions"
-            :key="option.value"
-            type="button"
-            :class="[
-              'rounded-md px-3 py-1 text-sm font-medium transition-colors',
-              currentMode === option.value
-                ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-                : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200',
-            ]"
-            :aria-pressed="currentMode === option.value"
-            :data-testid="`recharge-bonus-mode-${option.value}`"
-            @click="setMode(option.value)"
-          >
-            {{ option.label }}
-          </button>
-        </div>
-        <span class="text-xs text-gray-400 dark:text-gray-500">
-          {{ currentMode === 'discount'
-            ? t('admin.settings.payment.rechargeBonus.modeDiscountHint')
-            : t('admin.settings.payment.rechargeBonus.modeBonusHint') }}
-        </span>
-      </div>
-
-      <!-- 档位列表：紧凑表格 -->
-      <div
-        v-if="tiers.length === 0"
-        class="rounded-xl border border-dashed border-gray-300 px-4 py-3 text-sm text-gray-500 dark:border-dark-600 dark:text-gray-400"
-      >
-        {{ t('admin.settings.payment.rechargeBonus.empty') }}
-      </div>
-      <div v-else class="overflow-hidden rounded-xl border border-gray-200 dark:border-dark-600">
-        <div
-          class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-3 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-500 dark:bg-dark-800 dark:text-gray-400"
-        >
-          <span>{{ t('admin.settings.payment.rechargeBonus.minAmountLabel') }}</span>
-          <span>
-            {{ currentMode === 'discount'
-              ? t('admin.settings.payment.rechargeBonus.percentLabelDiscount')
-              : t('admin.settings.payment.rechargeBonus.percentLabel') }}
-          </span>
-          <span></span>
-        </div>
-        <div class="divide-y divide-gray-100 dark:divide-dark-700">
-          <div
-            v-for="(tier, index) in tiers"
-            :key="index"
-            class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-3 px-3 py-2"
-            data-testid="recharge-bonus-tier-row"
-          >
+          <FieldRoom :label="`${t('admin.settings.payment.rechargeBonus.minAmountLabel')} ¥`">
             <input
               :aria-label="t('admin.settings.payment.rechargeBonus.minAmountLabel') + ' ' + (index + 1)"
               :value="tier.min_amount ?? ''"
               type="number"
               step="0.01"
               min="0"
-              class="input py-2"
+              class="input"
               placeholder="100"
               data-testid="recharge-bonus-tier-min-input"
               @input="onMinAmountInput(index, $event)"
             />
-            <div class="relative">
-              <input
-                :aria-label="(currentMode === 'discount' ? t('admin.settings.payment.rechargeBonus.percentLabelDiscount') : t('admin.settings.payment.rechargeBonus.percentLabel')) + ' ' + (index + 1)"
-                :value="tier.bonus_percent ?? ''"
-                type="number"
-                step="0.01"
-                min="0"
-                :max="currentMode === 'discount' ? 99.99 : MAX_RECHARGE_BONUS_PERCENT"
-                :class="['input py-2', currentMode === 'discount' ? 'pr-16' : 'pr-8']"
-                placeholder="20"
-                data-testid="recharge-bonus-tier-percent-input"
-                @input="onPercentInput(index, $event)"
-              />
-              <span
-                class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-xs font-medium"
-                :class="currentMode === 'discount' ? 'text-red-600 dark:text-red-400' : 'text-gray-400'"
-              >{{ currentMode === 'discount' ? '% OFF' : '%' }}</span>
-            </div>
-            <button
-              type="button"
-              class="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-dark-700 dark:hover:text-red-400"
-              :title="t('admin.settings.payment.rechargeBonus.removeTier')"
-              data-testid="recharge-bonus-tier-remove"
-              @click="removeTier(index)"
-            >
-              <Icon name="x" size="sm" />
-            </button>
-            <p
-              v-if="rowError(index)"
-              class="col-span-3 -mt-1 text-xs text-red-600 dark:text-red-400"
-              data-testid="recharge-bonus-tier-error"
-            >
-              {{ t(`admin.settings.payment.rechargeBonus.${rowError(index)}`) }}
-            </p>
-            <p
-              v-else-if="rowIncomplete(index)"
-              class="col-span-3 -mt-1 text-xs text-gray-400 dark:text-gray-500"
-              data-testid="recharge-bonus-tier-incomplete"
-            >
-              {{ t('admin.settings.payment.rechargeBonus.incompleteRow') }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- 区间预览：单行内联 -->
-      <p
-        v-if="intervals.length > 0"
-        class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400"
-        data-testid="recharge-bonus-tier-preview"
-      >
-        <span class="font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.settings.payment.rechargeBonus.previewTitle') }}
-        </span>
-        <span
-          v-for="(interval, index) in intervals"
-          :key="index"
-          class="rounded-md bg-gray-100 px-2 py-0.5 dark:bg-dark-700"
-        >{{ intervalLabel(interval) }}</span>
-      </p>
-
-      <!-- 活动文案 -->
-      <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
-        <label :for="`${fieldId}-notice`" class="input-label">
-          {{ t('admin.settings.payment.rechargeBonus.noticeLabel') }}
-        </label>
-        <textarea :id="`${fieldId}-notice`"
-          :value="notice ?? ''"
-          rows="3"
-          class="input"
-          :placeholder="t('admin.settings.payment.rechargeBonus.noticePlaceholder')"
-          data-testid="recharge-bonus-notice-input"
-          @input="emit('update:notice', ($event.target as HTMLTextAreaElement).value)"
-        ></textarea>
-        <p class="mt-1 text-xs text-gray-400">
-          {{ t('admin.settings.payment.rechargeBonus.noticeHint') }}
+          </FieldRoom>
+          <FieldRoom :label="`${percentLabel} %`">
+            <input
+              :aria-label="percentLabel + ' ' + (index + 1)"
+              :value="tier.bonus_percent ?? ''"
+              type="number"
+              step="0.01"
+              min="0"
+              :max="currentMode === 'discount' ? 99.99 : MAX_RECHARGE_BONUS_PERCENT"
+              class="input"
+              placeholder="20"
+              data-testid="recharge-bonus-tier-percent-input"
+              @input="onPercentInput(index, $event)"
+            />
+          </FieldRoom>
+        </FieldBand>
+        <p v-if="rowError(index)" class="tier-note" data-tone="crit" role="alert" data-testid="recharge-bonus-tier-error">
+          {{ t(`admin.settings.payment.rechargeBonus.${rowError(index)}`) }}
+        </p>
+        <p v-else-if="rowIncomplete(index)" class="tier-note" data-testid="recharge-bonus-tier-incomplete">
+          {{ t('admin.settings.payment.rechargeBonus.incompleteRow') }}
         </p>
       </div>
+      <div class="ag-floor">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="tiers.length >= MAX_RECHARGE_BONUS_TIERS"
+          data-testid="recharge-bonus-tier-add"
+          @click="addTier"
+        >
+          <Icon name="plus" size="sm" aria-hidden="true" />
+          {{ t('admin.settings.payment.rechargeBonus.addTier') }}
+        </button>
+      </div>
+      <!-- What a customer gets at every amount, read off the rows above. -->
+      <p v-if="intervals.length" class="tier-line tier-ranges" data-testid="recharge-bonus-tier-preview" :aria-label="t('admin.settings.payment.rechargeBonus.previewTitle') + ': ' + intervals.map(intervalLabel).join(' · ')">
+        <span v-for="(interval, index) in intervals" :key="index">{{ intervalLabel(interval) }}</span>
+      </p>
+      <div class="ag-form">
+        <div class="ag-wide">
+          <label :for="`${fieldId}-notice`" class="input-label">{{ t('admin.settings.payment.rechargeBonus.noticeLabel') }}</label>
+          <textarea
+            :id="`${fieldId}-notice`"
+            :value="notice ?? ''"
+            rows="3"
+            class="input"
+            :placeholder="t('admin.settings.payment.rechargeBonus.noticePlaceholder')"
+            data-testid="recharge-bonus-notice-input"
+            @input="emit('update:notice', ($event.target as HTMLTextAreaElement).value)"
+          ></textarea>
+          <p class="input-hint">{{ t('admin.settings.payment.rechargeBonus.noticeHint') }}</p>
+        </div>
+      </div>
     </div>
-  </div>
+  </SetSection>
 </template>
 
 <script setup lang="ts">
 import { useId, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import SetSection from '@/components/common/SetSection.vue'
 import Icon from '@/components/icons/Icon.vue'
+import FieldBand from '@/components/admin/channel/FieldBand.vue'
+import FieldRoom from '@/components/admin/channel/FieldRoom.vue'
 import {
   MAX_RECHARGE_BONUS_PERCENT,
   MAX_RECHARGE_BONUS_TIERS,
@@ -220,6 +144,10 @@ const modeOptions = computed<{ value: RechargeBonusMode; label: string }[]>(() =
   { value: 'bonus', label: t('admin.settings.payment.rechargeBonus.modeBonus') },
   { value: 'discount', label: t('admin.settings.payment.rechargeBonus.modeDiscount') },
 ])
+
+const percentLabel = computed(() => t(currentMode.value === 'discount'
+  ? 'admin.settings.payment.rechargeBonus.percentLabelDiscount'
+  : 'admin.settings.payment.rechargeBonus.percentLabel'))
 
 const intervals = computed(() => describeRechargeBonusIntervals(sanitizeRechargeBonusTiersForSubmit(tiers.value)))
 
@@ -299,3 +227,17 @@ function intervalLabel(interval: RechargeBonusInterval): string {
     : t('admin.settings.payment.rechargeBonus.previewRange', { from, to, percent })
 }
 </script>
+
+<style scoped>
+.tier-modes { flex: 1; }
+:root body .tier-line:not(#ag) { margin: 0; padding: 12px 24px; line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+.tier-ranges { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 24px; }
+/* The names once over the rows, as in every list of this page; where the rooms stand in pairs each keeps its own name. */
+:root body .tier-head:not(#ag) { background: var(--ag-rule); }
+.tier-head { display: grid; grid-template-columns: calc(var(--ag-band) - 1px) repeat(2, minmax(0, 1fr)) calc(var(--ag-band) - 1px); gap: 1px; }
+:root body .tier-head > span:not(#ag) { display: grid; place-items: center; min-height: var(--ag-band); padding: 4px 8px; background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: 16px; text-align: center; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+@container settings (max-width: 39.99rem) { .tier-head { display: none; } }
+.ag-tier { display: grid; gap: 1px; background: var(--ag-rule) !important; }
+:root body .tier-note:not(#ag) { margin: 0; padding: 10px 24px; background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
+:root body .tier-note[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
+</style>

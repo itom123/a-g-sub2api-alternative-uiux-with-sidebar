@@ -1,27 +1,24 @@
 <template>
-  <div v-if="rows.length > 0" class="space-y-2">
-    <div v-for="(row, index) in rows" :key="getHeaderOverrideRowKey(row)">
-      <div class="flex items-center gap-2">
+  <!-- A ledger of headers: number, name, value, cross. Then what adds to it, then the four values the gateway can fill in itself. -->
+  <div class="ag-sections">
+    <div v-for="(row, index) in rows" :key="getHeaderOverrideRowKey(row)" class="header-row">
+      <div class="ag-tool-room header-rooms">
+        <span class="header-mark" aria-hidden="true">{{ index + 1 }}</span>
         <input
-          :aria-label="t('admin.accounts.headerOverride.namePlaceholder') + ' ' + (index + 1)"
           v-model="row.name"
           type="text"
-          class="input flex-1"
-          :class="isNameError(rowErrors[index]) ? errorInputClass : ''"
+          class="input"
+          :aria-label="t('admin.accounts.headerOverride.namePlaceholder') + ' ' + (index + 1)"
           :placeholder="t('admin.accounts.headerOverride.namePlaceholder')"
           :aria-invalid="isNameError(rowErrors[index])"
           spellcheck="false"
           autocomplete="off"
         />
         <input
-          :aria-label="t('admin.accounts.headerOverride.valuePlaceholder') + ' ' + (index + 1)"
           v-model="row.value"
           type="text"
-          class="input flex-1"
-          :class="[
-            isValueError(rowErrors[index]) ? errorInputClass : '',
-            hasVariable(row) ? 'font-mono text-[13px]' : ''
-          ]"
+          class="input"
+          :aria-label="t('admin.accounts.headerOverride.valuePlaceholder') + ' ' + (index + 1)"
           :placeholder="t('admin.accounts.headerOverride.valuePlaceholder')"
           :aria-invalid="isValueError(rowErrors[index])"
           spellcheck="false"
@@ -31,121 +28,66 @@
         />
         <button
           type="button"
-          class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+          class="btn btn-secondary"
           :aria-label="t('admin.accounts.headerOverride.removeRow')"
           :title="t('admin.accounts.headerOverride.removeRow')"
           @click="removeRow(index)"
         >
-          <Icon name="trash" size="sm" />
+          <Icon name="x" size="sm" />
         </button>
       </div>
-
-      <p
-        v-if="rowErrors[index]"
-        class="mt-1 flex items-start gap-1 text-xs text-red-600 dark:text-red-400"
-        data-testid="header-override-row-error"
-      >
-        <Icon name="exclamationCircle" size="compact" class="mt-0.5 flex-shrink-0" aria-hidden="true" />
-        <span>{{ t(`admin.accounts.headerOverride.${rowErrors[index]}`) }}</span>
+      <p v-if="rowErrors[index]" class="header-line" data-testid="header-override-row-error">
+        <span class="badge badge-danger">{{ t(`admin.accounts.headerOverride.${rowErrors[index]}`) }}</span>
       </p>
-      <p
-        v-else-if="rowPreviews[index]"
-        class="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400"
-        data-testid="header-override-row-preview"
-      >
-        <span class="flex-shrink-0">{{ t('admin.accounts.headerOverride.previewLabel') }}</span>
-        <code class="truncate rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-700 dark:bg-dark-700 dark:text-gray-200">
-          <span class="text-gray-500 dark:text-gray-400">{{ row.name.trim().toLowerCase() }}:</span>
+      <p v-else-if="rowPreviews[index]" class="header-line" data-testid="header-override-row-preview">
+        <span>{{ t('admin.accounts.headerOverride.previewLabel') }}</span>
+        <code>
+          <span>{{ row.name.trim().toLowerCase() }}:</span>
           <template v-for="(part, partIndex) in rowPreviews[index]" :key="partIndex">
-            <span
-              v-if="part.variable"
-              class="font-semibold text-primary-600 dark:text-primary-400"
-              :title="t(`admin.accounts.headerOverride.variables.${part.variable}.label`)"
-            >{{ part.text }}</span>
+            <strong v-if="part.variable" :title="t(`admin.accounts.headerOverride.variables.${part.variable}.label`)">{{ part.text }}</strong>
             <span v-else>{{ part.text }}</span>
           </template>
         </code>
       </p>
+      <p v-if="!allowVariables" class="input-hint">{{ t('admin.accounts.headerOverride.emptyValueHint') }}</p>
     </div>
-  </div>
 
-  <button
-    type="button"
-    class="w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
-    @click="addRow"
-  >
-    <Icon name="plus" size="sm" class="mr-1 inline" />
-    {{ t('admin.accounts.headerOverride.addRow') }}
-  </button>
-
-  <!-- 身份上报变量 -->
-  <div
-    v-if="allowVariables"
-    class="rounded-lg border border-gray-200 bg-gray-50/70 p-3 dark:border-dark-600 dark:bg-dark-700/40"
-    data-testid="header-override-variables"
-  >
-    <div class="flex items-center gap-1.5">
-      <Icon name="terminal" size="sm" class="text-primary-600 dark:text-primary-400" aria-hidden="true" />
-      <span class="text-sm font-medium text-gray-800 dark:text-gray-100">
-        {{ t('admin.accounts.headerOverride.variablesTitle') }}
-      </span>
-    </div>
-    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-      {{ t('admin.accounts.headerOverride.variablesHint') }}
-    </p>
-
-    <div class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-      <button
-        v-for="variable in HEADER_OVERRIDE_VARIABLES"
-        :key="variable"
-        type="button"
-        class="group flex items-start gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-left transition-colors hover:border-primary-400 hover:bg-primary-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-dark-500 dark:bg-dark-800 dark:hover:border-primary-500 dark:hover:bg-primary-900/20"
-        :data-testid="`header-override-variable-${variable}`"
-        @mousedown.prevent
-        @click="insertVariable(variable)"
-      >
-        <span class="min-w-0 flex-1">
-          <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <code class="rounded bg-primary-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">{{ headerOverrideVariableToken(variable) }}</code>
-            <span class="text-xs font-medium text-gray-800 dark:text-gray-100">
-              {{ t(`admin.accounts.headerOverride.variables.${variable}.label`) }}
-            </span>
-          </span>
-          <span class="mt-0.5 block text-[11px] leading-4 text-gray-500 dark:text-gray-400">
-            {{ t(`admin.accounts.headerOverride.variables.${variable}.desc`) }}
-          </span>
-        </span>
-        <Icon name="plus" size="compact" class="mt-0.5 flex-shrink-0 text-gray-300 transition-colors group-hover:text-primary-500 dark:text-dark-400" aria-hidden="true" />
+    <HeaderOverrideJsonTools :rows="rows" @update:rows="emit('update:rows', $event)">
+      <button type="button" class="btn btn-secondary" @click="addRow">
+        <Icon name="plus" size="sm" aria-hidden="true" />
+        {{ t('admin.accounts.headerOverride.addRow') }}
       </button>
-    </div>
+    </HeaderOverrideJsonTools>
 
-    <ul class="mt-2.5 space-y-1 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
-      <li v-for="note in VARIABLE_NOTES" :key="note" class="flex gap-1.5">
-        <span class="mt-1.5 h-1 w-1 flex-shrink-0 rounded-full bg-gray-400 dark:bg-dark-300"></span>
-        <span>{{ t(`admin.accounts.headerOverride.variableNotes.${note}`) }}</span>
-      </li>
-    </ul>
+    <!-- 身份上报变量 -->
+    <SetSection v-if="allowVariables" bare :level="4" :title="t('admin.accounts.headerOverride.variablesTitle')" data-testid="header-override-variables">
+      <div class="header-variables ag-rooms" data-full="4">
+        <button
+          v-for="variable in HEADER_OVERRIDE_VARIABLES"
+          :key="variable"
+          type="button"
+          class="header-variable"
+          :title="t(`admin.accounts.headerOverride.variables.${variable}.desc`)"
+          :data-testid="`header-override-variable-${variable}`"
+          @mousedown.prevent
+          @click="insertVariable(variable)"
+        >
+          <code>{{ headerOverrideVariableToken(variable) }}</code>
+          <span>{{ t(`admin.accounts.headerOverride.variables.${variable}.label`) }}</span>
+        </button>
+      </div>
+      <div class="input-hint header-notes">
+        <p>{{ t('admin.accounts.headerOverride.variablesHint') }}</p>
+        <p v-for="note in VARIABLE_NOTES" :key="note">{{ t(`admin.accounts.headerOverride.variableNotes.${note}`) }}</p>
+      </div>
+    </SetSection>
+    <p v-else class="header-line" data-testid="header-override-variables-unavailable">{{ t('admin.accounts.headerOverride.variablesUnavailable') }}</p>
   </div>
-  <p
-    v-else
-    class="flex items-start gap-1.5 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:bg-dark-700/40 dark:text-gray-400"
-    data-testid="header-override-variables-unavailable"
-  >
-    <Icon name="lock" size="compact" class="mt-0.5 flex-shrink-0" aria-hidden="true" />
-    <span>{{ t('admin.accounts.headerOverride.variablesUnavailable') }}</span>
-  </p>
-
-  <div class="flex flex-wrap gap-2">
-    <HeaderOverrideJsonTools :rows="rows" @update:rows="emit('update:rows', $event)" />
-  </div>
-
-  <p class="text-xs text-gray-500 dark:text-gray-400">
-    {{ t('admin.accounts.headerOverride.emptyValueHint') }}
-  </p>
 </template>
 
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import { computed, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
@@ -176,9 +118,6 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-
-const errorInputClass =
-  'border-red-400 focus:border-red-500 focus:ring-red-500/30 dark:border-red-500/70'
 
 const VARIABLE_NOTES = ['unresolved', 'apiKeyOnly', 'websocket'] as const
 
@@ -212,8 +151,6 @@ const isNameError = (error: HeaderOverrideRowError | null): boolean =>
   error !== null && NAME_ERRORS.has(error)
 const isValueError = (error: HeaderOverrideRowError | null): boolean =>
   error !== null && !NAME_ERRORS.has(error)
-
-const hasVariable = (row: HeaderOverrideRow): boolean => headerOverrideHasVariable(row.value)
 
 interface PreviewPart {
   text: string
@@ -280,3 +217,23 @@ const removeRow = (index: number) => {
   emit('update:rows', props.rows.filter((_, i) => i !== index))
 }
 </script>
+
+<style scoped>
+.header-row { container: header-row / inline-size; }
+:root body .header-rooms.ag-tool-room:not(#ag) { grid-template-columns: var(--ag-band) minmax(0, 1fr) minmax(0, 1fr) var(--ag-band); background: var(--ag-rule); }
+.header-mark { display: flex; align-items: center; justify-content: center; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
+:root body .header-rooms > .input:not(#ag):not(#ag) { padding: 0 12px; font-size: var(--ag-type-caption) !important; text-overflow: ellipsis; }
+:root body .header-rooms > .input[aria-invalid='true']:not(#ag):not(#ag) { outline: 1px solid var(--ag-crit); outline-offset: -5px; }
+.header-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; min-height: 32px; margin: 0; padding: 4px 12px; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; overflow-wrap: anywhere; }
+.ag-sections > .header-line { padding: 12px calc(var(--ag-u) * 1.5); border: 0; text-wrap: balance; }
+.header-variable { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; padding: 8px; font-size: var(--ag-type-caption); line-height: 16px; text-align: center; }
+.header-variable > code { font-weight: 700; }
+.header-variable:is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -5px; }
+.header-notes > p { margin: 0; }
+.header-notes > p + p { margin-top: 8px; }
+@container header-row (max-width: 30rem) {
+  :root body .header-rooms.ag-tool-room:not(#ag) { grid-auto-flow: row; grid-template-columns: var(--ag-band) minmax(0, 1fr) var(--ag-band); }
+  :root body .header-rooms > .header-mark:not(#ag):not(#ag) { grid-area: 1 / 1 / 3 / 2 !important; }
+  :root body .header-rooms > .btn:not(#ag):not(#ag) { grid-area: 1 / 3 / 3 / 4 !important; height: 100% !important; }
+}
+</style>

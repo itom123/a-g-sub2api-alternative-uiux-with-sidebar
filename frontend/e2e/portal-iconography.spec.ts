@@ -52,6 +52,8 @@ for (const theme of ['light', 'dark'] as const) {
       await page.evaluate(() => document.fonts.ready)
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       expect(new URL(page.url()).pathname, 'The actual page must render, not a guard redirect').toBe(path)
+      // Choices that wait in a fold are measured open, as people see them.
+      await page.locator('main.ag-workspace details:not([open]):has(.ag-segmented, .tabs)').evaluateAll(folds => folds.forEach(fold => { (fold as HTMLDetailsElement).open = true }))
       const results = await page.locator('main.ag-workspace').evaluate(root => {
         const visible = (el: Element) => Boolean(el.getClientRects().length) && getComputedStyle(el).visibility !== 'hidden'
         const icons = [...root.querySelectorAll<SVGSVGElement>('.ag-icon')].filter(visible)
@@ -70,7 +72,7 @@ for (const theme of ['light', 'dark'] as const) {
             return box.width < 23.9 || box.height < 23.9
               ? [{ name: el.dataset.agIcon, label: button.getAttribute('aria-label') || button.textContent?.trim(), class: button.className, ...box }] : []
           }),
-          layout: [...root.querySelectorAll('.card, .table-wrapper, .glaud-block, .ag-row-actions')].filter(visible).map(el => {
+          layout: [...root.querySelectorAll('.card, .table-wrapper, .glaud-fold, .ag-row-actions')].filter(visible).map(el => {
             const box = el.getBoundingClientRect()
             return { tag: el.tagName, class: el.className, x: box.x, y: box.y, width: box.width, height: box.height }
           }),
@@ -132,7 +134,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme} every settings section retains useful navigation icons and readable controls`, async ({ page }, info) => {
+  test(`${theme} every settings section keeps readable navigation and controls`, async ({ page }, info) => {
     await reviewViewport(page)
     const settled = trackPageReads(page)
     await page.route('**/setup/status', route => route.fulfill({ json: { code: 0, data: { needs_setup: false, step: 'complete' } } }))
@@ -149,9 +151,13 @@ for (const theme of ['light', 'dark'] as const) {
       await settled()
       await page.evaluate(() => document.fonts.ready)
       expect(await labelIssues(page.locator('main.ag-workspace')), await tab.innerText()).toEqual([])
-      const glyph = await tab.locator('.ag-icon').boundingBox()
-      expect(glyph!.width).toBeGreaterThanOrEqual(19)
-      expect(glyph!.height).toBeGreaterThanOrEqual(19)
+      // The nine tabs carry no glyph any more (it had to be 19px): the word is the whole tab, so it stands uncut on one line.
+      expect(await tab.evaluate(el => {
+        const words = document.createRange()
+        words.selectNodeContents(el)
+        const word = words.getBoundingClientRect(), box = el.getBoundingClientRect()
+        return word.width > 0 && word.height < 32 && word.left >= box.left && word.right <= box.right
+      }), await tab.innerText()).toBe(true)
       await info.attach(`settings-layout-${await tab.getAttribute('id')}`, { body: JSON.stringify(await page.locator('main.ag-workspace').evaluate(root => ({
         scrollX, scrollWidth: document.documentElement.scrollWidth, width: innerWidth,
         outside: [...root.querySelectorAll<HTMLElement>('*')].filter(el => el.getClientRects().length && el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('.settings-tabs-scroll')).slice(0, 20).map(el => ({ class: el.className, x: el.getBoundingClientRect().left, width: el.getBoundingClientRect().width, scroll: el.scrollWidth })),

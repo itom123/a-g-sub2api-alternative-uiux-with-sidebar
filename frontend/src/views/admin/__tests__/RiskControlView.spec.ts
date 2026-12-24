@@ -15,6 +15,7 @@ const {
   getGroups,
   getProxies,
   testAPIKeys,
+  unbanUser,
   showError,
   showSuccess,
 } = vi.hoisted(() => ({
@@ -26,6 +27,7 @@ const {
   getGroups: vi.fn(),
   getProxies: vi.fn(),
   testAPIKeys: vi.fn(),
+  unbanUser: vi.fn(),
   showError: vi.fn(),
   showSuccess: vi.fn(),
 }))
@@ -41,7 +43,7 @@ vi.mock('@/api/admin', () => ({
       testAPIKeys,
       deleteFlaggedHash: vi.fn(),
       clearFlaggedHashes: vi.fn(),
-      unbanUser: vi.fn(),
+      unbanUser,
     },
     groups: {
       getAll: getGroups,
@@ -69,9 +71,8 @@ vi.mock('vue-i18n', async () => {
     ...actual,
     useI18n: () => ({
       t: (key: string, params?: Record<string, string | number>) => {
-        if (key === 'admin.riskControl.preBlockAPIKeyLoadSummary') {
-          return `同步并发 ${params?.active} / 可用 Key ${params?.available}，累计 ${params?.total} 次，worker：${params?.workerActive} / ${params?.workerTotal}`
-        }
+        if (key === 'admin.riskControl.preBlockCalls') return `累计 ${params?.count} 次`
+        if (key === 'admin.riskControl.workersBusy') return `Worker ${params?.active} / ${params?.total}`
         return key.replace(/\{(\w+)\}/g, (_, token) => String(params?.[token] ?? `{${token}}`))
       },
     }),
@@ -189,6 +190,10 @@ const ModelWhitelistSelectorStub = defineComponent({
   },
 })
 
+/** The settings are six tabs; the keys, the engine and the thresholds each have their own. */
+const openTab = (wrapper: VueWrapper, tab: string) => findButtonByText(wrapper, `admin.riskControl.tabs.${tab}`).trigger('click')
+const resultBadge = (wrapper: VueWrapper, label: string) => wrapper.findAll('[data-test="risk-result"]').find((el) => el.text() === label)
+
 function findButtonByText(wrapper: VueWrapper, text: string): DOMWrapper<HTMLButtonElement> {
   const button = wrapper.findAll<HTMLButtonElement>('button').find((item) => item.text().includes(text))
   if (!button) {
@@ -208,6 +213,7 @@ describe('admin RiskControlView', () => {
     showError.mockReset()
     showSuccess.mockReset()
     testAPIKeys.mockReset()
+    unbanUser.mockReset()
 
     getConfig.mockResolvedValue(baseConfig())
     getStatus.mockResolvedValue(runtimeStatus())
@@ -243,20 +249,25 @@ describe('admin RiskControlView', () => {
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
     await flushPromises()
     await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
-    const engine = () => wrapper.findComponent('[data-test="audit-engine-select"]')
+    const chooseEngine = async (engine: string) => {
+      await openTab(wrapper, 'basic')
+      wrapper.findComponent('[data-test="audit-engine-select"]').vm.$emit('update:modelValue', engine)
+      await openTab(wrapper, 'keys')
+      await flushPromises()
+    }
     const keyPanel = () => wrapper.get('[data-test="audit-key-statuses"]')
+    await openTab(wrapper, 'keys')
     expect(keyPanel().text()).toContain(profiles[activeEngine].api_key_statuses[0].masked)
-    engine().vm.$emit('update:modelValue', otherEngine)
-    await flushPromises()
+    await chooseEngine(otherEngine)
     expect(keyPanel().text()).toContain(profiles[otherEngine].api_key_statuses[0].masked)
     expect(keyPanel().text()).not.toContain(profiles[activeEngine].api_key_statuses[0].masked)
     expect(keyPanel().text()).toContain(otherEngine === 'openai' ? 'admin.riskControl.apiKeyStatusFrozen' : 'admin.riskControl.apiKeyStatusOk')
-    await findButtonByText(wrapper, 'admin.riskControl.refreshStatus').trigger('click')
+    await wrapper.get('button[aria-label^="admin.riskControl.refreshStatus"]').trigger('click')
     await flushPromises()
+    expect(getStatus).toHaveBeenCalledTimes(2)
     expect(keyPanel().text()).toContain(profiles[otherEngine].api_key_statuses[0].masked)
     expect(keyPanel().text()).not.toContain(profiles[activeEngine].api_key_statuses[0].masked)
-    engine().vm.$emit('update:modelValue', activeEngine)
-    await flushPromises()
+    await chooseEngine(activeEngine)
     expect(keyPanel().text()).toContain(profiles[activeEngine].api_key_statuses[0].masked)
     expect(keyPanel().text()).not.toContain(profiles[otherEngine].api_key_statuses[0].masked)
     expect(updateConfig).not.toHaveBeenCalled()
@@ -278,10 +289,12 @@ describe('admin RiskControlView', () => {
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
     await flushPromises()
 
-    const badge = wrapper.findAll('span.rounded-md').find((el) => el.text() === 'admin.riskControl.action.imageSafety')
+    // A refusal by the provider is a hit that needs a look; a failed audit is a plain state.
+    const badge = resultBadge(wrapper, 'admin.riskControl.action.imageSafety')
     expect(badge).toBeDefined()
-    expect(badge!.classes()).toContain('bg-pink-100')
-    expect(badge!.classes()).not.toContain('bg-amber-100')
+    expect(badge!.classes()).toContain('badge-warning')
+    expect(badge!.classes()).not.toContain('badge-gray')
+    expect(wrapper.text()).toContain('admin.riskControl.violationNotCounted')
   })
 
   it('renders claude_safeguard and openai_safety badges and shows both prompt and upstream detail in modal', async () => {
@@ -314,18 +327,82 @@ describe('admin RiskControlView', () => {
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
     await flushPromises()
 
-    const sgBadge = wrapper.findAll('span.rounded-md').find((el) => el.text() === 'admin.riskControl.action.claudeSafeguard')
+    const sgBadge = resultBadge(wrapper, 'admin.riskControl.action.claudeSafeguard')
     expect(sgBadge).toBeDefined()
-    expect(sgBadge!.classes()).toContain('bg-red-100')
+    expect(sgBadge!.classes()).toContain('badge-danger')
 
-    const oaiBadge = wrapper.findAll('span.rounded-md').find((el) => el.text() === 'admin.riskControl.action.openaiSafety')
+    const oaiBadge = resultBadge(wrapper, 'admin.riskControl.action.openaiSafety')
     expect(oaiBadge).toBeDefined()
-    expect(oaiBadge!.classes()).toContain('bg-pink-100')
+    expect(oaiBadge!.classes()).toContain('badge-warning')
 
-    await findButtonByText(wrapper, 'audit https://target.example.com/api/login').trigger('click')
+    await wrapper.findAll('button[aria-label="common.view"]')[0].trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('audit https://target.example.com/api/login')
     expect(wrapper.get('[data-test="input-detail-upstream-error"]').text()).toContain('This request triggered cyber-related safeguards.')
+    wrapper.unmount()
+  })
+
+  it('lifts a ban where the record is read, and in every row of that user', async () => {
+    const row = (id: number): ContentModerationLog => ({
+      engine_meta: null, id, request_id: `req-${id}`, user_id: 100, user_email: 'u@example.com',
+      api_key_id: 9, api_key_name: 'key', group_id: 7, group_name: 'claude', endpoint: '/v1/messages',
+      provider: 'anthropic', model: 'claude-opus-4-6', mode: 'pre_block', action: 'block', flagged: true,
+      highest_category: 'violence', highest_score: 0.99, matched_keyword: '', category_scores: {}, threshold_snapshot: {},
+      input_excerpt: 'text', upstream_latency_ms: null, error: '', violation_count: 10, auto_banned: true, email_sent: true,
+      user_status: 'disabled', queue_delay_ms: null, created_at: '2026-12-19T00:00:00Z',
+    })
+    listLogs.mockResolvedValue({ items: [row(1), row(2)], total: 2, page: 1, page_size: 20, pages: 1 })
+    unbanUser.mockResolvedValue({ user_id: 100, status: 'active' })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    const inRows = () => wrapper.findAll('button[aria-label="admin.riskControl.unbanUser"]')
+    expect(inRows()).toHaveLength(2)
+
+    await wrapper.findAll('button[aria-label="common.view"]')[0].trigger('click')
+    const inDetail = () => wrapper.findAll('button').filter((button) => button.text() === 'admin.riskControl.unbanUser')
+    expect(inDetail()).toHaveLength(1)
+    await inDetail()[0].trigger('click')
+    await flushPromises()
+
+    expect(unbanUser).toHaveBeenCalledOnce()
+    expect(unbanUser).toHaveBeenCalledWith(100)
+    expect(inDetail()).toHaveLength(0)
+    expect(inRows()).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('says that nothing could be read instead of showing "off", and offers no settings to save over', async () => {
+    getStatus.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    const failed = wrapper.get('[data-test="risk-load-failed"]')
+    expect(failed.get('[role="alert"]').text()).toBe('admin.riskControl.loadFailed')
+    expect(wrapper.text()).not.toContain('admin.riskControl.overview.disabled')
+    expect(wrapper.text()).not.toContain('admin.riskControl.openSettings')
+
+    listLogs.mockRejectedValueOnce(new Error('offline'))
+    await failed.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="risk-load-failed"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('admin.riskControl.openSettings')
+    expect(wrapper.text()).toContain('admin.riskControl.logsFailed')
+    expect(wrapper.text()).not.toContain('admin.riskControl.emptyLogs')
+    wrapper.unmount()
+  })
+
+  it('says on the closed key tab how many keys are out of use', async () => {
+    getStatus.mockResolvedValue({ ...runtimeStatus(), api_key_statuses: [
+      { key_hash: 'a', masked: '********oa01', configured: true, status: 'ok' },
+      { key_hash: 'b', masked: '********oa02', configured: true, status: 'frozen' },
+      { key_hash: 'c', masked: '********oa03', configured: true, status: 'error' },
+    ] })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
+    const tab = (name: string) => wrapper.findAll('[role="tab"]').find((item) => item.text().includes(`admin.riskControl.tabs.${name}`))!
+    expect(tab('basic').attributes('aria-selected')).toBe('true')
+    expect(tab('keys').text()).toContain('2')
+    expect(tab('rules').text()).toBe('admin.riskControl.tabs.rules')
     wrapper.unmount()
   })
 
@@ -335,6 +412,7 @@ describe('admin RiskControlView', () => {
     await flushPromises()
     await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
     wrapper.findComponent('[data-test="audit-engine-select"]').vm.$emit('update:modelValue', 'typesafe')
+    await openTab(wrapper, 'keys')
     await flushPromises()
     expect(wrapper.get('[data-test="audit-key-statuses"]').text()).toContain('admin.riskControl.apiKeyHealthEmpty')
     expect(wrapper.get('[data-test="audit-key-statuses"]').text()).not.toContain('********oa01')
@@ -347,22 +425,22 @@ describe('admin RiskControlView', () => {
     await flushPromises()
     await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
     await wrapper.get('[data-test="audit-base-url"]').setValue('https://openai-edited.example')
-    await findButtonByText(wrapper, 'admin.riskControl.tabs.riskThresholds').trigger('click')
+    await openTab(wrapper, 'rules')
     await wrapper.get('[data-test="risk-threshold-sexual"]').setValue('73')
-    await findButtonByText(wrapper, 'admin.riskControl.tabs.basic').trigger('click')
+    await openTab(wrapper, 'basic')
     const engine = () => wrapper.findComponent('[data-test="audit-engine-select"]')
     engine().vm.$emit('update:modelValue', 'typesafe')
     await flushPromises()
     expect((wrapper.get('[data-test="audit-model"]').element as HTMLInputElement).value).toBe('jev-latest')
     await wrapper.get('[data-test="audit-base-url"]').setValue('https://typesafe-edited.example')
-    await findButtonByText(wrapper, 'admin.riskControl.tabs.riskThresholds').trigger('click')
+    await openTab(wrapper, 'rules')
     expect((wrapper.get('[data-test="risk-threshold-sexual"]').element as HTMLInputElement).value).toBe('65')
     await wrapper.get('[data-test="risk-threshold-sexual"]').setValue('91')
-    await findButtonByText(wrapper, 'admin.riskControl.tabs.basic').trigger('click')
+    await openTab(wrapper, 'basic')
     engine().vm.$emit('update:modelValue', 'openai')
     await flushPromises()
     expect((wrapper.get('[data-test="audit-base-url"]').element as HTMLInputElement).value).toBe('https://openai-edited.example')
-    await findButtonByText(wrapper, 'admin.riskControl.saveConfig').trigger('click')
+    await findButtonByText(wrapper, 'common.save').trigger('click')
     await flushPromises()
     expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({ engine: 'openai', engine_configs: {
       openai: expect.objectContaining({ base_url: 'https://openai-edited.example', thresholds: expect.objectContaining({ sexual: 0.73 }) }),
@@ -378,6 +456,7 @@ describe('admin RiskControlView', () => {
     await flushPromises()
     await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
     wrapper.findComponent('[data-test="audit-engine-select"]').vm.$emit('update:modelValue', 'typesafe')
+    await openTab(wrapper, 'keys')
     await flushPromises()
     await wrapper.get('textarea[autocomplete="new-password"]').setValue('test-only-key')
     await findButtonByText(wrapper, 'admin.riskControl.testInputApiKeys').trigger('click')
@@ -393,7 +472,7 @@ describe('admin RiskControlView', () => {
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
     await flushPromises()
     await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
-    await findButtonByText(wrapper, 'admin.riskControl.tabs.riskThresholds').trigger('click')
+    await openTab(wrapper, 'rules')
     expect((wrapper.get('[data-test="risk-threshold-sexual"]').element as HTMLInputElement).value).toBe('80')
     await findButtonByText(wrapper, 'admin.riskControl.riskThresholdReset').trigger('click')
     const defaults = {
@@ -428,10 +507,10 @@ describe('admin RiskControlView', () => {
     await flushPromises()
 
     await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
-    await findButtonByText(wrapper, 'admin.riskControl.tabs.scope').trigger('click')
+    await openTab(wrapper, 'scope')
     await findButtonByText(wrapper, 'admin.riskControl.modelFilterInclude').trigger('click')
     await wrapper.get('[data-test="model-filter-input"]').setValue('gpt-5.5, gpt-5.4')
-    await findButtonByText(wrapper, 'admin.riskControl.saveConfig').trigger('click')
+    await findButtonByText(wrapper, 'common.save').trigger('click')
     await flushPromises()
 
     expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
@@ -462,10 +541,10 @@ describe('admin RiskControlView', () => {
     await flushPromises()
 
     await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
-    await findButtonByText(wrapper, 'admin.riskControl.tabs.riskThresholds').trigger('click')
+    await openTab(wrapper, 'rules')
     await wrapper.get('[data-test="risk-threshold-sexual"]').setValue('72')
     await wrapper.get('[data-test="risk-threshold-harassment"]').setValue('99')
-    await findButtonByText(wrapper, 'admin.riskControl.saveConfig').trigger('click')
+    await findButtonByText(wrapper, 'common.save').trigger('click')
     await flushPromises()
 
     expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
@@ -502,11 +581,14 @@ describe('admin RiskControlView', () => {
 
     await flushPromises()
 
-    expect(wrapper.text()).toContain('admin.riskControl.workerStatusHint')
-    expect(wrapper.text()).not.toContain('admin.riskControl.preBlockSyncStatus')
+    const runtime = wrapper.get('[data-test="worker-runtime"]')
+    expect(runtime.attributes('aria-label')).toBe('admin.riskControl.workerStatus')
+    expect(runtime.attributes('title')).toBe('admin.riskControl.workerStatusHint')
+    expect(runtime.text()).toContain('12')
+    expect(runtime.text()).toContain('2 / 32,768')
+    expect(wrapper.find('[data-test="pre-block-metric-grid"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="pre-block-api-key-load-card"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('admin.riskControl.records')
-    expect(wrapper.text()).toContain('12')
-    expect(wrapper.text()).toContain('2 / 32,768')
   })
 
   it('shows pre-block synchronous moderation metrics separately from worker queue', async () => {
@@ -570,42 +652,24 @@ describe('admin RiskControlView', () => {
 
     await flushPromises()
 
-    expect(wrapper.text()).toContain('admin.riskControl.preBlockSyncStatus')
-    expect(wrapper.text()).toContain('admin.riskControl.preBlockSyncHint')
-    expect(wrapper.text()).not.toContain('admin.riskControl.workerStatus')
+    const metrics = wrapper.get('[data-test="pre-block-metric-grid"]')
+    expect(metrics.attributes('aria-label')).toBe('admin.riskControl.preBlockSyncStatus')
+    expect(metrics.attributes('title')).toBe('admin.riskControl.preBlockSyncHint')
+    expect(metrics.findAll('dt')).toHaveLength(4)
+    const metricValues = metrics.findAll('dt + dd').map((item) => item.text())
+    expect(metricValues).toEqual(['128', '8', '1', '86 ms'])
+    expect(metrics.text()).toContain('120')
+    expect(wrapper.find('[data-test="worker-runtime"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('admin.riskControl.records')
-    expect(wrapper.text()).toContain('128')
-    expect(wrapper.text()).toContain('120')
-    expect(wrapper.text()).toContain('8')
-    expect(wrapper.text()).toContain('86 ms')
-    expect(wrapper.text()).toContain('admin.riskControl.preBlockAPIKeyLoad')
-    expect(wrapper.text()).toContain('sk-...one')
-    expect(wrapper.text()).toContain('sk-...two')
-    expect(wrapper.text()).toContain('72')
-    expect(wrapper.text()).toContain('56')
-    expect(wrapper.text()).toContain('同步并发 2 / 可用 Key 2，累计 128 次，worker：3 / 7')
 
-    const runtimeCards = wrapper.get('[data-test="pre-block-runtime-cards"]')
-    const syncCard = wrapper.get('[data-test="pre-block-sync-card"]')
     const apiKeyLoadCard = wrapper.get('[data-test="pre-block-api-key-load-card"]')
-
-    expect(runtimeCards.classes()).toEqual(expect.arrayContaining([
-      'grid',
-      'grid-cols-1',
-      'xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]',
-    ]))
-    expect(syncCard.element.parentElement).toBe(runtimeCards.element)
-    expect(apiKeyLoadCard.element.parentElement).toBe(runtimeCards.element)
-    expect(syncCard.classes()).toContain('card')
-    expect(apiKeyLoadCard.classes()).toContain('card')
-    expect(syncCard.get('h2').text()).toBe('admin.riskControl.preBlockSyncStatus')
-    expect(syncCard.text()).toContain('admin.riskControl.preBlockSyncHint')
     expect(apiKeyLoadCard.get('h2').text()).toBe('admin.riskControl.preBlockAPIKeyLoad')
-    expect(apiKeyLoadCard.text()).toContain('admin.riskControl.preBlockAPIKeyLoadHint')
-    expect(wrapper.get('[data-test="pre-block-api-key-load-list"]').classes()).toEqual(expect.arrayContaining([
-      'max-h-[280px]',
-      'overflow-y-auto',
-    ]))
+    expect(apiKeyLoadCard.find('[title="admin.riskControl.preBlockAPIKeyLoadHint"]').exists()).toBe(true)
+    // The calls through all keys, and how many async workers are busy beside them.
+    expect(apiKeyLoadCard.text()).toContain('累计 128 次')
+    expect(apiKeyLoadCard.text()).toContain('Worker 3 / 7')
+    const loads = wrapper.get('[data-test="pre-block-api-key-load-list"]').text()
+    for (const part of ['sk-...one', '72', '84 ms', '80 ms', 'sk-...two', '56', '90 ms', '92 ms']) expect(loads).toContain(part)
   })
 
   it('loads and saves excluded_account_ids under scope settings', async () => {
@@ -652,7 +716,7 @@ describe('admin RiskControlView', () => {
     expect(wrapper.get('[data-test="excluded-accounts-overview"]').text()).toContain('Anthropic-OAuth-1')
 
     await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
-    await findButtonByText(wrapper, 'admin.riskControl.tabs.scope').trigger('click')
+    await openTab(wrapper, 'scope')
 
     const searchInput = wrapper.get('[data-test="excluded-account-search"]')
     await searchInput.trigger('focus')
@@ -666,7 +730,7 @@ describe('admin RiskControlView', () => {
     })
 
     await wrapper.get('[data-test="excluded-account-option-202"]').trigger('click')
-    await findButtonByText(wrapper, 'admin.riskControl.saveConfig').trigger('click')
+    await findButtonByText(wrapper, 'common.save').trigger('click')
     await flushPromises()
 
     expect(updateConfig).toHaveBeenCalledWith(

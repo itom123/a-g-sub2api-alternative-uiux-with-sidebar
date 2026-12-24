@@ -1,22 +1,25 @@
 <template>
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+  <!-- One cell of a form: once now (the arrow), or after every probe (the switch). -->
+  <SettingRow :label="t(allowAuto ? 'admin.accounts.upstreamBilling.autoSyncGroup' : 'admin.accounts.upstreamBilling.syncGroup')" :hint="allowAuto ? t('admin.accounts.upstreamBilling.autoSyncGroupHint') : undefined">
     <button
       type="button"
-      class="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400"
+      class="ag-row-action"
       :disabled="!source || loading"
-      :title="!source ? t('admin.accounts.upstreamBilling.groupCredentials') : undefined"
+      :aria-busy="loading || undefined"
+      :aria-label="t('admin.accounts.upstreamBilling.syncGroup')"
+      :title="t(source ? 'admin.accounts.upstreamBilling.syncGroup' : 'admin.accounts.upstreamBilling.groupCredentials')"
       @click="sync"
     >
-      <Icon name="refresh" size="xs" :class="{ 'animate-spin': loading }" />
-      {{ t('admin.accounts.upstreamBilling.syncGroup') }}
+      <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" aria-hidden="true" />
     </button>
-    <label v-if="allowAuto" class="inline-flex items-center gap-2 text-xs text-gray-700 dark:text-gray-200"
-      :title="t('admin.accounts.upstreamBilling.autoSyncGroupHint')">
-      {{ t('admin.accounts.upstreamBilling.autoSyncGroup') }}
-      <Toggle v-model="auto" data-testid="upstream-billing-group-sync"
-        :aria-label="t('admin.accounts.upstreamBilling.autoSyncGroup')" />
-    </label>
-  </div>
+    <Toggle
+      v-if="allowAuto"
+      v-model="auto"
+      compact
+      data-testid="upstream-billing-group-sync"
+      :aria-label="t('admin.accounts.upstreamBilling.autoSyncGroup')"
+    />
+  </SettingRow>
 </template>
 
 <script setup lang="ts">
@@ -25,6 +28,7 @@ import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { UpstreamGroupSource } from '@/api/admin/accounts'
 import Icon from '@/components/icons/Icon.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import { useAppStore } from '@/stores/app'
 

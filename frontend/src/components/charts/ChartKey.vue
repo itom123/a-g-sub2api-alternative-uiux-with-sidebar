@@ -2,7 +2,8 @@
   <!-- A chart's key (ag-system.css §26): the admin dashboard's separate array of series, each with its drawn line or fill,
        its name, its value (the range's, or the hovered bucket's) and its share, outside the canvas. Two layouts:
        'list' beside a plot (the admin token chart), 'cells' above or below one where room is short (an equal-width array
-       that wraps on phones, a leftover cell spanning the row). Series the reader can hide are square checkboxes. -->
+       that wraps on phones, a leftover cell spanning the row). Series the reader can hide are square checkboxes; a list
+       that chooses what the rooms beside it show marks the chosen row at the wall. -->
   <div ref="root" class="ag-chart-key" :data-layout="layout" :data-toggle="toggleable || undefined" :data-share="hasShare || undefined" data-testid="chart-key">
     <template v-if="layout === 'list'">
       <template v-for="(section, sectionIndex) in sections" :key="section.key">
@@ -16,20 +17,20 @@
         <ol class="ag-chart-key-rows" :aria-label="section.title">
           <li v-for="row in section.rows" :key="row.key" :data-series="row.key">
             <component
-              :is="canToggle(row) ? 'button' : 'div'"
+              :is="canToggle(row) || picks ? 'button' : 'div'"
               v-bind="rowAttrs(row)"
               class="ag-chart-key-row"
               :data-hidden="row.hidden || undefined"
               :data-active="active === row.key || undefined"
-              @click="canToggle(row) && emit('toggle', row.key)"
+              @click="press(row)"
               @pointerenter="emit('highlight', row.key)"
               @pointerleave="emit('highlight', null)"
               @focus="emit('highlight', row.key)"
               @blur="emit('highlight', null)"
             >
               <span v-if="toggleable" class="ag-chart-key-checkcell"><i v-if="canToggle(row)" class="ag-check" aria-hidden="true" /></span>
-              <KeySwatch :row="row" />
-              <span class="ag-chart-key-name"><Icon v-if="row.tone" :name="row.tone === 'crit' ? 'xCircle' : 'exclamationTriangle'" size="xs" class="ag-chart-key-tone" :data-tone="row.tone" aria-hidden="true" /><span>{{ row.label }}</span></span>
+              <KeySwatch v-if="row.colour" :row="row" /><span v-else />
+              <span class="ag-chart-key-name" :title="row.label"><Icon v-if="row.tone" :name="row.tone === 'crit' ? 'xCircle' : 'exclamationTriangle'" size="xs" class="ag-chart-key-tone" :data-tone="row.tone" aria-hidden="true" /><span>{{ row.label }}</span></span>
               <span class="ag-chart-key-value">{{ row.value }}</span>
               <span v-if="hasShare" class="ag-chart-key-share">{{ row.share ?? '' }}</span>
             </component>
@@ -51,7 +52,7 @@
             class="ag-chart-key-cell"
             :data-hidden="row.hidden || undefined"
             :data-active="active === row.key || undefined"
-            @click="canToggle(row) && emit('toggle', row.key)"
+            @click="press(row)"
             @pointerenter="emit('highlight', row.key)"
             @pointerleave="emit('highlight', null)"
             @focus="emit('highlight', row.key)"
@@ -92,8 +93,12 @@ const props = withDefaults(defineProps<{
   label?: string
   /** Cells only: the line naming what the values are (range or time); off where a card is short (ops). */
   strap?: boolean
-}>(), { layout: 'list', captionTestid: undefined, footer: '', toggle: false, active: null, label: '', strap: true })
-const emit = defineEmits<{ toggle: [key: string]; highlight: [key: string | null] }>()
+  /** List only: the rows choose what the rooms beside them show, and this one is chosen. */
+  chosen?: string | null
+  /** Each choosing row's test id is this and its key. */
+  pickTestid?: string
+}>(), { layout: 'list', captionTestid: undefined, footer: '', toggle: false, active: null, label: '', strap: true, chosen: undefined, pickTestid: undefined })
+const emit = defineEmits<{ toggle: [key: string]; highlight: [key: string | null]; pick: [key: string] }>()
 
 const cells = computed(() => props.sections.flatMap((section) => section.rows))
 const root = ref<HTMLElement | null>(null)
@@ -119,6 +124,11 @@ const lastSpan = computed(() => {
 const hasShare = computed(() => props.sections.some((section) => section.shareLabel !== undefined))
 const toggleable = computed(() => props.toggle && cells.value.some((row) => row.toggle !== false))
 const canToggle = (row: ChartKeyRow) => props.toggle && row.toggle !== false
+const picks = computed(() => props.chosen !== undefined)
+function press(row: ChartKeyRow) {
+  if (canToggle(row)) emit('toggle', row.key)
+  else if (picks.value) emit('pick', row.key)
+}
 /** Caption type (12px JetBrains Mono): 7.2px a Latin character, 12px a CJK one, which may break anywhere. */
 const LATIN = 7.2
 const CJK = 12
@@ -132,8 +142,9 @@ function cellNeed(label: string, box: boolean, tone: boolean): number {
   return Math.ceil(marks + Math.max(longest, wide(label) / 2) + 2)
 }
 function rowAttrs(row: ChartKeyRow) {
-  if (!canToggle(row)) return {}
-  return { type: 'button', role: 'checkbox', 'aria-checked': row.hidden ? 'false' : 'true' }
+  if (canToggle(row)) return { type: 'button', role: 'checkbox', 'aria-checked': row.hidden ? 'false' : 'true' }
+  if (picks.value) return { type: 'button', 'aria-pressed': props.chosen === row.key ? 'true' : 'false', 'data-testid': props.pickTestid ? `${props.pickTestid}-${row.key}` : undefined }
+  return {}
 }
 
 /** The series' mark as the chart draws it: a line with its dash, or a filled square with its pattern. */
@@ -151,3 +162,33 @@ const KeySwatch = defineComponent({
   },
 })
 </script>
+
+<style scoped>
+/* A key's rows are 40px in a list and 64px in cells, whatever they hold, so keys side by side keep one pitch. A name takes
+   one line; what does not fit is its hint. */
+:root body .ag-chart-key[data-layout='list']:not(#ag) { flex: 1; border: 0 !important; }
+:root body .ag-chart-key[data-layout='list'] .ag-chart-key-row:not(#ag):not(#ag) { position: relative; height: var(--ag-control); min-height: var(--ag-control); }
+/* Lists that stand one above the other share their columns: 40px of marks, the name, the figure, the share (the same in
+   AdminUserTrendPanel). In a narrow room the share takes its figure's width and the name has the rest. */
+:root body .ag-chart-key[data-layout='list'][data-share] .ag-chart-key-row:not(#ag):not(#ag) { --share: 60px; grid-template-columns: 24px minmax(0, 1fr) auto var(--share); }
+:root body .ag-chart-key[data-layout='list'][data-share][data-toggle] .ag-chart-key-row:not(#ag):not(#ag) { grid-template-columns: 16px 24px minmax(0, 1fr) auto var(--share); }
+@media (max-width: 1279px) { :root body .ag-chart-key[data-layout='list'][data-share] .ag-chart-key-row:not(#ag):not(#ag) { --share: 44px; } }
+:root body .ag-chart-key[data-layout='list'] .ag-chart-key-name:not(#ag) { white-space: nowrap; }
+/* Narrow phones: the kinds of token are two short words, one under the other rather than cut. */
+@media (max-width: 389px) {
+  :root body .ag-chart-key[data-layout='list'] .ag-chart-key-row:not(#ag):not(#ag) { padding-inline: 16px; }
+  :root body .ag-chart-key[data-layout='list'][data-toggle] .ag-chart-key-name:not(#ag):not(#ag) { white-space: normal; line-height: 16px; }
+}
+:root body .ag-chart-key[data-layout='list'] .ag-chart-key-name > span:not(#ag) { overflow: hidden; text-overflow: ellipsis; }
+:root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell:not(#ag):not(#ag) { align-content: center; justify-content: center; justify-items: center; gap: 0; box-sizing: border-box; min-height: 64px; padding: 8px; text-align: center; }
+:root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell-name:not(#ag) { align-items: center; line-height: 20px; }
+:root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell-name > :is(.ag-check, .ag-chart-key-swatch, .ag-chart-key-fill, .ag-chart-key-tone):not(#ag) { margin-top: 0; }
+:root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell-value:not(#ag) { justify-content: center; }
+:root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cells:not(#ag):not(#ag) { background: var(--ag-rule) !important; }
+/* The chosen row carries the zone's bar at the wall, as a chosen tab does at its head. */
+:root body .ag-chart-key-row[aria-pressed]:not(#ag):not(#ag) { background: transparent !important; }
+:root body .ag-chart-key-row[aria-pressed] *:not(#ag) { background: transparent !important; }
+:root body .ag-chart-key-row[aria-pressed='true']:not(#ag)::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ag-zone); }
+:root body .ag-chart-key-row[aria-pressed='true'] .ag-chart-key-name:not(#ag) { font-weight: 700; }
+:root body .ag-chart-key-row[aria-pressed]:hover .ag-chart-key-name > span:not(#ag) { text-decoration: underline; text-underline-offset: 4px; }
+</style>

@@ -89,3 +89,6 @@ export type DashboardTrend = TrendDataPoint[]
 export type DashboardModels = ModelStat[]
 export type DashboardGroups = GroupStat[]
 export type DashboardUsageRows = UsageLog[]
+
+/** The account page's detail tabs. */
+export type AccountView = 'keys' | 'tokens' | 'platforms' | 'activity'

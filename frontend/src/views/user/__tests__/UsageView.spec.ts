@@ -231,10 +231,12 @@ describe('user UsageView', () => {
     select.vm.$emit('update:modelValue', 1)
     select.vm.$emit('change', 1)
     await flushPromises()
-    expect(cards().exists()).toBe(false)
+    // The other key's figures are gone at once; their rooms wait with a dash.
+    expect(cards().props('stats')).toBeNull()
 
     rejectStats(new Error('timeout'))
     await flushPromises()
+    expect(cards().exists()).toBe(false)
     expect(wrapper.text()).toContain('usage.statsUnavailable')
     getStats.mockResolvedValueOnce({ total_actual_cost: 0 })
     await wrapper.findAll('button').find((button) => button.text() === 'Refresh')!.trigger('click')
@@ -693,8 +695,9 @@ describe('UsageView subscription feature flag', () => {
     const wrapper = mountUsageView()
     await flushPromises()
 
+    // The room says its condition itself; its name is for those who cannot see it.
     expect(billingTypeSelect(wrapper)).toBeDefined()
-    expect(wrapper.text()).toContain('Billing type')
+    expect(billingTypeSelect(wrapper)!.props('ariaLabel')).toBe('Billing type')
     wrapper.unmount()
   })
 

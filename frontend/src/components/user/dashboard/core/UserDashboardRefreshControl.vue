@@ -1,40 +1,44 @@
 <template>
-  <div class="account-control" data-testid="refresh-control">
-    <!-- Auto refresh as one segmented control of equal segments (ag-system.css §15); the manual refresh sits in the
-         head, so the segments keep the card's full width. -->
-    <div class="account-control-head">
-      <p id="account-refresh-label" class="account-control-label">{{ t('accountInsights.refreshInterval.label') }}</p>
-      <slot name="action" />
-    </div>
-    <div id="account-refresh-interval" class="ag-segmented" role="group" aria-labelledby="account-refresh-label" :data-value="String(seconds)">
-      <button
-        v-for="choice in CHOICES"
-        :key="choice.value"
-        type="button"
-        :aria-pressed="seconds === choice.value"
-        :data-seconds="choice.value"
-        :title="t(choice.label)"
-        @click="choose(choice.value)"
-      >
-        {{ t(choice.short) }}
-      </button>
-    </div>
-    <p v-if="seconds > 0 && hidden" class="account-control-caption">{{ t('accountInsights.refreshInterval.pausedHidden') }}</p>
-    <p v-else-if="seconds > 0" class="account-control-caption">{{ t('accountInsights.refreshInterval.nextRefresh', { seconds: countdown }) }}</p>
+  <!-- Refresh now, and how often it happens by itself. The seconds to the next one are the select's tooltip. -->
+  <div class="account-refresh" data-testid="refresh-control">
+    <slot name="action" />
+    <Select
+      id="account-refresh-interval"
+      class="ag-fill"
+      :model-value="seconds"
+      :options="options"
+      :searchable="false"
+      :aria-label="t('accountInsights.refreshInterval.label')"
+      :data-value="String(seconds)"
+      :title="status"
+      @update:model-value="choose(Number($event))"
+    />
   </div>
 </template>
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-const props = defineProps<{ seconds: number; countdown: number; hidden?: boolean }>()
+import Select from '@/components/common/Select.vue'
+const props = withDefaults(defineProps<{
+  seconds: number
+  /** Seconds to the next refresh, when the page counts them. */
+  countdown?: number | null
+  hidden?: boolean
+  /** The intervals this page offers; all of them by default. */
+  offers?: number[]
+}>(), { countdown: null, offers: undefined })
 const emit = defineEmits<{ 'update:seconds': [value: number] }>()
 const { t } = useI18n()
-// Short labels keep the bar on one line; the full wording stays in the tooltip.
 const CHOICES = [
-  { value: 0, label: 'accountInsights.refreshInterval.off', short: 'accountInsights.refreshInterval.short.off' },
-  { value: 30, label: 'accountInsights.refreshInterval.thirtySeconds', short: 'accountInsights.refreshInterval.short.thirtySeconds' },
-  { value: 60, label: 'accountInsights.refreshInterval.oneMinute', short: 'accountInsights.refreshInterval.short.oneMinute' },
-  { value: 300, label: 'accountInsights.refreshInterval.fiveMinutes', short: 'accountInsights.refreshInterval.short.fiveMinutes' },
-  { value: 900, label: 'accountInsights.refreshInterval.fifteenMinutes', short: 'accountInsights.refreshInterval.short.fifteenMinutes' },
+  { value: 0, label: 'accountInsights.refreshInterval.short.off' },
+  { value: 30, label: 'accountInsights.refreshInterval.short.thirtySeconds' },
+  { value: 60, label: 'accountInsights.refreshInterval.short.oneMinute' },
+  { value: 300, label: 'accountInsights.refreshInterval.short.fiveMinutes' },
+  { value: 900, label: 'accountInsights.refreshInterval.short.fifteenMinutes' },
 ]
+const options = computed(() => CHOICES.filter((choice) => !props.offers || props.offers.includes(choice.value)).map((choice) => ({ value: choice.value, label: t(choice.label) })))
+const status = computed(() => props.seconds <= 0 || props.countdown === null ? undefined
+  : props.hidden ? t('accountInsights.refreshInterval.pausedHidden')
+    : t('accountInsights.refreshInterval.nextRefresh', { seconds: props.countdown }))
 function choose(value: number) { if (value !== props.seconds) emit('update:seconds', value) }
 </script>

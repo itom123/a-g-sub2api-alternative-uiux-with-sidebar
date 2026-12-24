@@ -46,7 +46,7 @@ describe('CNProviderQuotaCell', () => {
     queryQuota.mockReset()
   })
 
-  it('renders tier rows through the shared UsageProgressBar inside the account table cell', async () => {
+  it('renders tier windows through the shared UsageProgressBar inside the account details', async () => {
     queryQuota.mockResolvedValue({
       success: true,
       tiers: [
@@ -57,7 +57,7 @@ describe('CNProviderQuotaCell', () => {
     const wrapper = mount(CNProviderQuotaCell, { props: { account } })
 
     const root = wrapper.get('[data-test="cn-provider-quota"]')
-    expect(root.classes()).toContain('min-w-[220px]')
+    expect(root.classes()).toContain('ag-usage-stack')
 
     // 新鲜快照：挂载即渲染条形图，不触发探测
     await flushPromises()

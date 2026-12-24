@@ -35,7 +35,7 @@ export function markRefreshButtons(root: ParentNode = document): void {
 
 export function updateRefreshButtons(buttons: Iterable<Element>): void {
   for (const el of buttons) {
-    if (el.classList.contains('ag-refresh') || el.closest('[data-ag-keep-labels]')) continue
+    if (el.classList.contains('ag-refresh') || el.closest('[data-ag-keep-labels], .empty-state')) continue
     const words = label(el)
     const refresh = Boolean(words) && isRefreshWord(words)
     if (!refresh) {

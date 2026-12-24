@@ -1,73 +1,83 @@
 <template>
   <BaseDialog :show="true" :title="tr('title')" width="wide" :show-close-button="!saving" :close-on-escape="!saving" @close="!saving && emit('close')">
-    <section class="device-policy text-sm text-gray-900 dark:text-gray-100" data-testid="desktop-policy" :aria-busy="loading || saving">
-      <div v-if="loading" role="status">{{ tr('waiting') }}</div>
+    <div class="ag-sections" data-testid="desktop-policy" :aria-busy="loading || saving">
+      <div v-if="loading" role="status" class="ag-room-state">{{ tr('waiting') }}</div>
       <template v-else-if="policy">
-        <header class="policy-header">
-          <strong class="truncate" :title="user.email">{{ user.email }}</strong>
-          <label class="flex items-center gap-2">
-            <input v-model="managed" type="checkbox" :disabled="locked" data-testid="managed" @change="resetMessage" />
-            {{ tr('managed') }}
-          </label>
-        </header>
-        <p class="caption">{{ tr(managed ? 'managedHelp' : 'personalHelp') }}</p>
-        <template v-if="device">
-          <label class="pair">
-            <span>{{ tr('pick') }}</span>
-            <select class="input" :value="device.device_id" :disabled="locked || edited" data-testid="device" @change="selectDevice(($event.target as HTMLSelectElement).value)">
-              <option v-for="d in policy.devices" :key="d.device_id" :value="d.device_id">
-                {{ d.note || tr('unnamed') }} · {{ d.device_id.slice(-8) }}
-              </option>
-            </select>
-          </label>
-          <dl class="metadata">
-            <div class="pair"><dt>{{ tr('id') }}</dt><dd class="break-all font-mono select-all">{{ device.device_id }}</dd></div>
-            <div class="pair"><dt>{{ tr('last') }}</dt><dd>{{ new Date(device.last_login).toLocaleString(locale) }}</dd></div>
-          </dl>
-          <div v-if="managed">
-            <h4 class="font-semibold">{{ tr('keys') }}</h4>
-            <p class="caption">{{ t('harness.assignmentHold') }}</p>
-            <p v-if="!groups.length" class="caption">{{ tr('noKeys') }}</p>
-            <label v-for="group in groups" :key="group.id" class="pair assignment">
-              <span class="truncate" :title="group.name">{{ group.name }}</span>
-              <select v-model="choices[group.id]" :disabled="locked" :data-group="group.id" class="input" @change="resetMessage">
-                <option :value="0">{{ tr('none') }}</option>
-                <option v-for="key in group.options" :key="key.id" :value="key.id">{{ key.name }} · #{{ key.id }}</option>
-              </select>
-            </label>
-            <p v-if="unavailable.length" role="alert" class="warn">{{ t('admin.users.desktop.stale', { count: unavailable.length }) }} {{ unavailable.map(id => '#' + id).join(', ') }}</p>
-            <p v-if="selected.length > 64" role="alert" class="warn">{{ tr('limited') }}</p>
-            <p v-else-if="edited && policy.devices.length > 1 && !reviewing" class="caption">{{ tr('dirty') }}</p>
+        <SetSection :title="user.email" :level="4">
+          <SettingRow class="ag-wide" :label="tr('managed')" :hint="tr(managed ? 'managedHelp' : 'personalHelp')">
+            <Toggle :model-value="managed" compact :disabled="locked" :aria-label="tr('managed')" data-testid="managed" @update:model-value="managed = $event; resetMessage()" />
+          </SettingRow>
+        </SetSection>
+        <EmptyState v-if="!device" :title="tr('empty')" :description="tr('emptyHint')" />
+        <template v-else>
+          <SetSection v-if="policy.devices.length === 1" :title="device.note || tr('unnamed')" :level="4" />
+          <div v-else class="ag-tool-room">
+            <Select
+              :model-value="device.device_id"
+              :options="policy.devices.map(d => ({ value: d.device_id, label: `${d.note || tr('unnamed')} · ${d.device_id.slice(-8)}` }))"
+              :aria-label="tr('pick')"
+              :disabled="locked || edited"
+              data-testid="device"
+              @update:model-value="selectDevice(String($event))"
+            />
           </div>
+          <dl class="ag-rooms ag-figures ag-device-facts" data-stack>
+            <div><dt>{{ tr('id') }}</dt><dd class="select-all">{{ device.device_id }}</dd></div>
+            <div><dt>{{ tr('last') }}</dt><dd>{{ formatDateTimeToMinute(device.last_login) }}</dd></div>
+          </dl>
         </template>
-        <p v-else class="caption">{{ tr('empty') }}</p>
+        <template v-if="device && managed">
+          <SetSection v-if="groups.length" :title="tr('keys')" :level="4">
+            <div v-for="(group, index) in groups" :key="group.id" :class="{ 'ag-wide': index === groups.length - 1 && index % 2 === 0 }">
+              <label :for="`${fieldId}-group-${group.id}`" class="input-label">{{ group.name }}</label>
+              <Select
+                :id="`${fieldId}-group-${group.id}`"
+                v-model="choices[group.id]"
+                :options="[{ value: 0, label: tr('none') }, ...group.options.map(key => ({ value: key.id, label: `${key.name} · #${key.id}` }))]"
+                :disabled="locked"
+                :data-group="group.id"
+                @change="resetMessage"
+              />
+            </div>
+          </SetSection>
+          <EmptyState v-else :title="tr('noKeys')" :description="tr('noKeysHint')" />
+          <details class="ag-device-rule">
+            <summary>{{ tr('rule') }}</summary>
+            <p>{{ t('harness.assignmentHold') }}</p>
+          </details>
+        </template>
+        <p v-if="managed && unavailable.length" role="alert" class="ag-device-note"><span class="badge badge-warning">{{ t('admin.users.desktop.stale', { count: unavailable.length }, unavailable.length) }}<span v-for="id in unavailable" :key="id" class="ag-device-key">#{{ id }}</span></span></p>
+        <p v-if="selected.length > 64" role="alert" class="ag-device-note"><span class="badge badge-warning">{{ tr('limited') }}</span></p>
+        <p v-else-if="edited && policy.devices.length > 1 && !reviewing" class="ag-device-note">{{ tr('dirty') }}</p>
       </template>
-      <p v-if="failure" class="warn" role="alert">{{ tr(failure) }}</p>
-      <p v-if="saved" role="status">{{ tr('success') }}</p>
-    </section>
+      <p v-if="failure" class="ag-device-note" role="alert"><span class="badge badge-danger">{{ tr(failure) }}</span></p>
+      <p v-if="saved" class="ag-device-note" role="status"><span class="badge badge-success">{{ tr('success') }}</span></p>
+    </div>
     <template #footer>
-      <div class="w-full">
-        <p v-if="reviewing" role="alert" class="warn mb-3 text-sm">{{ tr(impact) }}</p>
-        <div class="flex flex-wrap justify-end gap-2">
-          <button v-if="reviewing" class="btn btn-secondary" :disabled="saving" @click="reviewing = false">{{ tr('back') }}</button>
-          <button v-else class="btn btn-secondary" data-testid="reload" :disabled="loading" @click="load">
-            {{ tr(dirty && !failure ? 'discard' : 'refresh') }}
-          </button>
-          <button v-if="reviewing" class="btn btn-primary" data-testid="confirm" :disabled="saving" @click="save">{{ tr('confirm') }}</button>
-          <button v-else-if="policy" class="btn btn-primary" data-testid="review" :disabled="!dirty || selected.length > 64 || !!failure" @click="reviewing = true">
-            {{ tr('review') }}
-          </button>
-        </div>
-      </div>
+      <p v-if="reviewing" role="alert"><span class="badge badge-warning">{{ tr(impact) }}</span></p>
+      <button v-if="reviewing" type="button" class="btn btn-secondary" :disabled="saving" @click="reviewing = false">{{ tr('back') }}</button>
+      <button v-else type="button" class="btn btn-secondary" data-testid="reload" :disabled="loading" @click="load">
+        {{ tr(dirty && !failure ? 'discard' : 'refresh') }}
+      </button>
+      <button v-if="reviewing" type="button" class="btn btn-primary" data-testid="confirm" :disabled="saving" @click="save">{{ tr('confirm') }}</button>
+      <button v-else-if="policy" type="button" class="btn btn-primary" data-testid="review" :disabled="!dirty || selected.length > 64 || !!failure" @click="reviewing = true">
+        {{ tr('review') }}
+      </button>
     </template>
   </BaseDialog>
   <TotpStepUpDialog :controller="stepUp" />
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import Select from '@/components/common/Select.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
+import Toggle from '@/components/common/Toggle.vue'
+import { formatDateTimeToMinute } from '@/utils/format'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import { useStepUp, isStepUpCancelled } from '@/composables/useStepUp'
 import { getDesktopPolicy, setDesktopPolicy, type DesktopKeyOption, type DesktopPolicy } from '@/api/admin/desktopDevices'
@@ -75,7 +85,8 @@ import type { AdminUser } from '@/types'
 
 const props = defineProps<{ user: AdminUser }>()
 const emit = defineEmits<{ close: [] }>()
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const fieldId = useId()
 const tr = (key: string) => t('admin.users.desktop.' + key)
 const stepUp = useStepUp()
 const loading = ref(true)
@@ -161,19 +172,15 @@ onMounted(load)
 </script>
 
 <style scoped>
-.device-policy { display: grid; gap: 16px; line-height: 20px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
-.policy-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.pair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 12px; }
-.pair select { height: 36px; width: 100%; padding-block: 0; border-radius: 0; font: inherit; white-space: nowrap; text-overflow: ellipsis; }
-.policy-header input { width: 16px; height: 16px; border-radius: 0; }
-.caption, .metadata { color: #505862; }
-.metadata { display: grid; gap: 6px; padding-block: 12px; border-block: 1px solid #878f983d; font-size: 13px; }
-.assignment { margin-top: 8px; }
-.warn { border-inline-start: 3px solid #fa9b40; padding-inline-start: 10px; }
-.device-policy .warn, .device-policy h4 + .caption { margin-top: 12px; }
-:is(.dark .caption, .dark .metadata) { color: #b5bdc8; }
-@media (max-width: 560px) {
-  .pair { grid-template-columns: minmax(0, 1fr); gap: 5px; }
-  .assignment + .assignment { margin-top: 12px; }
-}
+/* A device ID is one long word: both facts take the size that lets it stand on one line. */
+:root body .ag-device-facts dd:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.ag-device-note { margin: 0; padding: 12px var(--ag-u); text-align: center; text-wrap: balance; }
+/* The mark belongs to the first word of a sentence, not to the middle of its lines. */
+:root body .ag-device-note > .badge:not(#ag):not(#ag) { display: inline; white-space: normal; }
+.ag-device-note > .badge::before { display: inline-block; margin-inline-end: 8px; }
+.ag-device-key { margin-inline-start: .5ch; }
+.ag-device-rule { text-align: center; }
+:root body .ag-device-rule > summary:not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: 4px; }
+.ag-device-rule > summary::-webkit-details-marker { display: none; }
+.ag-device-rule > p { max-width: 64ch; margin: 0 auto; padding: 0 var(--ag-u) var(--ag-u); text-wrap: balance; }
 </style>

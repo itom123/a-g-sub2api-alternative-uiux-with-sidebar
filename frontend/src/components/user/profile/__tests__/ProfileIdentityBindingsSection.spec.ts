@@ -154,10 +154,11 @@ describe('ProfileIdentityBindingsSection', () => {
     expect(wrapper.get('[data-testid="profile-binding-email-status"]').text()).toBe('Bound')
     expect(wrapper.get('[data-testid="profile-binding-linuxdo-status"]').text()).toBe('Bound')
     expect(wrapper.get('[data-testid="profile-binding-oidc-status"]').text()).toBe('Not bound')
-    expect(wrapper.get('[data-testid="profile-binding-oidc-action"]').text()).toBe(
-      'Bind ExampleID'
-    )
-    expect(wrapper.get('[data-testid="profile-binding-wechat-action"]').text()).toBe('Bind WeChat')
+    // The line says the provider, so the button shows its verb alone; its accessible name says both.
+    const oidc = wrapper.get('[data-testid="profile-binding-oidc-action"]')
+    expect([oidc.text(), oidc.attributes('aria-label')]).toEqual(['Bind', 'Bind ExampleID'])
+    const wechat = wrapper.get('[data-testid="profile-binding-wechat-action"]')
+    expect([wechat.text(), wechat.attributes('aria-label')]).toEqual(['Bind', 'Bind WeChat'])
   })
 
   it('starts the WeChat bind flow for the current profile page', async () => {
@@ -415,7 +416,7 @@ describe('ProfileIdentityBindingsSection', () => {
     expect(wrapper.get('[data-testid="profile-binding-email-status"]').text()).toBe('Not bound')
   })
 
-  it('shows the bound email only once and localizes the email management note', () => {
+  it('shows the bound email only once, without the note that its own button already says', () => {
     const wrapper = mount(ProfileIdentityBindingsSection, {
       global: {
         plugins: [pinia],
@@ -442,7 +443,8 @@ describe('ProfileIdentityBindingsSection', () => {
 
     expect(wrapper.text().match(/alice@example\.com/g)).toHaveLength(1)
     expect(wrapper.text()).not.toContain('a***e@example.com')
-    expect(wrapper.text()).toContain('Primary email is managed in the profile form')
+    expect(wrapper.text()).not.toMatch(/Primary (account )?email is managed/)
+    expect(wrapper.get('[data-testid="profile-binding-email-submit"]').text()).toBe('Replace primary email')
   })
 
   it('keeps the email form available for replacing a bound primary email', async () => {
@@ -683,11 +685,13 @@ describe('ProfileIdentityBindingsSection', () => {
     })
 
     expect(wrapper.find('[data-testid="profile-binding-email-input"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="profile-binding-email-toggle"]').text()).toBe('Manage email')
+    const toggle = wrapper.get('[data-testid="profile-binding-email-toggle"]')
+    expect([toggle.attributes('aria-label'), toggle.attributes('aria-expanded')]).toEqual(['common.edit Email', 'false'])
 
-    await wrapper.get('[data-testid="profile-binding-email-toggle"]').trigger('click')
+    await toggle.trigger('click')
 
     expect(wrapper.get('[data-testid="profile-binding-email-input"]').exists()).toBe(true)
+    expect([toggle.attributes('aria-label'), toggle.attributes('aria-expanded')]).toEqual(['common.collapse Email', 'true'])
   })
 
   it('shows third-party binding details and unbinds a connected provider', async () => {
@@ -752,9 +756,9 @@ describe('ProfileIdentityBindingsSection', () => {
             linuxdo: {
               bound: true,
               display_name: 'linuxdo-handle',
-              note_key: 'profile.authBindings.notes.canUnbind',
-              note: 'You can unbind this sign-in method.',
-              can_unbind: true,
+              note_key: 'profile.authBindings.notes.bindAnotherBeforeUnbind',
+              note: 'Bind another sign-in method before unbinding.',
+              can_unbind: false,
             } as any,
           },
         }),
@@ -764,8 +768,23 @@ describe('ProfileIdentityBindingsSection', () => {
       },
     })
 
-    expect(wrapper.text()).toContain('You can unbind this sign-in method')
-    expect(wrapper.text()).not.toContain('You can unbind this sign-in method.')
+    expect(wrapper.text()).toContain('Bind another sign-in method before unbinding')
+    expect(wrapper.text()).not.toContain('Bind another sign-in method before unbinding.')
+    expect(wrapper.find('[data-testid="profile-binding-linuxdo-unbind"]').exists()).toBe(false)
+  })
+
+  it('draws a provider only while the site offers it or the account still uses it', async () => {
+    const wrapper = mount(ProfileIdentityBindingsSection, {
+      global: { plugins: [pinia] },
+      props: {
+        user: createUser({ auth_bindings: { dingtalk: { bound: true }, linuxdo: { bound: false } } }),
+        linuxdoEnabled: false, dingtalkEnabled: false, oidcEnabled: false, wechatEnabled: false,
+      },
+    })
+    const drawn = () => wrapper.findAll('[data-testid$="-status"]').map(row => row.attributes('data-testid'))
+    expect(drawn()).toEqual(['profile-binding-email-status', 'profile-binding-dingtalk-status'])
+    await wrapper.setProps({ linuxdoEnabled: true })
+    expect(drawn()).toContain('profile-binding-linuxdo-status')
   })
 
   it('hides bind actions when provider details say bindable but the provider is disabled', () => {

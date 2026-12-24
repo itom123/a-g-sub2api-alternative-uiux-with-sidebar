@@ -1,257 +1,268 @@
 <template>
   <AppLayout>
-    <div class="ag-page connections-page">
-      <div class="ag-page-heading">
-        <div>
-          <p class="eyebrow">AG_&gt; · {{ t('connections.section') }}</p>
-          <h1>{{ t('connections.dashboardTitle') }}</h1>
-          <p>{{ t('connections.dashboardDescription') }}</p>
-        </div>
-        <button v-if="!instance && lifecycle.can_create" class="btn btn-primary" :disabled="creating" @click="openCreateModal">
-          {{ t('connections.createInstance') }}
-        </button>
+    <div class="connections-page ag-set">
+      <p v-if="pageError" class="ag-error" role="alert">{{ pageError }}</p>
 
-      </div>
-
-      <p v-if="error" class="ag-error" role="alert">{{ error }}</p>
-      <div v-if="loading" class="loading-state" aria-live="polite">
+      <!-- Without a workspace the page is one question or one answer, and it has the stage to itself -->
+      <section v-if="loading" class="ag-star workspace-stage" aria-live="polite">
         <Icon name="loading" size="lg" class="animate-spin" aria-hidden="true" />
-        <div><strong>{{ t('connections.loading') }}</strong><p>{{ t('connections.loadingDescription') }}</p></div>
-      </div>
-
-      <section v-else-if="lifecycle.self_service_enabled !== true" class="ag-empty" aria-labelledby="claw-access-title">
-        <h2 id="claw-access-title">{{ t('glaud.requestTitle') }} · ClawHub</h2>
-        <p>{{ t('glaud.extensionAccess') }}</p>
-        <p v-if="lifecycle.create_request_pending" role="status">{{ t('glaud.pending') }}</p>
-        <form v-else class="claw-access-form" @submit.prevent="applyForAccess">
-          <label for="claw-access-reason">{{ t('glaud.extensionReason') }}</label>
-          <textarea id="claw-access-reason" v-model="accessReason" class="input" maxlength="1000" rows="3" />
-          <button class="btn btn-primary" :disabled="applying">{{ t('glaud.sendRequest') }}</button>
-        </form>
-        <button class="btn btn-secondary" :disabled="loading" @click="load">{{ t('glaud.refresh') }}</button>
+        <p>{{ t('connections.loading') }}</p>
       </section>
 
-      <div v-else-if="!instance && lifecycle.recreate_allowed_at" class="buffer-panel">
-        <div class="empty-mark">07</div>
-        <h2>{{ t('connections.cooldownTitle') }}</h2>
-        <p>{{ t('connections.cooldownDescription') }}</p>
-        <p class="buffer-date">{{ t('connections.cooldownUntil', { date: formatDateTime(lifecycle.recreate_allowed_at) }) }}</p>
-      </div>
+      <section v-else-if="loadFailure" class="ag-star workspace-stage">
+        <p role="alert" class="workspace-failure">{{ loadFailure }}</p>
+        <RefreshButton size="md" :label="t('glaud.refresh')" @refresh="load" />
+      </section>
 
-      <div v-else-if="!instance" class="ag-empty">
-        <div class="empty-mark">01</div>
+      <template v-else-if="lifecycle.self_service_enabled !== true">
+        <TitleCard :level="2" plain title-id="claw-access-title" :title="t('connections.accessTitle')">
+          <template #right><RefreshButton :label="t('glaud.refresh')" @refresh="load" /></template>
+        </TitleCard>
+        <section class="ag-star workspace-stage" aria-labelledby="claw-access-title">
+          <p v-if="lifecycle.create_request_pending" role="status">{{ t('glaud.pending') }}</p>
+          <template v-else>
+            <p>{{ t('glaud.extensionAccess') }}</p>
+            <form class="claw-access-form" data-span="half" @submit.prevent="applyForAccess">
+              <label class="input-label" for="claw-access-reason">{{ t('glaud.extensionReason') }}</label>
+              <textarea id="claw-access-reason" v-model="accessReason" class="input" maxlength="1000" rows="3" />
+              <button class="btn btn-primary" :disabled="applying">{{ t('glaud.sendRequest') }}</button>
+            </form>
+          </template>
+        </section>
+      </template>
+
+      <section v-else-if="!instance && lifecycle.recreate_allowed_at" class="ag-star workspace-stage buffer-panel">
+        <h2>{{ t('connections.cooldownTitle') }}</h2>
+        <p class="buffer-date">{{ t('connections.cooldownUntil', { date: formatDateTimeToMinute(lifecycle.recreate_allowed_at) }) }}</p>
+        <p>{{ t('connections.cooldownDescription') }}</p>
+      </section>
+
+      <section v-else-if="!instance" class="ag-star workspace-stage">
         <h2>{{ t('connections.emptyTitle') }}</h2>
         <p>{{ t('connections.emptyDescription') }}</p>
-        <button v-if="lifecycle.can_create" class="btn btn-primary" @click="openCreateModal">{{ t('connections.createFirst') }}</button>
-        <button v-else-if="!lifecycle.self_service_enabled && !lifecycle.create_request_pending" class="btn btn-primary" @click="requestLifecycleApproval('create')">{{ t('connections.requestCreate') }}</button>
-        <p v-if="!lifecycle.self_service_enabled" class="setup-note">{{ lifecycle.create_request_pending ? t('connections.createRequestPending') : t('connections.approvalRequired') }}</p>
-      </div>
+        <button v-if="lifecycle.can_create" class="btn btn-primary" data-span="quarter" @click="openCreateModal">{{ t('connections.createInstance') }}</button>
+        <button v-else-if="!lifecycle.self_service_enabled && !lifecycle.create_request_pending" class="btn btn-primary" data-span="quarter" @click="requestLifecycleApproval('create')">{{ t('connections.requestCreate') }}</button>
+        <p v-if="!lifecycle.self_service_enabled" role="status">{{ lifecycle.create_request_pending ? t('connections.createRequestPending') : t('connections.approvalRequired') }}</p>
+      </section>
 
       <template v-else>
-        <section class="tenant-hero">
-          <div>
-            <p class="section-kicker">{{ t('connections.tenantSpace', { hub: lifecycle.hub_name || 'Claw Hub I' }) }}</p>
-            <div class="tenant-name-row">
-              <h2>{{ instance.name }}</h2>
-              <span :class="['state-pill', `state-${deletionQueued ? instance.status : (dashboard?.fleet_state || instance.status)}`]">{{ instanceStatus(deletionQueued ? instance.status : (dashboard?.fleet_state || instance.status)) }}</span>
-            </div>
-            <p class="instance-meta">{{ t('connections.privateWorkspace') }} · {{ formatDate(instance.created_at) }}</p>
-          </div>
-          <div class="tenant-actions">
-            <button v-if="!deletionQueued" class="btn btn-secondary btn-sm" @click="openRenameModal">{{ t('connections.rename') }}</button>
-            <button v-if="!deletionQueued && needsProvision" class="btn btn-primary btn-sm" :disabled="provisioning" @click="provision">
-              {{ provisioning ? t('connections.provisioning') : t('connections.provisionAction') }}
-            </button>
-            <button v-if="dashboard?.gateway_enabled && !deletionQueued && (instance.status === 'ready' || instance.status === 'running')" class="btn btn-primary btn-sm" :disabled="openingGateway" @click="openGateway">
-              {{ openingGateway ? t('connections.gatewayOpening') : t('connections.openGateway') }}
-            </button>
-            <button v-if="!deletionQueued && instance.status === 'stopped'" class="btn btn-secondary btn-sm" @click="run(() => startOpenClawInstance(workspaceId))">{{ t('connections.start') }}</button>
-            <button v-else-if="!deletionQueued && (instance.status === 'ready' || instance.status === 'running')" class="btn btn-secondary btn-sm" @click="run(() => stopOpenClawInstance(workspaceId))">{{ t('connections.stop') }}</button>
-            <button v-if="deletionQueued" class="btn btn-secondary btn-sm" disabled>{{ t('connections.deleteQueuedTitle') }}</button>
-            <button v-else-if="lifecycle.can_delete" class="btn btn-danger btn-sm" @click="remove(instance)">{{ t('connections.delete') }}</button>
-            <button v-else-if="!lifecycle.delete_request_pending" class="btn btn-secondary btn-sm" @click="requestLifecycleApproval('delete')">{{ t('connections.requestDelete') }}</button>
-            <button v-else class="btn btn-secondary btn-sm" disabled>{{ t('connections.deleteRequestPending') }}</button>
-          </div>
+        <section class="ag-star" aria-labelledby="workspace-title">
+          <h2 id="workspace-title" class="workspace-name">{{ instance.name }}</h2>
+          <p class="workspace-line">
+            <span :class="['state-pill badge', stateTone(shownState)]">{{ instanceStatus(shownState) }}</span>
+            <span>{{ lifecycle.hub_name || 'Claw Hub I' }}</span>
+            <span>{{ t('connections.createdOn', { date: formatDateOnly(instance.created_at) }) }}</span>
+          </p>
+          <!-- What the workspace waits for is the page's main act and stands on the axis, like the first one of an empty page -->
+          <button v-if="mainAct" type="button" class="btn btn-primary" data-span="quarter" :disabled="mainAct.disabled" @click="mainAct.run()">{{ mainAct.label }}</button>
         </section>
 
-        <p v-if="!lifecycle.self_service_enabled" class="approval-banner">
+        <!-- What else can be done with the workspace, deletion last, or the deletion that has taken its place -->
+        <div class="tenant-actions">
+          <section v-if="deletionQueued" class="workspace-note buffer-panel" aria-live="polite">
+            <h2 class="sr-only">{{ t('connections.deleteQueuedTitle') }}</h2>
+            <p v-if="instance.deletion_scheduled_at" class="buffer-date" data-tone="warn">{{ t('connections.deleteScheduledFor', { date: formatDateTimeToMinute(instance.deletion_scheduled_at) }) }}</p>
+            <p>{{ t('connections.deleteQueuedDescription') }}</p>
+          </section>
+          <div v-else class="ag-floor">
+            <button v-for="act in otherActs" :key="act.key" type="button" class="btn btn-secondary" :disabled="act.disabled" @click="act.run()">{{ act.label }}</button>
+            <button type="button" class="btn btn-secondary" @click="openRenameModal">{{ t('connections.rename') }}</button>
+            <button v-if="running" type="button" class="btn btn-secondary" @click="run(() => stopOpenClawInstance(workspaceId))">{{ t('connections.stop') }}</button>
+            <button v-if="lifecycle.can_delete" type="button" class="btn btn-secondary" @click="remove(instance)">{{ t('connections.delete') }}</button>
+            <button v-else-if="!lifecycle.delete_request_pending" type="button" class="btn btn-secondary" @click="requestLifecycleApproval('delete')">{{ t('connections.requestDelete') }}</button>
+          </div>
+        </div>
+
+        <p v-if="lifecycle.delete_request_pending || !lifecycle.self_service_enabled" class="approval-banner" role="status">
           {{ lifecycle.delete_request_pending ? t('connections.deleteRequestPending') : t('connections.approvalRequired') }}
         </p>
 
-        <section v-if="deletionQueued" class="buffer-panel buffer-panel-compact" aria-live="polite">
-          <p class="section-kicker">{{ t('connections.deletionBufferLabel') }}</p>
-          <h2>{{ t('connections.deleteQueuedTitle') }}</h2>
-          <p>{{ t('connections.deleteQueuedDescription') }}</p>
-          <p v-if="instance.deletion_scheduled_at" class="buffer-date">{{ t('connections.deleteScheduledFor', { date: formatDateTime(instance.deletion_scheduled_at) }) }}</p>
+        <section v-if="needsProvision || provisioning" class="workspace-note provision-panel" aria-live="polite">
+          <h2 :class="{ 'sr-only': !provisioning }">{{ provisioning ? t('connections.provisioningTitle') : t('connections.notProvisionedTitle') }}</h2>
+          <div v-if="provisioning" class="provision-progress" aria-hidden="true"><span></span></div>
+          <p>{{ provisioning ? t('connections.provisioningEta') : t('connections.notProvisionedDescription') }}</p>
         </section>
 
-        <section v-if="needsProvision || provisioning" class="provision-panel" aria-live="polite">
-          <div class="provision-copy">
-            <p class="section-kicker">{{ t('connections.tenantSpace', { hub: lifecycle.hub_name || 'Claw Hub I' }) }}</p>
-            <h2>{{ provisioning ? t('connections.provisioningTitle') : t('connections.notProvisionedTitle') }}</h2>
-            <p>{{ provisioning ? t('connections.provisioningDescription') : t('connections.notProvisionedDescription') }}</p>
-          </div>
-          <div class="provision-progress" aria-hidden="true"><span :class="{ active: provisioning }"></span></div>
-          <p class="provision-eta">{{ provisioning ? t('connections.provisioningEta') : t('connections.retryProvisioning') }}</p>
+        <section :aria-label="t('connections.tenantHealth')">
+          <dl class="metric-grid ag-rooms ag-figures" style="--ag-rooms: 4" data-words data-pair>
+            <div class="metric-card" :title="t('connections.metrics.latencyHint')"><dt>{{ t('connections.metrics.latency') }}</dt><dd>{{ dashboard?.latency_ms != null ? `${dashboard.latency_ms} ms` : '—' }}</dd></div>
+            <div class="metric-card" :title="t('connections.metrics.checkedHint')"><dt>{{ t('connections.metrics.checked') }}</dt><dd>{{ dashboard?.checked_at ? formatMoment(dashboard.checked_at) : '—' }}</dd></div>
+            <div class="metric-card" data-testid="services-metric">
+              <dt>{{ t('connections.metrics.connections') }}</dt>
+              <dd><strong>{{ serviceSummary.connected }}/{{ serviceSummary.available }}</strong></dd>
+              <!-- Each service below shows its own state; the sum of them is said to those who cannot see it -->
+              <dd class="sr-only"><small>{{ serviceSummary.unfinished ? t('connections.metrics.connectionsUnfinished', { count: serviceSummary.unfinished }) : t('connections.metrics.connectionsHint') }}</small></dd>
+            </div>
+            <div class="metric-card" :title="t('connections.metrics.activityHint')">
+              <dt>{{ t('connections.metrics.activity') }}</dt>
+              <dd><time v-if="lastActivity" :datetime="lastActivity" :aria-label="new Date(lastActivity).toLocaleString()" :title="new Date(lastActivity).toLocaleString()">{{ formatMoment(lastActivity) }}</time><template v-else>{{ t('connections.metrics.noActivity') }}</template></dd>
+            </div>
+          </dl>
         </section>
 
-        <section class="metric-grid" :aria-label="t('connections.tenantHealth')">
-          <article class="metric-card"><span>{{ t('connections.metrics.latency') }}</span><strong>{{ dashboard?.latency_ms != null ? `${dashboard.latency_ms} ms` : '—' }}</strong><small>{{ t('connections.metrics.latencyHint') }}</small></article>
-          <article class="metric-card" data-testid="services-metric"><span>{{ t('connections.metrics.connections') }}</span><strong>{{ serviceSummary.connected }}/{{ serviceSummary.available }}</strong><small>{{ serviceSummary.unfinished ? t('connections.metrics.connectionsUnfinished', { count: serviceSummary.unfinished }) : t('connections.metrics.connectionsHint') }}</small></article>
-          <article class="metric-card"><span>{{ t('connections.metrics.activity') }}</span><strong><time v-if="lastActivity" :datetime="lastActivity" :aria-label="new Date(lastActivity).toLocaleString()" :title="new Date(lastActivity).toLocaleString()">{{ formatActivityTime(lastActivity) }}</time><template v-else>{{ t('connections.metrics.noActivity') }}</template></strong><small>{{ t('connections.metrics.activityHint') }}</small></article>
-          <article class="metric-card"><span>{{ t('connections.metrics.checked') }}</span><strong>{{ dashboard?.checked_at ? formatTime(dashboard.checked_at) : '—' }}</strong><small>{{ t('connections.metrics.checkedHint') }}</small></article>
-        </section>
-
-        <section class="billing-api-panel" aria-labelledby="openclaw-api-title">
-          <div>
-            <p class="section-kicker">{{ t('connections.billingApiKicker') }}</p>
-            <h2 id="openclaw-api-title">{{ t('connections.billingApiTitle') }}</h2>
-            <p>{{ t('connections.billingApiDescription') }}</p>
-          </div>
-          <div v-if="dashboard?.api_key" class="billing-api-stats">
-            <div class="billing-api-name"><span>{{ t('connections.billingApiName') }}</span><strong>{{ dashboard.api_key.name }}</strong></div>
-            <div><span>{{ t('connections.billingApiStatus') }}</span><strong>{{ apiKeyStatus(dashboard.api_key.status) }}</strong></div>
-            <div><span>{{ t('connections.billingApiUsage') }}</span><strong>{{ dashboard.api_key.usage_count.toLocaleString() }}</strong></div>
-            <div><span>{{ t('connections.billingApiSpent') }}</span><strong>{{ formatCharged(dashboard.api_key.usage_cost) }}</strong></div>
-            <router-link class="btn btn-secondary btn-sm" to="/keys">{{ t('connections.billingApiOpenKeys') }}</router-link>
-            <router-link class="btn btn-primary btn-sm" to="/purchase">{{ t('connections.billingApiTopUp') }}</router-link>
-          </div>
-          <p v-else class="billing-api-missing">{{ t('connections.billingApiMissing') }}</p>
-        </section>
-
-        <GatewayDevices v-if="dashboard?.gateway_enabled && !deletionQueued && ['ready', 'running'].includes(fleetState)" :key="`${workspaceId}-${gatewayDevicesRevision}`" :instance-id="workspaceId" />
-        <GatewayEnrollment v-if="dashboard?.enrollment_enabled && !deletionQueued && ['ready', 'running'].includes(fleetState)" :key="`enroll-${workspaceId}`" :instance-id="workspaceId" @changed="gatewayDevicesRevision++" />
-
-        <section class="panel-section">
-          <div class="section-heading">
-            <div><p class="section-kicker">{{ t('connections.accountsHeading') }}</p><h2>{{ t('connections.accountsTitle') }}</h2></div>
-            <span class="catalog-note">{{ t('connections.catalogNote') }}</span>
-          </div>
-          <div class="connection-grid">
-            <article v-for="kind in connectionKinds" :key="kind.kind" class="connection-card">
-              <div class="provider-heading">
-                <div class="provider-glyph">{{ providerMark(kind.kind) }}</div>
-                <div><h3>{{ kind.title }}</h3><p>{{ kind.description }}</p></div>
+        <SetSection :title="t('connections.accountsTitle')" :level="2" bare>
+          <div class="connection-grid ag-rooms" :data-full="connectionKinds.length === 4 ? 4 : 3">
+            <article v-for="kind in connectionKinds" :key="kind.kind" class="connection-card ag-section">
+              <div class="connection-body">
+                <h3>{{ kind.title }}</h3>
+                <p v-if="kind.description">{{ kind.description }}</p>
+                <span :class="['status-pill badge', connectionTone(connectionFor(kind.kind)?.status)]">{{ connectionStatus(connectionFor(kind.kind)?.status) }}</span>
               </div>
-              <div class="connection-footer">
-                <span :class="['status-pill', connectionFor(kind.kind) ? `connection-${connectionFor(kind.kind)?.status}` : 'connection-empty']">{{ connectionStatus(connectionFor(kind.kind)?.status) }}</span>
-                <button class="btn btn-secondary btn-sm" type="button" @click="openConnection(kind)">{{ connectionFor(kind.kind) ? t('connections.manage') : setupAvailable(kind) ? t('connections.setUp') : t('connections.setupUnavailable') }}</button>
+              <div class="ag-floor">
+                <button class="btn btn-secondary" type="button" :aria-label="`${connectionAction(kind)} ${kind.title}`" @click="openConnection(kind)">{{ connectionAction(kind) }}</button>
               </div>
             </article>
           </div>
-        </section>
+        </SetSection>
+
+        <SetSection class="billing-api-panel" :title="t('connections.billingApiTitle')" :level="2" bare>
+          <dl v-if="dashboard?.api_key" class="billing-api-stats ag-rooms ag-figures" style="--ag-rooms: 4" data-words data-pair>
+            <div><dt>{{ t('connections.billingApiName') }}</dt><dd>{{ dashboard.api_key.name }}</dd></div>
+            <div><dt>{{ t('connections.billingApiStatus') }}</dt><dd :data-tone="dashboard.api_key.status === 'active' ? undefined : 'warn'">{{ apiKeyStatus(dashboard.api_key.status) }}</dd></div>
+            <div><dt>{{ t('connections.billingApiUsage') }}</dt><dd>{{ dashboard.api_key.usage_count.toLocaleString() }}</dd></div>
+            <div><dt>{{ t('connections.billingApiSpent') }}</dt><dd>{{ formatCharged(dashboard.api_key.usage_cost) }}</dd></div>
+          </dl>
+          <p v-else class="billing-api-missing" role="status">{{ t('connections.billingApiMissing') }}</p>
+          <template v-if="dashboard?.api_key" #foot>
+            <router-link class="btn btn-secondary" to="/keys">{{ t('connections.billingApiOpenKeys') }}</router-link>
+            <router-link class="btn btn-secondary" to="/purchase">{{ t('connections.billingApiTopUp') }}</router-link>
+          </template>
+        </SetSection>
+
+        <GatewayDevices v-if="dashboard?.gateway_enabled && !deletionQueued && ['ready', 'running'].includes(fleetState)" :key="`${workspaceId}-${gatewayDevicesRevision}`" :instance-id="workspaceId" />
+        <GatewayEnrollment v-if="dashboard?.enrollment_enabled && !deletionQueued && ['ready', 'running'].includes(fleetState)" :key="`enroll-${workspaceId}`" :instance-id="workspaceId" @changed="gatewayDevicesRevision++" />
       </template>
     </div>
 
     <BaseDialog :show="showCreateModal" :title="t('connections.createTitle')" width="narrow" @close="closeCreateModal">
-      <form class="dialog-form" @submit.prevent="createInstance">
-        <p class="dialog-intro">{{ t('connections.createDescription') }}</p>
-        <p class="setup-note">{{ t('connections.deletionWarning') }}</p>
-        <label class="field-label" for="workspace-name">{{ t('connections.workspaceName') }}</label>
-        <input id="workspace-name" v-model="workspaceName" class="field-input" maxlength="100" :placeholder="t('connections.workspacePlaceholder')" autocomplete="off" />
-        <p v-if="createError" class="field-error">{{ createError }}</p>
-        <div v-if="creating" class="inline-progress" aria-live="polite">
-          <Icon name="loading" size="lg" class="animate-spin" aria-hidden="true" />
-          <div><strong>{{ t('connections.creating') }}</strong><p>{{ t('connections.creatingDescription') }}</p></div>
-        </div>
+      <form id="workspace-create" @submit.prevent="createInstance">
+        <label class="input-label" for="workspace-name">{{ t('connections.workspaceName') }}</label>
+        <input id="workspace-name" v-model="workspaceName" class="input" maxlength="100" :placeholder="t('connections.workspacePlaceholder')" autocomplete="off" />
+        <p class="input-hint" data-keep>{{ t('connections.deletionWarning') }}</p>
+        <p v-if="createError" class="field-error" role="alert">{{ createError }}</p>
+        <p v-if="creating" class="connection-wait" role="status" aria-live="polite"><Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />{{ t('connections.creatingDescription') }}</p>
+      </form>
+      <template #footer>
         <div class="dialog-actions">
           <button type="button" class="btn btn-secondary" :disabled="creating" @click="closeCreateModal">{{ t('connections.cancel') }}</button>
-          <button type="submit" class="btn btn-primary" :disabled="creating || !workspaceName.trim()">{{ creating ? t('connections.creating') : t('connections.createWorkspace') }}</button>
+          <button type="submit" form="workspace-create" class="btn btn-primary" :disabled="creating || !workspaceName.trim()">{{ creating ? t('connections.creating') : t('connections.createWorkspace') }}</button>
         </div>
-      </form>
+      </template>
     </BaseDialog>
 
     <BaseDialog :show="showRenameModal" :title="t('connections.renameTitle')" width="narrow" @close="closeRenameModal">
-      <form class="dialog-form" @submit.prevent="renameInstance">
-        <p class="dialog-intro">{{ t('connections.renameDescription') }}</p>
-        <label class="field-label" for="rename-workspace">{{ t('connections.workspaceName') }}</label>
-        <input id="rename-workspace" v-model="renameName" class="field-input" maxlength="100" autocomplete="off" />
-        <p v-if="renameError" class="field-error">{{ renameError }}</p>
+      <form id="workspace-rename" @submit.prevent="renameInstance">
+        <label class="input-label" for="rename-workspace">{{ t('connections.workspaceName') }}</label>
+        <input id="rename-workspace" v-model="renameName" class="input" maxlength="100" autocomplete="off" />
+        <p v-if="renameError" class="field-error" role="alert">{{ renameError }}</p>
+      </form>
+      <template #footer>
         <div class="dialog-actions">
           <button type="button" class="btn btn-secondary" :disabled="renaming" @click="closeRenameModal">{{ t('connections.cancel') }}</button>
-          <button type="submit" class="btn btn-primary" :disabled="renaming || !renameName.trim()">{{ renaming ? t('connections.renaming') : t('connections.saveName') }}</button>
+          <button type="submit" form="workspace-rename" class="btn btn-primary" :disabled="renaming || !renameName.trim()">{{ renaming ? t('connections.renaming') : t('connections.saveName') }}</button>
         </div>
-      </form>
+      </template>
     </BaseDialog>
 
+    <!-- Connecting a service is one thing at a time on the axis: how, the code to scan, what is awaited -->
     <BaseDialog v-if="activeKind" :show="showConnectionModal" :title="activeKind.title" width="normal" @close="showConnectionModal = false">
-      <div class="dialog-form">
-        <p class="dialog-kicker">{{ instance?.name }}</p>
-        <h3 class="dialog-heading">{{ t('connections.setupTitle', { provider: activeKind.title }) }}</h3>
-        <p class="dialog-intro">{{ t('connections.setupDescription', { provider: activeKind.title }) }}</p>
-        <div v-if="!(isWechat && activeConnection?.status === 'connected')" class="provider-instructions">
-          <template v-if="normalizedKind(activeKind.kind) === 'telegram'">
-            <p>{{ t('connections.telegramSetup') }}</p>
-            <p v-if="telegramAvailable" class="mt-2" data-testid="site-bot-hint">{{ t('connections.siteBotHint') }}</p>
-          </template>
-          <p v-else-if="normalizedKind(activeKind.kind) === 'gws'">{{ t('connections.gwsSetup') }}</p>
-          <p v-else-if="normalizedKind(activeKind.kind) === 'wechat'">{{ t('connections.wechatSetup') }}</p>
-          <p v-else>{{ t('connections.genericSetup') }}</p>
-        </div>
-        <div v-if="setupAvailable(activeKind)" class="telegram-form">
-          <template v-if="normalizedKind(activeKind.kind) === 'telegram'">
-            <div v-if="telegramClaimActive && activeConnection" class="wechat-login-box" data-testid="telegram-claim">
-              <div v-if="telegramQrDataUrl" class="wechat-qr-tile">
-                <img class="wechat-qr-img telegram-qr-img" :src="telegramQrDataUrl" width="200" height="200" :alt="t('connections.telegramQrAlt')" />
-              </div>
-              <a class="btn btn-primary" :href="activeConnection.setup_url" target="_blank" rel="noopener" data-testid="telegram-open-bot">{{ t('connections.telegramOpenBot', { bot: telegramClaimBot }) }}</a>
-              <p class="setup-note">{{ t('connections.telegramClaimHint') }}</p>
-              <p v-if="telegramClaimCode" class="setup-note">{{ t('connections.telegramClaimCodeHint') }} <code class="telegram-claim-code" data-testid="telegram-claim-code">{{ telegramClaimCode }}</code></p>
-              <p v-if="telegramPolling" class="wechat-waiting" role="status" aria-live="polite" data-testid="telegram-waiting"><Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />{{ t('connections.telegramWaiting') }}</p>
-              <p class="wechat-links">
-                <button type="button" class="wechat-link wechat-link-button" data-testid="telegram-restart" @click="restartTelegramClaim">{{ t('connections.telegramUseOtherToken') }}</button>
-              </p>
+      <div v-if="!setupAvailable(activeKind)" class="ag-ask"><p class="setup-note">{{ t('connections.providerUnavailable', { provider: activeKind.title }) }}</p></div>
+
+      <template v-else-if="isTelegram">
+        <div v-if="telegramClaimActive && activeConnection" class="wechat-login-box ag-sections" data-testid="telegram-claim">
+          <div class="ag-ask connection-code">
+            <p>{{ t('connections.telegramClaimHint') }}</p>
+            <div v-if="telegramQrDataUrl" class="wechat-qr-tile">
+              <img class="wechat-qr-img telegram-qr-img" :src="telegramQrDataUrl" width="200" height="200" :alt="t('connections.telegramQrAlt')" />
             </div>
-            <template v-else-if="!activeConnection || activeConnection.status !== 'connected'">
-              <label class="field-label" for="telegram-token">{{ t('connections.telegramToken') }}</label>
-              <input id="telegram-token" v-model="telegramToken" class="field-input" type="password" autocomplete="off" :placeholder="t('connections.telegramTokenPlaceholder')" />
-            </template>
-            <p v-if="telegramNotice && activeConnection?.status !== 'connected'" class="setup-note" role="status" data-testid="telegram-notice">{{ telegramNotice }}</p>
-            <p v-if="telegramExpired && activeConnection?.status !== 'connected'" class="setup-note" role="status">{{ t('connections.telegramClaimExpired') }}</p>
+            <p v-if="telegramClaimCode">{{ t('connections.telegramClaimCodeHint') }}<code class="telegram-claim-code" data-testid="telegram-claim-code">{{ telegramClaimCode }}</code></p>
+            <p v-if="telegramPolling" class="connection-wait" role="status" aria-live="polite" data-testid="telegram-waiting"><Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />{{ t('connections.telegramWaiting') }}</p>
+            <p v-if="telegramNotice" class="setup-note" role="status" data-testid="telegram-notice">{{ telegramNotice }}</p>
             <p v-if="telegramError" class="field-error" role="alert">{{ telegramError }}</p>
-            <p v-if="telegramOwnerMessage && activeConnection?.status === 'connected'" class="setup-success" data-testid="telegram-owner">{{ telegramOwnerMessage }}</p>
-          </template>
-          <template v-else-if="normalizedKind(activeKind.kind) === 'wechat'">
-            <div v-if="activeConnection?.setup_url && activeConnection.status !== 'connected'" class="wechat-login-box">
-              <div v-if="wechatQrDataUrl" class="wechat-qr-tile">
-                <img class="wechat-qr-img" :src="wechatQrDataUrl" width="200" height="200" :alt="t('connections.wechatQrAlt')" />
-              </div>
-              <p v-if="wechatPolling" class="wechat-waiting" role="status" aria-live="polite" data-testid="wechat-waiting"><Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />{{ t('connections.wechatWaiting') }}</p>
-              <p class="setup-note">{{ t('connections.wechatScanHint') }}</p>
-              <p class="wechat-links">
-                <a class="wechat-link" :href="activeConnection.setup_url" target="_blank" rel="noopener">{{ t('connections.wechatOpenLogin') }}</a>
-                <span aria-hidden="true"> · </span>
-                <button type="button" class="wechat-link wechat-link-button" :disabled="preparingConnection" @click="newWechatQr">{{ t('connections.wechatNewQr') }}</button>
-              </p>
+          </div>
+          <div class="ag-floor">
+            <button type="button" class="btn btn-secondary" data-testid="telegram-restart" @click="restartTelegramClaim">{{ t('connections.telegramUseOtherToken') }}</button>
+            <a class="btn btn-primary" :href="activeConnection.setup_url" target="_blank" rel="noopener" data-testid="telegram-open-bot">{{ t('connections.telegramOpenBot', { bot: telegramClaimBot }) }}</a>
+          </div>
+        </div>
+        <div v-else-if="activeConnection?.status !== 'connected'">
+          <label class="input-label" for="telegram-token">{{ t('connections.telegramToken') }}</label>
+          <input id="telegram-token" v-model="telegramToken" class="input" type="password" autocomplete="off" :placeholder="t('connections.telegramTokenPlaceholder')" />
+          <div class="provider-instructions input-hint" data-keep>
+            <p>{{ t('connections.telegramSetup') }}</p>
+            <p v-if="telegramAvailable" data-testid="site-bot-hint">{{ t('connections.siteBotHint') }}</p>
+          </div>
+          <p v-if="telegramNotice" class="setup-note" role="status" data-testid="telegram-notice">{{ telegramNotice }}</p>
+          <p v-if="telegramExpired" class="setup-note" role="status">{{ t('connections.telegramClaimExpired') }}</p>
+          <p v-if="telegramError || error" class="field-error" role="alert">{{ telegramError || error }}</p>
+        </div>
+        <div v-else class="ag-ask">
+          <p v-if="telegramOwnerMessage" class="setup-success" data-testid="telegram-owner">{{ telegramOwnerMessage }}</p>
+          <p v-else class="setup-success">{{ setupPrepared ? t('connections.setupPrepared') : connectionStatus(activeConnection.status) }}</p>
+          <p v-if="error" class="field-error" role="alert">{{ error }}</p>
+        </div>
+      </template>
+
+      <template v-else-if="isWechat">
+        <div v-if="activeConnection?.setup_url && activeConnection.status !== 'connected'" class="wechat-login-box ag-sections">
+          <div class="ag-ask connection-code">
+            <p>{{ t('connections.wechatScanHint') }}</p>
+            <div v-if="wechatQrDataUrl" class="wechat-qr-tile">
+              <img class="wechat-qr-img" :src="wechatQrDataUrl" width="200" height="200" :alt="t('connections.wechatQrAlt')" />
             </div>
-            <p v-if="wechatNotice && activeConnection?.status !== 'connected'" class="setup-note" role="status">{{ wechatNotice }}</p>
+            <p v-if="wechatPolling" class="connection-wait" role="status" aria-live="polite" data-testid="wechat-waiting"><Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />{{ t('connections.wechatWaiting') }}</p>
+            <p v-if="wechatNotice" class="setup-note" role="status">{{ wechatNotice }}</p>
             <p v-if="wechatExpired" class="setup-note" role="status">{{ t('connections.wechatQrExpired') }}</p>
             <p v-if="wechatError" class="field-error" role="alert">{{ wechatError }}</p>
-            <p v-if="activeConnection?.status === 'connected'" class="setup-success">{{ t('connections.wechatConnected') }}</p>
-          </template>
-          <template v-else-if="normalizedKind(activeKind.kind) === 'gws'">
-            <div v-if="activeConnection?.setup_url" class="wechat-login-box">
-              <a class="btn btn-primary" :href="activeConnection.setup_url" target="_blank" rel="noopener">{{ t('connections.gwsOpenLogin') }}</a>
-              <p class="setup-note">{{ t('connections.gwsCodeHint') }}</p>
-              <p v-if="activeConnection.setup_message" class="setup-note">{{ activeConnection.setup_message }}</p>
-            </div>
-            <label v-if="activeConnection?.setup_key" class="field-label" for="google-code">{{ t('connections.gwsCode') }}</label>
-            <input v-if="activeConnection?.setup_key" id="google-code" v-model="googleCode" class="field-input" type="text" autocomplete="off" :placeholder="t('connections.gwsCodePlaceholder')" />
-            <p v-if="activeConnection?.status === 'connected'" class="setup-success">{{ t('connections.gwsConnected') }}</p>
-          </template>
-          <p v-if="setupPrepared && !telegramOwnerMessage && normalizedKind(activeKind.kind) === 'telegram'" class="setup-success">{{ t('connections.setupPrepared') }}</p>
+          </div>
+          <div class="ag-floor">
+            <a class="btn btn-secondary wechat-link" :href="activeConnection.setup_url" target="_blank" rel="noopener">{{ t('connections.wechatOpenLogin') }}</a>
+            <button type="button" class="btn btn-secondary wechat-link-button" :disabled="preparingConnection" @click="newWechatQr">{{ t('connections.wechatNewQr') }}</button>
+          </div>
         </div>
-        <p v-else class="setup-note">{{ t('connections.providerUnavailable', { provider: activeKind.title }) }}</p>
+        <div v-else class="ag-ask">
+          <p v-if="activeConnection?.status === 'connected'" class="setup-success">{{ t('connections.wechatConnected') }}</p>
+          <p v-else class="provider-instructions">{{ t('connections.wechatSetup') }}</p>
+          <p v-if="wechatNotice && activeConnection?.status !== 'connected'" class="setup-note" role="status">{{ wechatNotice }}</p>
+          <p v-if="wechatExpired" class="setup-note" role="status">{{ t('connections.wechatQrExpired') }}</p>
+          <p v-if="wechatError || error" class="field-error" role="alert">{{ wechatError || error }}</p>
+        </div>
+      </template>
+
+      <template v-else>
+        <div v-if="isGoogle && activeConnection && activeConnection.status !== 'connected' && (activeConnection.setup_url || activeConnection.setup_key)" class="ag-sections">
+          <div v-if="activeConnection.setup_url" class="ag-floor">
+            <!-- The step to take now is in ink: first Google's page, then, with a code in the field, the finish below -->
+            <a class="btn" :class="googleCode.trim() ? 'btn-secondary' : 'btn-primary'" :href="activeConnection.setup_url" target="_blank" rel="noopener">{{ t('connections.gwsOpenLogin') }}</a>
+          </div>
+          <div class="connection-field">
+            <template v-if="activeConnection.setup_key">
+              <label class="input-label" for="google-code">{{ t('connections.gwsCode') }}</label>
+              <input id="google-code" v-model="googleCode" class="input" type="text" autocomplete="off" />
+              <p class="input-hint" data-keep>{{ t('connections.gwsCodeHint') }}</p>
+            </template>
+            <p v-if="activeConnection.setup_message" class="setup-note">{{ activeConnection.setup_message }}</p>
+            <p v-if="error" class="field-error" role="alert">{{ error }}</p>
+          </div>
+        </div>
+        <div v-else class="ag-ask">
+          <p v-if="activeConnection?.status === 'connected'" class="setup-success">{{ isGoogle ? t('connections.gwsConnected') : connectionStatus(activeConnection.status) }}</p>
+          <p v-else class="provider-instructions">{{ isGoogle ? t('connections.gwsSetup') : t('connections.genericSetup') }}</p>
+          <p v-if="error" class="field-error" role="alert">{{ error }}</p>
+        </div>
+      </template>
+
+      <template #footer>
         <div class="dialog-actions">
           <button type="button" class="btn btn-secondary" @click="showConnectionModal = false">{{ t('connections.close') }}</button>
-          <button v-if="setupAvailable(activeKind) && (!activeConnection || activeConnection.status !== 'connected') && !(isWechat && wechatPolling) && !telegramClaimActive" type="button" class="btn btn-primary" :disabled="preparingConnection || (normalizedKind(activeKind.kind) === 'telegram' && !telegramToken.trim()) || (normalizedKind(activeKind.kind) === 'gws' && !!activeConnection?.setup_key && !googleCode.trim())" @click="isWechat ? wechatPrimary() : prepareConnection()">
-            {{ isWechat ? wechatPrimaryLabel : preparingConnection ? t('connections.connecting') : normalizedKind(activeKind.kind) === 'gws' && activeConnection?.setup_key ? t('connections.gwsComplete') : normalizedKind(activeKind.kind) === 'gws' ? t('connections.gwsStart') : t('connections.connectTelegram') }}
-          </button>
-          <button v-if="activeConnection" type="button" class="btn btn-danger" :disabled="deletingConnection" @click="removeConnection(activeConnection)">
+          <button v-if="activeConnection" type="button" class="btn" :class="activeConnection.status === 'connected' ? 'btn-danger' : 'btn-secondary'" :disabled="deletingConnection" @click="removeConnection(activeConnection)">
             {{ deletingConnection ? t('connections.removing') : t('connections.removeConnection') }}
           </button>
+          <button v-if="canPrepare" type="button" class="btn btn-primary" :disabled="preparingConnection || (isTelegram && !telegramToken.trim()) || (isGoogle && !!activeConnection?.setup_key && !googleCode.trim())" @click="isWechat ? wechatPrimary() : prepareConnection()">
+            {{ isWechat ? wechatPrimaryLabel : preparingConnection ? t('connections.connecting') : isGoogle && activeConnection?.setup_key ? t('connections.gwsComplete') : isGoogle ? t('connections.gwsStart') : t('connections.connectTelegram') }}
+          </button>
         </div>
-      </div>
+      </template>
     </BaseDialog>
     <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </AppLayout>
@@ -267,6 +278,9 @@ import { WECHAT_QR_OPTIONS } from './wechatQr'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
 import {
   deleteOpenClawConnection,
   deleteOpenClawInstance,
@@ -293,6 +307,7 @@ import { useTelegramAvailability } from '@/composables/useTelegramAvailability'
 import GatewayDevices from '@/components/openclaw/GatewayDevices.vue'
 import GatewayEnrollment from '@/components/openclaw/GatewayEnrollment.vue'
 import { cnyCost } from '@/utils/currency'
+import { formatDate, formatDateOnly, formatDateTimeToMinute } from '@/utils/format'
 
 const { t } = useI18n()
 const { pendingAction, confirmAction, requestText } = useActionDialog()
@@ -329,7 +344,29 @@ const workspaceId = computed(() => instance.value?.id || 0)
 const fleetState = computed(() => dashboard.value?.fleet_state || instance.value?.status || 'unknown')
 const deletionQueued = computed(() => Boolean(instance.value?.deletion_scheduled_at) || instance.value?.status === 'deletion_scheduled')
 const needsProvision = computed(() => !deletionQueued.value && ['planned', 'missing', 'error'].includes(fleetState.value))
+const shownState = computed(() => deletionQueued.value ? instance.value?.status || 'unknown' : fleetState.value)
+const running = computed(() => instance.value?.status === 'ready' || instance.value?.status === 'running')
+interface WorkspaceAct { key: string; label: string; disabled: boolean; run: () => void }
+/** What the workspace waits for, the most urgent first. */
+const pendingActs = computed(() => {
+  if (deletionQueued.value) return []
+  const acts: WorkspaceAct[] = []
+  if (needsProvision.value) acts.push({ key: 'provision', label: t(provisioning.value ? 'connections.provisioning' : 'connections.provisionAction'), disabled: provisioning.value, run: () => { void provision() } })
+  if (dashboard.value?.gateway_enabled && running.value) acts.push({ key: 'gateway', label: t(openingGateway.value ? 'connections.gatewayOpening' : 'connections.openGateway'), disabled: openingGateway.value, run: () => { void openGateway() } })
+  if (instance.value?.status === 'stopped') acts.push({ key: 'start', label: t('connections.start'), disabled: false, run: () => { void run(() => startOpenClawInstance(workspaceId.value)) } })
+  return acts
+})
+const mainAct = computed<WorkspaceAct | undefined>(() => pendingActs.value[0])
+const otherActs = computed(() => pendingActs.value.slice(1))
 const activeConnection = computed(() => activeKind.value ? connectionFor(activeKind.value.kind) : undefined)
+const isGoogle = computed(() => !!activeKind.value && normalizedKind(activeKind.value.kind) === 'gws')
+/** The dialog's main button: absent once the service is connected, and while a scan or a claim is being watched. */
+const canPrepare = computed(() => !!activeKind.value && setupAvailable(activeKind.value) && activeConnection.value?.status !== 'connected'
+  && !(isWechat.value && wechatPolling.value) && !telegramClaimActive.value)
+// Before the workspace's rights are known a failure is the whole page, not a line above a form that may not apply.
+const loadFailure = computed(() => lifecycle.value.self_service_enabled === undefined ? error.value : '')
+// An open service dialog covers the page, so it says its own failure.
+const pageError = computed(() => loading.value || loadFailure.value || showConnectionModal.value ? '' : error.value)
 // Matches the service cards below: each service the workspace can use counts
 // once, as connected when its card says so. A set-up that was started and not
 // finished is reported as such instead of inflating the total, and rows of
@@ -464,7 +501,7 @@ async function run(action: () => Promise<void>) {
 }
 async function remove(target: OpenClawInstance) {
   if (!await confirmAction({
-    title: t('common.delete'),
+    title: t('connections.deleteTitle'),
     message: t('connections.deleteConfirm', { name: target.name }),
     confirmText: t('common.delete'),
     danger: true
@@ -729,108 +766,98 @@ function instanceStatus(status: string) { return t(`connections.instanceStatus.$
 function apiKeyStatus(status: string) { return t(`connections.apiKeyStatus.${status}`, status) }
 // Ledger amounts are USD; show CNY like the balance and the admin fleet view.
 function formatCharged(usd: number) { const value = cnyCost(usd); return value === '-' ? '—' : `¥${value}` }
-function providerMark(kind: string) { const normalized = normalizedKind(kind); return normalized === 'wechat' ? '微' : normalized === 'telegram' ? 'TG' : normalized === 'gws' ? 'G' : normalized.slice(0, 2).toUpperCase() }
-function formatDate(value: string) { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value)) }
-function formatDateTime(value: string) { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) }
+/** A state is a mark and a word; only one that waits for the owner is coloured. */
+function stateTone(state: string) {
+  if (state === 'ready' || state === 'running') return 'badge-success'
+  if (state === 'error' || state === 'unavailable') return 'badge-danger'
+  return ['planned', 'missing', 'deletion_scheduled'].includes(state) ? 'badge-warning' : 'badge-gray'
+}
+function connectionTone(status?: string) {
+  if (!status) return 'badge-gray'
+  if (status === 'connected' || status === 'ready') return 'badge-success'
+  return status === 'error' ? 'badge-danger' : 'badge-warning'
+}
+function connectionAction(kind: OpenClawConnectionKindInfo) {
+  return connectionFor(kind.kind) ? t('connections.manage') : setupAvailable(kind) ? t('connections.setUp') : t('connections.setupUnavailable')
+}
 // Every chat or connected-service message runs a model request through the
 // workspace's billing key, so its newest ledger entry is the latest activity.
 const lastActivity = computed(() => {
   const value = dashboard.value?.api_key?.last_request_at
   return value && Number.isFinite(Date.parse(value)) ? value : null
 })
-function formatActivityTime(value: string) {
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(value))
+/** Today the time is enough; another day is said with its date. */
+function formatMoment(value: string) {
+  return formatDateOnly(value) === formatDateOnly(new Date()) ? formatDate(value, { hour: '2-digit', minute: '2-digit', hour12: false }) : formatDateTimeToMinute(value)
 }
-function formatTime(value: string) { return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date(value)) }
 
 onMounted(() => { void load(); accessTimer=setInterval(accessFocused,30000); window.addEventListener('focus',accessFocused) })
 onBeforeUnmount(() => { clearInterval(accessTimer); window.removeEventListener('focus',accessFocused); loadRevision++ })
 </script>
 
 <style scoped>
-.claw-access-form { display: grid; gap: .75rem; width: min(100%, 36rem); margin: 1.5rem auto; text-align: start; }
-.claw-access-form button { justify-self: start; }
-.connections-page { width: 100%; max-width: none; padding: 4px 0 48px; }
-.connections-page .ag-page-heading > div:first-child { min-width: 0; }
-.loading-state { display: flex; align-items: center; gap: 14px; min-height: 116px; border: 1px solid var(--ag-ink); padding: 24px; }
-.loading-state p { margin: 5px 0 0; font-size: 13px; line-height: 1.6; opacity: .7; }
-.inline-progress { display: flex; align-items: center; gap: 12px; border: 1px solid var(--ag-ink); padding: 12px; }
-.inline-progress p { margin: 4px 0 0; font-size: 12px; line-height: 1.5; opacity: .7; }
-.provision-panel { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(180px, .7fr); align-items: center; gap: 24px; border: 1px solid var(--ag-ink); padding: 22px 24px; }
-.provision-copy h2 { margin: 0; font-size: 22px; }
-.provision-copy p:last-child { max-width: 68ch; margin: 8px 0 0; font-size: 14px; line-height: 1.6; opacity: .75; }
-.provision-progress { height: 8px; overflow: hidden; border: 1px solid var(--ag-ink); }
-.provision-progress span { display: block; width: 28%; height: 100%; background: var(--ag-ink); }
-.provision-progress span.active { animation: connections-progress 1.4s ease-in-out infinite; }
-.provision-eta { grid-column: 2; margin: -12px 0 0; font-size: 12px; line-height: 1.5; opacity: .7; }
-.buffer-panel { margin-top: 28px; border: 1px solid #a33c2d; padding: 24px; }
-.buffer-panel h2 { margin: 0; font-size: 22px; }
-.buffer-panel p:not(.section-kicker):not(.buffer-date) { max-width: 70ch; margin: 8px 0 0; font-size: 14px; line-height: 1.6; }
-.buffer-panel-compact { margin-top: 20px; }
-.buffer-date { margin: 14px 0 0; font-weight: 600; }
-.eyebrow { margin: 0 0 8px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
-.tenant-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-top: 28px; padding: 24px; border: 1px solid var(--ag-ink); }
-.section-kicker { margin: 0 0 8px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .65; }
-.tenant-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.tenant-hero h2 { margin: 0; font-size: 28px; }
-.instance-meta { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; opacity: .65; }
-.tenant-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-top: 20px; background: var(--ag-ink); border: 1px solid var(--ag-ink); }
-.metric-card { min-width: 0; overflow-wrap: anywhere; display: flex; min-height: 120px; flex-direction: column; justify-content: space-between; padding: 16px; background: var(--ag-paper, #f4f1e8); }
-.metric-card span, .metric-card small { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .65; }
-.metric-card strong { font-size: 25px; font-weight: 500; }
-.billing-api-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; margin-top: 20px; border: 1px solid var(--ag-ink); padding: 20px 24px; }
-.billing-api-panel h2 { margin: 0; font-size: 22px; }
-.billing-api-panel p:not(.section-kicker):not(.billing-api-missing) { max-width: 62ch; margin: 7px 0 0; font-size: 13px; line-height: 1.55; opacity: .72; }
-.billing-api-stats { display: flex; flex-wrap: wrap; align-items: end; justify-content: flex-end; gap: 18px; }
-.billing-api-stats div { display: flex; min-width: 82px; flex-direction: column; gap: 5px; }
-.billing-api-stats span { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; }
-.billing-api-stats strong { font-size: 17px; font-weight: 500; }
-.billing-api-missing { margin: 0; color: #a33c2d; font-size: 13px; }
-.panel-section { margin-top: 30px; }
-.section-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
-.section-heading h2 { margin: 0; font-size: 22px; }
-.catalog-note { font-size: 12px; opacity: .65; }
-.connection-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1px; background: var(--ag-ink); border: 1px solid var(--ag-ink); }
-.connection-card { display: flex; min-height: 190px; flex-direction: column; justify-content: space-between; gap: 18px; padding: 20px; background: var(--ag-paper, #f4f1e8); }
-.provider-heading { display: flex; gap: 12px; }
-.provider-glyph { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border: 1px solid currentColor; color: #28704d; font-size: 12px; font-weight: 700; }
-.connection-card h3 { margin: 0; font-size: 17px; }
-.connection-card p { margin: 8px 0 0; font-size: 13px; line-height: 1.55; opacity: .75; }
-.connection-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.state-pill, .status-pill { display: inline-flex; align-items: center; min-height: 22px; padding: 3px 8px; border: 1px solid currentColor; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
-.state-ready, .connection-ready { color: #28704d; }
-.state-provisioning, .state-planned, .state-missing, .state-deletion_scheduled, .connection-pending, .connection-disconnected { color: #9a6a22; }
-.state-error { color: #a33c2d; }
-.state-unavailable { color: #a33c2d; }
-.connection-empty { opacity: .6; }
-.ag-error, .field-error { color: #a33c2d; }
-.empty-mark { margin-bottom: 16px; color: #a33c2d; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
-.dialog-form { display: flex; flex-direction: column; gap: 12px; }
-.dialog-intro { margin: 0; font-size: 14px; line-height: 1.6; opacity: .75; }
-.dialog-kicker { margin: 0; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .6; }
-.dialog-heading { margin: 0; font-size: 21px; }
-.field-label { font-size: 13px; font-weight: 600; }
-.field-input { width: 100%; border: 1px solid var(--ag-ink); background: transparent; padding: 11px 12px; color: inherit; }
-.field-input:focus { outline: 2px solid #a33c2d; outline-offset: 1px; }
-.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.setup-note { margin: 4px 0 0; padding: 12px; border-left: 3px solid #a33c2d; font-size: 12px; line-height: 1.55; background: color-mix(in srgb, #a33c2d 7%, transparent); }
-.provider-instructions { border: 1px solid var(--ag-ink); padding: 14px; font-size: 13px; line-height: 1.65; }
-.provider-instructions p { margin: 0; }
-.wechat-login-box { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.wechat-login-box .setup-note { align-self: stretch; margin: 0; }
-.wechat-qr-tile { background: #fff; padding: 8px; border: 1px solid var(--ag-ink); line-height: 0; }
+/* One name, one question or one answer on the axis; every state without a workspace takes the same stage. */
+.workspace-stage { align-content: center; min-height: calc(var(--ag-u) * 22); }
+:root body .workspace-stage > h2:not(#ag) { margin: 0; font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); text-wrap: balance; }
+:root body .workspace-stage > p:not(#ag) { max-width: min(60ch, 100% - 4 * var(--ag-u)); margin: 0; text-wrap: balance; }
+:root:lang(zh) body .workspace-stage > p:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
+:root body :is(.workspace-stage, .connections-page > .ag-star) > .btn:not(#ag) { height: var(--ag-band); }
+:root body .workspace-name:not(#ag) { margin: 0; font-size: var(--ag-type-hero); font-weight: 700; line-height: var(--ag-lead-hero); overflow-wrap: anywhere; text-wrap: balance; }
+:root body .workspace-line:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 24px; margin: 0; font-size: var(--ag-type-caption); line-height: 20px; }
+:root body .workspace-failure:not(#ag) { color: var(--ag-crit-ink) !important; }
+:root body .field-error:not(#ag) { color: var(--ag-crit-ink) !important; }
+:root body .connections-page > .ag-error:not(#ag) { color: var(--ag-crit-ink) !important; }
+.claw-access-form { display: grid; justify-items: center; gap: 8px; }
+:root body .claw-access-form > textarea:not(#ag) { display: block; width: 100%; }
+:root body .claw-access-form > .btn:not(#ag) { justify-content: center; width: 50%; height: var(--ag-band); margin-top: 8px; }
+
+:root body .tenant-actions > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+.workspace-note { position: relative; display: grid; justify-items: center; gap: 8px; padding: calc(var(--ag-u) * 1.5); background: var(--ag-paper); text-align: center; }
+:root body .workspace-note > :is(h2, p):not(#ag) { max-width: 72ch; margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-wrap: balance; }
+:root body .workspace-note > h2:not(#ag), :root body .buffer-date:not(#ag) { font-weight: 700; }
+:root body .workspace-note > .buffer-date[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+.buffer-date[data-tone='warn']::before { content: '▲ '; }
+.workspace-note > .sr-only { left: 0; }
+.provision-progress { width: 50%; height: 8px; margin-block: 8px; overflow: hidden; border: 1px solid var(--ag-rule); }
+.provision-progress > span { display: block; width: 28%; height: 100%; background: var(--ag-ink); animation: connections-progress 1.4s ease-in-out infinite; }
+@keyframes connections-progress { from { transform: translateX(-120%); } to { transform: translateX(380%); } }
+:root body .metric-card dd > strong:not(#ag), :root body .metric-card dd > small:not(#ag) { font: inherit; }
+
+/* A service is its name, what it does and where it stands on the axis; its one action is the floor. */
+:root body .connection-card.ag-section:not(#ag) { grid-template-rows: minmax(0, 1fr) auto; }
+.connection-body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: calc(var(--ag-u) * 1.5) var(--ag-u); text-align: center; }
+:root body .connection-body > h3:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); }
+:root body .connection-body > p:not(#ag) { max-width: 40ch; margin: 0; font-size: var(--ag-type-caption); line-height: 20px; text-wrap: balance; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .connection-card > .ag-floor:not(#ag) { margin: 0; padding: 0; }
+.billing-api-missing { display: grid; place-items: center; min-height: calc(var(--ag-u) * 6); margin: 0; padding: var(--ag-u); background: var(--ag-paper); text-align: center; text-wrap: balance; }
+
+/* In the dialogs */
+:root body :is(.ag-ask, .provider-instructions, .connection-code) p:not(#ag) { margin: 0; }
+.field-error, .setup-note { margin: 8px 0 0; }
+.ag-ask .field-error, .ag-ask .setup-note { margin: 0; }
+:root body form > .connection-wait:not(#ag) { justify-content: flex-start; }
+.connection-code { padding: calc(var(--ag-u) * 1.5); }
+:root body .wechat-login-box > .ag-floor > .btn:not(#ag):not(#ag) { height: auto; min-height: var(--ag-band); padding: 4px 12px; line-height: 20px; overflow-wrap: anywhere; }
+.connection-field { padding: var(--ag-margin); }
+.wechat-qr-tile { padding: 8px; border: 1px solid var(--ag-rule); background: #fff; line-height: 0; }
 .wechat-qr-img { display: block; width: 200px; height: 200px; image-rendering: pixelated; }
-.wechat-link { font-size: 13px; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
-.wechat-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 4px; margin: 0; font-size: 13px; }
-.wechat-link-button { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; cursor: pointer; }
-.wechat-link-button:disabled { opacity: .5; cursor: not-allowed; }
-.wechat-waiting { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font-size: 13px; }
-.wechat-link:focus-visible { outline: 2px solid #a33c2d; outline-offset: 2px; }
-.setup-success { margin: 0; border-left: 3px solid #28704d; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
-.telegram-claim-code { display: inline-block; margin-top: 4px; padding: 2px 8px; border: 1px solid var(--ag-ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; letter-spacing: .12em; user-select: all; }
-@keyframes connections-progress { 0% { transform: translateX(-120%); } 100% { transform: translateX(380%); } }
-@media (max-width: 840px) { .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .provision-panel { grid-template-columns: 1fr; } .provision-eta { grid-column: auto; margin: -10px 0 0; } }
-@media (max-width: 560px) { .metric-grid { grid-template-columns: 1fr; } .tenant-hero { align-items: flex-start; padding: 18px; } .tenant-actions { width: 100%; } .tenant-actions .btn { flex: 1 1 140px; } .connection-footer { align-items: flex-start; flex-direction: column; } .connection-footer .btn { width: 100%; } .provision-panel { padding: 18px; } .billing-api-panel { align-items: flex-start; padding: 18px; } .billing-api-stats { width: 100%; justify-content: flex-start; } }
-@media (prefers-reduced-motion: reduce) { .provision-progress span.active { animation: none; } }
+:root body .connection-wait:not(#ag) { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0 0; font-size: var(--ag-type-caption); line-height: 20px; }
+:root body .telegram-claim-code:not(#ag) { display: block; margin-top: 8px; font-size: var(--ag-type-heading); font-weight: 700; line-height: 32px; letter-spacing: .08em; user-select: all; }
+/* A date and a key's name keep one line in a quarter of a tablet and in half a phone. */
+@media (max-width: 1279px) {
+  :root body .metric-grid > div:not(#ag), :root body .billing-api-stats > div:not(#ag) { padding-inline: 8px; }
+  :root body .metric-grid > div > dd:not(#ag):not(#ag), :root body .billing-api-stats > div > dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); }
+}
+@media (max-width: 767px) {
+  :root body .workspace-name:not(#ag) { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); }
+  :root body .connection-grid.ag-rooms > *:not(#ag) { grid-column: 1 / -1; }
+  /* Short words: the three quiet acts share one line. */
+  :root body .tenant-actions > .ag-floor:not(#ag):not(#ag) { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
+  :root body .tenant-actions > .ag-floor > .btn:not(#ag):not(#ag) { grid-column: auto; }
+  .provision-progress { width: 100%; }
+  :root body .claw-access-form > .btn:not(#ag) { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .provision-progress > span { animation: none; } }
+/* Chinese lines break after a mark, never inside a word. */
+:root:lang(zh) body .workspace-note > p:not(#ag), :root:lang(zh) body .billing-api-missing:not(#ag) { word-break: keep-all; overflow-wrap: anywhere; }
 </style>

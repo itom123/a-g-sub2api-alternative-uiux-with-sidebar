@@ -1,129 +1,90 @@
 <template>
-  <section v-if="state?.eligible" class="space-y-4 border-t border-gray-200 pt-4 dark:border-dark-600" data-testid="ollama-cloud-usage-settings">
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-          {{ t('admin.accounts.ollamaCloud.title') }}
-        </h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          {{ t('admin.accounts.ollamaCloud.sessionSecurityHint') }}
-        </p>
-      </div>
-      <span
-        class="whitespace-nowrap rounded px-2 py-1 text-xs font-medium"
-        :class="state.configured
-          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-          : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'"
+  <SetSection v-if="state?.eligible" bare :title="t('admin.accounts.ollamaCloud.title')" data-testid="ollama-cloud-usage-settings">
+    <template #left>
+      <span class="ag-title-word"><span :class="snapshot && snapshot.status !== 'ok' && 'badge badge-warning'">{{ state.configured ? statusLabel : t('admin.accounts.ollamaCloud.notConfigured') }}</span></span>
+    </template>
+    <template #right>
+      <button
+        v-if="state.configured"
+        type="button"
+        class="btn btn-secondary"
+        :disabled="refreshing"
+        :aria-label="t('admin.accounts.ollamaCloud.refreshNow')"
+        :title="t('admin.accounts.ollamaCloud.refreshNow')"
+        data-testid="ollama-cloud-refresh"
+        @click="refreshUsage"
       >
-        {{ state.configured ? t('admin.accounts.ollamaCloud.configured') : t('admin.accounts.ollamaCloud.notConfigured') }}
-      </span>
-    </div>
+        <Icon name="refresh" size="md" :class="{ 'animate-spin': refreshing }" />
+      </button>
+    </template>
 
-    <div v-if="loading" class="flex h-20 items-center justify-center text-gray-400">
-      <Icon name="refresh" size="sm" class="animate-spin" />
-    </div>
-    <template v-else>
-      <div v-if="!state.encryption_key_configured" class="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-200">
-        {{ t('admin.accounts.ollamaCloud.encryptionKeyRequired') }}
+    <div v-if="loading" class="ag-room-state" role="status" :aria-label="t('common.loading')"><Icon name="refresh" size="md" class="animate-spin" /></div>
+    <div v-else class="ag-sections">
+      <div v-if="snapshot" class="ag-sections" data-testid="ollama-cloud-usage-details">
+        <dl class="ag-figures ag-rooms" data-pair :style="{ '--ag-rooms': figures.length }">
+          <div v-for="figure in figures" :key="figure.label">
+            <dt>{{ figure.label }}</dt>
+            <dd>{{ figure.value }}</dd>
+            <dd v-if="figure.note" class="ag-figure-note">{{ figure.note }}</dd>
+          </div>
+        </dl>
+        <p v-if="modelSummary !== '-'" class="usage-line">{{ modelSummary }}</p>
+        <p v-if="snapshot.last_error" class="usage-line"><span class="badge badge-warning">{{ t(`admin.accounts.ollamaCloud.errors.${snapshot.last_error}`, snapshot.last_error) }}</span></p>
       </div>
 
-      <div
-        v-if="snapshot"
-        class="border-y border-gray-100 py-3 dark:border-dark-700"
-        data-testid="ollama-cloud-usage-details"
-      >
-        <div class="grid grid-cols-[minmax(4rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
-          <span class="text-gray-500 dark:text-gray-400">{{ t('admin.accounts.ollamaCloud.plan') }}</span>
-          <span class="break-words text-gray-900 dark:text-white">{{ snapshot.data?.plan || '-' }}</span>
-          <template v-if="state.mode !== 'ollama_credits'">
-            <span class="text-gray-500 dark:text-gray-400">{{ t('admin.accounts.ollamaCloud.fiveHour') }}</span>
-            <span class="break-words text-gray-900 dark:text-white">{{ windowSummary(snapshot.data?.five_hour) }}</span>
-            <span class="text-gray-500 dark:text-gray-400">{{ t('admin.accounts.ollamaCloud.sevenDay') }}</span>
-            <span class="break-words text-gray-900 dark:text-white">{{ windowSummary(snapshot.data?.seven_day) }}</span>
-          </template>
-          <span class="text-gray-500 dark:text-gray-400">{{ t('admin.accounts.ollamaCloud.balance') }}</span>
-          <span class="break-words text-gray-900 dark:text-white">{{ balanceLabel }}</span>
-          <span class="text-gray-500 dark:text-gray-400">{{ t('admin.accounts.ollamaCloud.models') }}</span>
-          <span class="break-words text-gray-900 dark:text-white">{{ modelSummary }}</span>
-          <span class="text-gray-500 dark:text-gray-400">{{ t('admin.accounts.ollamaCloud.status') }}</span>
-          <span class="break-words font-medium text-gray-900 dark:text-white">{{ statusLabel }}</span>
-          <span class="text-gray-500 dark:text-gray-400">{{ t('admin.accounts.ollamaCloud.updatedAt') }}</span>
-          <span class="break-words text-gray-900 dark:text-white">{{ formatDate(snapshot.fetched_at || snapshot.last_attempt_at) }}</span>
+      <div class="ag-form">
+        <div class="ag-wide">
+          <label class="input-label" for="ollama-cloud-session">{{ t('admin.accounts.ollamaCloud.sessionLabel') }}</label>
+          <textarea
+            id="ollama-cloud-session"
+            v-model="session"
+            rows="2"
+            class="input"
+            autocomplete="new-password"
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore="true"
+            :placeholder="t('admin.accounts.ollamaCloud.sessionPlaceholder')"
+          />
+          <p v-if="!state.encryption_key_configured" class="input-hint" data-keep><span class="badge badge-warning">{{ t('admin.accounts.ollamaCloud.encryptionKeyRequired') }}</span></p>
+          <p v-else class="input-hint">{{ t('admin.accounts.ollamaCloud.writeOnlyHint') }} {{ t('admin.accounts.ollamaCloud.sessionSecurityHint') }}</p>
         </div>
-        <p v-if="snapshot.last_error" class="mt-2 break-words border-t border-gray-100 pt-2 text-xs text-amber-700 dark:border-dark-700 dark:text-amber-300">
-          {{ t(`admin.accounts.ollamaCloud.errors.${snapshot.last_error}`, snapshot.last_error) }}
-        </p>
+        <template v-if="state.configured">
+          <SettingRow v-if="snapshot" :label="t('admin.accounts.ollamaCloud.updatedAt')"><span class="usage-value">{{ formatDate(snapshot.fetched_at || snapshot.last_attempt_at) }}</span></SettingRow>
+          <SettingRow
+            :class="{ 'ag-wide': !snapshot }"
+            :label="t('admin.accounts.ollamaCloud.autoRefresh')"
+            :hint="t('admin.accounts.ollamaCloud.autoRefreshHint')"
+            :control-id="`${fieldId}-switch-state-auto-refresh-enabled`"
+          >
+            <Toggle
+              :id="`${fieldId}-switch-state-auto-refresh-enabled`"
+              compact
+              :aria-label="t('admin.accounts.ollamaCloud.autoRefresh')"
+              :model-value="state.auto_refresh_enabled"
+              :disabled="saving"
+              data-testid="ollama-cloud-auto-refresh"
+              @update:model-value="setAutoRefresh"
+            />
+          </SettingRow>
+        </template>
       </div>
 
-      <div>
-        <label class="input-label" for="ollama-cloud-session">{{ t('admin.accounts.ollamaCloud.sessionLabel') }}</label>
-        <textarea
-          id="ollama-cloud-session"
-          v-model="session"
-          rows="3"
-          class="input font-mono text-xs"
-          autocomplete="new-password"
-          data-1p-ignore
-          data-lpignore="true"
-          data-bwignore="true"
-          :placeholder="t('admin.accounts.ollamaCloud.sessionPlaceholder')"
-        />
-        <p class="input-hint">{{ t('admin.accounts.ollamaCloud.writeOnlyHint') }}</p>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="ag-floor">
+        <button v-if="state.configured" type="button" class="btn btn-secondary" :disabled="saving" data-testid="ollama-cloud-session-delete" @click="showDeleteConfirm = true">
+          {{ t('admin.accounts.ollamaCloud.deleteSession') }}
+        </button>
         <button
           type="button"
-          class="btn btn-primary btn-sm"
+          class="btn btn-secondary"
           :disabled="saving || !session.trim() || !state.encryption_key_configured"
           data-testid="ollama-cloud-session-save"
           @click="saveSession"
         >
-          <Icon name="check" size="xs" class="mr-1.5" />
-          {{ t('common.save') }}
-        </button>
-        <button
-          v-if="state.configured"
-          type="button"
-          class="btn btn-secondary btn-sm text-red-600 dark:text-red-400"
-          :disabled="saving"
-          data-testid="ollama-cloud-session-delete"
-          @click="showDeleteConfirm = true"
-        >
-          <Icon name="trash" size="xs" class="mr-1.5" />
-          {{ t('admin.accounts.ollamaCloud.deleteSession') }}
-        </button>
-        <button
-          v-if="state.configured"
-          type="button"
-          class="btn btn-secondary btn-sm"
-          :disabled="refreshing"
-          data-testid="ollama-cloud-refresh"
-          @click="refreshUsage"
-        >
-          <Icon name="refresh" size="xs" class="mr-1.5" :class="{ 'animate-spin': refreshing }" />
-          {{ t('admin.accounts.ollamaCloud.refreshNow') }}
+          {{ t('admin.accounts.ollamaCloud.saveSession') }}
         </button>
       </div>
-
-      <div v-if="state.configured" class="flex items-center justify-between gap-4 border-t border-gray-100 pt-4 dark:border-dark-700">
-        <div>
-          <label :for="`${fieldId}-switch-state-auto-refresh-enabled`" class="text-sm font-medium text-gray-900 dark:text-white">
-            {{ t('admin.accounts.ollamaCloud.autoRefresh') }}
-          </label>
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.accounts.ollamaCloud.autoRefreshHint') }}
-          </p>
-        </div>
-        <Toggle :id="`${fieldId}-switch-state-auto-refresh-enabled`"
-          :aria-label="t('admin.accounts.ollamaCloud.autoRefresh')"
-          :model-value="state.auto_refresh_enabled"
-          :disabled="saving"
-          data-testid="ollama-cloud-auto-refresh"
-          @update:model-value="setAutoRefresh"
-        />
-      </div>
-    </template>
+    </div>
 
     <ConfirmDialog
       :show="showDeleteConfirm"
@@ -135,7 +96,7 @@
       @confirm="deleteSession"
       @cancel="showDeleteConfirm = false"
     />
-  </section>
+  </SetSection>
 </template>
 
 <script setup lang="ts">
@@ -146,9 +107,12 @@ import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage, extractI18nErrorMessage } from '@/utils/apiError'
 import type { Account, OllamaCloudUsageState, OllamaCloudUsageWindow } from '@/types'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatCny } from '@/utils/currency'
+import { formatDateTimeToMinute } from '@/utils/format'
 
 const fieldId = useId()
 
@@ -183,19 +147,25 @@ const modelSummary = computed(() => snapshot.value?.data?.models?.map(model => {
 
 const formatPercent = (value?: number) => typeof value === 'number' && Number.isFinite(value)
   ? `${value.toFixed(value % 1 ? 1 : 0)}%`
-  : '-'
+  : '—'
 const formatDate = (value?: string) => {
-  if (!value) return '-'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+  if (!value) return '—'
+  return Number.isNaN(new Date(value).getTime()) ? value : formatDateTimeToMinute(value)
 }
-const windowSummary = (window?: OllamaCloudUsageWindow) => {
-  if (!window) return '-'
-  const reset = window.reset_at ? formatDate(window.reset_at) : window.reset_text
-  return reset
-    ? t('admin.accounts.ollamaCloud.windowWithReset', { percent: formatPercent(window.used_percent), reset })
-    : formatPercent(window.used_percent)
-}
+const windowFigure = (label: string, window?: OllamaCloudUsageWindow) => ({
+  label,
+  value: window ? formatPercent(window.used_percent) : '—',
+  note: window?.reset_at ? formatDate(window.reset_at) : window?.reset_text ?? ''
+})
+// Plan and balance always; the two rolling windows only where the plan has them.
+const figures = computed(() => [
+  { label: t('admin.accounts.ollamaCloud.plan'), value: snapshot.value?.data?.plan || '—', note: '' },
+  ...(state.value?.mode === 'ollama_credits' ? [] : [
+    windowFigure(t('admin.accounts.ollamaCloud.fiveHour'), snapshot.value?.data?.five_hour),
+    windowFigure(t('admin.accounts.ollamaCloud.sevenDay'), snapshot.value?.data?.seven_day)
+  ]),
+  { label: t('admin.accounts.ollamaCloud.balance'), value: balanceLabel.value === '-' ? '—' : balanceLabel.value, note: '' }
+])
 
 const applyState = (next: OllamaCloudUsageState) => {
   state.value = next
@@ -279,3 +249,8 @@ onMounted(() => {
   if (!state.value) void load()
 })
 </script>
+
+<style scoped>
+.usage-line { margin: 0; padding: 12px calc(var(--ag-u) * 1.5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; overflow-wrap: anywhere; }
+.usage-value { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+</style>

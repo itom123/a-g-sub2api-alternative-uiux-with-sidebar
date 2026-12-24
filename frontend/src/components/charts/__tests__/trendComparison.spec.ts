@@ -13,14 +13,22 @@ describe('paired trend geometry contract', () => {
     expect(canvas.accountTrendChart).toBeUndefined()
   })
 
-  it('selects common visible indices including both boundaries at every width', () => {
+  it('selects dates at one even stride, mirrored about the middle of the plot, at every width', () => {
     expect(comparisonTickIndices(0, 320)).toEqual([])
     expect(comparisonTickIndices(1, 320)).toEqual([0])
     expect(comparisonTickIndices(7, 320)).toEqual([0, 3, 6])
-    const thirty = comparisonTickIndices(30, 800)
-    expect(thirty).toHaveLength(8)
-    expect(thirty[0]).toBe(0)
-    expect(thirty.at(-1)).toBe(29)
+    // Both ends are named where the stride divides the range; else the same margin is left at each end, never 26, 28, 29.
+    expect(comparisonTickIndices(7, 560)).toEqual([0, 2, 4, 6])
+    expect(comparisonTickIndices(29, 800)).toEqual([0, 4, 8, 12, 16, 20, 24, 28])
+    expect(comparisonTickIndices(30, 800)).toEqual([2, 7, 12, 17, 22, 27])
+    for (const length of [2, 7, 14, 24, 25, 30, 31, 90]) {
+      for (const width of [240, 320, 560, 800, 1200]) {
+        const ticks = comparisonTickIndices(length, width)
+        expect(ticks.length).toBeLessThanOrEqual(8)
+        expect(ticks[0]).toBe(length - 1 - ticks.at(-1)!)
+        expect(new Set(ticks.slice(1).map((tick, index) => tick - ticks[index]!)).size).toBeLessThanOrEqual(1)
+      }
+    }
   })
   it('preserves timezone bucket strings without date parsing', () => {
     expect(comparisonDateLabel('2026-11-01')).toBe('11-01')

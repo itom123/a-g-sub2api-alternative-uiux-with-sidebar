@@ -47,10 +47,10 @@ const sizeClass = computed(() => ({
 /* Zero-specificity size defaults let an explicit caller size or a semantic
    AG role win, including navigation carets. No arbitrary SVG is selected. */
 :where(.ag-icon-micro) { width: var(--ag-type-caption, 12px); height: var(--ag-type-caption, 12px); }
-:where(.ag-icon-small) { width: var(--ag-icon-control-sm, 15px); height: var(--ag-icon-control-sm, 15px); }
-:where(.ag-icon-standard) { width: var(--ag-icon-control, 19px); height: var(--ag-icon-control, 19px); }
+:where(.ag-icon-small) { width: var(--ag-icon-control-sm, 15px); height: var(--ag-icon-control-sm, 16px); }
+:where(.ag-icon-standard) { width: var(--ag-icon-control, 19px); height: var(--ag-icon-control, 20px); }
 :where(.ag-icon-large) { width: var(--ag-icon-control-lg, 24px); height: var(--ag-icon-control-lg, 24px); }
-:where(.ag-icon-display) { width: var(--ag-g-31, 31px); height: var(--ag-g-31, 31px); }
-:where(.ag-icon-figure) { width: var(--ag-g-39, 39px); height: var(--ag-g-39, 39px); }
-:where(.ag-icon-hero) { width: var(--ag-g-50, 50px); height: var(--ag-g-50, 50px); }
+:where(.ag-icon-display) { width: var(--ag-g-31, 31px); height: var(--ag-g-31, 32px); }
+:where(.ag-icon-figure) { width: var(--ag-g-39, 39px); height: var(--ag-g-39, 40px); }
+:where(.ag-icon-hero) { width: var(--ag-g-50, 50px); height: var(--ag-g-50, 48px); }
 </style>

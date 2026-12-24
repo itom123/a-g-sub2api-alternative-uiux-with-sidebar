@@ -1,118 +1,32 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('admin.accounts.tempUnschedulable.statusTitle')"
-    width="normal"
-    @close="handleClose"
-  >
-    <div class="space-y-4">
-      <div v-if="loading" class="flex items-center justify-center py-8">
-        <LoadingSpinner size="lg" />
-      </div>
-
-      <div v-else-if="!isActive" class="rounded-lg border border-gray-200 p-4 text-sm text-gray-500 dark:border-dark-600 dark:text-gray-400">
-        {{ t('admin.accounts.tempUnschedulable.notActive') }}
-      </div>
-
-      <div v-else class="space-y-4">
-        <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-          {{ t('admin.accounts.recoverStateHint') }}
+  <!-- How long still and until when; when it began and on what; which rule said so; then the words the provider used. In
+       pairs, so that every fact stands on one line beside its twin. -->
+  <BaseDialog :show="show" :title="t('admin.accounts.tempUnschedulable.statusTitle')" width="normal" @close="handleClose">
+    <div class="ag-sections">
+      <div v-if="loading" class="ag-pause-state"><LoadingSpinner size="lg" /></div>
+      <p v-else-if="!isActive" class="ag-pause-state">{{ t('admin.accounts.tempUnschedulable.notActive') }}</p>
+      <SetSection v-else :title="account?.name || '—'" bare>
+        <dl class="ag-figures ag-rooms" data-stack style="--ag-rooms: 2">
+          <div><dt>{{ t('admin.accounts.tempUnschedulable.remaining') }}</dt><dd>{{ remainingText }}</dd></div>
+          <div><dt>{{ t('admin.accounts.tempUnschedulable.until') }}</dt><dd>{{ untilText }}</dd></div>
+          <div><dt>{{ t('admin.accounts.tempUnschedulable.triggeredAt') }}</dt><dd>{{ triggeredAtText }}</dd></div>
+          <div><dt>{{ t('admin.accounts.tempUnschedulable.errorCode') }}</dt><dd>{{ state?.status_code || '—' }}</dd></div>
+          <div><dt>{{ t('admin.accounts.tempUnschedulable.matchedKeyword') }}</dt><dd>{{ state?.matched_keyword || '—' }}</dd></div>
+          <div><dt>{{ t('admin.accounts.tempUnschedulable.ruleOrder') }}</dt><dd>{{ ruleIndexDisplay }}</dd></div>
+        </dl>
+        <div v-if="state?.error_message || hasThresholdEvidence" class="ag-pause-why">
+          <p v-if="state?.error_message" :title="t('admin.accounts.tempUnschedulable.errorMessage')">{{ state.error_message }}</p>
+          <p v-if="hasThresholdEvidence" data-testid="temp-unsched-trigger-evidence">{{ triggerEvidenceText }}</p>
         </div>
-
-        <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
-          <p class="text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.accounts.tempUnschedulable.accountName') }}
-          </p>
-          <p class="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
-            {{ account?.name || '-' }}
-          </p>
-        </div>
-
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div class="rounded-lg border border-gray-200 p-3 dark:border-dark-600">
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.tempUnschedulable.triggeredAt') }}
-            </p>
-            <p class="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
-              {{ triggeredAtText }}
-            </p>
-          </div>
-          <div class="rounded-lg border border-gray-200 p-3 dark:border-dark-600">
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.tempUnschedulable.until') }}
-            </p>
-            <p class="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
-              {{ untilText }}
-            </p>
-          </div>
-          <div class="rounded-lg border border-gray-200 p-3 dark:border-dark-600">
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.tempUnschedulable.remaining') }}
-            </p>
-            <p class="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
-              {{ remainingText }}
-            </p>
-          </div>
-          <div class="rounded-lg border border-gray-200 p-3 dark:border-dark-600">
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.tempUnschedulable.errorCode') }}
-            </p>
-            <p class="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
-              {{ state?.status_code || '-' }}
-            </p>
-          </div>
-          <div class="rounded-lg border border-gray-200 p-3 dark:border-dark-600">
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.tempUnschedulable.matchedKeyword') }}
-            </p>
-            <p class="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
-              {{ state?.matched_keyword || '-' }}
-            </p>
-          </div>
-          <div class="rounded-lg border border-gray-200 p-3 dark:border-dark-600">
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.tempUnschedulable.ruleOrder') }}
-            </p>
-            <p class="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
-              {{ ruleIndexDisplay }}
-            </p>
-          </div>
-        </div>
-
-        <div class="rounded-lg border border-gray-200 p-3 dark:border-dark-600">
-          <p class="text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.accounts.tempUnschedulable.errorMessage') }}
-          </p>
-          <div class="mt-2 rounded bg-gray-50 p-2 text-xs text-gray-700 dark:bg-dark-700 dark:text-gray-300">
-            {{ state?.error_message || '-' }}
-          </div>
-        </div>
-
-        <div
-          v-if="hasThresholdEvidence"
-          class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300"
-          data-testid="temp-unsched-trigger-evidence"
-        >
-          {{ triggerEvidenceText }}
-        </div>
-      </div>
+      </SetSection>
     </div>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button type="button" class="btn btn-secondary" @click="handleClose">
-          {{ t('common.close') }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-primary"
-          :disabled="!isActive || resetting"
-          @click="handleReset"
-        >
-          <Icon v-if="resetting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-          {{ t('admin.accounts.recoverState') }}
-        </button>
-      </div>
+      <button type="button" class="btn btn-secondary" @click="handleClose">{{ t('common.close') }}</button>
+      <button type="button" class="btn btn-primary" :disabled="!isActive || resetting" :title="t('admin.accounts.recoverStateHint')" @click="handleReset">
+        <Icon v-if="resetting" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+        {{ t('admin.accounts.recoverState') }}
+      </button>
     </template>
   </BaseDialog>
 </template>
@@ -126,6 +40,7 @@ import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import type { Account, TempUnschedulableStatus } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import { formatDateTime } from '@/utils/format'
 
 const props = defineProps<{
@@ -154,7 +69,7 @@ const isActive = computed(() => {
 })
 
 const ruleIndexDisplay = computed(() => {
-  if (!state.value || !state.value.matched_keyword || state.value.rule_index < 0) return '-'
+  if (!state.value || !state.value.matched_keyword || state.value.rule_index < 0) return '—'
   return state.value.rule_index + 1
 })
 
@@ -177,17 +92,17 @@ const triggerEvidenceText = computed(() => {
 })
 
 const triggeredAtText = computed(() => {
-  if (!state.value?.triggered_at_unix) return '-'
+  if (!state.value?.triggered_at_unix) return '—'
   return formatDateTime(new Date(state.value.triggered_at_unix * 1000))
 })
 
 const untilText = computed(() => {
-  if (!state.value?.until_unix) return '-'
+  if (!state.value?.until_unix) return '—'
   return formatDateTime(new Date(state.value.until_unix * 1000))
 })
 
 const remainingText = computed(() => {
-  if (!state.value) return '-'
+  if (!state.value) return '—'
   const remainingMs = state.value.until_unix * 1000 - Date.now()
   if (remainingMs <= 0) {
     return t('admin.accounts.tempUnschedulable.expired')
@@ -252,3 +167,10 @@ watch(
   }
 )
 </script>
+
+<style scoped>
+.ag-pause-state { display: grid; place-items: center; min-height: 192px; margin: 0; padding: calc(var(--ag-u) * 1.5); text-align: center; }
+:root body .ag-figures dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: 24px; }
+.ag-pause-why { display: grid; gap: 8px; padding: var(--ag-u) calc(var(--ag-u) * 1.5); border-top: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); line-height: 20px; text-align: center; overflow-wrap: anywhere; }
+.ag-pause-why > p { margin: 0; }
+</style>

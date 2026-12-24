@@ -116,7 +116,15 @@ describe('OpsSystemLogTable host support', () => {
 
     const hostLabel = wrapper.findAll('label').find((label) => label.text().includes('admin.ops.systemLogs.host'))
     expect(hostLabel).toBeDefined()
-    await hostLabel!.find('input').setValue(' api-node-2 ')
+    // The filters wait behind their word; a folded one still counts on it.
+    const toggle = wrapper.get('[data-testid="ops-logs-filters"]')
+    const filters = wrapper.get(`[id="${toggle.attributes('aria-controls')}"]`)
+    expect(filters.attributes('style')).toContain('display: none')
+    await toggle.trigger('click')
+    expect(filters.attributes('style') ?? '').not.toContain('display: none')
+    await wrapper.get(`[id="${hostLabel!.attributes('for')}"]`).setValue(' api-node-2 ')
+    await toggle.trigger('click')
+    expect(toggle.text()).toBe('common.filtersToggle 1')
 
     const searchButton = wrapper.findAll('button').find((button) => button.text() === 'admin.ops.systemLogs.search')
     expect(searchButton).toBeDefined()
@@ -146,9 +154,9 @@ describe('OpsSystemLogTable host support', () => {
     })
     await flushPromises()
 
-    const label = wrapper.findAll('label').find((item) => item.text().includes('admin.ops.systemLogs.persistAccessLogs'))
-    expect(label).toBeDefined()
-    expect((label!.find('input').element as HTMLInputElement).checked).toBe(false)
+    expect(wrapper.get('[role="switch"][aria-label="admin.ops.systemLogs.persistAccessLogs"]').attributes('aria-checked')).toBe('false')
+    // What it costs is said before it is switched on, not only on hover.
+    expect(wrapper.get('.input-hint[data-keep]').text()).toBe('admin.ops.systemLogs.persistAccessLogsHint')
   })
 
   it.each([
@@ -181,6 +189,7 @@ describe('rolling log retention settings', () => {
     expect(fields.map(field => field.props('modelValue'))).toEqual([30, 90])
     fields[0]!.vm.$emit('update:modelValue', 7)
     fields[1]!.vm.$emit('update:modelValue', 180)
+    await flushPromises()
     await saveButton(wrapper).trigger('click')
     await flushPromises()
     expect(mockUpdateRuntimeLogConfig).toHaveBeenCalledWith(expect.objectContaining({ retention_days: 7, request_retention_days: 180 }))
@@ -192,16 +201,40 @@ describe('rolling log retention settings', () => {
     await flushPromises()
     const requestField = wrapper.findAllComponents(LogRetentionSelect)[1]!
     requestField.vm.$emit('update:modelValue', 0)
+    await flushPromises()
     await saveButton(wrapper).trigger('click')
     await flushPromises()
     expect(mockUpdateRuntimeLogConfig).toHaveBeenCalledWith(expect.objectContaining({ request_retention_days: 0 }))
     mockUpdateRuntimeLogConfig.mockClear()
     for (const value of [1.5, Number.NaN, -1, 3651]) {
       requestField.vm.$emit('update:modelValue', value)
+      await flushPromises()
+      expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
       await saveButton(wrapper).trigger('click')
     }
     expect(mockUpdateRuntimeLogConfig).not.toHaveBeenCalled()
     expect(mockShowError).toHaveBeenCalledWith('admin.ops.systemLogs.retentionDaysInvalid')
+    wrapper.unmount()
+  })
+
+  it('offers a save only while something differs from what the server runs', async () => {
+    const wrapper = mountTable()
+    await flushPromises()
+    const field = wrapper.findAllComponents(LogRetentionSelect)[0]!
+    const waits = () => saveButton(wrapper).attributes('disabled') !== undefined
+    expect(waits()).toBe(true)
+    field.vm.$emit('update:modelValue', 7)
+    await flushPromises()
+    expect(waits()).toBe(false)
+    field.vm.$emit('update:modelValue', 30)
+    await flushPromises()
+    expect(waits()).toBe(true)
+    field.vm.$emit('update:modelValue', 14)
+    await flushPromises()
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(mockUpdateRuntimeLogConfig).toHaveBeenCalledTimes(1)
+    expect(waits()).toBe(true)
     wrapper.unmount()
   })
 

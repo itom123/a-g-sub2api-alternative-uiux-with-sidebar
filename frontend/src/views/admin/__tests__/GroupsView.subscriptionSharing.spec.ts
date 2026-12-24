@@ -141,7 +141,7 @@ const DataTableStub = defineComponent({
     columns: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false }
   },
-  template: `<div><div v-for="row in data" :key="row.id"><div :data-test="'group-billing-' + row.id"><slot name="cell-billing_type" :row="row" /></div><div :data-test="'group-accounts-' + row.id"><slot name="cell-account_count" :row="row" /></div><div :data-test="'group-visibility-' + row.id"><slot name="cell-is_exclusive" :row="row" :value="row.is_exclusive" /></div><div :data-test="'group-status-' + row.id"><slot name="cell-status" :row="row" :value="row.status" /></div><div :data-test="'group-actions-' + row.id"><slot name="cell-actions" :row="row" /></div></div></div>`
+  template: `<div><div v-for="row in data" :key="row.id"><div :data-test="'group-billing-' + row.id"><slot name="cell-billing_type" :row="row" /></div><div :data-test="'group-accounts-' + row.id"><slot name="cell-account_count" :row="row" /></div><div :data-test="'group-visibility-' + row.id"><slot name="cell-is_exclusive" :row="row" :value="row.is_exclusive" /></div><div :data-test="'group-visibility-card-' + row.id"><slot name="cell-is_exclusive" :row="row" :value="row.is_exclusive" mobile /></div><div :data-test="'group-status-' + row.id"><slot name="cell-status" :row="row" :value="row.status" /></div><div :data-test="'group-actions-' + row.id"><slot name="cell-actions" :row="row" /></div></div></div>`
 })
 
 const BaseDialogStub = defineComponent({
@@ -188,9 +188,9 @@ async function openEdit(group: AdminGroup) {
   return wrapper
 }
 
-function sourceSelect(wrapper: ReturnType<typeof mountView>) {
-  return wrapper.get('#edit-group-form').findAll('select').find((select) =>
-    select.text().includes('admin.groups.subscription.sourceGroupsPlaceholder'))
+/** The plans a group may draw on: a list of boxes, a chosen one showing its turn. */
+function sourceList(wrapper: ReturnType<typeof mountView>) {
+  return wrapper.get('#edit-group-form').find('[data-testid="group-source-list-edit"]')
 }
 
 describe('GroupsView subscription sharing', () => {
@@ -233,21 +233,33 @@ describe('GroupsView subscription sharing', () => {
     expect(accounts(3).attributes('data-tone')).toBe('crit')
     expect(accounts(4).text()).toBe('0/0')
     expect(accounts(4).attributes('data-tone')).toBe('none')
-    // Visibility is a padlock (locked for 专属, open for 公开) and status a signal head, each named, with no box or text.
+    // Visibility is a padlock (locked for 专属, open for 公开), named, with no box or text; status a signal head, each named (owner, 6 December).
     const visibility = (id: number) => wrapper.get(`[data-test="group-visibility-${id}"] [data-testid="group-visibility"]`)
     expect(visibility(3).attributes('data-exclusive')).toBe('true')
     expect(visibility(3).attributes('title')).toBe('admin.groups.exclusive')
+    // The same padlock on a phone card (owner, 6 December: "no need even for the boxes"); its word is for screen readers.
+    const onCard = (id: number) => wrapper.get(`[data-test="group-visibility-card-${id}"] [data-testid="group-visibility"]`)
+    expect([1, 3].map((id) => onCard(id).get('icon-stub').attributes('name'))).toEqual(['lockOpen', 'lock'])
+    expect(onCard(3).get('.sr-only').text()).toBe('admin.groups.exclusive')
     const status = (id: number) => wrapper.get(`[data-test="group-status-${id}"] [data-testid="group-status"]`)
     expect(status(3).attributes('data-status')).toBe('inactive')
     expect(status(3).get('svg.ag-signal').attributes('data-aspect')).toBe('stop')
-    expect(status(3).get('svg.ag-signal').attributes('aria-label')).toBe('admin.accounts.status.inactive')
+    expect(status(3).attributes('title')).toBe('admin.accounts.status.inactive')
     expect(status(1).get('svg.ag-signal').attributes('data-aspect')).toBe('go')
     expect(status(1).find('.badge').exists()).toBe(false)
     expect(visibility(1).find('.badge').exists()).toBe(false)
-    // Every action is a labelled icon button; only composite groups add 路由, after the shared five.
+    // Two labelled icon buttons and More; only composite groups add 路由 to the menu.
     const actions = (id: number) => wrapper.get(`[data-test="group-actions-${id}"]`).findAll('button').map((button) => button.attributes('data-testid'))
-    expect(actions(1)).toEqual(['group-edit', 'group-duplicate', 'group-rate-multipliers', 'group-rpm-overrides', 'group-delete'])
-    expect(actions(4)).toEqual(['group-edit', 'group-duplicate', 'group-rate-multipliers', 'group-rpm-overrides', 'group-delete', 'group-composite-routes'])
+    const more = async (id: number) => {
+      const button = wrapper.get(`[data-test="group-actions-${id}"] [data-testid="row-actions-more"]`)
+      await button.trigger('click')
+      const items = [...document.body.querySelectorAll('[role="menuitem"]')].map((item) => item.getAttribute('data-testid'))
+      await button.trigger('click')
+      return items
+    }
+    expect(actions(1)).toEqual(['group-edit', 'group-rate-multipliers', 'row-actions-more'])
+    expect(await more(1)).toEqual(['group-rpm-overrides', 'group-duplicate', 'group-delete'])
+    expect(await more(4)).toEqual(['group-composite-routes', 'group-rpm-overrides', 'group-duplicate', 'group-delete'])
     for (const button of wrapper.get('[data-test="group-actions-4"]').findAll('button')) expect(button.attributes('aria-label')).toBeTruthy()
     wrapper.unmount()
   })
@@ -255,11 +267,12 @@ describe('GroupsView subscription sharing', () => {
   it('edits the ordered subscription sources of a standard group', async () => {
     const wrapper = await openEdit({ ...sourceGroup, subscription_source_group_ids: [17] })
     expect(getAllGroups).toHaveBeenCalled()
-    const select = sourceSelect(wrapper)
-    expect(select).toBeTruthy()
-    expect(wrapper.get('#edit-group-form').text()).toContain('订阅-A')
+    const sources = sourceList(wrapper)
+    expect(sources.findAll('label').map((label) => label.text())).toEqual(['订阅-A', '订阅-B'])
+    expect(sources.get<HTMLInputElement>('input[value="17"]').element.checked).toBe(true)
 
-    await select!.setValue('18')
+    await sources.get('input[value="18"]').setValue(true)
+    expect(sourceList(wrapper).findAll('label').map((label) => label.text())).toEqual(['订阅-A1', '订阅-B2'])
     await wrapper.get('#edit-group-form').trigger('submit')
     await flushPromises()
 
@@ -272,11 +285,11 @@ describe('GroupsView subscription sharing', () => {
 
   it('hides the source list and submits any-source when the switch is on', async () => {
     const wrapper = await openEdit({ ...sourceGroup, subscription_source_group_ids: [17] })
-    expect(sourceSelect(wrapper)).toBeTruthy()
+    expect(sourceList(wrapper).exists()).toBe(true)
 
     await wrapper.get('[data-testid="group-source-any-edit"]').trigger('click')
     await flushPromises()
-    expect(sourceSelect(wrapper)).toBeUndefined()
+    expect(sourceList(wrapper).exists()).toBe(false)
 
     await wrapper.get('#edit-group-form').trigger('submit')
     await flushPromises()
@@ -301,7 +314,7 @@ describe('GroupsView subscription sharing', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
     expect(document.body.querySelector('[data-testid="group-subscription-details"]')).toBeNull()
-    expect(sourceSelect(wrapper)).toBeUndefined()
+    expect(sourceList(wrapper).exists()).toBe(false)
     expect(wrapper.find('[data-testid="group-source-any-edit"]').exists()).toBe(false)
 
     await wrapper.get('#edit-group-form').trigger('submit')

@@ -51,7 +51,7 @@ Use `LoadingSpinner` for a pending state without a visible description. Use `Ico
 
 - `SignalIcon.vue` shows a tick for go, a diamond for caution and a slashed octagon for stop. `payment.svg` identifies a payment with no brand. The refresh mask uses the registry geometry for controls with a legacy label.
 - Keep the main AG curves in `agMark.ts`, the public logo, the app icon and the two glitch exports.
-- Keep model and provider identities in `PlatformIcon`, `ModelIcon`, `ProviderIcon` and `GrokFreeIcon`. Keep the Google and GitHub sign-in marks. Use one GitHub drawing for sign-in and the release link.
+- Keep model and provider identities in `PlatformIcon`, `ModelIcon` and `GrokFreeIcon`. Keep the Google and GitHub sign-in marks. Use one GitHub drawing for sign-in and the release link.
 - Preserve the named payment assets for Alipay, Airwallex, EasyPay, Stripe and WeChat Pay. Keep operator logos and custom navigation assets.
 
 Run the icon registry and legacy markup tests after a change. Run `e2e/portal-iconography.spec.ts` for optical sizes and `e2e/row-actions-standard.spec.ts` for action names, dimensions and keyboard use.

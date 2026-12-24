@@ -25,7 +25,7 @@ for (const locale of ['en', 'zh'] as const) {
     await expect(options).toHaveCount(0)
     await expect(history).toBeFocused()
 
-    const assign = page.locator('main .ag-record-tools .btn-primary')
+    const assign = page.locator('main .ag-record-primary .btn-primary')
     await assign.click()
     const form = page.locator('#assign-subscription-form')
     const search = form.locator('[data-assign-user-search] input')
@@ -41,7 +41,7 @@ for (const locale of ['en', 'zh'] as const) {
     await expect(search).toHaveAttribute('aria-expanded', 'false')
     await expect(form).toBeVisible()
 
-    await form.locator('input[type="checkbox"]').first().check()
+    await form.getByRole('switch').first().click()
     await search.fill('example')
     if (phone) await options.first().tap()
     else await options.first().click()

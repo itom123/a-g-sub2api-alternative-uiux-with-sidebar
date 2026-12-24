@@ -1,89 +1,50 @@
 <template>
-  <div v-if="groups && groups.length > 0" class="ag-groups-cell relative max-w-full" :class="wrap ? 'w-full' : 'w-24'" :data-wrap="wrap ? 'true' : undefined">
-    <!-- Keep task names readable; the popover handles additional groups. A phone card lets the badges wrap across the
-         card's width (owner, 7 December 2026: four groups took four rows). -->
-    <div class="flex items-start gap-1.5" :class="wrap ? 'flex-row flex-wrap' : 'flex-col'">
-      <GroupBadge
-        v-for="group in displayGroups"
-        :key="group.id"
-        :name="group.name"
-        :platform="group.platform"
-        :subscription-type="group.subscription_type"
-        :rate-multiplier="group.rate_multiplier"
-        :show-rate="false"
-        :truncate="false"
-        class="min-w-0 max-w-full"
-      />
-      <!-- 更多数量徽章 -->
-      <button
-        v-if="hiddenCount > 0"
-        ref="moreButtonRef"
-        @click.stop="showPopover = !showPopover"
-        class="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-300 dark:hover:bg-dark-500 transition-colors cursor-pointer whitespace-nowrap"
-      >
-        <span>+{{ hiddenCount }}</span>
-      </button>
-    </div>
-
-    <!-- Popover 显示完整列表 -->
-    <Teleport to="body">
-      <Transition
-        enter-active-class="transition duration-150 ease-out"
-        enter-from-class="opacity-0 scale-95"
-        enter-to-class="opacity-100 scale-100"
-        leave-active-class="transition duration-100 ease-in"
-        leave-from-class="opacity-100 scale-100"
-        leave-to-class="opacity-0 scale-95"
-      >
-        <div
-          v-if="showPopover"
-          ref="popoverRef"
-          class="fixed z-50 min-w-48 max-w-96 rounded-lg border border-gray-200 bg-white p-3 shadow-lg dark:border-dark-600 dark:bg-dark-800"
-          :style="popoverStyle"
-        >
-          <div class="mb-2 flex items-center justify-between">
-            <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.groupCountTotal', { count: groups.length }) }}
-            </span>
-            <button
-              :aria-label="t('common.close')"
-              @click="showPopover = false"
-              class="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-gray-300"
-            >
-              <Icon name="x" size="compact" />
-            </button>
-          </div>
-          <div class="flex flex-wrap gap-1.5 max-h-64 overflow-y-auto">
-            <GroupBadge
-              v-for="group in groups"
-              :key="group.id"
-              :name="group.name"
-              :platform="group.platform"
-              :subscription-type="group.subscription_type"
-              :rate-multiplier="group.rate_multiplier"
-              :show-rate="false"
-              :truncate="false"
-              class="min-w-0 max-w-full"
-            />
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-
-    <!-- 点击外部关闭 popover -->
-    <div
-      v-if="showPopover"
-      class="fixed inset-0 z-40"
-      @click="showPopover = false"
+  <div v-if="groups && groups.length > 0" class="ag-groups-cell" :data-wrap="wrap ? 'true' : undefined">
+    <!-- One group a line, two lines at most in a row; the rest are counted, and the count opens the whole list. A phone card
+         lets them run side by side across its width (owner, 7 December 2026: four groups took four rows). -->
+    <GroupBadge
+      v-for="group in displayGroups"
+      :key="group.id"
+      :name="group.name"
+      :platform="group.platform"
+      :subscription-type="group.subscription_type"
+      :rate-multiplier="group.rate_multiplier"
+      :show-rate="false"
+      :truncate="false"
     />
+    <button
+      v-if="hiddenCount > 0"
+      ref="moreButtonRef"
+      type="button"
+      class="ag-cell-link"
+      aria-haspopup="dialog"
+      :aria-expanded="showPopover"
+      :aria-label="t('admin.accounts.groupCountTotal', { count: groups.length })"
+      @click.stop="showPopover = !showPopover"
+    >+{{ hiddenCount }}</button>
+
+    <FloatingMenu v-if="hiddenCount > 0" v-model:open="showPopover" :anchor="moreButtonRef" :width="320" role="dialog" :label="t('admin.accounts.groupCountTotal', { count: groups.length })">
+      <ul class="ag-groups-all">
+        <li v-for="group in groups" :key="group.id">
+          <GroupBadge
+            :name="group.name"
+            :platform="group.platform"
+            :subscription-type="group.subscription_type"
+            :rate-multiplier="group.rate_multiplier"
+            :show-rate="false"
+            :truncate="false"
+          />
+        </li>
+      </ul>
+    </FloatingMenu>
   </div>
-  <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+  <span v-else>—</span>
 </template>
 
 <script setup lang="ts">
-import Icon from '@/components/icons/Icon.vue'
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import type { Group } from '@/types'
 
@@ -102,7 +63,6 @@ const props = withDefaults(defineProps<Props>(), {
 const { t } = useI18n()
 
 const moreButtonRef = ref<HTMLElement | null>(null)
-const popoverRef = ref<HTMLElement | null>(null)
 const showPopover = ref(false)
 
 // 显示的分组（最多显示 maxDisplay 个）
@@ -121,46 +81,15 @@ const hiddenCount = computed(() => {
   if (props.groups.length <= props.maxDisplay) return 0
   return props.groups.length - (props.maxDisplay - 1)
 })
-
-// Popover 位置样式
-const popoverStyle = computed(() => {
-  if (!moreButtonRef.value) return {}
-  const rect = moreButtonRef.value.getBoundingClientRect()
-  const viewportHeight = window.innerHeight
-  const viewportWidth = window.innerWidth
-
-  let top = rect.bottom + 8
-  let left = rect.left
-
-  // 如果下方空间不足，显示在上方
-  if (top + 280 > viewportHeight) {
-    top = Math.max(8, rect.top - 280)
-  }
-
-  // 如果右侧空间不足，向左偏移
-  if (left + 384 > viewportWidth) {
-    left = Math.max(8, viewportWidth - 392)
-  }
-
-  return {
-    top: `${top}px`,
-    left: `${left}px`,
-    maxWidth: `${Math.min(384, viewportWidth - 16)}px`
-  }
-})
-
-// 关闭 popover 的键盘事件
-const handleKeydown = (e: KeyboardEvent) => {
-  if (e.key === 'Escape') {
-    showPopover.value = false
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', handleKeydown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown)
-})
 </script>
+
+<style scoped>
+.ag-groups-cell { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; min-width: 0; }
+.ag-groups-cell[data-wrap] { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 16px; }
+:root body .ag-groups-cell > :deep(.ag-group-badge:not(#ag)) { max-width: 100%; min-width: 0; }
+:root body .ag-groups-cell:not([data-wrap]) > :deep(.ag-group-badge .ag-group-name:not(#ag)) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-groups-all { margin: 0; padding: 0; list-style: none; }
+.ag-groups-all > li { display: flex; align-items: center; min-height: var(--ag-control); padding: 8px var(--ag-u); }
+:root body .ag-groups-all :deep(.ag-group-identity:not(#ag)) { gap: 12px; }
+:root body .ag-groups-all :deep(svg:not(#ag)) { flex: none; width: 16px; height: 16px; }
+</style>

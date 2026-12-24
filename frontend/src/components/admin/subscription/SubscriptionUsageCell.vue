@@ -1,15 +1,17 @@
 <template>
   <div class="subscription-usage-cell" :data-period="window.period" :data-state="window.state">
-    <!-- One block, read top to bottom from the column's start line (owner, 6 December: the bar sat "很尴尬地" in the
-         middle of the row, apart from its figures): used / limit with the share used at the line's end, the bar across
-         the whole column under them, then when the window resets. Every row's bar starts and ends at the same x. -->
+    <!-- One block of three lines, the same height in every row (owner, 6 December: the bar sat apart from its figures): used and
+         limit with the share at the line's end, the bar across the column under them, then when the window starts again. Every bar
+         is as wide as its cell, however long the figure over it (owner, 7 December). An allowance without a limit has the hatched
+         bar of the account page. -->
     <div class="subscription-usage-cell__amount">
       <span data-test="usage-used">{{ window.used === null ? t('common.notAvailable') : formatSubscriptionMoney(window.used) }}</span>
       <span class="subscription-usage-cell__separator" aria-hidden="true">/</span>
       <span data-test="usage-limit">{{ limitLabel }}</span>
       <span v-if="percentText" class="subscription-usage-cell__percent" data-test="usage-percent" aria-hidden="true">{{ percentText }}</span>
     </div>
-    <SubscriptionQuotaProgress :window="window" compact hide-label />
+    <div v-if="window.state === 'unlimited'" class="ag-meter" data-size="sm" data-state="unlimited" aria-hidden="true"><div class="ag-meter-track" /></div>
+    <SubscriptionQuotaProgress v-else :window="window" compact hide-label />
     <div class="subscription-usage-cell__window">
       <span v-if="resetText" class="subscription-usage-cell__reset">{{ resetText }}</span>
     </div>
@@ -37,48 +39,22 @@ const limitLabel = computed(() => {
   return t('common.notAvailable')
 })
 
-/** The share used, worded and rounded like the bar's own label; only when the bar can show a value. */
+/** The share used, rounded like the bar's own label; only when the bar can show a value. */
 const percentText = computed(() => {
   const { period, state, used, limit } = props.window
   if (period !== 'weekly' || state !== 'finite' || used === null || limit === null
     || !Number.isFinite(used) || !Number.isFinite(limit) || used < 0 || limit <= 0) return ''
-  return t('subscriptionProgress.usedPercent', { percent: new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(used / limit * 100) })
+  return `${new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(used / limit * 100)}%`
 })
 </script>
 
 <style scoped>
-.subscription-usage-cell {
-  display: grid;
-  /* One track the cell's own width: a longer figure never stretches this row's bar past the others (owner, 7 December
-     2026: amount, progress and reset time stay aligned down the column). */
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--ag-g-4, 4px);
-  width: 100%;
-  min-width: 0;
-  text-align: left;
-}
-
-.subscription-usage-cell__amount {
-  @apply flex items-baseline gap-1 whitespace-nowrap font-medium tabular-nums text-gray-900 dark:text-white;
-  font-size: var(--ag-type-body, 15px);
-  line-height: var(--ag-lead-body, 24px);
-}
-
-.subscription-usage-cell__separator {
-  @apply font-normal text-gray-400 dark:text-gray-500;
-}
-
-.subscription-usage-cell__percent {
-  @apply font-normal text-gray-600 dark:text-gray-300;
-  margin-inline-start: auto;
-  padding-inline-start: var(--ag-g-9, 9px);
-  font-size: var(--ag-type-caption, 12px);
-}
-
-.subscription-usage-cell__window {
-  @apply whitespace-nowrap tabular-nums text-gray-500 dark:text-gray-400;
-  font-size: var(--ag-type-caption, 12px);
-  min-height: var(--ag-lead-caption, 19px);
-  line-height: var(--ag-lead-caption, 19px);
-}
+.subscription-usage-cell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 20px 8px 20px; width: 100%; min-width: 0; font-size: var(--ag-type-caption, 12px); line-height: 20px; font-variant-numeric: tabular-nums; }
+.subscription-usage-cell__amount { display: flex; grid-row: 1; align-items: baseline; gap: 4px; font-weight: 600; white-space: nowrap; }
+.subscription-usage-cell__percent { margin-inline-start: auto; padding-inline-start: 8px; }
+.subscription-usage-cell > :is(.ag-meter, .subscription-quota-progress) { grid-row: 2; }
+.subscription-usage-cell__window { grid-row: 3; min-height: 20px; text-align: center; white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-2-share, 72%), transparent); }
+/* A row keeps the line of the reset, so that every row is as high as the next; a card without one ends at its bar. */
+.data-card .subscription-usage-cell { grid-template-rows: 20px 8px auto; }
+.data-card .subscription-usage-cell__window:empty { min-height: 0; }
 </style>

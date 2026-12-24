@@ -66,7 +66,7 @@ export default {
       title: 'Availability trend', description: 'Each row is a channel dimension and each block is an aggregate interval; hover for details', wheelZoom: 'Scroll over blocks to zoom in (narrower range, wider blocks)', wheelZoomX: 'Scroll over blocks to zoom in (narrower range, wider blocks)', dimension: 'Channel dimension', emptyTitle: 'No matrix data for the selected window', legendAria: 'Health score legend', bad: 'Bad', good: 'Good', healthyLegend: 'Healthy (≥80)', warningLegend: 'Watch (50–79)', criticalLegend: 'Critical (<50)', unknownLegend: 'No traffic / insufficient samples', noTraffic: 'No traffic in this interval', noTrafficAt: '{time} · no traffic', scoreLine: 'Health score {score}', resetZoom: 'Reset zoom'
     },
     chart: {
-      title: 'Availability trend', description: 'Smoothed trend: error rate · first token P50 · cache rate', emptyTitle: 'No trend data for the selected window', errorLegend: 'Error rate (left axis %)', cacheLegend: 'Cache rate (left axis %)', ttftLegend: 'First token P50 (right axis)', errorDataset: 'Error rate trend %', cacheDataset: 'Cache rate trend %', ttftDataset: 'First token trend P50 (ms)', percentAxis: 'Rate %', resetZoom: 'Reset zoom'
+      title: 'Availability trend', description: 'Smoothed trend: error rate · first token P50 · cache rate', emptyTitle: 'No trend in this window', errorLegend: 'Error rate (left axis %)', cacheLegend: 'Cache rate (left axis %)', ttftLegend: 'First token P50 (right axis)', errorDataset: 'Error rate', cacheDataset: 'Cache hit rate', ttftDataset: 'First token P50', percentAxis: 'Rate %', resetZoom: 'Reset zoom'
     },
     errorDetail: { http: 'HTTP {code}', upstream: 'Upstream {code}', noMessage: 'No error message', empty: 'Category rates only (sample messages are admin-only)' },
     errorCategories: {
@@ -85,7 +85,7 @@ export default {
         'Configure passive usage aggregation dimensions (platform / model / group) and refresh cadence. Health colors and details on the user /monitor page show rates, RPM, and TPM — not absolute request volume.',
       save: 'Save',
       loading: 'Loading…',
-      loadFailed: 'Failed to load V2 config',
+      loadFailed: 'Could not load the monitor settings',
       saveSuccess: 'V2 monitor config saved',
       saveFailed: 'Failed to save V2 config',
       modeBanner:
@@ -95,7 +95,7 @@ export default {
       modeV2: 'V2 passive monitoring',
       enableTitle: 'Enable V2 aggregation',
       enableHint:
-        'Applies when system mode is V2. Turning this off only stops this config’s aggregation; the system mode switch remains under Feature switches.',
+        'Controls the aggregation of this config only. Needs system mode V2, which is under Feature switches.',
       refreshTitle: 'Aggregation interval',
       refreshHint: 'Affects matrix time granularity and refresh cadence',
       refreshAria: 'Aggregation interval',
@@ -111,26 +111,27 @@ export default {
       groupsSelected: '{count} groups selected',
       groupsAll: 'All groups',
       groupsEmpty: 'No groups available',
-      errorsTitle: 'Error categories and ignores',
+      errorsTitle: 'Errors left out of health',
       errorsHint:
-        'Checked “ignore” categories are excluded from error rate and health score, but still appear greyed in the error breakdown. Unmatched errors roll into “Other”.',
+        'Ticked categories do not count towards the error rate or the health score. The error breakdown still lists them and says so. Unmatched errors roll into “Other”.',
+      ignoredShort: '{ignored} / {total}',
       ignoredSummary: 'Ignored {ignored} categories · counted in error rate {counted} categories',
       healthTitle: 'Health thresholds',
       healthHint:
         'Controls user-facing color bands and overall score. Defaults are tolerant so small error rates or low cache do not immediately show as unhealthy.',
       fields: {
         minimumSample: 'Minimum samples',
-        warningError: 'Error rate watch %',
-        criticalError: 'Error rate critical %',
-        targetTtft: 'TTFT target ms',
-        warningTtft: 'TTFT watch ms',
-        criticalTtft: 'TTFT critical ms',
-        warningCache: 'Cache rate watch %',
-        criticalCache: 'Cache rate critical %',
+        warningError: 'Error rate, watch from (%)',
+        criticalError: 'Error rate, critical from (%)',
+        targetTtft: 'First token, target (ms)',
+        warningTtft: 'First token, watch from (ms)',
+        criticalTtft: 'First token, critical from (ms)',
+        warningCache: 'Cache hit rate, watch below (%)',
+        criticalCache: 'Cache hit rate, critical below (%)',
       },
       namedModelsEmpty: 'Platform model lists are empty: every real model name will be shown (not folded into “Other”).',
       namedModelsCount: 'Showing {count} named model dimensions; unlisted models fold into per-platform “Other”.',
-      userContractTitle: 'User-facing display contract',
+      userContractTitle: 'About these settings',
       userContract: {
         health: 'Health color weights: error rate 60% + first-token P50 20% + cache rate 20% (thresholds configurable above)',
         trend: 'Trend can switch between pulse matrix and line chart (error · cache · first token)',

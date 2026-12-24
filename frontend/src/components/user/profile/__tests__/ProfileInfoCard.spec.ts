@@ -85,22 +85,27 @@ describe('ProfileInfoCard', () => {
     wrapper.unmount()
   })
 
-  it('renders basic account information inside the new overview shell', () => {
+  it('renders basic account information and opens the portrait and the name in one dialog', async () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {
         user: createUser()
       },
       global: {
         stubs: {
-          Icon: true
+          Icon: true,
+          teleport: true
         }
       }
     })
 
-    expect(wrapper.text()).toContain('alice@example.com')
-    expect(wrapper.text()).toContain('alice')
+    expect(wrapper.text().match(/alice@example\.com/g)).toHaveLength(1)
+    expect(wrapper.get('h2').text()).toBe('alice')
     expect(wrapper.text()).toContain('User')
-    expect(wrapper.get('[data-testid="profile-basics-panel"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="profile-basics-panel"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="profile-edit"]').trigger('click')
+    const editor = wrapper.get('[data-testid="profile-basics-panel"]')
+    expect(editor.get<HTMLInputElement>('#username').element.value).toBe('alice')
+    expect(editor.find('[data-testid="profile-avatar-file-input"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="profile-auth-bindings-panel"]').exists()).toBe(true)
   })
 
@@ -187,7 +192,7 @@ describe('ProfileInfoCard', () => {
     expect(wrapper.text()).not.toContain('legacy-user@wechat-connect.invalid')
   })
 
-  it('renders the approved overview hero and two-column content shell', () => {
+  it('renders the overview hero, its four figures and the sign-in address', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {
         user: createUser()
@@ -199,14 +204,15 @@ describe('ProfileInfoCard', () => {
       }
     })
 
-    expect(wrapper.get('[data-testid="profile-overview-hero"]').text()).toContain('alice@example.com')
+    expect(wrapper.get('[data-testid="profile-overview-hero"]').text()).toContain('alice')
+    expect(wrapper.get('[data-testid="profile-auth-bindings-panel"]').text()).toContain('alice@example.com')
+    expect(wrapper.get('[data-testid="profile-overview-metric-status"]').text()).toContain('common.active')
     expect(wrapper.get('[data-testid="profile-overview-metric-balance"]').text()).toContain('Account Balance')
     expect(wrapper.get('[data-testid="profile-overview-metric-concurrency"]').text()).toContain('Concurrency Limit')
     expect(wrapper.get('[data-testid="profile-overview-metric-member-since"]').text()).toContain('Member Since')
     expect(wrapper.find('[data-testid="profile-info-summary-grid"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="profile-main-column"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="profile-side-column"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="profile-basics-panel"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="profile-auth-bindings-panel"]').exists()).toBe(true)
   })
 })

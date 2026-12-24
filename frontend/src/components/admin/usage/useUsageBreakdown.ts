@@ -10,12 +10,16 @@ interface Detail {
   pinned: boolean
 }
 
+/** The figures themselves open the panel, so a pointer on its way across the list must rest on one first. */
+const HOVER_REST_MS = 240
+
 // One panel serves every row. Closed tables keep no document listeners.
 export function useUsageBreakdown() {
   const detail = shallowRef<Detail>()
   const panel = shallowRef<HTMLElement>()
   const id = useId()
   let leaveTimer: ReturnType<typeof setTimeout> | undefined
+  let restTimer: ReturnType<typeof setTimeout> | undefined
   const open = computed(() => !!detail.value)
   const { update, anchorVisible } = useFloatingPanel({
     open,
@@ -29,6 +33,7 @@ export function useUsageBreakdown() {
 
   function stay() {
     clearTimeout(leaveTimer)
+    clearTimeout(restTimer)
   }
 
   function close() {
@@ -38,11 +43,17 @@ export function useUsageBreakdown() {
 
   function preview(event: Event, kind: DetailKind, row: AdminUsageLog) {
     const anchor = event.currentTarget as HTMLElement
-    if (detail.value?.pinned && event.type === 'mouseenter') return
+    const hover = event.type === 'mouseenter'
+    if (detail.value?.pinned && hover) return
     stay()
     if (detail.value?.anchor === anchor) return
-    detail.value = { kind, row, anchor, pinned: false }
-    void nextTick(update)
+    const show = () => {
+      detail.value = { kind, row, anchor, pinned: false }
+      void nextTick(update)
+    }
+    // With a panel already on screen, the next figure takes it over at once.
+    if (hover && !detail.value) restTimer = setTimeout(show, HOVER_REST_MS)
+    else show()
   }
 
   function activate(event: Event, kind: DetailKind, row: AdminUsageLog) {
@@ -60,6 +71,7 @@ export function useUsageBreakdown() {
   }
 
   function leave(event: MouseEvent) {
+    clearTimeout(restTimer)
     const current = detail.value
     if (!current || current.pinned || document.activeElement === current.anchor) return
     if (event.currentTarget !== panel.value && event.currentTarget !== current.anchor) return

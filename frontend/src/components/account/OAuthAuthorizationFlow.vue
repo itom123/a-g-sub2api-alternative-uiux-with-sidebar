@@ -1,744 +1,121 @@
 <template>
-  <div
-    class="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-700 dark:bg-blue-900/30"
-  >
-    <div class="ag-oauth-body flex min-w-0 items-start gap-4">
-      <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-blue-500">
-        <Icon name="link" size="md" class="text-white" />
-      </div>
-      <div class="min-w-0 flex-1">
-        <h4 class="mb-3 font-semibold text-blue-900 dark:text-blue-200">{{ oauthTitle }}</h4>
-
-        <!-- Auth Method Selection -->
-        <fieldset v-if="showMethodSelection" class="mb-4">
-          <legend class="mb-2 block text-sm font-medium text-blue-800 dark:text-blue-300">
-            {{ methodLabel }}
-          </legend>
-          <div class="ag-radio-options">
-            <label v-if="showManualOption" class="flex cursor-pointer items-center gap-2">
-              <input :name="`${fieldId}-input-method`"
-                v-model="inputMethod"
-                type="radio"
-                value="manual"
-                class="text-blue-600 focus:ring-blue-500"
-              />
-              <span class="text-sm text-blue-900 dark:text-blue-200">{{
-                t('admin.accounts.oauth.manualAuth')
-              }}</span>
-            </label>
-            <label v-if="showCookieOption" class="flex cursor-pointer items-center gap-2">
-              <input :name="`${fieldId}-input-method`"
-                v-model="inputMethod"
-                type="radio"
-                value="cookie"
-                class="text-blue-600 focus:ring-blue-500"
-              />
-              <span class="text-sm text-blue-900 dark:text-blue-200">{{
-                t('admin.accounts.oauth.cookieAutoAuth')
-              }}</span>
-            </label>
-            <label v-if="showRefreshTokenOption" class="flex cursor-pointer items-center gap-2">
-              <input :name="`${fieldId}-input-method`"
-                v-model="inputMethod"
-                type="radio"
-                value="refresh_token"
-                class="text-blue-600 focus:ring-blue-500"
-              />
-              <span class="text-sm text-blue-900 dark:text-blue-200">{{
-                t(getOAuthKey('refreshTokenAuth'))
-              }}</span>
-            </label>
-            <label v-if="showSsoOption" class="flex cursor-pointer items-center gap-2">
-              <input :name="`${fieldId}-input-method`"
-                v-model="inputMethod"
-                type="radio"
-                value="sso_cookie"
-                class="text-blue-600 focus:ring-blue-500"
-              />
-              <span class="text-sm text-blue-900 dark:text-blue-200">{{
-                t(getOAuthKey('ssoCookieAuth'))
-              }}</span>
-            </label>
-            <label v-if="emailPasswordOptionEnabled" class="flex cursor-pointer items-center gap-2">
-              <input :name="`${fieldId}-input-method`"
-                v-model="inputMethod"
-                type="radio"
-                value="email_password"
-                class="text-blue-600 focus:ring-blue-500"
-              />
-              <span class="text-sm text-blue-900 dark:text-blue-200">{{
-                t(getOAuthKey('emailPasswordAuth'))
-              }}</span>
-            </label>
-            <label v-if="showMobileRefreshTokenOption" class="flex cursor-pointer items-center gap-2">
-              <input :name="`${fieldId}-input-method`"
-                v-model="inputMethod"
-                type="radio"
-                value="mobile_refresh_token"
-                class="text-blue-600 focus:ring-blue-500"
-              />
-              <span class="text-sm text-blue-900 dark:text-blue-200">{{
-                t('admin.accounts.oauth.openai.mobileRefreshTokenAuth')
-              }}</span>
-            </label>
-            <label v-if="showSessionTokenOption" class="flex cursor-pointer items-center gap-2">
-              <input :name="`${fieldId}-input-method`"
-                v-model="inputMethod"
-                type="radio"
-                value="session_token"
-                class="text-blue-600 focus:ring-blue-500"
-              />
-              <span class="text-sm text-blue-900 dark:text-blue-200">{{
-                t(getOAuthKey('sessionTokenAuth'))
-              }}</span>
-            </label>
-            <label v-if="showAccessTokenOption" class="flex cursor-pointer items-center gap-2">
-              <input :name="`${fieldId}-input-method`"
-                v-model="inputMethod"
-                type="radio"
-                value="access_token"
-                class="text-blue-600 focus:ring-blue-500"
-              />
-              <span class="text-sm text-blue-900 dark:text-blue-200">{{
-                t('admin.accounts.oauth.openai.accessTokenAuth')
-              }}</span>
-            </label>
-            <label v-if="showCodexSessionImportOption" class="flex cursor-pointer items-center gap-2">
-              <input :name="`${fieldId}-input-method`"
-                v-model="inputMethod"
-                type="radio"
-                value="codex_session"
-                class="text-blue-600 focus:ring-blue-500"
-              />
-              <span class="text-sm text-blue-900 dark:text-blue-200">{{
-                t('admin.accounts.oauth.openai.codexSessionAuth')
-              }}</span>
-            </label>
-            <label v-if="showAgentIdentityOption" class="flex cursor-pointer items-center gap-2">
-              <input :name="`${fieldId}-input-method`"
-                v-model="inputMethod"
-                type="radio"
-                value="agent_identity"
-                class="text-blue-600 focus:ring-blue-500"
-              />
-              <span class="text-sm text-blue-900 dark:text-blue-200">{{
-                t('admin.accounts.oauth.openai.agentIdentityAuth')
-              }}</span>
-            </label>
-            <label v-if="showCodexPatOption" class="flex cursor-pointer items-center gap-2">
-              <input :name="`${fieldId}-input-method`"
-                v-model="inputMethod"
-                type="radio"
-                value="codex_pat"
-                class="text-blue-600 focus:ring-blue-500"
-              />
-              <span class="text-sm text-blue-900 dark:text-blue-200">{{
-                t('admin.accounts.oauth.openai.codexPatAuth')
-              }}</span>
-            </label>
-          </div>
-        </fieldset>
-
-        <!-- Refresh Token Input (OpenAI / Antigravity / Mobile RT) -->
-        <div v-if="inputMethod === 'refresh_token' || inputMethod === 'mobile_refresh_token'" class="space-y-4">
-          <div
-            class="rounded-lg border border-blue-300 bg-white/80 p-4 dark:border-blue-600 dark:bg-gray-800/80"
-          >
-            <p class="mb-3 text-sm text-blue-700 dark:text-blue-300">
-              {{ t(getOAuthKey('refreshTokenDesc')) }}
-            </p>
-
-            <!-- Refresh Token Input -->
-            <div class="mb-4">
-              <label :for="`${fieldId}-refresh-token-input`"
-                class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300"
-              >
-                <Icon name="key" size="sm" class="text-blue-500" />
-                {{ t('admin.accounts.refreshToken') }}
-                <span
-                  v-if="parsedRefreshTokenCount > 1"
-                  class="rounded-full bg-blue-500 px-2 py-0.5 text-xs text-white"
-                >
-                  {{ t('admin.accounts.oauth.keysCount', { count: parsedRefreshTokenCount }) }}
-                </span>
-              </label>
-              <textarea :id="`${fieldId}-refresh-token-input`"
-                v-model="refreshTokenInput"
-                rows="3"
-                class="input w-full resize-y font-mono text-sm"
-                :placeholder="t(getOAuthKey('refreshTokenPlaceholder'))"
-              ></textarea>
-              <p
-                v-if="parsedRefreshTokenCount > 1"
-                class="mt-1 text-xs text-blue-600 dark:text-blue-400"
-              >
-                {{ t('admin.accounts.oauth.batchCreateAccounts', { count: parsedRefreshTokenCount }) }}
-              </p>
-            </div>
-
-            <!-- Error Message -->
-            <div
-              v-if="error"
-              class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-700 dark:bg-red-900/30"
-            >
-              <p class="whitespace-pre-line text-sm text-red-600 dark:text-red-400">
-                {{ error }}
-              </p>
-            </div>
-
-            <!-- Validate Button -->
-            <button
-              type="button"
-              class="btn btn-primary w-full"
-              :disabled="loading || !refreshTokenInput.trim()"
-              @click="handleValidateRefreshToken"
-            >
-              <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-              <Icon v-else name="sparkles" size="sm" class="mr-2" />
-              {{
-                loading
-                  ? t(getOAuthKey('validating'))
-                  : t(getOAuthKey('validateAndCreate'))
-              }}
-            </button>
-          </div>
+  <!-- How an account signs in: the way, then what that way needs. Pasted secrets ask for one field; the manual way has three
+       steps. What acts stands on the floor here, or in the footer of a host that sets `:floor="false"` and draws `action`. -->
+  <div class="ag-sections">
+    <SetSection v-if="showMethodSelection" bare :title="methodLabel || t('admin.accounts.inputMethod')">
+      <fieldset class="flow-methods">
+        <legend class="sr-only">{{ methodLabel || t('admin.accounts.inputMethod') }}</legend>
+        <div class="ag-radio-options ag-rooms" :data-full="methods.length > 2 ? 3 : undefined" :style="{ '--ag-rooms': 2 }">
+          <label v-for="method in methods" :key="method.value">
+            <input v-model="inputMethod" :name="`${fieldId}-input-method`" type="radio" :value="method.value" />
+            <span>{{ method.label }}</span>
+          </label>
         </div>
+      </fieldset>
+    </SetSection>
 
-        <!-- SSO Cookie Input (Grok Web -> Grok Build) -->
-        <div v-if="inputMethod === 'sso_cookie'" class="space-y-4">
-          <div
-            class="rounded-lg border border-blue-300 bg-white/80 p-4 dark:border-blue-600 dark:bg-gray-800/80"
-          >
-            <p class="mb-3 text-sm text-blue-700 dark:text-blue-300">
-              {{ t(getOAuthKey('ssoCookieDesc')) }}
-            </p>
-
-            <div class="mb-4">
-              <label :for="`${fieldId}-sso-cookie-input`"
-                class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300"
-              >
-                <Icon name="key" size="sm" class="text-blue-500" />
-                {{ t(getOAuthKey('ssoCookieLabel')) }}
-                <span
-                  v-if="parsedSSOCount > 1"
-                  class="rounded-full bg-blue-500 px-2 py-0.5 text-xs text-white"
-                >
-                  {{ t('admin.accounts.oauth.keysCount', { count: parsedSSOCount }) }}
-                </span>
-              </label>
-              <textarea :id="`${fieldId}-sso-cookie-input`"
-                v-model="ssoCookieInput"
-                rows="5"
-                class="input w-full resize-y font-mono text-sm"
-                :placeholder="t(getOAuthKey('ssoCookiePlaceholder'))"
-                spellcheck="false"
-              ></textarea>
-              <p class="mt-1 text-xs text-blue-600 dark:text-blue-400">
-                {{ t(getOAuthKey('ssoCookieHint')) }}
-              </p>
+    <template v-if="secret">
+      <div :key="secret.id" class="ag-section">
+        <div class="ag-form">
+          <div class="ag-wide">
+            <div class="flow-label">
+              <label :for="`${fieldId}-${secret.id}`" class="input-label">{{ secret.label }}</label>
+              <span v-if="secret.note" role="status">{{ secret.note }}</span>
             </div>
-
-            <div
-              v-if="error"
-              class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-700 dark:bg-red-900/30"
-            >
-              <p class="whitespace-pre-line text-sm text-red-600 dark:text-red-400">
-                {{ error }}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              class="btn btn-primary w-full"
-              :disabled="loading || !ssoCookieInput.trim()"
-              @click="handleImportSSO"
-            >
-              <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-              <Icon v-else name="sparkles" size="sm" class="mr-2" />
-              {{ loading ? t(getOAuthKey('convertingSSO')) : t(getOAuthKey('convertSSOAndCreate')) }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Grok email + password → ephemeral SSO → Build OAuth (password never stored) -->
-        <div v-if="inputMethod === 'email_password'" class="space-y-4">
-          <div
-            class="rounded-lg border border-blue-300 bg-white/80 p-4 dark:border-blue-600 dark:bg-gray-800/80"
-          >
-            <p class="mb-3 text-sm text-blue-700 dark:text-blue-300">
-              {{ t(getOAuthKey('emailPasswordDesc')) }}
-            </p>
-            <div class="mb-4">
-              <label :for="`${fieldId}-email-password-input`"
-                class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300"
-              >
-                <Icon name="user" size="sm" class="text-blue-500" />
-                {{ t(getOAuthKey('emailPasswordInputLabel')) }}
-                <span
-                  v-if="parsedEmailPasswordCount > 1"
-                  class="rounded-full bg-blue-500 px-2 py-0.5 text-xs text-white"
-                >
-                  {{ t('admin.accounts.oauth.keysCount', { count: parsedEmailPasswordCount }) }}
-                </span>
-              </label>
-              <textarea :id="`${fieldId}-email-password-input`"
-                v-model="emailPasswordInput"
-                rows="4"
-                class="input w-full resize-y font-mono text-sm"
-                :placeholder="t(getOAuthKey('emailPasswordPlaceholder'))"
-                spellcheck="false"
-                autocomplete="off"
-              ></textarea>
-              <p class="mt-1 text-xs text-blue-600 dark:text-blue-400">
-                {{ t(getOAuthKey('emailPasswordHint')) }}
-              </p>
-            </div>
-            <div
-              v-if="error"
-              class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-700 dark:bg-red-900/30"
-            >
-              <p class="whitespace-pre-line text-sm text-red-600 dark:text-red-400">
-                {{ error }}
-              </p>
-            </div>
-            <button
-              type="button"
-              class="btn btn-primary w-full"
-              :disabled="loading || !emailPasswordInput.trim()"
-              @click="handleAuthorizePassword"
-            >
-              <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-              <Icon v-else name="sparkles" size="sm" class="mr-2" />
-              {{ loading ? t(getOAuthKey('validating')) : t(getOAuthKey('validateAndCreate')) }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Codex auth.json / session credential batch import -->
-        <div v-if="inputMethod === 'codex_session' || inputMethod === 'agent_identity'" class="space-y-4">
-          <div
-            class="rounded-lg border border-blue-300 bg-white/80 p-4 dark:border-blue-600 dark:bg-gray-800/80"
-          >
-            <p class="mb-3 text-sm text-blue-700 dark:text-blue-300">
-              {{ t(isAgentIdentityInput ? 'admin.accounts.oauth.openai.agentIdentityDesc' : 'admin.accounts.oauth.openai.codexSessionDesc') }}
-            </p>
-
-            <div class="mb-4">
-              <label :for="`${fieldId}-codex-session-input`"
-                class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300"
-              >
-                <Icon name="key" size="sm" class="text-blue-500" />
-                {{ t(isAgentIdentityInput ? 'admin.accounts.oauth.openai.agentIdentityInputLabel' : 'admin.accounts.oauth.openai.codexSessionInputLabel') }}
-                <span
-                  v-if="parsedCodexSessionCount > 1"
-                  class="rounded-full bg-blue-500 px-2 py-0.5 text-xs text-white"
-                >
-                  {{ t('admin.accounts.oauth.keysCount', { count: parsedCodexSessionCount }) }}
-                </span>
-              </label>
-              <textarea :id="`${fieldId}-codex-session-input`"
-                v-model="codexSessionInput"
-                rows="8"
-                class="input w-full resize-y font-mono text-sm"
-                :placeholder="t(isAgentIdentityInput ? 'admin.accounts.oauth.openai.agentIdentityPlaceholder' : 'admin.accounts.oauth.openai.codexSessionPlaceholder')"
-                spellcheck="false"
-              ></textarea>
-              <p class="mt-1 text-xs text-blue-600 dark:text-blue-400">
-                {{ t(isAgentIdentityInput ? 'admin.accounts.oauth.openai.agentIdentityHint' : 'admin.accounts.oauth.openai.codexSessionHint') }}
-              </p>
-            </div>
-
-            <div
-              v-if="error"
-              class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-700 dark:bg-red-900/30"
-            >
-              <p class="whitespace-pre-line text-sm text-red-600 dark:text-red-400">
-                {{ error }}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              class="btn btn-primary w-full"
-              :disabled="loading || !codexSessionInput.trim()"
-              @click="handleImportCodexSession"
-            >
-              <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-              <Icon v-else name="sparkles" size="sm" class="mr-2" />
-              {{
-                loading
-                  ? t('admin.accounts.oauth.openai.validating')
-                  : t('admin.accounts.oauth.openai.codexSessionImportAndCreate')
-              }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Codex Personal Access Token -->
-        <div v-if="inputMethod === 'codex_pat'" class="space-y-4">
-          <div
-            class="rounded-lg border border-blue-300 bg-white/80 p-4 dark:border-blue-600 dark:bg-gray-800/80"
-          >
-            <p class="mb-3 text-sm text-blue-700 dark:text-blue-300">
-              {{ t('admin.accounts.oauth.openai.codexPatDesc') }}
-            </p>
-
-            <div class="mb-4">
-              <label :for="`${fieldId}-codex-patinput`"
-                class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300"
-              >
-                <Icon name="key" size="sm" class="text-blue-500" />
-                {{ t('admin.accounts.oauth.openai.codexPatInputLabel') }}
-              </label>
-              <textarea :id="`${fieldId}-codex-patinput`"
-                v-model="codexPATInput"
-                rows="3"
-                class="input w-full resize-y font-mono text-sm"
-                :placeholder="t('admin.accounts.oauth.openai.codexPatPlaceholder')"
-                spellcheck="false"
-              ></textarea>
-              <p class="mt-1 text-xs text-blue-600 dark:text-blue-400">
-                {{ t('admin.accounts.oauth.openai.codexPatHint') }}
-              </p>
-            </div>
-
-            <div
-              v-if="error"
-              class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-700 dark:bg-red-900/30"
-            >
-              <p class="whitespace-pre-line text-sm text-red-600 dark:text-red-400">
-                {{ error }}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              class="btn btn-primary w-full"
-              :disabled="loading || !codexPATInput.trim()"
-              @click="handleImportCodexPAT"
-            >
-              <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-              <Icon v-else name="sparkles" size="sm" class="mr-2" />
-              {{
-                loading
-                  ? t('admin.accounts.oauth.openai.validating')
-                  : t('admin.accounts.oauth.openai.codexPatImportAndCreate')
-              }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Cookie Auto-Auth Form -->
-        <div v-if="inputMethod === 'cookie'" class="space-y-4">
-          <div
-            class="rounded-lg border border-blue-300 bg-white/80 p-4 dark:border-blue-600 dark:bg-gray-800/80"
-          >
-            <p class="mb-3 text-sm text-blue-700 dark:text-blue-300">
-              {{ t('admin.accounts.oauth.cookieAutoAuthDesc') }}
-            </p>
-
-            <!-- sessionKey Input -->
-            <div class="mb-4">
-              <label
-                class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300"
-              >
-                <Icon name="key" size="sm" class="text-blue-500" />
-                {{ t('admin.accounts.oauth.sessionKey') }}
-                <span
-                  v-if="parsedKeyCount > 1 && allowMultiple"
-                  class="rounded-full bg-blue-500 px-2 py-0.5 text-xs text-white"
-                >
-                  {{ t('admin.accounts.oauth.keysCount', { count: parsedKeyCount }) }}
-                </span>
-                <button
-                  :aria-label="t('common.moreInfo')"
-                  v-if="showHelp"
-                  type="button"
-                  class="text-blue-500 hover:text-blue-600"
-                  @click="showHelpDialog = !showHelpDialog"
-                >
-                  <Icon name="questionCircle" size="sm" />
-                </button>
-              </label>
-              <textarea
-                :aria-label="t('admin.accounts.oauth.sessionKey')"
-                v-model="sessionKeyInput"
-                rows="3"
-                class="input w-full resize-y font-mono text-sm"
-                :placeholder="
-                  allowMultiple
-                    ? t('admin.accounts.oauth.sessionKeyPlaceholder')
-                    : t('admin.accounts.oauth.sessionKeyPlaceholderSingle')
-                "
-              ></textarea>
-              <p
-                v-if="parsedKeyCount > 1 && allowMultiple"
-                class="mt-1 text-xs text-blue-600 dark:text-blue-400"
-              >
-                {{ t('admin.accounts.oauth.batchCreateAccounts', { count: parsedKeyCount }) }}
-              </p>
-            </div>
-
-            <!-- Help Section -->
-            <div
-              v-if="showHelpDialog && showHelp"
-              class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-900/30"
-            >
-              <h5 class="mb-2 font-semibold text-amber-800 dark:text-amber-200">
-                {{ t('admin.accounts.oauth.howToGetSessionKey') }}
-              </h5>
-              <ol
-                class="list-inside list-decimal space-y-1 text-xs text-amber-700 dark:text-amber-300"
-              >
-                <li>{{ t('admin.accounts.oauth.step1') }}</li>
-                <li>{{ t('admin.accounts.oauth.step2') }}</li>
-                <li>{{ t('admin.accounts.oauth.step3') }}</li>
-                <li>{{ t('admin.accounts.oauth.step4') }}</li>
-                <li>{{ t('admin.accounts.oauth.step5') }}</li>
-                <li>{{ t('admin.accounts.oauth.step6') }}</li>
-              </ol>
-              <p
-                class="mt-2 text-xs text-amber-600 dark:text-amber-400"
-                v-text="t('admin.accounts.oauth.sessionKeyFormat')"
-              ></p>
-            </div>
-
-            <!-- Error Message -->
-            <div
-              v-if="error"
-              class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-700 dark:bg-red-900/30"
-            >
-              <p class="whitespace-pre-line text-sm text-red-600 dark:text-red-400">
-                {{ error }}
-              </p>
-            </div>
-
-            <!-- Auth Button -->
-            <button
-              type="button"
-              class="btn btn-primary w-full"
-              :disabled="loading || !sessionKeyInput.trim()"
-              @click="handleCookieAuth"
-            >
-              <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-              <Icon v-else name="sparkles" size="sm" class="mr-2" />
-              {{
-                loading
-                  ? t('admin.accounts.oauth.authorizing')
-                  : t('admin.accounts.oauth.startAutoAuth')
-              }}
-            </button>
-          </div>
-        </div>
-
-        <!-- Manual Authorization Flow -->
-        <div v-if="inputMethod === 'manual'" class="space-y-4">
-          <p class="mb-4 text-sm text-blue-800 dark:text-blue-300">
-            {{ oauthFollowSteps }}
-          </p>
-
-          <!-- Step 1: Generate Auth URL -->
-          <div
-            class="rounded-lg border border-blue-300 bg-white/80 p-4 dark:border-blue-600 dark:bg-gray-800/80"
-          >
-            <div class="flex items-start gap-3">
-              <div
-                class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white"
-              >
-                1
-              </div>
-              <div class="flex-1">
-                <p class="mb-2 font-medium text-blue-900 dark:text-blue-200">
-                  {{ oauthStep1GenerateUrl }}
-                </p>
-                <div v-if="showProjectId && platform === 'gemini'" class="mb-3">
-                  <label :for="`${fieldId}-project-id`" class="input-label flex items-center gap-2">
-                    {{ t('admin.accounts.oauth.gemini.projectIdLabel') }}
-                    <a
-                      href="https://console.cloud.google.com/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="inline-flex items-center gap-1 text-xs font-normal text-blue-500 hover:text-blue-600 dark:text-blue-400"
-                    >
-                      <Icon name="questionCircle" size="xs" />
-                      {{ t('admin.accounts.oauth.gemini.howToGetProjectId') }}
-                    </a>
-                  </label>
-                  <input :id="`${fieldId}-project-id`"
-                    v-model="projectId"
-                    type="text"
-                    class="input w-full font-mono text-sm"
-                    :placeholder="t('admin.accounts.oauth.gemini.projectIdPlaceholder')"
-                  />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    {{ t('admin.accounts.oauth.gemini.projectIdHint') }}
-                  </p>
-                </div>
-                <button
-                  v-if="!authUrl"
-                  type="button"
-                  :disabled="loading"
-                  class="btn btn-primary text-sm"
-                  @click="handleGenerateUrl"
-                >
-                  <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
-                  <Icon v-else name="link" size="sm" class="mr-2" />
-                  {{ loading ? t('admin.accounts.oauth.generating') : oauthGenerateAuthUrl }}
-                </button>
-                <div v-else class="space-y-3">
-                  <div class="flex items-center gap-2">
-                    <input
-                      :value="authUrl"
-                      :aria-label="t('admin.accounts.authorizationUrl')"
-                      readonly
-                      type="text"
-                      class="input flex-1 bg-gray-50 font-mono text-xs dark:bg-gray-700"
-                    />
-                    <button
-                      type="button"
-                      class="btn btn-secondary p-2"
-                      :title="t('common.copyUrl')"
-                      @click="handleCopyUrl"
-                    >
-                      <Icon name="clipboard" size="sm" v-if="!copied" />
-                      <Icon
-                        v-else
-                        name="check"
-                        size="sm"
-                        class="text-green-500"
-                      />
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    class="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400"
-                    @click="handleRegenerate"
-                  >
-                    <Icon name="refresh" size="xs" class="mr-1 inline" />
-                    {{ t('admin.accounts.oauth.regenerate') }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Step 2: Open URL and authorize -->
-          <div
-            class="rounded-lg border border-blue-300 bg-white/80 p-4 dark:border-blue-600 dark:bg-gray-800/80"
-          >
-            <div class="flex items-start gap-3">
-              <div
-                class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white"
-              >
-                2
-              </div>
-              <div class="flex-1">
-                <p class="mb-2 font-medium text-blue-900 dark:text-blue-200">
-                  {{ oauthStep2OpenUrl }}
-                </p>
-                <p class="text-sm text-blue-700 dark:text-blue-300">
-                  {{ oauthOpenUrlDesc }}
-                </p>
-                <!-- Local callback notice -->
-                <div
-                  v-if="showLocalCallbackNotice"
-                  class="mt-2 rounded border border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-900/30"
-                >
-                  <p
-                    class="text-xs text-amber-800 dark:text-amber-300"
-                    v-text="oauthImportantNotice"
-                  ></p>
-                </div>
-                <!-- Proxy Warning (for non-OpenAI) -->
-                <div
-                  v-else-if="showProxyWarning"
-                  class="mt-2 rounded border border-yellow-300 bg-yellow-50 p-3 dark:border-yellow-700 dark:bg-yellow-900/30"
-                >
-                  <p
-                    class="text-xs text-yellow-800 dark:text-yellow-300"
-                    v-text="t('admin.accounts.oauth.proxyWarning')"
-                  ></p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Step 3: Enter authorization code -->
-          <div
-            class="rounded-lg border border-blue-300 bg-white/80 p-4 dark:border-blue-600 dark:bg-gray-800/80"
-          >
-            <div class="flex items-start gap-3">
-              <div
-                class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white"
-              >
-                3
-              </div>
-              <div class="flex-1">
-                <p class="mb-2 font-medium text-blue-900 dark:text-blue-200">
-                  {{ oauthStep3EnterCode }}
-                </p>
-                <p
-                  class="mb-3 text-sm text-blue-700 dark:text-blue-300"
-                  v-text="oauthAuthCodeDesc"
-                ></p>
-                <div>
-                  <label :for="`${fieldId}-auth-code-input`" class="input-label">
-                    <Icon name="key" size="sm" class="mr-1 inline text-blue-500" />
-                    {{ oauthAuthCode }}
-                  </label>
-                  <textarea :id="`${fieldId}-auth-code-input`"
-                    v-model="authCodeInput"
-                    rows="3"
-                    class="input w-full resize-none font-mono text-sm"
-                    :placeholder="oauthAuthCodePlaceholder"
-                  ></textarea>
-                  <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                    <Icon name="infoCircle" size="xs" class="mr-1 inline" />
-                    {{ oauthAuthCodeHint }}
-                  </p>
-
-                  <!-- Gemini-specific state parameter warning -->
-                  <div
-                    v-if="platform === 'gemini'"
-                    class="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 dark:border-amber-600 dark:bg-amber-900/30"
-                  >
-                    <div class="flex items-start gap-2">
-                      <Icon
-                        name="exclamationTriangle"
-                        size="md"
-                        class="flex-shrink-0 text-amber-600 dark:text-amber-400"
-                      />
-                      <div class="text-sm text-amber-800 dark:text-amber-300">
-                        <p class="font-semibold">{{ $t('admin.accounts.oauth.gemini.stateWarningTitle') }}</p>
-                        <p class="mt-1">{{ $t('admin.accounts.oauth.gemini.stateWarningDesc') }}</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Error Message -->
-                <div
-                  v-if="error"
-                  class="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-700 dark:bg-red-900/30"
-                >
-                  <p class="whitespace-pre-line text-sm text-red-600 dark:text-red-400">
-                    {{ error }}
-                  </p>
-                </div>
-              </div>
-            </div>
+            <textarea
+              :id="`${fieldId}-${secret.id}`"
+              v-model="secret.text.value"
+              :rows="secret.rows"
+              class="input flow-secret"
+              :style="{ '--rows': secret.rows }"
+              :placeholder="secret.placeholder"
+              spellcheck="false"
+              autocomplete="off"
+            ></textarea>
+            <p v-if="secret.hint" class="input-hint">{{ secret.hint }}</p>
           </div>
         </div>
       </div>
+      <SetSection v-if="inputMethod === 'cookie' && showHelp" v-model:open="showHelpDialog" :level="4" bare :title="t('admin.accounts.oauth.howToGetSessionKey')">
+        <ol class="ag-rooms flow-help" data-full="3">
+          <li v-for="n in 6" :key="n">{{ n }} {{ t(`admin.accounts.oauth.step${n}`) }}</li>
+        </ol>
+      </SetSection>
+    </template>
+
+    <template v-if="inputMethod === 'manual'">
+      <SetSection bare :title="`1 ${t('admin.accounts.authorizationUrl')}`">
+        <div class="ag-sections">
+          <div v-if="showProjectId && platform === 'gemini'" class="ag-form">
+            <div class="ag-wide">
+              <div class="flow-label">
+                <label :for="`${fieldId}-project-id`" class="input-label">{{ t('admin.accounts.oauth.gemini.projectIdLabel') }}</label>
+                <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">{{ t('admin.accounts.oauth.gemini.howToGetProjectId') }}</a>
+              </div>
+              <input
+                :id="`${fieldId}-project-id`"
+                v-model="projectId"
+                type="text"
+                class="input"
+                :placeholder="t('admin.accounts.oauth.gemini.projectIdPlaceholder')"
+              />
+              <p class="input-hint">{{ t('admin.accounts.oauth.gemini.projectIdHint') }}</p>
+            </div>
+          </div>
+          <div v-if="authUrl" class="ag-tool-room">
+            <input :value="authUrl" :aria-label="t('admin.accounts.authorizationUrl')" :title="authUrl" readonly type="text" class="input flow-url" />
+          </div>
+          <div class="ag-floor">
+            <button v-if="!authUrl" type="button" class="btn btn-primary" :disabled="loading" @click="handleGenerateUrl">
+              <Icon v-if="loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+              {{ loading ? t('admin.accounts.oauth.generating') : oauthGenerateAuthUrl }}
+            </button>
+            <template v-else>
+              <button type="button" class="btn btn-secondary" @click="handleCopyUrl">{{ copied ? t('common.copied') : t('common.copyUrl') }}</button>
+              <button type="button" class="btn btn-secondary" @click="handleRegenerate">{{ t('admin.accounts.oauth.regenerate') }}</button>
+            </template>
+          </div>
+          <p v-if="error && !authUrl" class="flow-error" role="alert"><span class="badge badge-danger">{{ t('admin.accounts.oauth.authFailed') }}</span>{{ error }}</p>
+        </div>
+      </SetSection>
+
+      <SetSection :title="`2 ${oauthStep2OpenUrl}`">
+        <template v-if="browserNotes.length" #default><p v-for="note in browserNotes" :key="note" class="ag-wide flow-note">{{ note }}</p></template>
+      </SetSection>
+
+      <SetSection :title="`3 ${oauthStep3EnterCode}`">
+        <div class="ag-wide">
+          <label :for="`${fieldId}-auth-code-input`" class="sr-only">{{ oauthAuthCode }}</label>
+          <textarea
+            :id="`${fieldId}-auth-code-input`"
+            v-model="authCodeInput"
+            rows="3"
+            class="input flow-secret"
+            :placeholder="oauthAuthCodePlaceholder"
+          ></textarea>
+          <p v-if="platform === 'gemini'" class="input-hint" data-keep>{{ t('admin.accounts.oauth.gemini.stateWarningDesc') }}</p>
+          <p v-else class="input-hint">{{ oauthAuthCodeHint }}</p>
+        </div>
+      </SetSection>
+    </template>
+
+    <p v-if="error && (inputMethod !== 'manual' || authUrl)" class="flow-error" role="alert"><span class="badge badge-danger">{{ t('admin.accounts.oauth.authFailed') }}</span>{{ error }}</p>
+
+    <div v-if="floor && action" class="ag-floor">
+      <button type="button" class="btn btn-primary" :disabled="action.disabled" @click="action.run()">
+        <Icon v-if="loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+        {{ action.label }}
+      </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { useId, ref, computed, watch } from 'vue'
+import { useId, ref, computed, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useClipboard } from '@/composables/useClipboard'
 import Icon from '@/components/icons/Icon.vue'
+import SetSection from '@/components/common/SetSection.vue'
 import type { AddMethod, AuthInputMethod } from '@/composables/useAccountOAuth'
 import type { AccountPlatform } from '@/types'
 import { adminAPI } from '@/api/admin'
@@ -754,6 +131,8 @@ interface Props {
   showHelp?: boolean
   showProxyWarning?: boolean
   allowMultiple?: boolean
+  /** An account that is there already signs in again: one secret, and nothing is created. */
+  single?: boolean
   methodLabel?: string
   showCookieOption?: boolean // Whether to show cookie auto-auth option
   showRefreshTokenOption?: boolean // Whether to show refresh token input option (OpenAI only)
@@ -775,6 +154,8 @@ interface Props {
   initialEmailPassword?: string
   platform?: AccountPlatform // Platform type for different UI/text
   showProjectId?: boolean // New prop to control project ID visibility
+  /** False: the host draws `action` in its own footer. */
+  floor?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -785,7 +166,8 @@ const props = withDefaults(defineProps<Props>(), {
   showHelp: true,
   showProxyWarning: true,
   allowMultiple: false,
-  methodLabel: 'Authorization Method',
+  single: false,
+  methodLabel: '',
   showCookieOption: true,
   showRefreshTokenOption: false,
   showMobileRefreshTokenOption: false,
@@ -800,7 +182,8 @@ const props = withDefaults(defineProps<Props>(), {
   initialInputMethod: 'manual',
   initialEmailPassword: '',
   platform: 'anthropic',
-  showProjectId: true
+  showProjectId: true,
+  floor: true
 })
 
 const emit = defineEmits<{
@@ -836,14 +219,9 @@ const getOAuthKey = (key: string) => {
 }
 
 // Computed translations for current platform
-const oauthTitle = computed(() => t(getOAuthKey('title')))
-const oauthFollowSteps = computed(() => t(getOAuthKey('followSteps')))
-const oauthStep1GenerateUrl = computed(() => t(getOAuthKey('step1GenerateUrl')))
 const oauthGenerateAuthUrl = computed(() => t(getOAuthKey('generateAuthUrl')))
 const oauthStep2OpenUrl = computed(() => t(getOAuthKey('step2OpenUrl')))
-const oauthOpenUrlDesc = computed(() => t(getOAuthKey('openUrlDesc')))
 const oauthStep3EnterCode = computed(() => t(getOAuthKey('step3EnterCode')))
-const oauthAuthCodeDesc = computed(() => t(getOAuthKey('authCodeDesc')))
 const oauthAuthCode = computed(() => t(getOAuthKey('authCode')))
 const oauthAuthCodePlaceholder = computed(() => t(getOAuthKey('authCodePlaceholder')))
 const oauthAuthCodeHint = computed(() => t(getOAuthKey('authCodeHint')))
@@ -856,7 +234,6 @@ const oauthImportantNotice = computed(() => {
 
 // Local state
 const inputMethod = ref<AuthInputMethod>(props.initialInputMethod)
-const isAgentIdentityInput = computed(() => inputMethod.value === 'agent_identity')
 const authCodeInput = ref('')
 const sessionKeyInput = ref('')
 const refreshTokenInput = ref('')
@@ -888,21 +265,22 @@ watch(emailPasswordOptionEnabled, (enabled) => {
   if (!enabled && inputMethod.value === 'email_password') inputMethod.value = 'manual'
 })
 
-// Computed: show method selection only when there is something to choose.
-const methodOptionCount = computed(() => [
-  props.showManualOption,
-  props.showCookieOption,
-  props.showRefreshTokenOption,
-  props.showMobileRefreshTokenOption,
-  props.showSessionTokenOption,
-  props.showAccessTokenOption,
-  props.showCodexSessionImportOption,
-  props.showAgentIdentityOption,
-  props.showCodexPatOption,
-  props.showSsoOption,
-  emailPasswordOptionEnabled.value
-].filter(Boolean).length)
-const showMethodSelection = computed(() => methodOptionCount.value > 1)
+// The ways this host offers, in one order everywhere.
+const methods = computed(() => ([
+  { value: 'manual', show: props.showManualOption, label: 'admin.accounts.oauth.manualAuth' },
+  { value: 'cookie', show: props.showCookieOption, label: 'admin.accounts.oauth.cookieAutoAuth' },
+  { value: 'refresh_token', show: props.showRefreshTokenOption, label: getOAuthKey('refreshTokenAuth') },
+  { value: 'sso_cookie', show: props.showSsoOption, label: getOAuthKey('ssoCookieAuth') },
+  { value: 'email_password', show: emailPasswordOptionEnabled.value, label: getOAuthKey('emailPasswordAuth') },
+  { value: 'mobile_refresh_token', show: props.showMobileRefreshTokenOption, label: 'admin.accounts.oauth.openai.mobileRefreshTokenAuth' },
+  { value: 'session_token', show: props.showSessionTokenOption, label: getOAuthKey('sessionTokenAuth') },
+  { value: 'access_token', show: props.showAccessTokenOption, label: 'admin.accounts.oauth.openai.accessTokenAuth' },
+  { value: 'codex_session', show: props.showCodexSessionImportOption, label: 'admin.accounts.oauth.openai.codexSessionAuth' },
+  { value: 'agent_identity', show: props.showAgentIdentityOption, label: 'admin.accounts.oauth.openai.agentIdentityAuth' },
+  { value: 'codex_pat', show: props.showCodexPatOption, label: 'admin.accounts.oauth.openai.codexPatAuth' }
+] as Array<{ value: AuthInputMethod; show: boolean; label: string }>).filter(method => method.show).map(({ value, label }) => ({ value, label: t(label) })))
+// A single way is no choice.
+const showMethodSelection = computed(() => methods.value.length > 1)
 
 // Clipboard
 const { copied, copyToClipboard } = useClipboard()
@@ -1056,8 +434,96 @@ const handleImportSSO = () => {
   }
 }
 
+interface Secret {
+  id: string
+  text: Ref<string>
+  rows: number
+  label: string
+  placeholder: string
+  hint: string
+  /** What more than one line means. */
+  note: string
+  submit: string
+  busy: string
+  run: () => void
+}
+
+const many = (count: number, key: 'keysCount' | 'batchCreateAccounts') => count > 1 ? t(`admin.accounts.oauth.${key}`, { count }) : ''
+
+/** The second line of a placeholder offers several; one account signing in again takes one. */
+const asked = (placeholder: string) => props.single ? placeholder.split('\n')[0] : placeholder
+
+/** Every way but the manual one pastes one secret. */
+const secret = computed<Secret | null>(() => {
+  const own = (key: string) => t(getOAuthKey(key))
+  const openai = (key: string) => t(`admin.accounts.oauth.openai.${key}`)
+  switch (inputMethod.value) {
+    case 'refresh_token':
+    case 'mobile_refresh_token':
+      return {
+        id: 'refresh-token-input', text: refreshTokenInput, rows: 3, label: t('admin.accounts.refreshToken'),
+        placeholder: asked(own('refreshTokenPlaceholder')), hint: props.single ? '' : own('refreshTokenDesc'), note: props.single ? '' : many(parsedRefreshTokenCount.value, 'batchCreateAccounts'),
+        submit: own('validateAndCreate'), busy: own('validating'), run: handleValidateRefreshToken
+      }
+    case 'sso_cookie':
+      return {
+        id: 'sso-cookie-input', text: ssoCookieInput, rows: 5, label: own('ssoCookieLabel'),
+        placeholder: asked(own('ssoCookiePlaceholder')), hint: props.single ? '' : `${own('ssoCookieDesc')} ${own('ssoCookieHint')}`, note: props.single ? '' : many(parsedSSOCount.value, 'keysCount'),
+        submit: own('convertSSOAndCreate'), busy: own('convertingSSO'), run: handleImportSSO
+      }
+    case 'email_password':
+      return {
+        id: 'email-password-input', text: emailPasswordInput, rows: 4, label: own('emailPasswordInputLabel'),
+        placeholder: own('emailPasswordPlaceholder'), hint: `${own('emailPasswordDesc')} ${own('emailPasswordHint')}`, note: many(parsedEmailPasswordCount.value, 'keysCount'),
+        submit: own('validateAndCreate'), busy: own('validating'), run: handleAuthorizePassword
+      }
+    case 'codex_session':
+      return {
+        id: 'codex-session-input', text: codexSessionInput, rows: 8, label: openai('codexSessionInputLabel'),
+        placeholder: openai('codexSessionPlaceholder'), hint: `${openai('codexSessionDesc')} ${openai('codexSessionHint')}`, note: many(parsedCodexSessionCount.value, 'keysCount'),
+        submit: openai('codexSessionImportAndCreate'), busy: openai('validating'), run: handleImportCodexSession
+      }
+    case 'agent_identity':
+      return {
+        id: 'codex-session-input', text: codexSessionInput, rows: 8, label: openai('agentIdentityInputLabel'),
+        placeholder: openai('agentIdentityPlaceholder'), hint: `${openai('agentIdentityDesc')} ${openai('agentIdentityHint')}`, note: many(parsedCodexSessionCount.value, 'keysCount'),
+        submit: openai('codexSessionImportAndCreate'), busy: openai('validating'), run: handleImportCodexSession
+      }
+    case 'codex_pat':
+      return {
+        id: 'codex-patinput', text: codexPATInput, rows: 3, label: openai('codexPatInputLabel'),
+        placeholder: openai('codexPatPlaceholder'), hint: `${openai('codexPatDesc')} ${openai('codexPatHint')}`, note: '',
+        submit: openai('codexPatImportAndCreate'), busy: openai('validating'), run: handleImportCodexPAT
+      }
+    case 'cookie':
+      return {
+        id: 'session-key-input', text: sessionKeyInput, rows: 3, label: t('admin.accounts.oauth.sessionKey'),
+        placeholder: t(props.allowMultiple ? 'admin.accounts.oauth.sessionKeyPlaceholder' : 'admin.accounts.oauth.sessionKeyPlaceholderSingle'),
+        hint: `${t('admin.accounts.oauth.cookieAutoAuthDesc')} ${t('admin.accounts.oauth.sessionKeyFormat')}`,
+        note: props.allowMultiple ? many(parsedKeyCount.value, 'batchCreateAccounts') : '',
+        submit: t('admin.accounts.oauth.startAutoAuth'), busy: t('admin.accounts.oauth.authorizing'), run: handleCookieAuth
+      }
+    default:
+      return null
+  }
+})
+
+/** The one button of a pasted secret; the manual way is finished by its host. */
+const action = computed(() => secret.value && {
+  label: props.loading ? secret.value.busy : secret.value.submit,
+  disabled: props.loading || !secret.value.text.value.trim(),
+  run: secret.value.run
+})
+
+// What to know while the browser is open.
+const browserNotes = computed(() => [
+  oauthImportantNotice.value,
+  !showLocalCallbackNotice.value && props.showProxyWarning ? t('admin.accounts.oauth.proxyWarning') : ''
+].filter(Boolean))
+
 // Expose methods and state
 defineExpose({
+  action,
   authCode: authCodeInput,
   oauthState,
   projectId,
@@ -1085,3 +551,18 @@ defineExpose({
   }
 })
 </script>
+
+<style scoped>
+.flow-methods { margin: 0; padding: 0; border: 0; }
+/* What is said about a field stands at the end of its label's line. */
+.flow-label { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.flow-label > :is(span, a) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: right; }
+.flow-label > a { text-decoration: underline; text-underline-offset: 4px; }
+/* As tall as its rows, and as what stands in it: a placeholder of two ways is read whole on a phone too. */
+:root body .flow-secret.input:not(#ag) { min-height: calc(var(--rows, 3) * var(--ag-lead-body) + 16px); max-height: 50vh; field-sizing: content; resize: vertical; }
+:root body .flow-url.input:not(#ag):not(#ag) { padding-inline: 24px; font-size: var(--ag-type-caption) !important; text-overflow: ellipsis; }
+.flow-note, .flow-error { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
+.flow-error { display: grid; justify-items: center; gap: 4px; padding: 12px calc(var(--ag-u) * 1.5); white-space: pre-line; overflow-wrap: anywhere; }
+.flow-help { margin: 0; padding: 0; list-style: none; }
+.flow-help > li { display: grid; place-content: center; min-height: var(--ag-band); padding: 8px 12px; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
+</style>

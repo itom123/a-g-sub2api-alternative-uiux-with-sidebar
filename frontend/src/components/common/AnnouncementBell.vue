@@ -21,12 +21,6 @@
     </button>
 
     <BaseDialog v-if="isModalOpen" :show="isModalOpen" :title="t('announcements.title')" @close="closeModal">
-      <div v-if="unreadCount > 0" class="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <span>{{ t('announcements.unread') }} · {{ unreadCount }}</span>
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="markAllAsRead">
-          {{ t('announcements.markAllRead') }}
-        </button>
-      </div>
       <div v-if="loading" class="flex justify-center py-8">
         <LoadingSpinner size="3xl" />
       </div>
@@ -39,22 +33,15 @@
           class="notice-entry"
           @click="openDetail(item)"
         >
-          <Icon :name="item.read_at ? 'checkCircle' : 'infoCircle'" size="md" />
-          <span class="min-w-0">
-            <strong class="block">{{ item.title }}</strong>
-            <span class="mt-1 flex flex-wrap gap-x-2 text-sm text-gray-500 dark:text-gray-400">
-              <time :datetime="item.created_at">{{ formatRelativeTime(item.created_at) }}</time>
-              <span v-if="!item.read_at">{{ t('announcements.unread') }}</span>
-            </span>
-          </span>
-          <Icon name="chevronRight" size="sm" />
+          <span class="notice-mark" :data-unread="!item.read_at || undefined"><span v-if="!item.read_at" class="sr-only">{{ t('announcements.unread') }}</span></span>
+          <strong>{{ item.title }}</strong>
+          <time :datetime="item.created_at">{{ formatRelativeTime(item.created_at) }}</time>
         </button>
       </div>
-      <div v-else class="flex flex-col items-center gap-3 py-8 text-center">
-        <Icon name="inbox" size="xl" />
-        <strong>{{ t('announcements.empty') }}</strong>
-        <p>{{ t('announcements.emptyDescription') }}</p>
-      </div>
+      <p v-else class="py-8 text-center">{{ t('announcements.empty') }}</p>
+      <template v-if="unreadCount > 0" #footer>
+        <button type="button" class="btn btn-primary" :disabled="loading" @click="markAllAsRead">{{ t('announcements.markAllRead') }}</button>
+      </template>
     </BaseDialog>
 
     <BaseDialog
@@ -64,14 +51,8 @@
       width="wide"
       @close="closeDetail"
     >
-      <div class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
-        <time :datetime="selectedAnnouncement.created_at">{{ formatRelativeWithDateTime(selectedAnnouncement.created_at) }}</time>
-        <span>{{ selectedAnnouncement.read_at ? t('announcements.read') : t('announcements.unread') }}</span>
-      </div>
+      <p class="notice-date"><time :datetime="selectedAnnouncement.created_at">{{ formatRelativeWithDateTime(selectedAnnouncement.created_at) }}</time></p>
       <div class="markdown-body prose prose-sm max-w-none dark:prose-invert" v-html="renderMarkdown(selectedAnnouncement.content)"></div>
-      <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">
-        {{ selectedAnnouncement.read_at ? t('announcements.readStatus') : t('announcements.markReadHint') }}
-      </p>
       <template #footer>
         <button type="button" class="btn btn-secondary" @click="closeDetail">{{ t('common.close') }}</button>
         <button v-if="!selectedAnnouncement.read_at" type="button" class="btn btn-primary" @click="markAsReadAndClose(selectedAnnouncement.id)">
@@ -173,17 +154,14 @@ async function markAllAsRead() {
 </script>
 
 <style scoped>
-.notice-entry {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  width: 100%;
-  gap: var(--ag-g-12);
-  padding: var(--ag-g-15) var(--ag-g-7);
-  text-align: start;
-  overflow-wrap: anywhere;
-}
+/* One notice, one line: its mark on the left wall, its title, its age on the right wall. */
+.notice-list { margin: calc(var(--ag-margin) * -1); }
+.notice-entry { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 8px 24px; text-align: start; overflow-wrap: anywhere; }
 .notice-entry + .notice-entry { border-top: 1px solid var(--ag-rule); }
 .notice-entry:is(:hover, :focus-visible) { background: var(--ag-paper-2); }
-.notice-entry:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.notice-entry:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+.notice-mark { width: 8px; height: 8px; border: 1px solid currentColor; }
+.notice-mark[data-unread] { background: currentColor; }
+.notice-entry > time, .notice-date { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+.notice-date { margin: 0 0 24px; text-align: center; }
 </style>

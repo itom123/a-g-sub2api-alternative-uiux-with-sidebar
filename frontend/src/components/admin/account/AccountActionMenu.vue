@@ -5,7 +5,7 @@
       <div class="fixed inset-0 z-[9998]" @click="emit('close')"></div>
       <div
         ref="menuRef"
-        class="action-menu-content ag-account-action-menu fixed z-[9999] w-64 overflow-y-auto overscroll-contain border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-800"
+        class="action-menu-content ag-account-action-menu ag-floating-menu fixed w-64"
         :style="menuStyle"
         role="menu"
         :aria-label="account?.name"
@@ -13,51 +13,13 @@
         @click.stop
         @keydown="onMenuKeydown"
       >
-        <div class="py-1">
-          <template v-if="account">
-            <button type="button" role="menuitem" @click="$emit('test', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-dark-700">
-              <Icon name="play" size="sm" class="text-green-500" />
-              {{ t('admin.accounts.testConnection') }}
-            </button>
-            <button type="button" role="menuitem" @click="$emit('stats', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-dark-700">
-              <Icon name="chartBar" size="sm" class="text-indigo-500" />
-              {{ t('admin.accounts.viewStats') }}
-            </button>
-            <button type="button" role="menuitem" @click="$emit('schedule', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-dark-700">
-              <Icon name="clock" size="sm" class="text-orange-500" />
-              {{ t('admin.scheduledTests.schedule') }}
-            </button>
-            <button type="button" role="menuitem" v-if="canDuplicate" @click="$emit('duplicate', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-dark-700">
-              <Icon name="copy" size="sm" class="text-sky-500" />
-              {{ t('admin.accounts.duplicateAccount') }}
-            </button>
-            <!-- 影子账号不持凭据:重授权/刷新 token 对其无效(后端拒绝),故隐藏(外审 G4)。 -->
-            <template v-if="(account.type === 'oauth' || account.type === 'setup-token') && !isShadow">
-              <button type="button" role="menuitem" @click="$emit('reauth', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-blue-600 hover:bg-gray-100 dark:hover:bg-dark-700">
-                <Icon name="link" size="sm" />
-                {{ t('admin.accounts.reAuthorize') }}
-              </button>
-              <button type="button" role="menuitem" @click="$emit('refresh-token', account); $emit('close')" :title="t('admin.accounts.refreshTokenHint')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-purple-600 hover:bg-gray-100 dark:hover:bg-dark-700">
-                <Icon name="refresh" size="sm" />
-                {{ t('admin.accounts.refreshToken') }}
-              </button>
-            </template>
-            <button type="button" role="menuitem" v-if="isOpenAIOAuthParent" @click="$emit('create-spark-shadow', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-amber-600 hover:bg-gray-100 dark:hover:bg-dark-700">
-              <Icon name="sparkles" size="sm" />
-              {{ t('admin.accounts.createSparkShadow') }}
-            </button>
-            <button type="button" role="menuitem" v-if="supportsPrivacy" @click="$emit('set-privacy', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-emerald-600 hover:bg-gray-100 dark:hover:bg-dark-700">
-              <Icon name="shield" size="sm" />
-              {{ t('admin.accounts.setPrivacy') }}
-            </button>
-            <div v-if="hasRecoverableState" class="my-1 border-t border-gray-100 dark:border-dark-700"></div>
-            <button type="button" role="menuitem" v-if="hasRecoverableState" @click="$emit('recover-state', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-emerald-600 hover:bg-gray-100 dark:hover:bg-dark-700">
-              <Icon name="sync" size="sm" />
-              {{ t('admin.accounts.recoverState') }}
-            </button>
-            <button type="button" role="menuitem" v-if="hasQuotaLimit" @click="$emit('reset-quota', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-teal-600 hover:bg-gray-100 dark:hover:bg-dark-700">
-              <Icon name="refresh" size="sm" />
-              {{ t('admin.accounts.resetQuota') }}
+        <!-- Look, connect, change; what mends the account stands last, under its own line. -->
+        <div v-if="account" class="ag-floating-menu-body">
+          <template v-for="(item, index) in items" :key="item.event">
+            <div v-if="item.mends && !items[index - 1]?.mends" class="my-1 border-t" role="separator"></div>
+            <button type="button" role="menuitem" :title="item.title" :data-testid="`account-menu-${item.event}`" @click="pick(item.event)">
+              <Icon :name="item.icon" size="sm" aria-hidden="true" />
+              <span>{{ item.label }}</span>
             </button>
           </template>
         </div>
@@ -73,11 +35,13 @@ import { readViewportBounds } from '@/utils/floatingPanel'
 import { navigateMenu } from '@/utils/menuNavigation'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@/components/icons'
+import type { IconName } from '@/components/icons/iconPaths'
 import type { Account } from '@/types'
 import { supportsAccountQuota } from '@/utils/accountQuota'
 
 const props = defineProps<{ show: boolean; account: Account | null; anchorRect: DOMRect | null; anchor?: HTMLElement | null }>()
-const emit = defineEmits(['close', 'test', 'stats', 'schedule', 'duplicate', 'reauth', 'refresh-token', 'recover-state', 'reset-quota', 'set-privacy', 'create-spark-shadow'])
+type MenuEvent = 'test' | 'stats' | 'schedule' | 'duplicate' | 'reauth' | 'refresh-token' | 'recover-state' | 'reset-quota' | 'set-privacy' | 'create-spark-shadow' | 'sync-group'
+const emit = defineEmits(['close', 'test', 'stats', 'schedule', 'duplicate', 'reauth', 'refresh-token', 'recover-state', 'reset-quota', 'set-privacy', 'create-spark-shadow', 'sync-group'])
 const { t } = useI18n()
 const menuRef = ref<HTMLElement | null>(null)
 const menuStyle = ref<Record<string, string>>({})
@@ -141,6 +105,32 @@ const hasQuotaLimit = computed(() => {
   )
 })
 
+// A provider key takes its name and notes from the group its upstream reports.
+const canSyncGroup = computed(() => props.account?.type === 'apikey' || (props.account?.platform === 'antigravity' && props.account?.type === 'upstream'))
+// 影子账号不持凭据:重授权/刷新 token 对其无效(后端拒绝),故隐藏(外审 G4)。
+const holdsLogin = computed(() => (props.account?.type === 'oauth' || props.account?.type === 'setup-token') && !isShadow.value)
+
+const items = computed(() => {
+  const list: Array<false | { event: MenuEvent; icon: IconName; label: string; title?: string; mends?: boolean }> = [
+    { event: 'test', icon: 'play', label: t('admin.accounts.testConnection') },
+    { event: 'stats', icon: 'chartBar', label: t('admin.accounts.viewStats') },
+    { event: 'schedule', icon: 'clock', label: t('admin.scheduledTests.schedule') },
+    canDuplicate.value && { event: 'duplicate', icon: 'copy', label: t('admin.accounts.duplicateAccount') },
+    canSyncGroup.value && { event: 'sync-group', icon: 'sync', label: t('admin.accounts.upstreamBilling.menuSync'), title: t('admin.accounts.upstreamBilling.saveGroup') },
+    holdsLogin.value && { event: 'reauth', icon: 'link', label: t('admin.accounts.reAuthorize') },
+    holdsLogin.value && { event: 'refresh-token', icon: 'refresh', label: t('admin.accounts.refreshToken'), title: t('admin.accounts.refreshTokenHint') },
+    isOpenAIOAuthParent.value && { event: 'create-spark-shadow', icon: 'sparkles', label: t('admin.accounts.createSparkShadow') },
+    supportsPrivacy.value && { event: 'set-privacy', icon: 'shield', label: t('admin.accounts.setPrivacy') },
+    hasRecoverableState.value && { event: 'recover-state', icon: 'sync', label: t('admin.accounts.recoverState'), mends: true },
+    hasQuotaLimit.value && { event: 'reset-quota', icon: 'refresh', label: t('admin.accounts.resetQuota'), mends: true },
+  ]
+  return list.filter((item): item is Exclude<typeof item, false> => Boolean(item))
+})
+function pick(event: MenuEvent) {
+  emit(event, props.account)
+  emit('close')
+}
+
 function restoreFocus() {
   props.anchor?.focus({ preventScroll: true })
 }
@@ -188,12 +178,6 @@ watch(() => props.show, (visible, _, cleanup) => {
 </script>
 
 <style scoped>
-.ag-account-action-menu button {
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.ag-account-action-menu button > svg {
-  flex-shrink: 0;
-}
+:root body .ag-account-action-menu:not(#ag) { overflow: hidden; }
+.ag-account-action-menu button { overflow-wrap: anywhere; }
 </style>

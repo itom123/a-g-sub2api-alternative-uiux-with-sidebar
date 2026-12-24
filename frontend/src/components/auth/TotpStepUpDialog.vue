@@ -1,34 +1,20 @@
 <template>
   <OtpDialog v-if="controller.visible.value" v-slot="{ titleId }" class="z-[60]" :busy="verifying" dismiss-on-backdrop @cancel="handleCancel">
-    <div class="ag-modal-panel relative min-w-0 w-full max-w-md p-6">
-      <div class="mb-6 text-center">
-        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-          <Icon name="lock" size="lg" class="text-primary-600 dark:text-primary-400" />
-        </div>
-        <h3 :id="titleId" class="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
-          {{ t('stepUp.title') }}
-        </h3>
-        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-          {{ t('stepUp.hint') }}
+    <div class="modal-content relative w-full max-w-md">
+      <header class="modal-header">
+        <h3 :id="titleId" class="modal-title">{{ t('stepUp.title') }}</h3>
+      </header>
+      <div class="modal-body ag-ask">
+        <OtpDigits ref="digits" class="w-full" :disabled="verifying" @change="onCode" />
+        <!-- The hint keeps its place while the code is checked, so the dialog does not change its size. -->
+        <p class="step-up-line">
+          <span :class="{ invisible: verifying }">{{ t('stepUp.hint') }}</span>
+          <span role="status">{{ verifying ? t('common.verifying') : '' }}</span>
         </p>
       </div>
-
-      <div class="mb-6">
-        <OtpDigits ref="digits" :disabled="verifying" @change="onCode" />
-        <div v-if="verifying" class="mt-3 flex items-center justify-center gap-2 text-sm text-gray-500">
-          <Icon name="loading" size="sm" class="animate-spin text-primary-500" aria-hidden="true" />
-          {{ t('common.verifying') }}
-        </div>
-      </div>
-
-      <button
-        type="button"
-        class="btn btn-secondary w-full"
-        :disabled="verifying"
-        @click="handleCancel"
-      >
-        {{ t('common.cancel') }}
-      </button>
+      <footer class="modal-footer">
+        <button type="button" class="btn btn-secondary" :disabled="verifying" @click="handleCancel">{{ t('common.cancel') }}</button>
+      </footer>
     </div>
   </OtpDialog>
 </template>
@@ -36,7 +22,6 @@
 <script setup lang="ts">
 import OtpDigits from './OtpDigits.vue'
 import OtpDialog from './OtpDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
 import { ref, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
@@ -74,3 +59,8 @@ function handleCancel() {
   if (!verifying.value) props.controller.onCancel()
 }
 </script>
+
+<style scoped>
+.step-up-line { display: grid; }
+.step-up-line > span { grid-area: 1 / 1; align-self: center; }
+</style>

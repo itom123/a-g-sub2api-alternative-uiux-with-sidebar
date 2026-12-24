@@ -127,10 +127,13 @@ describe('BulkEditAccountModal', () => {
 
   it('antigravity 白名单包含 Gemini 图片模型且过滤掉普通 GPT 模型', async () => {
     const wrapper = mountModal()
+    // The list belongs to its tick: nothing to choose before the field is meant to change.
+    expect(wrapper.findComponent(ModelWhitelistSelector).exists()).toBe(false)
+    await wrapper.get('#bulk-edit-model-restriction-enabled').setValue(true)
     const selector = wrapper.findComponent(ModelWhitelistSelector)
     expect(selector.exists()).toBe(true)
 
-    await selector.find('div.cursor-pointer').trigger('click')
+    await selector.find('[data-testid="model-picker"]').trigger('click')
 
     expect(wrapper.text()).toContain('gemini-3.1-flash-image')
     expect(wrapper.text()).toContain('gemini-2.5-flash-image')
@@ -139,6 +142,7 @@ describe('BulkEditAccountModal', () => {
 
   it('antigravity 映射预设包含图片映射并过滤 OpenAI 预设', async () => {
     const wrapper = mountModal()
+    await wrapper.get('#bulk-edit-model-restriction-enabled').setValue(true)
 
     const mappingTab = wrapper.findAll('button').find((btn) => btn.text().includes('admin.accounts.modelMapping'))
     expect(mappingTab).toBeTruthy()
@@ -646,6 +650,18 @@ describe('BulkEditAccountModal', () => {
     })
   })
 
+  it('writes the chosen state, and draws the choice only while it will be written', async () => {
+    const wrapper = mountModal()
+    expect(wrapper.find('#bulk-edit-status').exists()).toBe(false)
+    await wrapper.get('#bulk-edit-status-enabled').setValue(true)
+    const choices = wrapper.findAll('#bulk-edit-status button')
+    expect(choices.map(choice => choice.attributes('aria-pressed'))).toEqual(['true', 'false'])
+    await choices[1].trigger('click')
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith([1, 2], { status: 'inactive' })
+  })
+
   it('至少保留一个端点能力', async () => {
     const wrapper = mountModal({
       selectedPlatforms: ['openai'],
@@ -944,7 +960,7 @@ describe('BulkEditAccountModal', () => {
     await wrapper.get('#bulk-edit-openai-passthrough-enabled').setValue(true)
     await wrapper.get('#bulk-edit-openai-passthrough-toggle').trigger('click')
     await wrapper.get('#bulk-edit-openai-passthrough-model-filter-enabled').setValue(true)
-    await wrapper.get('[data-testid="bulk-openai-passthrough-model-filter"]').setValue(true)
+    await wrapper.get('[data-testid="bulk-openai-passthrough-model-filter"]').trigger('click')
     await wrapper.get('#bulk-edit-model-restriction-enabled').setValue(true)
     wrapper.findComponent({ name: 'ModelWhitelistSelector' }).vm.$emit('update:modelValue', ['qwen3.8-max'])
     await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
@@ -966,7 +982,9 @@ describe('BulkEditAccountModal', () => {
     const filter = wrapper.get('[data-testid="bulk-openai-passthrough-model-filter"]')
     expect(filter.attributes('disabled')).toBeDefined()
     await wrapper.get('#bulk-edit-openai-passthrough-model-filter-enabled').setValue(true)
-    await filter.setValue(enabled)
+    expect(filter.attributes('disabled')).toBeUndefined()
+    if (enabled) await filter.trigger('click')
+    expect(filter.attributes('aria-checked')).toBe(String(enabled))
     await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
     await flushPromises()
 
@@ -1016,7 +1034,7 @@ describe('BulkEditAccountModal', () => {
   it('omits model filtering after its modification checkbox is cleared', async () => {
     const wrapper = mountModal({ selectedPlatforms: ['openai'], selectedTypes: ['apikey'] })
     await wrapper.get('#bulk-edit-openai-passthrough-model-filter-enabled').setValue(true)
-    await wrapper.get('[data-testid="bulk-openai-passthrough-model-filter"]').setValue(true)
+    await wrapper.get('[data-testid="bulk-openai-passthrough-model-filter"]').trigger('click')
     await wrapper.get('#bulk-edit-openai-passthrough-model-filter-enabled').setValue(false)
     await wrapper.get('#bulk-edit-status-enabled').setValue(true)
     await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
@@ -1028,11 +1046,11 @@ describe('BulkEditAccountModal', () => {
   it('resets model filtering and its modification checkbox when reopened', async () => {
     const wrapper = mountModal({ selectedPlatforms: ['openai'], selectedTypes: ['apikey'] })
     await wrapper.get('#bulk-edit-openai-passthrough-model-filter-enabled').setValue(true)
-    await wrapper.get('[data-testid="bulk-openai-passthrough-model-filter"]').setValue(true)
+    await wrapper.get('[data-testid="bulk-openai-passthrough-model-filter"]').trigger('click')
     await wrapper.setProps({ show: false })
     await wrapper.setProps({ show: true })
     expect((wrapper.get('#bulk-edit-openai-passthrough-model-filter-enabled').element as HTMLInputElement).checked).toBe(false)
-    expect((wrapper.get('[data-testid="bulk-openai-passthrough-model-filter"]').element as HTMLInputElement).checked).toBe(false)
+    expect(wrapper.get('[data-testid="bulk-openai-passthrough-model-filter"]').attributes('aria-checked')).toBe('false')
     await wrapper.get('#bulk-edit-status-enabled').setValue(true)
     await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
     await flushPromises()
@@ -1052,7 +1070,7 @@ describe('BulkEditAccountModal', () => {
       }
     })
     await wrapper.get('#bulk-edit-openai-passthrough-model-filter-enabled').setValue(true)
-    await wrapper.get('[data-testid="bulk-openai-passthrough-model-filter"]').setValue(true)
+    await wrapper.get('[data-testid="bulk-openai-passthrough-model-filter"]').trigger('click')
     await wrapper.setProps({
       target: {
         mode: 'filtered',

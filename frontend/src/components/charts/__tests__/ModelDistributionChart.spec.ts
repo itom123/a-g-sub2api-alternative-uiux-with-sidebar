@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
+import Select from '@/components/common/Select.vue'
 import ModelDistributionChart from '../ModelDistributionChart.vue'
 
 const messages: Record<string, string> = {
@@ -22,6 +23,7 @@ const messages: Record<string, string> = {
   'admin.dashboard.metricTokens': 'By Tokens',
   'admin.dashboard.metricActualCost': 'By Actual Cost',
   'admin.dashboard.noDataAvailable': 'No data available',
+  'admin.dashboard.viewSwitch': 'View',
   'admin.redeem.userPrefix': 'User #{id}',
 }
 
@@ -42,13 +44,6 @@ vi.mock('vue-i18n', async () => {
 
 const getUserBreakdown = vi.hoisted(() => vi.fn())
 vi.mock('@/api/admin/dashboard', () => ({ getUserBreakdown }))
-
-vi.mock('vue-chartjs', () => ({
-  Doughnut: {
-    props: ['data'],
-    template: '<div class="chart-data">{{ JSON.stringify(data) }}</div>',
-  },
-}))
 
 describe('ModelDistributionChart', () => {
   const modelStats = [
@@ -78,10 +73,10 @@ describe('ModelDistributionChart', () => {
 
   it('shows full-width shares including tiny models and recalculates them for spending', async () => {
     const wrapper = mount(ModelDistributionChart, {
-      props: { modelStats: [...modelStats, { ...modelStats[0], model: 'tiny-model-with-a-complete-name', total_tokens: 1, actual_cost: 0 }], fullWidth: true, enableBreakdown: false },
+      props: { modelStats: [...modelStats, { ...modelStats[0], model: 'tiny-model-with-a-complete-name', total_tokens: 1, actual_cost: 0 }], enableBreakdown: false },
       global: { stubs: { LoadingSpinner: true } }
     })
-    expect(wrapper.find('.chart-data').exists()).toBe(false)
+    expect(wrapper.find('canvas').exists()).toBe(false)
     expect(wrapper.findAll('[role="img"]').map(e => e.attributes('aria-label'))).toEqual(['model-a: 66.6%', 'model-b: 33.3%', 'tiny-model-with-a-complete-name: <0.1%'])
     await wrapper.setProps({ metric: 'actual_cost' })
     expect(wrapper.findAll('[role="img"]').map(e => e.attributes('aria-label'))).toEqual(['model-b: 87.5%', 'model-a: 12.5%', 'tiny-model-with-a-complete-name: 0.0%'])
@@ -94,7 +89,7 @@ describe('ModelDistributionChart', () => {
       users: [{ user_id: 7, email: 'user@example.com', requests: 5, total_tokens: 600, cost: 1, actual_cost: 0.1, account_cost: 0.9 }],
     })
     const wrapper = mount(ModelDistributionChart, {
-      props: { modelStats, fullWidth: true },
+      props: { modelStats },
       global: { stubs: { LoadingSpinner: true } }
     })
     await wrapper.find('tbody tr').trigger('click')
@@ -121,8 +116,8 @@ describe('ModelDistributionChart', () => {
       },
     })
 
-    expect(wrapper.find('.chart-data').exists()).toBe(false)
-    expect(wrapper.findAll('.ag-distribution-mini [role=img]').map(x => x.attributes('aria-label'))).toEqual(['model-a: 66.7%', 'model-b: 33.3%'])
+    expect(wrapper.find('canvas').exists()).toBe(false)
+    expect(wrapper.findAll('[role=img]').map(x => x.attributes('aria-label'))).toEqual(['model-a: 66.7%', 'model-b: 33.3%'])
 
     const rows = wrapper.findAll('tbody tr')
     expect(rows[0].text()).toContain('model-a')
@@ -144,7 +139,7 @@ describe('ModelDistributionChart', () => {
       },
     })
 
-    expect(wrapper.findAll('.ag-distribution-mini [role=img]').map(x => x.attributes('aria-label'))).toEqual(['model-b: 87.5%', 'model-a: 12.5%'])
+    expect(wrapper.findAll('[role=img]').map(x => x.attributes('aria-label'))).toEqual(['model-b: 87.5%', 'model-a: 12.5%'])
 
     const rows = wrapper.findAll('tbody tr')
     expect(rows[0].text()).toContain('model-b')
@@ -167,11 +162,12 @@ describe('ModelDistributionChart', () => {
     })
 
     expect(wrapper.text()).not.toContain('Account Cost')
-    expect(wrapper.findAll('thead th')).toHaveLength(5)
-    expect(wrapper.findAll('tbody tr')[0].findAll('td')).toHaveLength(5)
+    // Name, share, requests, tokens, actual, standard.
+    expect(wrapper.findAll('thead th')).toHaveLength(6)
+    expect(wrapper.findAll('tbody tr')[0].findAll('td')).toHaveLength(6)
   })
 
-  it('uses the dashboard user label policy and renders Others with a dedicated chart color', async () => {
+  it('uses the dashboard user label policy and closes the ranking with a row for everyone else', async () => {
     const wrapper = mount(ModelDistributionChart, {
       props: {
         modelStats: [],
@@ -192,22 +188,20 @@ describe('ModelDistributionChart', () => {
       },
     })
 
-    const rankingButton = wrapper.findAll('button').find((button) => button.text() === 'User Spending Ranking')
-    expect(rankingButton).toBeTruthy()
-    await rankingButton!.trigger('click')
+    const view = wrapper.getComponent(Select)
+    expect(view.props('ariaLabel')).toBe('View')
+    expect((view.props('options') as Array<{ label: string }>).map((option) => option.label)).toEqual(['Model Distribution', 'User Spending Ranking'])
+    view.vm.$emit('update:modelValue', 'spending_ranking')
+    await wrapper.vm.$nextTick()
 
-    const chartData = JSON.parse(wrapper.find('.chart-data').text())
-    expect(chartData.labels).toEqual([
-      '#1 alpha',
-      '#2 beta@example.com',
-      '#3 User #3',
-      'Others',
+    // Shares of the whole spend, so the bars add up with everyone else's.
+    expect(wrapper.findAll('[role=img]').map((bar) => bar.attributes('aria-label'))).toEqual([
+      'alpha: 40.0%', 'beta@example.com: 26.7%', 'User #3: 0.0%', 'Others: 33.3%',
     ])
-    expect(chartData.datasets[0].data).toEqual([12, 8, 0, 10])
-    // AG palette: first series is the observe ink; Others is ink at reduced strength.
-    expect(chartData.datasets[0].backgroundColor[0]).toBe('#6a4c93')
-    expect(chartData.datasets[0].backgroundColor[3]).toBe('#8f8f8f')
-    expect(chartData.datasets[0].backgroundColor[3]).not.toBe(chartData.datasets[0].backgroundColor[0])
+    // A user leads to their records; the rest is nobody in particular.
+    expect(wrapper.findAll('tbody tr').map((row) => row.find('button').exists())).toEqual([true, true, true, false])
+    await wrapper.get('tbody tr button').trigger('click')
+    expect(wrapper.emitted('ranking-click')?.[0]?.[0]).toMatchObject({ user_id: 1 })
 
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(4)

@@ -1,209 +1,93 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.groups.rpmOverridesTitle')" width="wide" @close="handleClose">
-    <div v-if="group" class="space-y-4">
-      <!-- 分组信息 -->
-      <div class="flex flex-wrap items-center gap-3 rounded-lg bg-gray-50 px-4 py-2.5 text-sm dark:bg-dark-700">
-        <span class="inline-flex items-center gap-1.5" :class="platformColorClass">
-          <PlatformIcon :platform="group.platform" size="sm" />
-          {{ t('admin.groups.platforms.' + group.platform, platformLabel(group.platform)) }}
-        </span>
-        <span class="text-gray-400">|</span>
-        <span class="font-medium text-gray-900 dark:text-white">{{ group.name }}</span>
-        <span class="text-gray-400">|</span>
-        <span class="text-gray-600 dark:text-gray-400">
-          {{ t('admin.groups.groupRpmDefault') }}: {{ group.rpm_limit || 0 }}
-        </span>
-      </div>
-
-      <!-- 操作区：添加用户 -->
-      <div class="rounded-lg border border-gray-200 p-3 dark:border-dark-600">
-        <h4 class="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.groups.addUserRpm') }}
-        </h4>
-        <div class="flex items-end gap-2">
-          <div class="relative flex-1">
-            <input
-              :aria-label="t('admin.groups.searchUserPlaceholder')"
-              v-model="searchQuery"
-              type="text"
-              autocomplete="off"
-              class="input w-full"
-              :placeholder="t('admin.groups.searchUserPlaceholder')"
-              @input="handleSearchUsers"
-              @focus="showDropdown = true"
-            />
-            <div
-              v-if="showDropdown && searchResults.length > 0"
-              class="absolute left-0 right-0 top-full z-10 mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-500 dark:bg-dark-700"
-            >
-              <button
-                v-for="user in searchResults"
-                :key="user.id"
-                type="button"
-                class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-gray-50 dark:hover:bg-dark-600"
-                @click="selectUser(user)"
-              >
-                <span class="text-gray-400">#{{ user.id }}</span>
-                <span class="text-gray-900 dark:text-white">{{ user.username || user.email }}</span>
-                <span v-if="user.username" class="text-xs text-gray-400">{{ user.email }}</span>
-              </button>
-            </div>
-          </div>
-          <div class="w-24">
-            <input
-              :aria-label="t('admin.groups.columns.rpmOverride')"
-              v-model.number="newRpm"
-              type="number"
-              step="1"
-              min="0"
-              autocomplete="off"
-              class="hide-spinner input w-full"
-              placeholder="100"
-            />
-          </div>
-          <button
-            type="button"
-            class="btn btn-primary shrink-0"
-            :disabled="!selectedUser || newRpm == null || !Number.isInteger(newRpm) || newRpm < 0"
-            @click="handleAddLocal"
-          >
-            {{ t('common.add') }}
-          </button>
-        </div>
-
-        <div v-if="localEntries.length > 0" class="mt-3 flex items-center justify-end border-t border-gray-100 pt-3 dark:border-dark-600">
-          <button
-            type="button"
-            :disabled="clearing"
-            class="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-100 disabled:opacity-50 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40"
-            @click="clearAllLocal"
-          >
-            <Icon v-if="clearing" name="refresh" size="sm" class="mr-1 inline animate-spin" />
-            {{ t('admin.groups.clearAll') }}
-          </button>
-        </div>
-      </div>
-
-      <!-- 加载状态 -->
-      <div v-if="loading" class="flex justify-center py-6">
-        <LoadingSpinner size="lg" />
-      </div>
-
-      <!-- 列表 -->
-      <div v-else>
-        <h4 class="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.groups.rpmOverrides') }} ({{ localEntries.length }})
-        </h4>
-
-        <div v-if="localEntries.length === 0" class="py-6 text-center text-sm text-gray-400 dark:text-gray-500">
-          {{ t('admin.groups.noRpmOverrides') }}
-        </div>
-
-        <div v-else>
-          <div class="overflow-hidden rounded-lg border border-gray-200 dark:border-dark-600">
-            <div class="max-h-[420px] overflow-auto">
-              <table class="w-full min-w-max text-sm">
-                <thead class="sticky top-0 z-[1]">
-                  <tr class="border-b border-gray-200 bg-gray-50 dark:border-dark-600 dark:bg-dark-700">
-                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.columns.userEmail') }}</th>
-                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">ID</th>
-                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.columns.userName') }}</th>
-                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.columns.userNotes') }}</th>
-                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.groups.columns.userStatus') }}</th>
-                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400" :title="t('admin.groups.columns.rpmOverrideHint')">{{ t('admin.groups.columns.rpmOverride') }}</th>
-                    <th class="w-10 px-2 py-2"></th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100 dark:divide-dark-600">
-                  <tr
-                    v-for="entry in paginatedLocalEntries"
-                    :key="entry.user_id"
-                    class="hover:bg-gray-50 dark:hover:bg-dark-700/50"
-                  >
-                    <td class="px-3 py-2 text-gray-600 dark:text-gray-400">{{ entry.user_email }}</td>
-                    <td class="whitespace-nowrap px-3 py-2 text-gray-400 dark:text-gray-500">{{ entry.user_id }}</td>
-                    <td class="whitespace-nowrap px-3 py-2 text-gray-900 dark:text-white">{{ entry.user_name || '-' }}</td>
-                    <td class="max-w-[160px] truncate px-3 py-2 text-gray-500 dark:text-gray-400" :title="entry.user_notes">{{ entry.user_notes || '-' }}</td>
-                    <td class="whitespace-nowrap px-3 py-2">
-                      <span
-                        :class="[
-                          'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
-                          entry.user_status === 'active'
-                            ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                            : 'bg-gray-100 text-gray-600 dark:bg-dark-600 dark:text-gray-400'
-                        ]"
-                      >
-                        {{ entry.user_status }}
-                      </span>
-                    </td>
-                    <td class="whitespace-nowrap px-3 py-2">
-                      <input
-                        :aria-label="t('admin.groups.columns.rpmOverride') + ' · ' + (entry.user_email || String(entry.user_id))"
-                        type="number"
-                        step="1"
-                        min="0"
-                        autocomplete="off"
-                        :value="entry.rpm_override"
-                        class="hide-spinner w-20 rounded border border-gray-200 bg-white px-2 py-1 text-center text-sm font-medium transition-colors focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/20 dark:border-dark-500 dark:bg-dark-700 dark:focus:border-primary-500"
-                        @change="updateLocalRpm(entry.user_id, ($event.target as HTMLInputElement).value)"
-                      />
-                    </td>
-                    <td class="px-2 py-2">
-                      <button
-                        :aria-label="t('common.remove')"
-                        type="button"
-                        class="rounded p-1 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-                        @click="removeLocal(entry.user_id)"
-                      >
-                        <Icon name="trash" size="sm" />
-                      </button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <Pagination
-            :total="localEntries.length"
-            :page="currentPage"
-            :page-size="pageSize"
-            @update:page="currentPage = $event"
-            @update:pageSize="handlePageSizeChange"
+  <!-- What single users get instead of the group's own limit: add one on top, change it in its row. The dialog's foot holds
+       still: the way back and the save wait there until something changed. -->
+  <BaseDialog :show="show" :title="group ? `${group.name} · ${t('admin.groups.rpmOverrides')}` : t('admin.groups.rpmOverridesTitle')" width="wide" @close="handleClose">
+    <div v-if="group" class="ag-sections">
+      <div class="ag-tool-room override-add">
+        <div class="override-user" @keydown.esc="closeOnEscape">
+          <Icon name="search" size="md" class="override-mark text-gray-400" aria-hidden="true" />
+          <input
+            v-model="searchQuery"
+            type="text"
+            autocomplete="off"
+            class="input"
+            :aria-label="t('admin.groups.searchUserPlaceholder')"
+            :placeholder="t('admin.groups.searchUserPlaceholder')"
+            @input="handleSearchUsers"
+            @focus="showDropdown = true"
           />
+          <div v-if="showDropdown && searchResults.length > 0" class="override-results">
+            <button v-for="user in searchResults" :key="user.id" type="button" @click="selectUser(user)">
+              <span :title="user.username || user.email">{{ user.username || user.email }}</span>
+              <small v-if="user.username" :title="user.email">{{ user.email }}</small>
+            </button>
+          </div>
         </div>
+        <input v-model.number="newRpm" type="number" step="1" min="0" autocomplete="off" class="input" :aria-label="t('admin.groups.columns.rpmOverride')" :title="ownLimit" :placeholder="String(group.rpm_limit ?? 100)" />
+        <button type="button" class="btn btn-secondary" :disabled="!selectedUser || newRpm == null || !Number.isInteger(newRpm) || newRpm < 0" @click="handleAddLocal">{{ t('common.add') }}</button>
       </div>
 
-      <!-- 底部 -->
-      <div class="flex items-center gap-3 border-t border-gray-200 pt-4 dark:border-dark-600">
-        <template v-if="isDirty">
-          <span class="text-xs text-amber-600 dark:text-amber-400">{{ t('admin.groups.unsavedChanges') }}</span>
-          <button
-            type="button"
-            class="text-xs font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-            @click="handleCancel"
-          >
-            {{ t('admin.groups.revertChanges') }}
-          </button>
+      <p v-if="loading" class="override-line" role="status"><LoadingSpinner size="lg" /></p>
+      <p v-else-if="localEntries.length === 0" class="override-line">{{ t('admin.groups.noRpmOverrides') }}</p>
+      <DataTable v-else :columns="columns" :data="paginatedLocalEntries" row-key="user_id" :show-mobile-field="(key: string, row: LocalEntry) => key !== 'notes' || Boolean(row.user_notes)">
+        <template #cell-user="{ row, mobile }">
+          <span class="ag-cell-lines">
+            <span :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="`${row.user_name || row.user_email} · #${row.user_id}`">{{ row.user_name || row.user_email }}</span>
+            <span v-if="row.user_name" class="ag-cell-note" :class="mobile ? '[overflow-wrap:anywhere]' : 'truncate'" :title="row.user_email">{{ row.user_email }}</span>
+          </span>
         </template>
-        <div class="ml-auto flex items-center gap-3">
-          <button type="button" class="btn btn-sm px-4 py-1.5" @click="handleClose">
-            {{ t('common.close') }}
-          </button>
-          <button
-            v-if="isDirty"
-            type="button"
-            class="btn btn-primary btn-sm px-4 py-1.5"
-            :disabled="saving"
-            @click="handleSave"
-          >
-            <Icon v-if="saving" name="refresh" size="sm" class="mr-1 animate-spin" />
-            {{ t('common.save') }}
-          </button>
-        </div>
+        <template #cell-notes="{ row }"><span class="line-clamp-2" :title="row.user_notes || undefined">{{ row.user_notes || '—' }}</span></template>
+        <template #cell-status="{ row }">
+          <span class="badge" :class="row.user_status === 'active' ? 'badge-success' : 'badge-gray'">{{ t('admin.accounts.status.' + (row.user_status === 'active' ? 'active' : 'inactive')) }}</span>
+        </template>
+        <template #cell-rpm="{ row }">
+          <input
+            type="number"
+            step="1"
+            min="0"
+            autocomplete="off"
+            class="input override-value"
+            :aria-label="t('admin.groups.columns.rpmOverride') + ' · ' + (row.user_email || String(row.user_id))"
+            :title="t('admin.groups.columns.rpmOverrideHint')"
+            :value="row.rpm_override"
+            @change="updateLocalRpm(row.user_id, ($event.target as HTMLInputElement).value)"
+          />
+        </template>
+        <template #cell-actions="{ row, mobile }">
+          <RowActions
+            :mobile="mobile"
+            :label="`${t('common.actions')} · ${row.user_email || row.user_id}`"
+            :actions="[{ key: 'remove', icon: 'trash', label: mobile ? t('common.remove') : `${t('common.remove')} · ${row.user_email || row.user_id}`, title: t('common.remove'), tone: 'danger', onSelect: () => removeLocal(row.user_id) }]"
+          />
+        </template>
+      </DataTable>
+      <Pagination
+        v-if="!loading && localEntries.length"
+        :total="localEntries.length"
+        :page="currentPage"
+        :page-size="pageSize"
+        @update:page="currentPage = $event"
+        @update:pageSize="handlePageSizeChange"
+      />
+      <!-- Clears on the server at once, before any save, so it asks first. -->
+      <div v-if="!loading && localEntries.length" class="ag-tool-room">
+        <button type="button" class="btn btn-danger" :disabled="clearing" @click="clearAllLocal">
+          <Icon v-if="clearing" name="refresh" size="sm" class="animate-spin" aria-hidden="true" />
+          {{ t('admin.groups.clearAll') }}
+        </button>
       </div>
     </div>
+
+    <template #footer>
+      <button type="button" class="btn btn-secondary" @click="handleClose">{{ t('common.close') }}</button>
+      <button type="button" class="btn btn-secondary" :disabled="!isDirty" @click="handleCancel">{{ t('admin.groups.revertChanges') }}</button>
+      <button type="button" class="btn btn-primary" :disabled="!isDirty || saving" @click="handleSave">
+        <Icon v-if="saving" name="refresh" size="sm" class="animate-spin" aria-hidden="true" />
+        {{ t('common.save') }}
+      </button>
+    </template>
   </BaseDialog>
+  <ActionDialog v-if="pendingAction" :request="pendingAction" />
 </template>
 
 <script setup lang="ts">
@@ -211,14 +95,17 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
+import { useActionDialog } from '@/composables/useActionDialog'
 import { adminAPI } from '@/api/admin'
 import type { GroupRPMOverrideEntry } from '@/api/admin/groups'
 import type { AdminGroup, AdminUser } from '@/types'
+import ActionDialog from '@/components/common/ActionDialog.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Icon from '@/components/icons/Icon.vue'
-import PlatformIcon from '@/components/common/PlatformIcon.vue'
-import { platformLabel } from '@/utils/platformColors'
+import DataTable from '@/components/common/DataTable.vue'
+import RowActions from '@/components/common/RowActions.vue'
+import type { Column } from '@/components/common/types'
 
 interface LocalEntry extends GroupRPMOverrideEntry {}
 
@@ -234,6 +121,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const { pendingAction, confirmAction } = useActionDialog()
 
 const loading = ref(false)
 const saving = ref(false)
@@ -250,14 +138,16 @@ const pageSize = ref(10)
 let searchTimeout: ReturnType<typeof setTimeout>
 let loadVersion = 0
 
-const platformColorClass = computed(() => {
-  switch (props.group?.platform) {
-    case 'anthropic': return 'text-orange-700 dark:text-orange-400'
-    case 'openai': return 'text-emerald-700 dark:text-emerald-400'
-    case 'antigravity': return 'text-purple-700 dark:text-purple-400'
-    default: return 'text-blue-700 dark:text-blue-400'
-  }
-})
+const columns = computed<Column[]>(() => [
+  { key: 'user', label: t('admin.groups.columns.user'), width: 340, mobileRole: 'title' },
+  { key: 'notes', label: t('admin.groups.columns.userNotes'), width: 128, mobileRole: 'block' },
+  { key: 'status', label: t('admin.groups.columns.userStatus'), width: 96, mobileRole: 'corner' },
+  { key: 'rpm', label: t('admin.groups.columns.rpmOverride'), width: 128, mobileRole: 'pair' },
+  { key: 'actions', label: t('admin.groups.columns.actions'), width: 80 }
+])
+
+// Grey in the field stands the group's own limit (0 is none): the value that holds without an override.
+const ownLimit = computed(() => props.group?.rpm_limit == null ? undefined : `${t('admin.groups.groupRpmDefault')}: ${props.group.rpm_limit}`)
 
 const isDirty = computed(() => {
   if (localEntries.value.length !== serverEntries.value.length) return true
@@ -336,6 +226,14 @@ const handleSearchUsers = () => {
   }, 300)
 }
 
+// Escape closes the list of people, not the dialog with its unsaved values.
+const closeOnEscape = (event: KeyboardEvent) => {
+  if (!showDropdown.value || !searchResults.value.length) return
+  event.preventDefault()
+  event.stopPropagation()
+  showDropdown.value = false
+}
+
 const selectUser = (user: AdminUser) => {
   selectedUser.value = user
   searchQuery.value = user.email
@@ -381,10 +279,12 @@ const removeLocal = (userId: number) => {
 
 const clearing = ref(false)
 const clearAllLocal = async () => {
-  if (!props.group || clearing.value) return
+  const group = props.group
+  if (!group || clearing.value) return
+  if (!await confirmAction({ title: t('admin.groups.clearAll'), message: t('admin.groups.confirmClearRpm'), subject: group.name, confirmText: t('admin.groups.clearAll'), danger: true }) || props.group?.id !== group.id) return
   clearing.value = true
   try {
-    await adminAPI.groups.clearGroupRPMOverrides(props.group.id)
+    await adminAPI.groups.clearGroupRPMOverrides(group.id)
     localEntries.value = []
     serverEntries.value = []
     appStore.showSuccess(t('admin.groups.rpmSaved'))
@@ -440,12 +340,19 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.hide-spinner::-webkit-outer-spin-button,
-.hide-spinner::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-.hide-spinner {
-  -moz-appearance: textfield;
+.override-user { position: relative; }
+.override-mark { position: absolute; z-index: 1; top: 50%; left: 12px; transform: translateY(-50%); pointer-events: none; }
+/* The people found hang from the field, as wide as it is. */
+.override-results { position: absolute; z-index: 20; top: 100%; left: -1px; right: -1px; max-height: 240px; overflow-y: auto; border: 1px solid var(--ag-rule); background: var(--ag-paper); }
+.override-results > button { display: grid; align-content: center; width: 100%; height: 56px; padding: 0 12px; font-size: var(--ag-type-body); line-height: 20px; text-align: left; }
+.override-results > button > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.override-results small { font-size: var(--ag-type-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent); }
+:root body .override-results > button:is(:hover, :focus-visible):not(#ag) { outline: 0 !important; background: var(--ag-paper-2) !important; }
+:root body .override-line:not(#ag) { display: flex; align-items: center; justify-content: center; min-height: calc(var(--ag-u) * 12); margin: 0; padding: var(--ag-u); background: var(--ag-paper); font-size: var(--ag-type-body); text-align: center; }
+:root body .override-value:not(#ag) { width: 96px; height: var(--ag-control); margin-inline: auto; padding: 0 8px; text-align: center; font-size: var(--ag-type-body); }
+/* On a phone the three rooms of the band stand on two lines: the field, then its two halves. */
+@media (max-width: 767px) {
+  :root body .override-add:not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root body .override-add > :first-child:not(#ag) { grid-column: 1 / -1 !important; }
 }
 </style>

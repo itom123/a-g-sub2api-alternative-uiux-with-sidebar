@@ -1,131 +1,25 @@
 <template>
-  <div class="ag-status-indicator flex flex-wrap items-center gap-x-2">
-    <!-- One 7px step between every stacked box (owner, 6 December: the gap under the status badge was 4px but 8px
-         between chips): the row gap and the chip column's gap are the same (ag-system.css, status chips). -->
-    <!-- Rate Limit Display (429) - Two-line layout -->
-    <div v-if="!hasError && isRateLimited" class="flex flex-col items-start gap-1">
-      <span class="badge text-xs badge-warning">{{ t('admin.accounts.status.rateLimited') }}</span>
-      <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ rateLimitResumeText }}</span>
-    </div>
-
-    <!-- Overload Display (529) - Two-line layout -->
-    <div v-else-if="!hasError && isOverloaded" class="flex flex-col items-start gap-1">
-      <span class="badge text-xs badge-danger">{{ t('admin.accounts.status.overloaded') }}</span>
-      <span class="text-[11px] text-gray-400 dark:text-gray-500">{{ overloadCountdown }}</span>
-    </div>
-
-    <!-- Main Status Badge (shown when not rate limited/overloaded) -->
-    <template v-else>
-      <div v-if="!hasError && isTempUnschedulable" class="flex flex-col items-start gap-1">
-        <button
-          type="button"
-          :class="['badge text-xs', statusClass, 'cursor-pointer']"
-          :title="t('admin.accounts.status.viewTempUnschedDetails')"
-          @click="handleTempUnschedClick"
-        >
-          {{ statusText }}
-        </button>
-        <span class="max-w-[180px] text-left text-[11px] leading-4 text-gray-500 dark:text-gray-400">
-          {{ tempUnschedRecoveryText }}
+  <HelpTooltip v-if="hints.length" :spaced="false" width-class="w-max max-w-[320px]" class="ag-account-state" data-testid="account-status-detail">
+    <!-- Two lines at most: the state as one mark and one word; under it why, or until when. Red needs somebody's hand, amber
+         is held back; both say so without a pointer, and the whole reason with its exact times is the hint. A pause made by
+         a rule opens its record. Models held back share one line and one size (owner, 6 December 2026: "统一尺寸"). -->
+    <template #trigger>
+      <span class="ag-account-state-lines">
+        <button v-if="pausedByRule" type="button" class="badge badge-warning" :title="t('admin.accounts.status.viewTempUnschedDetails')" @click="handleTempUnschedClick">{{ statusText }}</button>
+        <span v-else class="badge" :class="statusClass">{{ statusText }}</span>
+        <span v-if="detail" class="ag-account-state-when" data-testid="account-status-reason">{{ detail }}</span>
+        <span v-else-if="activeModelStatuses.length" class="ag-account-state-when" data-tone="warn">
+          <span v-for="item in activeModelStatuses" :key="`${item.kind}-${item.model}`">
+            <Icon v-if="item.kind === 'credits_active'" name="bolt" size="xs" aria-hidden="true" />{{ item.kind === 'credits_exhausted' ? t('admin.accounts.status.creditsExhausted') : formatScopeName(item.model) }} {{ formatCountdown(item.reset_at) }}
+          </span>
         </span>
-      </div>
-      <span v-else :class="['badge text-xs', statusClass]">
-        {{ statusText }}
+        <!-- Past its date and still at work: nothing pauses it. -->
+        <span v-else-if="expired && !expiredStops" class="ag-account-state-when" data-tone="warn">{{ t('admin.accounts.status.expired') }}</span>
       </span>
     </template>
-
-    <!-- Error Info Indicator -->
-    <HelpTooltip v-if="hasError && account.error_message" :spaced="false" width-class="w-max max-w-[300px]">
-      <template #trigger>
-        <Icon name="questionCircle" size="sm" class="cursor-help text-red-500 transition-colors hover:text-red-600 dark:text-red-400 dark:hover:text-red-300" />
-      </template>
-      <div class="whitespace-pre-wrap break-words leading-relaxed">{{ account.error_message }}</div>
-    </HelpTooltip>
-
-    <!-- Rate Limit Indicator (429) -->
-    <HelpTooltip v-if="isRateLimited" :spaced="false" width-class="w-max max-w-[320px]">
-      <template #trigger>
-        <span
-          class="ag-status-chip cursor-help bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-        >
-          <Icon name="exclamationTriangle" size="xs" />
-          <span class="ag-status-chip-name">429</span>
-        </span>
-      </template>
-      {{ t('admin.accounts.status.rateLimitedUntil', { time: formatDateTime(account.rate_limit_reset_at) }) }}
-    </HelpTooltip>
-
-    <!-- Model Status Indicators (普通限流 / 超量请求中). Every chip here is one size (ag-system.css, status chips):
-         owner, 6 December, the Fable and other error boxes should be "统一尺寸". -->
-    <div
-      v-if="activeModelStatuses.length > 0"
-      :class="[
-        activeModelStatuses.length <= 4
-          ? 'ag-status-chip-stack flex flex-col'
-          : activeModelStatuses.length <= 8
-            ? 'columns-2 gap-x-2'
-            : 'columns-3 gap-x-2'
-      ]"
-    >
-      <HelpTooltip
-        v-for="item in activeModelStatuses"
-        :key="`${item.kind}-${item.model}`"
-        :class="['!flex break-inside-avoid', activeModelStatuses.length > 4 ? 'mb-[7px]' : '']"
-        :spaced="false"
-        width-class="w-max max-w-[320px]"
-      >
-        <template #trigger>
-          <!-- 积分已用尽 -->
-          <span
-            v-if="item.kind === 'credits_exhausted'"
-            class="ag-status-chip cursor-help bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-          >
-            <Icon name="exclamationTriangle" size="xs" />
-            <span class="ag-status-chip-name">{{ t('admin.accounts.status.creditsExhausted') }}</span>
-            <span class="ag-status-chip-time">{{ formatCountdown(item.reset_at) }}</span>
-          </span>
-          <!-- 正在走积分（模型限流但积分可用）-->
-          <span
-            v-else-if="item.kind === 'credits_active'"
-            class="ag-status-chip cursor-help bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-          >
-            <Icon name="bolt" size="xs" />
-            <span class="ag-status-chip-name">{{ formatScopeName(item.model) }}</span>
-            <span class="ag-status-chip-time">{{ formatCountdown(item.reset_at) }}</span>
-          </span>
-          <!-- 普通模型限流 -->
-          <span
-            v-else
-            class="ag-status-chip cursor-help bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
-          >
-            <Icon name="exclamationTriangle" size="xs" />
-            <span class="ag-status-chip-name">{{ formatScopeName(item.model) }}</span>
-            <span class="ag-status-chip-time">{{ formatCountdown(item.reset_at) }}</span>
-          </span>
-        </template>
-        {{
-          item.kind === 'credits_exhausted'
-            ? t('admin.accounts.status.creditsExhaustedUntil', { time: formatDateTimeToMinute(item.reset_at) })
-            : item.kind === 'credits_active'
-              ? t('admin.accounts.status.modelCreditOveragesUntil', { model: formatScopeName(item.model), time: formatDateTimeToMinute(item.reset_at) })
-              : t('admin.accounts.status.modelRateLimitedUntil', { model: formatScopeName(item.model), time: formatDateTimeToMinute(item.reset_at) })
-        }}
-      </HelpTooltip>
-    </div>
-
-    <!-- Overload Indicator (529) -->
-    <HelpTooltip v-if="isOverloaded" :spaced="false" width-class="w-max max-w-[320px]">
-      <template #trigger>
-        <span
-          class="ag-status-chip cursor-help bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-        >
-          <Icon name="exclamationTriangle" size="xs" />
-          <span class="ag-status-chip-name">529</span>
-        </span>
-      </template>
-      {{ t('admin.accounts.status.overloadedUntil', { time: formatTime(account.overload_until) }) }}
-    </HelpTooltip>
-  </div>
+    <p v-for="hint in hints" :key="hint" class="ag-account-state-hint">{{ hint }}</p>
+  </HelpTooltip>
+  <span v-else class="badge" :class="statusClass">{{ statusText }}</span>
 </template>
 
 <script setup lang="ts">
@@ -134,7 +28,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import type { Account } from '@/types'
-import { formatCountdown, formatDateTime, formatDateTimeToMinute, formatCountdownWithSuffix, formatTime } from '@/utils/format'
+import { formatCountdown, formatDate, formatDateTime, formatDateTimeToMinute, formatTime } from '@/utils/format'
 
 const { t } = useI18n()
 
@@ -269,26 +163,41 @@ const isQuotaExceeded = computed(() => {
   )
 })
 
-// Computed: countdown text for rate limit (429)
-const rateLimitCountdown = computed(() => {
-  return formatCountdown(props.account.rate_limit_reset_at)
-})
+// Past its date. With the automatic pause it gets no more traffic, though its status and its switch still say otherwise.
+const expired = computed(() => Boolean(props.account.expires_at) && props.account.expires_at! * 1000 <= Date.now())
+const expiredStops = computed(() => expired.value && props.account.auto_pause_on_expired && !hasError.value && props.account.status === 'active')
 
-const rateLimitResumeText = computed(() => {
-  if (!rateLimitCountdown.value) return ''
-  return t('admin.accounts.status.rateLimitedAutoResume', { time: rateLimitCountdown.value })
+// The account as a whole is held back: by the provider's limit (429), its load (529), or a rule of ours. It comes back by itself.
+const held = computed<'limited' | 'overloaded' | 'paused' | null>(() => {
+  if (hasError.value || expiredStops.value) return null
+  if (isRateLimited.value) return 'limited'
+  if (isOverloaded.value) return 'overloaded'
+  return isTempUnschedulable.value ? 'paused' : null
 })
-
-// Computed: countdown text for overload (529)
-const overloadCountdown = computed(() => {
-  return formatCountdownWithSuffix(props.account.overload_until)
+const pausedByRule = computed(() => held.value === 'paused')
+const resumes = computed(() => {
+  const until = held.value === 'limited' ? props.account.rate_limit_reset_at : held.value === 'overloaded' ? props.account.overload_until : held.value === 'paused' ? props.account.temp_unschedulable_until : null
+  const time = until ? formatCountdown(until) : null
+  return time ? t('admin.accounts.status.rateLimitedAutoResume', { time }) : ''
 })
+const expiry = computed(() => props.account.expires_at ? new Date(props.account.expires_at * 1000) : null)
+/** The second line: why it stopped, since when, or until when. */
+const detail = computed(() => (hasError.value ? props.account.error_message : expiredStops.value ? formatDate(expiry.value, { year: 'numeric', month: '2-digit', day: '2-digit' }) : resumes.value) || '')
 
-const tempUnschedRecoveryText = computed(() => {
-  if (!isTempUnschedulable.value || !props.account.temp_unschedulable_until) return ''
-  return t('admin.accounts.status.tempUnschedulableUntil', {
-    time: formatDateTime(props.account.temp_unschedulable_until)
-  })
+const hints = computed(() => {
+  const list: string[] = []
+  if (hasError.value && props.account.error_message) list.push(props.account.error_message)
+  if (expired.value) list.push([`${t('admin.accounts.expiresAt')} ${formatDateTimeToMinute(expiry.value)}`, props.account.auto_pause_on_expired && t('admin.accounts.autoPauseOnExpired')].filter(Boolean).join(' · '))
+  if (isRateLimited.value) list.push(`429 · ${t('admin.accounts.status.rateLimitedUntil', { time: formatDateTime(props.account.rate_limit_reset_at) })}`)
+  if (isOverloaded.value) list.push(`529 · ${t('admin.accounts.status.overloadedUntil', { time: formatTime(props.account.overload_until) })}`)
+  if (pausedByRule.value) list.push(t('admin.accounts.status.tempUnschedulableUntil', { time: formatDateTime(props.account.temp_unschedulable_until) }))
+  for (const item of activeModelStatuses.value) {
+    const time = formatDateTimeToMinute(item.reset_at)
+    list.push(item.kind === 'credits_exhausted'
+      ? t('admin.accounts.status.creditsExhaustedUntil', { time })
+      : t(item.kind === 'credits_active' ? 'admin.accounts.status.modelCreditOveragesUntil' : 'admin.accounts.status.modelRateLimitedUntil', { model: item.model, time }))
+  }
+  return list
 })
 
 // Computed: status badge class
@@ -296,7 +205,7 @@ const statusClass = computed(() => {
   if (hasError.value) {
     return 'badge-danger'
   }
-  if (isTempUnschedulable.value) {
+  if (held.value || expiredStops.value) {
     return 'badge-warning'
   }
   if (props.account.status !== 'active') {
@@ -316,8 +225,11 @@ const statusText = computed(() => {
   if (hasError.value) {
     return t('admin.accounts.status.error')
   }
-  if (isTempUnschedulable.value) {
-    return t('admin.accounts.status.tempUnschedulable')
+  if (expiredStops.value) {
+    return t('admin.accounts.status.expired')
+  }
+  if (held.value) {
+    return t(`admin.accounts.status.${{ limited: 'rateLimited', overloaded: 'overloaded', paused: 'tempUnschedulable' }[held.value]}`)
   }
   if (props.account.status !== 'active') {
     return t(`admin.accounts.status.${props.account.status}`)
@@ -336,3 +248,19 @@ const handleTempUnschedClick = () => {
   emit('show-temp-unsched', props.account)
 }
 </script>
+
+<style scoped>
+.ag-account-state { max-width: 100%; }
+.ag-account-state-lines { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; min-width: 0; max-width: 100%; cursor: help; }
+/* In the corner of a card the reason leaves the name its room; the whole of it is in the hint. */
+.data-card .ag-account-state-lines { justify-items: end; max-width: 112px; }
+@media (min-width: 640px) { .data-card .ag-account-state-lines { max-width: 320px; } }
+:root body .ag-account-state-lines > .badge:not(#ag) { min-height: 0; padding: 0; border: 0 !important; background: transparent !important; text-decoration: underline dotted; text-underline-offset: 4px; }
+:root body .ag-account-state-lines > button.badge:not(#ag) { display: inline-flex; align-items: center; gap: 8px; font-size: var(--ag-type-caption); font-weight: 600; line-height: 20px; text-decoration-style: solid; cursor: pointer; }
+:root body .ag-account-state-when:not(#ag) { overflow: hidden; max-width: 100%; font-size: var(--ag-type-caption); line-height: 20px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
+:root body .ag-account-state-when[data-tone='warn']:not(#ag):not(#ag) { font-weight: 600; color: var(--ag-warn-ink) !important; }
+.ag-account-state-when > span + span::before { content: ' · '; }
+.ag-account-state-when svg { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; vertical-align: -2px; }
+.ag-account-state-hint { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ag-account-state-hint + .ag-account-state-hint { margin-top: 4px; }
+</style>

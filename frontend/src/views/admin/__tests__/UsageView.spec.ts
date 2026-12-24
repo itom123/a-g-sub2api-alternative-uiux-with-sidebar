@@ -228,6 +228,12 @@ describe('admin UsageView route filters', () => {
     expect(getById).toHaveBeenCalledWith(42, true)
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ user_id: 42 }), expect.anything())
     expect(wrapper.find('[data-test="user-filter-label"]').text()).toBe('route-user@test.com')
+    // Whoever follows a link to one user reads that user's records; without one the page opens on the study.
+    expect(wrapper.get('#usage-tab-usage').attributes('aria-selected')).toBe('true')
+    delete routeQuery.user_id
+    const plain = mountRouteFilteredUsageView()
+    await flushPromises()
+    expect(plain.get('#usage-tab-charts').attributes('aria-selected')).toBe('true')
   })
 
   it('does not apply a stale routed user label after user_id changes', async () => {
@@ -439,6 +445,7 @@ describe('admin UsageView distribution metric toggles', () => {
           DateRangePicker: true,
           Icon: true,
           TokenUsageTrend: true,
+          UsageStudy: true,
           ModelDistributionChart: ModelDistributionChartStub,
           GroupDistributionChart: GroupDistributionChartStub,
           UserTokenRanking: true,
@@ -448,6 +455,10 @@ describe('admin UsageView distribution metric toggles', () => {
 
     vi.advanceTimersByTime(120)
     await flushPromises()
+
+    // Which model, by whom, how fast (owner, 7 December): the page opens on it, and the tokens follow.
+    expect(wrapper.get('#usage-tab-charts').attributes('aria-selected')).toBe('true')
+    expect(wrapper.findAll('usage-study-stub, token-usage-trend-stub').map((chart) => chart.element.tagName.toLowerCase())).toEqual(['usage-study-stub', 'token-usage-trend-stub'])
 
     expect(getSnapshotV2).toHaveBeenCalledTimes(1)
     const now = new Date()
@@ -530,6 +541,7 @@ describe('admin UsageView request ID column visibility', () => {
       expect.arrayContaining([expect.objectContaining({ key: 'request_id' })]),
     )
 
+    await wrapper.get('#usage-tab-usage').trigger('click')
     await wrapper.get('button[title="admin.users.columnSettings"]').trigger('click')
     const requestIdToggle = wrapper.findAll('button').find((button) => button.text() === 'Request ID')
     expect(requestIdToggle).toBeDefined()
@@ -576,6 +588,7 @@ describe('admin UsageView request ID column visibility', () => {
       expect.arrayContaining([expect.objectContaining({ key: 'upstream_request_id' })]),
     )
 
+    await wrapper.get('#usage-tab-usage').trigger('click')
     await wrapper.get('button[title="admin.users.columnSettings"]').trigger('click')
     const upstreamToggle = wrapper.findAll('button').find((button) => button.text() === 'Upstream ID')
     expect(upstreamToggle).toBeDefined()
@@ -586,7 +599,7 @@ describe('admin UsageView request ID column visibility', () => {
     )
   })
 
-  it('shows username column by default and allows hiding it from column settings', async () => {
+  it('opens on seven columns, and shows or hides the username from column settings', async () => {
     const wrapper = mount(UsageView, {
       global: {
         stubs: {
@@ -614,17 +627,20 @@ describe('admin UsageView request ID column visibility', () => {
     await wrapper.vm.$nextTick()
 
     const usageTable = wrapper.findComponent(UsageTableStub)
+    const keys = () => usageTable.props('columns').map((column: { key: string }) => column.key)
+    expect(keys()).toEqual(['user', 'account', 'model', 'tokens', 'cost', 'latency', 'created_at'])
+
+    await wrapper.get('#usage-tab-usage').trigger('click')
+    await wrapper.get('button[title="admin.users.columnSettings"]').trigger('click')
+    const usernameToggle = wrapper.get('[data-testid="usage-column-toggle-username"]')
+    expect(usernameToggle.attributes('aria-checked')).toBe('false')
+    await usernameToggle.trigger('click')
     expect(usageTable.props('columns')).toEqual(
       expect.arrayContaining([expect.objectContaining({ key: 'username', label: 'Username' })]),
     )
 
-    await wrapper.get('button[title="admin.users.columnSettings"]').trigger('click')
-    const usernameToggle = wrapper.get('[data-testid="usage-column-toggle-username"]')
     await usernameToggle.trigger('click')
-
-    expect(usageTable.props('columns')).not.toEqual(
-      expect.arrayContaining([expect.objectContaining({ key: 'username' })]),
-    )
+    expect(keys()).not.toContain('username')
   })
 })
 
@@ -730,9 +746,8 @@ describe('admin UsageView errors tab filter forwarding', () => {
     vm.filters.group_id = 3
     await flushPromises()
 
-    // 切换到「错误请求」标签（第二个 tab 按钮）触发 loadAdminErrors
-    const tabs = wrapper.findAll('[data-testid="usage-detail-tab"]')
-    await tabs[1].trigger('click')
+    // 切换到「错误请求」标签触发 loadAdminErrors
+    await wrapper.get('#usage-tab-errors').trigger('click')
     await flushPromises()
 
     expect(listErrorLogs).toHaveBeenCalledWith(expect.objectContaining({
@@ -782,9 +797,9 @@ describe('admin UsageView ranking tab', () => {
     // 懒挂载:切到排行 tab 前不渲染
     expect(wrapper.find('[data-test="ranking"]').exists()).toBe(false)
 
-    const tabs = wrapper.findAll('[data-testid="usage-detail-tab"]')
-    expect(tabs).toHaveLength(3)
-    await tabs[2].trigger('click')
+    const tabs = wrapper.findAll('[role="tab"]')
+    expect(tabs.map((tab) => tab.attributes('id'))).toEqual(['usage-tab-charts', 'usage-tab-usage', 'usage-tab-ranking', 'usage-tab-errors'])
+    await wrapper.get('#usage-tab-ranking').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-test="ranking"]').exists()).toBe(true)
 

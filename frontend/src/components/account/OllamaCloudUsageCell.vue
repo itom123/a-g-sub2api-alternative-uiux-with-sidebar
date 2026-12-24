@@ -1,12 +1,8 @@
 <template>
-  <div
-    v-if="state?.eligible"
-    class="min-w-0 max-w-full space-y-1"
-    data-testid="ollama-cloud-usage-cell"
-  >
+  <div v-if="state?.eligible" class="ag-usage-stack min-w-0 max-w-full" data-testid="ollama-cloud-usage-cell">
     <!-- legacy 模式：官方 5h / 7d 滚动窗口。credits 账号的官方 settings 页也会
          夹带窗口数据，但与月度信用池语义不符，按 mode 不渲染以免误导运营。 -->
-    <template v-if="!isCredits">
+    <div v-if="!isCredits && (snapshot?.data?.five_hour || snapshot?.data?.seven_day)" class="ag-usage-windows">
       <UsageProgressBar
         v-if="snapshot?.data?.five_hour"
         label="5h"
@@ -23,52 +19,36 @@
         color="emerald"
         data-testid="ollama-cloud-seven-day"
       />
-    </template>
+    </div>
     <!-- credits 模式：月度信用池已用进度（(pool-balance)/pool，clamp 0-100）。
          monthly_credit_usd 未录入或余额解析失败时不渲染，只显示原始余额文本。 -->
-    <UsageProgressBar
-      v-if="creditsPoolUtilization !== null"
-      :label="t('admin.accounts.ollamaCloud.monthlyPoolShort')"
-      :utilization="creditsPoolUtilization"
-      color="amber"
-      data-testid="ollama-cloud-monthly-pool"
-    />
-    <div
-      v-if="balanceText"
-      class="truncate text-[10px] text-gray-500 dark:text-gray-400"
-      data-testid="ollama-cloud-balance"
-    >
-      {{ balanceLabel }}
+    <div v-if="creditsPoolUtilization !== null" class="ag-usage-windows">
+      <UsageProgressBar
+        :label="t('admin.accounts.ollamaCloud.monthlyPoolShort')"
+        :name="t('admin.accounts.ollamaCloud.accountMode.credits')"
+        :utilization="creditsPoolUtilization"
+        color="amber"
+        data-testid="ollama-cloud-monthly-pool"
+      />
     </div>
+    <p v-if="balanceText" class="ag-usage-band" data-testid="ollama-cloud-balance"><span>{{ t('admin.accounts.ollamaCloud.balance') }}</span> <strong>{{ balanceLabel }}</strong></p>
     <!-- Credits balances are sampled; retain their observed freshness. -->
-    <div
-      v-if="isCredits && snapshotTimeLabel"
-      class="truncate text-[10px] text-gray-400 dark:text-dark-500"
-      data-testid="ollama-cloud-snapshot-time"
-    >
-      {{ snapshotTimeLabel }}
-    </div>
-    <div v-if="state.configured" class="ag-usage-provider-actions flex items-center pt-0.5">
-      <button
-        type="button"
-        class="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-blue-600 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
-        :disabled="refreshing"
-        data-testid="ollama-cloud-usage-query"
-        @click="refreshUsage"
-      >
-        <Icon name="refresh" size="2xs" :class="{ 'animate-spin': refreshing }" />
+    <p v-if="isCredits && snapshotTime" class="ag-usage-band" data-testid="ollama-cloud-snapshot-time"><span>{{ t('admin.accounts.ollamaCloud.updatedAt') }}</span> <span>{{ snapshotTime }}</span></p>
+    <!-- What else the account's details know (today's traffic) stands over the button, which is the floor in every panel. -->
+    <slot />
+    <div v-if="state.configured" class="ag-floor">
+      <button type="button" class="btn btn-secondary" :disabled="refreshing" data-testid="ollama-cloud-usage-query" @click="refreshUsage">
+        <Icon v-if="refreshing" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
         {{ t('admin.accounts.usageWindow.activeQuery') }}
       </button>
     </div>
   </div>
-  <!-- 不合格：展示后端原因码的可解释提示，而不是空白占位。 -->
-  <span
-    v-else-if="eligibleReasonLabel"
-    class="inline-block max-w-full truncate text-[10px] text-amber-600 dark:text-amber-400"
-    :title="eligibleReasonLabel"
-    data-testid="ollama-cloud-usage-ineligible"
-  >{{ eligibleReasonLabel }}</span>
-  <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+  <div v-else class="ag-usage-stack">
+    <!-- 不合格：展示后端原因码的可解释提示，而不是空白占位。 -->
+    <p v-if="eligibleReasonLabel" class="ag-usage-band" data-tone="warn" data-testid="ollama-cloud-usage-ineligible">{{ eligibleReasonLabel }}</p>
+    <p v-else class="ag-usage-band">—</p>
+    <slot />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -77,7 +57,9 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { Account, OllamaCloudUsageState } from '@/types'
+import { formatDateTime } from '@/utils/format'
 import UsageProgressBar from './UsageProgressBar.vue'
+import { useUsageNote } from './usageSummary'
 
 const props = defineProps<{ account: Account }>()
 const emit = defineEmits<{ updated: [state: OllamaCloudUsageState] }>()
@@ -118,9 +100,8 @@ const creditsPoolUtilization = computed<number | null>(() => {
 
 const balanceText = computed(() => snapshot.value?.data?.balance ?? '')
 const balanceLabel = computed(() => {
-  const prefix = `${t('admin.accounts.ollamaCloud.balance')}: ${balanceText.value}`
   const pool = state.value?.monthly_credit_usd
-  return isCredits.value && pool && pool > 0 ? `${prefix} / $${pool}` : prefix
+  return isCredits.value && pool && pool > 0 ? `${balanceText.value} / $${pool}` : balanceText.value
 })
 
 const eligibleReasonLabel = computed(() => {
@@ -128,12 +109,14 @@ const eligibleReasonLabel = computed(() => {
   return reason ? t(`admin.accounts.ollamaCloud.eligibleReason.${reason}`) : ''
 })
 
-const snapshotTimeLabel = computed(() => {
+useUsageNote(() => Boolean(!state.value?.eligible && eligibleReasonLabel.value) && { text: t('admin.accounts.usageWindow.unavailable'), title: eligibleReasonLabel.value, tone: 'warn' })
+useUsageNote(() => Boolean(state.value?.eligible && balanceText.value) && { text: t('admin.accounts.ollamaCloud.balance'), value: balanceText.value })
+
+const snapshotTime = computed(() => {
   const raw = snapshot.value?.fetched_at
   if (!raw) return ''
   const date = new Date(raw)
-  const formatted = Number.isNaN(date.getTime()) ? raw : date.toLocaleString()
-  return `${t('admin.accounts.ollamaCloud.updatedAt')}: ${formatted}`
+  return Number.isNaN(date.getTime()) ? raw : formatDateTime(date)
 })
 
 watch(() => props.account.ollama_cloud_usage, (next) => {

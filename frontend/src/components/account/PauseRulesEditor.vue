@@ -1,83 +1,66 @@
 <template>
-  <div class="border-t border-gray-200 pt-4 dark:border-dark-600 space-y-4">
-    <div class="mb-3 flex items-center justify-between">
-      <div>
-        <label :for="`${fieldId}-switch-temp-unsched-enabled`" class="input-label mb-0">
-          {{ t('admin.accounts.tempUnschedulable.title') }}
-        </label>
-        <p :id="`${fieldId}-hint`" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          {{ t('admin.accounts.tempUnschedulable.hint') }}
-        </p>
-      </div>
+  <SetSection bare :title="t('admin.accounts.tempUnschedulable.title')">
+    <template #right>
       <Toggle
         :id="`${fieldId}-switch-temp-unsched-enabled`"
         v-model="enabled"
+        compact
         :aria-describedby="`${fieldId}-hint`"
         :aria-label="t('admin.accounts.tempUnschedulable.title')"
       />
-    </div>
-
-    <div v-if="enabled" class="rule-settings space-y-3">
-      <p v-if="rules.length > 1" class="input-hint">{{ t('admin.accounts.tempUnschedulable.notice') }}</p>
-
-      <div class="preset-grid">
-        <button
-          v-for="preset in presets"
-          :key="preset.rule.error_code"
-          type="button"
-          class="btn btn-secondary"
-          @click="addRule(preset.rule)"
-        >
-          <Icon name="plus" size="sm" />
-          {{ preset.label }}
-        </button>
-      </div>
-
-      <div v-if="rules.length > 0" class="space-y-3">
-        <div
+      <p :id="`${fieldId}-hint`" class="input-hint">{{ t('admin.accounts.tempUnschedulable.hint') }}</p>
+    </template>
+    <template v-if="enabled" #default>
+      <div class="ag-sections">
+        <!-- A rule is a card: its place in the order at the left, its number on the axis, its end at the right. First when, then what. -->
+        <section
           v-for="(rule, index) in rules"
-          :key="ruleKey(rule)"
-          class="rule-block"
           :id="`${fieldId}-rule-${index}`"
+          :key="ruleKey(rule)"
+          class="ag-section rule-block"
           tabindex="-1"
           role="group"
           :aria-label="t('admin.accounts.tempUnschedulable.ruleIndex', { index: index + 1 })"
         >
-          <div class="mb-2 flex items-center justify-between">
-            <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.tempUnschedulable.ruleIndex', { index: index + 1 }) }}
-            </span>
-            <div class="flex items-center gap-1">
+          <TitleCard :level="4" :title="t('admin.accounts.tempUnschedulable.ruleIndex', { index: index + 1 })">
+            <template #left>
+              <template v-if="rules.length > 1">
+                <!-- Up and down share the quarter as two rooms. -->
+                <div class="ag-tool-room ag-title-mark rule-moves">
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    :aria-label="t('common.moveItemUp', { index: index + 1 })"
+                    :disabled="index === 0"
+                    @click="moveRule(index, -1)"
+                  >
+                    <Icon name="chevronUp" size="md" />
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    :aria-label="t('common.moveItemDown', { index: index + 1 })"
+                    :disabled="index === rules.length - 1"
+                    @click="moveRule(index, 1)"
+                  >
+                    <Icon name="chevronDown" size="md" />
+                  </button>
+                </div>
+                <p class="input-hint">{{ t('admin.accounts.tempUnschedulable.notice') }}</p>
+              </template>
+            </template>
+            <template #right>
               <button
-                :aria-label="t('common.moveItemUp', { index: index + 1 })"
                 type="button"
-                :disabled="index === 0"
-                @click="moveRule(index, -1)"
-                class="btn btn-icon btn-sm"
-              >
-                <Icon name="chevronUp" size="sm" />
-              </button>
-              <button
-                :aria-label="t('common.moveItemDown', { index: index + 1 })"
-                type="button"
-                :disabled="index === rules.length - 1"
-                @click="moveRule(index, 1)"
-                class="btn btn-icon btn-sm"
-              >
-                <Icon name="chevronDown" size="sm" />
-              </button>
-              <button
+                class="btn btn-secondary ag-title-mark"
                 :aria-label="t('admin.accounts.tempUnschedulable.removeRule', { index: index + 1 })"
-                type="button"
                 @click="removeRule(index)"
-                class="btn btn-icon btn-sm"
               >
-                <Icon name="trash" size="sm" />
+                <Icon name="x" size="md" />
               </button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            </template>
+          </TitleCard>
+          <div class="ag-form">
             <div>
               <label :for="`${fieldId}-rule-error-code-${index}`" class="input-label">
                 {{ t('admin.accounts.tempUnschedulable.errorCode') }}
@@ -93,43 +76,6 @@
               />
             </div>
             <div>
-              <label :for="`${fieldId}-rule-duration-minutes-${index}`" class="input-label">
-                {{ t('admin.accounts.tempUnschedulable.durationMinutes') }}
-              </label>
-              <input
-                :id="`${fieldId}-rule-duration-minutes-${index}`"
-                v-model.number="rule.duration_minutes"
-                type="number"
-                min="1"
-                class="input"
-                :placeholder="t('admin.accounts.tempUnschedulable.durationPlaceholder')"
-              />
-            </div>
-            <div class="sm:col-span-2">
-              <span :id="`${fieldId}-rule-scope-label-${index}`" class="input-label">
-                {{ t('admin.accounts.tempUnschedulable.scope') }}
-              </span>
-              <div
-                role="radiogroup"
-                :aria-labelledby="`${fieldId}-rule-scope-label-${index}`"
-                :aria-describedby="`${fieldId}-rule-scope-hint-${index}`"
-                class="ag-choice-grid"
-                @keydown="navigateOptions"
-              >
-                <ChoiceButton
-                  v-for="option in scopes"
-                  :key="option.value"
-                  radio
-                  :selected="rule.scope === option.value"
-                  :label="option.label"
-                  :detail="option.description"
-                  :data-testid="`temp-unsched-scope-${option.value}`"
-                  @click="rule.scope = option.value"
-                />
-              </div>
-              <p :id="`${fieldId}-rule-scope-hint-${index}`" class="input-hint">{{ t('admin.accounts.tempUnschedulable.scopeHint') }}</p>
-            </div>
-            <div class="sm:col-span-2">
               <label :for="`${fieldId}-rule-keywords-${index}`" class="input-label">
                 {{ t('admin.accounts.tempUnschedulable.keywords') }}
               </label>
@@ -142,7 +88,44 @@
               />
               <p class="input-hint">{{ t('admin.accounts.tempUnschedulable.keywordsHint') }}</p>
             </div>
-            <div class="sm:col-span-2">
+            <div>
+              <label :for="`${fieldId}-rule-duration-minutes-${index}`" class="input-label">
+                {{ t('admin.accounts.tempUnschedulable.durationMinutes') }}
+              </label>
+              <input
+                :id="`${fieldId}-rule-duration-minutes-${index}`"
+                v-model.number="rule.duration_minutes"
+                type="number"
+                min="1"
+                class="input"
+                :placeholder="t('admin.accounts.tempUnschedulable.durationPlaceholder')"
+              />
+            </div>
+            <div>
+              <span :id="`${fieldId}-rule-scope-label-${index}`" class="input-label">
+                {{ t('admin.accounts.tempUnschedulable.scope') }}
+              </span>
+              <div
+                role="radiogroup"
+                :aria-labelledby="`${fieldId}-rule-scope-label-${index}`"
+                :aria-describedby="`${fieldId}-rule-scope-hint-${index}`"
+                class="ag-choice-grid ag-rooms"
+                @keydown="navigateOptions"
+              >
+                <ChoiceButton
+                  v-for="option in scopes"
+                  :key="option.value"
+                  radio
+                  :selected="rule.scope === option.value"
+                  :label="option.label"
+                  :title="option.description"
+                  :data-testid="`temp-unsched-scope-${option.value}`"
+                  @click="rule.scope = option.value"
+                />
+              </div>
+              <p :id="`${fieldId}-rule-scope-hint-${index}`" class="input-hint">{{ t('admin.accounts.tempUnschedulable.scopeHint') }}</p>
+            </div>
+            <div class="ag-wide">
               <label :for="`${fieldId}-rule-description-${index}`" class="input-label">
                 {{ t('admin.accounts.tempUnschedulable.description') }}
               </label>
@@ -155,26 +138,29 @@
               />
             </div>
           </div>
+        </section>
+
+        <div class="ag-floor ag-rooms pause-adds" data-full="4">
+          <button :id="`${fieldId}-add`" type="button" class="btn btn-secondary" @click="addRule()">
+            <Icon name="plus" size="sm" aria-hidden="true" />
+            {{ t('admin.accounts.tempUnschedulable.addRule') }}
+          </button>
+          <button v-for="preset in presets" :key="preset.rule.error_code" type="button" class="btn btn-secondary" @click="addRule(preset.rule)">
+            <Icon name="plus" size="sm" aria-hidden="true" />
+            {{ preset.label }}
+          </button>
         </div>
       </div>
-
-      <button
-        type="button"
-        :id="`${fieldId}-add`"
-        @click="addRule()"
-        class="btn btn-secondary w-full"
-      >
-        <Icon name="plus" size="sm" />
-        {{ t('admin.accounts.tempUnschedulable.addRule') }}
-      </button>
-    </div>
-  </div>
+    </template>
+  </SetSection>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ChoiceButton from '@/components/common/ChoiceButton.vue'
+import SetSection from '@/components/common/SetSection.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import Icon from '@/components/icons/Icon.vue'
 import type { TempUnschedulableScope } from '@/types'
@@ -281,21 +267,11 @@ function moveRule(index: number, direction: number) {
 </script>
 
 <style scoped>
-.rule-settings { container: pause-rules / inline-size; }
-.preset-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-@container pause-rules (min-width: 34rem) {
-  .preset-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-.rule-block:focus-visible {
-  outline: 1px dashed var(--ag-ink);
-  outline-offset: 4px;
-}
-.rule-block {
-  border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent);
-  padding-top: 12px;
-}
+.rule-moves { flex: 1 1 0; }
+:root body .rule-moves > .btn:not(#ag):not(#ag) { min-width: 0; padding: 0 !important; }
+/* A rule just added or moved takes the focus: the ring lies on the whole card, title included. */
+.rule-block { position: relative; }
+:root body .rule-block:focus-visible:not(#ag) { outline: 0 !important; }
+.rule-block:focus-visible::after { content: ''; position: absolute; z-index: 1; inset: 3px; border: 2px solid var(--ag-ink); pointer-events: none; }
+:root body .pause-adds > .btn:not(#ag):not(#ag) { padding-inline: 4px !important; }
 </style>

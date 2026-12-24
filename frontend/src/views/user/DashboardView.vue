@@ -1,16 +1,10 @@
 <template>
   <AppLayout>
-    <div class="account-usage-page space-y-6" data-testid="account-usage-page" :aria-busy="loading">
-      <div v-if="error && snapshot" role="status" aria-live="polite" class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
-        {{ t('accountInsights.refreshFailed') }} — {{ t('accountInsights.staleNotice', { start: snapshot.range.startDate, end: snapshot.range.endDate }) }}
-        <span v-if="lastGoodAt"> {{ t('accountInsights.lastGoodAt', { time: formatDateTime(lastGoodAt) }) }}</span>
-      </div>
-      <div v-else-if="error" role="alert" class="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">
-        {{ t('accountInsights.loadFailed') }} <button type="button" class="ml-2 underline" @click="refreshAll(true)">{{ t('accountInsights.common.retry') }}</button>
-      </div>
-
+    <div class="account-usage-page" data-testid="account-usage-page" :aria-busy="loading">
       <UserDashboardStats
           ref="stats"
+          v-model:view="detailView"
+          :error-count="snapshot?.errors.length"
           :profile="snapshot?.profile || null"
           :dashboard-stats="snapshot?.dashboardStats"
           :range-stats="snapshot?.rangeStats"
@@ -21,8 +15,22 @@
           :health="snapshot?.health"
           :low-balance="snapshot?.lowBalance"
           :range="snapshot?.range ?? null"
+          :loading="loading"
         >
+          <!-- What did not arrive is said on top of the frame. Old figures stay, with their dates; without any, the band asks
+               again. -->
+          <template v-if="error" #alert>
+            <p v-if="snapshot" role="status" aria-live="polite" class="account-alert">
+              {{ t('accountInsights.refreshFailed') }} — {{ t('accountInsights.staleNotice', { start: snapshot.range.startDate, end: snapshot.range.endDate }) }}<template v-if="lastGoodAt"> {{ t('accountInsights.lastGoodAt', { time: formatDateTime(lastGoodAt) }) }}</template>
+            </p>
+            <div v-else role="alert" class="ag-rooms account-alert-band">
+              <span aria-hidden="true" />
+              <p class="account-alert" data-tone="crit">{{ t('accountInsights.loadFailed') }}</p>
+              <button type="button" class="btn btn-secondary" @click="refreshAll(true)">{{ t('accountInsights.common.retry') }}</button>
+            </div>
+          </template>
           <template #date-control><UserDashboardDatePresets :range="range" :applied-range="snapshot?.range" @update:range="setRange" /></template>
+          <template #range-detail><UserDashboardDatePresets part="detail" :range="range" :applied-range="snapshot?.range" @update:range="setRange" /></template>
           <template #refresh-control>
             <UserDashboardRefreshControl :seconds="refreshControlSeconds" :countdown="countdown" :hidden="documentHidden" @update:seconds="setRefreshInterval">
               <template #action>
@@ -37,100 +45,87 @@
               </template>
             </UserDashboardRefreshControl>
           </template>
-          <template #after-overview><UserDashboardSubscriptions :pulse="subscriptionPulse" /></template>
-        </UserDashboardStats>
-      <template v-if="snapshot">
-        <UserDashboardSpendExplorer
-          :keys="snapshot.keyRows"
-          :models="snapshot.models"
-          :groups="snapshot.groups"
-          :range-stats="snapshot.rangeStats"
-          :loading="sectionLoading"
-          @select-key="openKeyFromExplorer"
-        />
-        <UserDashboardCharts
-          :loading="sectionLoading"
-          :range="snapshot.range"
-          :trend="snapshot.trend"
-          :models="snapshot.models"
-          :groups="snapshot.groups"
-          :range-stats="snapshot.rangeStats"
-        />
-        <UserDashboardKeyRanking
-          :rows="snapshot.keyRows"
-          :sort-key="keySort"
-          :sort-order="keyOrder"
-          :loading="keyLoading"
-          :selected-key-id="selectedKeyId"
-          :unavailable="snapshot.keyActivityUnavailable"
-          @select-key="openKeyDrilldown"
-          @sort-change="setKeySort"
-          @export-csv="exportCsv"
-        />
-        <UserDashboardKeyDrilldown
-          v-if="selectedKeyId !== null"
-          :key-info="selectedKeyInfo"
-          :daily="keyDrilldown.daily"
-          :models="keyDrilldown.models"
-          :loading="keyDrilldown.loading"
-          :daily-loading="keyDrilldown.dailyLoading"
-          :models-loading="keyDrilldown.modelsLoading"
-          :daily-error="keyDrilldown.dailyError"
-          :models-error="keyDrilldown.modelsError"
-          @close="closeKeyDrilldown"
-        />
-        <!-- Golden section, on the same columns as the overview and charts: how steady use has been (61.8%) beside
-             what is happening now (38.2%). -->
-        <div class="account-activity-split">
-          <UserDashboardConsistency :summary="snapshot.consistency" :loading="rollingLoading" />
-          <UserDashboardActiveNow
-            :windows="snapshot.activeNow"
-            :selected-window="activeWindow"
-            :loading="activeNowLoading"
-            :unavailable="snapshot.keyActivityUnavailable"
-            @update:selected-window="activeWindow = $event"
-          />
-        </div>
-        <div>
-          <div data-testid="account-errors-row">
-            <UserDashboardErrors
-              :items="snapshot.errors"
-              :loading="errorsLoading"
-              :unavailable="errorsUnavailable"
-              @select-error="openErrorDetail"
-            />
-          </div>
-        </div>
-        <section
-          v-if="errorDetailLoading || errorDetail || errorDetailError"
-          class="card relative p-4"
-          data-testid="account-error-detail"
-          aria-live="polite"
-        >
-          <div class="mb-4 flex items-center justify-between gap-3">
-            <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('accountInsights.errors.detailTitle') }}</h3>
-            <button type="button" class="btn btn-secondary btn-sm" @click="closeErrorDetail">{{ t('accountInsights.common.close') }}</button>
-          </div>
-          <p v-if="errorDetailLoading" class="text-sm text-gray-500 dark:text-gray-400">{{ t('accountInsights.common.loading') }}</p>
-          <p v-else-if="errorDetailError" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ t('accountInsights.errors.loadFailed') }}</p>
-          <div v-else-if="errorDetail" class="space-y-4 text-sm">
-            <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div><dt class="font-medium text-gray-500 dark:text-gray-400">{{ t('accountInsights.errors.status') }}</dt><dd class="mt-0.5 text-gray-900 dark:text-white">{{ errorDetail.status_code || '-' }}</dd></div>
-              <div><dt class="font-medium text-gray-500 dark:text-gray-400">{{ t('accountInsights.errors.category') }}</dt><dd class="mt-0.5 break-words text-gray-900 dark:text-white">{{ errorDetail.category || '-' }}</dd></div>
-              <div><dt class="font-medium text-gray-500 dark:text-gray-400">{{ t('accountInsights.errors.endpoint') }}</dt><dd class="mt-0.5 break-all text-gray-900 dark:text-white">{{ errorDetail.inbound_endpoint || '-' }}</dd></div>
-              <div><dt class="font-medium text-gray-500 dark:text-gray-400">{{ t('accountInsights.errors.model') }}</dt><dd class="mt-0.5 break-words text-gray-900 dark:text-white">{{ errorDetail.model || '-' }}</dd></div>
-              <div class="sm:col-span-2"><dt class="font-medium text-gray-500 dark:text-gray-400">{{ t('accountInsights.errors.message') }}</dt><dd class="mt-0.5 break-words text-gray-900 dark:text-white">{{ errorDetail.message || '-' }}</dd></div>
-              <div v-if="errorDetail.upstream_status_code != null"><dt class="font-medium text-gray-500 dark:text-gray-400">{{ t('accountInsights.errors.upstreamStatus') }}</dt><dd class="mt-0.5 text-gray-900 dark:text-white">{{ errorDetail.upstream_status_code }}</dd></div>
-            </dl>
-            <div v-if="errorDetail.error_body" class="border-t border-gray-200 pt-3 dark:border-dark-700">
-              <button type="button" class="text-sm font-medium text-primary-600 underline dark:text-primary-400" data-testid="account-error-body-toggle" @click="errorDetailBodyVisible = !errorDetailBodyVisible">
-                {{ errorDetailBodyVisible ? t('accountInsights.errors.hideBody') : t('accountInsights.errors.showBody') }}
-              </button>
-              <pre v-if="errorDetailBodyVisible" data-testid="account-error-body" class="mt-2 max-h-[40vh] overflow-auto whitespace-pre-wrap break-all rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-800 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-200">{{ errorDetail.error_body }}</pre>
+          <template #plans><UserDashboardSubscriptions :pulse="subscriptionPulse" /></template>
+          <template v-if="snapshot" #usage>
+            <!-- When it was spent, beside where it went. -->
+            <div class="ag-rooms" data-stack>
+              <UserDashboardCharts v-model:selected="trendDay" view="spend" :pair="trendPair" :loading="sectionLoading" :trend="snapshot.trend" />
+              <UserDashboardSpendExplorer
+                :keys="snapshot.keyRows"
+                :models="snapshot.models"
+                :groups="snapshot.groups"
+                :range-stats="snapshot.rangeStats"
+                :loading="sectionLoading"
+                @select-key="openKeyFromExplorer"
+              />
             </div>
-          </div>
-        </section>
-      </template>
+          </template>
+          <template v-if="snapshot" #keys>
+            <UserDashboardKeyRanking
+              :rows="snapshot.keyRows"
+              :active-keys="snapshot.dashboardStats.active_api_keys"
+              :total-keys="snapshot.dashboardStats.total_api_keys"
+              :sort-key="keySort"
+              :sort-order="keyOrder"
+              :loading="keyLoading"
+              :selected-key-id="selectedKeyId"
+              :unavailable="snapshot.keyActivityUnavailable"
+              @select-key="openKeyFromRanking"
+              @sort-change="setKeySort"
+              @export-csv="exportCsv"
+            />
+            <UserDashboardKeyDrilldown
+              v-if="selectedKeyId !== null"
+              :key-info="selectedKeyInfo"
+              :row="selectedKeyRow"
+              :daily="keyDrilldown.daily"
+              :models="keyDrilldown.models"
+              :loading="keyDrilldown.loading"
+              :daily-loading="keyDrilldown.dailyLoading"
+              :models-loading="keyDrilldown.modelsLoading"
+              :daily-error="keyDrilldown.dailyError"
+              :models-error="keyDrilldown.modelsError"
+              @close="closeKeyDrilldown"
+            />
+          </template>
+          <template v-if="snapshot" #tokens>
+            <UserDashboardCharts v-model:selected="trendDay" view="tokens" :pair="trendPair" :loading="sectionLoading" :trend="snapshot.trend" />
+          </template>
+          <template v-if="snapshot" #activity>
+            <UserDashboardConsistency :summary="snapshot.consistency" :rolling="snapshot.rolling30" :loading="rollingLoading" />
+            <UserDashboardActiveNow
+              :windows="snapshot.activeNow"
+              :selected-window="activeWindow"
+              :loading="activeNowLoading"
+              :unavailable="snapshot.keyActivityUnavailable"
+              @update:selected-window="activeWindow = $event"
+            />
+          </template>
+          <template v-if="snapshot" #errors>
+            <div data-testid="account-errors-row">
+              <UserDashboardErrors
+                :items="snapshot.errors"
+                :loading="errorsLoading"
+                :unavailable="errorsUnavailable"
+                @select-error="openErrorFromList"
+              />
+            </div>
+            <section
+              v-if="errorDetailLoading || errorDetail || errorDetailError"
+              class="ag-rooms"
+              style="--ag-rooms: 1"
+              data-testid="account-error-detail"
+              aria-live="polite"
+            >
+              <TitleCard :title="t('accountInsights.errors.detailTitle')">
+                <template #right><button type="button" class="btn btn-secondary" @click="closeErrorDetail">{{ t('accountInsights.common.close') }}</button></template>
+              </TitleCard>
+              <div v-if="errorDetailLoading" class="ag-room-state"><LoadingSpinner /></div>
+              <p v-else-if="errorDetailError" role="alert" class="ag-room-state">{{ t('accountInsights.errors.loadFailed') }}</p>
+              <UserErrorFacts v-else-if="errorDetail" v-model:open="errorDetailBodyVisible" :detail="errorDetail" fold />
+            </section>
+          </template>
+        </UserDashboardStats>
     </div>
   </AppLayout>
 </template>
@@ -149,7 +144,10 @@ import { spendPulse, type DaySpend, type TopUp } from '@/components/user/dashboa
 import { accountBalanceNotice, balanceWarningThreshold } from '@/utils/serviceNotices'
 import { formatDateTime } from '@/utils/format'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
+import TitleCard from '@/components/common/TitleCard.vue'
+import UserErrorFacts from '@/components/user/UserErrorFacts.vue'
 import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.vue'
 import UserDashboardSubscriptions from '@/components/user/dashboard/UserDashboardSubscriptions.vue'
 import UserDashboardCharts from '@/components/user/dashboard/UserDashboardCharts.vue'
@@ -161,11 +159,12 @@ import UserDashboardKeyDrilldown from '@/components/user/dashboard/insights/User
 import UserDashboardActiveNow from '@/components/user/dashboard/insights/UserDashboardActiveNow.vue'
 import UserDashboardConsistency from '@/components/user/dashboard/insights/UserDashboardConsistency.vue'
 import UserDashboardErrors from '@/components/user/dashboard/insights/UserDashboardErrors.vue'
+import { createTrendComparison } from '@/components/charts/trendComparison'
 import { sortDashboardKeys, type KeySort } from '@/components/user/dashboard/insights/keyRanking'
 import { aggregateRollingAndConsistency, deriveDashboardHealth } from '@/components/user/dashboard/insights/aggregate'
 import { isDashboardRangeValid } from '@/components/user/dashboard/insights/dateRange'
 import { exportDashboardCsv } from '@/components/user/dashboard/insights/exportCsv'
-import type { DashboardRange, DashboardHealth, DashboardKeyUsageRow, DashboardRolling30d, ActiveNowWindow, DashboardConsistency, DashboardErrorRow, DashboardKeyDrilldownState, DashboardKeyInfo } from '@/components/user/dashboard/insights/types'
+import type { AccountView, DashboardRange, DashboardHealth, DashboardKeyUsageRow, DashboardRolling30d, ActiveNowWindow, DashboardConsistency, DashboardErrorRow, DashboardKeyDrilldownState, DashboardKeyInfo } from '@/components/user/dashboard/insights/types'
 import type { GroupStat, ModelStat, PlatformQuotaItem, TrendDataPoint, UsageStatsResponse, User } from '@/types'
 
 const { t } = useI18n()
@@ -200,6 +199,10 @@ const error = ref(false)
 const updatedAt = ref('')
 const lastGoodAt = ref('')
 const selectedKeyId = ref<number | null>(null)
+const detailView = ref<AccountView>('keys')
+/** The day marked in the spending chart and in the token chart under it: one pair, so a day keeps its place in both. */
+const trendDay = ref<number | null>(null)
+const trendPair = createTrendComparison((index) => { trendDay.value = index })
 const activeWindow = ref<'60m' | '12h' | '24h'>('60m')
 const keySort = ref<KeySort>('cost')
 const keyOrder = ref<'asc' | 'desc'>('desc')
@@ -235,6 +238,7 @@ interface DashboardSnapshot {
 }
 const snapshot = ref<DashboardSnapshot | null>(null)
 const selectedKeyInfo = computed<DashboardKeyInfo | null>(() => snapshot.value?.keys.find((key) => key.id === selectedKeyId.value) ?? null)
+const selectedKeyRow = computed(() => snapshot.value?.keyRows.find((key) => key.apiKeyId === selectedKeyId.value) ?? null)
 const keyDrilldown = ref<DashboardKeyDrilldownState>({ keyInfo: null, daily: null, models: [], loading: false, dailyLoading: false, modelsLoading: false, dailyError: false, modelsError: false })
 const refreshControlSeconds = computed(() => refreshSeconds.value)
 
@@ -431,11 +435,24 @@ async function refreshAll(forceSubscription = false) {
   countdown.value = refreshSeconds.value
   finishRefresh()
 }
-// A key picked in the spend explorer opens the same details as the key list, which sit further down the page,
-// so the details are brought into view.
+/** What a row opens stands under its list, so it is brought into view: after a long list, and on every phone, a press
+ *  would seem to do nothing. */
+function bringIntoView(testid: string, block: 'start' | 'nearest') {
+  void nextTick(() => document.querySelector(`[data-testid="${testid}"]`)?.scrollIntoView?.({ block, behavior: 'smooth' }))
+}
+// A key picked in the spend explorer opens the same details as the key list, which sit further down the page.
 function openKeyFromExplorer(apiKeyId: number) {
+  detailView.value = 'keys'
   void openKeyDrilldown(apiKeyId)
-  void nextTick(() => document.querySelector('[data-testid="account-key-drilldown"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  bringIntoView('account-key-drilldown', 'start')
+}
+function openKeyFromRanking(apiKeyId: number) {
+  void openKeyDrilldown(apiKeyId)
+  bringIntoView('account-key-drilldown', 'nearest')
+}
+function openErrorFromList(id: number) {
+  void openErrorDetail(id)
+  bringIntoView('account-error-detail', 'nearest')
 }
 async function openKeyDrilldown(apiKeyId: number) {
   if (snapshot.value?.keyRows.find(key => key.apiKeyId === apiKeyId)?.deleted) return
@@ -551,6 +568,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-:deep(.account-overview-control .account-date-control), :deep(.account-overview-control .account-refresh-control) { width: 100%; }
-:deep(.account-overview-control select) { min-height: 42px; width: 100%; }
+/* What did not arrive, as a band of the frame: the words over the middle half, the way back in the quarter beside them. */
+:root body .account-alert:not(#ag) { display: flex; align-items: center; justify-content: center; margin: 0; padding: 8px var(--ag-u); min-height: var(--ag-band); font-size: var(--ag-type-body); line-height: 24px; text-align: center; text-wrap: balance; }
+:root body .account-alert[data-tone='crit']:not(#ag) { font-weight: 700; color: var(--ag-crit-ink) !important; }
+.account-alert[data-tone='crit']::before { content: '✕'; margin-inline-end: 8px; }
+.account-alert-band { grid-template-columns: calc((100% - 3px) / 4) minmax(0, 1fr) calc((100% - 3px) / 4); }
+:root body .account-alert-band > .btn:not(#ag) { justify-content: center; width: 100%; height: 100%; min-height: var(--ag-band); border: 0 !important; background: var(--ag-paper) !important; }
+@media (max-width: 767px) {
+  .account-alert-band { grid-template-columns: minmax(0, 1fr); }
+  .account-alert-band > span { display: none; }
+}
 </style>
