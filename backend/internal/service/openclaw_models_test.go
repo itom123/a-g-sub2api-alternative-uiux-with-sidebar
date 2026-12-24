@@ -499,6 +499,36 @@ func TestOpenClawPageFollowsTheWorkspace(t *testing.T) {
 	}
 }
 
+// The background pass is on by default, so with a worker from before it (which answers 400 to actions it does not know)
+// it must only ask, whatever an administrator has saved: no apply-models, and no configure as a fallback.
+func TestOpenClawPassWritesNothingThroughAnOlderWorker(t *testing.T) {
+	var mu sync.Mutex
+	asked := map[string]int{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		asked[r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]]++
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer server.Close()
+	lab := newModelLab(t)
+	lab.catalog.served = append(lab.catalog.served, "gpt-6.3-astra")
+	lab.OpenClawService.fleet = NewHTTPOpenClawFleetClient(server.URL, strings.Repeat("t", 32))
+	for range 2 {
+		if err := lab.pass(t); !errors.Is(err, ErrOpenClawWorkerOutdated) {
+			t.Fatalf("pass = %v", err)
+		}
+		if _, err := lab.SetFleetModels(context.Background(), openClawFirstPool, "gpt-6.2-sol", OpenClawDefaultForAll); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(asked) != 1 || asked["models"] != 6 {
+		t.Fatalf("requests to the worker = %v, want only six readings", asked)
+	}
+}
+
 func TestOpenClawReplacedBillingKeyIsDelivered(t *testing.T) {
 	lab := newModelLab(t)
 	lab.mustPass(t)
