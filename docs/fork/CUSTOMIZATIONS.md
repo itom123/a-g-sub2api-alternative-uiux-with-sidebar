@@ -411,9 +411,11 @@ The UI explains the separate third-party profile, local history and restart. Sou
 limits are in [SERVICE_DELIVERY.md](SERVICE_DELIVERY.md).
 
 The existing `UserDashboardBalanceWarning.vue`, shared by dashboard and subscriptions, displays independent
-weekly near/exhausted pools (80%), server-confirmed reset dates, the actual user's overflow permission,
-zero/low available wallet funds and recent positive wallet charges. A permission flag is never evidence that
-fallback occurred; the usage ledger does not store a fallback reason. `balance` already excludes frozen holds.
+weekly near/exhausted pools (80%), server-confirmed reset dates, the actual user's overflow permission and
+zero/low available wallet funds. A single wallet charge is not a notice (owner, 25 December 2026): it is a
+fraction of a yuan, and the usage records have it. The notices read no usage records. A permission flag is never
+evidence that fallback occurred; the usage ledger does not store a fallback reason. `balance` already excludes
+frozen holds.
 The existing browser CNY threshold override wins; otherwise the account then site ledger threshold is converted
 using the existing currency rate, with the historical dashboard CNY default as last resort. Reset restores that
 inheritance; email preferences and billing permissions are not changed. Zero available funds cannot be hidden

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { PublicSettings, SubscriptionProgressInfo, UsageLog, User, UserSubscription } from '@/types'
+import type { PublicSettings, SubscriptionProgressInfo, User, UserSubscription } from '@/types'
 import { currencyRate } from '@/utils/currency'
-import { accountBalanceNotice, accountTopUpPath, balanceWarningThreshold, overflowNotice, quotaServiceNotices, recentWalletCharge } from '../serviceNotices'
+import { accountBalanceNotice, accountTopUpPath, balanceWarningThreshold, overflowNotice, quotaServiceNotices } from '../serviceNotices'
 const now = Date.parse('2026-12-04T18:00:00Z')
 const user = (over: Partial<User> = {}) => ({ id: 7, balance: 10, frozen_balance: 100, balance_notify_threshold: null, balance_overflow_enabled: true, balance_overflow_admin_allowed: true, ...over }) as User
 const sub = (id: number, used = 80) => ({ id, group_id: id, status: 'active', weekly_usage_usd: used, daily_usage_usd: 100, monthly_usage_usd: 100, weekly_window_start: '2026-12-01T00:00:00Z', expires_at: '2027-01-01T00:00:00Z', group: { name: `Plan ${id}`, weekly_limit_usd: 100, daily_limit_usd: null, monthly_limit_usd: null } }) as UserSubscription
@@ -29,7 +29,6 @@ describe('personalized service notice policy', () => {
     expect(overflowNotice(user({ balance_overflow_admin_allowed: false }))).toBe('adminDisabled')
     expect(overflowNotice(user({ balance_overflow_enabled: false }))).toBe('userDisabled')
     expect(overflowNotice(user({ balance_overflow_enabled: undefined }))).toBe('unknown')
-    expect(recentWalletCharge([], 7, now)).toBeNull()
   })
   it('keeps independent pools separate at 80% and exhaustion, ignoring stale, expired and unknown windows', () => {
     const values = [sub(1, 79.99), sub(2, 80), sub(3, 101), { ...sub(4), group: undefined }, { ...sub(5), expires_at: '2026-12-01T00:00:00Z' }]
@@ -48,10 +47,7 @@ describe('personalized service notice policy', () => {
     expect(quotaServiceNotices([subscription], concurrent, now, now)).toEqual([])
     expect(quotaServiceNotices([subscription], server('2027-02-01T00:00:00Z'), now, now)[0].resetsAt).toBeNull()
   })
-  it('requires a positive recent charge belonging to this account, without claiming its billing reason', () => {
-    const row = { id: 1, user_id: 7, billing_type: 0, subscription_id: null, actual_cost: 0.5, created_at: '2026-12-04T17:00:00Z' } as UsageLog
-    expect(recentWalletCharge([row], 7, now)).toEqual(row)
-    for (const change of [{ user_id: 8 }, { billing_type: 1 }, { actual_cost: 0 }, { subscription_id: 2 }, { created_at: '2026-12-02T17:00:00Z' }]) expect(recentWalletCharge([{ ...row, ...change }], 7, now)).toBeNull()
+  it('sends 充值 to the recharge page, or to redeem where payment is off', () => {
     expect(accountTopUpPath({ payment_enabled: true, payment_balance_disabled: false } as PublicSettings)).toBe('/purchase?tab=recharge')
     expect(accountTopUpPath({ payment_enabled: true, payment_balance_disabled: true } as PublicSettings)).toBe('/redeem')
     expect(accountTopUpPath(null)).toBe('/redeem')
