@@ -2,6 +2,7 @@ package service
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -12,11 +13,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/domain"
@@ -29,7 +33,10 @@ import (
 
 var (
 	openAIModelDatePattern = regexp.MustCompile(`-\d{8}$`)
-	openAIModelBasePattern = regexp.MustCompile(`^(gpt-\d+(?:\.\d+)?)(?:-|$)`)
+	// laterMinorVersionPattern 匹配紧跟在型号名后的次版本号段。"-0" 不算：claude-opus-4-0
+	// 是官方对 claude-opus-4 本身的写法。
+	laterMinorVersionPattern = regexp.MustCompile(`^-[1-9]\d?($|[^0-9a-z])`)
+	openAIModelBasePattern   = regexp.MustCompile(`^(gpt-\d+(?:\.\d+)?)(?:-|$)`)
 	// aboveTierPricePattern 匹配 LiteLLM 长上下文绝对价字段名
 	// （input_cost_per_token_above_272k_tokens / output_cost_per_token_above_200k_tokens 等）。
 	// 带 _flex/_priority 服务档后缀的变体与 cache 侧字段不参与阈值/倍率折算。
@@ -175,6 +182,13 @@ var (
 		InputCostPerTokenPriority: 8e-6, OutputCostPerTokenPriority: 40e-6,
 		CacheCreationInputTokenCostPriority: 10e-6, CacheReadInputTokenCostPriority: 0.4e-6,
 		SupportsServiceTier: true, LiteLLMProvider: "anthropic", Mode: "chat", SupportsPromptCaching: true,
+	}
+	// Sonnet 5 charges twice as much as Sonnet 5.5 for a cache read.
+	claudeSonnet5FallbackPricing = &LiteLLMModelPricing{
+		InputCostPerToken: 2e-6, OutputCostPerToken: 10e-6,
+		CacheCreationInputTokenCost: 2.5e-6, CacheCreationInputTokenCostAbove1hr: 4e-6,
+		CacheReadInputTokenCost: 0.2e-6,
+		LiteLLMProvider:         "anthropic", Mode: "chat", SupportsPromptCaching: true,
 	}
 	claudeSonnet55FallbackPricing = &LiteLLMModelPricing{
 		InputCostPerToken: 2e-6, OutputCostPerToken: 10e-6,
@@ -1360,20 +1374,87 @@ func (s *PricingService) lookupIdentifiedModelPricingLocked(lookupCandidates []s
 	// 3. 尝试模糊匹配（去掉版本号后缀）
 	// claude-opus-4-5-20251101 -> claude-opus-4.5
 	// 基名为空（如 "qwen3.5:397b" 整段带 ":" 被剥光）时不做模糊匹配：空基名会与
-	// 价格表里所有同样剥光的条目（"ollama/llama2:13b" 等 $0 价）相等，按 map 遍历
-	// 顺序随机命中。
+	// 价格表里所有同样剥光的条目（"ollama/llama2:13b" 等 $0 价）相等，取哪一条都是
+	// 错价。
 	baseName := s.extractBaseName(lookupCandidates[0])
 	if baseName == "" {
 		return nil
 	}
-	for key, pricing := range s.pricingData {
-		keyBase := s.extractBaseName(strings.ToLower(key))
-		if keyBase == baseName {
-			return pricing
+	if key, ok := s.bestPricingKeyLocked(lookupCandidates[0], func(keyLower string) (int, int) {
+		if s.extractBaseName(keyLower) == baseName {
+			return 0, 0
 		}
+		return 0, -1
+	}); ok {
+		return s.pricingData[key]
 	}
 
 	return nil
+}
+
+// bestPricingKeyLocked 让模糊匹配与 map 遍历顺序无关：多个键同时命中时，同一个请求名
+// 永远取同一个键。依次优先：请求名里写得最全的型号（claude-sonnet-4-6-thinking →
+// claude-sonnet-4-6）；排在前面的查找模式；不带渠道前缀的键；版本号最新的型号；去日期
+// 基名、键名字典序最小者（型号本名先于它的带日期版本）。
+// match 接收小写键，返回查找模式的序号和型号名在键中的起始位置（其前为渠道前缀），
+// 位置 -1 表示不命中。调用方必须持有 s.mu 读锁。
+func (s *PricingService) bestPricingKeyLocked(model string, match func(keyLower string) (tier, at int)) (best string, found bool) {
+	var bestSpelled, bestTier, bestAt int
+	var bestVersion []int
+	var bestBase string
+	for key := range s.pricingData {
+		keyLower := strings.ToLower(key)
+		tier, at := match(keyLower)
+		if at < 0 {
+			continue
+		}
+		name := keyLower[at:]
+		base := cmp.Or(s.extractBaseName(name), name)
+		spelled := max(spelledModelLen(model, name), spelledModelLen(model, base))
+		version := modelVersion(base)
+		if !found || cmp.Or(
+			cmp.Compare(bestSpelled, spelled),
+			cmp.Compare(tier, bestTier),
+			cmp.Compare(at, bestAt),
+			slices.Compare(bestVersion, version),
+			cmp.Compare(base, bestBase),
+			cmp.Compare(key, best),
+		) < 0 {
+			best, bestSpelled, bestTier, bestAt, bestVersion, bestBase, found = key, spelled, tier, at, version, base, true
+		}
+	}
+	return best, found
+}
+
+// modelVersion 取型号名里的版本号段用于比较新旧（claude-sonnet-4-6 → [4 6]）。按数值
+// 比较，4-10 新于 4-9；三位及以上的数字段是日期一类，不是版本号。
+func modelVersion(base string) (version []int) {
+	for _, part := range strings.FieldsFunc(base, func(r rune) bool { return r == '-' || r == '.' }) {
+		if n, err := strconv.Atoi(part); err == nil && len(part) <= 2 {
+			version = append(version, n)
+		}
+	}
+	return version
+}
+
+// spelledModelLen 在 name 作为完整片段出现于请求名时返回其长度，否则返回 0。
+// 版本号的 "." 与 "-" 视为同一写法；claude-sonnet-4 不算出现在 claude-sonnet-45 中，
+// 也不算出现在 claude-sonnet-4-7 中（那是另一个型号）。
+func spelledModelLen(model, name string) int {
+	model = strings.ReplaceAll(model, ".", "-")
+	name = strings.ReplaceAll(name, ".", "-")
+	start := strings.Index(model, name)
+	if start < 0 {
+		return 0
+	}
+	isNameRune := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	before, _ := utf8.DecodeLastRuneInString(model[:start])
+	rest := model[start+len(name):]
+	after, _ := utf8.DecodeRuneInString(rest)
+	if isNameRune(before) || isNameRune(after) || laterMinorVersionPattern.MatchString(rest) {
+		return 0
+	}
+	return len(name)
 }
 
 // GetIdentifiedModelPricing 在价格表中确定性地识别模型，识别不到时返回 nil。
@@ -1589,6 +1670,14 @@ func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
 		}
 		return claudeHaiku55FallbackPricing
 	}
+	// Not a row in the family table below: there "claude-sonnet-5" would also
+	// match the keys of Sonnet 5.5 and 5.6.
+	if claude.IsSonnet5(model) {
+		if pricing, ok := s.pricingData["claude-sonnet-5"]; ok {
+			return pricing
+		}
+		return claudeSonnet5FallbackPricing
+	}
 	// modelFamily 定义一个模型系列的匹配和定价查找规则。
 	type modelFamily struct {
 		name    string   // 系列名称
@@ -1607,9 +1696,10 @@ func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
 		{name: "opus-4.7", match: []string{"claude-opus-4-7", "claude-opus-4.7"}, pricing: []string{"claude-opus-4-7", "claude-opus-4.7", "claude-opus-4-6"}},
 		{name: "opus-4.6", match: []string{"claude-opus-4-6", "claude-opus-4.6"}},
 		{name: "opus-4.5", match: []string{"claude-opus-4-5", "claude-opus-4.5"}},
-		{name: "opus-4", match: []string{"claude-opus-4", "claude-3-opus"}},
+		// pricing 里另列目录用的倒序写法（claude-4-opus-…），让带后缀的变体取到它自己的价。
+		{name: "opus-4", match: []string{"claude-opus-4", "claude-3-opus"}, pricing: []string{"claude-opus-4", "claude-3-opus", "claude-4-opus"}},
 		{name: "sonnet-4.5", match: []string{"claude-sonnet-4-5", "claude-sonnet-4.5"}},
-		{name: "sonnet-4", match: []string{"claude-sonnet-4", "claude-3-5-sonnet"}},
+		{name: "sonnet-4", match: []string{"claude-sonnet-4", "claude-3-5-sonnet"}, pricing: []string{"claude-sonnet-4", "claude-3-5-sonnet", "claude-4-sonnet", "claude-3-7-sonnet"}},
 		{name: "sonnet-3.5", match: []string{"claude-3-5-sonnet", "claude-3.5-sonnet"}},
 		{name: "sonnet-3", match: []string{"claude-3-sonnet"}},
 		{name: "haiku-3.5", match: []string{"claude-3-5-haiku", "claude-3.5-haiku"}},
@@ -1686,20 +1776,23 @@ func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
 	if lookups == nil {
 		lookups = matched.match
 	}
-	for _, pattern := range lookups {
-		for key, pricing := range s.pricingData {
-			keyLower := strings.ToLower(key)
-			if matched.name == "opus-5" && (claude.IsOpus55(keyLower) || claude.Claude56ModelID(keyLower) == "claude-opus-5-6") {
-				continue
-			}
-			if strings.Contains(keyLower, pattern) {
-				logger.LegacyPrintf("service.pricing", "[Pricing] Fuzzy matched %s -> %s", model, key)
-				return pricing
+	// 请求名写出的型号优先；没写出任何型号时按 lookups 顺序，取系列里最新的型号。
+	key, ok := s.bestPricingKeyLocked(model, func(keyLower string) (int, int) {
+		if matched.name == "opus-5" && (claude.IsOpus55(keyLower) || claude.Claude56ModelID(keyLower) == "claude-opus-5-6") {
+			return 0, -1
+		}
+		for tier, pattern := range lookups {
+			if at := strings.Index(keyLower, pattern); at >= 0 {
+				return tier, at
 			}
 		}
+		return 0, -1
+	})
+	if !ok {
+		return nil
 	}
-
-	return nil
+	logger.LegacyPrintf("service.pricing", "[Pricing] Fuzzy matched %s -> %s", model, key)
+	return s.pricingData[key]
 }
 
 // matchOpenAIModel OpenAI 模型回退匹配策略
