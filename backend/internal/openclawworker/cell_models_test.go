@@ -242,9 +242,10 @@ func TestApplyModelsAddsAModelAndKeepsEveryChoice(t *testing.T) {
 func TestApplyModelsLetsTheThinkingLevelReachTheModel(t *testing.T) {
 	cell := newModelsCell(t, liveCell)
 	models, _ := cell.at("models", "providers", "sub2api", "models").([]any)
-	own := childObject(models[1].(map[string]any), "compat")
-	own["supportedReasoningEfforts"] = []any{"low", "medium", "high", "xhigh"}
-	models[2].(map[string]any)["reasoning"] = false
+	ownLevels, _ := models[1].(map[string]any)
+	childObject(ownLevels, "compat")["supportedReasoningEfforts"] = []any{"low", "medium", "high", "xhigh"}
+	turnedOff, _ := models[2].(map[string]any)
+	turnedOff["reasoning"] = false
 	before := cloneJSON(cell.config)
 
 	ids := append(slices.Clone(liveIDs), "other-model")
