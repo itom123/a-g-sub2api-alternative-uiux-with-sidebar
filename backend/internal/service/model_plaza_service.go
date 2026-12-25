@@ -36,6 +36,9 @@ type PlazaModel struct {
 	// TimePricing 计费会生效的分时倍率时段；无分时为 nil。
 	TimePricing         *TimePricingSchedule
 	CacheWrite12hPrices []PlazaCacheWritePrice
+	// PriceSource names the rule that sets the price (PricingSource*). For administrators only: the customer's answer
+	// leaves it out.
+	PriceSource string
 }
 
 // PlazaCacheWritePrice is display-only; it never changes channel price cards.
@@ -362,6 +365,7 @@ func (s *ModelPlazaService) completeCompositeModels(ctx context.Context, pg *Pla
 // token 模型取计费阶梯表（单价与档位均由真实计费函数得出），
 // 图片/按次模型（或阶梯表不可用时）沿用渠道定价与分组图片档位价。
 func (s *ModelPlazaService) fillDisplayPricing(ctx context.Context, m *PlazaModel, g *Group) {
+	m.PriceSource = s.priceSource(ctx, m.billedName(), g)
 	if groupPricing := matchGroupModelPricing(g, m.billedName()); groupPricing != nil {
 		m.Pricing = groupPricing
 		// 分组模型级固定价就是实收价，不能再被分组图片兜底档位覆盖。
@@ -387,6 +391,35 @@ func (s *ModelPlazaService) fillDisplayPricing(ctx context.Context, m *PlazaMode
 		}
 	}
 	m.Pricing = plazaImageDisplayPricing(m.Pricing, g)
+}
+
+// priceSource follows the billing chain: the group's own card, the channel's card, the catalogue, the built-in list. A card
+// that names a model without a price follows the catalogue, so the catalogue is the source.
+func (s *ModelPlazaService) priceSource(ctx context.Context, model string, g *Group) string {
+	if s.resolver == nil || g == nil {
+		return ""
+	}
+	resolved := s.resolver.Resolve(ctx, PricingInput{Model: model, GroupID: &g.ID, Group: g})
+	if resolved == nil {
+		return ""
+	}
+	if (resolved.Source == PricingSourceGroup || resolved.Source == PricingSourceChannel) && !namesPrice(resolved.channelPricing) {
+		_, source := s.resolver.resolveBasePricing(model)
+		return source
+	}
+	return resolved.Source
+}
+
+func namesPrice(card *ChannelModelPricing) bool {
+	if card == nil {
+		return false
+	}
+	for _, price := range []*float64{card.InputPrice, card.OutputPrice, card.CacheWritePrice, card.CacheWrite1hPrice, card.CacheWrite12hPrice, card.CacheReadPrice, card.ImageInputPrice, card.ImageOutputPrice, card.PerRequestPrice} {
+		if price != nil {
+			return true
+		}
+	}
+	return len(card.Intervals) > 0
 }
 
 func plazaCacheWrite12hPrices(tiers []ContextPricingTier) []PlazaCacheWritePrice {

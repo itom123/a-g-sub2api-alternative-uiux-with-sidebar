@@ -652,6 +652,28 @@ func TestListGroups_GroupTokenCardOverridesChannelPricing(t *testing.T) {
 	require.Empty(t, m.Pricing.Intervals)
 }
 
+func TestListGroups_NamesTheRuleThatSetsEachPrice(t *testing.T) {
+	channels := []Channel{{
+		ID: 1, Name: "ch", Status: StatusActive, GroupIDs: []int64{10, 20},
+		ModelPricing: []ChannelModelPricing{
+			{Platform: PlatformAnthropic, Models: []string{"claude-sonnet-4"}, BillingMode: BillingModeToken, InputPrice: testPtrFloat64(2e-6)},
+			{Platform: PlatformAnthropic, Models: []string{"claude-opus-4-5"}, BillingMode: BillingModeToken},
+		},
+	}}
+	groups := []Group{
+		{ID: 10, Name: "own", Platform: PlatformAnthropic, RateMultiplier: 1, ModelPricing: []ChannelModelPricing{{Models: []string{"claude-sonnet-4"}, BillingMode: BillingModeToken, InputPrice: testPtrFloat64(1e-6)}}},
+		{ID: 20, Name: "plain", Platform: PlatformAnthropic, RateMultiplier: 2},
+	}
+	svc := newPlazaServiceWithBilling(channels, groups, map[int64]string{10: PlatformAnthropic, 20: PlatformAnthropic}, nil)
+	out, err := svc.ListGroups(context.Background())
+	require.NoError(t, err)
+	own, plain := plazaModelsByName(out[0].Models), plazaModelsByName(out[1].Models)
+	require.Equal(t, PricingSourceGroup, own["claude-sonnet-4"].PriceSource)
+	require.Equal(t, PricingSourceChannel, plain["claude-sonnet-4"].PriceSource)
+	// A card without a price follows the catalogue or, as here without one, the built-in list.
+	require.Contains(t, []string{PricingSourceLiteLLM, PricingSourceFallback}, plain["claude-opus-4-5"].PriceSource)
+}
+
 func TestListGroups_ImageModelKeepsTierSynthesisWithBilling(t *testing.T) {
 	channels := []Channel{{
 		ID: 1, Name: "ch", Status: StatusActive, GroupIDs: []int64{10},

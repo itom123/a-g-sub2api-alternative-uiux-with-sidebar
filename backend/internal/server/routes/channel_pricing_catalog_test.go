@@ -60,6 +60,39 @@ func TestChannelPricingCatalogKeepsAdminAuthorizationBoundary(t *testing.T) {
 	}
 }
 
+func TestPricingBoardKeepsAdminAuthorizationBoundary(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, tc := range []struct {
+		name   string
+		policy *adminaccess.Policy
+		status int
+	}{
+		{"anonymous", nil, http.StatusUnauthorized},
+		{"model-reader", &adminaccess.Policy{GlobalPermissions: []string{"models.defaults.read"}}, http.StatusForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settings := service.NewSettingService(nil, nil)
+			settings.SetScopedAdminKeyRepository(&scopedRouteKeys{})
+			key := ""
+			if tc.policy != nil {
+				var err error
+				key, _, err = settings.CreateScopedAdminKey(context.Background(), service.ScopedAdminKeyInput{Name: "board", Enabled: true, Policy: *tc.policy}, 9)
+				require.NoError(t, err)
+			}
+			r := gin.New()
+			admin := r.Group("/api/v1/admin", gin.HandlerFunc(middleware.NewAdminAuthMiddleware(nil, service.NewUserService(&scopedRouteUsers{}, nil, nil, nil), settings, nil)))
+			registerChannelRoutes(admin, &handler.Handlers{Admin: &handler.AdminHandlers{Channel: adminhandler.NewChannelHandler(nil, service.NewBillingService(nil, nil), nil)}})
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/channels/pricing/board", nil)
+			if key != "" {
+				req.Header.Set("x-api-key", key)
+			}
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			require.Equal(t, tc.status, w.Code, w.Body.String())
+		})
+	}
+}
+
 func TestProviderPricingVisibilityKeepsAdminAuthorizationBoundary(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, method := range []string{http.MethodGet, http.MethodPut} {

@@ -156,6 +156,16 @@ func TestToModelPlazaGroupDTO_UserRateAndFieldWhitelist(t *testing.T) {
 	require.False(t, hasRate, "无专属倍率时 user_rate_multiplier 应 omitempty")
 }
 
+func TestPriceSourceIsForAdministratorsOnly(t *testing.T) {
+	groups := []service.PlazaGroup{{ID: 1, Name: "g", Models: []service.PlazaModel{{Name: "m", PriceSource: service.PricingSourceGroup}}}}
+	customer, err := json.Marshal(toLocalizedModelPlazaGroups(groups, nil, "zh"))
+	require.NoError(t, err)
+	require.NotContains(t, string(customer), "price_source")
+	admin, err := json.Marshal(withPriceSources(toLocalizedModelPlazaGroups(groups, nil, "zh"), groups))
+	require.NoError(t, err)
+	require.Contains(t, string(admin), `"price_source":"group"`)
+}
+
 func TestToModelPlazaOfficialPricing_NilPassthrough(t *testing.T) {
 	require.Nil(t, toModelPlazaOfficialPricing(nil))
 }

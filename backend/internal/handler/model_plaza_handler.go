@@ -77,6 +77,8 @@ type modelPlazaModel struct {
 	// TimePricing 分时倍率时段，落在时段内的请求整单乘倍率；无分时省略。
 	TimePricing         *modelPlazaTimePricing         `json:"time_pricing,omitempty"`
 	CacheWrite12hPrices []service.PlazaCacheWritePrice `json:"cache_write_12h_prices,omitempty"`
+	// PriceSource is set by AdminBoard alone: how a price came about is not for customers.
+	PriceSource string `json:"price_source,omitempty"`
 }
 
 // modelPlazaGroup 广场分组条目（白名单字段）。
@@ -177,6 +179,28 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 		Description: rt.Description,
 		Groups:      out,
 	})
+}
+
+// AdminBoard returns every group with every price and the rule that sets it, for the pricing page of administrators. It
+// does not depend on what the signed-in person may use, nor on which providers' prices customers see.
+// GET /api/v1/admin/channels/pricing/board
+func (h *ModelPlazaHandler) AdminBoard(c *gin.Context) {
+	groups, err := h.plazaService.ListGroups(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
+	response.Success(c, modelPlazaResponse{Groups: withPriceSources(toLocalizedModelPlazaGroups(groups, nil, c.GetHeader("Accept-Language")), groups)})
+}
+
+func withPriceSources(out []modelPlazaGroup, groups []service.PlazaGroup) []modelPlazaGroup {
+	for i := range out {
+		for j := range out[i].Models {
+			out[i].Models[j].PriceSource = groups[i].Models[j].PriceSource
+		}
+	}
+	return out
 }
 
 // filterPlazaVisibleGroups 按登录态裁剪分组可见性。
