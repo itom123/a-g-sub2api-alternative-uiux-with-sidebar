@@ -254,6 +254,7 @@ test.describe('floating menus stay on screen', () => {
         expect(Math.abs(top! + 1)).toBeLessThan(0.1)
       }
       await page.keyboard.press('Escape')
+      await expect(page.locator('.date-picker-dropdown, .select-dropdown-portal')).toHaveCount(0)
     }
   })
 

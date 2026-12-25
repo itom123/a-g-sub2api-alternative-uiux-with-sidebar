@@ -119,11 +119,12 @@
 :root body .ag-figures dd[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
 
 /* Tabs: folders of equal width on one line (Carbon, contained tabs on the grid). The chosen one is paper with the zone's
-   2px bar on its head, and opens into the frame below; the others lie behind it. */
+   2px bar on its head, and opens into the frame below; the others lie behind it. It is 1px taller, and that pixel is
+   padding, so its word stands where it stood. */
 .ag-view-tabs, :root body .ag-hub-tabs:not(#ag) { position: relative; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 0; padding: 0; border: 0 !important; border-bottom: var(--ag-line) solid var(--ag-rule) !important; background: transparent; }
 :root body :is(.ag-view-tab, .ag-hub-tab):not(#ag) { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--ag-gap-icon); min-width: 0; min-height: var(--ag-band); margin: 0; padding: var(--ag-space-02) var(--ag-space-05); border: 0 !important; background: var(--ag-paper-2) !important; font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); text-align: center; text-decoration: none; white-space: normal; overflow-wrap: break-word; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 :root body :is(.ag-view-tab, .ag-hub-tab) + :is(.ag-view-tab, .ag-hub-tab):not(#ag) { border-left: var(--ag-line) solid var(--ag-wall) !important; }
-:root body :is(.ag-view-tab[aria-selected='true'], .ag-hub-tab[aria-current='page']):not(#ag) { z-index: 1; margin-bottom: -1px; border-inline: var(--ag-line) solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-weight: 600; color: var(--ag-ink) !important; }
+:root body :is(.ag-view-tab[aria-selected='true'], .ag-hub-tab[aria-current='page']):not(#ag) { z-index: 1; margin-bottom: -1px; padding-bottom: calc(var(--ag-space-02) + 1px); border-inline: var(--ag-line) solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-weight: 600; color: var(--ag-ink) !important; }
 :root body :is(.ag-view-tab[aria-selected='true'], .ag-hub-tab[aria-current='page']):not(#ag)::before { content: ''; position: absolute; inset: 0 -1px auto; height: var(--ag-line-selected); background: var(--ag-zone); }
 :root body :is(.ag-view-tab[aria-selected='false'], .ag-hub-tab:not([aria-current='page'])):hover:not(#ag) { background: var(--ag-hover) !important; color: var(--ag-ink) !important; }
 :root body :is(.ag-view-tab, .ag-hub-tab):focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -4px; }
@@ -146,7 +147,7 @@
    tabs" inside a component): words on one soft line, the chosen one with the zone's 2px bar on it. The frame under them is
    whole again and stands 16px away; in a dialog the line is the wall of the room below. */
 :root body :is(.ag-workspace > .ag-hub-tabs ~ *, .modal-body) .ag-view-tabs:not(#ag):not(#ag) { gap: 0; border-bottom: var(--ag-line) solid var(--ag-wall) !important; background: var(--ag-paper); }
-:root body :is(.ag-workspace > .ag-hub-tabs ~ *, .modal-body) .ag-view-tab:not(#ag):not(#ag):not(#ag) { margin-bottom: 0; border: 0 !important; background: transparent !important; }
+:root body :is(.ag-workspace > .ag-hub-tabs ~ *, .modal-body) .ag-view-tab:not(#ag):not(#ag):not(#ag) { margin-bottom: 0; padding-bottom: var(--ag-space-02); border: 0 !important; background: transparent !important; }
 :root body :is(.ag-workspace > .ag-hub-tabs ~ *, .modal-body) .ag-view-tab[aria-selected='true']:not(#ag):not(#ag)::before { inset: auto 0 -1px; }
 :root body :is(.ag-workspace > .ag-hub-tabs ~ *, .modal-body) .ag-view-tab[aria-selected='false']:hover:not(#ag):not(#ag):not(#ag) { background: var(--ag-hover) !important; }
 :root body .ag-workspace > .ag-hub-tabs ~ * .ag-view-tabs + *:not(#ag):not(#ag):not(#ag):not(#ag) { margin-top: var(--ag-gap-group); }
@@ -156,7 +157,7 @@
 /* On a phone, tabs that need two rows are equal cells parted by soft walls; the chosen one is paper under the bar. */
 @media (max-width: 767px) {
   :root body .ag-view-tabs:has(> :nth-child(4)):not(#ag) { gap: var(--ag-gap-wall); background: var(--ag-wall); }
-  :root body .ag-view-tabs:has(> :nth-child(4)) > .ag-view-tab:not(#ag):not(#ag) { margin-bottom: 0; border-inline: 0 !important; }
+  :root body .ag-view-tabs:has(> :nth-child(4)) > .ag-view-tab:not(#ag):not(#ag) { margin-bottom: 0; padding-bottom: var(--ag-space-02); border-inline: 0 !important; }
   /* These cells have no side lines, so the bar ends with its cell. In a dialog and under a hub they keep their walls too. */
   :root body .ag-view-tabs:has(> :nth-child(4)) > .ag-view-tab[aria-selected='true']:not(#ag):not(#ag)::before { inset-inline: 0; }
   :root body :is(.ag-workspace > .ag-hub-tabs ~ *, .modal-body) .ag-view-tabs:has(> :nth-child(4)):not(#ag):not(#ag) { gap: var(--ag-gap-wall); background: var(--ag-wall); }

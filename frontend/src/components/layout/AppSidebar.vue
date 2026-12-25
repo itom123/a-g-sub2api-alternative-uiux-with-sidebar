@@ -689,7 +689,8 @@ watch(
   { immediate: true }
 )
 
-onMounted(() => {
+// What the menu offers can change with what was done on a page (a plan bought, a feature switched on).
+function refreshAccess() {
   void refreshBatchImageAccess()
   if (!isAdmin.value) {
     void paymentAPI.getSubscriptionAccess()
@@ -699,16 +700,28 @@ onMounted(() => {
   if (isAdmin.value) {
     adminSettingsStore.fetch()
   }
-  // Restore sidebar scroll position after route change re-mounts the component. Set before the first paint (onMounted
-  // runs before it), not on the next tick: that painted one frame at the top first (owner, 6 December: no flicker).
-  if (appStore.sidebarScrollTop > 0 && sidebarNavRef.value) {
-    sidebarNavRef.value.scrollTop = appStore.sidebarScrollTop
-  }
-  // A direct visit to a page low in the list still shows its row (no scroll if it is already visible).
+}
+// The row of the page is on the screen, also after a direct visit or Ctrl K (no scroll if it is already visible).
+function showActive() {
   void nextTick(() => {
     const active = sidebarNavRef.value?.querySelector<HTMLElement>('.sidebar-link-active')
     if (active && typeof active.scrollIntoView === 'function') active.scrollIntoView({ block: 'nearest' })
   })
+}
+watch(() => route.path, () => {
+  // A page opened from the visiting sidebar starts without it.
+  if (peeking.value) endPeek()
+  refreshAccess()
+  showActive()
+})
+onMounted(() => {
+  refreshAccess()
+  // The sidebar is built again only after a page that stands alone. Set before the first paint (onMounted runs before
+  // it), not on the next tick: that painted one frame at the top first (owner, 6 December: no flicker).
+  if (appStore.sidebarScrollTop > 0 && sidebarNavRef.value) {
+    sidebarNavRef.value.scrollTop = appStore.sidebarScrollTop
+  }
+  showActive()
 })
 
 onBeforeUnmount(() => {

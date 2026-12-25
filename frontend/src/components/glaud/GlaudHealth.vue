@@ -1,7 +1,7 @@
 <template>
   <!-- The service behind the page: can it be reached, four figures, what it may hold. -->
   <section class="ag-sections" :aria-label="t('glaud.health')">
-    <p v-if="loading" class="glaud-note" role="status">{{ t('glaud.loading') }}</p>
+    <p v-if="loading && !health" class="glaud-note" role="status">{{ t('glaud.loading') }}</p>
     <p v-else-if="error" class="glaud-note" role="alert">{{ t('glaud.checkFailed') }}</p>
     <template v-if="health">
       <div class="glaud-note" role="status">
@@ -75,12 +75,12 @@ async function check() {
   if (loading.value) return
   loading.value = true
   error.value = false
-  health.value = undefined
   try {
     const result = await glaudAPI.health(abort.signal)
     if (!abort.signal.aborted) { health.value = result; checkedAt.value = new Date().toISOString() }
   } catch (e) {
     if (abort.signal.aborted) return
+    health.value = undefined
     if (isAccessDenied(e)) emit('denied', e)
     else error.value = true
   } finally { loading.value = false }

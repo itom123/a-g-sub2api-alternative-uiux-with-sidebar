@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterView, useRouter, useRoute } from 'vue-router'
-import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { drawsOwnFrame, shell, standsAlone } from '@/navigation/shell'
 import Toast from '@/components/common/Toast.vue'
 import NavigationProgress from '@/components/common/NavigationProgress.vue'
 import AdminComplianceDialog from '@/components/admin/AdminComplianceDialog.vue'
@@ -148,6 +149,10 @@ watch(
   { immediate: true }
 )
 
+// The private words of a harness never stay on the screen once their owner is gone.
+const leftHarness = ref(false)
+router.beforeResolve((_to, from) => { leftHarness.value = from.name === 'Harness' })
+
 // Route change trigger (throttled by store)
 router.afterEach(() => {
   if (authStore.isAuthenticated) {
@@ -186,7 +191,16 @@ onMounted(async () => {
 
 <template>
   <NavigationProgress />
-  <RouterView />
+  <RouterView v-slot="{ Component, route: place }">
+    <component
+      :is="shell"
+      v-if="Component && shell && !standsAlone(place)"
+      :page="Component"
+      :bare="drawsOwnFrame(place, authStore)"
+      :hold="authStore.isAuthenticated && (!leftHarness || Boolean(authStore.harnessOwnerId))"
+    />
+    <component :is="Component" v-else />
+  </RouterView>
   <ChristmasSnow v-if="christmas" :sparse="SIGN_IN_ROUTES.has(String(route.name))" />
   <Toast />
   <AnnouncementPopup />

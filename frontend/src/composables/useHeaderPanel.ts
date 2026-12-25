@@ -9,6 +9,9 @@ interface HeaderPanel {
 // A pinned panel keeps its place until the user activates another control.
 let active: HeaderPanel | null = null
 
+/** The header stays from page to page; what hangs from it does not. */
+export const closeHeaderPanels = () => { active?.close() }
+
 export function useHeaderPanel(container: Ref<HTMLElement | null>) {
   const pinned = ref(false)
   const hovered = ref(false)

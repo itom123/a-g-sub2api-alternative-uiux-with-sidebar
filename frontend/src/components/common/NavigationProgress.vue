@@ -9,12 +9,13 @@
  */
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { pageWaiting } from '@/composables/usePageStage'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 
 const { t } = useI18n()
 const { isLoading } = useNavigationLoadingState()
 
-const isVisible = computed(() => isLoading.value)
+const isVisible = computed(() => isLoading.value || pageWaiting.value)
 </script>
 
 <template>

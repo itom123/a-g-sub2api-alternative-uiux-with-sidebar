@@ -1,7 +1,7 @@
 <template>
   <div v-if="!isDesktopViewport" class="data-card-list" :aria-busy="loading || undefined">
     <!-- Records on their way keep their frames: the name, the pairs and the floor each card will have. -->
-    <template v-if="loading">
+    <template v-if="waiting">
       <div v-for="i in waitingCount" :key="i" class="data-card data-card-waiting rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900" aria-hidden="true">
         <div class="ag-waiting" :style="{ '--ag-wait': `${[56, 72, 48][i % 3]}%` }"></div>
         <div v-if="waitingPairs" class="data-card-waiting-pairs">
@@ -182,7 +182,7 @@
       </thead>
       <tbody class="table-body bg-white dark:bg-dark-900">
         <!-- Rows on their way: pale lines in rows of the final height, as many as are on screen -->
-        <template v-if="loading">
+        <template v-if="waiting">
           <tr v-for="i in waitingCount" :key="i" aria-hidden="true">
             <td v-if="selectable" class="w-11 min-w-11 px-3 py-4"></td>
             <td v-for="column in columns" :key="column.key" :data-column="column.key" :class="['whitespace-nowrap py-4', getAdaptivePaddingClass()]">
@@ -832,8 +832,10 @@ const sortedData = computed(() => {
 
 const tableColumnCount = computed(() => props.columns.length + (props.selectable ? 1 : 0))
 const failed = computed(() => !props.loading && !!props.error)
-// Loading keeps the list's height: as many pale records as it already shows, else five.
-const waitingCount = computed(() => Math.min(Array.isArray(props.data) && props.data.length ? props.data.length : 5, 20))
+// A list that is read again keeps its records until the new ones are here: pale lines in their place made every refresh
+// flicker and the columns jump to other widths (owner, 25 December 2026). Only an empty list shows five pale records.
+const waiting = computed(() => Boolean(props.loading) && !props.data?.length)
+const waitingCount = 5
 const waitingPairs = computed(() => Math.min(6, Math.max(0, dataColumns.value.filter((column) => column.key !== 'select').length - 1)))
 const selectedKeySet = computed(() => new Set(props.selectedKeys))
 const visibleRowKeys = computed(() =>
