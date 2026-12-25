@@ -4,6 +4,7 @@ export default {
   lead: 'See what the internet knows about your public IP: its reputation, its route and what your browser gives away.',
   command: 'agctl ip-check --self',
   run: 'Start check',
+  runMine: 'Check my IP',
   rerun: 'Check again',
   running: 'Checking…',
   idle: 'No lookup runs until you start.',

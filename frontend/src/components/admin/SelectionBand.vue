@@ -34,7 +34,7 @@ const { t } = useI18n()
 /* Beside cards the frame is too narrow for six rooms in a line: how many and letting go share the first, the acts the second.
    It stays at the foot of the window on its own paper with its soft line over it, so the cards pass under it, not through its
    gaps; no frame stands round it there, so its rooms end on the edges of the cards. */
-.mobile-mode .ag-selection-rooms { position: sticky; bottom: 0; z-index: 10; background: var(--ag-paper) !important; }
+.mobile-mode .ag-selection-rooms { position: sticky; bottom: var(--ag-dock, 0px); z-index: 10; background: var(--ag-paper) !important; }
 :root body .mobile-mode .ag-selection-rooms:not(#ag):not(#ag):not(#ag) { padding-inline: 0; }
 :root body .mobile-mode .ag-selection-rooms:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(12, minmax(0, 1fr)); }
 .mobile-mode .ag-selection-rooms > p { order: -2; }

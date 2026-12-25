@@ -4,6 +4,7 @@ export default {
   lead: '看看互联网眼中的你：公网 IP 的信誉、通往你的路由，以及浏览器泄露了什么。',
   command: 'agctl ip-check --self',
   run: '开始检查',
+  runMine: '检查我的 IP',
   rerun: '再查一次',
   running: '检查中…',
   idle: '点击「开始检查」后才会查询。',

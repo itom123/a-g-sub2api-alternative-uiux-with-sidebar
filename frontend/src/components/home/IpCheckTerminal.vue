@@ -102,20 +102,23 @@
 
     <!-- Before the answer: a poster. Everything on it stands on the axis. -->
     <div v-else class="ag-ipcheck-poster">
-      <NetworkGlobe class="ag-ipcheck-globe" />
-      <p class="ag-ipcheck-cmd">
-        <span class="ag-ipcheck-prompt" aria-hidden="true">$ </span>{{ t('ipCheck.command') }}<span v-if="phase === 'idle'" class="ag-ipcheck-cursor" aria-hidden="true" />
-      </p>
-      <h1 id="ag-ipcheck-title">{{ t('ipCheck.title') }}</h1>
-      <p class="ag-ipcheck-lead">{{ t('ipCheck.lead') }}</p>
+      <LiveStatus v-if="live" title-id="ag-ipcheck-title" />
+      <template v-else>
+        <NetworkGlobe class="ag-ipcheck-globe" />
+        <p class="ag-ipcheck-cmd">
+          <span class="ag-ipcheck-prompt" aria-hidden="true">$ </span>{{ t('ipCheck.command') }}<span v-if="phase === 'idle'" class="ag-ipcheck-cursor" aria-hidden="true" />
+        </p>
+        <h1 id="ag-ipcheck-title">{{ t('ipCheck.title') }}</h1>
+        <p class="ag-ipcheck-lead">{{ t('ipCheck.lead') }}</p>
+      </template>
       <button type="button" class="btn btn-primary ag-ipcheck-run" :disabled="phase === 'running'" data-testid="ip-check-run" @click="run">
-        {{ phase === 'running' ? t('ipCheck.running') : phase === 'idle' ? t('ipCheck.run') : t('ipCheck.rerun') }}
+        {{ phase === 'running' ? t('ipCheck.running') : phase !== 'idle' ? t('ipCheck.rerun') : t(live ? 'ipCheck.runMine' : 'ipCheck.run') }}
       </button>
       <p v-if="phase === 'running'" class="ag-ipcheck-hint" role="status">
         <span class="ag-ipcheck-spinner" aria-hidden="true">{{ SPINNER[spin % SPINNER.length] }}</span>{{ t('ipCheck.querying') }}…
       </p>
       <p v-else-if="phase === 'error'" class="ag-ipcheck-error" role="alert">[x] {{ t(errorKey) }}</p>
-      <p v-else class="ag-ipcheck-hint">{{ t('ipCheck.idle') }}</p>
+      <p v-else-if="!live" class="ag-ipcheck-hint">{{ t('ipCheck.idle') }}</p>
     </div>
 
     <div class="ag-ipcheck-notice">
@@ -134,6 +137,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import NetworkGlobe from './NetworkGlobe.vue'
+import LiveStatus from './LiveStatus.vue'
 import SignalIcon from '@/components/common/SignalIcon.vue'
 import Sentences from '@/components/auth/Sentences.vue'
 import { glitchNow } from '@/components/brand/glitchClock'
@@ -145,6 +149,9 @@ import type { GlobePlan } from './networkGlobe'
 type Phase = 'idle' | 'running' | 'done' | 'error'
 type LineState = 'hit' | 'clear' | 'unverified' | 'na' | 'match' | 'mismatch' | 'info' | 'pending'
 interface Line { id: string; label: string; detail?: string; state: LineState; index: number }
+
+/** Signed in: the poster is the live state of the API, and the check of the own address is what can be done on it. */
+defineProps<{ live?: boolean }>()
 
 const { t, te, locale } = useI18n()
 const { copied, copyToClipboard } = useClipboard()
@@ -432,14 +439,14 @@ onBeforeUnmount(() => { stopTimers(); narrow?.removeEventListener?.('change', me
 .ag-ipcheck-poster { flex: 1; display: grid; align-content: center; justify-items: center; padding: var(--ag-margin); text-align: center; }
 /* The globe takes what the window leaves over the words under it. */
 .ag-ipcheck-globe { width: 100%; max-width: 1200px; height: clamp(200px, 100dvh - 524px, 640px); }
-.ag-ipcheck-cmd { position: relative; margin-top: var(--ag-space-06) !important; font-weight: 600; }
-.ag-ipcheck-prompt, .ag-ipcheck-spinner, .ag-ipcheck-promise > [aria-hidden] { color: var(--term-ok) !important; font-weight: 600; }
+.ag-ipcheck-poster :deep(.ag-ipcheck-cmd) { position: relative; margin-top: var(--ag-space-06) !important; font-weight: 600; }
+.ag-ipcheck-poster :deep(.ag-ipcheck-prompt), .ag-ipcheck-spinner, .ag-ipcheck-promise > [aria-hidden] { color: var(--term-ok) !important; font-weight: 600; }
 /* The prompt and the cursor hang outside the words, so the words stand on the axis. */
-.ag-ipcheck-prompt { position: absolute; right: 100%; white-space: pre; }
+.ag-ipcheck-poster :deep(.ag-ipcheck-prompt) { position: absolute; right: 100%; white-space: pre; }
 .ag-ipcheck-cursor { position: absolute; left: calc(100% + 4px); top: 3px; width: 8px; height: 18px; background: var(--ag-zone-connect); animation: ag-ipcheck-blink 1s steps(1, end) infinite; }
 @keyframes ag-ipcheck-blink { 50% { opacity: 0; } }
-:root body .ag-ipcheck-poster > h1:not(#ag) { margin: var(--ag-space-02) 0; font-size: var(--ag-type-display); font-weight: 600; line-height: var(--ag-lead-display); text-wrap: balance; }
-.ag-ipcheck-lead { max-width: 60ch; text-wrap: balance; }
+:root body .ag-ipcheck-poster > :deep(h1:not(#ag)) { margin: var(--ag-space-02) 0; font-size: var(--ag-type-display); font-weight: 600; line-height: var(--ag-lead-display); text-wrap: balance; }
+.ag-ipcheck-poster :deep(.ag-ipcheck-lead) { max-width: 60ch; text-wrap: balance; }
 :root body .ag-ipcheck-run:not(#ag) { justify-content: center; width: 240px; max-width: 100%; height: var(--ag-band); margin-top: var(--ag-space-06); }
 /* While it works the button keeps its place and its walls and only loses its ink. */
 :root body .ag-ipcheck-run:disabled:not(#ag):not(#ag-busy) { opacity: 1 !important; border-style: solid; background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
@@ -447,7 +454,7 @@ onBeforeUnmount(() => { stopTimers(); narrow?.removeEventListener?.('change', me
 :root body .ag-ipcheck-poster > :is(.ag-ipcheck-hint, .ag-ipcheck-error):not(#ag) { position: relative; margin-top: var(--ag-space-04); }
 :root body .ag-ipcheck-answer .ag-ipcheck-error:not(#ag) { padding: var(--ag-space-04) var(--ag-space-05) var(--ag-space-04); text-align: center; }
 .ag-ipcheck-spinner { position: absolute; right: calc(100% + 1ch); }
-:root body .ag-ipcheck :is(.ag-ipcheck-hint, .ag-ipcheck-lead, .ag-ipcheck-caption, .ag-ipcheck-note):not(#ag) { color: var(--muted) !important; }
+:root body .ag-ipcheck :deep(.ag-ipcheck-lead:not(#ag)), :root body .ag-ipcheck :is(.ag-ipcheck-hint, .ag-ipcheck-caption, .ag-ipcheck-note):not(#ag) { color: var(--muted) !important; }
 :root body .ag-ipcheck-error:not(#ag) { color: var(--term-hit) !important; }
 
 /* ---- the answer */
@@ -533,7 +540,7 @@ onBeforeUnmount(() => { stopTimers(); narrow?.removeEventListener?.('change', me
 @media (max-width: 767px) {
   .ag-ipcheck-poster { padding-block: var(--ag-space-06); }
   .ag-ipcheck-globe { height: clamp(160px, 100dvh - 580px, 320px); }
-  :root body .ag-ipcheck-poster > h1:not(#ag) { font-size: var(--ag-type-hero); line-height: var(--ag-lead-hero); }
+  :root body .ag-ipcheck-poster > :deep(h1:not(#ag)) { font-size: var(--ag-type-hero); line-height: var(--ag-lead-hero); }
   :root body .ag-ipcheck-run:not(#ag) { width: 100%; }
   .ag-ipcheck-earth { height: 280px; }
   .ag-ipcheck-traces { border-top: 1px solid var(--ag-wall) !important; }
