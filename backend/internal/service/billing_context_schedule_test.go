@@ -641,3 +641,31 @@ func TestResolveContextPricingSchedule_TimePricing(t *testing.T) {
 		require.Nil(t, sched.TimePricing)
 	})
 }
+
+func TestDeepSeekPeakIsAScheduleNotAPrice(t *testing.T) {
+	schedule := deepseekTimePricingSchedule()
+	require.Equal(t, "Asia/Shanghai", schedule.Timezone)
+	require.True(t, schedule.WeekdaysOnly)
+	require.Equal(t, []TimePricingPeriod{
+		{StartTime: "09:00", EndTime: "12:00", Multiplier: 2},
+		{StartTime: "14:00", EndTime: "18:00", Multiplier: 2},
+	}, schedule.Periods)
+
+	peak := time.Date(2026, time.December, 25, 9, 18, 0, 0, time.UTC)
+	require.Equal(t, 2.0, deepseekPeakMultiplierAt(peak))
+	standard := deepseekStandardTime(peak)
+	require.Equal(t, time.Date(2026, time.December, 25, 5, 0, 0, 0, time.UTC), standard)
+	require.Equal(t, 1.0, deepseekPeakMultiplierAt(standard))
+	calm := time.Date(2026, time.December, 25, 11, 30, 0, 0, time.UTC)
+	require.Equal(t, calm, deepseekStandardTime(calm))
+}
+
+func TestResolveContextPricingSchedule_DeepSeekShowsTheStandardPrice(t *testing.T) {
+	bs := NewBillingService(&config.Config{}, nil)
+	group := &Group{ID: 31, Platform: PlatformComposite}
+	schedule, err := bs.ResolveContextPricingSchedule(context.Background(), NewModelPricingResolver(nil, bs), ContextPricingScheduleInput{Model: "deepseek-flash", Group: group, Platform: PlatformDeepseek})
+	require.NoError(t, err)
+	require.InDelta(t, deepseekFlashOffPeakInputPrice, *schedule.Tiers[0].Input, 1e-15)
+	require.InDelta(t, deepseekFlashOffPeakOutputPrice, *schedule.Tiers[0].Output, 1e-15)
+	require.Len(t, schedule.TimePricing.Periods, 2)
+}

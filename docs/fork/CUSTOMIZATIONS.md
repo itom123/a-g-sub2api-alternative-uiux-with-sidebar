@@ -1490,6 +1490,11 @@ charged prices were right. The pages were not.
   the prices of that model.
 - `/channels/available` names the same models as the plaza. A composite group has an
   entry of its own.
+- The 7-day and 30-day windows take the running half day or day from the 1h rows
+  (`channelMonitorV2RollupRowsSQL`). The aggregator writes a 12h or 1d row only when
+  its period is over, so before this both windows left out today.
+- DeepSeek's built-in peak hours are shown as `time_pricing`. The listed price is the
+  standard price, not the one of the minute in which the page was opened.
 
 **Rules that a merge can break without an error**
 - Do not price a routed name by its own name: the bill uses the serving model.

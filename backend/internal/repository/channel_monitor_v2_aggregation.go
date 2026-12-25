@@ -351,13 +351,17 @@ ON CONFLICT (id) DO UPDATE SET
 
 var channelMonitorV2FixedRollupSeconds = []int{300, 3600, 43200, 86400}
 
+// channelMonitorV2CoarseRollupSeconds: buckets from this length on are written once, when they are over. Readers take
+// the running one from the 1h rows (channelMonitorV2RollupRowsSQL).
+const channelMonitorV2CoarseRollupSeconds = 43200
+
 func (r *channelMonitorV2Repository) recomputeFixedRollups(ctx context.Context, tx *sql.Tx, start, end time.Time) error {
 	for _, seconds := range channelMonitorV2FixedRollupSeconds {
 		// Coarse buckets are immutable between boundaries during the normal
 		// trailing refresh. Historical backfills and boundary-crossing windows
 		// still rebuild them; this avoids repeatedly regrouping the full current
 		// day/user table every few minutes.
-		if seconds >= 43200 && sameFixedRollupBucket(start, end, seconds) {
+		if seconds >= channelMonitorV2CoarseRollupSeconds && sameFixedRollupBucket(start, end, seconds) {
 			continue
 		}
 		interval := fmt.Sprintf("%d seconds", seconds)

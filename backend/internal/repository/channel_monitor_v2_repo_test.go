@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -381,6 +382,30 @@ func TestSameFixedRollupBucket(t *testing.T) {
 	require.True(t, sameFixedRollupBucket(start, start.Add(10*time.Minute), 86400))
 	require.False(t, sameFixedRollupBucket(start, start.Add(15*time.Hour), 43200))
 	require.False(t, sameFixedRollupBucket(start, start.Add(24*time.Hour), 86400))
+}
+
+// A 12h or 1d row is written once its period is over, so the 7d and 30d windows
+// must take the running period from the 1h rows or they say nothing about today.
+func TestChannelMonitorV2CoarseWindowsIncludeTheRunningPeriod(t *testing.T) {
+	filter := service.ChannelMonitorV2Filter{Start: time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC), End: time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)}
+	for _, seconds := range []int{43200, 86400} {
+		filter.Bucket = time.Duration(seconds) * time.Second
+		where, args, got := channelMonitorV2WhereWithRollup(filter, service.ChannelMonitorV2Config{}, "m")
+		require.Equal(t, seconds, got)
+		require.Contains(t, where, fmt.Sprintf("m.bucket_seconds = %d AND m.bucket_start < COALESCE(", seconds))
+		require.Contains(t, where, "m.bucket_seconds = 3600 AND m.bucket_start >= COALESCE(")
+		require.Contains(t, where, fmt.Sprintf("INTERVAL '%d seconds', w.data_through", seconds))
+		require.NotContains(t, where, fmt.Sprintf("$%d", len(args)+1), "every placeholder has its argument")
+		// The 1h rows of the running period have to add up to one bucket.
+		require.Equal(t, fmt.Sprintf("date_bin(INTERVAL '%d seconds', m.bucket_start, %s)", seconds, channelMonitorV2DateBinOrigin), channelMonitorV2RollupBucketExpr("m", seconds))
+	}
+	for _, seconds := range []int{300, 3600} {
+		filter.Bucket = time.Duration(seconds) * time.Second
+		where, _, _ := channelMonitorV2WhereWithRollup(filter, service.ChannelMonitorV2Config{}, "m")
+		require.Contains(t, where, fmt.Sprintf("m.bucket_seconds = %d", seconds))
+		require.NotContains(t, where, "watermarks", "these are rewritten every minute")
+		require.Equal(t, "m.bucket_start", channelMonitorV2RollupBucketExpr("m", seconds))
+	}
 }
 
 // Needles present in service.ClassifyChannelMonitorV2Error must appear in the
