@@ -284,9 +284,10 @@ onUnmounted(() => {
 .totp-qr { width: 200px; max-width: 100%; height: auto; }
 .totp-phone .totp-qr { width: var(--ag-space-13); }
 .totp-secret { display: grid; justify-items: center; gap: var(--ag-space-02); }
-/* The key stands on the axis; the copy mark at its right is answered by an empty square at its left. */
+/* The key stands on the axis; the copy mark at its right is answered by an empty square at its left. Only break-all gives
+   balance places to break, so that a phone shows two even lines. */
 .totp-key { display: grid; grid-template-columns: var(--ag-control) auto var(--ag-control); align-items: center; }
-.totp-key > code { grid-column: 2; font-weight: 600; overflow-wrap: anywhere; user-select: all; }
+.totp-key > code { grid-column: 2; font-weight: 600; word-break: break-all; text-wrap: balance; user-select: all; }
 .totp-key > button { display: grid; place-items: center; width: var(--ag-control); height: var(--ag-control); }
 /* The step's words take focus so that they are read out; they are not a control, so no ring. */
 :root body .totp-body > p:focus-visible:not(#ag) { outline: 0 !important; }
