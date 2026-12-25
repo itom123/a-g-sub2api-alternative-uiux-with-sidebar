@@ -1890,10 +1890,22 @@ func (s *BillingService) getModelPricingAt(model string, pricingAt time.Time) (*
 	return s.getModelPricingAtOnce(model, pricingAt, false)
 }
 
+// pricedModelName 返回按模型名生效的价格规则应当认的名字：请求名指向价格表里的某个
+// 型号时取该型号名（带厂商前缀、别名、-thinking 之类的写法都算），否则原样返回。
+func (s *BillingService) pricedModelName(model string) string {
+	model = strings.ToLower(strings.TrimSpace(model))
+	if listed := s.pricingService.ListedModelName(model); listed != "" {
+		return strings.ToLower(listed)
+	}
+	return model
+}
+
 // getModelPricingAtOnce 跑一遍查找链；identifiedOnly 时只接受确定性命中。
 func (s *BillingService) getModelPricingAtOnce(model string, pricingAt time.Time, identifiedOnly bool) (*ModelPricing, error) {
 	// 标准化模型名称（转小写）
 	model = strings.ToLower(model)
+	// 按模型名生效的规则（DeepSeek 价、OpenAI 缓存写入价等）认价格表里的型号名。
+	priced := s.pricedModelName(model)
 
 	// 1. 优先从动态价格服务获取
 	if s.pricingService != nil {
@@ -1918,13 +1930,13 @@ func (s *BillingService) getModelPricingAtOnce(model string, pricingAt time.Time
 			price5m := litellmPricing.CacheCreationInputTokenCost
 			price1h := litellmPricing.CacheCreationInputTokenCostAbove1hr
 			enableBreakdown := price1h > 0 && price1h > price5m
-			return s.applyModelSpecificPricingPolicyEx(model, &ModelPricing{
+			return s.applyModelSpecificPricingPolicyEx(priced, &ModelPricing{
 				priceOverrides:                     litellmPricing.priceOverrides,
 				InputPricePerToken:                 litellmPricing.InputCostPerToken,
 				InputPricePerTokenPriority:         litellmPricing.InputCostPerTokenPriority,
 				OutputPricePerToken:                litellmPricing.OutputCostPerToken,
 				OutputPricePerTokenPriority:        litellmPricing.OutputCostPerTokenPriority,
-				CacheCreationPriceExplicit:         (openai.IsGPT6SolOrLunaModelSpelling(model) || openai.IsGPT61SolModelSpelling(model) || openai.IsGPT61TerraModelSpelling(model) || openai.GPT62ModelID(model) != "" || openai.GPT63ModelID(model) != "") && litellmPricing.CacheCreationInputTokenCostExplicit,
+				CacheCreationPriceExplicit:         (openai.IsGPT6SolOrLunaModelSpelling(priced) || openai.IsGPT61SolModelSpelling(priced) || openai.IsGPT61TerraModelSpelling(priced) || openai.GPT62ModelID(priced) != "" || openai.GPT63ModelID(priced) != "") && litellmPricing.CacheCreationInputTokenCostExplicit,
 				CacheCreationPricePerToken:         litellmPricing.CacheCreationInputTokenCost,
 				CacheCreationPricePerTokenPriority: litellmPricing.CacheCreationInputTokenCostPriority,
 				CacheReadPricePerToken:             litellmPricing.CacheReadInputTokenCost,
@@ -1950,7 +1962,7 @@ func (s *BillingService) getModelPricingAtOnce(model string, pricingAt time.Time
 	if identifiedOnly {
 		fallback = s.fallbackPrices[model]
 	} else {
-		fallback = s.getFallbackPricing(model)
+		fallback = s.getFallbackPricing(priced)
 	}
 	if fallback != nil {
 		// 按模型名去重:每个模型每进程最多打一条 warn,避免热路径每请求刷屏（issue #3394）。
@@ -1958,7 +1970,7 @@ func (s *BillingService) getModelPricingAtOnce(model string, pricingAt time.Time
 		if _, seen := s.fallbackWarnSeen.LoadOrStore(model, struct{}{}); !seen {
 			log.Printf("[Billing] Using fallback pricing for model: %s", model)
 		}
-		return s.applyModelSpecificPricingPolicyEx(model, fallback, true, pricingAt), nil
+		return s.applyModelSpecificPricingPolicyEx(priced, fallback, true, pricingAt), nil
 	}
 
 	return nil, fmt.Errorf("%w for model: %s", ErrModelPricingUnavailable, model)
@@ -2144,13 +2156,14 @@ func (s *BillingService) calculateTokenCost(resolved *ResolvedPricing, input Cos
 
 	// 默认价卡（Source=LiteLLM）应用 DeepSeek 官方价强制覆盖（幂等，GetModelPricing
 	// 内部已强制过）；分组/渠道自定义定价保留运营者配置，不强制覆盖官方价。
-	pricing = s.applyModelSpecificPricingPolicyEx(input.Model, pricing, resolved.Source == PricingSourceLiteLLM, pricingAt)
+	priced := s.pricedModelName(input.Model)
+	pricing = s.applyModelSpecificPricingPolicyEx(priced, pricing, resolved.Source == PricingSourceLiteLLM, pricingAt)
 
 	// DeepSeek 模型默认价卡按官方峰谷口径调整：高峰时段（01:00–04:00 与
 	// 06:00–10:00 UTC，仅工作日；北京时间周末与法定节假日全天低谷）按 2× 低谷价计费。
 	// 仅作用于默认价卡（Source=LiteLLM，无分组/渠道自定义定价）——分组/渠道
 	// 自定义定价及 override_file 显式覆盖的字段不叠加。先克隆再乘，避免污染共享价卡。
-	if resolved.Source == PricingSourceLiteLLM && isDeepSeekModel(input.Model) {
+	if resolved.Source == PricingSourceLiteLLM && isDeepSeekModel(priced) {
 		if mult := deepseekPeakMultiplierAt(pricingAt); mult > 1 {
 			cloned := *pricing
 			if !cloned.priceOverrides.input {

@@ -273,7 +273,9 @@ type tokenPriceOverrides struct {
 // LiteLLMModelPricing LiteLLM价格数据结构
 // 只保留我们需要的字段，使用指针来处理可能缺失的值
 type LiteLLMModelPricing struct {
-	priceOverrides                               tokenPriceOverrides
+	priceOverrides tokenPriceOverrides
+	// aliasNames are the names that the price list declares as aliases of this entry.
+	aliasNames                                   []string
 	CacheCreationInputTokenCostExplicit          bool    `json:"-"`
 	InputCostPerToken                            float64 `json:"input_cost_per_token"`
 	InputCostPerTokenPriority                    float64 `json:"input_cost_per_token_priority"`
@@ -315,6 +317,7 @@ type PricingRemoteClient interface {
 
 // LiteLLMRawEntry 用于解析原始JSON数据
 type LiteLLMRawEntry struct {
+	AliasOf                              string   `json:"alias_of"`
 	InputCostPerToken                    *float64 `json:"input_cost_per_token"`
 	InputCostPerTokenPriority            *float64 `json:"input_cost_per_token_priority"`
 	OutputCostPerToken                   *float64 `json:"output_cost_per_token"`
@@ -741,6 +744,7 @@ func (s *PricingService) parsePricingData(body []byte) (map[string]*LiteLLMModel
 
 	result := make(map[string]*LiteLLMModelPricing)
 	skipped := 0
+	aliases := make(map[string]string)
 	var orphanCacheTiers, lopsidedLadders []string
 
 	for modelName, rawEntry := range rawData {
@@ -758,6 +762,10 @@ func (s *PricingService) parsePricingData(body []byte) (map[string]*LiteLLMModel
 
 		// 只保留有有效价格的条目
 		if entry.InputCostPerToken == nil && entry.OutputCostPerToken == nil && entry.OutputCostPerImage == nil && entry.OutputCostPerImageToken == nil && entry.InputCostPerImageToken == nil {
+			// 别名条目没有价格，只指向另一个条目。
+			if target := strings.TrimSpace(entry.AliasOf); target != "" {
+				aliases[strings.ToLower(modelName)] = target
+			}
 			continue
 		}
 
@@ -846,6 +854,11 @@ func (s *PricingService) parsePricingData(body []byte) (map[string]*LiteLLMModel
 
 	if skipped > 0 {
 		logger.LegacyPrintf("service.pricing", "[Pricing] Skipped %d invalid entries", skipped)
+	}
+	for alias, target := range aliases {
+		if pricing := result[target]; pricing != nil {
+			pricing.aliasNames = append(pricing.aliasNames, alias)
+		}
 	}
 	warnOrphanCacheTierFields(orphanCacheTiers)
 	warnLopsidedLongContextLadders(lopsidedLadders)
@@ -1319,9 +1332,9 @@ func (s *PricingService) GetModelPricing(modelName string) *LiteLLMModelPricing 
 	modelLower := strings.ToLower(strings.TrimSpace(modelName))
 	lookupCandidates := s.buildModelLookupCandidates(modelLower)
 
-	// 1~3. 确定性识别（精确名 / 已知拼写变体 / 去掉日期版本后缀）
-	if pricing := s.lookupIdentifiedModelPricingLocked(lookupCandidates); pricing != nil {
-		return pricing
+	// 1~3. 确定性识别，以及同一型号的其他写法（见 pricing_name_resolution.go）
+	if key := s.listedKeyLocked(modelLower); key != "" {
+		return s.pricingData[key]
 	}
 
 	// 4. 基于模型系列匹配（Claude）
@@ -1343,13 +1356,13 @@ func (s *PricingService) GetModelPricing(modelName string) *LiteLLMModelPricing 
 	return nil
 }
 
-// lookupIdentifiedModelPricingLocked 只做"确定性识别"的三步查找：精确键、已知拼写
-// 变体、去掉日期/版本后缀后的同名条目。它刻意不包含 matchByModelFamily /
+// identifiedKeyLocked 只做"确定性识别"的查找：精确键、价格表声明的别名、已知拼写
+// 变体、去掉日期/版本后缀后的同名条目，返回命中的键。它刻意不包含 matchByModelFamily /
 // matchOpenAIModel 这类按子串猜系列的兜底——那些兜底会给任意名字都返回一个价格。
 // 调用方必须持有 s.mu 读锁。
-func (s *PricingService) lookupIdentifiedModelPricingLocked(lookupCandidates []string) *LiteLLMModelPricing {
+func (s *PricingService) identifiedKeyLocked(lookupCandidates []string) string {
 	if len(lookupCandidates) == 0 {
-		return nil
+		return ""
 	}
 
 	// 1. 精确匹配
@@ -1357,8 +1370,13 @@ func (s *PricingService) lookupIdentifiedModelPricingLocked(lookupCandidates []s
 		if candidate == "" {
 			continue
 		}
-		if pricing, ok := s.pricingData[candidate]; ok {
-			return pricing
+		if _, ok := s.pricingData[candidate]; ok {
+			return candidate
+		}
+	}
+	for _, candidate := range lookupCandidates {
+		if key := s.aliasTargetLocked(candidate); key != "" {
+			return key
 		}
 	}
 
@@ -1366,8 +1384,8 @@ func (s *PricingService) lookupIdentifiedModelPricingLocked(lookupCandidates []s
 	// claude-opus-4-5-20251101 -> claude-opus-4.5-20251101
 	for _, candidate := range lookupCandidates {
 		normalized := strings.ReplaceAll(candidate, "-4-5-", "-4.5-")
-		if pricing, ok := s.pricingData[normalized]; ok {
-			return pricing
+		if _, ok := s.pricingData[normalized]; ok {
+			return normalized
 		}
 	}
 
@@ -1378,18 +1396,17 @@ func (s *PricingService) lookupIdentifiedModelPricingLocked(lookupCandidates []s
 	// 错价。
 	baseName := s.extractBaseName(lookupCandidates[0])
 	if baseName == "" {
-		return nil
+		return ""
 	}
-	if key, ok := s.bestPricingKeyLocked(lookupCandidates[0], func(keyLower string) (int, int) {
-		if s.extractBaseName(keyLower) == baseName {
+	// 同一基名的键必然以它的第一段开头；先比这一段，不必逐键拆分。
+	firstPart, _, _ := strings.Cut(baseName, "-")
+	key, _ := s.bestPricingKeyLocked(lookupCandidates[0], func(keyLower string) (int, int) {
+		if strings.HasPrefix(keyLower, firstPart) && s.extractBaseName(keyLower) == baseName {
 			return 0, 0
 		}
 		return 0, -1
-	}); ok {
-		return s.pricingData[key]
-	}
-
-	return nil
+	})
+	return key
 }
 
 // bestPricingKeyLocked 让模糊匹配与 map 遍历顺序无关：多个键同时命中时，同一个请求名
@@ -1471,7 +1488,7 @@ func (s *PricingService) GetIdentifiedModelPricing(modelName string) *LiteLLMMod
 	if modelLower == "" {
 		return nil
 	}
-	return s.lookupIdentifiedModelPricingLocked(s.buildModelLookupCandidates(modelLower))
+	return s.pricingData[s.identifiedKeyLocked(s.buildModelLookupCandidates(modelLower))]
 }
 
 func (s *PricingService) buildModelLookupCandidates(modelLower string) []string {
