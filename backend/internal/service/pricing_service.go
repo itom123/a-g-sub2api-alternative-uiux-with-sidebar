@@ -2,6 +2,7 @@ package service
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -17,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/domain"
@@ -1360,20 +1363,70 @@ func (s *PricingService) lookupIdentifiedModelPricingLocked(lookupCandidates []s
 	// 3. 尝试模糊匹配（去掉版本号后缀）
 	// claude-opus-4-5-20251101 -> claude-opus-4.5
 	// 基名为空（如 "qwen3.5:397b" 整段带 ":" 被剥光）时不做模糊匹配：空基名会与
-	// 价格表里所有同样剥光的条目（"ollama/llama2:13b" 等 $0 价）相等，按 map 遍历
-	// 顺序随机命中。
+	// 价格表里所有同样剥光的条目（"ollama/llama2:13b" 等 $0 价）相等，取哪一条都是
+	// 错价。
 	baseName := s.extractBaseName(lookupCandidates[0])
 	if baseName == "" {
 		return nil
 	}
-	for key, pricing := range s.pricingData {
-		keyBase := s.extractBaseName(strings.ToLower(key))
-		if keyBase == baseName {
-			return pricing
+	if key, ok := s.bestPricingKeyLocked(lookupCandidates[0], func(keyLower string) int {
+		if s.extractBaseName(keyLower) == baseName {
+			return 0
 		}
+		return -1
+	}); ok {
+		return s.pricingData[key]
 	}
 
 	return nil
+}
+
+// bestPricingKeyLocked 让模糊匹配与 map 遍历顺序无关：多个键同时命中时，同一个请求名
+// 永远取同一个键。依次优先：请求名里写得最全的型号（claude-sonnet-4-6-thinking →
+// claude-sonnet-4-6）；不带渠道前缀的键；去日期基名、键名字典序最小者（型号本名先于
+// 它的带日期版本）。
+// match 接收小写键，返回型号名在键中的起始位置（其前为渠道前缀），-1 表示不命中。
+// 调用方必须持有 s.mu 读锁。
+func (s *PricingService) bestPricingKeyLocked(model string, match func(keyLower string) int) (best string, found bool) {
+	var bestSpelled, bestAt int
+	var bestBase string
+	for key := range s.pricingData {
+		keyLower := strings.ToLower(key)
+		at := match(keyLower)
+		if at < 0 {
+			continue
+		}
+		name := keyLower[at:]
+		base := cmp.Or(s.extractBaseName(name), name)
+		spelled := max(spelledModelLen(model, name), spelledModelLen(model, base))
+		if !found || cmp.Or(
+			cmp.Compare(bestSpelled, spelled),
+			cmp.Compare(at, bestAt),
+			cmp.Compare(base, bestBase),
+			cmp.Compare(key, best),
+		) < 0 {
+			best, bestSpelled, bestAt, bestBase, found = key, spelled, at, base, true
+		}
+	}
+	return best, found
+}
+
+// spelledModelLen 在 name 作为完整片段出现于请求名时返回其长度，否则返回 0。
+// 版本号的 "." 与 "-" 视为同一写法；claude-sonnet-4 不算出现在 claude-sonnet-45 中。
+func spelledModelLen(model, name string) int {
+	model = strings.ReplaceAll(model, ".", "-")
+	name = strings.ReplaceAll(name, ".", "-")
+	start := strings.Index(model, name)
+	if start < 0 {
+		return 0
+	}
+	isNameRune := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	before, _ := utf8.DecodeLastRuneInString(model[:start])
+	after, _ := utf8.DecodeRuneInString(model[start+len(name):])
+	if isNameRune(before) || isNameRune(after) {
+		return 0
+	}
+	return len(name)
 }
 
 // GetIdentifiedModelPricing 在价格表中确定性地识别模型，识别不到时返回 nil。
@@ -1687,15 +1740,15 @@ func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
 		lookups = matched.match
 	}
 	for _, pattern := range lookups {
-		for key, pricing := range s.pricingData {
-			keyLower := strings.ToLower(key)
+		key, ok := s.bestPricingKeyLocked(model, func(keyLower string) int {
 			if matched.name == "opus-5" && (claude.IsOpus55(keyLower) || claude.Claude56ModelID(keyLower) == "claude-opus-5-6") {
-				continue
+				return -1
 			}
-			if strings.Contains(keyLower, pattern) {
-				logger.LegacyPrintf("service.pricing", "[Pricing] Fuzzy matched %s -> %s", model, key)
-				return pricing
-			}
+			return strings.Index(keyLower, pattern)
+		})
+		if ok {
+			logger.LegacyPrintf("service.pricing", "[Pricing] Fuzzy matched %s -> %s", model, key)
+			return s.pricingData[key]
 		}
 	}
 
