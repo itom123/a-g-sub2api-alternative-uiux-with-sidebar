@@ -459,6 +459,15 @@ func (s *BillingService) initFallbackPricing() {
 		CacheCreation1hPrice:       8e-6,
 		SupportsCacheBreakdown:     true,
 	}
+	s.fallbackPrices["claude-sonnet-5"] = &ModelPricing{
+		InputPricePerToken:         2e-6,
+		OutputPricePerToken:        10e-6,
+		CacheCreationPricePerToken: 2.5e-6,
+		CacheReadPricePerToken:     0.2e-6,
+		CacheCreation5mPrice:       2.5e-6,
+		CacheCreation1hPrice:       4e-6,
+		SupportsCacheBreakdown:     true,
+	}
 	s.fallbackPrices["claude-sonnet-5-5"] = &ModelPricing{
 		InputPricePerToken:         2e-6,
 		OutputPricePerToken:        10e-6,
@@ -1385,6 +1394,9 @@ func (s *BillingService) getFallbackPricing(model string) *ModelPricing {
 	}
 	if claude.IsSonnet55(claudeModel) {
 		return s.fallbackPrices["claude-sonnet-5-5"]
+	}
+	if claude.IsSonnet5(claudeModel) {
+		return s.fallbackPrices["claude-sonnet-5"]
 	}
 	if claude.IsHaiku55(modelLower) {
 		return s.fallbackPrices["claude-haiku-5-5"]

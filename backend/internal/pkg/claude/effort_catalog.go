@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -73,6 +74,19 @@ func IsOpus55(model string) bool {
 // IsSonnet55 identifies the fixed Sonnet 5.5 ID after provider/local suffix normalization.
 func IsSonnet55(model string) bool {
 	return normalizeEffortModelID(model) == "claude-sonnet-5-5"
+}
+
+// sonnet5Re captures what follows "claude-sonnet-5" and could make it another
+// model: more digits, or a version number.
+var sonnet5Re = regexp.MustCompile(`claude-sonnet-5(\d*)(?:[-.](\d+))?`)
+
+// IsSonnet5 identifies Sonnet 5 itself in any spelling, with any provider prefix
+// or suffix (us.anthropic.claude-sonnet-5-v1, claude-sonnet-5-thinking). A short
+// number after the 5 is a minor version (5.5, 5-6) and names another model.
+// Eight digits are a release date.
+func IsSonnet5(model string) bool {
+	m := sonnet5Re.FindStringSubmatch(strings.ToLower(model))
+	return m != nil && m[1] == "" && (m[2] == "" || m[2] == "0" || len(m[2]) == 8)
 }
 
 // IsHaiku55 identifies the fixed Haiku 5.5 ID after provider/local suffix normalization.
