@@ -141,7 +141,7 @@ for (const lang of ['zh', 'en'] as const) {
       overflow: Math.max(0, document.documentElement.scrollHeight - innerHeight)
     }))).toEqual({ scroll: 0, overflow: 0 })
     const dialog = page.getByRole('dialog')
-    const guide = page.getByRole('button', { name: /Cloudflare R2/ })
+    const guide = page.getByRole('button', { name: /R2/ })
     await guide.click()
     await expect(dialog).toHaveAccessibleName(/R2/)
     expect(await dialog.locator('.modal-body').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)

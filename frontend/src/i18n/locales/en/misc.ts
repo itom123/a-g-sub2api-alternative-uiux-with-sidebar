@@ -435,7 +435,7 @@ export default {
       fixedCnyPrice: 'Fixed CNY payment total',
       fixedCnyPriceHint: 'Exact total including fees, without exchange-rate conversion. Set 0 to use the legacy price.',
       subscriptionAccess: {
-        title: 'Subscription access list',
+        title: 'Access list',
         description: 'Enable subscription checkout for selected campus accounts, then save. Administrators always have access.',
         placeholder: 'Example: 123; email; ',
         search: 'Find an account by name or email',
@@ -558,7 +558,7 @@ export default {
       paymentConfigDesc: 'Configure payment providers and settings',
       plansPageTitle: 'Subscription plans',
       plansPageDesc: 'Manage subscription plan configuration',
-      tabPlanConfig: 'Plan configuration',
+      tabPlanConfig: 'Configuration',
       tabUserSubs: 'User subscriptions',
       selectGroup: 'Select a group',
       groupRequired: 'Please select a subscription group',

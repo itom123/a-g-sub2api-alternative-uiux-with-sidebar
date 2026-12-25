@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="ag-set glaud-page glaud-admin">
+    <div ref="frame" class="ag-set glaud-page glaud-admin">
       <ViewTabs :model-value="view" id-base="glaud" :tabs="tabs" :label="t('glaud.filter')" @update:model-value="!busy && (view = $event)" />
       <RecordToolbar>
         <template #search><SearchInput v-model="search" :placeholder="t('glaud.searchUsers')" /></template>
@@ -17,7 +17,7 @@
 
       <!-- The list and its foot in one frame; on a narrow screen each record is a frame of its own. -->
       <div v-if="overview || !error" class="glaud-admin-list" :class="{ 'ag-frameless': stacked }">
-        <DataTable :id="`glaud-panel-${view}`" role="tabpanel" :aria-labelledby="`glaud-tab-${view}`" :data-view="view" :columns="columns" :data="overview?.entries || []" :loading="loading" row-key="user_id" selectable :selected-keys="bulk.ids" :selection-label="(entry: AdminEntry) => t('common.selectRow', { name: entry.email })" :actions-count="2" @update:selected-keys="bulk.setIds">
+        <DataTable :id="`glaud-panel-${view}`" :cards="compactCards" role="tabpanel" :aria-labelledby="`glaud-tab-${view}`" :data-view="view" :columns="columns" :data="overview?.entries || []" :loading="loading" row-key="user_id" selectable :selected-keys="bulk.ids" :selection-label="(entry: AdminEntry) => t('common.selectRow', { name: entry.email })" :actions-count="2" @update:selected-keys="bulk.setIds">
           <template #cell-email="{ row }"><span class="ag-cell-lines"><span class="truncate" :title="row.email"><BreakingText :text="row.email" /></span><span v-if="row.username" class="ag-cell-note truncate" :title="row.username">{{ row.username }}</span></span></template>
           <template #cell-reason="{ value }"><RecordName v-if="value" :name="value" /><span v-else>—</span></template>
           <template #cell-requested_at="{ value }"><time v-if="value" :datetime="value">{{ formatDateTimeToMinute(value, locale) }}</time><span v-else>—</span></template>
@@ -56,6 +56,7 @@ import { glaudAPI, httpFailure, type AdminAction, type AdminEntry, type AdminOve
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BulkBand, { type BulkActItem } from '@/components/bulk/BulkBand.vue'
 import { useBulkList } from '@/composables/useBulkList'
+import { useCompactCards } from '@/composables/useCompactCards'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -66,8 +67,12 @@ import '@/components/glaud/glaud.css'
 const { t, locale } = useI18n()
 const auth = useAuthStore()
 const overview = ref<AdminOverview>()
+const frame = ref<HTMLElement | null>(null)
+// Beside the open index the table has too little room for its columns.
+const compactCards = useCompactCards(frame)
 // Below the desktop the table is cards (DataTable), and a card brings its own frame.
-const stacked = useMediaQuery('(max-width: 1023px)')
+const phone = useMediaQuery('(max-width: 1023px)')
+const stacked = computed(() => phone.value || compactCards.value)
 const view = ref<'members' | 'requests'>('members')
 const tabs = computed(() => {
   const waiting = overview.value?.pending ?? 0

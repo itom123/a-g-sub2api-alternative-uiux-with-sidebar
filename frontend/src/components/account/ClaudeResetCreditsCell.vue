@@ -21,9 +21,9 @@
     </template>
     <div v-if="visible || $slots['pre-actions']" class="ag-floor" data-bleed>
       <slot name="pre-actions" />
-      <button v-if="visible" type="button" class="btn btn-secondary" data-testid="claude-reset-count" :disabled="loading || redeeming" :title="countButtonTitle" @click="refresh">
-        <Icon v-if="loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-        {{ t('admin.accounts.claudeResetCredits.count') }}<strong>{{ status ? totalResets : t('admin.accounts.usageWindow.notQueried') }}</strong>
+      <!-- A figure under its name, like the figures of the OpenAI panel: beside it, both broke in two. -->
+      <button v-if="visible" type="button" class="ag-usage-fact" data-testid="claude-reset-count" :disabled="loading || redeeming" :title="countButtonTitle" :aria-busy="loading" @click="refresh">
+        <span>{{ t('admin.accounts.claudeResetCredits.count') }}</span><strong>{{ status ? totalResets : t('admin.accounts.usageWindow.notQueried') }}</strong>
       </button>
       <button v-if="visible" type="button" class="btn btn-primary" data-testid="claude-reset-redeem" :disabled="redeeming || loading || !canRedeem" :title="redeemButtonTitle" @click="openRedeemConfirm">
         <Icon v-if="redeeming" name="loading" size="sm" class="animate-spin" aria-hidden="true" />

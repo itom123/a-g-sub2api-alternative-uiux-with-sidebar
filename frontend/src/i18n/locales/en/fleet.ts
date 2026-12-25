@@ -74,7 +74,7 @@ export default {
   apply: 'Apply to workspace',
   again: 'Apply again',
   discard: 'Discard changes',
-  groupModels: 'Use the fleet\'s models',
+  groupModels: 'Use fleet models',
   membersHint: 'Only approved accounts appear here. Removing access returns the account to the application process.',
   access: 'Access requests',
   accessHint: 'Glaud and ClawHub have separate access rules. New accounts need approval here to use ClawHub.',

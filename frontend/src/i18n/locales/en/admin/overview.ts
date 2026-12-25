@@ -255,7 +255,7 @@ export default {
         deleted: 'Backup deleted'
       },
       r2Guide: {
-        title: 'Cloudflare R2 setup guide',
+        title: 'R2 setup guide',
         step1: {
           title: 'Create an R2 bucket',
           line1: 'Log in to the Cloudflare Dashboard (dash.cloudflare.com), select "R2 Object Storage" from the sidebar',

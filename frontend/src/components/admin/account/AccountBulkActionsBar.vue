@@ -2,8 +2,9 @@
   <!-- The chosen accounts, as the floor of their list (the shared form is components/admin/SelectionBand.vue): how many at the
        left wall, the next larger selections, what can be done, the act that destroys last, and letting go. It opens under the
        rows, so that none of them moves away from the pointer that chooses; where the page itself scrolls it stays at the foot
-       of the window. Twelve rooms make full rows of twelve, six, four or three; the count takes the room of a selection that
-       would change nothing. -->
+       of the window. Twelve rooms make full rows of six, four or three, as many as leave every word on one line
+       (owner, 25 December 2026: "horrible wrapping of texts"); the count takes the room of a selection that would change
+       nothing. What is chosen and what is edited stand on the first rows, with letting go at their end. -->
   <div class="ag-account-bulk-actions" role="group" :aria-label="t('admin.accounts.bulkEdit.title')">
     <div class="ag-tool-room ag-account-selection" :style="{ '--ag-count': 3 - Number(choosesPage) - Number(choosesAll) }">
       <p role="status">{{ selectedIds.length === 0 ? t('admin.accounts.bulkEdit.title') : t(allResultsSelected ? 'admin.accounts.bulkActions.selectedAll' : 'admin.accounts.bulkActions.selected', { count: selectedIds.length }) }}</p>
@@ -67,14 +68,16 @@ const choosesAll = computed(() => !props.allResultsSelected && props.totalResult
 :root body .mobile-mode .ag-account-selection:not(#ag):not(#ag):not(#ag) { padding-inline: 0; }
 :root body .ag-account-selection:not(#ag):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @container (min-width: 344px) { :root body .ag-account-selection:not(#ag):not(#ag) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@container (min-width: 560px) { :root body .ag-account-selection:not(#ag):not(#ag) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-@container (min-width: 1080px) { :root body .ag-account-selection:not(#ag):not(#ag) { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
+/* "Disable scheduling" needs 140px with its air. */
+@container (min-width: 920px) { :root body .ag-account-selection:not(#ag):not(#ag) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 :root body .ag-account-selection > p:not(#ag):not(#ag) { grid-column: span var(--ag-count) !important; display: flex; align-items: center; justify-content: center; min-height: var(--ag-band); margin: 0; padding: var(--ag-space-02); font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); text-align: center; text-wrap: balance; }
 .ag-account-selection > .ag-bulk-tools { display: contents; }
 /* A room is as high as the longest label beside it. A Chinese label takes its second line at a bracket, not inside a word. */
 :root body .ag-account-selection .btn:not(#ag):not(#ag) { height: auto !important; min-height: var(--ag-control) !important; padding: var(--ag-line) var(--ag-space-02) !important; font-size: var(--ag-type-caption) !important; line-height: var(--ag-lead-caption); white-space: normal; text-align: center; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
-/* On two rows and more, how many and letting go share the first one. */
-@container (max-width: 559px) { .ag-account-selection > .ag-bulk-tools > .btn { order: 1; } }
+/* Letting go ends the first row: after the two edits where six stand in a row, before them where four do. */
+.ag-account-selection > .ag-bulk-tools > .btn:nth-child(n + 3) { order: 2; }
+.ag-account-selection > .btn:last-child { order: 1; }
+@container (max-width: 919px) { .ag-account-selection > .ag-bulk-tools > .btn { order: 2; } }
 /* Four rooms on a phone are narrow: six Chinese characters need the air at the sides. */
 @container (max-width: 559px) { :root body .ag-account-selection .btn:not(#ag):not(#ag) { padding-inline: var(--ag-space-01) !important; } }
 </style>

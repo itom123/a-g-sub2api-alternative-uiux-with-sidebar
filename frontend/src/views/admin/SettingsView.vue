@@ -1555,7 +1555,7 @@
               </div>
               <SetSection :level="3" :title="t('admin.settings.gatewayForwarding.codexFingerprintSignals')" bare>
                 <div class="ag-sections">
-                  <div v-if="codexFingerprintRows.length" class="settings-ledger" style="--settings-fields: 1fr 2fr 1fr">
+                  <div v-if="codexFingerprintRows.length" class="settings-ledger" style="--settings-fields: minmax(10.5rem, 1fr) 2fr minmax(10.5rem, 1fr)">
                     <div class="settings-ledger-head" aria-hidden="true">
                       <span></span>
                       <span>{{ t("admin.settings.gatewayForwarding.codexFpTypeName") }}</span>
@@ -2917,7 +2917,7 @@
           <!-- Switching a provider off here also stops its running instances at once: said before it is done. -->
           <SetSection v-if="form.payment_enabled" :level="2" :title="t('admin.settings.payment.enabledPaymentTypes')" bare>
             <div class="ag-sections">
-              <div class="ag-rooms settings-switches" style="--ag-rooms: 5" role="group" :aria-label="t('admin.settings.payment.enabledPaymentTypes')">
+              <div class="ag-rooms settings-switches settings-providers" style="--ag-rooms: 5" role="group" :aria-label="t('admin.settings.payment.enabledPaymentTypes')">
                 <SettingRow v-for="pt in allPaymentTypes" :key="pt.value" :label="pt.label" :control-id="`${fieldId}-payment-type-${pt.value}`">
                   <Toggle :id="`${fieldId}-payment-type-${pt.value}`" compact :aria-label="pt.label" :model-value="isPaymentTypeEnabled(pt.value)" @update:model-value="togglePaymentType(pt.value)" />
                 </SettingRow>
@@ -8009,6 +8009,12 @@ watch(
 :root body .settings-code:not(#ag) { display: block; padding: var(--ag-space-03) var(--ag-space-05); border: 1px solid var(--ag-rule); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; user-select: all; }
 /* Switches side by side in equal rooms; on a narrow frame they are rows. */
 :root body .settings-switches > .ag-setting:not(#ag) { min-height: var(--ag-band); padding: var(--ag-space-02) var(--ag-space-06); background: var(--ag-paper); }
+/* Five names with their switches need 900px: beside the open index they stand three over two, so that no switch covers a name. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .settings-providers { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .settings-providers > :nth-child(-n + 3) { grid-column: span 2; }
+  .settings-providers > :nth-child(n + 4) { grid-column: span 3; }
+}
 .settings-ledger-row.settings-sync-row, .settings-ledger-head.settings-sync-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .settings-sync-row > .settings-ledger-room > .ag-setting { padding: 0 var(--ag-pad-room) !important; }
 .settings-ledger-head.settings-sync-row > :first-child { padding-inline-start: var(--ag-pad-room) !important; }

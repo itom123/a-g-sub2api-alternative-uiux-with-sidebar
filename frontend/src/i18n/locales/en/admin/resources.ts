@@ -312,7 +312,7 @@ export default {
         affiliate_balance: 'Balance (affiliate)',
         admin_concurrency: 'Concurrency (admin)'
       },
-      selectGroupPlaceholder: 'Choose a subscription group',
+      selectGroupPlaceholder: 'Choose a group',
       validityDays: 'Subscription days',
       codeExpiry: 'Code expires',
       expiryNever: 'Never',

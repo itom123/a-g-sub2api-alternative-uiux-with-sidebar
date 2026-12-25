@@ -55,7 +55,7 @@ export default {
           title: 'Site billing mode',
           label: 'Purchase options',
           options: {
-            rechargeAndSubscription: 'Recharge & subscription',
+            rechargeAndSubscription: 'Both',
             rechargeOnly: 'Recharge only',
             subscriptionOnly: 'Subscription only',
           },
@@ -82,7 +82,7 @@ export default {
         riskControl: {
           title: 'Risk control',
           description: 'Enable the content moderation menu and gateway audit entry point. Disabled by default.',
-          configureLink: 'Open moderation',
+          configureLink: 'Moderation',
           enabled: 'Enable risk control',
           enabledHint: 'When off, the admin sidebar entry is hidden and gateway moderation is skipped.',
           cyberSessionBlock: 'Cyber session auto-block',
@@ -1159,8 +1159,8 @@ export default {
         tierUltrafast: 'ultrafast',
         tierFlex: 'flex',
         action: 'Action',
-        actionPass: 'Pass (keep service_tier)',
-        actionFilter: 'Filter (remove service_tier)',
+        actionPass: 'Keep service_tier',
+        actionFilter: 'Remove service_tier',
         actionForcePriority: 'Force priority (fast)',
         actionBlock: 'Block (reject request)',
         scope: 'Scope',
