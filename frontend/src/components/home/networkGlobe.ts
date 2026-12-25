@@ -20,10 +20,17 @@ export interface City {
   note?: string
   /** The one the picture is about: larger, always ringed, its name always on the right. */
   main?: boolean
+  /** How it is there now: the mark, its line and its note take the colour of that signal; without news they fade. */
+  tone?: 'warn' | 'crit' | 'off'
   /** How far the place may be from the point, in km. A wide one is drawn as the circle it is, with an open mark in its middle. */
   reach?: number
 }
-export interface GlobePlan { cities: City[]; lines: Array<[string, string]> }
+export interface GlobePlan {
+  cities: City[]
+  lines: Array<[string, string]>
+  /** What stands exactly in the middle at the start, when no city is the main one. From there the earth turns. */
+  front?: { lat: number; lon: number }
+}
 export const CITIES: City[] = [
   { code: 'LON', lat: 51.51, lon: -0.13 },
   { code: 'AMS', lat: 52.37, lon: 4.9 },
@@ -35,7 +42,7 @@ export const CITIES: City[] = [
 /** Pairs of cities; no city is marked as more than another. */
 export const LINES: GlobePlan['lines'] = [['LON', 'AMS'], ['LON', 'LAX'], ['LON', 'SIN'], ['LON', 'OSA'], ['SHA', 'LAX'], ['SHA', 'OSA'], ['SHA', 'SIN']]
 
-export interface GlobeInk { ink: string; paper: string; line: string; ghostA: string; ghostB: string; font: string }
+export interface GlobeInk { ink: string; paper: string; line: string; warn?: string; crit?: string; ghostA: string; ghostB: string; font: string }
 export interface GlobeFrame { /** Seconds since the start. */ time: number; phase: GlitchPhase; tick: number; /** One picture that stays: every name is written out. */ still?: boolean; /** Where it has turned to and how far it leans, in radians; without them it turns by itself. */ turn?: number; tilt?: number }
 
 type Point = [number, number, number]
@@ -48,8 +55,10 @@ const TURN = 48 // seconds for one turn
 const START = 20 * RAD
 const RAMP = ' .:-=+*#%@'
 const SIGNS = '01<>/\\|{}[]$#%&*+=~^?!'
+/** How far the earth turns in some seconds, in radians. */
+export const turned = (seconds: number) => (seconds / TURN) * 2 * Math.PI
 /** The turn of an earth nobody steers. */
-export const spin = (time: number) => START - (time / TURN) * 2 * Math.PI
+export const spin = (time: number) => START - turned(time)
 /** The turn and the lean that bring a place to the front, a little above the middle. */
 export const facing = (lat: number, lon: number) => ({ turn: -lon * RAD, tilt: Math.min(40, Math.max(-30, lat - 12)) * RAD })
 
@@ -99,7 +108,8 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
     // Two places in one city have no way between them to draw.
     if (angle < 0.01) return []
     const steps = Math.max(10, Math.round(angle / RAD / 1.6))
-    return [{ from, to, points: arc(p, q, steps), period: 2.6 + angle * 1.7, offset: noise(index + 3) }]
+    const tone = cities[from]!.tone ?? cities[to]!.tone
+    return [{ from, to, tone, points: arc(p, q, steps), period: 2.6 + angle * 1.7, offset: noise(index + 3) }]
   })
 
   const main = cities.find((city) => city.main)
@@ -295,10 +305,11 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
     // ---- the lines: dots that rise over the ground, and signs that run along them both ways
     const seen = ([x, y, z]: Point) => z > 0 || Math.hypot(x - middle, y - middle) > radius * 1.02
     const arrivals = new Map<number, number>()
-    context.fillStyle = ink.line
+    const toned = (tone: City['tone']) => (tone === 'crit' && ink.crit) || (tone === 'warn' && ink.warn) || (tone === 'off' ? ink.ink : ink.line)
     for (const line of lines) {
       const points = line.points.map(project)
-      context.globalAlpha = 0.75
+      context.fillStyle = toned(line.tone)
+      context.globalAlpha = line.tone === 'off' ? 0.3 : 0.75
       context.beginPath()
       points.forEach((point, i) => {
         if (!i || i === points.length - 1 || !seen(point)) return
@@ -307,6 +318,8 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
         context.arc(point[0], point[1], reach, 0, 6.2832)
       })
       context.fill()
+      // Nothing runs along a line that fails or is not known.
+      if (line.tone === 'crit' || line.tone === 'off') continue
       for (const back of [false, true]) {
         const way = ringed(frame.time / line.period + line.offset + (back ? 0.53 : 0)) * 1.3
         if (way > 1) { arrivals.set(back ? line.from : line.to, (way - 1) / 0.3); continue }
@@ -357,7 +370,8 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
       const covered = touches(city, spot)
       const pulse = arrivals.get(index) ?? (city.main ? ringed(frame.time / 1.8) : undefined)
       const { side, since, at } = names[index]!
-      context.strokeStyle = ink.line
+      const own = toned(city.tone)
+      context.strokeStyle = own
       if (pulse !== undefined && city !== wide && !covered) {
         const reach = half + pulse * half * 4
         context.globalAlpha = (1 - pulse) * near
@@ -390,7 +404,8 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
         const code = context.measureText(city.code).width + 8
         context.fillText(scramble(city.code, 0), from, at)
         if (full) {
-          context.globalAlpha = near * 0.62
+          context.globalAlpha = near * (city.tone && city.tone !== 'off' ? 1 : 0.62)
+          if (city.tone && city.tone !== 'off') context.fillStyle = own
           context.font = `400 ${letter}px ${ink.font}`
           context.fillText(scramble(coordinates, 3), from + side * code, at)
           context.font = `600 ${letter}px ${ink.font}`
@@ -400,8 +415,8 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
       context.globalAlpha = near
       context.fillStyle = ink.paper
       context.fillRect(x - half - 2, y - half - 2, half * 2 + 4, half * 2 + 4)
-      context.fillStyle = ink.line
-      if (city === wide) context.strokeRect(x - half + 0.5, y - half + 0.5, half * 2 - 1, half * 2 - 1)
+      context.fillStyle = own
+      if (city === wide || city.tone === 'off') context.strokeRect(x - half + 0.5, y - half + 0.5, half * 2 - 1, half * 2 - 1)
       else context.fillRect(x - half, y - half, half * 2, half * 2)
     }
     context.globalAlpha = 1

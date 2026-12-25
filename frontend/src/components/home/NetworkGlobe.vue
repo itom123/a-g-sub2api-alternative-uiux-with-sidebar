@@ -6,7 +6,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import { useGlitchClock } from '@/components/brand/glitchClock'
-import { createGlobe, facing, spin, type GlobeInk, type GlobePlan } from './networkGlobe'
+import { createGlobe, facing, spin, turned, type GlobeInk, type GlobePlan } from './networkGlobe'
 
 const props = defineProps<{
   /** What it shows instead of the six planned cities. Its main city comes to the front and stays in sight. */
@@ -44,6 +44,13 @@ let held: { turn: number; tilt: number } | undefined
 let since = 0
 
 function steer(passed: number) {
+  const front = props.plan?.front
+  if (front) {
+    // It starts with everything in sight and turns from there.
+    held ??= { turn: (-front.lon * Math.PI) / 180, tilt: (front.lat * Math.PI) / 180 }
+    if (!still()) held = { ...held, turn: held.turn - turned(passed) }
+    return
+  }
   const main = props.plan?.cities.find((city) => city.main)
   if (!main) { held = undefined; return }
   const goal = facing(main.lat, main.lon)
@@ -59,7 +66,7 @@ function steer(passed: number) {
 function readInk() {
   const style = getComputedStyle(canvas.value!)
   const token = (name: string) => style.getPropertyValue(name).trim()
-  ink = { ink: token('--ag-ink'), paper: token('--ag-paper'), line: token('--ag-good-ink'), ghostA: token('--ag-zone-money'), ghostB: token('--ag-zone-connect'), font: token('--ag-font-mono') || 'monospace' }
+  ink = { ink: token('--ag-ink'), paper: token('--ag-paper'), line: token('--ag-good-ink'), warn: token('--ag-warn-ink'), crit: token('--ag-crit-ink'), ghostA: token('--ag-zone-money'), ghostB: token('--ag-zone-connect'), font: token('--ag-font-mono') || 'monospace' }
 }
 
 function paint() {

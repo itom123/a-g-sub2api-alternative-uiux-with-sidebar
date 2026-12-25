@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <TablePageLayout ref="keyPage" class="ag-keys-page" :cards="compactCards" :data-columns="byWords ? 'words' : undefined">
+    <TablePageLayout ref="keyPage" class="ag-keys-page" :style="{ '--ag-dock': docked && dockHeight ? `${dockHeight}px` : undefined }" :cards="compactCards" :data-columns="byWords ? 'words' : undefined">
       <template #filters>
         <div class="ag-keys-filters">
           <RecordToolbar>
@@ -88,8 +88,6 @@
               </PhoneFilterDisclosure>
             </template>
           </RecordToolbar>
-          <!-- On a narrow screen the routes stand over the records, in a frame of their own. -->
-          <EndpointPopover v-if="hasEndpoints && !desktop" class="ag-frame" :api-base-url="publicSettings?.api_base_url || ''" :custom-endpoints="publicSettings?.custom_endpoints || []" />
         </div>
       </template>
 
@@ -293,9 +291,13 @@
           @update:pageSize="handlePageSizeChange"
         />
         <!-- Where the keys are used: the plate at the foot of the frame, in view however long the list is -->
-        <EndpointPopover v-if="hasEndpoints && desktop" :api-base-url="publicSettings?.api_base_url || ''" :custom-endpoints="publicSettings?.custom_endpoints || []" />
+        <EndpointPopover v-if="hasEndpoints && !docked" :api-base-url="publicSettings?.api_base_url || ''" :custom-endpoints="publicSettings?.custom_endpoints || []" />
       </template>
     </TablePageLayout>
+
+    <!-- Records scroll with the page, so there the plate stands at the foot of the window instead, in view all the same
+         (owner, 25 December 2026: it stayed in view on a wide screen and not on a narrow one). -->
+    <EndpointPopover v-if="hasEndpoints && docked" ref="dock" dock :fold="bulk.ids.length > 0" class="ag-frame" :api-base-url="publicSettings?.api_base_url || ''" :custom-endpoints="publicSettings?.custom_endpoints || []" />
 
     <!-- Create and edit: one set (ag-composition.css §12). The provider's four rooms open onto the fields they decide.
          Every option is a setting: its name at the left wall, its switch at the right, its fields under it when it is on. -->
@@ -881,6 +883,10 @@ const keyPage = ref<InstanceType<typeof TablePageLayout> | null>(null)
 const { width: pageWidth } = useElementSize(keyPage)
 const desktop = useMediaQuery('(min-width: 1024px)')
 const compactCards = useCompactCards(keyPage)
+const docked = computed(() => compactCards.value || !desktop.value)
+const dock = ref<InstanceType<typeof EndpointPopover> | null>(null)
+// What is chosen stands on the plate, not under it (SelectionBand.vue).
+const { height: dockHeight } = useElementSize(dock, undefined, { box: 'border-box' })
 const foldKey = computed(() => desktop.value && pageWidth.value >= 900 && isColumnVisible('key'))
 const columns = computed<Column[]>(() =>
   allColumns.value.filter(col => ALWAYS_VISIBLE_COLUMNS.has(col.key) ||

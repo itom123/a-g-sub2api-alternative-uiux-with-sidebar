@@ -201,14 +201,17 @@ export default {
     apiStatus: {
       title: 'API 状态',
       hour: '近一小时',
-      passed: '通过数',
       now: '当前',
       pass: '正常',
-      fail: '失败',
+      part: '部分异常',
+      fail: '异常',
       unknown: '暂无',
       missing: '暂无数据',
-      checked: '检测时间 {time}',
-      help: '每格代表五分钟。出现失败时显示红色，缺少数据时显示灰色。通过数为检测通过次数与实际检测总次数之比。'
+      checked: '{time} 检测',
+      how: { pass: '访问正常', part: '部分网络无法访问', fail: '无法访问', unknown: '没有检测' },
+      took: '响应 {ms} 毫秒',
+      strip: '近一小时每五分钟检测一次：{well} 次正常，{not} 次有异常',
+      help: '每格代表五分钟。绿色为访问正常，黄色为部分网络无法访问，红色为无法访问，灰色为没有检测。'
     },
     dashboard: '仪表盘',
     announcements: '公告',

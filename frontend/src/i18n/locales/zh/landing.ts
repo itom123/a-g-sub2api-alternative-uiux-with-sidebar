@@ -10,6 +10,7 @@ export default {
     switchToLight: '切换到浅色模式',
     switchToDark: '切换到深色模式',
     dashboard: '控制台',
+    live: { command: 'agctl status --live', pass: 'API 全部正常', part: 'API 部分异常', fail: 'API 异常', unknown: 'API 数据不全' },
     login: '登录',
     getStarted: '立即开始',
     goToDashboard: '进入控制台',

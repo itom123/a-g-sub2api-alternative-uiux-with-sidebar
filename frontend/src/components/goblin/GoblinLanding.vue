@@ -10,7 +10,7 @@
       </nav>
     </header>
     <main class="ag-landing-main">
-      <IpCheckTerminal />
+      <IpCheckTerminal :live="auth.isAuthenticated" />
     </main>
     <footer>&copy; {{ year }} {{ app.siteName }}</footer>
   </div>

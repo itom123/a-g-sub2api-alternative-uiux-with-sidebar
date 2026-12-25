@@ -201,14 +201,17 @@ export default {
     apiStatus: {
       title: 'API status',
       hour: 'Last hour',
-      passed: 'Passed',
       now: 'Now',
       pass: 'Pass',
+      part: 'Partial',
       fail: 'Fail',
       unknown: 'N/A',
       missing: 'No data',
       checked: 'Checked at {time}',
-      help: 'Each bar covers five minutes. A failed check marks the bar red. Grey marks missing checks. The count shows passed checks out of all recorded checks.'
+      how: { pass: 'Reachable', part: 'Unreachable for some networks', fail: 'Unreachable', unknown: 'Not checked' },
+      took: '{ms} ms response',
+      strip: 'Last hour in five-minute checks: {well} good, {not} with problems',
+      help: 'Each cell covers five minutes. Green was reachable, yellow was unreachable for some networks, red was unreachable. Grey was not checked.'
     },
     dashboard: 'Dashboard',
     announcements: 'Announcements',
