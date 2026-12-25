@@ -848,7 +848,7 @@ The owner, 5 December: "Later you will receive a message from another agent abou
 | 6. Available and frozen funds | They are listed on separate lines, with no double deduction (PR 52's rule). |
 | 7. A wallet charge is not proof of fallback | It is shown as information, with PR 52's note, never as a fallback. |
 
-**25 December 2026:** the owner asked for something useful there or nothing. One charge read ¥0.00, and 用量与余额 already gives today's spend and how long the balance lasts, so the wallet-charge notice (近期钱包扣款) is gone. Boundary 7 holds: no charge is shown, and no fallback is claimed.
+**25 December 2026:** the owner asked for something useful there or nothing. One charge read ¥0.00, and 用量与余额 already gives the spend for the chosen period and how long the balance lasts, so the wallet-charge notice (近期钱包扣款) is gone. Boundary 7 holds: no charge is shown, and no fallback is claimed.
 
 **Product and backend suggestions** (not in this design; the handoff asks for them to be listed apart):
 - **Record why a wallet charge happened.** A usage row could say whether it was a subscription fallback or a wallet-only request. Then the records could say "fallback" when that is true. Today the ledger has no such field, so nothing claims it.
