@@ -22,6 +22,7 @@ func namesTestBilling(t *testing.T) *BillingService {
 		"claude-fable-5-2":        {8, 40},
 		"claude-haiku-4-5":        {1, 5},
 		"claude-haiku-5-5":        {0.1, 0.5},
+		"claude-mythos-preview":   {10, 50},
 		"claude-opus-4-8":         {5, 25},
 		"claude-opus-5-5":         {4.4, 22},
 		"claude-opus-5-6":         {4, 20},
@@ -85,16 +86,17 @@ func TestAModelHasOnePriceHoweverItsNameIsWritten(t *testing.T) {
 		"haiku":                  "claude-haiku-5-5",
 		"deepseek-pro":           "deepseek-v4-pro",
 		// Endings that do not change the model.
-		"claude-haiku-4-5-thinking":  "claude-haiku-4-5",
-		"claude-haiku-4-5[1m]":       "claude-haiku-4-5",
-		"claude-fable-5-preview":     "claude-fable-5",
-		"gemini-3.8-flash-cyber-low": "gemini-3.8-flash-cyber",
-		"gpt-audio-high":             "gpt-audio",
-		"gpt-audio-latest":           "gpt-audio",
-		"o3-mini-high":               "o3-mini",
-		"kimi-k3[1m]":                "kimi-k3",
-		"vendor/grok-4.7-thinking":   "grok-4.7",
-		"grok-4.7-fast-thinking":     "grok-4.7-fast",
+		"claude-haiku-4-5-thinking":             "claude-haiku-4-5",
+		"claude-haiku-4-5[1m]":                  "claude-haiku-4-5",
+		"gemini-3.8-flash-cyber-low":            "gemini-3.8-flash-cyber",
+		"gemini-3.8-flash-cyber-preview":        "gemini-3.8-flash-cyber",
+		"vendor/claude-mythos-preview-thinking": "claude-mythos-preview",
+		"gpt-audio-high":                        "gpt-audio",
+		"gpt-audio-latest":                      "gpt-audio",
+		"o3-mini-high":                          "o3-mini",
+		"kimi-k3[1m]":                           "kimi-k3",
+		"vendor/grok-4.7-thinking":              "grok-4.7",
+		"grok-4.7-fast-thinking":                "grok-4.7-fast",
 		// Other ways to write a Claude name.
 		"claude-haiku-4.5":                            "claude-haiku-4-5",
 		"claude-4-5-haiku":                            "claude-haiku-4-5",
@@ -126,7 +128,7 @@ func TestNameResolutionKeepsDifferentModelsApart(t *testing.T) {
 	_, err := billing.GetModelPricing("mistral-medium")
 	require.ErrorIs(t, err, ErrModelPricingUnavailable, `"medium" is a model size here, not an effort level`)
 
-	for _, name := range []string{"claude-haiku-4-5-fast", "gpt-audio-mini"} {
+	for _, name := range []string{"claude-haiku-4-5-fast", "gpt-audio-mini", "claude-fable-5-2-preview", "vendor/claude-opus-5-5-preview"} {
 		require.Empty(t, billing.pricingService.ListedModelName(name), name)
 	}
 }

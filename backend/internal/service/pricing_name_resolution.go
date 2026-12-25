@@ -21,8 +21,10 @@ var (
 		regexp.MustCompile(`-v\d+:\d+$`),
 		regexp.MustCompile(`@[a-z0-9]+$`),
 		regexp.MustCompile(`-(?:\d{8}|\d{4}-\d{2}-\d{2})$`),
-		regexp.MustCompile(`-(?:latest|thinking|preview|tiered|openai-compact)$`),
+		regexp.MustCompile(`-(?:latest|thinking|tiered|openai-compact)$`),
 	}
+	// Not for a Claude name: there a preview is another model.
+	pricingPreviewPattern      = regexp.MustCompile(`-preview$`)
 	pricingEffortPattern       = regexp.MustCompile(`-(?:none|minimal|low|medium|high|xhigh|max)$`)
 	pricingEffortFamilyPattern = regexp.MustCompile(`(?:^|[/.])(?:claude|gpt|gemini|grok|codex)-`)
 
@@ -55,6 +57,9 @@ func respellModel(name string) []string {
 	out := []string{lastSegment(name), pricingVendorPrefixPattern.ReplaceAllString(name, "")}
 	for _, ending := range pricingEndingPatterns {
 		out = append(out, ending.ReplaceAllString(name, ""))
+	}
+	if !strings.Contains(name, "claude") {
+		out = append(out, pricingPreviewPattern.ReplaceAllString(name, ""))
 	}
 	// An effort level only for a family that has effort levels, or when what is
 	// left still has a version: "mistral-medium" is a model.
@@ -111,11 +116,12 @@ func (s *PricingService) listedKeyLocked(model string) string {
 			return key
 		}
 	}
-	// A Claude name can have other words after its line and version. "fast" is
-	// not one of them: fast mode has its own price.
+	// A Claude name can have other words after its line and version. "fast" and
+	// "preview" are not among them: fast mode has its own price, and a preview is
+	// another model.
 	for _, spelling := range spellings {
 		m := claudeLineVersionPattern.FindStringSubmatch(spelling)
-		if m == nil || strings.Contains(model, "-fast") {
+		if m == nil || strings.Contains(model, "-fast") || strings.Contains(model, "-preview") {
 			continue
 		}
 		if m[2] == "" {
