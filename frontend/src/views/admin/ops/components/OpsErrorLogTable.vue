@@ -290,33 +290,33 @@ function formatSmartMessage(msg: string): string {
 :root body .ops-message:not(#ag) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .ag-cell-lines { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 /* The time leads the ops list and needs little; what went wrong needs the room; the one mark at the end needs none. */
-:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='created_at']):not(#ag):not(#ag) { width: 156px; }
-:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='message']):not(#ag):not(#ag) { width: auto; }
-:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='user']):not(#ag):not(#ag) { width: 15%; }
-:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='account']):not(#ag):not(#ag) { width: 11%; }
-:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='model']):not(#ag):not(#ag) { width: 18%; }
-:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='category']):not(#ag):not(#ag) { width: 116px; }
-:root body [data-summary] :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='status']):not(#ag):not(#ag) { width: 96px; }
+:root body [data-summary] :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='created_at']):not(#ag):not(#ag) { width: 156px; }
+:root body [data-summary] :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='message']):not(#ag):not(#ag) { width: auto; }
+:root body [data-summary] :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='user']):not(#ag):not(#ag) { width: 15%; }
+:root body [data-summary] :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='account']):not(#ag):not(#ag) { width: 11%; }
+:root body [data-summary] :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='model']):not(#ag):not(#ag) { width: 18%; }
+:root body [data-summary] :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='category']):not(#ag):not(#ag) { width: 116px; }
+:root body [data-summary] :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='status']):not(#ag):not(#ag) { width: 96px; }
 :root body .ops-errors :deep(.table-wrapper tr > [data-column='actions']):not(#ag):not(#ag) { width: calc(var(--ag-space-11) + var(--ag-space-03)); }
 /* The eight columns the page's list opens with: a time and a category keep to one line, a model says more of its name. */
-:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='user']):not(#ag):not(#ag) { width: 18%; }
-:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='model']):not(#ag):not(#ag) { width: 16%; }
-:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='status']):not(#ag):not(#ag) { width: 9%; }
-:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='message']):not(#ag):not(#ag) { width: 15%; }
-:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='created_at']):not(#ag):not(#ag) { width: 13%; }
+:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='user']):not(#ag):not(#ag) { width: 18%; }
+:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='model']):not(#ag):not(#ag) { width: 16%; }
+:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='status']):not(#ag):not(#ag) { width: 9%; }
+:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='message']):not(#ag):not(#ag) { width: 15%; }
+:root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='created_at']):not(#ag):not(#ag) { width: 13%; }
 /* In a window under 1400px a state, a category and a time keep the width of their longest word, and what went wrong has the rest. */
 @media (max-width: 1399px) {
-  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='user']):not(#ag):not(#ag) { width: 17%; }
-  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='account']):not(#ag):not(#ag) { width: 110px; }
-  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='model']):not(#ag):not(#ag) { width: 168px; }
-  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='category']):not(#ag):not(#ag) { width: 116px; }
-  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='status']):not(#ag):not(#ag) { width: 96px; }
-  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='message']):not(#ag):not(#ag) { width: auto; }
-  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not(:has(th:nth-child(9))) tr > [data-column='created_at']):not(#ag):not(#ag) { width: 92px; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='user']):not(#ag):not(#ag) { width: 17%; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='account']):not(#ag):not(#ag) { width: 110px; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='model']):not(#ag):not(#ag) { width: 168px; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='category']):not(#ag):not(#ag) { width: 116px; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='status']):not(#ag):not(#ag) { width: 96px; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='message']):not(#ag):not(#ag) { width: auto; }
+  :root body .ops-errors:not([data-summary]) :deep(.table-wrapper table:not([data-cols~='9']) tr > [data-column='created_at']):not(#ag):not(#ag) { width: 92px; }
 }
 /* From nine columns on the list scrolls sideways, each column as wide as what it holds, a name at most 240px. */
-:root body .ops-errors :deep(.table-wrapper table:has(th:nth-child(9))):not(#ag):not(#ag) { width: max-content; min-width: 100%; table-layout: auto; }
-:root body .ops-errors :deep(.table-wrapper table:has(th:nth-child(9)) tr > [data-column]:not([data-column='actions'])):not(#ag):not(#ag):not(#ag) { width: auto; }
-:root body .ops-errors :deep(.table-wrapper table:has(th:nth-child(9)) tr > [data-column]:not(:first-child, [data-column='actions'])):not(#ag):not(#ag):not(#ag) { padding-inline: var(--ag-space-04) !important; }
-:root body .ops-errors :deep(.table-wrapper table:has(th:nth-child(9)) :is(.ops-one-line, .usage-user > span, .ops-message)):not(#ag):not(#ag) { max-width: 240px; }
+:root body .ops-errors :deep(.table-wrapper table[data-cols~='9']):not(#ag):not(#ag) { width: max-content; min-width: 100%; table-layout: auto; }
+:root body .ops-errors :deep(.table-wrapper table[data-cols~='9'] tr > [data-column]:not([data-column='actions'])):not(#ag):not(#ag):not(#ag) { width: auto; }
+:root body .ops-errors :deep(.table-wrapper table[data-cols~='9'] tr > [data-column]:not(:first-child, [data-column='actions'])):not(#ag):not(#ag):not(#ag) { padding-inline: var(--ag-space-04) !important; }
+:root body .ops-errors :deep(.table-wrapper table[data-cols~='9'] :is(.ops-one-line, .usage-user > span, .ops-message)):not(#ag):not(#ag) { max-width: 240px; }
 </style>

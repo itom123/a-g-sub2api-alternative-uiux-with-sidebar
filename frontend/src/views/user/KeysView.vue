@@ -630,7 +630,7 @@
     />
 
     <!-- Group Selector Dropdown (Teleported to body to avoid overflow clipping) -->
-    <Teleport to="body">
+    <Teleport :to="floatingLayer()">
       <div
         v-if="groupSelectorKeyId !== null"
         id="ag-key-group-picker"
@@ -701,6 +701,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import RecordName from '@/components/common/RecordName.vue'
 import { keepTabInDialog } from '@/utils/dialogFocus'
 import Toggle from '@/components/common/Toggle.vue'

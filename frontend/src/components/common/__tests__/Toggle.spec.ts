@@ -38,3 +38,10 @@ it('keeps the supplied label beside the same track as the default label', () => 
   expect(wrapper.get('.ag-switch-label').text()).toBe('Model A')
   expect(wrapper.find('.ag-switch-track').exists()).toBe(true)
 })
+
+it('names the row it stands in, for the stylesheet, until it leaves', async () => {
+  const wrapper = mount({ components: { Toggle }, props: ['on'], template: '<div><p>Name</p><Toggle v-if="on" :model-value="true" /></div>' }, { props: { on: true } })
+  expect(wrapper.attributes()).toHaveProperty('data-switch-row')
+  await wrapper.setProps({ on: false })
+  expect(wrapper.attributes()).not.toHaveProperty('data-switch-row')
+})

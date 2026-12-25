@@ -13,7 +13,7 @@
 
     <!-- Teleport to body so the popover is not clipped by overflow-hidden ancestors. Fixed-position coords are computed from
          the trigger's bounding rect; re-measured on enter / scroll / resize. -->
-    <Teleport to="body">
+    <Teleport :to="floatingLayer()">
       <div v-if="show" :id="popoverId" ref="popoverEl" role="tooltip" class="ag-help-tooltip model-chip-panel" :style="popoverStyle">
         <p v-if="!model.pricing">{{ model.pricing_hidden ? t('catalog.unpublished') : noPricingLabel }}</p>
         <template v-else>
@@ -40,6 +40,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PricingRow from './PricingRow.vue'

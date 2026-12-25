@@ -195,14 +195,14 @@
               <div class="space-y-1" data-testid="group-subscription-details">
                 <div class="font-medium">{{ t("admin.groups.subscription.subscription") }}</div>
                 <div v-if="row.weekly_limit_usd" class="whitespace-nowrap" data-testid="group-subscription-weekly">
-                  <span v-if="subscriptionUsageLoading">—</span>
+                  <span v-if="subscriptionUsageLoading && !subscriptionUsageMap.size">—</span>
                   <span v-else>{{ formatUsd(subscriptionUsageMap.get(row.id)?.weekly_usage_usd ?? 0) }}</span>
                   / {{ formatUsd(row.weekly_limit_usd) }}/{{ t("admin.groups.limitWeek") }}
                 </div>
                 <div v-else>{{ t("admin.groups.limitWeek") }}: {{ t("admin.groups.subscription.noLimit") }}</div>
                 <div>
                   {{ t("admin.groups.subscription.activePacks") }}
-                  <span class="ml-1 font-medium">{{ subscriptionUsageLoading ? "—" : subscriptionUsageMap.get(row.id)?.active_subscriptions ?? 0 }}</span>
+                  <span class="ml-1 font-medium">{{ subscriptionUsageLoading && !subscriptionUsageMap.size ? "—" : subscriptionUsageMap.get(row.id)?.active_subscriptions ?? 0 }}</span>
                 </div>
               </div>
             </HelpTooltip>
@@ -271,7 +271,7 @@
           <!-- Today, yesterday and total on one line; the header names them and the hover repeats them, so the row stays one
                line tall (owner, 6 December: the groups table took "way too much space vertically"). -->
           <template #cell-usage="{ row, mobile }">
-            <span v-if="usageLoading" class="text-xs text-gray-400">—</span>
+            <span v-if="usageLoading && !usageMap.size" class="text-xs text-gray-400">—</span>
             <span v-else class="ag-group-usage" role="group" data-testid="group-usage" :title="usageSummary(row)" :aria-label="usageSummary(row)">
               <template v-for="(amount, index) in usageAmounts(row, mobile)" :key="index">
                 <span v-if="index" class="ag-group-usage-sep" aria-hidden="true">/</span>
@@ -4010,7 +4010,7 @@ onMounted(() => {
   :root body .groups-list :deep(td .ag-group-usage:not(#ag):not(#ag):not(#ag)), :root body .groups-list :deep(td .ag-group-usage > span:not(#ag):not(#ag):not(#ag)) { font-size: var(--ag-type-caption); }
 }
 /* With the number or the platform switched on the list is as wide as its words: a long name leaves the amounts their room. */
-:root body .groups-list :deep(table:has(th:nth-child(10)) td .group-name) { max-width: 240px; }
+:root body .groups-list :deep(table[data-cols~='10'] td .group-name) { max-width: 240px; }
 .group-name { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--ag-gap-icon); }
 .group-name:has(> svg) { grid-template-columns: 16px minmax(0, 1fr); }
 .group-route { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); max-width: 100%; min-width: 0; }

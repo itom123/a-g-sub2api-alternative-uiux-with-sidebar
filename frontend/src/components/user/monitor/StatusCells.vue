@@ -6,7 +6,7 @@
     <span class="status-cells-grid">
       <span v-for="(cell, index) in cells" :key="index" class="status-cell" :data-state="cell.state" :data-index="index" :data-active="active === index || undefined"><i /></span>
     </span>
-    <Teleport v-if="active >= 0 && cells[active]?.lines.length" to="body">
+    <Teleport v-if="active >= 0 && cells[active]?.lines.length" :to="floatingLayer()">
       <span ref="panel" class="ag-help-tooltip status-cell-panel" role="tooltip" :style="place">
         <span v-for="(line, index) in cells[active].lines" :key="index">{{ line }}</span>
       </span>
@@ -15,6 +15,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { getTooltipPosition } from '@/utils/floatingPanel'
 import type { StatusCell } from './statusCells'

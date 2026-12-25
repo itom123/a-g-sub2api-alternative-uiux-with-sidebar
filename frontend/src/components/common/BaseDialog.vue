@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport :to="floatingLayer()">
     <Transition name="modal">
       <div
         v-if="show"
@@ -51,6 +51,7 @@ const openDialogs = new Set<string>()
 </script>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import { computed, watch, onUnmounted, ref, nextTick, getCurrentInstance } from 'vue'
 import Icon from '@/components/icons/Icon.vue'
 import { enterDialog, keepTabInDialog } from '@/utils/dialogFocus'

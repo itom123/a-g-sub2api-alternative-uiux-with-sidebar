@@ -45,6 +45,7 @@ vi.mock('vue-router', () => ({
     }),
     afterEach: vi.fn(),
     onError: vi.fn(),
+    beforeResolve: vi.fn(),
   })),
 }))
 

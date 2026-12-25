@@ -183,10 +183,10 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body :is(.table th, .table-header, .sticky-header-cell, .sticky-col, tbody tr:hover .sticky-col, .date-picker-trigger, .date-picker-dropdown, .settings-tabs-shell) { background: var(--ag-paper) !important; }
 /* Legacy sticky tables use the same cell-owned rules as DataTable. */
 :root body table:has(> thead.sticky) { border-collapse: separate; border-spacing: 0; }
-:root body table:has(> thead.sticky) > :is(thead, tbody), :root body table:has(> thead.sticky) > :is(thead, tbody) > tr { border-block: 0 !important; }
+:root body table > :is(thead.sticky, thead.sticky ~ tbody), :root body table > :is(thead.sticky, thead.sticky ~ tbody) > tr { border-block: 0 !important; }
 :root body table > thead.sticky { background: var(--ag-paper) !important; }
-:root body table:has(> thead.sticky) > :is(thead, tbody) > tr > :is(th, td) { border-top: 0; border-bottom: 1px solid var(--ag-rule); }
-:root body table:has(> thead.sticky) > tbody > tr:last-child > td { border-bottom: 0; }
+:root body table > :is(thead.sticky, thead.sticky ~ tbody) > tr > :is(th, td) { border-top: 0; border-bottom: 1px solid var(--ag-rule); }
+:root body table > thead.sticky ~ tbody > tr:last-child > td { border-bottom: 0; }
 /* Adjacent frames occupy the same pixel, including fractional grid tracks and rows. */
 :root body :is(.grid:has(> .card):not(:has(> :not(.card)))) { gap: 0 !important; padding: 1px 0 0 1px; border: 0 !important; background: var(--ag-paper) !important; }
 :root body :is(.grid:has(> .card):not(:has(> :not(.card))) > .card) { border: 1px solid var(--ag-rule) !important; margin: -1px 0 0 -1px !important; min-width: 0; background: var(--ag-paper) !important; }
@@ -483,7 +483,7 @@ fieldset:has(> .ag-radio-options) { min-inline-size: 0; }
 :root body :is([class~="border-r-2"], [class~="border-r-4"]) { border-right-width: 1px !important; }
 :root body :is([class~="border-x-2"], [class~="border-y-2"]) { border-width: 1px !important; }
 /* Touching lines share one pixel: a header row with no rows under it does not stack its rule on the frame's edge. */
-:root body :is(.table-container, .card) table:not(:has(tbody > tr)) > thead > tr > th { border-bottom-color: transparent !important; }
+:root body :is(.table-container, .card) table > thead:not(:has(~ tbody > tr)) > tr > th { border-bottom-color: transparent !important; }
 /* The same goes for a panel header with nothing visible under it. */
 :root body .card > .card-header:not(:has(~ :not([style*="display: none"]):not(:empty))) { border-bottom-color: transparent !important; }
 

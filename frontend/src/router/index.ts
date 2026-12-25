@@ -10,6 +10,8 @@ import { useAdminSettingsStore } from '@/stores/adminSettings'
 import { useAdminComplianceStore } from '@/stores/adminCompliance'
 import { loadAdminLocaleMessages } from '@/i18n'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
+import { loadShell, standsAlone } from '@/navigation/shell'
+import { pageShown } from '@/composables/usePageStage'
 import { paymentAPI } from '@/api/payment'
 import { getSetupStatus } from '@/api/setup'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
@@ -861,7 +863,9 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior(_to, _from, savedPosition) {
+  async scrollBehavior(_to, _from, savedPosition) {
+    // The page before stays on the screen until the new one is ready: it must not jump to its top first.
+    await pageShown()
     // Scroll to saved position when using browser back/forward
     if (savedPosition) {
       return savedPosition
@@ -1127,6 +1131,10 @@ router.beforeEach(async (to, _from, next) => {
 
   // All checks passed, allow navigation
   next()
+})
+
+router.beforeResolve(async (to) => {
+  if (!standsAlone(to)) await loadShell()
 })
 
 router.afterEach(() => {

@@ -43,7 +43,7 @@
         <Icon name="x" size="sm" />
       </button>
     </div>
-    <Teleport to="body">
+    <Teleport :to="floatingLayer()">
       <div
         v-if="open"
         :id="listId"
@@ -91,6 +91,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'

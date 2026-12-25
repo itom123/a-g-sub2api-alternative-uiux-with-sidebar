@@ -429,9 +429,14 @@ const loadLogs = async () => {
   }
 }
 
+let statsAsked = ''
 const loadStats = async () => {
   const seq = ++statsReqSeq
-  usageStats.value = null
+  // A refresh keeps the figures on the screen until the new ones are here. Another key or period does not: its totals
+  // would stand under the wrong name.
+  const asked = JSON.stringify(normalizedFilters.value)
+  if (asked !== statsAsked) usageStats.value = null
+  statsAsked = asked
   endpointStatsLoading.value = true
   try {
     const stats = await usageAPI.getStats(normalizedFilters.value)
@@ -443,6 +448,7 @@ const loadStats = async () => {
   } catch (error) {
     if (seq !== statsReqSeq) return
     console.error('Failed to load usage stats:', error)
+    usageStats.value = null
     inboundEndpointStats.value = []
     upstreamEndpointStats.value = []
     endpointPathStats.value = []

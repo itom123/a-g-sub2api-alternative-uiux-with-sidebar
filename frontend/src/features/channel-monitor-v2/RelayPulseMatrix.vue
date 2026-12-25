@@ -141,7 +141,7 @@
       </div>
     </div>
 
-    <Teleport to="body">
+    <Teleport :to="floatingLayer()">
       <div
         v-if="floatingTooltip.visible"
         class="matrix-floating-tooltip"
@@ -162,6 +162,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import { useI18n } from 'vue-i18n'
 import { computed, reactive, ref, watch } from 'vue'
 import type {

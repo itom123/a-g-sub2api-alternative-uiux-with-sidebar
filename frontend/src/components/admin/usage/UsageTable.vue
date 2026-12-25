@@ -158,7 +158,7 @@
     </DataTable>
   </ListFrame>
 
-  <Teleport to="body">
+  <Teleport :to="floatingLayer()">
     <div
       v-if="detail"
       :id="detailId"
@@ -176,6 +176,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -490,24 +491,24 @@ const formatDuration = (ms: number | null | undefined): string => {
 .table-wrapper .ag-cell-lines { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
 .table-wrapper .ag-cell-lines > :not(:only-child, wbr), .table-wrapper [data-breakdown='cost'] .ag-cell-link { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The model is what a record is about: it takes the name's width wherever it stands. */
-:root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='model']):not(#ag):not(#ag) { width: 21.5%; }
-:root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='tokens']):not(#ag):not(#ag) { width: 14%; }
-:root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='user']:first-child):not(#ag):not(#ag) { width: 18.5%; }
-:root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='model']:first-child):not(#ag):not(#ag) { width: 26%; }
+:root body .usage-log :deep(.table-wrapper table:not([data-cols~='8']) tr > [data-column='model']):not(#ag):not(#ag) { width: 21.5%; }
+:root body .usage-log :deep(.table-wrapper table:not([data-cols~='8']) tr > [data-column='tokens']):not(#ag):not(#ag) { width: 14%; }
+:root body .usage-log :deep(.table-wrapper table:not([data-cols~='8']) tr > [data-column='user']:first-child):not(#ag):not(#ag) { width: 18.5%; }
+:root body .usage-log :deep(.table-wrapper table:not([data-cols~='8']) tr > [data-column='model']:first-child):not(#ag):not(#ag) { width: 26%; }
 /* In a window under 1400px each figure keeps the width of its longest value, so no sum is cut, and the names share the rest. */
 @media (max-width: 1399px) {
-  :root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='model']):not(#ag):not(#ag) { width: auto; }
-  :root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='account']):not(#ag):not(#ag) { width: 126px; }
-  :root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='tokens']):not(#ag):not(#ag) { width: 152px; }
-  :root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='cost']):not(#ag):not(#ag) { width: 124px; }
-  :root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='latency']):not(#ag):not(#ag) { width: 96px; }
-  :root body .usage-log :deep(.table-wrapper table:not(:has(th:nth-child(8))) tr > [data-column='created_at']):not(#ag):not(#ag) { width: 116px; }
+  :root body .usage-log :deep(.table-wrapper table:not([data-cols~='8']) tr > [data-column='model']):not(#ag):not(#ag) { width: auto; }
+  :root body .usage-log :deep(.table-wrapper table:not([data-cols~='8']) tr > [data-column='account']):not(#ag):not(#ag) { width: 126px; }
+  :root body .usage-log :deep(.table-wrapper table:not([data-cols~='8']) tr > [data-column='tokens']):not(#ag):not(#ag) { width: 152px; }
+  :root body .usage-log :deep(.table-wrapper table:not([data-cols~='8']) tr > [data-column='cost']):not(#ag):not(#ag) { width: 124px; }
+  :root body .usage-log :deep(.table-wrapper table:not([data-cols~='8']) tr > [data-column='latency']):not(#ag):not(#ag) { width: 96px; }
+  :root body .usage-log :deep(.table-wrapper table:not([data-cols~='8']) tr > [data-column='created_at']):not(#ag):not(#ag) { width: 116px; }
 }
 /* From eight columns on the list scrolls sideways, each column as wide as what it holds, a name at most 240px. */
-:root body .usage-log :deep(.table-wrapper table:has(th:nth-child(8))):not(#ag):not(#ag) { width: max-content; min-width: 100%; table-layout: auto; }
-:root body .usage-log :deep(.table-wrapper table:has(th:nth-child(8)) tr > [data-column]):not(#ag):not(#ag):not(#ag) { width: auto; }
-:root body .usage-log :deep(.table-wrapper table:has(th:nth-child(8)) tr > [data-column]:not(:first-child, :last-child)):not(#ag):not(#ag):not(#ag) { padding-inline: var(--ag-space-04) !important; }
-:root body .usage-log :deep(.table-wrapper table:has(th:nth-child(8)) :is(.usage-line, .usage-user > span)):not(#ag) { max-width: 240px; }
+:root body .usage-log :deep(.table-wrapper table[data-cols~='8']):not(#ag):not(#ag) { width: max-content; min-width: 100%; table-layout: auto; }
+:root body .usage-log :deep(.table-wrapper table[data-cols~='8'] tr > [data-column]):not(#ag):not(#ag):not(#ag) { width: auto; }
+:root body .usage-log :deep(.table-wrapper table[data-cols~='8'] tr > [data-column]:not(:first-child, :last-child)):not(#ag):not(#ag):not(#ag) { padding-inline: var(--ag-space-04) !important; }
+:root body .usage-log :deep(.table-wrapper table[data-cols~='8'] :is(.usage-line, .usage-user > span)):not(#ag) { max-width: 240px; }
 /* The wide list says where a request ended. The steps between, and the path beside a mark, are said where there is room
    for them: in the hint, on a card, and to a screen reader. */
 .table-wrapper :is(.usage-between, .usage-marked) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

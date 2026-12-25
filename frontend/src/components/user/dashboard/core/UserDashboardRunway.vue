@@ -152,6 +152,9 @@ const pulseLabel = computed(() => t(`accountInsights.runway.pulse.${model.value.
 :root body .account-runway-figure .ag-spend-pulse:not(#ag):not(#ag) { position: absolute; top: calc(50% - 4px); right: calc(100% + 12px); }
 /* The four paces stand between the walls of the bar they change. */
 :root body .account-runway-basis:not(#ag):not(#ag) { width: 100%; }
+/* The scale opens in the room between the bar and the words: what was pressed stays under the pointer. */
+.account-runway > div[data-span='half'] { position: relative; }
+:root body .account-runway :deep(.ag-meter-scale):not(#ag) { position: absolute; top: 100%; right: 0; left: 0; }
 .account-runway-note > span { display: block; }
 /* On a phone the answer is read like the statement that explains it (owner, 10 December 2026). */
 @media (max-width: 639px) { :root body .account-runway-figure:not(#ag):not(#ag), :root body .account-runway-figure > strong:not(#ag):not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); } }

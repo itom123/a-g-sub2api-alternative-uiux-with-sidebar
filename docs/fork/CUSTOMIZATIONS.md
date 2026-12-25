@@ -1444,3 +1444,29 @@ users.
 - The user API must not return the targeting rules. They contain account IDs.
 - The only condition group of an announcement has no delete button. Without a
   group the announcement goes to everyone.
+
+## 45. Pages that change without a flash, and controls that stay in place
+
+The owner asked on 25 December 2026: no lag and no moved pixel when a control is
+pressed, and no blank or flickering screen when a page opens.
+
+**How it works**
+- `AppShell.vue` holds the one sidebar and the one header. `App.vue` draws it once,
+  around each page. `AppLayout.vue` in a page gives only its content. Upstream
+  builds both again for each page.
+- `navigation/shell.ts` names the pages that stand alone. A new page without
+  `AppLayout` must be added there. `shell.spec.ts` fails if it is not.
+- `usePageStage.ts` builds the new page out of sight. The page before stays until
+  the new page has its content, for one second at most.
+- `useSteadyScroll.ts` keeps the pressed control under the pointer when the content
+  over or under it changes its height.
+- `utils/floatingLayer.ts`: menus, dialogs and tooltips open in one element at the
+  end of `body`. Do not teleport to `body`.
+- A list that loads again keeps its rows until the new rows are there.
+
+**Rules that a merge can break without an error**
+- Do not write a rule that looks into a large part and styles something inside it
+  (`body:has(.x) .y`, `table:has(...) td`). Each change in that part then restyles
+  all of it. `relationalSelectors.spec.ts` fails on these rules. Use a class or an
+  attribute: `data-switch-row`, `data-cols`, `data-action-words`.
+- `e2e/page-change.spec.ts` looks at each frame of a page change.

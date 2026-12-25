@@ -109,7 +109,14 @@ const subscriptionFeatureEnabled = computed(() => isFeatureFlagEnabled(FeatureFl
 const plans = computed(() => weeklySubscriptionAllowances(subscriptionStore.allowances))
 const selected = computed(() => plans.value[0])
 const finiteWindow = computed(() => selected.value?.state === 'finite' && selected.value.limitingWindow)
-const visible = computed(() => plans.value.length > 0 || !subscriptionStore.loaded || Boolean(subscriptionStore.error))
+// While the plans load their place is kept, but not for someone who had none last time: it came and went at every reload.
+const HAD_PLANS = 'ag.header.plans'
+const hadNone = (() => { try { return localStorage.getItem(HAD_PLANS) === 'none' } catch { return false } })()
+const visible = computed(() => plans.value.length > 0 || (!subscriptionStore.loaded && !hadNone) || Boolean(subscriptionStore.error))
+watch(() => subscriptionStore.loaded && !subscriptionStore.error ? plans.value.length > 0 : null, (has) => {
+  if (has === null) return
+  try { localStorage.setItem(HAD_PLANS, has ? 'some' : 'none') } catch { /* Not remembered in this browser. */ }
+}, { immediate: true })
 const morePlans = computed(() => plans.value.length > 1
   ? t('subscriptionProgress.morePlans', { count: plans.value.length - 1 }, plans.value.length - 1)
   : '')

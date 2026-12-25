@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import Icon from '@/components/icons/Icon.vue'
 import type { IconName } from '@/components/icons/iconPaths'
 import { getCurrentInstance, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
@@ -212,7 +213,7 @@ onBeforeUnmount(cancelLeave)
     </slot>
 
     <!-- Teleport to body to escape modal overflow clipping -->
-    <Teleport v-if="show" to="body">
+    <Teleport v-if="show" :to="floatingLayer()">
       <div
         ref="tooltip"
         :id="tooltipId"

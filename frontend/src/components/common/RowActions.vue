@@ -7,6 +7,7 @@
        leaving a hole, and an unavailable one stays in place, disabled. -->
   <div
     v-if="items.length"
+    ref="rail"
     class="ag-row-actions"
     :data-phone="mobile ? '' : undefined"
     :data-words="words && !mobile ? '' : undefined"
@@ -76,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
@@ -116,6 +117,22 @@ const named = computed(() => props.mobile || props.words)
 const { t } = useI18n()
 const moreOpen = ref(false)
 const moreAnchor = ref<HTMLElement | null>(null)
+
+// Words need a wider last column. The table is told so here: a stylesheet that looks into it (table:has(…)) restyles the
+// whole table at every change inside it.
+const rail = ref<HTMLElement | null>(null)
+let wordyTable: HTMLElement | null = null
+const forgetTable = () => {
+  const table = wordyTable
+  wordyTable = null
+  if (table && ![...table.querySelectorAll('.ag-row-actions[data-words]')].some((other) => other !== rail.value)) table.removeAttribute('data-action-words')
+}
+watch(() => (props.words && !props.mobile ? rail.value : null), (element) => {
+  if (!element) return forgetTable()
+  wordyTable = element.closest('table')
+  wordyTable?.setAttribute('data-action-words', '')
+}, { flush: 'post' })
+onBeforeUnmount(forgetTable)
 
 const items = computed(() => props.actions.filter((item): item is RowActionItem => Boolean(item)))
 const groupLabel = computed(() => props.label || t('common.actions'))

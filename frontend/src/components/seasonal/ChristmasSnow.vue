@@ -99,11 +99,13 @@ onMounted(() => {
   motion?.addEventListener?.('change', sync)
   document.addEventListener('visibilitychange', sync)
   window.addEventListener('resize', resize)
+  document.documentElement.classList.add('ag-snowing')
   resize()
   sync()
 })
 
 onBeforeUnmount(() => {
+  document.documentElement.classList.remove('ag-snowing')
   clearInterval(timer)
   motion?.removeEventListener?.('change', sync)
   document.removeEventListener('visibilitychange', sync)
@@ -113,9 +115,10 @@ onBeforeUnmount(() => {
 
 <style>
 /* The snow lies on the paper, behind the page: frames are filled with paper, so no figure is read through a flake.
-   The body and the wrappers as large as the window paint the paper of html again; they let the snow through. */
+   The body and the wrappers as large as the window paint the paper of html again; they let the snow through.
+   A class on html, never body:has(.ag-snow): with that, each menu that opened restyled the whole page. */
 .ag-snow { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; font-family: var(--ag-font-mono); pointer-events: none; }
-:root body:has(.ag-snow):not(#ag), :root body:has(.ag-snow) :is(.ag-shell, .ag-app-main, .ag-landing, .ag-ipcheck, .ag-auth, .ag-auth-terminal, .lookup):not(#ag) { background: transparent !important; }
+:root.ag-snowing body:not(#ag), :root.ag-snowing body :is(.ag-shell, .ag-app-main, .ag-landing, .ag-ipcheck, .ag-auth, .ag-auth-terminal, .lookup):not(#ag) { background: transparent !important; }
 :root body .ag-snow:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), var(--ag-paper)) !important; }
 html.dark body .ag-snow:not(#ag) { color: color-mix(in srgb, var(--ag-ink) 24%, var(--ag-paper)) !important; }
 @media print { .ag-snow { display: none; } }
