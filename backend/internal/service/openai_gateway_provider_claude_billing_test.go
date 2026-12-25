@@ -92,6 +92,9 @@ func TestOpenAIGatewayServiceRecordUsage_CNAndOpenCodeClaudeHonorExplicitPricing
 				usage := OpenAIUsage{InputTokens: 1000, OutputTokens: 200}
 				expectedTotal := float64(usage.InputTokens)*inputPrice + float64(usage.OutputTokens)*outputPrice
 				expectedActual := expectedTotal * group.RateMultiplier
+				if platform == PlatformKimi {
+					expectedActual = expectedTotal
+				}
 
 				err := svc.RecordUsage(context.Background(), providerClaudeRecordUsageInput(platform, model, group, usage))
 

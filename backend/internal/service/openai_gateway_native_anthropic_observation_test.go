@@ -189,8 +189,8 @@ func TestNativeAnthropicResponseObservationRespectsBillingSource(t *testing.T) {
 					wantCost = cheapCost
 				}
 				require.NotNil(t, usageRepo.lastLog)
-				require.InDelta(t, wantCost.ActualCost, usageRepo.lastLog.ActualCost, 1e-12)
-				require.InDelta(t, wantCost.ActualCost, userRepo.lastAmount, 1e-12)
+				require.InDelta(t, wantCost.TotalCost, usageRepo.lastLog.ActualCost, 1e-12, "Kimi bills at the official price")
+				require.InDelta(t, wantCost.TotalCost, userRepo.lastAmount, 1e-12)
 			})
 		}
 	}

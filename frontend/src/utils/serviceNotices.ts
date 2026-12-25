@@ -1,4 +1,4 @@
-import type { PublicSettings, SubscriptionProgressInfo, UsageLog, User, UserSubscription } from '@/types'
+import type { PublicSettings, SubscriptionProgressInfo, User, UserSubscription } from '@/types'
 import { toCny } from '@/utils/currency'
 import { getSubscriptionAllowance } from '@/utils/subscriptionQuota'
 
@@ -50,14 +50,6 @@ export function quotaServiceNotices(subscriptions: UserSubscription[], progress:
       percentage: Math.round(weekly.usagePercentage!), remaining: weekly.remaining!, exhausted: weekly.remaining === 0,
       resetsAt: resetMatches && resetTime > now && resetTime < expires ? server!.resets_at : null }]
   })
-}
-
-/** Evidence of wallet spend only; the ledger does not record an overflow reason. */
-export function recentWalletCharge(rows: UsageLog[], accountId: number, now: number): UsageLog | null {
-  return rows.filter(row => row.user_id === accountId && row.billing_type === 0 && row.subscription_id == null
-    && Number.isFinite(row.actual_cost) && row.actual_cost > 0 && Date.parse(row.created_at) <= now
-    && Date.parse(row.created_at) >= now - 24 * 60 * 60_000)
-    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] || null
 }
 
 export function accountTopUpPath(settings: PublicSettings | null): string {

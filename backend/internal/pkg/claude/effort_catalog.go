@@ -89,6 +89,28 @@ func IsSonnet5(model string) bool {
 	return m != nil && m[1] == "" && (m[2] == "" || m[2] == "0" || len(m[2]) == 8)
 }
 
+// claude5xRe finds a Claude 5.x name, its whole minor number and a preview mark.
+var claude5xRe = regexp.MustCompile(`claude-(opus|sonnet|haiku|fable|mythos)-5[-.](\d+)(-preview)?`)
+
+// PriceModelID returns the ID whose price a spelling of a later Claude 5.x model
+// takes, with any provider prefix or suffix (us.anthropic.claude-opus-5-5-v1,
+// claude-sonnet-5.6-latest), or an empty string for other models. A preview is
+// another model. It is for price lookup only: the request rules (thinking, effort,
+// sampling, beta headers) keep to the exact IDs of IsOpus55 and the functions
+// beside it.
+func PriceModelID(model string) string {
+	m := claude5xRe.FindStringSubmatch(strings.ToLower(model))
+	if m == nil || m[3] != "" {
+		return ""
+	}
+	switch id := "claude-" + m[1] + "-5-" + m[2]; id {
+	case "claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-5", "claude-sonnet-5-6",
+		"claude-haiku-5-5", "claude-fable-5-2", "claude-mythos-5-2":
+		return id
+	}
+	return ""
+}
+
 // IsHaiku55 identifies the fixed Haiku 5.5 ID after provider/local suffix normalization.
 func IsHaiku55(model string) bool {
 	return normalizeEffortModelID(model) == "claude-haiku-5-5"

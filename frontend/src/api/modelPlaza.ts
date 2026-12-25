@@ -60,6 +60,8 @@ export interface PlazaModel {
   /** 实收口径的展示定价：档位可提供绝对单价或相对基础价倍率；均为标准时段价。 */
   pricing: UserSupportedModelPricing | null
   official_pricing: PlazaOfficialPricing | null
+  /** This model's own multiplier (Kimi and DeepSeek: 1). It replaces the group's and the person's. */
+  rate_multiplier?: number
   cache_write_12h_prices?: PlazaCacheWritePrice[]
   /** 仅多档模型返回。 */
   long_context_basis?: PlazaLongContextBasis

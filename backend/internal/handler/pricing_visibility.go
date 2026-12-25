@@ -12,6 +12,7 @@ func redactPlazaProviderPricing(groups []modelPlazaGroup, policy service.Provide
 			model.PricingHidden = true
 			model.Pricing = nil
 			model.OfficialPricing = nil
+			model.RateMultiplier = nil
 			model.TimePricing = nil
 			model.CacheWrite12hPrices = nil
 			model.LongContextBasis = ""

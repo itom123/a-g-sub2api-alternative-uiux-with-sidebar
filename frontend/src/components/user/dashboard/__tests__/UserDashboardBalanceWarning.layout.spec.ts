@@ -44,24 +44,15 @@ describe('account notices layout', () => {
     expect(rows[2].text()).toContain('serviceNotices.independentPools')
   })
 
-  const charge = () => mocks.usage.mockResolvedValue({ items: [{ id: 1, user_id: 7, billing_type: 0, actual_cost: 0.5, group_id: 1, group: { name: 'Plan 1' }, created_at: new Date().toISOString() }] })
-
-  it('holds what can be done in one floor: the plans, and 充值 at its end as the main act; a charge ends with the way to its records', async () => {
+  it('holds what can be done in one floor: the plans, and 充值 at its end as the main act', async () => {
     mocks.store.currentSubscriptions = [sub(1, 100)]
-    charge()
     const wrapper = render(); await flushPromises()
     const actions = [...wrapper.get('.account-notice-actions').element.children]
     expect(actions.at(-1)!.getAttribute('data-testid')).toBe('service-top-up')
     expect(actions.slice(0, -1).map(action => action.getAttribute('href'))).toEqual(['/purchase?tab=subscription', '/subscriptions'])
-    expect(wrapper.findAll('.account-notice a').map(way => way.attributes('href'))).toEqual(['/usage'])
-    expect(wrapper.get('[data-testid="wallet-evidence"]').element.lastElementChild!.getAttribute('href')).toBe('/usage')
   })
 
   it('opens no row for a 充值 the page already has (owner, 6 December), and keeps what is left of the floor', async () => {
-    charge()
-    const spent = render(user(), { topUp: false }); await flushPromises()
-    expect(spent.find('[data-testid="wallet-evidence"] a[href="/usage"]').exists()).toBe(true)
-    expect(spent.find('.account-notice-actions').exists()).toBe(false)
     const low = render(user({ balance: 3 }), { topUp: false }); await flushPromises()
     expect(low.find('[data-testid="balance-warning"]').exists()).toBe(true)
     expect(low.find('.account-notice-actions').exists()).toBe(false)

@@ -411,9 +411,11 @@ The UI explains the separate third-party profile, local history and restart. Sou
 limits are in [SERVICE_DELIVERY.md](SERVICE_DELIVERY.md).
 
 The existing `UserDashboardBalanceWarning.vue`, shared by dashboard and subscriptions, displays independent
-weekly near/exhausted pools (80%), server-confirmed reset dates, the actual user's overflow permission,
-zero/low available wallet funds and recent positive wallet charges. A permission flag is never evidence that
-fallback occurred; the usage ledger does not store a fallback reason. `balance` already excludes frozen holds.
+weekly near/exhausted pools (80%), server-confirmed reset dates, the actual user's overflow permission and
+zero/low available wallet funds. A single wallet charge is not a notice (owner, 25 December 2026): it is a
+fraction of a yuan, and the usage records have it. The notices read no usage records. A permission flag is never
+evidence that fallback occurred; the usage ledger does not store a fallback reason. `balance` already excludes
+frozen holds.
 The existing browser CNY threshold override wins; otherwise the account then site ledger threshold is converted
 using the existing currency rate, with the historical dashboard CNY default as last resort. Reset restores that
 inheritance; email preferences and billing permissions are not changed. Zero available funds cannot be hidden
@@ -1574,6 +1576,7 @@ Owner, 25 December 2026. Group multipliers and plan prices stay hand-set.
 - The price feed is never overridden. `pricing_official.go` answers only for a model that the feed does not list. Do not call it from the catalog load again.
 - A new price card starts with no figures (`PricingEntryCard.vue`). A card without figures follows the feed. The explicit reference-price button still writes fixed figures.
 - DeepSeek: `deepseekStandardRates` takes half of the feed's peak price. The constants apply only without a feed entry. The bundled price file uses the feed's convention (peak).
+- Kimi and DeepSeek bill at exactly x1.0 of that price, in every group and for every person (`official_price_rate.go`; owner, 25 December 2026). They run on pay-as-you-go API keys, so no group, personal, peak or image multiplier applies. The account that answers decides, so `claude-haiku-5-5` answered by DeepSeek also bills at x1.0. The price pages read the same rule from `rate_multiplier` on a model (`/model-plaza`), which comes before the personal and the group rate.
 - DeepSeek has no peak price on Chinese public holidays. Add each year to `chinaPublicHolidays` when the State Council publishes it (about November).
 - `tools/price-check/check.py` runs once a day. It fails when the feed and a provider page differ, when a page cannot be read, or when the holiday list is out of date.
-- Guards: `TestPriceFeedIsNeverOverridden`, `deepseek_pricing_test.go`, `PricingEntryCard.noPriceCopy.spec.ts`, the price check.
+- Guards: `TestPriceFeedIsNeverOverridden`, `TestOfficialPriceProvidersBillAtExactlyOne`, `deepseek_pricing_test.go`, `PricingEntryCard.noPriceCopy.spec.ts`, the price check.

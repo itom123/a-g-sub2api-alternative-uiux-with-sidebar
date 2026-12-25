@@ -118,3 +118,31 @@ func TestClaude56ModelID(t *testing.T) {
 		require.Equal(t, id, Claude56ModelID(model), model)
 	}
 }
+
+func TestPriceModelID(t *testing.T) {
+	t.Parallel()
+	for model, id := range map[string]string{
+		"claude-opus-5-5":                    "claude-opus-5-5",
+		"us.anthropic.claude-opus-5-6-v1":    "claude-opus-5-6",
+		"anthropic/claude-sonnet-5.5":        "claude-sonnet-5-5",
+		"Claude-Sonnet-5-6-XYZ":              "claude-sonnet-5-6",
+		"claude-sonnet-5-5[1m]":              "claude-sonnet-5-5",
+		"claude-haiku-5-5@latest":            "claude-haiku-5-5",
+		"claude-fable-5-2-latest":            "claude-fable-5-2",
+		"global.anthropic.claude-mythos-5-2": "claude-mythos-5-2",
+		"claude-opus-5":                      "",
+		"claude-opus-5-20991231":             "",
+		"claude-opus-5-50":                   "",
+		"claude-sonnet-4-5":                  "",
+		"claude-fable-5-1":                   "",
+		"claude-mythos-preview":              "",
+		"claude-fable-5-2-preview":           "",
+		"claude-haiku-5-6":                   "",
+	} {
+		require.Equal(t, id, PriceModelID(model), model)
+	}
+	// The request rules keep to the exact IDs.
+	require.False(t, IsSonnet55("claude-sonnet-5-5-latest"))
+	require.False(t, IsOpus55("us.anthropic.claude-opus-5-5-v1"))
+	require.Empty(t, Claude56ModelID("claude-sonnet-5-6-xyz"))
+}
