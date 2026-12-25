@@ -95,7 +95,7 @@ var claude5xRe = regexp.MustCompile(`claude-(opus|sonnet|haiku|fable|mythos)-5[-
 // PriceModelID returns the ID whose price a spelling of a later Claude 5.x model
 // takes, with any provider prefix or suffix (us.anthropic.claude-opus-5-5-v1,
 // claude-sonnet-5.6-latest), or an empty string for other models. A preview is
-// another model. It is for price lookup only: the request rules (thinking, effort,
+// not matched here: the price list decides for it. It is for price lookup only: the request rules (thinking, effort,
 // sampling, beta headers) keep to the exact IDs of IsOpus55 and the functions
 // beside it.
 func PriceModelID(model string) string {
