@@ -10,6 +10,7 @@ export default {
     switchToLight: 'Switch to Light Mode',
     switchToDark: 'Switch to Dark Mode',
     dashboard: 'Dashboard',
+    live: { command: 'agctl status --live', pass: 'API is healthy', part: 'API partly disrupted', fail: 'API disrupted', unknown: 'API data incomplete' },
     login: 'Sign in',
     getStarted: 'Get Started',
     goToDashboard: 'Go to Dashboard',

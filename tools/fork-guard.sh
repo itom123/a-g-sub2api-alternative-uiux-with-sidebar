@@ -239,7 +239,7 @@ require_text frontend/src/styles/ag-composition.css ".ag-star" "the main figure 
 # 19. The home page IP check and the non-public registration notice (docs/fork/CUSTOMIZATIONS.md, section 19).
 require_text backend/internal/server/router.go "routes.RegisterIPCheckRoutes(v1, redisClient, panelRateLimiter)" "the IP check endpoint is registered"
 require_text backend/internal/ipcheck/check.go "StateUnverified = \"unverified\"" "an IP check that could not be asked is unverified, never clean"
-require_text frontend/src/components/goblin/GoblinLanding.vue "<IpCheckTerminal />" "the landing page offers the IP check"
+require_text frontend/src/components/goblin/GoblinLanding.vue "<IpCheckTerminal" "the landing page offers the IP check"
 require_text frontend/src/views/HomeView.vue "<GoblinLanding v-else />" "the public home is one page, the IP check, whatever the compact-home setting says"
 if grep -qE "ArcadeGame|model-plaza|CurrencyMenu|docUrl|doc_url" frontend/src/components/goblin/GoblinLanding.vue frontend/src/views/HomeView.vue; then fail "the public home shows nothing about the business (owner, 6 December)"; else ok "the public home shows nothing about the business"; fi
 require_text backend/internal/server/middleware/logger.go 'if path == "/api/v1/ip-check" || path == "/api/v1/ip-check/route" {' "the IP check and its route leave no access-log line"
@@ -320,6 +320,10 @@ require_text frontend/e2e/field-hints.spec.ts "hints of switches stay in their r
 require_text frontend/e2e/long-lists.spec.ts "const ROWS = 24" "the browser checks open lists of many rows at 1280x700, so no frame cuts its rows or its pager"
 require_text frontend/src/components/layout/AppHeader.vue 'data-testid="account-rate"' "the exchange rate unfolds in the account panel, never a dialog (owner, 6 December)"
 require_text frontend/src/components/layout/AppSidebar.vue "<ApiStatus" "the API checks stand under the index for every signed-in account"
+require_text backend/internal/server/routes/user_api_status.go '"rounds.json"' "the API status reads the rounds of the private sampler (owner, 25 December)"
+if grep -qE 'json:"(ok|of)"' <(sed -n '/^type apiStatusRound /,/^}/p' backend/internal/server/routes/user_api_status.go); then fail "the API status never says from how many places it is checked (owner, 25 December)"; else ok "the API status never says from how many places it is checked"; fi
+require_text frontend/src/components/goblin/GoblinLanding.vue ':live="auth.isAuthenticated"' "the landing page shows the live API state to who is signed in, and only to them (owner, 25 December)"
+require_text frontend/src/views/user/KeysView.vue 'v-if="hasEndpoints && docked"' "the API addresses stay in view on a narrow screen (owner, 25 December)"
 
 # The system of 24 December 2026 (owner: Carbon's and Atlassian's spacing logic, "do not invent, stick to the rules"; DESIGN.md,
 # Spacing system; docs/fork/AG-SYSTEM.md; CUSTOMIZATIONS.md section 43).

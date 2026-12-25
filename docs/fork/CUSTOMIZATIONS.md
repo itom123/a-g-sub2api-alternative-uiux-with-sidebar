@@ -22,13 +22,38 @@ by code. Always include SG and JP. Include US or NL only for the confirmed activ
 API route. Omit both during an uncertain transition. Never send standby data.
 The browser never contacts a probe target.
 
-The private sampler replaces `~/.local/share/ag-status/checks.json` atomically
-each minute under the service account. Use a private directory and a file
-readable only by that account. Each string in the `checks` object contains
-60 one-minute slots, oldest first. Use `1` for a passing check, `0` for a failed
-check and `-` for a gap. Set `checked_at` to the sample time in Unix seconds.
-Missing, invalid or expired snapshots show no data. Keep the target mapping
-outside the repository. The counts describe recorded HTTPS health checks only.
+**Where the checks come from (owner, 25 December 2026).** Each entry is checked over HTTPS every five minutes from more than
+one network near the users, because one network can fail where another works. The private sampler puts the answers of a slot
+into one round and replaces `~/.local/share/ag-status/rounds.json` atomically under the service account. Use a private
+directory and a file readable only by that account. Each code has twelve rounds, oldest first: `at` (Unix seconds of the
+check, or the start of a slot without one), `of` (networks that answered the question), `ok` (those that got the healthy
+answer) and `ms` (their average time). `checked_at` is the newest check. A network that did not report is missing, not
+failed. Missing, invalid or expired (12 minutes) snapshots show no data. Keep the target mapping, the machines and the
+sampler outside the repository. The sampler must run before a release that reads `rounds.json`: without it the panel is
+grey. An entry's check is answered by the engine behind it, so a pass is good from end to end.
+
+**Never a count (owner, same day).** The handler turns
+`ok` and `of` into `pass`, `part`, `fail` or `unknown`, and no text says from how many places or from where it is checked.
+
+**What the sidebar shows.** Code, twelve cells and one word: no time and no count. A full green cell was reachable, a yellow
+one was unreachable for some networks, a red one unreachable, a grey one not checked. The word is that of the newest round
+with an answer. A mouse on a cell, or a finger that slides along them, reads the exact time of the check, how it went
+and how long the answer took (`StatusCells.vue`). The head is one row that shows and hides the others. It stays that simple: the owner tried a globe on
+it and took it back.
+
+**The landing page of who is signed in (same day: "both aesthetic and functionally useful").** `LiveStatus.vue` takes the
+poster's place on `/home`: the turning earth shows London and the entries, each line and mark in the colour of its last
+check (nothing runs along a line that fails). The headline says all good, all down or something between, and never calls it
+healthy without data. Each entry has a room with its hour. The strips have the same slots, so one moment is read in all
+rooms at once, by pointing, pressing or the arrow keys, and its time is said once under the headline. The check of the own
+address stays as the page's act. A visitor sees the page as before, and nothing about the API is asked for them. Both
+places read `useApiStatus.ts`.
+
+**API addresses on the keys page (same day).** They stand at the foot of the window at every width. Where the list is a
+table they are the foot of its frame; where records scroll with the page (`compactCards`, which measures the page and not
+the window) `EndpointPopover dock` is sticky. It measures itself: four in a line, pairs, or on a phone the default one with
+a chevron. While something is selected it is that one line everywhere. The others open above it, and neither the line nor
+the chevron moves. Its height is `--ag-dock`, on which `SelectionBand` stands.
 
 ---
 

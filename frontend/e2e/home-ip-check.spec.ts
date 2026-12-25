@@ -130,7 +130,7 @@ test('fills the viewport and switches language and theme without losing the repo
 
 test('keeps the error translated and the retry accessible on narrow screens', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await prepare(page, 'dark', true, 'user', 'zh')
+  await prepare(page, 'dark', false, 'user', 'zh')
   let requests = 0
   await page.route('**/api/v1/ip-check', (route) => {
     requests++
