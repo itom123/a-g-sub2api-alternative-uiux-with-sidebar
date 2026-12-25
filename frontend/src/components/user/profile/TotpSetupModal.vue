@@ -2,7 +2,7 @@
   <OtpDialog v-slot="{ titleId }" class="z-50" :busy="methodLoading || setupLoading || verifying" dismiss-on-backdrop @cancel="emit('close')">
     <!-- Three steps in one room of one size: who you are, the picture to scan, the number it gives back. Each is one sentence
          and one thing, and the buttons never move. -->
-    <div class="ag-modal-panel modal-content relative max-w-md">
+    <div class="ag-modal-panel modal-content relative max-w-md" :class="{ 'totp-phone': onPhone }">
       <div class="modal-header"><h3 :id="titleId" class="modal-title">{{ t('profile.totp.setupTitle') }}</h3></div>
 
       <div v-if="step === 0 && methodLoading" class="modal-body totp-body"><LoadingSpinner size="xl" /></div>
@@ -49,11 +49,14 @@
 
       <template v-else-if="step === 1">
         <div class="modal-body totp-body">
-          <p ref="instructions" tabindex="-1">{{ t('profile.totp.setupStep1') }}</p>
+          <p ref="instructions" tabindex="-1">{{ t(appLink ? 'profile.totp.setupStep1Phone' : 'profile.totp.setupStep1') }}</p>
           <template v-if="setupData">
+            <!-- A phone cannot scan its own screen: the link hands the account to the authenticator app on it. Some apps
+                 open without adding it, so the key stays in view for the way back. -->
+            <a v-if="appLink" :href="appLink" class="btn btn-secondary">{{ t('profile.totp.openApp') }}</a>
             <img :src="qrCodeDataUrl" :alt="t('profile.totp.qrCode')" class="totp-qr" />
             <div class="totp-secret">
-              <p class="account-caption">{{ t('profile.totp.manualEntry') }}</p>
+              <p class="account-caption">{{ t(appLink ? 'profile.totp.manualEntryPhone' : 'profile.totp.manualEntry') }}</p>
               <div class="totp-key">
                 <code>{{ setupData.secret }}</code>
                 <button type="button" :aria-label="t('common.copy')" :title="t('common.copy')" @click="copySecret"><Icon name="clipboard" size="md" /></button>
@@ -91,6 +94,7 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { totpAPI } from '@/api'
 import { extractApiErrorMessage } from '@/utils/apiError'
+import { isMobileDevice } from '@/utils/device'
 import type { TotpSetupResponse } from '@/types'
 import QRCode from 'qrcode'
 
@@ -121,6 +125,11 @@ const code = ref<string[]>(['', '', '', '', '', ''])
 const digits = ref<InstanceType<typeof OtpDigits> | null>(null)
 const instructions = ref<HTMLElement | null>(null)
 const qrCodeDataUrl = ref('')
+const onPhone = isMobileDevice()
+const appLink = computed(() => {
+  const url = setupData.value?.qr_code_url ?? ''
+  return onPhone && url.startsWith('otpauth://') ? url : ''
+})
 
 const canProceedFromVerify = computed(() => {
   if (verificationMethod.value === 'email') {
@@ -267,9 +276,13 @@ onUnmounted(() => {
 /* The height of the tallest step, the picture with its key, also where its sentence takes two lines. */
 .totp-body { display: grid; align-content: center; justify-items: center; gap: var(--ag-space-06); text-align: center; }
 :root body .totp-body:not(#ag):not(#ag) { min-height: calc(var(--ag-space-05) * 26); }
+.totp-body > p { text-wrap: balance; }
+/* On a phone the button for the app joins them: a smaller picture and closer rows keep the step at the same height. */
+.totp-phone .totp-body { gap: var(--ag-space-04); }
 .totp-body > :deep(.otp-digits) { width: 100%; }
 .totp-field { width: 100%; text-align: left; }
 .totp-qr { width: 200px; max-width: 100%; height: auto; }
+.totp-phone .totp-qr { width: var(--ag-space-13); }
 .totp-secret { display: grid; justify-items: center; gap: var(--ag-space-02); }
 /* The key stands on the axis; the copy mark at its right is answered by an empty square at its left. */
 .totp-key { display: grid; grid-template-columns: var(--ag-control) auto var(--ag-control); align-items: center; }

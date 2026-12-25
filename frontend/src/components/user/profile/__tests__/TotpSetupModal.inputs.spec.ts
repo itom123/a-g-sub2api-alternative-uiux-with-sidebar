@@ -6,6 +6,8 @@ const api = vi.hoisted(() => ({ getVerificationMethod: vi.fn(), initiateSetup: v
 vi.mock('@/api', () => ({ totpAPI: api }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: vi.fn(), showSuccess: vi.fn() }) }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+const isMobileDevice = vi.hoisted(() => vi.fn())
+vi.mock('@/utils/device', () => ({ isMobileDevice }))
 vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn() } }))
 enableAutoUnmount(afterEach)
 
@@ -16,17 +18,49 @@ beforeEach(() => {
   api.enable.mockResolvedValue({ success: true })
 })
 
-async function openCodeStep() {
+async function openKeyStep() {
   const wrapper = mount(TotpSetupModal, { attachTo: document.body })
   await flushPromises()
   await wrapper.get('input[type="password"]').setValue('password')
   await wrapper.get('.btn-primary').trigger('click')
   await flushPromises()
+  return wrapper
+}
+
+async function openCodeStep() {
+  const wrapper = await openKeyStep()
   await wrapper.get('.btn-primary').trigger('click')
   const inputs = wrapper.findAll('input[maxlength="1"]')
   for (let i = 0; i < inputs.length; i++) await inputs[i].setValue(String(i + 1))
   return wrapper
 }
+
+describe('Authenticator app link', () => {
+  const uri = 'otpauth://totp/AG_%3E:user@example.com?secret=EXAMPLE&issuer=AG_%3E'
+
+  it('hands the account to the app on a phone and keeps the code and the key beside it', async () => {
+    isMobileDevice.mockReturnValue(true)
+    api.initiateSetup.mockResolvedValue({ secret: 'EXAMPLE', qr_code_url: uri, setup_token: 'setup-token' })
+    const wrapper = await openKeyStep()
+    expect(wrapper.get('a').attributes('href')).toBe(uri)
+    expect(wrapper.find('img').exists()).toBe(true)
+    expect(wrapper.get('code').text()).toBe('EXAMPLE')
+    expect(wrapper.text()).toContain('profile.totp.setupStep1Phone')
+    expect(wrapper.text()).toContain('profile.totp.manualEntryPhone')
+  })
+
+  it.each([
+    ['a computer', false, uri],
+    ['an address that is not an authenticator link', true, 'https://example.invalid/demo']
+  ])('offers only the code and the key for %s', async (_, phone, url) => {
+    isMobileDevice.mockReturnValue(phone)
+    api.initiateSetup.mockResolvedValue({ secret: 'EXAMPLE', qr_code_url: url, setup_token: 'setup-token' })
+    const wrapper = await openKeyStep()
+    expect(wrapper.find('a').exists()).toBe(false)
+    expect(wrapper.text()).toContain('profile.totp.manualEntry')
+    expect(wrapper.text()).not.toContain('Phone')
+  })
+})
 
 describe('TOTP setup input synchronization', () => {
   it('clears displayed digits after verification fails and focuses the first cell', async () => {

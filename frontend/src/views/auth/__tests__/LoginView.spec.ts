@@ -1,11 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginView from '@/views/auth/LoginView.vue'
 
-const { getPublicSettingsMock, startEmailLoginMock, loginWithEmailCodeMock, pushMock } = vi.hoisted(() => ({
+const { getPublicSettingsMock, startEmailLoginMock, loginWithEmailCodeMock, loginWithPasskeyMock, pushMock } = vi.hoisted(() => ({
   getPublicSettingsMock: vi.fn(),
   startEmailLoginMock: vi.fn(),
   loginWithEmailCodeMock: vi.fn(),
+  loginWithPasskeyMock: vi.fn(),
   pushMock: vi.fn()
 }))
 
@@ -54,7 +55,7 @@ vi.mock('@/stores', () => ({
   useAuthStore: () => ({
     login: vi.fn(),
     loginWithEmailCode: loginWithEmailCodeMock,
-    loginWithPasskey: vi.fn(),
+    loginWithPasskey: loginWithPasskeyMock,
     login2FA: vi.fn()
   }),
   useAppStore: () => ({
@@ -128,5 +129,27 @@ describe('LoginView registration entry', () => {
     await flushPromises()
 
     expect(wrapper.text()).not.toContain('auth.signUp')
+  })
+})
+
+describe('LoginView passkey faults', () => {
+  beforeEach(() => {
+    vi.stubGlobal('PublicKeyCredential', class {})
+    getPublicSettingsMock.mockResolvedValue({ ...publicSettings, passkey_enabled: true })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([
+    ['closing the prompt', new DOMException('timed out or was not allowed', 'NotAllowedError'), 'auth.passkeyCancelled'],
+    ['another fault of the browser', new DOMException('invalid domain', 'SecurityError'), 'auth.passkeyFailed'],
+    ['an answer of the server', { message: 'passkey verification failed' }, 'passkey verification failed']
+  ])('%s is told in words the reader knows', async (_, fault, shown) => {
+    loginWithPasskeyMock.mockRejectedValueOnce(fault)
+    const wrapper = mountLogin()
+    await flushPromises()
+    await wrapper.get('.ag-auth-door').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="login-error"]').text()).toBe(shown)
+    expect(pushMock).not.toHaveBeenCalled()
   })
 })
