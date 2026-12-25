@@ -165,6 +165,11 @@ export function deviation(charged: number | null | undefined, reference: number 
   return Math.abs(difference) < 1e-6 ? 0 : difference
 }
 
+/** A name in three: what stands before its version, the version ("5-5", "5.6"), and the rest. */
+export function aroundVersion(name: string): [string, string, string] {
+  const found = /^(.*?-)(\d{1,2}[-.]\d{1,2})(?!\d)(.*)$/.exec(name)
+  return found ? [found[1]!, found[2]!, found[3]!] : [name, '', '']
+}
 /** A name for a place with room for `most` letters: its beginning and its end, which tell versions apart. */
 export const shortName = (name: string, most = 17) => name.length <= most ? name : `${name.slice(0, most - 7)}…${name.slice(-6)}`
 

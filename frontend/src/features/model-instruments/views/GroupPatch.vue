@@ -11,13 +11,13 @@
       <p class="ins-bay ins-bay-head"><span>{{ copy.calledName }}</span><span /><span>{{ copy.answers }}<span>{{ copy.output }} / {{ copy.million }}</span></span></p>
       <div class="ins-bay" :style="{ '--rows': wires.length }">
         <ul class="ins-bay-side" data-side="in">
-          <li v-for="wire in wires" :key="wire.key"><button type="button" :data-ins="wire.key" :data-on="lit(wire) || undefined" :data-off="active != null && !lit(wire) || undefined" :aria-label="`${wire.name} → ${wire.served}`" @click="board.open(wire.open, chosen)" @focus="active = wire.key" @blur="active = null" @pointerenter="active = wire.key" @keydown="step"><span class="ins-name-id">{{ wire.name }}</span><i class="ins-jack" aria-hidden="true" /></button></li>
+          <li v-for="wire in wires" :key="wire.key"><button type="button" :data-ins="wire.key" :data-on="lit(wire) || undefined" :data-off="active != null && !lit(wire) || undefined" :aria-label="`${wire.name} → ${wire.served}`" @click="board.open(wire.open, chosen)" @focus="active = wire.key" @blur="active = null" @pointerenter="active = wire.key" @keydown="step"><NameId :name="wire.name" /><i class="ins-jack" aria-hidden="true" /></button></li>
         </ul>
         <div ref="field" class="ins-bay-wires" aria-hidden="true">
           <svg class="ins-plot" v-if="width" :key="chosen ?? 0" :width="width" :height="wires.length * ROW" :viewBox="`0 0 ${width} ${wires.length * ROW}`"><path v-for="(wire, index) in ordered" :key="wire.key" :d="wire.path" pathLength="1" :data-routed="wire.routed || undefined" :data-on="lit(wire) || undefined" :data-off="active != null && !lit(wire) || undefined" :style="{ '--i': index }" /><circle v-for="wire in ordered.filter(wire => wire.joint)" :key="`j-${wire.key}`" :cx="wire.joint!.x" :cy="wire.joint!.y" r="4" :data-off="active != null && !lit(wire) || undefined" /></svg>
         </div>
         <ul class="ins-bay-side" data-side="out">
-          <li v-for="target in targets" :key="target.served" :style="{ gridRow: target.row + 1 }" :data-on="reached(target.wire) || undefined" :data-off="active != null && !reached(target.wire) || undefined"><i class="ins-jack" /><PlatformIcon :platform="target.platform" size="sm" aria-hidden="true" /><span class="ins-name-id">{{ target.served }}</span><PriceText :usd="target.price" /></li>
+          <li v-for="target in targets" :key="target.served" :style="{ gridRow: target.row + 1 }" :data-on="reached(target.wire) || undefined" :data-off="active != null && !reached(target.wire) || undefined"><i class="ins-jack" /><PlatformIcon :platform="target.platform" size="sm" aria-hidden="true" /><NameId :name="target.served" /><PriceText :usd="target.price" /></li>
         </ul>
       </div>
       <div class="ag-floor"><RouterLink :to="{ path: '/model-plaza', query: { group: chosen } }" class="btn btn-secondary">{{ copy.prices }}</RouterLink><RouterLink to="/keys" class="btn btn-primary">{{ copy.createKey }}</RouterLink></div>
@@ -33,6 +33,7 @@ import { useBoard } from '../board'
 import { buildSections, evenColumns } from '../instruments'
 import { fill, useCopy } from '../messages'
 import GroupMark from '../parts/GroupMark.vue'
+import NameId from '../parts/NameId.vue'
 import PriceText from '../parts/PriceText.vue'
 import { useReveal, useWidth } from '../reveal'
 import { groupFacts, groupNote, useGroupFacts } from '../groups'

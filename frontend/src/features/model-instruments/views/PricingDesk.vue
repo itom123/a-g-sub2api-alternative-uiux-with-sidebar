@@ -8,11 +8,11 @@
         <template v-if="kind !== 'standard'">
           <section v-for="section in sections" :key="section.platform" :aria-label="section.label">
             <h3><PlatformIcon :platform="section.platform" size="sm" aria-hidden="true" />{{ section.label }}<small>{{ section.items.length }}</small><small v-if="narrow" class="ins-desk-price">{{ copy.input }} / {{ copy.output }}</small></h3>
-            <button v-for="item in section.items" :key="item.key" type="button" :data-ins="item.key" :data-on="item.key === active?.key || undefined" :data-off="fault(item) || undefined" :data-dim="group != null && !sells(item, group) || undefined" :aria-pressed="item.key === kept" :aria-label="fill(copy.wiredTo, { model: item.name, source: spoken(item) })" @click="press(item.key)" @pointerenter="hover = item.key" @focus="hover = item.key"><span class="ins-name-id">{{ item.name }}</span><small v-if="narrow" class="ins-desk-price">{{ brief(item) }}</small><i class="ins-jack" aria-hidden="true" /></button>
+            <button v-for="item in section.items" :key="item.key" type="button" :data-ins="item.key" :data-on="item.key === active?.key || undefined" :data-off="fault(item) || undefined" :data-dim="group != null && !sells(item, group) || undefined" :aria-pressed="item.key === kept" :aria-label="fill(copy.wiredTo, { model: item.name, source: spoken(item) })" @click="press(item.key)" @pointerenter="hover = item.key" @focus="hover = item.key"><NameId :name="item.name" /><small v-if="narrow" class="ins-desk-price">{{ brief(item) }}</small><i class="ins-jack" aria-hidden="true" /></button>
           </section>
         </template>
         <template v-else>
-          <button v-for="entry in standard.items" :key="`${entry.platform}:${entry.model}`" type="button" :data-ins="`${entry.platform}:${entry.model}`" :data-on="`${entry.platform}:${entry.model}` === current || undefined" :aria-pressed="`${entry.platform}:${entry.model}` === kept" @click="press(`${entry.platform}:${entry.model}`)" @pointerenter="hover = `${entry.platform}:${entry.model}`" @focus="hover = `${entry.platform}:${entry.model}`"><PlatformIcon :platform="entry.platform" size="xs" aria-hidden="true" /><span class="ins-name-id" :title="entry.model">{{ entry.model }}</span><i class="ins-jack" aria-hidden="true" /></button>
+          <button v-for="entry in standard.items" :key="`${entry.platform}:${entry.model}`" type="button" :data-ins="`${entry.platform}:${entry.model}`" :data-on="`${entry.platform}:${entry.model}` === current || undefined" :aria-pressed="`${entry.platform}:${entry.model}` === kept" @click="press(`${entry.platform}:${entry.model}`)" @pointerenter="hover = `${entry.platform}:${entry.model}`" @focus="hover = `${entry.platform}:${entry.model}`"><PlatformIcon :platform="entry.platform" size="xs" aria-hidden="true" /><NameId :name="entry.model" :title="entry.model" /><i class="ins-jack" aria-hidden="true" /></button>
           <p v-if="standard.loading" class="ins-desk-more" role="status"><span class="ag-waiting" /></p>
           <button v-else-if="standard.items.length < standard.total" type="button" class="btn btn-secondary ins-desk-more" @click="emit('more')">{{ copy.loadMore }}</button>
         </template>
@@ -49,6 +49,7 @@ import { fill, useCopy } from '../messages'
 import DeskGroups from '../parts/DeskGroups.vue'
 import DeskSockets from '../parts/DeskSockets.vue'
 import DeskStandard from '../parts/DeskStandard.vue'
+import NameId from '../parts/NameId.vue'
 import { useReveal, useWidth } from '../reveal'
 
 export type DeskKind = 'all' | 'off' | 'standard'

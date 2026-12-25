@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
 import type { MonitorMatrixResponse } from '@/api/channelMonitorV2'
-import { allItems, buildSections, decades, deviation, evenColumns, logScale, logTicks, priceDigits, shortName, undrawnModels } from '../instruments'
+import { allItems, aroundVersion, buildSections, decades, deviation, evenColumns, logScale, logTicks, priceDigits, shortName, undrawnModels } from '../instruments'
 import { groupFacts, groupNote, groupTitle, nameWithoutProvider } from '../groups'
 import { around, sector, shortWay, spokeAt } from '../dial'
 import { isOff, offBy, socketOf, wiring } from '../desk'
@@ -57,6 +57,10 @@ describe('names', () => {
   it('knows a model that another provider answers, and says nothing of a name it cannot place', () => {
     expect(answeredElsewhere('claude-haiku-5-5', 'deepseek')).toBe(true)
     expect([['claude-haiku-5-5', 'anthropic'], ['gpt-6', 'openai'], ['o3', 'openai'], ['jev-latest', 'openai']].map(([name, home]) => answeredElsewhere(name!, home!))).toEqual([false, false, false, false])
+  })
+  it('keeps a version in one piece and the name whole', () => {
+    expect(['claude-opus-5-5', 'gpt-5.6-terra', 'claude-haiku-4-5-20251001', 'codex-auto-review', 'gpt-6-luna'].map(name => aroundVersion(name)[1])).toEqual(['5-5', '5.6', '4-5', '', ''])
+    expect(aroundVersion('claude-haiku-4-5-20251001').join('')).toBe('claude-haiku-4-5-20251001')
   })
   it('gives a group whose provider was cut from its name that provider back', () => {
     const cut = groupTitle('openai-团队', 'openai')

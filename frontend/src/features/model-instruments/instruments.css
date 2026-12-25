@@ -30,6 +30,7 @@
 /* ----- A name: the identifier whole, and who answers for it */
 :root body .ins-name:not(#ag) { display: grid; min-width: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
 :root body .ins-name-id:not(#ag) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-ligatures: none; }
+.ins-name-version { white-space: nowrap; }
 :root body .ins-name > small:not(#ag) { display: flex; align-items: center; gap: var(--ag-space-02); min-width: 0; white-space: nowrap; }
 :root body .ins .ins-name > small[data-now]:not(#ag) { color: var(--ag-warn-ink) !important; font-weight: 600; }
 :root body .ins-price:not(#ag) { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -145,7 +146,9 @@ tr[data-on] .ins-dot { background: var(--ag-ink); }
 }
 @media (max-width: 767px) {
   .ins-head-group { display: none; }
-  :root body .ins-head-side:not(#ag) { white-space: normal; }
+  /* Two words may take two lines, a word keeps one. */
+  :root body .ins-head-side:not(#ag) { white-space: normal; word-break: keep-all; }
+  :root body .ins .ins-switches small:not(#ag) { word-break: keep-all; }
   :root body .ins-head:not(#ag) { gap: var(--ag-space-03); padding-inline: var(--ag-space-05); }
   /* The ruler takes its own line; its tool and its unit stand over it. */
   :root body .ins .ins-credits button:not(#ag) { min-height: var(--ag-control); padding-inline: var(--ag-space-05); }
