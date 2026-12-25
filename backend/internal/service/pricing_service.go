@@ -1130,7 +1130,7 @@ func (s *PricingService) mergeOverrideOnlyModels(data map[string]*LiteLLMModelPr
 // 合并的数据、不会领先，下一轮定时比对因此会再次重建。
 func (s *PricingService) buildPricingData(body []byte) (map[string]*LiteLLMModelPricing, string, error) {
 	fingerprint := s.customPricingFilesFingerprint()
-	data, err := s.parseCatalogPricingData(body)
+	data, err := s.parsePricingData(body)
 	if err != nil {
 		return nil, "", err
 	}
@@ -1185,7 +1185,7 @@ func (s *PricingService) mergeFallbackPricingData(data map[string]*LiteLLMModelP
 		logger.LegacyPrintf("service.pricing", "[Pricing] Fallback merge skipped: %v", err)
 		return data
 	}
-	fallbackData, err := s.parseCatalogPricingData(fallbackBody)
+	fallbackData, err := s.parsePricingData(fallbackBody)
 	if err != nil {
 		logger.LegacyPrintf("service.pricing", "[Pricing] Fallback merge parse skipped: %v", err)
 		return data

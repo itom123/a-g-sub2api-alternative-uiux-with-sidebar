@@ -48,6 +48,12 @@ func TestDeepseekPeakMultiplierAt(t *testing.T) {
 		{"sunday utc 07:00 beijing sun 15:00", sun(7, 0), 1.0},
 		// 北京时间与 UTC 跨日边界：UTC 周六 16:30 = 北京周日 00:30 → 周末低谷
 		{"utc saturday 16:30 = beijing sunday 00:30", sat(16, 30), 1.0},
+		// Chinese public holidays have no peak price.
+		{"new year 2027, a friday", time.Date(2027, 1, 1, 2, 0, 0, 0, time.UTC), 1.0},
+		{"spring festival 2027 monday", time.Date(2027, 2, 8, 7, 0, 0, 0, time.UTC), 1.0},
+		{"last national day 2027", time.Date(2027, 10, 7, 2, 0, 0, 0, time.UTC), 1.0},
+		{"first working day after it", time.Date(2027, 10, 8, 2, 0, 0, 0, time.UTC), 2.0},
+		{"last working day before the holiday", time.Date(2026, 12, 31, 7, 0, 0, 0, time.UTC), 2.0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -235,13 +241,14 @@ func TestCalculateCostUnified_DeepseekPricingAtZeroFallsBackToNow(t *testing.T) 
 // 官方价强制覆盖（远端旧价兜底）与未知 deepseek-* flash 兜底
 // ---------------------------------------------------------------------------
 
-func TestGetModelPricing_DeepseekForcesOfficialRatesOverJSON(t *testing.T) {
-	// JSON 给任意价（模拟远端旧价/占位价），deepseek-* 必须被强制覆盖为官方低谷价。
+func TestGetModelPricing_DeepseekFollowsTheFeed(t *testing.T) {
+	// The feed lists the peak price; the standard price is half of it. Names that
+	// DeepSeek no longer serves are billed as flash, whatever the feed says of them.
 	pricingSvc := &PricingService{pricingData: map[string]*LiteLLMModelPricing{
-		"deepseek-flash":               {InputCostPerToken: 1e-6, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
-		"deepseek-v4-flash":            {InputCostPerToken: 1e-6, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
-		"deepseek-v4-pro":              {InputCostPerToken: 1e-6, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
-		"deepseek-v4-flash-vision-exp": {InputCostPerToken: 1e-6, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
+		"deepseek-flash":               {InputCostPerToken: 3e-7, OutputCostPerToken: 1.2e-6, CacheReadInputTokenCost: 6e-9},
+		"deepseek-v4-flash":            {InputCostPerToken: 3e-7, OutputCostPerToken: 1.2e-6, CacheReadInputTokenCost: 6e-9},
+		"deepseek-v4-pro":              {InputCostPerToken: 1.32e-6, OutputCostPerToken: 3.96e-6, CacheReadInputTokenCost: 4.4e-8},
+		"deepseek-v4-flash-vision-exp": {InputCostPerToken: 3e-7, OutputCostPerToken: 1.2e-6, CacheReadInputTokenCost: 6e-9},
 		"deepseek-chat":                {InputCostPerToken: 1e-6, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
 		"deepseek-reasoner":            {InputCostPerToken: 1e-6, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
 	}}
@@ -321,6 +328,27 @@ func TestGetModelPricing_DeepseekForcesOfficialRatesOverJSON(t *testing.T) {
 	}
 }
 
+func TestGetModelPricing_DeepseekPriceChangeInTheFeedIsFollowed(t *testing.T) {
+	pricingSvc := &PricingService{pricingData: map[string]*LiteLLMModelPricing{
+		"deepseek-flash":  {InputCostPerToken: 4e-7, OutputCostPerToken: 2e-6, CacheReadInputTokenCost: 1e-8},
+		"deepseek-v4-pro": {InputCostPerToken: 2e-6, OutputCostPerToken: 4e-6},
+	}}
+	bs := NewBillingService(&config.Config{}, pricingSvc)
+
+	for model, want := range map[string][3]float64{
+		"deepseek-flash":       {2e-7, 1e-6, 5e-9},
+		"deepseek-chat":        {2e-7, 1e-6, 5e-9},
+		"deepseek-v4-pro":      {1e-6, 2e-6, 2.2e-8}, // no cache price in the feed: the built-in figure
+		"deepseek-v4-pro-0813": {1e-6, 2e-6, 2.2e-8},
+	} {
+		pricing, err := bs.GetModelPricing(model)
+		require.NoError(t, err)
+		require.InDelta(t, want[0], pricing.InputPricePerToken, 1e-15, model)
+		require.InDelta(t, want[1], pricing.OutputPricePerToken, 1e-15, model)
+		require.InDelta(t, want[2], pricing.CacheReadPricePerToken, 1e-15, model)
+	}
+}
+
 func TestGetModelPricing_UnknownDeepseekMapsToFlash(t *testing.T) {
 	// JSON 含 $0 占位条目（如旧 deepseek-v3-2-251201）：未知 deepseek-* 不再
 	// fail-closed，统一按 flash 价兜底（1.5e-7/6e-7/3e-9），不得按 $0 计费。
@@ -363,10 +391,10 @@ func TestDeepseekPricingFileMatchesOfficialRates(t *testing.T) {
 		model                    string
 		input, output, cacheRead float64
 	}{
-		{"deepseek-flash", 1.5e-7, 6e-7, 3e-9},
-		{"deepseek-v4-flash", 1.5e-7, 6e-7, 3e-9},
-		{"deepseek-v4-flash-vision-exp", 1.5e-7, 6e-7, 3e-9},
-		{"deepseek-v4-pro", 6.6e-7, 1.98e-6, 2.2e-8},
+		{"deepseek-flash", 3e-7, 1.2e-6, 6e-9},
+		{"deepseek-v4-flash", 3e-7, 1.2e-6, 6e-9},
+		{"deepseek-v4-flash-vision-exp", 3e-7, 1.2e-6, 6e-9},
+		{"deepseek-v4-pro", 1.32e-6, 3.96e-6, 4.4e-8},
 	}
 	for _, tt := range tests {
 		t.Run(tt.model, func(t *testing.T) {
@@ -375,6 +403,12 @@ func TestDeepseekPricingFileMatchesOfficialRates(t *testing.T) {
 			require.InDelta(t, tt.input, entry.InputCostPerToken, 1e-15)
 			require.InDelta(t, tt.output, entry.OutputCostPerToken, 1e-15)
 			require.InDelta(t, tt.cacheRead, entry.CacheReadInputTokenCost, 1e-15)
+			// Billing charges half of the listed peak price in standard hours.
+			billed, err := NewBillingService(&config.Config{}, &PricingService{pricingData: pricingData}).GetModelPricing(tt.model)
+			require.NoError(t, err)
+			require.InDelta(t, tt.input/2, billed.InputPricePerToken, 1e-15)
+			require.InDelta(t, tt.output/2, billed.OutputPricePerToken, 1e-15)
+			require.InDelta(t, tt.cacheRead/2, billed.CacheReadPricePerToken, 1e-15)
 		})
 	}
 }
@@ -476,9 +510,9 @@ func TestDeepseekOverrideFileTokenPrices(t *testing.T) {
 			cfg.Pricing.DataDir = dir
 			cfg.Pricing.OverrideFile = filepath.Join(dir, "overrides.json")
 			require.NoError(t, os.WriteFile(cfg.Pricing.OverrideFile, []byte(`{"`+tc.model+`":`+tc.patch+`}`), 0644))
-			// Deliberately stale catalog rates must still be corrected for every
-			// field that the operator did not explicitly override.
-			catalog := []byte(`{"` + tc.model + `":{"input_cost_per_token":0.00001,"output_cost_per_token":0.00002,"cache_read_input_token_cost":0.000001}}`)
+			// The feed's listed (peak) price gives every field that the operator
+			// did not explicitly override.
+			catalog := []byte(`{"` + tc.model + `":{"input_cost_per_token":0.0000003,"output_cost_per_token":0.0000012,"cache_read_input_token_cost":0.000000006}}`)
 			if tc.layer == "fallback" {
 				cfg.Pricing.FallbackFile = filepath.Join(dir, "fallback.json")
 				require.NoError(t, os.WriteFile(cfg.Pricing.FallbackFile, catalog, 0644))
@@ -531,8 +565,8 @@ func TestDeepseekOverrideFileTokenPrices(t *testing.T) {
 	}
 }
 
-func TestDeepseekOverrideFileReloadRestoresOfficialPolicy(t *testing.T) {
-	svc := newHotReloadPricingService(t, `{"deepseek-flash":{"input_cost_per_token":0.00001,"output_cost_per_token":0.00002}}`,
+func TestDeepseekOverrideFileReloadRestoresFeedRates(t *testing.T) {
+	svc := newHotReloadPricingService(t, `{"deepseek-flash":{"input_cost_per_token":0.0000003,"output_cost_per_token":0.0000012}}`,
 		`{"deepseek-flash":{"input_cost_per_token":0.000002,"output_cost_per_token":0.000003,"cache_read_input_token_cost":0}}`)
 	billing := NewBillingService(svc.cfg, svc)
 	resolver := NewModelPricingResolver(nil, billing)

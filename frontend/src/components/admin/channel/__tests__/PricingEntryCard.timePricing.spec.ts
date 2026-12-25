@@ -151,15 +151,13 @@ describe('PricingEntryCard request multipliers', () => {
       .toBe('admin.channels.form.reasoningEffortMultiplierDefault')
   })
 
-  it('keeps custom effort multipliers when auto-filling model token prices', async () => {
-    vi.mocked(channelsAPI.getModelDefaultPricing).mockResolvedValue({
-      found: true, input_price: 3e-6, output_price: 15e-6,
-    })
+  it('keeps custom effort multipliers, and writes no price, when a model is added', async () => {
     const wrapper = mountCard({ entry: { ...createEntry(), reasoning_effort_multipliers: { high: 0.5 } } })
     wrapper.findComponent({ name: 'ModelTagInput' }).vm.$emit('update:models', ['example-model'])
     await flushPromises()
+    expect(channelsAPI.getModelDefaultPricing).not.toHaveBeenCalled()
     expect(wrapper.emitted('update')!.at(-1)![0]).toMatchObject({
-      models: ['example-model'], input_price: 3, output_price: 15,
+      models: ['example-model'], input_price: null, output_price: null,
       reasoning_effort_multipliers: { high: 0.5 },
     })
   })
