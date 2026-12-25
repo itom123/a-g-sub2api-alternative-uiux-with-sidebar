@@ -502,7 +502,8 @@ export default {
       waitingCount: '{count} 个等待重试',
       daily: {
         title: '近 14 天',
-        scores: '得分分布 · 近 14 天',
+        days: '每日',
+        scores: '得分',
         date: '日期',
         checked: '已检查',
         flagged: '命中',

@@ -324,11 +324,14 @@ describe('admin RiskControlView', () => {
     const daily = wrapper.get('[data-test="risk-daily"]')
     expect(daily.text()).toContain('2026-12-25')
     expect(daily.text()).toContain('39,260')
-    // Only a day that lost a check is marked.
-    expect(daily.findAll('.text-amber-600').map((cell) => cell.text())).toEqual(['1'])
+    // Only a day that lost a check is marked, and not by its colour alone.
+    expect(daily.findAll('.badge-warning').map((cell) => cell.text())).toEqual(['1'])
+    expect(daily.text()).not.toContain('violence')
 
-    const scores = wrapper.get('[data-test="risk-scores"]')
-    for (const text of ['violence', '≥ 30%', '57', '≥ 95%', '6']) expect(scores.text()).toContain(text)
+    wrapper.findComponent('[data-test="risk-daily-view"]').vm.$emit('update:modelValue', 'scores')
+    await flushPromises()
+    for (const text of ['violence', '≥ 30%', '57', '≥ 95%', '6']) expect(daily.text()).toContain(text)
+    expect(daily.text()).not.toContain('2026-12-25')
     expect(wrapper.get('[data-test="worker-runtime"]').text()).toContain('admin.riskControl.waitingCount')
     wrapper.unmount()
   })
@@ -337,7 +340,6 @@ describe('admin RiskControlView', () => {
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
     await flushPromises()
     expect(wrapper.find('[data-test="risk-daily"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test="risk-scores"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

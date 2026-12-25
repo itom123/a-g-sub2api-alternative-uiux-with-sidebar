@@ -115,13 +115,13 @@
 
         <!-- Kept by day, so a restart does not empty them: whether the audit runs, and where a limit belongs. -->
         <SetSection v-if="status?.daily?.length" bare :level="2" :title="t('admin.riskControl.daily.title')" data-test="risk-daily">
-          <DataTable class="risk-loads" :columns="dailyColumns" :data="status.daily" row-key="date">
-            <template #cell-lost="{ row }"><div :class="{ 'text-amber-600': row.lost > 0 }">{{ formatNumber(row.lost) }}</div></template>
+          <template v-if="scoreRows.length" #left>
+            <Select v-model="dailyView" class="ag-fill" :aria-label="t('admin.dashboard.viewSwitch')" :options="dailyViewOptions" :searchable="false" data-test="risk-daily-view" />
+          </template>
+          <DataTable v-if="dailyView === 'scores' && scoreRows.length" key="scores" class="risk-loads" :columns="scoreColumns" :data="scoreRows" :lines="1" row-key="category" />
+          <DataTable v-else key="days" class="risk-loads" :columns="dailyColumns" :data="status.daily" :lines="1" row-key="date">
+            <template #cell-lost="{ row }"><span :class="{ 'badge badge-warning': row.lost > 0 }">{{ formatNumber(row.lost) }}</span></template>
           </DataTable>
-        </SetSection>
-
-        <SetSection v-if="scoreRows.length" bare :level="2" :title="t('admin.riskControl.daily.scores')" data-test="risk-scores">
-          <DataTable class="risk-loads" :columns="scoreColumns" :data="scoreRows" row-key="category" />
         </SetSection>
 
         <SetSection bare :level="2" :title="t('admin.riskControl.records')">
@@ -1212,6 +1212,9 @@ const preBlockMetricItems = computed<Figure[]>(() => {
 const preBlockAPIKeyLoads = computed<ContentModerationAPIKeyLoad[]>(() => (
   [...(status.value?.pre_block_api_key_loads ?? [])].sort((a, b) => a.index - b.index)
 ))
+
+const dailyView = ref<'days' | 'scores'>('days')
+const dailyViewOptions = computed(() => (['days', 'scores'] as const).map((value) => ({ value, label: t(`admin.riskControl.daily.${value}`) })))
 
 const dailyColumns = computed<Column[]>(() => [
   { key: 'date', label: t('admin.riskControl.daily.date'), mobileRole: 'title' },

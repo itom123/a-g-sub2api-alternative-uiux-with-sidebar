@@ -502,7 +502,8 @@ export default {
       waitingCount: '{count} waiting to retry',
       daily: {
         title: 'Last 14 days',
-        scores: 'Scores · last 14 days',
+        days: 'By day',
+        scores: 'Scores',
         date: 'Date',
         checked: 'Checked',
         flagged: 'Hits',
