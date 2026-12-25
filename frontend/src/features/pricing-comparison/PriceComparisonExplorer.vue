@@ -459,7 +459,7 @@ onBeforeUnmount(() => { resizeObserver?.disconnect() })
 .cmp-diagram { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .cmp-plot { width: 100%; height: calc(var(--ag-size-xl) * 6); }
 .cmp-plot.cmp-flat-plot { height: auto; overflow: visible; }
-.cmp-canvas { width: 100%; height: 100%; display: block; touch-action: pan-y pinch-zoom; user-select: none; cursor: grab; overflow: hidden; }
+.cmp-canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; user-select: none; cursor: grab; overflow: hidden; }
 .cmp-canvas:active { cursor: grabbing; }
 .cmp-canvas text { fill: var(--ag-ink); font-family: inherit; font-size: var(--ag-type-caption); }
 .cmp-floor { fill: none; stroke: var(--cmp-soft); stroke-width: 1; }

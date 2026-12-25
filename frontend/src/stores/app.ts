@@ -4,7 +4,7 @@
  */
 
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import type { Toast, ToastType, PublicSettings } from '@/types'
 import { i18n } from '@/i18n'
 import { DEFAULT_SITE_NAME } from '@/utils/branding'
@@ -15,10 +15,23 @@ import {
 } from '@/api/admin/system'
 import { getPublicSettings as fetchPublicSettingsAPI } from '@/api/auth'
 
+const SIDEBAR_KEY = 'ag_sidebar'
+function readSidebarClosed(): boolean {
+  try { return localStorage.getItem(SIDEBAR_KEY) === 'closed' } catch { return false }
+}
+function keepSidebarClosed(closed: boolean): void {
+  try {
+    if (closed) localStorage.setItem(SIDEBAR_KEY, 'closed')
+    else localStorage.removeItem(SIDEBAR_KEY)
+  } catch { /* storage blocked: open on the next visit */ }
+}
+
 export const useAppStore = defineStore('app', () => {
   // ==================== State ====================
 
-  const sidebarCollapsed = ref<boolean>(false)
+  // Closed stays closed on the next visit (owner, 25 December 2026: as in Notion).
+  const sidebarCollapsed = ref<boolean>(readSidebarClosed())
+  watch(sidebarCollapsed, keepSidebarClosed, { flush: 'sync' })
   const mobileOpen = ref<boolean>(false)
   const sidebarScrollTop = ref<number>(0)
   const loading = ref<boolean>(false)

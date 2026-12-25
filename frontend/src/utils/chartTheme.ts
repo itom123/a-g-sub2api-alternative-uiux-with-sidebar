@@ -1,5 +1,6 @@
 import { Chart, Tooltip, type Plugin, type CartesianScaleOptions, type Scale, type TooltipModel } from 'chart.js'
-import { bindChartInspection } from './chartInspection'
+import { bindChartInspection, chartFollower } from './chartInspection'
+import { chartTouch, readsByTouch } from './chartTouch'
 import { i18n } from '@/i18n'
 import { agSeriesColors, readAgChartPalette } from '@/composables/useAgChartPalette'
 import { applyCompactAxes, remeasureCharts } from './chartCompactAxes'
@@ -14,7 +15,9 @@ const valueLabelFits = new WeakSet<(axis: Scale) => void>()
 /** DOM tooltips escape the canvas bounds and keep long labels readable. */
 function externalTooltip({ chart, tooltip }: { chart: Chart; tooltip: TooltipModel<'line'> }) {
   let element = tooltipElements.get(chart)
-  if (!tooltip.opacity) {
+  // Under a finger the key or the list beside the plot reads the moment out, and the time stands on the axis.
+  const touch = readsByTouch(chart)
+  if (!tooltip.opacity || (touch && chartFollower(chart))) {
     if (element) element.hidden = true
     return
   }
@@ -29,9 +32,11 @@ function externalTooltip({ chart, tooltip }: { chart: Chart; tooltip: TooltipMod
   element.setAttribute('aria-live', keyboard ? 'polite' : 'off')
   element.setAttribute('aria-atomic', 'true')
   element.replaceChildren()
-  const title = document.createElement('strong')
-  title.textContent = tooltip.title.join(' · ')
-  element.appendChild(title)
+  if (!touch) {
+    const title = document.createElement('strong')
+    title.textContent = tooltip.title.join(' · ')
+    element.appendChild(title)
+  }
   const addLine = (line: string, key?: unknown) => {
     const paragraph = document.createElement('p')
     // Series rows carry a short line in the series colour (a key, never a filled box); patterns have no key.
@@ -52,6 +57,10 @@ function externalTooltip({ chart, tooltip }: { chart: Chart; tooltip: TooltipMod
   })
   for (const line of [...tooltip.afterBody, ...tooltip.footer]) addLine(line)
   element.hidden = false
+  placeTooltip(chart, element, tooltip)
+}
+
+function placeTooltip(chart: Chart, element: HTMLDivElement, tooltip: Pick<TooltipModel<'line'>, 'caretX' | 'caretY'>) {
   const viewport = window.visualViewport
   const width = viewport?.width ?? window.innerWidth
   const height = viewport?.height ?? window.innerHeight
@@ -380,7 +389,7 @@ export function timeGroupState(): Record<string, { charts: number; label: string
 }
 
 export function installChartTheme() {
-  Chart.register(Tooltip, monochrome, timeLink)
+  Chart.register(Tooltip, monochrome, timeLink, chartTouch)
   // Four physical pixels per CSS pixel keep fine strokes crisp on large phone displays.
   // Preserve explicit chart overrides and re-evaluate when a window moves to another display.
   Chart.defaults.set({ devicePixelRatio: ({ chart }: { chart: Chart }) => Math.min(2, chart.platform.getDevicePixelRatio()) })
@@ -388,7 +397,10 @@ export function installChartTheme() {
   Chart.defaults.plugins.tooltip.external = externalTooltip
   const hideTooltips = (event: Event) => {
     for (const [chart, element] of tooltipElements) {
-      if (!element.hidden && event.target !== chart.canvas) element.hidden = true
+      if (element.hidden || event.target === chart.canvas) continue
+      // What a finger marked stays marked, so its figures go with the plot.
+      if (event.type !== 'pointerdown' && readsByTouch(chart) && chart.tooltip) placeTooltip(chart, element, chart.tooltip as TooltipModel<'line'>)
+      else if (!readsByTouch(chart)) element.hidden = true
     }
   }
   window.addEventListener('scroll', hideTooltips, true)

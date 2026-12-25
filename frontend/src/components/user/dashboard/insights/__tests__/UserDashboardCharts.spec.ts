@@ -79,7 +79,7 @@ describe('UserDashboardCharts', () => {
     currencyRate.value = rate
     const wrapper = render('spend')
     const options = line(wrapper).props('options') as any
-    expect(options.plugins.tooltip.callbacks.label({ dataset: { label: 'Actual' }, raw: 1.5 })).toBe('Actual: ¥10.50')
+    expect(options.plugins.tooltip.callbacks.label({ dataset: { label: 'Actual' }, raw: 1.5 })).toBe('¥10.50')
     // No axis title: the currency rides on each tick.
     expect(options.scales.y.title).toBeUndefined()
     expect(options.scales.y.ticks.callback(1.5)).toBe('¥10.5')

@@ -55,6 +55,8 @@ export default {
     no: '否',
     all: '全部',
     none: '无',
+    chartEarlier: '上一个时刻',
+    chartLater: '下一个时刻',
     chartNavigation: '按左右方向键查看数据，按 Home 或 End 跳到首尾，按 Esc 清除选择。',
     sortBy: '排序方式',
     sortAscending: '按升序排列',

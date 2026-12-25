@@ -10,7 +10,7 @@
     <div v-else-if="!series.length" class="ag-room-state user-trend-state"><EmptyState shape="plot" compact :title="t('admin.dashboard.noDataAvailable')" /></div>
     <div v-else class="ag-rooms" data-stack style="--ag-rooms: 2">
       <div class="ag-plot-body"><div class="ag-user-trend-plot">
-        <Line :data="chartData" :options="chartOptions" :plugins="[liveMarkerPlugin]" :update-mode="updateMode" :aria-label="t('admin.dashboard.userTrend.chartLabel', { count: series.length })" />
+        <Line :data="chartData" :options="chartOptions" :plugins="[liveMarkerPlugin, readingPlugin]" :update-mode="updateMode" :aria-label="t('admin.dashboard.userTrend.chartLabel', { count: series.length })" />
         <!-- Someone using AG_> now breathes at the end of their line (owner, 6 December: "呼吸闪烁 … for active users").
              The marker carries the user's rank from the list, so it names its user even when that row is scrolled away
              (owner, 7 December: a blinking marker "but no user was linked"). -->
@@ -27,13 +27,14 @@
       <div class="ag-user-trend-list" data-testid="dashboard-user-trend-list">
         <div class="ag-user-trend-panel ag-user-roster">
           <div class="ag-user-trend-row ag-user-trend-columns" aria-hidden="true">
+            <span class="ag-user-trend-check" />
             <span />
             <span>#</span>
-            <span>{{ t('admin.dashboard.userTrend.user') }}</span>
+            <span>{{ moment === null ? t('admin.dashboard.userTrend.user') : axisLabels[moment]?.replace(/^\d{4}-/, '') }}</span>
             <span class="ag-user-trend-value">{{ metricLabel(dataMetric) }}</span>
             <span class="ag-user-trend-share">{{ t('admin.dashboard.userTrend.share') }}</span>
           </div>
-          <ol class="ag-user-trend-rows" :aria-label="t('admin.dashboard.userTrend.listLabel')">
+          <ol ref="rows" class="ag-user-trend-rows" :aria-label="t('admin.dashboard.userTrend.listLabel')">
             <li v-for="(user, index) in series" :key="user.id">
               <button
                 type="button"
@@ -42,12 +43,14 @@
                 :data-slot="user.slot ?? 'context'"
                 :data-active="highlight === user.id ? 'true' : undefined"
                 :title="[user.name, t('admin.dashboard.userTrend.toggle')].join(' · ')"
-                @pointerenter="highlight = user.id"
-                @pointerleave="highlight = null"
-                @focus="highlight = user.id"
-                @blur="highlight = null"
+                @pointerenter="point($event, user.id)"
+                @pointerdown="point($event, user.id)"
+                @pointerleave="highlight = chosen"
+                @focus="($event.target as Element).matches(':focus-visible') && (highlight = user.id)"
+                @blur="highlight = chosen"
                 @click="toggle(user.id)"
               >
+                <i class="ag-check ag-user-trend-check" aria-hidden="true" />
                 <i class="ag-user-trend-key" :style="{ '--ag-key': colourOf(user) }" aria-hidden="true" />
                 <span class="ag-user-trend-rank">{{ index + 1 }}</span>
                 <span class="ag-user-trend-name">
@@ -55,13 +58,13 @@
                   <span v-if="isActive(user.id)" class="ag-live-dot" data-testid="dashboard-user-live" :title="t('admin.dashboard.activeNow')" />
                   <span v-if="isActive(user.id)" class="sr-only">{{ t('admin.dashboard.activeNow') }}</span>
                 </span>
-                <span class="ag-user-trend-value">{{ format(user.total) }}</span>
-                <span class="ag-user-trend-share">{{ sharePercent(user.total, grandTotal) }}</span>
+                <span class="ag-user-trend-value">{{ format(figure(user)) }}</span>
+                <span class="ag-user-trend-share">{{ sharePercent(figure(user), figureTotal) }}</span>
               </button>
             </li>
           </ol>
           <footer class="ag-user-trend-foot">
-            <span>{{ t('admin.dashboard.userTrend.summary', { count: series.length, total: format(grandTotal) }) }}</span>
+            <span>{{ t('admin.dashboard.userTrend.summary', { count: series.length, total: format(figureTotal) }) }}</span>
             <button v-if="hidden.size" type="button" class="ag-user-trend-reset" @click="showAll">
               {{ t('admin.dashboard.userTrend.showAll', { count: hidden.size }) }}
             </button>
@@ -81,6 +84,7 @@ import { Line } from '@/components/charts/runtime'
 import { CategoryScale, Chart as ChartJS, LineElement, LinearScale, PointElement, Tooltip, type TooltipItem } from 'chart.js'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { seriesLine } from '@/components/charts/inspector'
+import { followChartInspection } from '@/utils/chartInspection'
 import { useAgChartPalette, agOtherColor } from '@/composables/useAgChartPalette'
 import { cnyCost } from '@/utils/currency'
 import { formatCompactNumber } from '@/utils/format'
@@ -119,11 +123,37 @@ const series = computed(() =>
   buildUserSeries(props.points, props.labels, props.dataMetric, (id) => t('admin.redeem.userPrefix', { id })),
 )
 const axisLabels = computed(() => (props.labels.length ? props.labels : [...new Set(props.points.map((point) => point.date))].sort()))
-const grandTotal = computed(() => series.value.reduce((sum, user) => sum + user.total, 0))
+/** The moment a finger or the keyboard chose in the plot. The list then reads that moment, in the range's order. */
+const moment = ref<number | null>(null)
+const figure = (user: UserSeries) => (moment.value === null ? user.total : user.values[moment.value] ?? 0)
+const figureTotal = computed(() => series.value.reduce((sum, user) => sum + figure(user), 0))
+/** The user whose line a tap meant: their row is lit and in sight until the moment is let go. */
+const chosen = ref<number | null>(null)
+const rows = ref<HTMLElement | null>(null)
+const readingPlugin = {
+  id: 'agUserReading',
+  afterInit(chart: ChartJS) {
+    followChartInspection(chart, (index, near) => {
+      moment.value = index
+      if (near === undefined) return
+      const user = near === null ? undefined : series.value[near]
+      chosen.value = highlight.value = user?.id ?? null
+      const list = rows.value
+      const row = user && list?.children[near!] as HTMLElement | undefined
+      if (list && row) list.scrollTop = row.offsetTop - list.offsetTop - (list.clientHeight - row.offsetHeight) / 2
+    })
+  },
+  afterDestroy(chart: ChartJS) { followChartInspection(chart) },
+}
+/** A mouse lights what it is over. A finger lights what it holds, and lifting it puts the light out. */
+function point(event: PointerEvent, id: number) {
+  if (event.pointerType !== 'touch' || event.type === 'pointerdown') highlight.value = id
+}
 
 // A refresh keeps what the reader chose: users still in the ranking stay hidden, and the highlight stays while that
 // user is still there. A new metric is a new ranking and starts again with everyone shown.
 watch(() => props.points, () => {
+  if (moment.value !== null && moment.value >= axisLabels.value.length) moment.value = null
   const ids = new Set(series.value.map((user) => user.id))
   hidden.value = new Set([...hidden.value].filter((id) => ids.has(id)))
   if (highlight.value !== null && !ids.has(highlight.value)) highlight.value = null
@@ -274,7 +304,17 @@ const chartOptions = computed(() => ({
 @media (max-width: 389px) { :root body .ag-user-trend-list .ag-user-trend-row:not(#ag):not(#ag) { padding-inline: var(--ag-space-05); } }
 :root body .ag-user-trend-list .ag-user-trend-row > :is(.ag-user-trend-name, .ag-user-trend-value):not(#ag) { grid-column: auto; }
 .ag-user-trend-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 1023px) { .ag-user-trend-list .ag-user-trend-rows { max-height: 280px; } }
+/* A finger sees that a press hides a line, and reads a long name on two lines, because it has no hint to hover for. */
+:root body .ag-user-trend-check:not(#ag):not(#ag) { display: none; }
+@media (pointer: coarse) {
+  :root body .ag-user-trend-check:not(#ag):not(#ag) { display: block; }
+  :root body .ag-user-trend-row[aria-pressed='true'] > .ag-user-trend-check:not(#ag):not(#ag):not(#ag) { background: var(--ag-paper) var(--ag-check-on) center / 13px 13px no-repeat !important; }
+  :root body .ag-user-trend-list .ag-user-trend-row:not(#ag):not(#ag) { grid-template-columns: 16px 16px 16px minmax(0, 1fr) auto var(--share); }
+  .ag-user-trend-name { line-height: var(--ag-lead-caption); }
+  .ag-user-trend-name-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+}
+/* Half a row shows that the list goes on; at its end the page scrolls on. */
+@media (max-width: 1023px) { .ag-user-trend-list .ag-user-trend-rows { max-height: 300px; overscroll-behavior: auto; } }
 /* On a phone nothing stands beside the list, so it ends with its last row. */
 @media (max-width: 767px) { :root body .ag-set .ag-user-trend-list:not(#ag):not(#ag) { min-height: 0; } }
 </style>
