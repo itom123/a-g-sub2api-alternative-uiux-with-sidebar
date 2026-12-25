@@ -121,7 +121,7 @@
 :root body .date-picker-custom:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; padding: 0; background: var(--ag-wall); }
 :root body .date-picker-label:not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :root body .date-picker-field:not(#ag) { position: relative; background: var(--ag-paper); }
-:root body .date-picker-input:not(#ag) { width: 100%; height: var(--ag-band); padding: 0 var(--ag-space-05); border: 0 !important; text-align: center; font-size: var(--ag-type-body); font-variant-numeric: tabular-nums; }
+:root body .date-picker-input:not(#ag) { width: 100%; height: var(--ag-band); padding: 0 var(--ag-space-03); border: 0 !important; text-align: center; font-size: var(--ag-type-body); font-variant-numeric: tabular-nums; }
 :root body .date-picker-input:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: -6px; }
 :root body .date-picker-actions:not(#ag) { margin: 0; padding: 0; border-top: 1px solid var(--ag-wall) !important; }
 :root body .date-picker-apply:not(#ag):not(#ag) { font-size: var(--ag-type-body); width: 100%; height: var(--ag-band); border: 0 !important; }

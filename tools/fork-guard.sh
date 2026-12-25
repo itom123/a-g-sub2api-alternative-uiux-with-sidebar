@@ -128,7 +128,7 @@ require_text frontend/src/components/admin/subscription/BulkSubscriptionActionDi
 
 # AG ink-and-zones interface (docs/fork/AG-IDENTITY-NAVIGATION.md, DESIGN.md)
 require_text frontend/src/main.ts "./styles/ag-system.css" "the AG zone, signal and spacing stylesheet loads after goblin.css"
-require_text frontend/src/components/layout/AppLayout.vue ':data-zone="zone"' "the layout publishes the page zone"
+require_text frontend/src/components/layout/AppShell.vue ':data-zone="bare ? undefined : zone"' "the layout publishes the page zone"
 require_text frontend/src/components/layout/AppSidebar.vue "@/navigation/zones" "the sidebar groups pages through the zone registry"
 require_text frontend/src/components/layout/AppHeader.vue 'data-testid="header-breadcrumb"' "the header shows the zone breadcrumb"
 require_text frontend/src/utils/chartTheme.ts "agSeriesColors(" "charts take the AG series inks"
@@ -253,7 +253,7 @@ for logo in frontend/public/logo.svg assets/logo.svg; do if grep -qF "M58 356L96
 require_text frontend/src/components/common/CurrencyMenu.vue "useHeaderPanel(container)" "the exchange rate is a hover panel hanging from the header"
 require_text frontend/src/components/common/SubscriptionProgressMini.vue 'class="ag-meter" data-size="sm"' "the plan panel draws each window on the design system's meter"
 require_text frontend/src/components/common/LocaleSwitcher.vue 'data-testid="locale-toggle"' "the language switches with one press, no dropdown"
-if grep -qF 'transition-[margin]' frontend/src/components/layout/AppLayout.vue; then fail "the sidebar snaps open and shut, no animated main-column margin"; else ok "the sidebar snaps open and shut, no animated main-column margin"; fi
+if grep -qF 'transition-[margin]' frontend/src/components/layout/AppShell.vue; then fail "the sidebar snaps open and shut, no animated main-column margin"; else ok "the sidebar snaps open and shut, no animated main-column margin"; fi
 
 # 15. Live figures and presence (docs/fork/CUSTOMIZATIONS.md, section 15).
 if [[ -f frontend/src/components/common/GlitchValue.vue ]]; then ok "present: frontend/src/components/common/GlitchValue.vue"; else fail "fork-owned file present: frontend/src/components/common/GlitchValue.vue"; fi

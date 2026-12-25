@@ -132,9 +132,9 @@ useFloatingPanel({
   open: isOpen,
   anchor: containerRef,
   panel: dropdownRef,
-  // As wide as its trigger, like every other list; 288px is the least two dates need.
+  // As wide as its trigger, like every other list; 256px is the least two dates need.
   width: 'anchor',
-  minWidth: 288,
+  minWidth: 256,
   align: 'end',
   enabled: () => !phoneSheet.value
 })
