@@ -1,5 +1,5 @@
 import { gotoPortal, reloadPortal } from './page-readiness'
-import { test, expect, type Page, type Request } from '@playwright/test'
+import { test, expect, type Locator, type Page, type Request } from '@playwright/test'
 import { prepare, settings, user, subscriptionFixtures, keyActivityFixture, latestUsageDate } from './fixtures'
 import { assertPairedGeometry } from './paired-trend-geometry'
 import { choose, offers, openView } from './account-page'
@@ -132,21 +132,21 @@ async function captureFullPage(page: Page, path: string) {
 async function assertActualCostVisible(page: Page, projectName: string) {
   const drilldown = page.getByTestId('account-key-drilldown')
   const daily = page.getByTestId('key-daily-usage')
-  const drilldownBox = await drilldown.boundingBox()
-  expect(drilldownBox).not.toBeNull()
+  /** Both in one moment: the page is still gliding to the panel, and measured one after the other they stood apart. */
+  const within = async (target: Locator) => {
+    const [panel, box] = await target.evaluate(element => [element.closest('[data-testid="account-key-drilldown"]')!, element].map(node => { const { left, top, right, bottom } = node.getBoundingClientRect(); return { left, top, right, bottom } }))
+    expect(box!.left).toBeGreaterThanOrEqual(panel!.left - 1)
+    expect(box!.top).toBeGreaterThanOrEqual(panel!.top - 1)
+    expect(box!.right).toBeLessThanOrEqual(panel!.right + 1)
+    expect(box!.bottom).toBeLessThanOrEqual(panel!.bottom + 1)
+  }
+  await expect(drilldown).toBeVisible()
   if (projectName === 'desktop') {
     const actualHeader = daily.locator('table thead th').last()
     const actualCell = daily.locator('table tbody tr').first().locator('td').last()
     await expect(actualHeader).toBeVisible()
     await expect(actualCell).toBeVisible()
-    for (const target of [actualHeader, actualCell]) {
-      const box = await target.boundingBox()
-      expect(box).not.toBeNull()
-      expect(box!.x).toBeGreaterThanOrEqual(drilldownBox!.x - 1)
-      expect(box!.y).toBeGreaterThanOrEqual(drilldownBox!.y - 1)
-      expect(box!.x + box!.width).toBeLessThanOrEqual(drilldownBox!.x + drilldownBox!.width + 1)
-      expect(box!.y + box!.height).toBeLessThanOrEqual(drilldownBox!.y + drilldownBox!.height + 1)
-    }
+    for (const target of [actualHeader, actualCell]) await within(target)
     return
   }
 
@@ -156,12 +156,7 @@ async function assertActualCostVisible(page: Page, projectName: string) {
   const actualValue = actual.locator('.data-card-value')
   await expect(actualValue).toBeVisible()
   await expect(actualValue).toHaveText(/^¥\d/)
-  const box = await actualValue.boundingBox()
-  expect(box).not.toBeNull()
-  expect(box!.x).toBeGreaterThanOrEqual(drilldownBox!.x - 1)
-  expect(box!.y).toBeGreaterThanOrEqual(drilldownBox!.y - 1)
-  expect(box!.x + box!.width).toBeLessThanOrEqual(drilldownBox!.x + drilldownBox!.width + 1)
-  expect(box!.y + box!.height).toBeLessThanOrEqual(drilldownBox!.y + drilldownBox!.height + 1)
+  await within(actualValue)
 }
 
 /** The shares are bars now, not a donut (owner, 6 December: the donut left "大量视觉空间浪费"): each is as long as its share
