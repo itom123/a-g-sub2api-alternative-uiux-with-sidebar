@@ -87,3 +87,19 @@ test('tabs low on a page stay under the pointer', async ({ page }, info) => {
     expect([after.x, after.y]).toEqual([before.x, before.y])
   }
 })
+
+test('the tabs of the usage page stay in place while the conditions are open', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one viewport is enough')
+  await prepare(page, 'light', true, 'admin', 'zh')
+  await page.goto('/admin/usage')
+  await page.waitForLoadState('networkidle')
+  await page.locator('.usage-scope-toggle').click()
+  const tabs = page.locator('main [role=tab]')
+  for (let index = 0; index < await tabs.count(); index++) {
+    const before = (await tabs.nth(index).boundingBox())!
+    await tabs.nth(index).click()
+    await expect(tabs.nth(index)).toHaveAttribute('aria-selected', 'true')
+    await page.waitForTimeout(150)
+    expect((await tabs.nth(index).boundingBox())!.y).toBe(before.y)
+  }
+})

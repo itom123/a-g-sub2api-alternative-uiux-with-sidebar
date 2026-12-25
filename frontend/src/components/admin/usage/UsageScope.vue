@@ -14,12 +14,12 @@
         <Icon name="chevronDown" size="sm" aria-hidden="true" />
       </button>
     </div>
-    <div v-show="open" :id="panelId" class="ag-controls usage-scope-panel"><slot /></div>
+    <div v-show="open" :id="panelId" ref="panelRef" class="ag-controls usage-scope-panel"><slot /></div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, useId, watch } from 'vue'
+import { onBeforeUnmount, onBeforeUpdate, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -32,6 +32,15 @@ const { t } = useI18n()
 const panelId = useId()
 const open = ref(props.active > 0)
 watch(() => props.active, (count) => { if (count > 0) open.value = true })
+
+// A tab below can need fewer conditions than the one before. The open panel keeps its height then, so the tab stays under
+// the pointer. Closed, or at another width, it is as tall as its fields again.
+const panelRef = ref<HTMLElement | null>(null)
+const free = () => { if (panelRef.value) panelRef.value.style.minHeight = '' }
+onBeforeUpdate(() => { if (open.value && panelRef.value?.offsetHeight) panelRef.value.style.minHeight = `${panelRef.value.offsetHeight}px` })
+watch(open, free)
+onMounted(() => window.addEventListener('resize', free))
+onBeforeUnmount(() => window.removeEventListener('resize', free))
 </script>
 
 <style scoped>
