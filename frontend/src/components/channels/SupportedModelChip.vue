@@ -8,6 +8,7 @@
       @mouseenter="onEnter"
       @mouseleave="onLeave"
       @focusin="onEnter"
+      @click="onEnter"
       @focusout="onLeave"
     >{{ model.name }}<small v-if="model.served_model"> → {{ model.served_model }}</small><small v-if="showPlatform && effectivePlatform"> {{ platformLabel(effectivePlatform) }}</small></span>
 

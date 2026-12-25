@@ -112,6 +112,30 @@ for (const theme of ['light', 'dark'] as const) {
     expect(errors).toEqual([])
   })
 
+  test(`a finger marks a model and it stays, a drag walks round the dial ${theme}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'Fingers only')
+    await prepare(page, theme, true, 'user', 'zh')
+    await fixtures(page)
+    await page.goto('/model-plaza')
+    await expect(page.locator('.ins-dial-spoke')).toHaveCount(6)
+    await page.locator('.ins-dial').scrollIntoViewIfNeeded()
+    await page.waitForTimeout(900)
+    const middle = async (name: string) => { const box = (await page.locator(`.ins-dial-spoke[aria-label^="${name},"] .ins-dial-cap`).boundingBox())!; return { x: box.x + box.width / 2, y: box.y + box.height / 2 } }
+    const shown = page.locator('[data-place=who] h3')
+    const from = await middle('gpt-test'), to = await middle('claude-expensive-test')
+    const client = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => client.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] })
+    await touch('touchStart', from)
+    await expect(shown).toHaveText('gpt-test')
+    // To the side first: up and down belongs to the page.
+    for (let step = 1; step <= 8; step++) await touch('touchMove', { x: from.x + (to.x - from.x) * step / 8, y: from.y + (to.y - from.y) * Math.max(0, step - 2) / 6 })
+    await expect(shown).toHaveText('claude-expensive-test')
+    await touch('touchEnd')
+    await page.waitForTimeout(400)
+    await expect(shown).toHaveText('claude-expensive-test')
+    await client.detach()
+  })
+
   test(`redacted refresh removes a previously visible price ${theme}`, async ({ page }) => {
     await prepare(page, theme, true, 'user', 'zh')
     const observations = await fixtures(page)

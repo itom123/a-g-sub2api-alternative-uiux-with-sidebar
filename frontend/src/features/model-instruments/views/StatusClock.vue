@@ -5,7 +5,7 @@
     <div class="ag-rooms" data-stack :style="{ '--ag-rooms': evenColumns(board.sections.value.length, 3) }">
       <section v-for="section in board.sections.value" :key="section.platform" class="ins-plate-room">
         <header class="ins-head" data-alone><h3><PlatformIcon :platform="section.platform" size="md" aria-hidden="true" />{{ section.label }}</h3></header>
-        <div class="ins-plate" @pointermove="follow($event, section)" @pointerleave="part = -1; ringKey = null">
+        <div class="ins-plate" @pointerdown="follow($event, section)" @pointermove="follow($event, section)" @pointerleave="$event.pointerType !== 'touch' && away()">
           <svg class="ins-plot" viewBox="-180 -180 360 360" aria-hidden="true">
             <path class="ins-plate-ticks" :d="teeth" />
             <g v-for="(item, index) in section.items" :key="statusKey(item)" class="ins-ring" :data-off="ringKey != null && ringKey !== statusKey(item) || undefined" :style="{ '--thick': thickness(section) - 1 }">
@@ -29,6 +29,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useEventListener } from '@vueuse/core'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { moveBetween } from '../board'
 import { evenColumns } from '../instruments'
@@ -81,6 +82,9 @@ const words = computed(() => {
   const start = board.parts.value[0]!.start
   return [put(copy.value.now, 0), put(format.format(start + board.span.value / 2), 180)]
 })
+/** What a finger marked stays until it presses elsewhere (owner, 25 December 2026). */
+function away() { part.value = -1; ringKey.value = null }
+useEventListener(document, 'pointerdown', event => { if (event.pointerType === 'touch' && !(event.target as Element).closest?.('.ins-plate')) away() }, true)
 /** An hour under the point of the hand steps aside for it. */
 const under = (at: number) => day.value && Math.abs((hand.value - at + 540) % 360 - 180) < 8
 function follow(event: PointerEvent, section: StatusSection) {

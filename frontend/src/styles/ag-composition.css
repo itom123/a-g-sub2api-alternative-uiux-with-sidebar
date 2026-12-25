@@ -244,10 +244,15 @@
 :root body .ag-sidebar-toggle:hover:not(#ag) { filter: var(--ag-halo); }
 :root body .ag-sidebar-toggle:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -1px; }
 /* The closed index stands outside the window. A mouse that rests at the left edge brings it in over the page (owner,
-   24 December 2026); the page does not move, and the index leaves with the mouse. */
+   24 December 2026); the page does not move, and the index leaves with the mouse. A visit slides; a press tears the index
+   in and away with the mark's glitch (owner, 25 December 2026). */
 @media (min-width: 1024px) {
   :root body .sidebar.ag-sidebar-hidden:not(#ag) { visibility: hidden; transform: translateX(-100%); transition: transform var(--ag-fast-02) var(--ag-ease), visibility 0s var(--ag-fast-02); }
+  :root body .sidebar.ag-sidebar-hidden.ag-sidebar-shut:not(#ag) { transition: none; }
   :root body .sidebar.ag-sidebar-hidden.ag-sidebar-peek:not(#ag) { visibility: visible; transform: none; transition: transform var(--ag-moderate-01) var(--ag-ease), visibility 0s; }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  :root body .sidebar.ag-sidebar-hidden.ag-glitch-out:not(#ag) { visibility: visible; transform: none; transition: none; animation: ag-tear-in 240ms steps(1, end) reverse both; }
 }
 :root body .sidebar .sidebar-header:not(#ag) { padding-inline: calc(var(--ag-side) + var(--ag-space-09)) 0; }
 :root body .sidebar .sidebar-header .sidebar-brand:not(#ag) { flex: none; width: auto; }
@@ -1061,3 +1066,22 @@ input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; a
 @media (min-width: 768px) { :root body .ag-floor:not([data-bleed], :is(.ag-rooms, .ag-plot-room) *):has(> :nth-child(4):last-child) > *:not(#ag):not(#ag) { min-width: 0; } }
 /* Two filters stand under the search and the tools: their gap is under the gap above. */
 @media (min-width: 1024px) { :root body .ag-tool-room.ag-record-filters:is(:has(> :nth-child(2):last-child:not(.ag-phone-filters)), :has(.ag-phone-filters-body > :nth-child(2):last-child)):not(#ag) { gap: var(--ag-gap-group) !important; } }
+
+/* ===================================================================== Under a finger */
+/* Owner, 25 December 2026: on a phone nobody enlarges a page or marks its words by mistake. A page moves up, down and to the
+   side; words are chosen only in a field and where they are there to be taken along (code, and every place that already
+   says `user-select: all`). A picture keeps the phone's own menu, because a payment code is saved or read from it. */
+@media (pointer: coarse) {
+  html { touch-action: pan-x pan-y; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  :is(input, textarea, [contenteditable='true'], pre, pre *, .markdown-body code) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+  img { -webkit-touch-callout: default; }
+}
+/* The moment a finger marked in a plot (utils/chartTouch.ts): its time stands where the axis labels were, 8px under the
+   base line as they are, one step to each side. The plot above it stays free for the eye and the finger. */
+.ag-chart-moment { position: absolute; z-index: 2; inset: calc(100% - var(--ag-axis, 32px) + var(--ag-space-03)) 0 auto; display: grid; grid-template-columns: var(--ag-control) minmax(0, 1fr) var(--ag-control); align-items: center; min-height: calc(var(--ag-axis, 32px) - var(--ag-space-03)); background: var(--ag-paper); }
+.ag-chart-moment > div { display: flex; flex-wrap: wrap; justify-content: center; column-gap: var(--ag-space-03); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; font-variant-numeric: tabular-nums; }
+:root body .ag-chart-moment > button:not(#ag) { position: relative; display: grid; place-items: center; width: var(--ag-control); height: 100%; color: var(--ag-ink); }
+/* 40px for the fingertip, also where the axis is lower than that. */
+.ag-chart-moment > button::after { content: ''; position: absolute; inset: calc(var(--ag-space-03) * -1) 0; }
+:root body .ag-chart-moment > button:disabled:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent); }

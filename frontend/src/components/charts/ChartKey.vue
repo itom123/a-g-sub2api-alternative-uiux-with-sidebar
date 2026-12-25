@@ -23,9 +23,9 @@
               :data-hidden="row.hidden || undefined"
               :data-active="active === row.key || undefined"
               @click="press(row)"
-              @pointerenter="emit('highlight', row.key)"
+              @pointerenter="$event.pointerType !== 'touch' && emit('highlight', row.key)"
               @pointerleave="emit('highlight', null)"
-              @focus="emit('highlight', row.key)"
+              @focus="($event.target as Element).matches(':focus-visible') && emit('highlight', row.key)"
               @blur="emit('highlight', null)"
             >
               <span v-if="toggleable" class="ag-chart-key-checkcell"><i v-if="canToggle(row)" class="ag-check" aria-hidden="true" /></span>
@@ -53,9 +53,9 @@
             :data-hidden="row.hidden || undefined"
             :data-active="active === row.key || undefined"
             @click="press(row)"
-            @pointerenter="emit('highlight', row.key)"
+            @pointerenter="$event.pointerType !== 'touch' && emit('highlight', row.key)"
             @pointerleave="emit('highlight', null)"
-            @focus="emit('highlight', row.key)"
+            @focus="($event.target as Element).matches(':focus-visible') && emit('highlight', row.key)"
             @blur="emit('highlight', null)"
           >
             <span class="ag-chart-key-cell-name">
@@ -180,6 +180,11 @@ const KeySwatch = defineComponent({
   :root body .ag-chart-key[data-layout='list'][data-toggle] .ag-chart-key-name:not(#ag):not(#ag) { white-space: normal; line-height: var(--ag-lead-caption); }
 }
 :root body .ag-chart-key[data-layout='list'] .ag-chart-key-name > span:not(#ag) { overflow: hidden; text-overflow: ellipsis; }
+/* A finger has no hint to hover for, so a long name takes a second line. */
+@media (pointer: coarse) {
+  :root body .ag-chart-key[data-layout='list'] .ag-chart-key-name:not(#ag) { line-height: var(--ag-lead-caption); }
+  :root body .ag-chart-key[data-layout='list'] .ag-chart-key-name > span:not(#ag) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+}
 :root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell:not(#ag):not(#ag) { align-content: center; justify-content: center; justify-items: center; gap: 0; box-sizing: border-box; min-height: 64px; padding: var(--ag-space-03); text-align: center; }
 :root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell-name:not(#ag) { align-items: center; line-height: var(--ag-lead-body); }
 :root body .ag-chart-key[data-layout='cells'] .ag-chart-key-cell-name > :is(.ag-check, .ag-chart-key-swatch, .ag-chart-key-fill, .ag-chart-key-tone):not(#ag) { margin-top: 0; }

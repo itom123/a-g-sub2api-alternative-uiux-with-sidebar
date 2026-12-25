@@ -55,6 +55,8 @@ export default {
     no: 'No',
     all: 'All',
     none: 'None',
+    chartEarlier: 'Earlier',
+    chartLater: 'Later',
     chartNavigation: 'Use Left and Right to inspect values, Home and End to jump, and Escape to clear.',
     sortBy: 'Sort by',
     sortAscending: 'Sort in ascending order',

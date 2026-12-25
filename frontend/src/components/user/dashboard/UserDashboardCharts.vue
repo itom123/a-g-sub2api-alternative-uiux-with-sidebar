@@ -114,6 +114,9 @@ const costData = computed(() => !orderedTrend.value.length ? null : {
   labels: labels.value,
   datasets: [{ label: t('accountInsights.charts.actual'), data: orderedTrend.value.map(point => typeof point.actual_cost === 'number' && Number.isFinite(point.actual_cost) ? point.actual_cost : null), borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, fill: false, tension: 0.15 }],
 })
+// The day and its sum stand in the heading; a phone's heading has no room for them, so there the sum stands with the day
+// on the axis (utils/chartTouch.ts).
+const SPEND_READING = { agBeside: true, callbacks: { label: (context: { raw: unknown }) => formatMoney(Number(context.raw)) } }
 const costOptions = computed<ChartOptions<'line'>>(() => {
   // Round steps in the currency on the axis, not in the ledger's.
   const rate = currencyRate.value?.cnyPerUsd ?? 1
@@ -121,7 +124,7 @@ const costOptions = computed<ChartOptions<'line'>>(() => {
   responsive: true, maintainAspectRatio: false, animation: animation(),
   layout: { padding: { top: 8, right: 56, bottom: 0, left: 0 } },
   interaction: { intersect: false, mode: 'index' },
-  plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => `${context.dataset.label}: ${formatMoney(Number(context.raw))}` } } },
+  plugins: { legend: { display: false }, tooltip: SPEND_READING },
   // The currency rides on each tick (formatUsageMoney's symbol), since the axis has no title.
   scales: comparisonScales({ ...layout.value, maximum: comparisonMaximum(orderedTrend.value.map(point => Number(point.actual_cost) * rate)) / rate }, value => {
     const converted = currencyRate.value ? value * currencyRate.value.cnyPerUsd : value

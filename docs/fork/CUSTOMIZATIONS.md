@@ -1006,7 +1006,7 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
 
 ## Standard pricing catalog and customer model access
 
-The admin channel workspace opens on the price desk (section 46), with the read-only
+The admin channel workspace opens on the price desk (section 47), with the read-only
 standard catalog one press away, populated from the live pricing service even without
 configured channels. All reference
 amounts remain USD/token on the API; CNY display uses the current site exchange
@@ -1472,7 +1472,19 @@ pressed, and no blank or flickering screen when a page opens.
   attribute: `data-switch-row`, `data-cols`, `data-action-words`.
 - `e2e/page-change.spec.ts` looks at each frame of a page change.
 
-## 46. The model pages say what is served and what is charged
+## 46. Phones: no accidental marking or zoom, charts read with one tap; the sidebar's press
+
+Owner, 25 December 2026.
+
+- `index.html` (viewport line), `utils/touch.ts` and "Under a finger" in `ag-composition.css`: a finger does not enlarge a page or mark its words. Keep `img { -webkit-touch-callout: default }`: payment codes are saved and read with a long press.
+- `postcss.hoverless.js` runs after Tailwind and Autoprefixer. A rule with `:hover` that declares colours only goes into `@media (hover: hover)`. A rule that shows something stays as it is, because a press on a phone reads it.
+- `utils/chartTouch.ts` is registered for every chart in `utils/chartTheme.ts`. It sends the chart the event of a resting mouse, so keys, linked charts and inspectors work without a change. In a finger's hands it drops the browser's own mouse and touch events.
+- `AdminUserTrendPanel.vue`: the list reads the marked moment; its order stays the range's.
+- `StatusCells.vue`: a finger slides along the strip, and the cell it chose stays open.
+- `AppSidebar.vue`: every press plays `ag-tear-in`, forwards or backwards; `ag-sidebar-shut` keeps the closed sidebar from sliding out as well. Ctrl+\ and Cmd+\ toggle it. `stores/app.ts` keeps the state in `localStorage` (`ag_sidebar`), and the first paint in `index.html` reads it.
+- Guards: `e2e/touch-reading.spec.ts`, `e2e/header-navigation.spec.ts`, `styles/__tests__/hoverless.spec.ts`.
+
+## 47. The model pages say what is served and what is charged
 
 An audit on 25 December 2026 compared the pages with the requests of the week. The
 charged prices were right. The pages were not.
@@ -1507,6 +1519,8 @@ charged prices were right. The pages were not.
   group, with `price_source` for each price. Customers never receive `price_source`.
 - A part of a status strip is judged by its own requests, never by the average of the
   window.
+- Under a finger both dials follow section 46: a tap marks and stays, a drag to the side
+  walks round.
 
 **Rules that a merge can break without an error**
 - Do not price a routed name by its own name: the bill uses the serving model.

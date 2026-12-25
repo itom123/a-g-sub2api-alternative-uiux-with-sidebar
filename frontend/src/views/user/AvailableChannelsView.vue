@@ -41,5 +41,5 @@ const groups = computed(() => {
   const text = search.value.trim().toLowerCase()
   return (live.catalog?.groups ?? []).map(group => ({ ...group, models: group.models.filter(model => model.name !== '__other__' && (!text || `${model.name} ${model.served_model ?? ''} ${group.name}`.toLowerCase().includes(text))) })).filter(group => group.models.length)
 })
-provideBoard(computed(() => buildSections(groups.value)), undefined, computed(() => undrawnModels(groups.value)))
+provideBoard(computed(() => buildSections(groups.value)), computed(() => undrawnModels(groups.value)))
 </script>

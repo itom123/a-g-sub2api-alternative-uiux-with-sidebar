@@ -72,7 +72,7 @@ const width = useWidth(stage)
 const narrow = computed(() => width.value > 0 && width.value < 900)
 
 const every = computed(() => buildSections(props.board))
-const board = provideBoard(every, undefined, computed(() => undrawnModels(props.board)))
+const board = provideBoard(every, computed(() => undrawnModels(props.board)))
 const groups = computed(() => groupFacts(props.board))
 const wires = computed(() => new Map(allItems(every.value).map(item => [item.key, wiring(item)])))
 const fault = (item: Instrument) => wires.value.get(item.key)!.some(isOff)

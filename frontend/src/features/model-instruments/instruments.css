@@ -70,13 +70,7 @@
 :root body .ins-clock-line:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-space-06); border-top: 1px solid var(--ag-wall) !important; text-align: center; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
 
 /* ----- Lamps: full answers, cut had errors, a line had no request. The fourth is a warning. */
-.ins-strip { display: grid; grid-template-columns: repeat(var(--cells), minmax(0, 1fr)); gap: var(--ag-space-01); height: 24px; }
-.ins-strip > i { position: relative; display: block; }
-.ins-strip > i::before { content: ''; position: absolute; inset: 0; background: var(--ag-ink); transition: transform var(--ag-moderate-01) var(--ag-ease-in); transition-delay: calc(var(--i) * var(--ins-step) * 1.6); transform-origin: 50% 100%; }
-.ins-strip > i[data-state='issue']::before, :root body .ins-lamp[data-state='issue']:not(#ag) { background: var(--ag-crit); clip-path: polygon(0 0, 100% 0, 100% 34%, 0 56%, 0 100%, 100% 100%, 100% 52%, 0 74%); }
-.ins-strip > i[data-state='none']::before { inset: calc(50% - 1px) 0 auto; height: 2px; background: var(--ag-wall); }
-.ins[data-set='no'] .ins-strip > i:not([data-state='none'])::before { transform: scaleY(0); }
-.ins-strip > i[data-on]::after { content: ''; position: absolute; inset: -4px -1px; border: 1px solid var(--ag-ink); }
+:root body .ins-lamp[data-state='issue']:not(#ag) { background: var(--ag-crit); clip-path: polygon(0 0, 100% 0, 100% 34%, 0 56%, 0 100%, 100% 100%, 100% 52%, 0 74%); }
 :root body .ins-lamp:not(#ag) { flex: none; display: inline-block; width: 8px; height: 16px; background: var(--ag-ink); }
 :root body .ins-lamp[data-hollow][data-state='ok']:not(#ag) { background: transparent; border: 1px solid var(--ag-ink) !important; }
 :root body .ins-lamp[data-state='none']:not(#ag) { height: 2px; background: var(--ins-quiet); }
@@ -86,8 +80,6 @@
 :root body .ins-foot:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--ag-space-03) var(--ag-space-07); min-height: var(--ag-band); padding: var(--ag-space-04) var(--ag-space-06); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .ins-foot > span { display: inline-flex; align-items: center; gap: var(--ag-gap-icon); }
 .ins-foot i { display: inline-block; }
-:root body .ins-tip:not(#ag) { position: fixed; z-index: 99999; display: grid; width: max-content; pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: center; }
-.ins-tip > span:first-child { font-weight: 600; }
 
 /* ----- What a model costs in full */
 :root body .ins-detail:not(#ag) { display: grid; gap: 0; border: 0 !important; background: var(--ag-paper) !important; }
@@ -95,7 +87,7 @@
 :root body .ins-detail-line:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-gap-icon); margin: 0; padding: var(--ag-space-04) var(--ag-space-06); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; }
 .ins-dot { flex: none; width: 8px; height: 8px; border: 1px solid var(--ag-ink); }
 tr[data-on] .ins-dot { background: var(--ag-ink); }
-:root body .ins-detail-peak:not(#ag), :root body .ins-detail-status:not(#ag) { padding: var(--ag-space-05) var(--ag-space-06); }
+:root body .ins-detail-peak:not(#ag) { padding: var(--ag-space-05) var(--ag-space-06); }
 :root body .ins-detail-peak > h4:not(#ag) { margin: 0 0 var(--ag-space-04); text-align: center; font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); }
 :root body .ins-peak:not(#ag) { margin: 0; }
 .ins-peak > svg { display: block; width: 100%; height: 32px; }
@@ -106,7 +98,6 @@ tr[data-on] .ins-dot { background: var(--ag-ink); }
 :root body .ins-peak > figcaption > b:not(#ag) { font-weight: 600; }
 :root body .ins-peak-hours:not(#ag) { display: flex; justify-content: space-between; padding-top: var(--ag-space-02); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 :root body .ins-peak > figcaption:not(#ag) { display: grid; justify-items: center; padding-top: var(--ag-space-03); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; }
-:root body .ins-detail-status > p:not(#ag) { display: flex; justify-content: space-between; margin: var(--ag-space-03) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 
 /* ----- 模型与分组: the patch bay */
 :root body .ins .ins-switches > button:not(#ag) { position: relative; display: grid; justify-items: center; align-content: center; gap: var(--ag-space-02); min-height: 128px; padding: var(--ag-space-05); background: var(--ag-paper) !important; color: var(--ag-ink) !important; text-align: center; white-space: normal; }
@@ -149,7 +140,6 @@ tr[data-on] .ins-dot { background: var(--ag-ink); }
   :root body .ins-head:not(#ag) { gap: var(--ag-space-03); padding-inline: var(--ag-space-05); }
   /* The ruler takes its own line; its tool and its unit stand over it. */
   :root body .ins .ins-credits button:not(#ag) { min-height: var(--ag-control); padding-inline: var(--ag-space-05); }
-  .ins-strip { gap: 1px; }
   /* The name over its two sides, on the axis. */
   .ins-bay { grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); padding-inline: var(--ag-space-05); }
   :root body .ins .ins-bay-side button:not(#ag), :root body .ins .ins-bay-side[data-side='out'] > li:not(#ag) { gap: var(--ag-space-03); font-size: var(--ag-type-caption); }
@@ -161,7 +151,7 @@ tr[data-on] .ins-dot { background: var(--ag-ink); }
   :root body .ins-switches strong:not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
 }
 /* Forced colours keep the marks. */
-@media (forced-colors: active) { .ins :is( .ins-strip > i, .ins-jack, .ins-lamp) { forced-color-adjust: none; } }
+@media (forced-colors: active) { .ins :is(.ins-jack, .ins-lamp) { forced-color-adjust: none; } }
 
 /* ----- 模型广场: the price dial and its four corners */
 .ins-stage { position: relative; container: ins-stage / inline-size; }

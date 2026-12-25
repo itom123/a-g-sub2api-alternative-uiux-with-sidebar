@@ -5,7 +5,7 @@
        known of the price; a press keeps it there. -->
   <div ref="root" class="ins ins-compass" :data-set="phase" :data-moving="moving || undefined" data-testid="instrument-compass">
     <div class="ins-stage"><div class="ins-stage-room">
-      <div class="ins-dial" @pointermove="follow" @pointerdown="follow" @pointerleave="hover = null" @click="keep">
+      <div class="ins-dial" @pointermove="follow" @pointerdown="follow" @pointerleave="leave" @pointercancel="leave" @click="keep">
         <svg class="ins-plot" ref="plate" :viewBox="`${-VIEW} ${-VIEW} ${2 * VIEW} ${2 * VIEW}`">
           <g aria-hidden="true">
             <circle v-for="ring in rings" :key="`${ring.value}`" class="ins-dial-ring" :r="ring.r" />
@@ -107,7 +107,7 @@ const reach = computed(() => named.value ? REACH : RIM + 15)
 
 const every = computed(() => buildSections(props.groups))
 const scoped = computed(() => group.value === 'all' ? every.value : buildSections(props.groups.filter(entry => entry.id === group.value)))
-const board = provideBoard(scoped, undefined, computed(() => undrawnModels(group.value === 'all' ? props.groups : props.groups.filter(entry => entry.id === group.value))))
+const board = provideBoard(scoped, computed(() => undrawnModels(group.value === 'all' ? props.groups : props.groups.filter(entry => entry.id === group.value))))
 const layout = computed(() => around(scoped.value.filter(section => provider.value === 'all' || section.platform === provider.value)))
 
 /* ----- What is shown: the model under the pointer, else the one that was kept */
@@ -211,6 +211,8 @@ function follow(event: PointerEvent) {
   if (r < HUB - 6 || r > reach.value) { hover.value = null; return }
   hover.value = spokeAt(layout.value.spokes, (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360)?.item.key ?? null
 }
+/** The pointer of a mouse lends its model for a moment; what a finger marked stays (owner, 25 December 2026). */
+function leave(event: PointerEvent) { if (event.pointerType === 'touch') keep(); hover.value = null }
 function keep() { if (hover.value) kept.value = hover.value }
 function focused(key: string) { if (hover.value !== key) { hover.value = null; kept.value = key } }
 function step(event: KeyboardEvent) {

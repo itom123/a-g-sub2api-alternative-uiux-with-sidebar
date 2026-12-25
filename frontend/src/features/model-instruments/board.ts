@@ -2,7 +2,6 @@ import { computed, inject, onScopeDispose, provide, ref, shallowRef, type Comput
 import { currencyRate } from '@/utils/currency'
 import { useClipboard } from '@/composables/useClipboard'
 import { allItems, priceDigits, type Instrument, type InstrumentSection, type Undrawn } from './instruments'
-import type { ModelStatus } from './status'
 
 /** What all parts of one page share: the models, the one that is pointed at, the one that is open. */
 export interface Board {
@@ -15,7 +14,6 @@ export interface Board {
   opened: Ref<Instrument | null>
   open: (key: string) => void
   close: () => void
-  status: (item: Pick<Instrument, 'name' | 'platform' | 'served'>) => ModelStatus | undefined
   /** USD of a million tokens in the money of the page; NaN never: without a rate the page speaks dollars. */
   money: (usd: number | null | undefined) => number | null
   sign: ComputedRef<string>
@@ -25,7 +23,7 @@ export interface Board {
 }
 const BOARD: InjectionKey<Board> = Symbol('model-instruments')
 
-export function provideBoard(sections: Ref<InstrumentSection[]>, statuses: Ref<Map<string, ModelStatus>> = ref(new Map()), undrawn: Ref<Undrawn[]> = ref([])): Board {
+export function provideBoard(sections: Ref<InstrumentSection[]>, undrawn: Ref<Undrawn[]> = ref([])): Board {
   const clipboard = useClipboard()
   const items = computed(() => allItems(sections.value))
   const active = ref<string | null>(null)
@@ -40,7 +38,6 @@ export function provideBoard(sections: Ref<InstrumentSection[]>, statuses: Ref<M
     point: key => { active.value = key },
     open: key => { opened.value = items.value.find(item => item.key === key) ?? null },
     close: () => { opened.value = null },
-    status: item => statuses.value.get(`${item.platform}:${item.served ?? item.name}`) ?? statuses.value.get(`${item.platform}:${item.name}`),
     price: usd => { const value = money(usd); return value == null ? '—' : `${sign.value}${priceDigits(value)}` },
     async copy(name) {
       if (!await clipboard.copyToClipboard(name)) return

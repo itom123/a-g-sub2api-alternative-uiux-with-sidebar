@@ -5,7 +5,7 @@ import router from './router'
 import i18n, { initI18n } from './i18n'
 import { useAppStore } from '@/stores/app'
 import { DEFAULT_SITE_NAME, updateFavicon } from '@/utils/branding'
-import { isIOSDevice } from '@/utils/device'
+import { keepPageSize } from '@/utils/touch'
 import './style.css'
 // Chinese in one sharp face for every visitor: Noto Sans SC, self-hosted in unicode-range slices (OFL-1.1).
 import '@fontsource-variable/noto-sans-sc'
@@ -17,20 +17,6 @@ import './styles/ag-overlays.css'
 import { observeFieldHints } from '@/utils/fieldHints'
 import { observeIconOnlyButtons } from '@/utils/iconOnlyButtons'
 import { loadCurrencyRate, scheduleCurrencyRateCheck } from '@/utils/currency'
-
-function initIOSViewportZoomFix() {
-  // iOS Safari 在输入框字号小于 16px 时聚焦会自动放大页面，且失焦后不会恢复。
-  // 限制 maximum-scale 可阻止该行为；iOS 10+ 用户仍可双指手动缩放，不影响可访问性。
-  // 仅在 iOS 设备上注入，避免影响 Android Chrome 的手动缩放能力。
-  if (!isIOSDevice()) return
-
-  const viewport = document.querySelector('meta[name="viewport"]')
-  if (!viewport) return
-
-  const content = viewport.getAttribute('content') || ''
-  if (/maximum-scale/i.test(content)) return
-  viewport.setAttribute('content', `${content}, maximum-scale=1.0`)
-}
 
 function initThemeClass() {
   const savedTheme = localStorage.getItem('theme')
@@ -59,7 +45,7 @@ function initVitePreloadErrorRecovery() {
 async function bootstrap() {
   // Apply theme class globally before app mount to keep all routes consistent.
   initThemeClass()
-  initIOSViewportZoomFix()
+  keepPageSize()
   initVitePreloadErrorRecovery()
 
   const app = createApp(App)
