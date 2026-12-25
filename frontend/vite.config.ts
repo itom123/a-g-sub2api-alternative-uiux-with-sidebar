@@ -1,4 +1,6 @@
-import { defineConfig, loadEnv, Plugin } from 'vite'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { defineConfig, loadEnv, Plugin, transformWithEsbuild } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import checker from 'vite-plugin-checker'
 import { resolve } from 'path'
@@ -77,6 +79,27 @@ function injectPublicSettings(backendUrl: string): Plugin {
   }
 }
 
+/**
+ * src/boot.js at the start of the head, as a file. The live page is a fixed file whose security rule allows no script in
+ * it, so an inline one is refused there. Its name carries its content: it is kept for good, and a reload waits for nothing.
+ */
+function bootScript(): Plugin {
+  let source = '/src/boot.js'
+  let code = ''
+  return {
+    name: 'boot-script',
+    async configResolved(config) {
+      if (config.command !== 'build') return
+      code = (await transformWithEsbuild(readFileSync(resolve(__dirname, 'src/boot.js'), 'utf8'), 'boot.js', { minify: true, sourcemap: false })).code
+      source = `/assets/boot-${createHash('sha256').update(code).digest('hex').slice(0, 8)}.js`
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: source.slice(1), source: code })
+    },
+    transformIndexHtml: () => [{ tag: 'script', attrs: { src: source }, injectTo: 'head-prepend' }]
+  }
+}
+
 export default defineConfig(({ mode }) => {
   // 加载环境变量
   const env = loadEnv(mode, process.cwd(), '')
@@ -88,6 +111,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       vue(),
+      bootScript(),
       !uiAcceptance && checker({
         vueTsc: true
       }),
