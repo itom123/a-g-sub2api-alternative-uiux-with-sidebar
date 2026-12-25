@@ -75,6 +75,13 @@ describe('the price desk', () => {
     await new Promise(resolve => setTimeout(resolve, 700)); await flushPromises()
     expect(api.listStandardPricing.mock.calls.map(([params]) => params.search)).toEqual(['gpt-o'])
   })
+  it('says that nothing is on sale without blaming a filter, and offers the way back where there is one', async () => {
+    api.getPricingBoard.mockResolvedValue([])
+    wrapper = render(); await flushPromises()
+    expect(wrapper.get('.empty-state').text()).toBe('还没有在售的模型')
+    await press('off')
+    expect(wrapper.get('.empty-state').find('button').exists()).toBe(true)
+  })
   it('offers another try after a failure, and keeps the last prices when a refresh fails', async () => {
     api.getPricingBoard.mockRejectedValueOnce(new Error('down'))
     wrapper = render(); await flushPromises()

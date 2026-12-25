@@ -269,6 +269,11 @@ tr[data-on] .ins-dot { background: var(--ag-ink); }
 :root body .ins .ins-dial-list button:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-05); width: 100%; min-height: var(--ag-band); padding-inline: var(--ag-space-05); transition: background-color var(--ag-fast-01) var(--ag-ease); }
 :root body .ins .ins-dial-list button:is(:hover, [data-on]):not(#ag) { background: var(--ag-hover); }
 :root body .ins-detail-room:not(#ag) { padding: var(--ag-space-05) var(--ag-space-06); }
+/* In the dialog there is room for reading size, and on a phone for a finger. */
+:root body .ins-detail .ins-offers button:not(#ag):not(#ag) { grid-template-columns: 8px minmax(0, 1fr) auto 72px; min-height: var(--ag-size-sm); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ins-detail .ins-sheet :is(th, td):not(#ag):not(#ag) { height: var(--ag-size-sm); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ins-detail .ins-swap:not(#ag):not(#ag) { min-height: var(--ag-size-sm); }
+@media (max-width: 767px) { :root body .ins-detail .ins-offers button:not(#ag):not(#ag), :root body .ins-detail .ins-swap:not(#ag):not(#ag) { min-height: var(--ag-control); } }
 /* A long list keeps to the corner: closer rows, and what is over nine is reached by scrolling. */
 :root body .ins .ins-offers[data-many] button:not(#ag) { min-height: 20px; }
 .ins-stage > .ins-corner .ins-offers[data-many] { max-height: 190px; overflow-y: auto; }

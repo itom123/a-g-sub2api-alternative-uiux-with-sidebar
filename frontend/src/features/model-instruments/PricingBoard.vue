@@ -10,6 +10,7 @@
     <p v-if="failed && board" role="alert" class="ins-detail-line"><StatusMark state="warn" />{{ copy.showingPrevious }}</p>
     <EmptyState v-if="failed && !board" role="alert" :title="copy.pricesFailed" retry @retry="refresh" />
     <div v-else-if="!board" class="ins-desk-waiting" role="status"><span class="sr-only">{{ copy.loadingPrices }}</span><div v-for="column in 3" :key="column" aria-hidden="true"><span v-for="row in column === 2 ? 3 : 12" :key="row" class="ag-waiting" /></div></div>
+    <EmptyState v-else-if="nothing && !narrowed" :title="copy.noneOnSale" />
     <EmptyState v-else-if="nothing" :title="copy.noMatch"><template #action><button type="button" class="btn btn-secondary" @click="search = ''; kind = 'all'">{{ copy.clear }}</button></template></EmptyState>
     <PricingDesk v-else :key="kind === 'standard' ? 'standard' : 'sale'" :board="board" :channels="channels" :kind="kind" :search="kind === 'standard' ? '' : search" :standard="standard" :start="start" @maintain="emit('maintain', $event)" @more="more" @trace="trace" />
     <PricingCurrencyNote class="ins-desk-basis"><span>{{ copy.unitUsd }}</span><span v-if="updated" :title="copy.officialPrice.replace('{price}', '')">{{ fill(copy.catalogOf, { day: updated }) }}</span></PricingCurrencyNote>
@@ -77,6 +78,8 @@ const kinds = computed(() => [
   { value: 'hand' as const, label: copy.value.handSet, count: board.value ? items.value.filter(entry => entry.wires.some(wire => wire.socket !== 'catalog')).length : undefined },
   { value: 'standard' as const, label: copy.value.standardList, count: standardTotal.value },
 ])
+/** Something was asked for that may be taken back; without it an empty desk is simply empty. */
+const narrowed = computed(() => Boolean(search.value.trim()) || kind.value !== 'all')
 const nothing = computed(() => {
   if (kind.value === 'standard') return !standard.value.loading && !standard.value.items.length
   const text = search.value.trim().toLowerCase()

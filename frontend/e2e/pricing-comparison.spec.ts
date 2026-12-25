@@ -182,7 +182,20 @@ for (const theme of ['light', 'dark'] as const) {
     // On a phone the names stand in the list, and a press opens the whole price list.
     if (info.project.name === 'phone') {
       await page.locator('.ins-dial-list button').first().click()
-      await expect(page.getByRole('dialog').locator('.ins-sheet')).toBeVisible()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.locator('.ins-sheet')).toBeVisible()
+      // The list hangs outside the page and still stands in its columns: names at one wall, prices at the other.
+      const lines = await dialog.locator('.ins-sheet tbody tr, .ins-offers button').evaluateAll(rows => rows.map(row => {
+        const first = row.firstElementChild!.getBoundingClientRect(), last = row.lastElementChild!.getBoundingClientRect(), box = row.getBoundingClientRect()
+        return { left: first.left - box.left, right: box.right - last.right, apart: last.left - first.right, wide: box.width }
+      }))
+      expect(lines.length).toBeGreaterThan(3)
+      for (const line of lines) {
+        expect(line.left).toBeLessThanOrEqual(1)
+        expect(line.right).toBeLessThanOrEqual(1)
+        expect(line.apart).toBeGreaterThanOrEqual(-1)
+        expect(line.wide).toBeGreaterThan(240)
+      }
       await noOverflow(page)
     }
   })

@@ -12,7 +12,9 @@ export interface Board {
   active: Ref<string | null>
   point: (key: string | null) => void
   opened: Ref<Instrument | null>
-  open: (key: string) => void
+  /** The group whose prices the open model starts with: the one the reader came from. */
+  within: Ref<number | null>
+  open: (key: string, group?: number | null) => void
   close: () => void
   /** USD of a million tokens in the money of the page; NaN never: without a rate the page speaks dollars. */
   money: (usd: number | null | undefined) => number | null
@@ -28,15 +30,16 @@ export function provideBoard(sections: Ref<InstrumentSection[]>, undrawn: Ref<Un
   const items = computed(() => allItems(sections.value))
   const active = ref<string | null>(null)
   const opened = shallowRef<Instrument | null>(null)
+  const within = ref<number | null>(null)
   const copied = ref<string | null>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
   onScopeDispose(() => clearTimeout(timer))
   const sign = computed(() => currencyRate.value ? '¥' : '$')
   const money = (usd: number | null | undefined) => usd == null ? null : usd * (currencyRate.value?.cnyPerUsd ?? 1)
   const board: Board = {
-    sections, items, undrawn, active, opened, copied, sign, money,
+    sections, items, undrawn, active, opened, within, copied, sign, money,
     point: key => { active.value = key },
-    open: key => { opened.value = items.value.find(item => item.key === key) ?? null },
+    open: (key, group = null) => { within.value = group; opened.value = items.value.find(item => item.key === key) ?? null },
     close: () => { opened.value = null },
     price: usd => { const value = money(usd); return value == null ? '—' : `${sign.value}${priceDigits(value)}` },
     async copy(name) {
