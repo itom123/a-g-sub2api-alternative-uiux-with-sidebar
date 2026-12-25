@@ -51,7 +51,7 @@ import DeskSockets from '../parts/DeskSockets.vue'
 import DeskStandard from '../parts/DeskStandard.vue'
 import { useReveal, useWidth } from '../reveal'
 
-export type DeskKind = 'all' | 'off' | 'hand' | 'standard'
+export type DeskKind = 'all' | 'off' | 'standard'
 const props = defineProps<{
   board: ModelPlazaGroup[]; channels: Channel[]; kind: DeskKind; search: string
   standard: { items: StandardPricingCatalogItem[]; total: number; loading: boolean }
@@ -82,10 +82,9 @@ function brief(item: Instrument) {
   const million = (price: number | null) => board.price(price == null ? null : price * 1e6)
   return `${million(pricing.input_price)} / ${million(pricing.output_price)}`
 }
-const byHand = (item: Instrument) => wires.value.get(item.key)!.some(wire => wire.socket !== 'catalog')
 const sections = computed(() => {
   const text = props.search.trim().toLowerCase()
-  return every.value.map(section => ({ ...section, items: section.items.filter(item => (props.kind !== 'off' || fault(item)) && (props.kind !== 'hand' || byHand(item)) && `${item.name} ${section.label}`.toLowerCase().includes(text)) })).filter(section => section.items.length)
+  return every.value.map(section => ({ ...section, items: section.items.filter(item => (props.kind !== 'off' || fault(item)) && `${item.name} ${section.label}`.toLowerCase().includes(text)) })).filter(section => section.items.length)
 })
 const shownItems = computed(() => allItems(sections.value))
 
@@ -158,5 +157,4 @@ function follow() {
   pointed.value = y != null && y > PAD && y < height.value - PAD ? y : null
 }
 watch([current, () => props.kind, () => props.standard.items, height, narrow], () => nextTick(follow), { immediate: true, flush: 'post' })
-defineExpose({ counts: computed(() => ({ all: allItems(every.value).length, off: allItems(every.value).filter(fault).length, hand: allItems(every.value).filter(byHand).length })) })
 </script>

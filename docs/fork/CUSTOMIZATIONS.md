@@ -1540,7 +1540,11 @@ charged prices were right. The pages were not.
   second view. A group or a provider is chosen on the dial itself. The price pages load
   prices only and never call the monitor.
 - The desk shows the billing chain: group price, channel price, catalogue price; the
-  first that names a price wins. It reads `GET /admin/channels/pricing/board`: every
+  first that names a price wins. Prices come from the live feed (owner, 25 December
+  2026), so there is no filter for prices set by hand; `有偏差` is the alarm for a price
+  that is not the one of the feed. Yuan is the money of the page, dollars stand under it.
+  Input and output are named or stand in headed columns, never with an arrow between
+  them. It reads `GET /admin/channels/pricing/board`: every
   group, with `price_source` for each price. Customers never receive `price_source`.
 - A part of a status strip is judged by its own requests, never by the average of the
   window.

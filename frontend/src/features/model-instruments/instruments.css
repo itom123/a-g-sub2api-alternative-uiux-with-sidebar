@@ -234,6 +234,7 @@ tr[data-on] .ins-dot { background: var(--ag-ink); }
 :root body .ins-corner-peak > b:not(#ag) { color: var(--ag-warn-ink) !important; font-weight: 600; }
 .ins-pay-tier { display: inline-flex; flex-wrap: wrap; gap: 0 var(--ag-space-04); white-space: nowrap; }
 .ins-corner[data-place='pay'] .ins-pay-tier { justify-content: flex-end; }
+.ins-detail .ins-pay-tier { justify-content: center; }
 /* Every price: labels at the wall, figures on the right edge of their column. */
 :root body .ins .ins-sheet:not(#ag) { width: 100%; border-collapse: collapse; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); font-variant-numeric: tabular-nums; }
 :root body .ins .ins-sheet :is(th, td):not(#ag) { height: var(--ag-size-xs); padding: 0; border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); font-weight: 400; text-align: right; white-space: nowrap; }
@@ -270,7 +271,7 @@ tr[data-on] .ins-dot { background: var(--ag-ink); }
 .ins-dial-key i[data-key='input'] { background: var(--ag-ink); }
 .ins-dial-key i[data-key='output'] { box-sizing: border-box; border-right: 3px solid var(--ag-ink); background: repeating-linear-gradient(to bottom, var(--ag-ink) 0 1px, transparent 1px 3px); }
 .ins-dial-key i[data-key='rim'] { height: 4px; background: repeating-linear-gradient(to right, var(--ag-ink) 0 4px, transparent 4px 6px); }
-@container ins-stage (min-width: 920px) and (max-width: 1059px) { .ins-dial { width: min(100%, 704px); } .ins-stage .ins-corner:not([data-place='pay']) { width: 188px; } .ins-corner:is([data-place='who'], [data-place='sheet']) { left: var(--ag-space-05); } .ins-corner:is([data-place='pay'], [data-place='groups']) { right: var(--ag-space-05); } }
+@container ins-stage (min-width: 920px) and (max-width: 1059px) { .ins-dial { width: min(100%, 704px); } .ins-stage .ins-corner:not([data-place='pay']) { width: 188px; } .ins-stage .ins-corner[data-place='pay'] { width: 132px; } .ins-corner:is([data-place='who'], [data-place='sheet']) { left: var(--ag-space-05); } .ins-corner:is([data-place='pay'], [data-place='groups']) { right: var(--ag-space-05); } }
 /* A long list keeps to the corner: seven rows and a half, and the rest is reached by scrolling. */
 @container ins-stage (min-width: 920px) { .ins-corner .ins-offers[data-many] { max-height: 180px; overflow-y: auto; } }
 /* Too narrow for corners: they stand under the dial in two equal rooms, on a phone one under the other. */
@@ -364,13 +365,13 @@ tr[data-on] .ins-dot { background: var(--ag-ink); }
 :root body .ins-socket > dl:not(#ag) { display: grid; margin: var(--ag-space-04) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); font-variant-numeric: tabular-nums; }
 :root body .ins-socket dt:not(#ag) { color: var(--ins-soft) !important; }
 :root body .ins-socket dd:not(#ag) { margin: 0; }
-.ins-socket-pay { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-:root body .ins-socket-pay > div > dt + dd:not(#ag) { font-size: var(--ag-type-title); font-weight: 600; line-height: var(--ag-lead-title); }
+.ins-socket-pay { --figure: var(--ag-type-title); --lead: var(--ag-lead-title); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:root body .ins-socket-pay > div > dt + dd:not(#ag) { font-size: var(--figure); font-weight: 600; line-height: var(--lead); }
 :root body .ins-socket-pay > div > dd + dd:not(#ag) { color: var(--ins-soft) !important; }
 .ins-socket-pay > .ins-socket-mark { text-align: right; }
 :root body .ins-socket-pay > .ins-socket-mark > dt + dd:not(#ag):not(#ag) { font-size: var(--ag-type-body); font-weight: 400; }
-:root body .ins .ins-socket-mark[data-tone='warn'] > dt + dd:not(#ag):not(#ag):not(#ag) { color: var(--ag-warn-ink) !important; font-size: var(--ag-type-title); font-weight: 600; }
-.ins-socket-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--ag-space-04); }
+:root body .ins .ins-socket-mark[data-tone='warn'] > dt + dd:not(#ag):not(#ag):not(#ag) { color: var(--ag-warn-ink) !important; font-size: var(--figure); font-weight: 600; }
+.ins-socket-facts { grid-template-columns: repeat(auto-fit, minmax(144px, 1fr)); column-gap: var(--ag-space-04); }
 .ins-socket-facts > div { display: flex; justify-content: space-between; gap: var(--ag-space-03); min-width: 0; white-space: nowrap; }
 .ins-socket-facts > div[data-wide] { grid-column: 1 / -1; display: grid; grid-template-columns: 48px repeat(2, minmax(0, 1fr)); text-align: right; }
 .ins-socket-facts > div[data-wide] > dt { text-align: left; }
@@ -408,7 +409,7 @@ tr[data-on] .ins-dot { background: var(--ag-ink); }
 :root body .ins-desk-sheet .ins-desk-groups button:not(#ag):not(#ag) { padding-left: var(--ag-space-06); }
 :root body .ins-desk-sheet .ins-desk-groups-head:not(#ag):not(#ag) { padding-left: var(--ag-space-06); }
 .ins-desk-sheet .ins-desk-groups .ins-jack { margin-left: 0; }
-@media (max-width: 767px) { .ins-desk-sheet .ins-sockets { padding-inline: 0; } :root body .ins-desk-sheet .ins-socket-pay > div > dd:not(#ag):not(#ag) { font-size: var(--ag-type-subtitle); line-height: var(--ag-lead-subtitle); } :root body .ins-desk-sheet .ins-socket-pay > div > dd + dd:not(#ag):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); } :root body .ins-desk-sheet :is(.ins-desk-groups button, .ins-desk-groups-head):not(#ag):not(#ag) { padding-inline: 0; } }
+@media (max-width: 767px) { .ins-desk-sheet .ins-sockets { padding-inline: 0; } .ins-desk-sheet .ins-socket-pay { --figure: var(--ag-type-subtitle); --lead: var(--ag-lead-subtitle); } :root body .ins-desk-sheet :is(.ins-desk-groups button, .ins-desk-groups-head):not(#ag):not(#ag) { padding-inline: 0; } }
 @container ins-desk (max-width: 899px) { .ins-desk-tools { grid-template-columns: minmax(0, 1fr) var(--ag-control); } .ins-desk-tools > .ag-segmented { grid-column: 1 / -1; } .ins-desk-waiting { grid-template-columns: minmax(0, 1fr); } .ins-desk-waiting > div:nth-of-type(n + 2) { display: none; } }
 @media (max-width: 767px) { :root body .ins-desk-tools .ag-segmented > button:not(#ag) { padding-inline: var(--ag-space-02); font-size: var(--ag-type-caption); } .ins-desk-tools .ag-segmented > button > span { margin-left: var(--ag-space-02); } }
 /* The catalogue: a long list on the left, the whole entry on the right, one cable between them. */

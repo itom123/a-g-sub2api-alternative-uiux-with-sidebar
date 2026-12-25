@@ -77,7 +77,6 @@ const items = computed(() => allItems(buildSections(board.value ?? [])).map(item
 const kinds = computed(() => [
   { value: 'all' as const, label: copy.value.onSale, count: board.value ? items.value.length : undefined },
   { value: 'off' as const, label: copy.value.deviating, count: board.value ? items.value.filter(entry => entry.wires.some(isOff)).length : undefined },
-  { value: 'hand' as const, label: copy.value.handSet, count: board.value ? items.value.filter(entry => entry.wires.some(wire => wire.socket !== 'catalog')).length : undefined },
   { value: 'standard' as const, label: copy.value.standardList, count: standardTotal.value },
 ])
 /** Something was asked for that may be taken back; without it an empty desk is simply empty. */
@@ -85,7 +84,7 @@ const narrowed = computed(() => Boolean(search.value.trim()) || kind.value !== '
 const nothing = computed(() => {
   if (kind.value === 'standard') return !standard.value.loading && !standard.value.items.length
   const text = search.value.trim().toLowerCase()
-  return !items.value.some(({ item, wires }) => (kind.value !== 'off' || wires.some(isOff)) && (kind.value !== 'hand' || wires.some(wire => wire.socket !== 'catalog')) && `${item.name} ${item.platform}`.toLowerCase().includes(text))
+  return !items.value.some(({ item, wires }) => (kind.value !== 'off' || wires.some(isOff)) && `${item.name} ${item.platform}`.toLowerCase().includes(text))
 })
 
 /* ----- The standard catalogue, searched on the server and read page by page */

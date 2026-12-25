@@ -55,10 +55,10 @@ describe('the price desk', () => {
     await socket('channel').get('button').trigger('click')
     expect(wrapper.emitted('maintain')?.[0]).toEqual([channel])
   })
-  it('narrows to what is off and to what is set by hand, with their counts', async () => {
+  it('narrows to what is off, with its count, and has no filter for prices set by hand', async () => {
     wrapper = render(); await flushPromises()
     expect(wrapper.get('[data-testid="desk-off"]').text()).toMatch(/1$/)
-    expect(wrapper.get('[data-testid="desk-hand"]').text()).toMatch(/2$/)
+    expect(wrapper.find('[data-testid="desk-hand"]').exists()).toBe(false)
     await press('off')
     expect(wrapper.findAll('.ins-desk-models [data-ins]').map(row => row.attributes('data-ins'))).toEqual(['openai:gpt-astra'])
   })
