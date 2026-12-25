@@ -35,7 +35,8 @@ export function stripCells(row: MonitorMatrixRow | undefined, coverage: MonitorM
   if (!Number.isFinite(count)) return []
   const cells: StripCell[] = Array.from({ length: count }, (_, index) => ({ state: 'none', start: start + index * step, end: start + (index + 1) * step, success: null, first: null }))
   for (const bucket of row?.buckets ?? []) {
-    const cell = cells[Math.floor((Date.parse(bucket.bucket_start) - start) / step)]
+    // The newest part may begin exactly where the range ends: it belongs to the last cell.
+    const at = Date.parse(bucket.bucket_start), cell = cells[at === end ? count - 1 : Math.floor((at - start) / step)]
     if (!cell || !observed(bucket.metrics)) continue
     cell.state = wentWell(bucket) ? 'ok' : 'issue'
     cell.success = 1 - bucket.metrics.error_rate
@@ -84,8 +85,10 @@ export function useModelStatuses(range: MaybeRefOrGetter<MonitorRange>, group: M
       if (mine !== turn) return
       matrix.value = data
       failed.value = false
-    } catch {
+    } catch (error) {
       if (mine !== turn) return
+      // Whoever may not read it any more does not keep what was read before.
+      if ([401, 403].includes((error as { response?: { status?: number } }).response?.status ?? 0)) matrix.value = null
       failed.value = true
     } finally {
       if (mine === turn) {

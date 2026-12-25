@@ -65,6 +65,8 @@ export interface PlazaModel {
   long_context_basis?: PlazaLongContextBasis
   /** 仅配置了分时倍率的模型返回。 */
   time_pricing?: PlazaTimePricing
+  /** Which rule sets the price; only on the administrators' pricing board. */
+  price_source?: 'group' | 'channel' | 'litellm' | 'fallback' | ''
 }
 
 export interface ModelPlazaGroup {

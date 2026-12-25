@@ -84,18 +84,15 @@ async function monitorFixtures(page: Page) {
 test('the monitor preserves redacted and error-only traffic', async ({ page }) => {
   await monitorFixtures(page)
   await page.goto('/monitor', { waitUntil: 'networkidle' })
-  const board = page.getByTestId('model-availability')
-  await expect(board.locator('.availability-row')).toHaveCount(3)
-  for (const model of ['observed-low-sample', 'observed-errors-only', 'unobserved-model']) {
-    const row = board.locator('.availability-row').filter({ hasText: model })
-    await expect(row).toHaveAttribute('data-state', 'unknown')
-    await expect(row).not.toContainText('100.0%')
-  }
-  await expect(board.locator('[data-state=available]')).toHaveCount(0)
-  // When it was last seen waits in the state's hint; it is read out with the state.
-  await expect(board.locator('.availability-row').filter({ hasText: 'observed-errors-only' }).locator('time')).toHaveCount(1)
-  await expect(board.locator('.availability-row').filter({ hasText: 'observed-errors-only' }).locator('.availability-result')).toHaveAttribute('title', /\d{1,2}:\d{2}/)
-  await expect(board.locator('.availability-row').filter({ hasText: 'unobserved-model' }).locator('time')).toHaveCount(0)
+  const board = page.getByTestId('instrument-clock')
+  const row = (model: string) => board.locator('.ins-credits button').filter({ hasText: model })
+  // The faulty model first; one without a request has no state and is left out (owner, 25 December 2026).
+  await expect(board.locator('.ins-credits button')).toHaveCount(2)
+  await expect(board.locator('.ins-credits button').first()).toContainText('observed-errors-only')
+  await expect(row('observed-errors-only').locator('.ins-state')).toHaveAttribute('data-state', 'issue')
+  await expect(row('observed-low-sample').locator('.ins-state')).toHaveAttribute('data-state', 'ok')
+  await expect(board).not.toContainText('unobserved-model')
+  await expect(board).not.toContainText('100.0%')
   await noOverflow(page)
 })
 for (const lastUsed of [undefined, '2026-10-18T15:42:00Z']) {
@@ -116,22 +113,18 @@ for (const lastUsed of [undefined, '2026-10-18T15:42:00Z']) {
   })
 }
 
-test('empty observation windows stay compact and show the scoped catalog as unknown', async ({ page }) => {
+test('empty observation windows say that there was no request and name no model', async ({ page }) => {
   await monitorFixtures(page)
   await page.route('**/api/v1/channel-monitor-v2/matrix*', route => {
-    expect(new URL(route.request().url()).searchParams.get('group_by')).toBe('platform_group_model')
+    expect(new URL(route.request().url()).searchParams.get('group_by')).toBe('platform_model')
     // The repository seeds configured models for real, permission-scoped groups
     // even with no facts: seedChannelMonitorV2MatrixAccumulators.
     return route.fulfill(fulfill({ items: rows.map(row => ({ ...row, metrics: baseMetric, group_id: 1, group_name: 'Standard', buckets: [] })), coverage: monitorCoverage(), group_by: 'platform_group_model' }))
   })
   await page.goto('/monitor', { waitUntil: 'networkidle' })
-  const board = page.getByTestId('model-availability')
-  await expect(board.locator('.availability-row')).toHaveCount(3)
-  await expect(board.locator('[data-state=unknown]')).toHaveCount(3)
-  await expect(board.locator('[data-state=available], [data-state=issues]')).toHaveCount(0)
-  await expect(board.locator('.availability-row time')).toHaveCount(0)
-  await expect(board).not.toContainText('100.0%')
-  await expect(board.locator('#availability-basis')).toHaveCount(0)
+  await expect(page.locator('main .empty-state')).toBeVisible()
+  await expect(page.locator('main')).not.toContainText('observed-low-sample')
+  await expect(page.locator('main')).not.toContainText('100.0%')
   await noOverflow(page)
 })
 

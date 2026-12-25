@@ -1,9 +1,10 @@
-import type { ModelPlazaGroup, PlazaTimePricing } from '@/api/modelPlaza'
+import type { ModelPlazaGroup, PlazaModel, PlazaTimePricing } from '@/api/modelPlaza'
 import type { UserSupportedModelPricing } from '@/api/channels'
 import type { PlazaOfficialPricing } from '@/api/modelPlaza'
 import { buildComparisonCatalog, validPrice, type PriceValues } from '@/features/pricing-comparison/pricingComparison'
 import { groupDisplayName } from '@/utils/groupDisplayName'
 import { platformLabel } from '@/utils/platformColors'
+import { unitPrice, type UnitPrice } from './sheet'
 
 /** One way to call a model: a group, its rate, and what a million tokens cost there (USD, rate included). */
 export interface Offer {
@@ -20,6 +21,9 @@ export interface Offer {
   pricing: UserSupportedModelPricing
   official: PlazaOfficialPricing | null
   time?: PlazaTimePricing
+  /** What the server said of the model in this group: the whole price list is read from it. */
+  source: PlazaModel
+  home: ModelPlazaGroup
 }
 
 /** One model as an instrument shows it: the offer that is drawn, and all others. */
@@ -33,7 +37,7 @@ export interface Instrument {
 }
 
 /** A model whose price an instrument cannot draw: not published, or not billed by the token. */
-export interface Undrawn { key: string; name: string; platform: string; reason: 'hidden' | 'unit' }
+export interface Undrawn { key: string; name: string; platform: string; reason: 'hidden' | 'unit'; price?: UnitPrice | null }
 export interface InstrumentSection { platform: string; label: string; items: Instrument[]; offer?: Offer; rates: [number, number] }
 
 /** A difference in the last digit of a float is none. */
@@ -53,7 +57,7 @@ function offersOf(groups: ModelPlazaGroup[]) {
       const priced = drawn.get(`${model.platform}:${model.name}`)
       if (!priced || !model.pricing) {
         const key = `${platform}:${model.name}`
-        undrawn.set(key, { key, name: model.name, platform, reason: model.pricing_hidden || !model.pricing ? 'hidden' : 'unit' })
+        undrawn.set(key, { key, name: model.name, platform, reason: model.pricing_hidden || !model.pricing ? 'hidden' : 'unit', price: model.pricing_hidden ? null : unitPrice(model, group) })
         continue
       }
       found.push({
@@ -62,7 +66,7 @@ function offersOf(groups: ModelPlazaGroup[]) {
           groupId: group.id, group: groupDisplayName(group.name, group.platform), rate: priced.rate, personal: priced.personalRate,
           kind: group.subscription_type === 'subscription' ? 'subscription' : group.is_exclusive ? 'exclusive' : 'metered',
           composite: group.platform === 'composite', served: model.served_model || undefined, platform,
-          prices: priced.prices, pricing: model.pricing, official: model.official_pricing, time: model.time_pricing,
+          prices: priced.prices, pricing: model.pricing, official: model.official_pricing, time: model.time_pricing, source: model, home: group,
         },
       })
     }
@@ -135,7 +139,6 @@ export function logScale(min: number, max: number): Scale {
   const span = Math.log10(max / min)
   return value => validPrice(value) && value > 0 ? Math.min(1, Math.max(0, Math.log10(value / min) / span)) : 0
 }
-export const linearScale = (max: number): Scale => value => validPrice(value) ? Math.min(1, value / max) : 0
 
 export interface Tick { value: number; at: number; level: 0 | 1 | 2 }
 /** The lines of a logarithmic ruler: long at each power of ten, middle at 5, short between. */
@@ -148,22 +151,11 @@ export function logTicks(min: number, max: number): Tick[] {
   ticks.push({ value: max, at: 1, level: 0 })
   return ticks
 }
-/** Even steps of 1, 2 or 5 up to a printed end. */
-export function linearTicks(top: number, parts = 5): Tick[] {
-  const raw = Math.max(top, 1e-9) / parts
-  const power = 10 ** Math.floor(Math.log10(raw))
-  const step = [1, 2, 5, 10].map(factor => factor * power).find(value => value >= raw - 1e-12)!
-  const count = Math.ceil(top / step - 1e-9)
-  const ticks: Tick[] = []
-  for (let index = 0; index <= count * 5; index++) ticks.push({ value: index * step / 5, at: index / (count * 5), level: index % 5 === 0 ? 0 : 2 })
-  return ticks
-}
-
-/** A price to read: three decimals under a tenth, two above. The sign is the caller's. */
+/** A price to read: two decimals, three under a tenth, and as many as a smaller one needs. The sign is the caller's. */
 export function priceDigits(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return '—'
   if (value === 0) return '0'
-  return value < 0.0995 ? value.toFixed(3) : value.toFixed(2)
+  return value >= 0.0995 ? value.toFixed(2) : value >= 0.00995 ? value.toFixed(3) : String(Number(value.toPrecision(2)))
 }
 
 /** Charged against the reference: 0 is the same price. */
@@ -172,6 +164,9 @@ export function deviation(charged: number | null | undefined, reference: number 
   const difference = charged / reference - 1
   return Math.abs(difference) < 1e-6 ? 0 : difference
 }
+
+/** A name for a place with room for `most` letters: its beginning and its end, which tell versions apart. */
+export const shortName = (name: string, most = 17) => name.length <= most ? name : `${name.slice(0, most - 7)}…${name.slice(-6)}`
 
 /** The number of equal rooms in a row that leaves no row half empty; `most` where nothing divides. */
 export function evenColumns(count: number, most: number): number {

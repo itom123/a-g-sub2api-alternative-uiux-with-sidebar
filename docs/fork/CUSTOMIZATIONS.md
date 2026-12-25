@@ -134,7 +134,7 @@ demand. Group headers keep configured limits and special billing notices while
 omitting duplicate names and unconfigured-limit boilerplate. This presentation
 does not change price calculations, quotas or access policies. Guard specs:
 `i18n/__tests__/defaultLocale.spec.ts` and
-`components/modelPlaza/__tests__/{PlazaGroupSection,PlazaModelPricingTable}.spec.ts`.
+`features/model-instruments/__tests__/instruments.spec.ts` (the full price list).
 
 **What it does.** The upstream first-use tutorial (driver.js tour) is removed, and everything a user or admin sees
 says `AG_>` where upstream said "Sub2API": UI text, site-name fallbacks, emails, TOTP issuer (follows the site name),
@@ -1006,8 +1006,9 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
 
 ## Standard pricing catalog and customer model access
 
-The admin channel workspace defaults to a read-only standard catalog, populated
-from the live pricing service even without configured channels. All reference
+The admin channel workspace opens on the price desk (section 46), with the read-only
+standard catalog one press away, populated from the live pricing service even without
+configured channels. All reference
 amounts remain USD/token on the API; CNY display uses the current site exchange
 rate and never saves converted snapshots. Standard/custom view toggles must not
 create price overrides or change model permissions. Cache durations, zero versus
@@ -1020,7 +1021,7 @@ showcase visibility alone never grants access. Private state resets on session
 or authorization changes, and unscoped model lists are not used as a fallback.
 
 See PRICING-CATALOG-DESIGN.md. Guard files include the pricing reference/catalog
-backend tests, StandardPricingCatalog.spec.ts, ChannelsView.modelSync.spec.ts,
+backend tests, PricingBoard.spec.ts, ChannelsView.modelSync.spec.ts,
 pricingCatalog.spec.ts and AvailableChannelsView.pricing.spec.ts. Browser
 acceptance is e2e/pricing-catalog.spec.ts.
 
@@ -1495,12 +1496,21 @@ charged prices were right. The pages were not.
   its period is over, so before this both windows left out today.
 - DeepSeek's built-in peak hours are shown as `time_pricing`. The listed price is the
   standard price, not the one of the minute in which the page was opened.
-- `features/model-instruments` holds the drawings of the four model pages. A part of a
-  status strip is judged by its own requests, never by the average of the window. The
-  folder `lab` and its hooks run only with `VITE_AG_DESIGN_LAB=1`, and go once the
-  owner has chosen.
+- `features/model-instruments` holds the four model pages, chosen by the owner on 25
+  December 2026: a price dial (`/model-plaza`), a clock for each provider (`/monitor`),
+  a patch bay (`/available-channels`) and a price desk (`/admin/channels/pricing`).
+- The dial is the whole page: the full price list stands in its corners, so there is no
+  second view. A group or a provider is chosen on the dial itself. The price pages load
+  prices only and never call the monitor.
+- The desk shows the billing chain: group price, channel price, catalogue price; the
+  first that names a price wins. It reads `GET /admin/channels/pricing/board`: every
+  group, with `price_source` for each price. Customers never receive `price_source`.
+- A part of a status strip is judged by its own requests, never by the average of the
+  window.
 
 **Rules that a merge can break without an error**
 - Do not price a routed name by its own name: the bill uses the serving model.
 - Do not fold unknown models into `__other__` for customers. The page leaves that
   row out, so new models disappear.
+- A price card without a price follows the catalogue. `priceSource` says so; do not
+  report the card as the source.

@@ -419,15 +419,17 @@ require_text backend/internal/server/routes/user.go 'user.POST("/aff/refresh", h
 require_text frontend/src/views/user/AffiliateView.vue 'userAPI.refreshAffiliateCode()' "affiliate page keeps self-service code rotation"
 
 # Standard catalog and customer price discovery remain read-only and monitoring-free.
-require_text frontend/src/components/modelPlaza/ModelPlazaContent.vue 'PriceComparisonExplorer' "model plaza retains interactive price comparison"
+require_text frontend/src/components/modelPlaza/ModelPlazaContent.vue 'PlazaCompass' "model plaza is one interactive picture that holds the full price list"
 require_text frontend/src/features/pricing-comparison/pricingComparison.ts 'if (model.pricing_hidden)' "comparison excludes redacted prices before computing"
 require_text frontend/src/features/pricing-comparison/pricingComparison.ts 'group.user_rate_multiplier ?? group.rate_multiplier' "comparison preserves personal rate precedence and zero"
 require_text backend/internal/server/routes/admin.go '"/pricing/catalog"' "admin standard pricing catalog route retained"
-require_text frontend/src/views/admin/ChannelsView.vue 'StandardPricingCatalog' "standard catalog visible without custom channels"
+require_text frontend/src/views/admin/ChannelsView.vue '<PricingBoard' "price desk and standard catalog visible without custom channels"
+require_text backend/internal/server/routes/admin.go '"/pricing/board"' "admin price board route retained"
+require_text frontend/src/features/model-instruments/PricingBoard.vue 'listStandardPricing' "price desk keeps the read-only standard catalog"
 require_text frontend/src/stores/pricingCatalog.ts 'getBindableGroups' "customer model discovery respects bindable group permissions"
 require_text frontend/src/views/ModelPlazaView.vue 'useLivePricingCatalog' "customer price pages refresh independently of monitoring"
-for pricing_surface in frontend/src/components/modelPlaza/PlazaModelPricingTable.vue frontend/src/views/user/AvailableChannelsView.vue; do
-  if grep -qF 'ModelHealth' "$pricing_surface"; then
+for pricing_surface in frontend/src/components/modelPlaza/ModelPlazaContent.vue frontend/src/features/model-instruments/views/PlazaCompass.vue frontend/src/features/model-instruments/views/GroupPatch.vue frontend/src/views/user/AvailableChannelsView.vue; do
+  if grep -qE 'ModelHealth|useModelStatuses|channelMonitor' "$pricing_surface"; then
     fail "pricing surface is free of model health widgets: $pricing_surface"
   else
     ok "pricing surface is free of model health widgets: $pricing_surface"
@@ -435,8 +437,8 @@ for pricing_surface in frontend/src/components/modelPlaza/PlazaModelPricingTable
 done
 
 # 29. Customer availability and provider quote disclosure.
-require_text frontend/src/features/model-availability/AvailabilityView.vue '<ViewTabs' "the state filter of the model page is its tabs, with a count and a mark on each"
-require_text frontend/src/features/model-availability/state.ts "state: 'stale'" "expired observations never advertise availability"
+require_text frontend/src/features/model-instruments/StatusPage.vue '<ViewTabs' "the state filter of the model page is its tabs, with a count and a mark on each"
+require_text frontend/src/features/model-instruments/parts/StateWord.vue "old ? copy.stale" "expired observations never advertise availability"
 require_text backend/internal/service/pricing_visibility.go 'provider_pricing_visibility_v1' "provider quote disclosure is persisted independently of billing"
 require_text backend/internal/handler/model_plaza_handler.go 'redactPlazaProviderPricing' "customer plaza quote disclosure is enforced by backend"
 require_text backend/internal/handler/available_channel_handler.go 'redactChannelProviderPricing' "available-channel quotes obey the same disclosure policy"
@@ -616,14 +618,13 @@ else
         src/views/auth/__tests__/DesktopAuthorizeView.spec.ts \
         src/router/__tests__/desktop-route.spec.ts \
         src/features/pricing-comparison/__tests__/pricingComparison.spec.ts \
-        src/features/pricing-comparison/__tests__/PriceComparisonExplorer.spec.ts \
+        src/features/model-instruments/__tests__/instruments.spec.ts \
         src/components/modelPlaza/__tests__/ModelPlazaContent.spec.ts \
-        src/components/modelPlaza/__tests__/PlazaFilterBar.spec.ts \
         src/features/model-availability/__tests__/state.spec.ts \
-        src/features/model-availability/__tests__/useAvailability.spec.ts \
+        src/features/model-instruments/__tests__/StatusPage.spec.ts \
         src/features/pricing-controls/__tests__/referenceImport.spec.ts \
         src/features/pricing-controls/__tests__/controls.spec.ts \
-        src/components/admin/channel/__tests__/StandardPricingCatalog.spec.ts \
+        src/features/model-instruments/__tests__/PricingBoard.spec.ts \
         src/views/admin/__tests__/ChannelsView.modelSync.spec.ts \
         src/stores/__tests__/pricingCatalog.spec.ts \
         src/views/user/__tests__/AvailableChannelsView.pricing.spec.ts \
@@ -635,8 +636,6 @@ else
 		src/views/user/__tests__/AffiliateView.spec.ts \
 		src/views/admin/__tests__/SettingsView.spec.ts \
 		src/i18n/__tests__/defaultLocale.spec.ts \
-		src/components/modelPlaza/__tests__/PlazaGroupSection.spec.ts \
-		src/components/modelPlaza/__tests__/PlazaModelPricingTable.spec.ts \
 		src/views/admin/__tests__/GroupsView.subscriptionSharing.spec.ts \
 		src/components/admin/user/__tests__/UserEditModal.spec.ts \
 		src/components/user/__tests__/SubscriptionBalanceOverflowCard.spec.ts \

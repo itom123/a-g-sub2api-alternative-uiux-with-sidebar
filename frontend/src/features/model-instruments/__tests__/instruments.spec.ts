@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
 import type { MonitorMatrixResponse } from '@/api/channelMonitorV2'
-import { allItems, buildSections, decades, deviation, evenColumns, linearTicks, logScale, logTicks, priceDigits, undrawnModels } from '../instruments'
-import { groupFacts } from '../groups'
+import { allItems, buildSections, decades, deviation, evenColumns, logScale, logTicks, priceDigits, shortName, undrawnModels } from '../instruments'
+import { groupFacts, groupNote } from '../groups'
+import { around, sector, shortWay, spokeAt } from '../dial'
+import { cardLines, isOff, offBy, socketOf, wiring } from '../desk'
+import { officialSheet, priceSheet, unitPrice } from '../sheet'
 import { peakAt } from '../peak'
 import { modelStatuses } from '../status'
 
@@ -42,7 +45,7 @@ describe('models on an instrument', () => {
   it('names a hidden price instead of drawing it, and draws no empty provider', () => {
     const hidden = group(5, 'Hidden', 'typesafe', 1, [priced('jev', 'typesafe', 1, 1, { pricing_hidden: true, pricing: null })])
     expect(buildSections([gpt, hidden]).map(section => section.platform)).toEqual(['openai'])
-    expect(undrawnModels([gpt, hidden])).toEqual([{ key: 'typesafe:jev', name: 'jev', platform: 'typesafe', reason: 'hidden' }])
+    expect(undrawnModels([gpt, hidden])).toEqual([{ key: 'typesafe:jev', name: 'jev', platform: 'typesafe', reason: 'hidden', price: null }])
   })
   it('sorts groups by how they are paid, then by rate', () => {
     const plan = group(3, 'Plan', 'openai', 0.1, [], { subscription_type: 'subscription' })
@@ -62,13 +65,12 @@ describe('scales', () => {
     expect([scale(0.0001), scale(5000), scale(null)]).toEqual([0, 1, 0])
     expect(logTicks(0.1, 100).filter(tick => tick.level === 0)).toHaveLength(4)
   })
-  it('ends an even ruler at a printed number over the longest value', () => {
-    const ticks = linearTicks(5.58, 6)
-    expect(ticks[ticks.length - 1]).toMatchObject({ value: 6, at: 1, level: 0 })
-    expect(linearTicks(0.7).at(-1)!.value).toBeGreaterThanOrEqual(0.7)
+  it('writes a small price out instead of rounding it to nothing, and a missing one as a dash', () => {
+    expect([0.0134, 0.0996, 13.408, 0, null, 0.00045].map(priceDigits)).toEqual(['0.013', '0.10', '13.41', '0', '—', '0.00045'])
   })
-  it('writes small prices with three decimals and a missing one as a dash', () => {
-    expect([0.0134, 0.0996, 13.408, 0, null].map(priceDigits)).toEqual(['0.013', '0.10', '13.41', '0', '—'])
+  it('cuts a long name in its middle, so that versions stay apart', () => {
+    expect(shortName('codex-auto-review')).toBe('codex-auto-review')
+    expect(shortName('claude-opus-4-5-20251101')).toBe('claude-opu…251101')
   })
   it('measures a price against its reference', () => {
     expect(deviation(0.00002, 0.00001)).toBeCloseTo(1)
@@ -77,6 +79,99 @@ describe('scales', () => {
   })
   it('leaves no row half empty where a number of columns divides', () => {
     expect([12, 3, 6, 5, 1].map(count => evenColumns(count, 4))).toEqual([4, 3, 3, 4, 1])
+  })
+})
+
+describe('the whole price list', () => {
+  const tier = (min: number, max: number | null, more: object) => ({ min_tokens: min, max_tokens: max, input_price: null, output_price: null, cache_write_price: null, cache_read_price: null, per_request_price: null, ...more })
+  const long = (intervals: object[], more: object = {}) => ({ ...priced('m', 'openai', 2, 10), pricing: { ...priced('m', 'openai', 2, 10).pricing, intervals, ...more } }) as unknown as PlazaModel
+  const value = (sheet: ReturnType<typeof priceSheet>, key: string) => sheet.rows.find(row => row.key === key)?.paid.map(price => price == null ? null : Number(price.toFixed(6)))
+  it('has a column for each length of context, from low to high, with the rate applied once', () => {
+    const sheet = priceSheet(long([tier(272000, null, { input_multiplier: 2, output_multiplier: 1.5 }), tier(0, 272000, { input_price: 2e-6, output_price: 1e-5 })]), 0.5)
+    expect(sheet.tiers).toEqual(['≤272K', '>272K'])
+    expect(value(sheet, 'input')).toEqual([1, 2])
+    expect(value(sheet, 'output')).toEqual([5, 7.5])
+  })
+  it('puts the basic price first where only longer contexts have a price of their own', () => {
+    const sheet = priceSheet(long([tier(200000, null, { input_price: 4e-6, output_price: 2e-5 })]), 1)
+    expect(sheet.tiers).toEqual(['≤200K', '>200K'])
+    expect(value(sheet, 'input')).toEqual([2, 4])
+  })
+  it('keeps a free tier free, and a price nobody set apart from it', () => {
+    const sheet = priceSheet(long([tier(0, 1000, { input_multiplier: 0 }), tier(1000, null, {})], { cache_write_price: null }), 1)
+    expect(value(sheet, 'input')).toEqual([0, 2])
+    expect(sheet.rows.some(row => row.key === 'write')).toBe(false)
+  })
+  it('reads the 12-hour writes from their own list, by the same limits', () => {
+    const model = { ...long([tier(0, 272000, { input_price: 2e-6 }), tier(272000, null, { input_price: 4e-6 })]), cache_write_12h_prices: [{ min_tokens: 0, max_tokens: 272000, price: 5e-6 }, { min_tokens: 272000, max_tokens: null, price: 1e-5 }] }
+    expect(value(priceSheet(model, 0.2), 'write12h')).toEqual([1, 2])
+    expect(value(priceSheet({ ...model, pricing: long([]).pricing } as PlazaModel, 1), 'write12h')).toEqual([5, 10])
+  })
+  it('never multiplies the official price, and says where a group does not ask more for long contexts', () => {
+    const official = { input_price: 2e-6, output_price: 1e-5, cache_read_price: 2e-7, cache_write_price: null, intervals: [tier(0, 272000, { input_price: 2e-6, output_price: 1e-5 }), tier(272000, null, { input_price: 4e-6, output_price: 1.5e-5 })] }
+    const model = { ...priced('m', 'openai', 2, 10), official_pricing: official } as unknown as PlazaModel
+    const sheet = priceSheet(model, 0.2)
+    expect(sheet.flat).toBe(true)
+    expect(sheet.rows[0]!.official).toEqual([2])
+    expect(officialSheet(model).tiers).toEqual(['≤272K', '>272K'])
+    expect(cardLines(officialSheet(model), true)[1]).toMatchObject({ name: '>272K', input: 4, output: 15 })
+  })
+  it('lists how hard thinking counts, in the order of the levels, and leaves out what changes nothing', () => {
+    expect(priceSheet(long([], { reasoning_effort_multipliers: { max: 3, high: 2, low: 1, odd: 9 } }), 1).efforts).toEqual([['high', 2], ['max', 3]])
+  })
+  it('prices images and video at the rate that holds for them', () => {
+    const image = { ...priced('i', 'openai', 0, 0), pricing: { billing_mode: 'image', per_request_price: 0.1, intervals: [] } } as unknown as PlazaModel
+    const video = { ...image, pricing: { billing_mode: 'video', per_request_price: null, intervals: [{ ...tier(0, null, { per_request_price: 0.4 }), tier_label: '720p' }] } } as unknown as PlazaModel
+    const home = group(1, 'G', 'openai', 0.5, [], { image_rate_independent: true, image_rate_multiplier: 2, video_rate_independent: true, video_rate_multiplier: 0.25 })
+    expect(unitPrice(image, home)).toEqual({ unit: 'image', prices: [{ tier: '', usd: 0.2 }] })
+    expect(unitPrice(video, home)).toEqual({ unit: 'second', prices: [{ tier: '720p', usd: 0.1 }] })
+    expect(unitPrice(image, group(1, 'G', 'openai', 0.5, []))!.prices[0]!.usd).toBeCloseTo(0.05)
+    expect(unitPrice(priced('t', 'openai', 1, 1), home)).toBeNull()
+  })
+  it('reads an owner\'s note without the list of routes that grows old', () => {
+    expect(groupNote('多模型兼容线路，仅向已授权账户开放。以下调用名会转到对应模型，按实际模型计费：\n\nclaude-x → gpt-a\nclaude-y → gpt-b')).toBe('多模型兼容线路，仅向已授权账户开放。')
+    expect(groupNote('适合写作：阅读与代码。')).toBe('适合写作：阅读与代码。')
+    expect(groupNote(undefined)).toBe('')
+  })
+})
+
+describe('the dial', () => {
+  const sections = [{ platform: 'a', label: 'A', items: Array.from({ length: 12 }, (_, i) => `a${i}`) }, { platform: 'b', label: 'B', items: ['b0'] }]
+  it('gives every model the same share, once round, with its provider over it', () => {
+    const { spokes, bows } = around(sections)
+    expect(spokes).toHaveLength(13)
+    expect(new Set(spokes.map(spoke => spoke.unit.toFixed(6))).size).toBe(1)
+    expect(spokes[0]!.angle - spokes[0]!.unit / 2 + 360 - (spokes[12]!.angle + spokes[12]!.unit / 2)).toBeGreaterThanOrEqual(17 - 1e-6)
+    expect(bows.map(bow => [bow.platform, bow.count])).toEqual([['a', 12], ['b', 1]])
+    expect(bows[0]!.to).toBeLessThan(bows[1]!.from)
+  })
+  it('finds the model at an angle and none in the gap on top', () => {
+    const { spokes } = around(sections)
+    expect(spokeAt(spokes, spokes[4]!.angle)!.item).toBe('a4')
+    expect(spokeAt(spokes, 0)).toBeUndefined()
+  })
+  it('turns the hand the short way, and draws nothing where there is nothing', () => {
+    expect(shortWay(350, 10)).toBe(370)
+    expect(shortWay(10, 350)).toBe(-10)
+    expect(sector(10, 10, 0, 5)).toBe('')
+    expect(around([])).toEqual({ spokes: [], bows: [] })
+  })
+})
+
+describe('where a price comes from', () => {
+  const official = { input_price: 1e-5, output_price: 5e-5, cache_read_price: 1e-6, cache_write_price: null }
+  const model = (source: string, input = 10, output = 50) => ({ ...priced('astra', 'openai', input, output), official_pricing: official, price_source: source }) as unknown as PlazaModel
+  const [section] = buildSections([group(6, 'Admin', 'openai', 0.2, [model('group', 20, 100)]), group(10, 'GPT', 'openai', 0.225, [model('litellm')]), group(11, 'Hand', 'openai', 0.3, [model('channel')])])
+  it('wires a model to each place that sets its price for some group', () => {
+    const wires = wiring(section!.items[0]!)
+    expect(wires.map(wire => [wire.socket, wire.offers.map(offer => offer.group), wire.off])).toEqual([['group', ['Admin'], 1], ['channel', ['Hand'], 0], ['catalog', ['GPT'], 0]])
+    expect(wires.map(isOff)).toEqual([true, false, false])
+  })
+  it('measures the price itself, not the rate of the group, and nothing without an official price', () => {
+    const offers = section!.items[0]!.offers
+    expect(offBy(offers.find(offer => offer.group === 'GPT')!)).toBe(0)
+    expect(socketOf(offers.find(offer => offer.group === 'Admin')!)).toBe('group')
+    expect(offBy(buildSections([group(1, 'G', 'openai', 1, [priced('x', 'openai', 1, 5)])])[0]!.items[0]!.offer)).toBeNull()
   })
 })
 

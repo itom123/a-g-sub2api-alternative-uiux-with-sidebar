@@ -1,3 +1,5 @@
+import { formatCny } from '@/utils/currency'
+import { fill, useCopy } from './messages'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import { groupDisplayName } from '@/utils/groupDisplayName'
 
@@ -13,4 +15,28 @@ export function groupFacts(groups: ModelPlazaGroup[]): GroupFacts[] {
       count: models.length, routes: models.filter(model => model.served_model).length,
     }
   }).sort((a, b) => order[a.kind] - order[b.kind] || a.rate - b.rate || a.id - b.id)
+}
+
+/**
+ * What the owner wrote of a group, without a list of routes ("a → b") and the sentence that announces it: such a list is
+ * written by hand and grows old, and the wires and the names on the dial show the routes as they are.
+ */
+export function groupNote(description: string | undefined): string {
+  const lines = (description ?? '').split('\n').map(line => line.trim()).filter(Boolean)
+  const kept = lines.filter(line => !/→|->|=>/.test(line)).join('\n')
+  return kept.length === lines.join('\n').length ? kept : kept.replace(/[^。.!！?？\n]*[:：]\s*$/, '').trim()
+}
+
+/** What a group allows, in words: its quota, its pace, how hard a model may think, its own peak hours. */
+export function useGroupFacts() {
+  const copy = useCopy()
+  return (group: ModelPlazaGroup): string[] => {
+    const limits = ([[copy.value.day, group.daily_limit_usd], [copy.value.week, group.weekly_limit_usd], [copy.value.month, group.monthly_limit_usd]] as const)
+      .filter(([, value]) => value != null && value >= 0).map(([word, value]) => `${word} ${formatCny(value!, 0)}`)
+    return [
+      limits.length ? `${copy.value.quota} ${limits.join(' / ')}` : '', group.rpm_limit ? fill(copy.value.rpm, { n: group.rpm_limit }) : '',
+      group.max_reasoning_effort ? fill(copy.value.effortLimit, { level: group.max_reasoning_effort }) : '',
+      group.peak_rate_enabled ? fill(copy.value.groupPeak, { hours: `${group.peak_start}–${group.peak_end}`, rate: group.peak_rate_multiplier }) : '',
+    ].filter(Boolean)
+  }
 }

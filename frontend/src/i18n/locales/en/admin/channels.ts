@@ -50,7 +50,7 @@ export default {
     channels: {
       catalog: {
         viewMode: 'Pricing view',
-        standardMode: 'Standard',
+        standardMode: 'Price desk',
         customMode: 'Custom',
         visibilityMode: 'Visibility',
         visibilityHint: "Off hides a provider's prices from customers. Access and billing stay the same.",

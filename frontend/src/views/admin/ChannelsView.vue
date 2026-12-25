@@ -1,13 +1,10 @@
 <template>
   <AppLayout>
     <!-- One frame per view; its tabs are the frame's first band. -->
-    <div v-if="LabPricing && pricingView === 'standard'" id="channel-pricing-panel-standard" class="ag-set">
+    <div v-if="pricingView === 'standard'" id="channel-pricing-panel-standard" class="ag-set">
       <ViewTabs v-model="pricingView" id-base="channel-pricing" :tabs="pricingTabs" :label="t('admin.channels.catalog.viewMode')" />
-      <div class="ag-rooms" style="--ag-rooms: 1"><LabPricing /></div>
+      <PricingBoard ref="desk" @maintain="openPricingDialog" />
     </div>
-    <StandardPricingCatalog v-else-if="pricingView === 'standard'" id="channel-pricing-panel-standard">
-      <template #tabs><ViewTabs v-model="pricingView" id-base="channel-pricing" :tabs="pricingTabs" :label="t('admin.channels.catalog.viewMode')" /></template>
-    </StandardPricingCatalog>
     <div v-if="pricingView === 'visibility'" id="channel-pricing-panel-visibility" class="ag-set">
       <ViewTabs v-model="pricingView" id-base="channel-pricing" :tabs="pricingTabs" :label="t('admin.channels.catalog.viewMode')" />
       <PricingVisibilityPanel open />
@@ -368,7 +365,7 @@
 
 <script setup lang="ts">
 import ViewTabs from '@/components/common/ViewTabs.vue'
-import { useId, ref, reactive, computed, defineAsyncComponent, onMounted, onUnmounted } from 'vue'
+import { useId, ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useElementSize, useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -403,7 +400,7 @@ import FieldBand from '@/components/admin/channel/FieldBand.vue'
 import FieldRoom from '@/components/admin/channel/FieldRoom.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
-import StandardPricingCatalog from '@/components/admin/channel/StandardPricingCatalog.vue'
+import PricingBoard from '@/features/model-instruments/PricingBoard.vue'
 import { useRoute } from 'vue-router'
 import PricingVisibilityPanel from '@/features/pricing-controls/PricingVisibilityPanel.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -412,7 +409,6 @@ import ChannelBulk from '@/components/bulk/ChannelBulk.vue'
 import { useBulkList } from '@/composables/useBulkList'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
 
-const LabPricing = import.meta.env.VITE_AG_DESIGN_LAB === '1' ? defineAsyncComponent(() => import('@/features/model-instruments/lab/LabPricing.vue')) : null
 const fieldId = useId()
 
 const { t } = useI18n()
@@ -524,6 +520,9 @@ const sortState = reactive({
 
 // Dialog state
 const showDialog = ref(false)
+/** The desk reads its prices again after a channel was worked on. */
+const desk = ref<InstanceType<typeof PricingBoard> | null>(null)
+watch(showDialog, open => { if (!open) desk.value?.refresh() })
 const editingChannel = ref<Channel | null>(null)
 const submitting = ref(false)
 const showDeleteDialog = ref(false)

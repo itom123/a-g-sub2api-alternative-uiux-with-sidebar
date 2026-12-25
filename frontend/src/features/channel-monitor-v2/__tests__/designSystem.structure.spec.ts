@@ -13,37 +13,26 @@ function read(rel: string) {
 }
 
 describe('channel-monitor-v2 design system structure', () => {
-  it('user status is one AG frame: shared toolbar, tabs that are the key, cells, and its explanation folded', () => {
-    const wrapper = read('views/user/ChannelStatusV2View.vue')
-    expect(wrapper).toContain('AvailabilityView')
-    const src = read('features/model-availability/AvailabilityView.vue')
+  it('user status is one AG frame: shared toolbar, tabs with their counts, and a clock for each provider', () => {
+    expect(read('views/user/ChannelStatusV2View.vue')).toContain('StatusPage')
+    const src = read('features/model-instruments/StatusPage.vue')
     expect(src).toContain('<AppLayout>')
     expect(src).toContain('ag-set')
     // The page header says the title; the frame does not repeat it.
     expect(src).not.toMatch(/<h1[\s>]/)
     expect(src).not.toContain('page-title')
     expect(src).toContain('<RecordToolbar>')
-    expect(src).toContain('btn btn-secondary')
-    // Walls inside the frame are soft (--ag-wall); ink is for words and marks.
-    expect(src).toContain('var(--ag-wall)')
-    expect(src).toContain('var(--ag-ink)')
-    expect(src).toContain('var(--ag-crit-ink)')
-    expect(src).toContain('--ag-rule-soft-share')
     // The shared tabs carry the roles, the keys and the counts; a count of none is said too.
     expect(src).toContain('<ViewTabs')
     expect(src).toContain('show-zero')
     expect(src).toContain('role="tabpanel"')
-    expect(src).toContain('<StatusCells')
-    // What the states mean waits behind its name, closed at first.
-    expect(src).toContain(':aria-expanded="explained"')
-    expect(src).toContain('const explained = ref(false)')
-    expect(src).toContain('data-state=')
-    expect(src).not.toContain('position: sticky')
+    expect(src).toContain('<StatusClock')
+    // Old data never speaks for the present.
+    expect(src).toContain('copy.statusStale')
+    expect(read('features/model-instruments/parts/StateWord.vue')).toContain('old ? copy.stale')
     expect(src).not.toContain('sticky top-0')
     expect(src).not.toContain('rounded-3xl')
-    // Phone density is verified in browser cases; retain the no-fixed-width guard.
-    expect(src).not.toMatch(/min-width:\s*980px/)
-    expect(src).not.toMatch(/min-w-\[980px\]/)
+    expect(src).not.toMatch(/min-w-\[/)
   })
 
   it('RelayPulseMatrix uses card chrome, matrix scroll, and hover tooltips (no click modal)', () => {

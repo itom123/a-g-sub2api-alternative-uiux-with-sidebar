@@ -7,6 +7,7 @@
     </div>
     <div v-if="current" :id="`${uid}-panel`" role="tabpanel" :aria-labelledby="`${uid}-tab-${chosen}`" @pointerleave="active = null">
       <header class="ins-head"><span class="ins-head-side">{{ copy.calledName }}</span><h3>{{ current.name }}</h3><span class="ins-head-side">{{ copy.answers }}</span></header>
+      <div v-if="note || facts.length" class="ins-group-note"><p v-if="note">{{ note }}</p><p v-if="facts.length">{{ facts.join(' · ') }}</p></div>
       <div class="ins-bay" :style="{ '--rows': wires.length }">
         <ul class="ins-bay-side" data-side="in">
           <li v-for="wire in wires" :key="wire.key"><button type="button" :data-ins="wire.key" :data-on="lit(wire) || undefined" :data-off="active != null && !lit(wire) || undefined" :aria-label="`${wire.name} → ${wire.served}`" @click="board.open(wire.open)" @focus="active = wire.key" @blur="active = null" @pointerenter="active = wire.key" @keydown="step"><span class="ins-name-id">{{ wire.name }}</span><i class="ins-jack" aria-hidden="true" /></button></li>
@@ -32,7 +33,7 @@ import { buildSections, evenColumns } from '../instruments'
 import { fill, useCopy } from '../messages'
 import PriceText from '../parts/PriceText.vue'
 import { useReveal, useWidth } from '../reveal'
-import { groupFacts } from '../groups'
+import { groupFacts, groupNote, useGroupFacts } from '../groups'
 
 const ROW = 40
 const props = defineProps<{ groups: ModelPlazaGroup[] }>()
@@ -48,6 +49,10 @@ const groups = computed(() => groupFacts(props.groups))
 const chosen = ref<number | null>(null)
 watch(groups, list => { if (!list.some(group => group.id === chosen.value)) chosen.value = (list.find(group => group.routes) ?? list[0])?.id ?? null }, { immediate: true })
 const current = computed(() => groups.value.find(group => group.id === chosen.value))
+const home = computed(() => props.groups.find(group => group.id === chosen.value))
+const note = computed(() => groupNote(home.value?.description))
+const factsOf = useGroupFacts()
+const facts = computed(() => home.value ? factsOf(home.value) : [])
 const active = ref<string | null>(null)
 function choose(id: number) { chosen.value = id; active.value = null }
 

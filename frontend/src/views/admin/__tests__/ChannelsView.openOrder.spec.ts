@@ -33,7 +33,7 @@ function mountView() {
     global: {
       provide: channelRoute('custom'),
       stubs: {
-        StandardPricingCatalog: true, PricingVisibilityPanel: true, AppLayout: slots, TablePageLayout: slots,
+        PricingBoard: true, PricingVisibilityPanel: true, AppLayout: slots, TablePageLayout: slots,
         BaseDialog: defineComponent({ props: ['show'], template: '<section v-if="show" role="dialog"><slot /><slot name="footer" /></section>' }),
         DataTable: channelRows, Pagination: true, ConfirmDialog: true, EmptyState: true, Select: true, Icon: true, PlatformIcon: true, PricingEntryCard: true
       }

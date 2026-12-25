@@ -9,7 +9,8 @@ import {
 import ChannelsView from '@/views/admin/ChannelsView.vue'
 import { channelFrame, channelRoute, openPlatform } from './channelViewFixtures'
 
-const { listChannels, getGroups, syncPricingModels, createChannel, updateChannel, showSuccess, showError } = vi.hoisted(() => ({
+const { refreshBoard, listChannels, getGroups, syncPricingModels, createChannel, updateChannel, showSuccess, showError } = vi.hoisted(() => ({
+  refreshBoard: vi.fn(),
   listChannels: vi.fn(),
   getGroups: vi.fn(),
   syncPricingModels: vi.fn(),
@@ -59,7 +60,7 @@ function mountView() {
         Icon: true,
         PlatformIcon: true,
         Toggle: true,
-        StandardPricingCatalog: defineComponent({ name: 'StandardPricingCatalog', template: '<section><slot name="tabs" /></section>' })
+        PricingBoard: defineComponent({ name: 'PricingBoard', emits: ['maintain'], setup: (_, { expose }) => { expose({ refresh: refreshBoard }) }, template: '<section />' })
       }
     }
   })
@@ -102,12 +103,12 @@ describe('ChannelsView pricing model sync', () => {
     const wrapper = mountView()
     await flushPromises()
     expect(wrapper.get('[data-testid="catalog-mode-standard"]').attributes('aria-selected')).toBe('true')
-    expect(wrapper.findComponent({ name: 'StandardPricingCatalog' }).exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'PricingBoard' }).exists()).toBe(true)
     await wrapper.get('[data-testid="catalog-mode-custom"]').trigger('click')
     expect(wrapper.get('[data-testid="catalog-mode-custom"]').attributes('aria-selected')).toBe('true')
-    expect(wrapper.findComponent({ name: 'StandardPricingCatalog' }).exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'PricingBoard' }).exists()).toBe(false)
     await wrapper.get('[data-testid="catalog-mode-standard"]').trigger('click')
-    expect(wrapper.findComponent({ name: 'StandardPricingCatalog' }).exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'PricingBoard' }).exists()).toBe(true)
     expect(createChannel).not.toHaveBeenCalled()
     expect(updateChannel).not.toHaveBeenCalled()
     expect(syncPricingModels).not.toHaveBeenCalled()
