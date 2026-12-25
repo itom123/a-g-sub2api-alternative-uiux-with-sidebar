@@ -527,6 +527,9 @@
   .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child)):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child, .input-hint))) { grid-template-columns: 72px minmax(0, 1fr) 72px; }
   .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child)):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child, .input-hint))) > .ag-title-side:not(#ag) { display: flex; grid-row: 1; grid-column: auto; }
   .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child)):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child, .input-hint))) > :is(h2, h3, h4, .ag-tool-room):not(#ag) { grid-row: 1; grid-column: auto; }
+  /* The two sides stand clear of the name already, so the name takes all the room between them: a long one is not a column
+     of single words (owner, 25 December 2026). */
+  .ag-title-card:has(> .ag-title-side > :is(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child)):not(:has(> .ag-title-side > :not(.ag-switch, .ag-refresh, .ag-title-check, .ag-title-mark, .ag-side-centre, [data-fold], .btn:is([data-ag-icon-only], [data-ag-refresh-only]):only-child, .input-hint))) > :is(h2, h3, h4):not(#ag):not(#ag) { gap: var(--ag-space-03); padding-inline: 0; }
   .ag-view-tabs { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ag-view-tabs > .ag-view-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .ag-view-tabs:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -573,8 +576,8 @@
 :root body :is(.ag-set, .ag-sections) .card > .card-body:not(#ag) { padding: var(--ag-space-06); }
 :root body :is(.ag-set, .ag-sections) .grid:has(> .card):not(:has(> :not(.card))):not(#ag), :root body :is(.ag-set, .ag-sections) .ag-stat-grid:not(#ag) { gap: 1px !important; padding: 0 !important; background: var(--ag-wall) !important; }
 :root body :is(.ag-set, .ag-sections) .grid:has(> .card):not(:has(> :not(.card))) > .card:not(#ag) { margin: 0 !important; border: 0 !important; }
-/* Brought into view, a card stops under the header that stays on the page. */
-:root body :is(.ag-set, .ag-sections) .card:not(#ag) { scroll-margin-top: var(--ag-header-height, 64px); }
+/* Brought into view, a part of the page stops 16px under the header that stays there, with its own top line in sight. */
+:root body main.ag-workspace :is(.card, .ag-section, .ag-frame, .ag-part, [role='tab']):not(#ag) { scroll-margin-top: calc(var(--ag-header-height, 64px) + var(--ag-space-05)); }
 /* A room inside a room: a soft line parts it from what is above, never a second box. */
 :root body :is(.ag-set, .ag-sections) .card .card:not(#ag) { padding: 0; }
 /* Three tools or more are marks alone; each keeps its word as its name and its hint. */

@@ -171,6 +171,13 @@
 :root body .ag-toast:not(#ag) { grid-template-columns: var(--ag-space-08) minmax(0, 1fr) var(--ag-space-08); align-items: center; column-gap: var(--ag-space-03); min-height: var(--ag-band); padding: var(--ag-space-04); text-align: center; }
 :root body .ag-toast-tag:not(#ag) { justify-self: start; font-weight: 600; }
 :root body .ag-toast-close:not(#ag) { justify-self: end; margin: 0; }
+/* Below 1024px the header has two lines. A notice covers the first and leaves the name of the page whole (owner, 25 December
+   2026: it cut the name in two). */
+@media (max-width: 1023px) {
+  :root body .ag-toast-region:not(#ag):not(#ag) { top: calc(env(safe-area-inset-top, 0px) + var(--ag-space-02)); }
+  /* Two lines of words still fit in that line. */
+  :root body .ag-toast:not(#ag):not(#ag) { padding-block: var(--ag-space-02); }
+}
 @media (max-width: 767px) { :root body .ag-toast-close:not(#ag):not(#ag) { width: var(--ag-space-08); height: var(--ag-space-08); } }
 /* It tears in over a panel's time and folds away quicker (Carbon, Toast: moderate-02). */
 :root body .ag-toast-close:not(#ag) { cursor: pointer; }

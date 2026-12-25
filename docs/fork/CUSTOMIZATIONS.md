@@ -1506,7 +1506,8 @@ Owner, 25 December 2026.
 - `AdminUserTrendPanel.vue`: the list reads the marked moment; its order stays the range's.
 - `StatusCells.vue`: a finger slides along the strip, and the cell it chose stays open.
 - `AppSidebar.vue`: every press plays `ag-tear-in`, forwards or backwards; `ag-sidebar-shut` keeps the closed sidebar from sliding out as well. Ctrl+\ and Cmd+\ toggle it. `stores/app.ts` keeps the state in `localStorage` (`ag_sidebar`), and the first paint in `index.html` reads it.
-- Guards: `e2e/touch-reading.spec.ts`, `e2e/header-navigation.spec.ts`, `styles/__tests__/hoverless.spec.ts`.
+- `EndpointPopover.vue`: under a finger an address has no hint, and its description stands under it. `ag-overlays.css`: below 1024px a notice stands in the first line of the header.
+- Guards: `e2e/touch-reading.spec.ts`, `e2e/phone-taps.spec.ts`, `e2e/header-navigation.spec.ts`, `styles/__tests__/hoverless.spec.ts`.
 
 ## 48. Every price comes from the live feed
 
