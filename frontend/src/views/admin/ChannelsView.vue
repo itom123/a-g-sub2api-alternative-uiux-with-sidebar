@@ -7,7 +7,7 @@
     </div>
     <div v-if="pricingView === 'visibility'" id="channel-pricing-panel-visibility" class="ag-set">
       <ViewTabs v-model="pricingView" id-base="channel-pricing" :tabs="pricingTabs" :label="t('admin.channels.catalog.viewMode')" />
-      <PricingVisibilityPanel open />
+      <PricingVisibilityPanel />
     </div>
     <TablePageLayout v-show="pricingView === 'custom'" id="channel-pricing-panel-custom" ref="listPage" class="channel-list" :cards="compactCards">
       <template v-if="pricingView === 'custom'" #actions>
@@ -1148,7 +1148,8 @@ async function loadChannels() {
     const e = error as { name?: string; code?: string }
     if (e?.name === 'AbortError' || e?.code === 'ERR_CANCELED') return
     loadFailed.value = true
-    appStore.showError(extractApiErrorMessage(error, t('admin.channels.loadError', 'Failed to load channels')))
+    // The other views say for themselves what they could not read.
+    if (pricingView.value === 'custom') appStore.showError(extractApiErrorMessage(error, t('admin.channels.loadError', 'Failed to load channels')))
   } finally {
     if (abortController === ctrl) {
       loading.value = false

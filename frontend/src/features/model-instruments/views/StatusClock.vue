@@ -18,12 +18,11 @@
           <div class="ins-plate-middle"><strong>{{ count(section).main }}</strong><small>{{ count(section).below }}</small></div>
         </div>
         <ol class="ins-credits">
-          <li v-for="(item, index) in section.items" :key="statusKey(item)"><button type="button" :data-ins="statusKey(item)" :data-on="ringKey === statusKey(item) || undefined" :aria-label="`${item.model}: ${board.old.value ? copy.stale : item.state === 'ok' ? copy.available : copy.issues}`" @focus="ringKey = statusKey(item)" @blur="ringKey = null" @pointerenter="ringKey = statusKey(item)" @pointerleave="ringKey = null"><span class="ins-credits-number">{{ index + 1 }}</span><span class="ins-name"><span class="ins-name-id">{{ item.model }}</span></span><StateWord :status="item" :span="board.span.value" :old="board.old.value" /></button></li>
+          <li v-for="(item, index) in section.items" :key="statusKey(item)"><button type="button" :data-ins="statusKey(item)" :data-on="ringKey === statusKey(item) || undefined" :aria-label="`${item.model}: ${board.old.value ? copy.stale : item.state === 'ok' ? copy.available : copy.issues}`" @focus="ringKey = statusKey(item)" @blur="ringKey = null" @pointerenter="ringKey = statusKey(item)" @pointerleave="ringKey = null"><span class="ins-credits-number">{{ index + 1 }}</span><span class="ins-name"><span class="ins-name-id">{{ item.model }}</span><small v-if="answeredElsewhere(item.model, item.platform)">{{ fill(copy.answeredBy, { name: section.label }) }}</small></span><StateWord :status="item" :span="board.span.value" :old="board.old.value" /></button></li>
         </ol>
       </section>
     </div>
-    <p class="ins-clock-line" aria-live="polite">{{ part >= 0 && board.parts.value[part] ? partName(board.parts.value[part]!, board.span.value) : copy.outerFirst }}</p>
-    <StateKey />
+    <StateKey>{{ part >= 0 && board.parts.value[part] ? partName(board.parts.value[part]!, board.span.value) : '' }}</StateKey>
   </div>
 </template>
 <script setup lang="ts">
@@ -33,10 +32,11 @@ import { useEventListener } from '@vueuse/core'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { moveBetween } from '../board'
 import { evenColumns } from '../instruments'
-import { useCopy } from '../messages'
+import { fill, useCopy } from '../messages'
 import StateKey from '../parts/StateKey.vue'
 import StateWord from '../parts/StateWord.vue'
 import { useReveal } from '../reveal'
+import { answeredElsewhere } from '../status'
 import { statusKey, useStatusBoard, type StatusSection } from '../statusBoard'
 import { usePartName } from '../strip'
 

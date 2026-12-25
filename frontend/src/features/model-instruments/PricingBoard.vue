@@ -12,8 +12,8 @@
     <div v-else-if="!board" class="ins-desk-waiting" role="status"><span class="sr-only">{{ copy.loadingPrices }}</span><div v-for="column in 3" :key="column" aria-hidden="true"><span v-for="row in column === 2 ? 3 : 12" :key="row" class="ag-waiting" /></div></div>
     <EmptyState v-else-if="nothing && !narrowed" :title="copy.noneOnSale" />
     <EmptyState v-else-if="nothing" :title="copy.noMatch"><template #action><button type="button" class="btn btn-secondary" @click="search = ''; kind = 'all'">{{ copy.clear }}</button></template></EmptyState>
-    <PricingDesk v-else :key="kind === 'standard' ? 'standard' : 'sale'" :board="board" :channels="channels" :kind="kind" :search="kind === 'standard' ? '' : search" :standard="standard" :start="start" @maintain="emit('maintain', $event)" @more="more" @trace="trace" />
-    <PricingCurrencyNote class="ins-desk-basis"><span>{{ copy.unitUsd }}</span><span v-if="updated" :title="copy.officialPrice.replace('{price}', '')">{{ fill(copy.catalogOf, { day: updated }) }}</span></PricingCurrencyNote>
+    <PricingDesk v-else :key="kind === 'standard' ? 'standard' : 'sale'" :board="board" :channels="channels" :kind="kind" :search="kind === 'standard' ? '' : search" :standard="standard" :start="start" @maintain="emit('maintain', $event)" @more="more" @trace="trace" @lookup="lookup" />
+    <PricingCurrencyNote class="ins-desk-basis"><span>{{ copy.unit }}</span><span v-if="updated" :title="copy.officialPrice.replace('{price}', '')">{{ fill(copy.catalogOf, { day: updated }) }}</span></PricingCurrencyNote>
   </div>
 </template>
 <script setup lang="ts">
@@ -44,8 +44,10 @@ const loading = ref(false)
 const failed = ref(false)
 const search = ref('')
 const kind = ref<DeskKind>('all')
+const platform = ref('all')
 /** From the catalogue to the wires of the same model. */
 const start = ref<string | null>(null)
+function lookup(model: string) { search.value = model; platform.value = 'all'; kind.value = 'standard' }
 function trace(key: string) { start.value = key; search.value = ''; kind.value = 'all' }
 
 /* ----- What is on sale: read again every minute while the page is looked at */
@@ -91,7 +93,6 @@ const standard = ref<{ items: StandardPricingCatalogItem[]; total: number; loadi
 const standardTotal = ref<number>()
 const updated = ref('')
 const SIZE = 50
-const platform = ref('all')
 const platforms = computed(() => [{ value: 'all', label: copy.value.everyProvider }, ...listPlatforms().filter(item => item.litellm_provider).map(item => ({ value: item.id, label: item.display_name }))])
 let request: AbortController | undefined, pause: ReturnType<typeof setTimeout> | undefined
 async function read(page: number) {

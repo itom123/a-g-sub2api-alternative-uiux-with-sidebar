@@ -1,6 +1,6 @@
 import type { Instrument, Offer } from './instruments'
 import { deviation } from './instruments'
-import { priceSheet, type PriceSheet } from './sheet'
+import { priceSheet } from './sheet'
 
 /** The three places a price can come from, in the order the server asks them. The first that names a price wins. */
 export const SOCKETS = ['group', 'channel', 'catalog'] as const
@@ -26,14 +26,6 @@ export const isOff = (entry: Pick<Wiring, 'off'>) => Boolean(entry.off)
 export const percent = (value: number) => `${value > 0 ? '+' : '−'}${Number((Math.abs(value) * 100).toFixed(1))}%`
 /** Dollars per million tokens, as short as they are exact. */
 export const dollars = (usd: number | null | undefined) => usd == null ? '—' : `$${Number(usd.toPrecision(6))}`
-
-/** The lines of a price card: input and output large, the rest small, a line for each longer context. */
-export function cardLines(sheet: PriceSheet, official: boolean) {
-  const value = (key: string, tier: number) => { const row = sheet.rows.find(entry => entry.key === key); return row ? (official ? row.official : row.paid)[tier] ?? null : null }
-  const writes = (tier: number) => ['write', 'write1h', 'write12h'].map(key => value(key, tier)).filter((price): price is number => price != null)
-  const line = (tier: number) => ({ name: sheet.tiers[tier] ?? '', input: value('input', tier), output: value('output', tier), cache: value('cacheRead', tier), writes: writes(tier) })
-  return Array.from({ length: Math.max(1, sheet.tiers.length) }, (_, tier) => line(tier))
-}
 
 /** A cable from one jack to another: level at both ends, so that many lie together like a loom. */
 export function cable(x0: number, y0: number, x1: number, y1: number): string {

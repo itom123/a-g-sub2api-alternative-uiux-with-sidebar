@@ -20,12 +20,15 @@
       <div v-if="chosenNote || chosenFacts.length" class="pricing-group-note"><p v-if="chosenNote">{{ chosenNote }}</p><p v-if="chosenFacts.length">{{ chosenFacts.join(' · ') }}</p></div>
       <PricingCurrencyNote class="pricing-line"><span>{{ t('catalog.unitNote') }}</span><span class="pricing-basis" data-testid="comparison-basis">{{ t('priceCompare.basis') }}</span></PricingCurrencyNote>
     </div>
-    <PricingVisibilityPanel v-if="authStore.isAdmin" @changed="live.refresh(true)" />
-    <!-- How it is billed; the note about signing in, for a visitor. -->
-    <footer v-if="descriptionHtml || !isAuthenticated" class="ag-part pricing-foot">
+    <!-- How it is billed, and for the owner whose prices are shown: twins, one open at a time. For a visitor the note about signing in. -->
+    <footer v-if="descriptionHtml || !isAuthenticated || authStore.isAdmin" class="ag-part pricing-foot">
       <p v-if="!isAuthenticated" class="pricing-line pricing-anonymous ag-frameless">{{ t('modelPlaza.anonymousHint') }}</p>
-      <div v-if="descriptionHtml" class="ag-floor"><button type="button" class="btn btn-secondary" :aria-expanded="explained" :aria-controls="`${uid}-billing`" @click="explained = !explained">{{ t('catalog.billing') }}</button></div>
-      <div v-if="descriptionHtml" v-show="explained" :id="`${uid}-billing`" class="plaza-description" v-html="descriptionHtml" />
+      <div v-if="descriptionHtml || authStore.isAdmin" class="ag-floor">
+        <button v-if="authStore.isAdmin" type="button" class="btn btn-secondary" :aria-expanded="unfolded === 'visibility'" :aria-controls="`${uid}-visibility`" data-testid="show-visibility" @click="unfold('visibility')">{{ copy.visibility }}</button>
+        <button v-if="descriptionHtml" type="button" class="btn btn-secondary" :aria-expanded="unfolded === 'billing'" :aria-controls="`${uid}-billing`" @click="unfold('billing')">{{ t('catalog.billing') }}</button>
+      </div>
+      <PricingVisibilityPanel v-if="unfolded === 'visibility'" :id="`${uid}-visibility`" @changed="live.refresh(true)" />
+      <div v-if="descriptionHtml" v-show="unfolded === 'billing'" :id="`${uid}-billing`" class="plaza-description" v-html="descriptionHtml" />
     </footer>
   </div>
 </template>
@@ -39,7 +42,6 @@ import Icon from '@/components/icons/Icon.vue'
 import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import StatusMark from '@/components/user/monitor/StatusMark.vue'
 import { computed, ref, useId } from 'vue'
-import { groupDisplayName } from '@/utils/groupDisplayName'
 import { platformLabel } from '@/utils/platformColors'
 import { useRoute } from 'vue-router'
 import { usePricingCatalogStore } from '@/stores/pricingCatalog'
@@ -50,7 +52,8 @@ import PricingCurrencyNote from './PricingCurrencyNote.vue'
 import PricingVisibilityPanel from '@/features/pricing-controls/PricingVisibilityPanel.vue'
 import DialWaiting from '@/features/model-instruments/parts/DialWaiting.vue'
 import PlazaCompass from '@/features/model-instruments/views/PlazaCompass.vue'
-import { groupNote, useGroupFacts } from '@/features/model-instruments/groups'
+import { groupNote, groupTitle, useGroupFacts } from '@/features/model-instruments/groups'
+import { useCopy } from '@/features/model-instruments/messages'
 import type { ModelPlazaGroup, ModelPlazaResponse } from '@/api/modelPlaza'
 import { useAuthStore } from '@/stores/auth'
 
@@ -68,7 +71,9 @@ const authStore = useAuthStore()
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 
 const uid = useId()
-const explained = ref(false)
+const copy = useCopy()
+const unfolded = ref<'billing' | 'visibility' | null>(null)
+const unfold = (part: 'billing' | 'visibility') => { unfolded.value = unfolded.value === part ? null : part }
 const route = useRoute()
 const selectedPlatform = ref<string>('all')
 const selectedGroupId = ref<number | 'all'>(Number(route.query.group) || 'all')
@@ -78,7 +83,8 @@ const searchActive = computed(() => searchQuery.value.trim() !== '' || selectedP
 const descriptionHtml = computed(() => {
   const md = props.response?.description?.trim()
   if (!md) return ''
-  return DOMPurify.sanitize(marked.parse(md) as string)
+  // The page has its title: what the owner wrote begins one step lower.
+  return DOMPurify.sanitize(marked.parse(md) as string).replace(/<(\/?)h1\b/g, '<$1h2')
 })
 
 /** 生效倍率 = 用户专属倍率 ?? 分组默认倍率。 */
@@ -86,7 +92,7 @@ const effectiveRate = (group: ModelPlazaGroup) => group.user_rate_multiplier ?? 
 const providersOf = (group: ModelPlazaGroup) => new Set(group.models.map(model => model.platform || group.platform))
 const allGroups = computed(() => (props.response?.groups ?? []).map(group => ({ ...group, models: group.models.filter(model => model.name !== '__other__') })))
 const groupOptions = computed(() => [{ value: 'all' as number | 'all', label: t('catalog.allGroups') }, ...allGroups.value.filter(group => group.models.length || group.id === selectedGroupId.value).sort((a, b) => effectiveRate(a) - effectiveRate(b) || a.name.localeCompare(b.name)).map(group => ({
-  value: group.id as number | 'all', label: `${groupDisplayName(group.name, group.platform)} ${effectiveRate(group)}×`, disabled: selectedPlatform.value !== 'all' && !providersOf(group).has(selectedPlatform.value),
+  value: group.id as number | 'all', label: `${groupTitle(group.name, group.platform)} ${effectiveRate(group)}×`, disabled: selectedPlatform.value !== 'all' && !providersOf(group).has(selectedPlatform.value),
 }))])
 /** What the search finds, by model or by provider; the dial narrows it to the group and the provider and still knows every
  *  other offer. The providers are chosen on the dial itself, by their names. */

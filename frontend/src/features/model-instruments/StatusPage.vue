@@ -15,7 +15,7 @@
       <template v-else>
         <ViewTabs v-model="state" :tabs="tabs" show-zero :label="copy.state" :id-base="uid" />
         <div :id="`${uid}-panel-${state}`" role="tabpanel" :aria-labelledby="`${uid}-tab-${state}`">
-          <div v-if="!live.matrix.value" class="ins-waiting" role="status"><span class="sr-only">{{ copy.loadingStatus }}</span><div v-for="row in 8" :key="row" aria-hidden="true"><span v-for="cell in 3" :key="cell" class="ag-waiting" /></div></div>
+          <ClockWaiting v-if="!live.matrix.value" :label="copy.loadingStatus" />
           <EmptyState v-else-if="!shown.length" :title="narrowed ? copy.noMatch : copy.noStatus"><template v-if="narrowed" #action><button type="button" class="btn btn-secondary" @click="clear">{{ copy.clear }}</button></template></EmptyState>
           <StatusClock v-else :key="range" />
         </div>
@@ -40,6 +40,7 @@ import { platformLabel } from '@/utils/platformColors'
 import { useCopy } from './messages'
 import { useModelStatuses } from './status'
 import { provideStatusBoard } from './statusBoard'
+import ClockWaiting from './parts/ClockWaiting.vue'
 import StatusClock from './views/StatusClock.vue'
 
 const RANGES: MonitorRange[] = ['90m', '24h', '7d', '30d']

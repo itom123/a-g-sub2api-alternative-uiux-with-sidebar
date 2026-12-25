@@ -26,6 +26,11 @@ export interface ModelStatus {
  */
 const wentWell = (bucket: MonitorMatrixRow['buckets'][number]) => bucket.health.error_rate === 'unknown' ? bucket.metrics.error_rate < 0.5 : bucket.health.error_rate === 'healthy'
 
+/** Whose model a name is, as far as its first letters tell; undefined where they do not. */
+const FAMILIES: Array<[RegExp, string]> = [[/^claude-/, 'anthropic'], [/^(gpt-|codex-|o\d)/, 'openai'], [/^deepseek-/, 'deepseek'], [/^gemini-/, 'gemini'], [/^grok-/, 'grok'], [/^(kimi-|moonshot-)/, 'kimi'], [/^glm-/, 'zhipu'], [/^minimax-/i, 'minimax']]
+/** Whether a group sends this name to another provider than the one it is called after. */
+export const answeredElsewhere = (model: string, platform: string) => { const family = FAMILIES.find(([name]) => name.test(model))?.[1]; return family != null && family !== platform }
+
 /** The range as equal parts, the same times for every model, so that all strips and dials line up. */
 export function stripCells(row: MonitorMatrixRow | undefined, coverage: MonitorMatrixResponse['coverage']): StripCell[] {
   const step = coverage.bucket_seconds * 1000

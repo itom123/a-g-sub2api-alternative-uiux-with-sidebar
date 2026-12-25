@@ -3,11 +3,12 @@
        name that can be called on the left, the model that answers on the right, and the wire between them. -->
   <div ref="root" class="ins ins-patch" :data-set="phase" data-testid="instrument-patch">
     <div class="ag-rooms ins-switches" role="tablist" :aria-label="copy.groups" :style="{ '--ag-rooms': evenColumns(groups.length, 4), '--phone-rooms': evenColumns(groups.length, 3) }" @keydown="navigateOptions">
-      <button v-for="group in groups" :id="`${uid}-tab-${group.id}`" :key="group.id" type="button" role="tab" :aria-selected="group.id === chosen" :aria-controls="`${uid}-panel`" :tabindex="group.id === chosen ? 0 : -1" @click="choose(group.id)"><span>{{ group.name }}</span><strong>{{ group.rate }}×</strong><small>{{ copy[group.kind] }} · {{ fill(copy.models, { n: group.count }) }}</small></button>
+      <button v-for="group in groups" :id="`${uid}-tab-${group.id}`" :key="group.id" type="button" role="tab" :aria-selected="group.id === chosen" :aria-controls="`${uid}-panel`" :tabindex="group.id === chosen ? 0 : -1" @click="choose(group.id)"><span><GroupMark :name="group.raw" :platform="group.platform" />{{ group.name }}</span><strong>{{ group.rate }}×</strong><small>{{ copy[group.kind] }} · {{ fill(copy.models, { n: group.count }) }}</small></button>
     </div>
     <div v-if="current" :id="`${uid}-panel`" role="tabpanel" :aria-labelledby="`${uid}-tab-${chosen}`" @pointerleave="active = null">
-      <header class="ins-head"><span class="ins-head-side">{{ copy.calledName }}</span><h3>{{ current.name }}</h3><span class="ins-head-side">{{ copy.answers }}</span></header>
+      <header class="ins-head" data-alone><h3><GroupMark :name="current.raw" :platform="current.platform" />{{ current.name }}</h3></header>
       <div v-if="note || facts.length" class="ins-group-note"><p v-if="note">{{ note }}</p><p v-if="facts.length">{{ facts.join(' · ') }}</p></div>
+      <p class="ins-bay ins-bay-head"><span>{{ copy.calledName }}</span><span /><span>{{ copy.answers }}<span>{{ copy.output }} / {{ copy.million }}</span></span></p>
       <div class="ins-bay" :style="{ '--rows': wires.length }">
         <ul class="ins-bay-side" data-side="in">
           <li v-for="wire in wires" :key="wire.key"><button type="button" :data-ins="wire.key" :data-on="lit(wire) || undefined" :data-off="active != null && !lit(wire) || undefined" :aria-label="`${wire.name} → ${wire.served}`" @click="board.open(wire.open, chosen)" @focus="active = wire.key" @blur="active = null" @pointerenter="active = wire.key" @keydown="step"><span class="ins-name-id">{{ wire.name }}</span><i class="ins-jack" aria-hidden="true" /></button></li>
@@ -31,6 +32,7 @@ import { navigateOptions } from '@/utils/optionNavigation'
 import { useBoard } from '../board'
 import { buildSections, evenColumns } from '../instruments'
 import { fill, useCopy } from '../messages'
+import GroupMark from '../parts/GroupMark.vue'
 import PriceText from '../parts/PriceText.vue'
 import { useReveal, useWidth } from '../reveal'
 import { groupFacts, groupNote, useGroupFacts } from '../groups'

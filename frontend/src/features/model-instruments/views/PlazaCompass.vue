@@ -1,8 +1,8 @@
 <template>
   <!-- One dial for all models of all providers (after the owner's references 06.AZ and 10.CAL). From the hub outwards a
        spoke is a price list: a line up to the cached price, a block up to the input price, a comb up to the output price.
-       The rim has a mark for each group that sells the model, a tall one for the group of the drawn price. Pointing turns the hand, and the four corners hold everything that is
-       known of the price; a press keeps it there. -->
+       The rim has a mark for each group that sells the model, a tall one for the group of the drawn price. Pointing turns
+       the hand, and the four corners hold everything that is known of the price; a press keeps it there. -->
   <div ref="root" class="ins ins-compass" :data-set="phase" :data-moving="moving || undefined" data-testid="instrument-compass">
     <div class="ins-stage"><div class="ins-stage-room">
       <div class="ins-dial" @pointermove="follow" @pointerdown="follow" @pointerleave="leave" @pointercancel="leave" @click="keep">
@@ -35,10 +35,11 @@
           <g class="ins-dial-hub" aria-hidden="true">
             <circle :r="HUB - 7" />
             <template v-if="offer?.time"><path class="ins-dial-peak" v-for="block in peak" :key="block" :d="block" /><path class="ins-dial-now" :d="ray(HUB - 20, HUB - 7, present)" /></template>
-            <text class="ins-dial-rate" y="2" text-anchor="middle">{{ offer?.rate }}×</text><text class="ins-dial-group" y="22" text-anchor="middle">{{ offer?.group }}</text>
+            <text class="ins-dial-rate" y="2" text-anchor="middle">{{ offer?.rate }}×</text><text class="ins-dial-group" y="22" text-anchor="middle">{{ offer && shortName(groupTitle(offer.home.name, offer.home.platform)) }}</text>
           </g>
         </svg>
       </div>
+      <DialKey v-if="!named" :rim="sellers.length > 1" :lines="false" />
       <template v-if="shown && offer">
         <section class="ins-corner" data-place="who">
           <p class="ins-corner-kind"><PlatformIcon :platform="shown.platform" size="sm" aria-hidden="true" />{{ platformLabel(shown.platform) }}</p>
@@ -47,22 +48,23 @@
           <p class="ins-corner-acts"><button type="button" class="btn btn-secondary" @click="board.copy(shown.name)"><Icon :name="board.copied.value === shown.name ? 'check' : 'copy'" size="sm" aria-hidden="true" />{{ board.copied.value === shown.name ? copy.copied : copy.copyShort }}</button><RouterLink to="/keys" class="btn btn-primary">{{ copy.createKey }}</RouterLink></p>
         </section>
         <dl class="ins-corner" data-place="pay">
-          <div v-for="figure in figures" :key="figure.word"><dt>{{ figure.word }} / {{ copy.million }}</dt><dd><PriceText :usd="figure.usd" /></dd><dd v-if="figure.official != null" class="ins-corner-official">{{ fill(copy.officialPrice, { price: board.price(figure.official) }) }}</dd></div>
+          <div v-for="figure in figures" :key="figure.key"><dt>{{ copy[figure.key] }} / {{ copy.million }}</dt><dd><PriceText :usd="figure.usd" /></dd><dd class="ins-pay-notes"><PayNotes :figure="figure" :lines="named && columns > 1" /></dd></div>
           <dd v-if="offer.time" class="ins-corner-peak" :data-now="factor !== 1 || undefined"><b>{{ fill(factor === 1 ? copy.peakShort : copy.peakNow, { rate: factor === 1 ? highest : factor }) }}</b><span v-for="line in peakLines" :key="line">{{ line }}</span></dd>
         </dl>
         <template v-if="named"><section class="ins-corner" data-place="sheet"><PriceTable :offer="offer" :keys="keys" :columns="columns" /></section>
-        <section class="ins-corner" data-place="groups"><OfferList :offers="offers" :current="offer.groupId" :chosen="group === 'all' ? null : group" :served="offer.served" @choose="choose" @look="look = $event" /></section></template>
+        <section class="ins-corner" data-place="groups"><p class="ins-list-head"><span>{{ copy.group }}</span><span>{{ copy.rate }}</span><span>{{ copy.output }}</span></p><OfferList :offers="offers" :current="offer.groupId" :chosen="group === 'all' ? null : group" :served="offer.served" @choose="choose" @look="look = $event" /></section></template>
         <p v-else class="ins-corner" data-place="more"><button type="button" class="btn btn-secondary" @click="board.open(shown.key)">{{ copy.allPrices }}</button></p>
       </template>
     </div></div>
     <template v-if="!named">
       <section v-for="section in scoped" :key="section.platform" class="ins-section">
         <ProviderHead :section="section" />
-        <ul class="ins-dial-list"><li v-for="item in section.items" :key="item.key"><button type="button" :data-on="item.key === shown?.key || undefined" @click="kept = item.key; hover = null; board.open(item.key)"><ModelName :item="item" /><span class="ins-row-price">{{ board.price(item.offer.prices.input) }}<Icon name="arrowRight" size="2xs" /><b>{{ board.price(item.offer.prices.output) }}</b></span></button></li></ul>
+        <p class="ins-dial-list-head"><span>{{ copy.model }}</span><span>{{ copy.input }}</span><span>{{ copy.output }}</span></p>
+        <ul class="ins-dial-list"><li v-for="item in section.items" :key="item.key"><button type="button" :data-on="item.key === shown?.key || undefined" @click="kept = item.key; hover = null; board.open(item.key)"><ModelName :item="item" /><span>{{ board.price(item.offer.prices.input) }}</span><b>{{ board.price(item.offer.prices.output) }}</b></button></li></ul>
       </section>
       <ModelSheet />
     </template>
-    <p class="ins-foot ins-dial-key"><span><i data-key="cache" />{{ copy.cache }}</span><span><i data-key="input" />{{ copy.input }}</span><span><i data-key="output" />{{ copy.output }}</span><span v-if="sellers.length > 1"><i data-key="rim" />{{ copy.rim }}</span></p>
+    <DialKey v-if="named" :rim="sellers.length > 1" :lines="twoLines" />
     <p v-if="board.undrawn.value.length" class="ins-undrawn"><span v-for="item in board.undrawn.value" :key="item.key"><b>{{ item.name }}</b> {{ item.price ? unitLine(item.price) : copy.unpublished }}</span></p>
   </div>
 </template>
@@ -76,17 +78,19 @@ import { platformLabel } from '@/utils/platformColors'
 import { provideBoard } from '../board'
 import { arc, arcBack, around, ray, sector, shortWay, spokeAt, useGlide } from '../dial'
 import { allItems, buildSections, decades, logScale, logTicks, shortName, undrawnModels, type Instrument } from '../instruments'
-import { groupFacts } from '../groups'
+import { groupFacts, groupTitle } from '../groups'
 import { fill, useCopy } from '../messages'
+import DialKey from '../parts/DialKey.vue'
 import ModelName from '../parts/ModelName.vue'
 import ModelSheet from '../parts/ModelSheet.vue'
 import OfferList from '../parts/OfferList.vue'
+import PayNotes from '../parts/PayNotes.vue'
 import PriceTable from '../parts/PriceTable.vue'
 import PriceText from '../parts/PriceText.vue'
 import ProviderHead from '../parts/ProviderHead.vue'
 import { peakAt, useMinute, zoneName } from '../peak'
 import { useReveal, useWidth } from '../reveal'
-import { priceSheet, SHEET_ROWS, type SheetRowKey, type UnitPrice } from '../sheet'
+import { payFigures, priceSheet, SHEET_ROWS, type SheetRowKey, type UnitPrice } from '../sheet'
 
 const props = defineProps<{ groups: ModelPlazaGroup[] }>()
 /** The one group whose prices the dial shows, and the one provider it shows; both are choices of the page. */
@@ -122,12 +126,11 @@ const offers = computed(() => twin.value?.offers ?? shown.value?.offers ?? [])
 const look = ref<number | null>(null)
 watch(shown, () => { look.value = null })
 const offer = computed(() => offers.value.find(entry => entry.groupId === look.value) ?? shown.value?.offer)
-const sheet = computed(() => offer.value && priceSheet(offer.value.source, offer.value.rate))
 /** Every kind of price that any model on the dial has, in the order of the list. */
 const sheets = computed(() => items.value.map(item => priceSheet(item.offer.source, 1)))
 const columns = computed(() => Math.max(1, ...sheets.value.map(entry => entry.tiers.length)))
 const keys = computed(() => { const found = new Set(sheets.value.flatMap(entry => entry.rows.map(row => row.key))); return ([...SHEET_ROWS.map(([key]) => key), 'imageInput', 'imageOutput'] as SheetRowKey[]).filter(key => found.has(key)) })
-const figures = computed(() => (['input', 'output'] as const).map(key => ({ word: copy.value[key], usd: offer.value?.prices[key], official: sheet.value?.rows.find(row => row.key === key)?.official[0] })))
+const figures = computed(() => offer.value ? payFigures(offer.value.source, offer.value.rate) : [])
 function choose(id: number) { kept.value = shown.value?.key ?? null; look.value = null; group.value = group.value === id ? 'all' : id }
 function isolate(platform: string) { hover.value = null; provider.value = provider.value === platform ? 'all' : platform }
 
@@ -172,7 +175,7 @@ const spokesOf = (platform: string) => drawn.value.filter(spoke => layout.value.
 /** Two lines beside a spoke need 32 units at the rim. */
 const twoLines = computed(() => (layout.value.spokes[0]?.unit ?? 0) * Math.PI / 180 * NAME > 31)
 /** Beside a spoke stands the price that is drawn: for the one that is shown, the one of the group that is looked at. */
-const priceLine = (item: Instrument) => { const { prices } = item.key === shown.value?.key && offer.value ? offer.value : item.offer; return `${board.price(prices.input)} → ${board.price(prices.output)}` }
+const priceLine = (item: Instrument) => { const { prices } = item.key === shown.value?.key && offer.value ? offer.value : item.offer; return `${board.price(prices.input)} / ${board.price(prices.output)}` }
 
 /* ----- The hand takes the short way */
 const turn = ref(0)

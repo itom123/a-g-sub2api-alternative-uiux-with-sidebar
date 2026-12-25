@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
 import type { MonitorMatrixResponse } from '@/api/channelMonitorV2'
 import { allItems, buildSections, decades, deviation, evenColumns, logScale, logTicks, priceDigits, shortName, undrawnModels } from '../instruments'
-import { groupFacts, groupNote } from '../groups'
+import { groupFacts, groupNote, groupTitle, nameWithoutProvider } from '../groups'
 import { around, sector, shortWay, spokeAt } from '../dial'
-import { cardLines, isOff, offBy, socketOf, wiring } from '../desk'
-import { officialSheet, priceSheet, unitPrice } from '../sheet'
+import { isOff, offBy, socketOf, wiring } from '../desk'
+import { officialModel, officialSheet, payFigures, priceSheet, unitPrice } from '../sheet'
 import { peakAt } from '../peak'
-import { modelStatuses } from '../status'
+import { answeredElsewhere, modelStatuses } from '../status'
 
 const priced = (name: string, platform: string, input: number, output: number, more: Partial<PlazaModel> = {}): PlazaModel => ({
   name, platform, official_pricing: null,
@@ -53,6 +53,18 @@ describe('models on an instrument', () => {
   })
 })
 
+describe('names', () => {
+  it('knows a model that another provider answers, and says nothing of a name it cannot place', () => {
+    expect(answeredElsewhere('claude-haiku-5-5', 'deepseek')).toBe(true)
+    expect([['claude-haiku-5-5', 'anthropic'], ['gpt-6', 'openai'], ['o3', 'openai'], ['jev-latest', 'openai']].map(([name, home]) => answeredElsewhere(name!, home!))).toEqual([false, false, false, false])
+  })
+  it('gives a group whose provider was cut from its name that provider back', () => {
+    const cut = groupTitle('openai-管理', 'openai')
+    expect(nameWithoutProvider('交响', 'composite')).toBe(false)
+    expect(groupTitle('交响', 'composite')).toBe('交响')
+    expect(cut === 'openai-管理' || cut.startsWith('OpenAI ')).toBe(true)
+  })
+})
 describe('scales', () => {
   it('starts and ends a ruler at powers of ten that hold every price', () => {
     expect(decades([0.13, 67])).toEqual({ min: 0.1, max: 100, count: 3 })
@@ -114,7 +126,8 @@ describe('the whole price list', () => {
     expect(sheet.flat).toBe(true)
     expect(sheet.rows[0]!.official).toEqual([2])
     expect(officialSheet(model).tiers).toEqual(['≤272K', '>272K'])
-    expect(cardLines(officialSheet(model), true)[1]).toMatchObject({ name: '>272K', input: 4, output: 15 })
+    expect(payFigures(model, 0.2).map(figure => figure.flat)).toEqual([true, true])
+    expect(payFigures(officialModel(model), 1).map(figure => figure.tiers.map(({ name, usd }) => [name, usd]))).toEqual([[['>272K', 4]], [['>272K', 15]]])
   })
   it('lists how hard thinking counts, in the order of the levels, and leaves out what changes nothing', () => {
     expect(priceSheet(long([], { reasoning_effort_multipliers: { max: 3, high: 2, low: 1, odd: 9 } }), 1).efforts).toEqual([['high', 2], ['max', 3]])

@@ -207,12 +207,14 @@ for (const theme of ['light', 'dark'] as const) {
     for (const path of ['/model-plaza']) {
       await page.goto(path)
       const controls = page.getByTestId('provider-pricing-controls')
-      await controls.locator('summary').click()
+      const opener = page.getByTestId('show-visibility')
+      await opener.click()
+      await expect(opener).toHaveAttribute('aria-expanded', 'true')
       await expect(controls.getByRole('switch')).toHaveCount(4)
       await expect(controls.getByRole('switch').first()).toHaveAttribute('aria-checked', 'true')
       await noOverflow(page)
       await page.screenshot({ path: info.outputPath(`portrait-admin-${path.slice(1)}-${theme}.png`), fullPage: true })
-      expect(await controls.locator('summary').evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(12)
+      expect(await opener.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(12)
       for (const button of await controls.getByRole('switch').all()) {
         expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(39)
       }

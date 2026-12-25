@@ -107,12 +107,25 @@ describe('the price dial', () => {
     expect(names(wrapper)).toHaveLength(0)
     wrapper.unmount()
   })
+  it('opens one of its two explanations at a time, and keeps the title of the page the only one', async () => {
+    mock.admin = true
+    const wrapper = render({ response: { groups, description: '# 计费\n\n按百万 Token 计费。' } })
+    const [visibility, billing] = wrapper.findAll('.pricing-foot .ag-floor button')
+    expect(wrapper.find('.plaza-description h1').exists()).toBe(false)
+    expect(wrapper.get('.plaza-description h2').text()).toBe('计费')
+    await billing!.trigger('click')
+    expect(billing!.attributes('aria-expanded')).toBe('true')
+    await visibility!.trigger('click')
+    expect([visibility!, billing!].map(button => button.attributes('aria-expanded'))).toEqual(['true', 'false'])
+    wrapper.unmount()
+  })
   it('retains admin-only server-confirmed disclosure controls', async () => {
     const customer = render()
-    expect(customer.find('[data-testid="visibility-stub"]').exists()).toBe(false)
+    expect(customer.find('[data-testid="show-visibility"]').exists()).toBe(false)
     customer.unmount()
     mock.admin = true
     const admin = render()
+    await admin.get('[data-testid="show-visibility"]').trigger('click')
     await admin.get('[data-testid="visibility-stub"]').trigger('click')
     expect(mock.refresh).toHaveBeenCalledWith(true)
     admin.unmount()

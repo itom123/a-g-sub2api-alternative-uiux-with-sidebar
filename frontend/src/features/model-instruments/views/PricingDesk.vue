@@ -7,7 +7,7 @@
       <div ref="list" class="ins-desk-models" :data-scroll="kind === 'standard' || undefined" @scroll.passive="follow" @pointerleave="hover = null">
         <template v-if="kind !== 'standard'">
           <section v-for="section in sections" :key="section.platform" :aria-label="section.label">
-            <h3><PlatformIcon :platform="section.platform" size="sm" aria-hidden="true" />{{ section.label }}<small>{{ section.items.length }}</small></h3>
+            <h3><PlatformIcon :platform="section.platform" size="sm" aria-hidden="true" />{{ section.label }}<small>{{ section.items.length }}</small><small v-if="narrow" class="ins-desk-price">{{ copy.input }} / {{ copy.output }}</small></h3>
             <button v-for="item in section.items" :key="item.key" type="button" :data-ins="item.key" :data-on="item.key === active?.key || undefined" :data-off="fault(item) || undefined" :data-dim="group != null && !sells(item, group) || undefined" :aria-pressed="item.key === kept" :aria-label="fill(copy.wiredTo, { model: item.name, source: spoken(item) })" @click="press(item.key)" @pointerenter="hover = item.key" @focus="hover = item.key"><span class="ins-name-id">{{ item.name }}</span><small v-if="narrow" class="ins-desk-price">{{ brief(item) }}</small><i class="ins-jack" aria-hidden="true" /></button>
           </section>
         </template>
@@ -24,27 +24,25 @@
       </svg>
       <DeskStandard v-if="!narrow && kind === 'standard' && entry" :entry="entry" :sold="active?.offers.length ?? 0" @trace="emit('trace', active!.key)" />
       <template v-else-if="!narrow">
-        <DeskSockets :item="active" :group="lookedAt" :channels="channels" :standard="extra" @maintain="emit('maintain', $event)" />
+        <DeskSockets :item="active" :group="lookedAt" :channels="channels" @maintain="emit('maintain', $event)" @lookup="emit('lookup', $event)" />
         <DeskGroups :groups="groups" :item="active" :chosen="group" @look="look = $event" @choose="group = group === $event ? null : $event" />
       </template>
     </div>
-    <p v-if="kind !== 'standard'" class="ins-foot"><span>{{ copy.chain }}</span></p>
     <p v-if="kind !== 'standard' && board.undrawn.value.length" class="ins-undrawn"><span v-for="item in board.undrawn.value" :key="item.key"><b>{{ item.name }}</b> {{ item.reason === 'hidden' ? copy.noOfficial : copy.otherUnit }}</span></p>
     <BaseDialog v-if="narrow" :show="opened" :title="active?.name ?? currentName" width="normal" @close="opened = false">
       <div v-if="kind === 'standard' && entry" class="ins"><DeskStandard :entry="entry" :sold="active?.offers.length ?? 0" @trace="opened = false; emit('trace', active!.key)" /></div>
-      <div v-else class="ins ins-desk ins-desk-sheet"><DeskSockets :item="active" :group="group" :channels="channels" :standard="extra" @maintain="opened = false; emit('maintain', $event)" /><DeskGroups :groups="groups" :item="active" :chosen="group" @look="() => {}" @choose="group = group === $event ? null : $event" /></div>
+      <div v-else class="ins ins-desk ins-desk-sheet"><DeskSockets :item="active" :group="group" :channels="channels" @maintain="opened = false; emit('maintain', $event)" @lookup="opened = false; emit('lookup', $event)" /><DeskGroups :groups="groups" :item="active" :chosen="group" @look="() => {}" @choose="group = group === $event ? null : $event" /></div>
     </BaseDialog>
   </div>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { adminAPI } from '@/api/admin'
-import type { Channel, ModelDefaultPricing, StandardPricingCatalogItem } from '@/api/admin/channels'
+import { computed, nextTick, ref, watch } from 'vue'
+import type { Channel, StandardPricingCatalogItem } from '@/api/admin/channels'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { moveBetween, provideBoard } from '../board'
-import { cable, dollars, isOff, percent, pin, SOCKETS, socketOf, wiring, type Socket } from '../desk'
+import { cable, isOff, percent, pin, SOCKETS, socketOf, wiring, type Socket } from '../desk'
 import { groupFacts } from '../groups'
 import { allItems, buildSections, undrawnModels, type Instrument } from '../instruments'
 import { fill, useCopy } from '../messages'
@@ -60,9 +58,9 @@ const props = defineProps<{
   /** The model to open on. */
   start?: string | null
 }>()
-const emit = defineEmits<{ maintain: [channel: Channel]; more: []; trace: [key: string] }>()
+const emit = defineEmits<{ maintain: [channel: Channel]; more: []; trace: [key: string]; lookup: [model: string] }>()
 /** The measures of the desk, in pixels: the cables are drawn from them, the styles take them over. */
-const ROW = 26, HEAD = 36, SIDE = 248, CENTRE = 336, SOCKET = 156, GAP = 16, GROUP = 44, PAD = 16, LIST = 336
+const ROW = 24, HEAD = 40, SIDE = 248, CENTRE = 336, SOCKET = 192, GAP = 16, GROUP = 40, PAD = 16, LIST = 336
 const copy = useCopy()
 const root = ref<HTMLElement | null>(null)
 const stage = ref<HTMLElement | null>(null)
@@ -81,7 +79,8 @@ function brief(item: Instrument) {
   const off = wires.value.get(item.key)!.find(isOff)?.off
   if (off) return percent(off)
   const { pricing } = item.offer
-  return `${dollars(pricing.input_price == null ? null : pricing.input_price * 1e6)} → ${dollars(pricing.output_price == null ? null : pricing.output_price * 1e6)}`
+  const million = (price: number | null) => board.price(price == null ? null : price * 1e6)
+  return `${million(pricing.input_price)} / ${million(pricing.output_price)}`
 }
 const byHand = (item: Instrument) => wires.value.get(item.key)!.some(wire => wire.socket !== 'catalog')
 const sections = computed(() => {
@@ -109,29 +108,16 @@ const sells = (item: Instrument, id: number) => item.offers.some(offer => offer.
 function press(key: string) { kept.value = key; if (narrow.value) opened.value = true }
 const spoken = (item: Instrument) => wires.value.get(item.key)!.map(wire => ({ group: copy.value.groupPrice, channel: copy.value.channelPrice, catalog: copy.value.catalogPrice })[wire.socket]).join(', ')
 
-/* ----- What the catalogue adds to a model that stays under the pointer; read once each */
-const known = ref(new Map<string, ModelDefaultPricing | null>())
-const extra = computed(() => known.value.get(currentName.value))
 const entry = computed(() => props.standard.items.find(item => `${item.platform}:${item.model}` === current.value))
-let wait: ReturnType<typeof setTimeout> | undefined
-watch(currentName, name => {
-  clearTimeout(wait)
-  if (!name || props.kind === 'standard' || known.value.has(name)) return
-  wait = setTimeout(async () => {
-    let card: ModelDefaultPricing | null = null
-    try { card = await adminAPI.channels.getModelDefaultPricing(name) } catch { /* The prices stand without it. */ }
-    known.value = new Map(known.value).set(name, card)
-  }, 300)
-}, { immediate: true })
-onBeforeUnmount(() => clearTimeout(wait))
 
 /* ----- Where everything stands */
 const listHeight = computed(() => props.kind === 'standard' ? 0 : sections.value.reduce((sum, section) => sum + HEAD + section.items.length * ROW, 0))
 const socketsHeight = 3 * SOCKET + 2 * GAP
-const groupsHeight = computed(() => groups.value.length * GROUP)
+/** The head of the list stands as high as one of its rows. */
+const groupsHeight = computed(() => (groups.value.length + 1) * GROUP)
 const height = computed(() => Math.max(listHeight.value, socketsHeight, groupsHeight.value, 616) + 2 * PAD)
 const middleOf = (socket: Socket) => (height.value - socketsHeight) / 2 + SOCKETS.indexOf(socket) * (SOCKET + GAP) + SOCKET / 2
-const groupAt = (id: number) => (height.value - groupsHeight.value) / 2 + groups.value.findIndex(entry => entry.id === id) * GROUP + GROUP / 2
+const groupAt = (id: number) => (height.value - groupsHeight.value) / 2 + (groups.value.findIndex(entry => entry.id === id) + 1) * GROUP + GROUP / 2
 const rows = computed(() => {
   const at = new Map<string, number>()
   let y = (height.value - listHeight.value) / 2

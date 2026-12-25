@@ -2,15 +2,21 @@ import { formatCny } from '@/utils/currency'
 import { fill, useCopy } from './messages'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import { groupDisplayName } from '@/utils/groupDisplayName'
+import { platformLabel } from '@/utils/platformColors'
 
-export interface GroupFacts { id: number; name: string; rate: number; kind: 'metered' | 'subscription' | 'exclusive'; count: number; routes: number }
+/** Where `groupDisplayName` has cut the provider from the name and nothing else says it. */
+export const nameWithoutProvider = (name: string, platform: string) => name !== groupDisplayName(name, platform)
+/** A group's name in running text, whole again. */
+export const groupTitle = (name: string, platform: string) => nameWithoutProvider(name, platform) ? `${platformLabel(platform)} ${groupDisplayName(name, platform)}` : name
+
+export interface GroupFacts { id: number; name: string; raw: string; platform: string; rate: number; kind: 'metered' | 'subscription' | 'exclusive'; count: number; routes: number }
 /** The groups of the reader: pay as you go first, then the exclusive ones, then subscriptions; the lowest rate first. */
 export function groupFacts(groups: ModelPlazaGroup[]): GroupFacts[] {
   const order = { metered: 0, exclusive: 1, subscription: 2 }
   return groups.map(group => {
     const models = group.models.filter(model => model.name !== '__other__')
     return {
-      id: group.id, name: groupDisplayName(group.name, group.platform), rate: group.user_rate_multiplier ?? group.rate_multiplier,
+      id: group.id, name: groupDisplayName(group.name, group.platform), raw: group.name, platform: group.platform, rate: group.user_rate_multiplier ?? group.rate_multiplier,
       kind: group.subscription_type === 'subscription' ? 'subscription' as const : group.is_exclusive ? 'exclusive' as const : 'metered' as const,
       count: models.length, routes: models.filter(model => model.served_model).length,
     }

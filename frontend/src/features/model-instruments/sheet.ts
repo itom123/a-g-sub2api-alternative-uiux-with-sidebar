@@ -62,8 +62,19 @@ export function priceSheet(model: PlazaModel, rate: number): PriceSheet {
   }
 }
 
+/** A main figure with what belongs under it: the provider's own price, and the same two for every longer context. */
+export interface PayFigure { key: 'input' | 'output'; usd: number | null; official: number | null; tiers: Array<{ name: string; usd: number | null; official: number | null }>; flat: boolean }
+export function payFigures(model: PlazaModel, rate: number): PayFigure[] {
+  const sheet = priceSheet(model, rate)
+  return (['input', 'output'] as const).map(key => {
+    const row = sheet.rows.find(entry => entry.key === key)!
+    return { key, usd: row.paid[0] ?? null, official: row.official[0] ?? null, flat: sheet.flat, tiers: sheet.tiers.slice(1).map((name, index) => ({ name, usd: row.paid[index + 1] ?? null, official: row.official[index + 1] ?? null })) }
+  })
+}
+
 /** The provider's own price list, with the provider's own tiers, whatever a group makes of them. */
-export const officialSheet = (model: PlazaModel) => priceSheet({ ...model, pricing: model.official_pricing as unknown as PlazaModel['pricing'], cache_write_12h_prices: model.official_pricing?.cache_write_12h_prices }, 1)
+export const officialModel = (model: PlazaModel): PlazaModel => ({ ...model, pricing: model.official_pricing as unknown as PlazaModel['pricing'], cache_write_12h_prices: model.official_pricing?.cache_write_12h_prices })
+export const officialSheet = (model: PlazaModel) => priceSheet(officialModel(model), 1)
 
 /** What an image, a second of video or a call costs, for models that are not billed by the token. */
 export interface UnitPrice { unit: 'image' | 'second' | 'request'; prices: Array<{ tier: string; usd: number }> }
