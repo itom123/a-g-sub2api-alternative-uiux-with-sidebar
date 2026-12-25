@@ -28,19 +28,19 @@ problems = []
 
 
 def fetch(url):
-    for attempt in range(3):
+    """Download a page. A busy server gets more tries; a refusal or a missing page does not."""
+    for wait in (5, 15, 45, 90, None):
         try:
             request = urllib.request.Request(url, headers={"User-Agent": "price-check/1.0"})
             with urllib.request.urlopen(request, timeout=60) as response:
                 return response.read().decode("utf-8")
         except urllib.error.HTTPError as error:
-            if error.code == 404:
+            if wait is None or (error.code < 500 and error.code != 429):
                 raise
-            last = error
-        except OSError as error:
-            last = error
-        time.sleep(5 * (attempt + 1))
-    raise last
+        except OSError:
+            if wait is None:
+                raise
+        time.sleep(wait)
 
 
 def plain(page):
@@ -175,7 +175,9 @@ def holidays(today):
     for year in (today.year, today.year + 1):
         try:
             announced = json.loads(fetch(HOLIDAYS % year))["days"]
-        except urllib.error.HTTPError:
+        except urllib.error.HTTPError as error:
+            if error.code != 404:  # 404: that year is not announced yet
+                raise
             announced = []
         off = {datetime.date.fromisoformat(d["date"]) for d in announced if d["isOffDay"]}
         # Only weekdays change a price.
@@ -189,7 +191,11 @@ def holidays(today):
 
 
 def main():
-    feed = json.loads(fetch(FEED))
+    try:
+        feed = json.loads(fetch(FEED))
+    except Exception as error:  # noqa: BLE001
+        print(f"::error::could not download the price feed ({type(error).__name__}: {error})")
+        return 1
     # A page that changed shape must fail the check, not pass it with nothing read.
     for vendor, read, least in (("Anthropic", anthropic, 6), ("OpenAI", openai, 6),
                                 ("DeepSeek", deepseek, 2), ("TypeSafe", typesafe, 1)):
