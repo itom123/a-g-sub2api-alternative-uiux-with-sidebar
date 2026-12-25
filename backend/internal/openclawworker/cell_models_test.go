@@ -237,6 +237,52 @@ func TestApplyModelsAddsAModelAndKeepsEveryChoice(t *testing.T) {
 	}
 }
 
+// The fault of 25 December: agents were set to think "high" and every call left without a level, because a custom model
+// that does not say it reasons only knows off and ultra.
+func TestApplyModelsLetsTheThinkingLevelReachTheModel(t *testing.T) {
+	cell := newModelsCell(t, liveCell)
+	models, _ := cell.at("models", "providers", "sub2api", "models").([]any)
+	ownLevels, _ := models[1].(map[string]any)
+	childObject(ownLevels, "compat")["supportedReasoningEfforts"] = []any{"low", "medium", "high", "xhigh"}
+	turnedOff, _ := models[2].(map[string]any)
+	turnedOff["reasoning"] = false
+	before := cloneJSON(cell.config)
+
+	ids := append(slices.Clone(liveIDs), "other-model")
+	applyTo(t, cell, mappingOf(false, "", ids...))
+	levels := []any{"low", "medium", "high"}
+	for i, want := range []struct{ reasoning, takesEffort, efforts, maxTokens any }{
+		{true, true, levels, float64(32000)},                                  // reasoning was already on, the levels were missing; its own limit stays
+		{true, true, []any{"low", "medium", "high", "xhigh"}, float64(32768)}, // a cell's own levels stay
+		{false, nil, nil, nil},                                                // somebody turned it off
+		{true, true, levels, float64(32768)},                                  // the usual case
+		{nil, nil, nil, nil},                                                  // not a GPT model: nothing is claimed about it
+	} {
+		model, _ := cell.at("models", "providers", "sub2api", "models").([]any)[i].(map[string]any)
+		compat, _ := model["compat"].(map[string]any)
+		if model["reasoning"] != want.reasoning || compat["supportsReasoningEffort"] != want.takesEffort || !reflect.DeepEqual(compat["supportedReasoningEfforts"], want.efforts) || compat["supportsPromptCacheKey"] != true || model["maxTokens"] != want.maxTokens {
+			t.Fatalf("%v = %v, want %+v", model["id"], model, want)
+		}
+	}
+	// What an agent asks for is its own business.
+	for _, path := range [][]string{{"agents", "defaults", "thinkingDefault"}, {"agents", "entries"}} {
+		if !reflect.DeepEqual(cell.at(path...), valueAt(before, path...)) {
+			t.Fatalf("%v changed to %v", path, cell.at(path...))
+		}
+	}
+	applyTo(t, cell, mappingOf(false, "", ids...))
+	if len(cell.patches) != 1 {
+		t.Fatalf("the levels were written again: %d patches", len(cell.patches))
+	}
+
+	for id, want := range map[string]bool{"gpt-5.6-sol": true, "gpt-6": true, "gpt-6.3-astra": true, "gpt-7-luna": true, "gpt-10": true,
+		"gpt-4.1": false, "gpt-4o": false, "gpt-50x": false, "codex-auto-review": false, "my-gpt-6": false} {
+		if reasoningModel.MatchString(id) != want {
+			t.Fatalf("%s counts as a reasoning model: %v", id, !want)
+		}
+	}
+}
+
 // The fault of 8 December: an administrator chose gpt-6.2-sol and the workspace went back to gpt-5.6-terra.
 func TestApplyModelsReallyChangesTheDefault(t *testing.T) {
 	cell := newModelsCell(t, liveCell)
