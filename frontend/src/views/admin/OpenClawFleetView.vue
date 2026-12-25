@@ -5,7 +5,7 @@
          as real controls (✎), and what it is made of with the two actions that end something (⌄). Services follow what each
          workspace really runs (the backend re-reads every workspace's channels), and set-ups left unfinished for a day are
          cleared. -->
-    <div class="fleet-page ag-set">
+    <div ref="page" class="fleet-page ag-set">
       <PageLoading v-if="loading && !loaded" />
       <template v-else-if="!loaded">
         <p class="ag-room-state" role="alert">{{ error }}</p>
@@ -16,7 +16,7 @@
 
         <!-- Someone is waiting for an answer: that comes first. -->
         <SetSection v-if="requests.length" bare :level="2" :title="t('fleet.access')">
-          <DataTable :columns="requestColumns" :data="requests" row-key="id" selectable :selected-keys="bulk.ids" :selection-label="(row: OpenClawAccessRequest) => t('common.selectRow', { name: requester(row) })" :actions-count="2" @update:selected-keys="bulk.setIds">
+          <DataTable :cards="compactCards" :columns="requestColumns" :data="requests" row-key="id" selectable :selected-keys="bulk.ids" :selection-label="(row: OpenClawAccessRequest) => t('common.selectRow', { name: requester(row) })" :actions-count="2" @update:selected-keys="bulk.setIds">
             <template #cell-user_email="{ row }"><span class="fleet-member" :title="row.user_email || undefined"><template v-for="(part, index) in breakAfter(row.user_email || t('fleet.user', { id: row.user_id }))" :key="index">{{ part }}<wbr /></template></span></template>
             <template #cell-action="{ value }">{{ value === 'create' ? t('fleet.create') : t('fleet.delete') }}</template>
             <template #cell-reason="{ value }"><RecordName v-if="foldsAway(value)" class="fleet-reason" :name="value" /><span v-else>{{ value || '—' }}</span></template>
@@ -230,9 +230,13 @@ import { useBulkList } from '@/composables/useBulkList'
 import { cnyCost } from '@/utils/currency'
 import { formatCompactNumber, formatDateTimeToMinute, formatRelativeTime } from '@/utils/format'
 import { formatMultiplier } from '@/utils/formatters'
+import { useCompactCards } from '@/composables/useCompactCards'
 import { clearAdminOpenClawInstanceModels, listAdminOpenClawAccessMembers, type OpenClawAccessMember, deleteAdminOpenClawInstance, listAdminOpenClawAccessRequests, listAdminOpenClawInstances, reconcileAdminOpenClawInstance, reviewAdminOpenClawAccessRequest, setAdminOpenClawAccessPolicy, setAdminOpenClawInstanceModels, type OpenClawAccessRequest, type OpenClawAdminConnection, type OpenClawAdminInstance } from '@/api/openclaw'
 
 const { t, te, locale } = useI18n()
+const page = ref<HTMLElement | null>(null)
+// Five columns and two answers in words need 1100px; under that each request is a card.
+const compactCards = useCompactCards(page, 1100)
 const { pendingAction, confirmAction } = useActionDialog()
 const items = ref<OpenClawAdminInstance[]>([])
 const members = ref<OpenClawAccessMember[]>([])
@@ -243,11 +247,11 @@ const memberColumns = computed<Column[]>(() => [
 ])
 // The columns of the same table on Glaud's page: who, what for, when, and the two answers.
 const requestColumns = computed<Column[]>(() => [
-  { key: 'user_email', label: t('fleet.account'), width: 320, mobileRole: 'title' },
+  { key: 'user_email', label: t('fleet.account'), width: 300, mobileRole: 'title' },
   { key: 'action', label: t('fleet.request'), width: 130, mobileRole: 'lead' },
-  { key: 'reason', label: t('fleet.reason'), width: 280, mobileRole: 'block' },
-  { key: 'created_at', label: t('fleet.requested'), width: 150, mobileRole: 'block' },
-  { key: 'actions', label: t('fleet.actions'), width: 144 },
+  { key: 'reason', label: t('fleet.reason'), width: 250, mobileRole: 'block' },
+  { key: 'created_at', label: t('fleet.requested'), width: 140, mobileRole: 'block' },
+  { key: 'actions', label: t('fleet.actions'), width: 236 },
 ])
 const loading = ref(true)
 /** The page has been read once: a later failure keeps the last reading on screen. */

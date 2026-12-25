@@ -258,7 +258,7 @@ export default {
     docs: 'Docs',
     myOrders: 'My orders',
     orderManagement: 'Orders',
-    paymentDashboard: 'Payment overview',
+    paymentDashboard: 'Payments',
     paymentConfig: 'Payment Config',
     paymentPlans: 'Plans',
     channelManagement: 'Channels',

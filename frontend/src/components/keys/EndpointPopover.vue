@@ -119,6 +119,7 @@ onBeforeUnmount(() => {
             @keydown.enter.prevent="copy(item.endpoint)"
             @keydown.space.prevent="copy(item.endpoint)"
           ><AddressText :value="displayAddress(item.endpoint)" /></code>
+          <small v-if="item.description" class="ep-about">{{ item.description }}</small>
           <button type="button" class="ep-mark ep-copy" :aria-label="tooltipHint(item.endpoint)" @click="copy(item.endpoint)">
             <Icon :name="copiedEndpoint === item.endpoint ? 'check' : 'copy'" size="sm" />
           </button>
@@ -160,8 +161,16 @@ onBeforeUnmount(() => {
 .ep-toggle { display: none; }
 /* The plate stands at the foot of the frame: what a route says about itself hangs above it. */
 @media (min-width: 1024px) { :root body .ep-room:is(:hover, :has(:focus-visible)) > .input-hint:not(#ag):not(#ag):not(#ag) { top: auto; bottom: calc(100% + 4px); } }
-/* What a route says about itself takes the whole room, also where a touched hint opens a line of its own (phones). */
+/* What a route says about itself takes the whole room. */
 :root body .ep-room > .input-hint:not(#ag) { grid-column: 1 / -1; text-align: center; }
+/* A finger gets no hint here: the press has copied the address already, and a line that opens would push the room away from
+   under it (owner, 25 December 2026). What the route says about itself stands under its address instead. */
+.ep-about { display: none; grid-column: 2; grid-row: 3; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+@media (hover: none) {
+  :root body .ep-room > .input-hint:not(#ag):not(#ag) { display: none; }
+  .ep-about { display: block; }
+  .ep-room:has(> .ep-about) > .ep-mark { grid-row: 1 / span 3; }
+}
 /* The dock measures itself, not the window: beside the index a wide window leaves it a narrow column. */
 .ep[data-dock] { container: ep / inline-size; position: sticky; bottom: 0; z-index: 10; margin-top: var(--ag-gap-section); padding-bottom: env(safe-area-inset-bottom); background: var(--ag-paper); }
 @container ep (max-width: 959px) {

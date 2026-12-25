@@ -171,6 +171,13 @@
 :root body .ag-toast:not(#ag) { grid-template-columns: var(--ag-space-08) minmax(0, 1fr) var(--ag-space-08); align-items: center; column-gap: var(--ag-space-03); min-height: var(--ag-band); padding: var(--ag-space-04); text-align: center; }
 :root body .ag-toast-tag:not(#ag) { justify-self: start; font-weight: 600; }
 :root body .ag-toast-close:not(#ag) { justify-self: end; margin: 0; }
+/* Below 1024px the header has two lines. A notice covers the first and leaves the name of the page whole (owner, 25 December
+   2026: it cut the name in two). */
+@media (max-width: 1023px) {
+  :root body .ag-toast-region:not(#ag):not(#ag) { top: calc(env(safe-area-inset-top, 0px) + var(--ag-space-02)); }
+  /* Two lines of words still fit in that line. */
+  :root body .ag-toast:not(#ag):not(#ag) { padding-block: var(--ag-space-02); }
+}
 @media (max-width: 767px) { :root body .ag-toast-close:not(#ag):not(#ag) { width: var(--ag-space-08); height: var(--ag-space-08); } }
 /* It tears in over a panel's time and folds away quicker (Carbon, Toast: moderate-02). */
 :root body .ag-toast-close:not(#ag) { cursor: pointer; }
@@ -240,8 +247,13 @@
 /* Phones: the hint of the field in use opens a line of its own under it, as the switches do (B7). It covers nothing. */
 @media (max-width: 767px) { :root body :has(> .input-hint):not(.ag-title-side, .ag-tool-room, .ag-floor):is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [data-beside], [role='alert']):not(#ag):not(#ag):not(#ag) { position: static; max-height: none; padding: var(--ag-space-02) 0 0; outline: 0; background: transparent !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; line-height: var(--ag-lead-body); } }
 /* That line closes only once the finger is up: closed at once, the next control slips away under it and the tap is lost. It is no
-   motion, so it also holds where motion is reduced (goblin.css takes every transition away there). */
-@media (max-width: 767px) { :root body :not(.ag-title-side, .ag-tool-room, .ag-floor) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag):not(#ag) { transition: all 0s 300ms allow-discrete !important; } }
+   motion, so it also holds where motion is reduced (goblin.css takes every transition away there). The browser moves the line one
+   frame after it changes its look, so the line is shown after it has moved and hidden before it moves back: for that frame it
+   was printed over the field. */
+@media (max-width: 767px) {
+  :root body :not(.ag-title-side, .ag-tool-room, .ag-floor) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag):not(#ag) { transition: all 0s 300ms allow-discrete, opacity 0s 240ms !important; }
+  :root body :not(.ag-title-side, .ag-tool-room, .ag-floor):is(:has(:focus-visible), :hover) > .input-hint:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag):not(#ag) { transition: all 0s 300ms allow-discrete, opacity 0s 360ms !important; }
+}
 /* A hint that fits in the line of the name stands at its right end (utils/fieldHints.ts) and covers nothing either. */
 :root body .input-hint[data-beside]:not([data-keep], [role='alert']):not(#ag):not(#ag):not(#ag) { top: 0; right: 0; bottom: auto; left: auto; width: max-content; max-height: none; padding: 0; outline: 0; background: transparent !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; line-height: var(--ag-lead-body); white-space: nowrap; }
 /* What the switch of a title card does takes the title's place in the middle room while the switch is in use; it covers nothing else (B7). */
