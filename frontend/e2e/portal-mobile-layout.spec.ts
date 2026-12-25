@@ -102,7 +102,8 @@ for (const theme of ['light', 'dark'] as const) {
         pricing: { billing_mode: 'token', input_price: 1e-6, output_price: 4e-6, cache_read_price: 1e-7, intervals: [] } }] }],
     } } }))
     await page.goto('/model-plaza', { waitUntil: 'domcontentloaded' })
-    const canvas = page.locator('.ins-dial > svg')
+    // The dial itself: before its prices a pale one stands in the same place.
+    const canvas = page.getByTestId('instrument-compass').locator('.ins-dial > svg')
     await expect(canvas).toBeVisible()
     const box = (await canvas.boundingBox())!
     expect(box.width, 'A data canvas must not inherit an icon width').toBeGreaterThan(250)

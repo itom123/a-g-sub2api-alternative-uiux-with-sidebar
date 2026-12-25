@@ -166,7 +166,10 @@ for (const theme of ['light', 'dark'] as const) {
         const dial = document.querySelector('.ins-dial > svg')!.getBoundingClientRect(), middle = { x: dial.left + dial.width / 2, y: dial.top + dial.height / 2 }
         const scale = dial.width / 752, reach = 352 * scale
         // No name leaves the dial.
-        for (const text of document.querySelectorAll<SVGTextElement>('.ins-dial-name')) if (text.getComputedTextLength() > 126) out.push(`name ${text.textContent}`)
+        for (const text of document.querySelectorAll<SVGTextElement>('.ins-dial-name')) {
+          const last = text.getNumberOfChars() - 1, from = text.getStartPositionOfChar(0).x, to = text.getEndPositionOfChar(last).x
+          if (Math.abs(to - from) > 126) out.push(`name ${text.textContent} ${Math.abs(to - from).toFixed(1)}`)
+        }
         for (const corner of document.querySelectorAll<HTMLElement>('.ins-corner')) {
           const box = corner.getBoundingClientRect()
           if (box.left < stage.left - 1 || box.right > stage.right + 1) out.push(`${corner.dataset.place} leaves the frame`)

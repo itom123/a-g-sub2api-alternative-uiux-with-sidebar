@@ -20,7 +20,7 @@
                 <path class="ins-dial-block" :d="sector(spoke.cache, spoke.input, -spoke.width / 2, spoke.width / 2)" />
                 <path class="ins-dial-line" :d="spoke.comb" /><path class="ins-dial-cap" :d="arc(spoke.output, -spoke.width / 2, spoke.width / 2)" />
                 <template v-if="sellers.length > 1"><path class="ins-dial-line" data-pale :d="spoke.rim.none" /><path class="ins-dial-block" :d="spoke.rim.sold" /></template>
-                <g v-if="named" :transform="spoke.left ? `rotate(90) translate(${-NAME})` : `rotate(-90) translate(${NAME})`" :text-anchor="spoke.left ? 'end' : 'start'"><text class="ins-dial-name" :y="twoLines ? -2 : 4">{{ shortName(spoke.item.name) }}</text><text v-if="twoLines" class="ins-dial-price" y="13">{{ priceLine(spoke.item) }}</text></g>
+                <g v-if="named" :transform="spoke.left ? `rotate(90) translate(${-NAME})` : `rotate(-90) translate(${NAME})`" :text-anchor="spoke.left ? 'end' : 'start'"><text class="ins-dial-name" :y="twoLines ? -2 : 4" :textLength="shortName(spoke.item.name).length * LETTER">{{ shortName(spoke.item.name) }}</text><text v-if="twoLines" class="ins-dial-price" y="13">{{ priceLine(spoke.item) }}</text></g>
               </g>
             </g>
           </g>
@@ -97,6 +97,8 @@ const props = defineProps<{ groups: ModelPlazaGroup[] }>()
 const group = defineModel<number | 'all'>('group', { default: 'all' })
 const provider = defineModel<string>('provider', { default: 'all' })
 const HUB = 78, RIM = 206, NAME = 226, REACH = 352, BOW = 364
+/** The width of a letter of 12 units. Given to each name, because some systems round it up, and 17 letters then leave the dial. */
+const LETTER = 7.2
 const copy = useCopy()
 const uid = useId()
 const { locale } = useI18n()

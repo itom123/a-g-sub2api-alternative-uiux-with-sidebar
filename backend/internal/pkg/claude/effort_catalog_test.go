@@ -66,6 +66,22 @@ func TestIsSonnet55(t *testing.T) {
 	}
 }
 
+func TestIsSonnet5(t *testing.T) {
+	for _, model := range []string{
+		"claude-sonnet-5", "Claude-Sonnet-5-Thinking", "us.anthropic.claude-sonnet-5-v1",
+		"global.anthropic.claude-sonnet-5-v1:0", "anthropic/claude-sonnet-5", "claude-sonnet-5@20991231",
+		"claude-sonnet-5-20991231", "claude-sonnet-5-0", "claude-sonnet-5-low",
+	} {
+		require.True(t, IsSonnet5(model), model)
+	}
+	for _, model := range []string{
+		"claude-sonnet-5-5", "claude-sonnet-5.5", "claude-sonnet-5-6-thinking", "claude-sonnet-5-5-20991231",
+		"claude-sonnet-5-10", "claude-sonnet-50", "claude-sonnet-4-5", "claude-opus-5",
+	} {
+		require.False(t, IsSonnet5(model), model)
+	}
+}
+
 func TestIsHaiku55(t *testing.T) {
 	t.Parallel()
 	for _, model := range []string{

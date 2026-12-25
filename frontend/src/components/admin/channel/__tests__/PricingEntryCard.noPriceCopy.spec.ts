@@ -48,62 +48,29 @@ function addModels(entry: PricingFormEntry, models: string[]) {
 const emittedEntries = (wrapper: ReturnType<typeof shallowMount>) =>
   (wrapper.emitted('update') ?? []).map(e => e[0] as PricingFormEntry)
 
-describe('PricingEntryCard default price auto-fill', () => {
+describe('PricingEntryCard never copies a price into a card', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     getModelDefaultPricing.mockResolvedValue({ found: true, input_price: 3e-6, output_price: 15e-6 })
   })
 
-  it('auto-fills the default price when a model is added to an empty entry', async () => {
-    const wrapper = addModels(createEntry(), ['claude-opus-4-8'])
-    await flushPromises()
-
-    expect(getModelDefaultPricing).toHaveBeenCalledTimes(1)
-    expect(getModelDefaultPricing).toHaveBeenCalledWith('claude-opus-4-8')
-    expect(emittedEntries(wrapper).at(-1)).toMatchObject({
-      models: ['claude-opus-4-8'],
-      input_price: 3,
-      output_price: 15,
-    })
-  })
-
-  it('does not overwrite prices when appending a model to an entry that already has one', async () => {
-    const entry = createEntry(['claude-opus-4-7'])
-    const wrapper = addModels(entry, ['claude-opus-4-7', 'claude-opus-4-8'])
+  it.each([
+    [[], ['claude-opus-4-8']],
+    [[], ['claude-opus-4-7', 'claude-opus-4-8']],
+    [['claude-opus-4-7'], ['claude-opus-4-7', 'claude-opus-4-8']],
+  ])('leaves every price empty when the models change from %j to %j', async (before, after) => {
+    const wrapper = addModels(createEntry(before), after)
     await flushPromises()
 
     expect(getModelDefaultPricing).not.toHaveBeenCalled()
-    expect(emittedEntries(wrapper).at(-1)).toMatchObject({
-      models: ['claude-opus-4-7', 'claude-opus-4-8'],
-    })
-    for (const emitted of emittedEntries(wrapper)) {
-      expect(emitted.input_price).toBeNull()
-      expect(emitted.output_price).toBeNull()
-      expect(emitted.cache_write_price).toBeNull()
-      expect(emitted.cache_read_price).toBeNull()
-    }
+    expect(emittedEntries(wrapper)).toEqual([createEntry(after)])
   })
 
-  it('does not auto-fill a shared price when several models are added to an empty entry at once', async () => {
-    const wrapper = addModels(createEntry(), ['claude-opus-4-7', 'claude-opus-4-8'])
-    await flushPromises()
-
-    expect(getModelDefaultPricing).not.toHaveBeenCalled()
-    expect(emittedEntries(wrapper).at(-1)).toMatchObject({
-      models: ['claude-opus-4-7', 'claude-opus-4-8'],
-      input_price: null,
-      output_price: null,
-    })
-  })
-
-  it('keeps manual prices untouched when a model is appended', async () => {
+  it('keeps a typed price as it is when a model is appended', async () => {
     const entry = { ...createEntry(['claude-opus-4-7']), input_price: '1.5' }
     const wrapper = addModels(entry, ['claude-opus-4-7', 'claude-opus-4-8'])
     await flushPromises()
 
-    expect(getModelDefaultPricing).not.toHaveBeenCalled()
-    for (const emitted of emittedEntries(wrapper)) {
-      expect(emitted.input_price).toBe('1.5')
-    }
+    expect(emittedEntries(wrapper)).toEqual([{ ...entry, models: ['claude-opus-4-7', 'claude-opus-4-8'] }])
   })
 })

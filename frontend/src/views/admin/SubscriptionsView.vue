@@ -162,7 +162,7 @@
           <!-- The date, and what is left of it under it. The last seven days carry the warning mark. -->
           <template #cell-expires_at="{ value }">
             <div v-if="value" class="ag-cell-lines">
-              <span class="whitespace-nowrap tabular-nums" data-testid="subscription-expiry">{{ formatDateTimeToMinute(value) }}</span>
+              <span class="tabular-nums sm:whitespace-nowrap" data-testid="subscription-expiry">{{ formatDateTimeToMinute(value) }}</span>
               <template v-for="remainingExpiry in [formatRemainingExpiry(value)]" :key="remainingExpiry ?? 'expired'">
                 <span v-if="remainingExpiry" class="whitespace-nowrap" :class="{ 'badge badge-warning': isExpiringSoon(value) }">{{ remainingExpiry }}</span>
               </template>

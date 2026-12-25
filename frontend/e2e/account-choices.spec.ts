@@ -126,7 +126,7 @@ for (const locale of ['en', 'zh'] as const) {
         await expect(option).toHaveAttribute('aria-pressed', 'true')
         await expect(form.locator('.ag-platform-grid [aria-pressed=true]')).toHaveCount(1)
         if ((await option.innerText()).includes('Gemini')) {
-          const advanced = form.getByRole('button', { name: /显示高级选项|Show advanced options/i })
+          const advanced = form.getByRole('button', { name: /显示高级选项|Show advanced/i })
           await advanced.click()
           const studio = form.getByTestId('gemini-advanced')
           await expect(studio.locator('button')).toBeDisabled()

@@ -21,17 +21,21 @@ The pricingService will:
 2. If download fails, use this local copy as fallback
 3. Log a warning when using the fallback file
 
-Catalog loads also apply the official OpenAI/Claude rates verified on 2026-10-27
-in `internal/service/pricing_official.go`. Correct synced fields retain their
-values; stale published fields are corrected and new public model cards are
-filled in. `pricing.override_file` remains the highest-priority file layer, and
-group/channel custom prices continue to take precedence during billing.
+## Where prices come from
 
-The verification sources are [OpenAI API pricing](https://developers.openai.com/api/docs/pricing),
-[OpenAI prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching),
-and [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing).
-OpenAI 30-minute and 12-hour cache writes are billed separately from ordinary
-input and cache reads. Provider-reported token counts determine charges.
+The server reads the price feed at
+https://raw.githubusercontent.com/Wei-Shaw/model-price-repo/main/model_prices_and_context_window.json,
+checks it every 10 minutes and charges what it says. No table in the code changes
+a figure that the feed gives. `pricing.override_file` is the highest file layer,
+and group or channel prices take precedence during billing.
+
+- `internal/service/pricing_official.go` is a backup for a model that the feed does
+  not list, or for a server with no feed at all.
+- DeepSeek: the feed lists the peak price. Standard hours are charged at half of
+  it, as DeepSeek publishes. Peak hours are not charged on weekends or Chinese
+  public holidays (`chinaPublicHolidays` in `billing_service.go`).
+- `tools/price-check/check.py` compares the feed with the providers' pricing pages
+  once a day (`.github/workflows/price-check.yml`) and fails when they differ.
 
 ## Manual Update
 To manually update this file with the latest pricing data (if automation is unavailable):
@@ -46,4 +50,4 @@ The file contains JSON data with model pricing information including:
 - Context window sizes
 - Model capabilities
 
-Pricing verification last updated: 2026-10-27 (the mirrored JSON is retained as the raw fallback catalog).
+Pricing verification last updated: 2026-12-25.

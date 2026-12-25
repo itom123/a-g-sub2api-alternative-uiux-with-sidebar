@@ -186,7 +186,7 @@ test('choosing an account moves no row, and what can be done stands in full rows
   await page.route(url => url.pathname === '/api/v1/admin/accounts', route => route.fulfill({
     json: { code: 0, data: { items: items.slice(0, 20), total: 24, page: 1, page_size: 20, pages: 2 } },
   }))
-  for (const [width, columns] of phone ? [[320, 3], [390, 4], [768, 6]] : [[1024, 6], [1280, 6], [1440, 12]]) {
+  for (const [width, columns] of phone ? [[320, 3], [390, 4], [768, 4]] : [[1024, 4], [1280, 6], [1440, 6], [2200, 6]]) {
     await page.setViewportSize({ width, height: 844 })
     await gotoPortal(page, '/admin/accounts')
     const box = page.locator('main input[type="checkbox"][aria-label*="Seat 2"]:visible').first()

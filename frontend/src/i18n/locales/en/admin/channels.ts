@@ -835,7 +835,7 @@ export default {
       adjusting: 'Adjusting…',
       revoke: 'Revoke',
       restore: 'Restore',
-      resetQuota: 'Reset weekly quota',
+      resetQuota: 'Reset quota',
       resetQuotaTitle: 'Reset weekly quota',
       resetQuotaConfirm: "Reset weekly usage for '{user}'? Weekly usage will be zeroed and the weekly window restarted from now.",
       quotaResetSuccess: 'Weekly quota reset successfully',

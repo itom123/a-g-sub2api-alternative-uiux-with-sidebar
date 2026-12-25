@@ -152,6 +152,8 @@ const pulseLabel = computed(() => t(`accountInsights.runway.pulse.${model.value.
 :root body .account-runway-figure .ag-spend-pulse:not(#ag):not(#ag) { position: absolute; top: calc(50% - 4px); right: calc(100% + 12px); }
 /* The four paces stand between the walls of the bar they change. */
 :root body .account-runway-basis:not(#ag):not(#ag) { width: 100%; }
+/* Where that bar is too short for "Last 30 days", they stand out over both its ends by the same length. */
+@media (min-width: 768px) { :root body .account-runway-basis:not(#ag):not(#ag) { --paces: max(100%, 29rem); width: var(--paces); max-width: none; margin-inline: calc((100% - var(--paces)) / 2); } }
 /* The scale opens in the room between the bar and the words: what was pressed stays under the pointer. */
 .account-runway > div[data-span='half'] { position: relative; }
 :root body .account-runway :deep(.ag-meter-scale):not(#ag) { position: absolute; top: 100%; right: 0; left: 0; }
