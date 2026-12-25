@@ -17,7 +17,7 @@
           <svg class="ins-plot" v-if="width" :key="chosen ?? 0" :width="width" :height="wires.length * ROW" :viewBox="`0 0 ${width} ${wires.length * ROW}`"><path v-for="(wire, index) in ordered" :key="wire.key" :d="wire.path" pathLength="1" :data-routed="wire.routed || undefined" :data-on="lit(wire) || undefined" :data-off="active != null && !lit(wire) || undefined" :style="{ '--i': index }" /><circle v-for="wire in ordered.filter(wire => wire.joint)" :key="`j-${wire.key}`" :cx="wire.joint!.x" :cy="wire.joint!.y" r="4" :data-off="active != null && !lit(wire) || undefined" /></svg>
         </div>
         <ul class="ins-bay-side" data-side="out">
-          <li v-for="target in targets" :key="target.served" :style="{ gridRow: target.row + 1 }" :data-on="reached(target.wire) || undefined" :data-off="active != null && !reached(target.wire) || undefined"><i class="ins-jack" /><PlatformIcon :platform="target.platform" size="sm" aria-hidden="true" /><NameId :name="target.served" /><PriceText :usd="target.price" /></li>
+          <li v-for="target in targets" :key="target.served" :style="{ gridRow: target.row + 1 }" :data-on="reached(target.wire) || undefined" :data-off="active != null && !reached(target.wire) || undefined"><i class="ins-jack" /><PlatformIcon :platform="target.platform" size="sm" aria-hidden="true" /><NameId :name="target.served" /><small v-if="target.rate !== current.rate" class="ins-bay-rate">{{ target.rate }}×</small><PriceText :usd="target.price" /></li>
         </ul>
       </div>
       <div class="ag-floor"><RouterLink :to="{ path: '/model-plaza', query: { group: chosen } }" class="btn btn-secondary">{{ copy.prices }}</RouterLink><RouterLink to="/keys" class="btn btn-primary">{{ copy.createKey }}</RouterLink></div>
@@ -66,13 +66,13 @@ const wires = computed(() => {
   const byTarget = new Map<string, typeof items>()
   for (const item of items) { const target = `${item.platform}:${item.served ?? item.name}`; byTarget.set(target, [...(byTarget.get(target) ?? []), item]) }
   return [...byTarget.values()].flatMap(list => list.sort((a, b) => Number(Boolean(a.served)) - Number(Boolean(b.served)) || a.name.localeCompare(b.name)).map((item, index) => ({
-    key: item.key, name: item.name, served: item.served ?? item.name, platform: item.platform, routed: Boolean(item.served), first: index === 0, price: item.offer.prices.output, open: openKey(item.name, item.platform),
+    key: item.key, name: item.name, served: item.served ?? item.name, platform: item.platform, routed: Boolean(item.served), first: index === 0, rate: item.offer.rate, price: item.offer.prices.output, open: openKey(item.name, item.platform),
   }))).map((wire, row) => ({ ...wire, row }))
 })
 type Wire = typeof wires.value[number]
 /** The sheet belongs to the board of all groups; there a routed name stands with the model it is called after. */
 const openKey = (name: string, platform: string) => board.items.value.find(item => item.name === name && item.platform === platform)?.key ?? board.items.value.find(item => item.name === name)?.key ?? ''
-const targets = computed(() => wires.value.filter(wire => wire.first).map(wire => ({ served: wire.served, platform: wire.platform, price: wire.price, row: wire.row, wire })))
+const targets = computed(() => wires.value.filter(wire => wire.first).map(wire => ({ served: wire.served, platform: wire.platform, rate: wire.rate, price: wire.price, row: wire.row, wire })))
 const source = computed(() => wires.value.find(wire => wire.key === active.value))
 const lit = (wire: Wire) => wire.key === active.value
 /** The model at the end of the wire that is pointed at. */

@@ -58,6 +58,15 @@ describe('names', () => {
     expect(answeredElsewhere('claude-haiku-5-5', 'deepseek')).toBe(true)
     expect([['claude-haiku-5-5', 'anthropic'], ['gpt-6', 'openai'], ['o3', 'openai'], ['jev-latest', 'openai']].map(([name, home]) => answeredElsewhere(name!, home!))).toEqual([false, false, false, false])
   })
+  it('charges a model with a rate of its own at that rate, whatever the group and the reader have', () => {
+    const own = { ...priced('deepseek-flash', 'deepseek', 1, 4), rate_multiplier: 1 } as unknown as PlazaModel
+    const home = { id: 1, name: 'g', platform: 'composite', rate_multiplier: 0.27, user_rate_multiplier: 0.2, models: [own, priced('gpt', 'openai', 1, 4)] } as unknown as ModelPlazaGroup
+    const offers = Object.fromEntries(allItems(buildSections([home])).map(item => [item.name, item.offer]))
+    expect([offers['deepseek-flash']!.rate, offers['deepseek-flash']!.prices.output, offers['deepseek-flash']!.personal]).toEqual([1, 4, false])
+    expect([offers.gpt!.rate, offers.gpt!.personal]).toEqual([0.2, true])
+    const image = { ...own, pricing: { billing_mode: 'image', per_request_price: 0.5, intervals: [] } } as unknown as PlazaModel
+    expect(unitPrice(image, { ...home, image_rate_independent: true, image_rate_multiplier: 3 })?.prices[0]?.usd).toBe(0.5)
+  })
   it('keeps a version in one piece and the name whole', () => {
     expect(['claude-opus-5-5', 'gpt-5.6-terra', 'claude-haiku-4-5-20251001', 'codex-auto-review', 'gpt-6-luna'].map(name => aroundVersion(name)[1])).toEqual(['5-5', '5.6', '4-5', '', ''])
     expect(aroundVersion('claude-haiku-4-5-20251001').join('')).toBe('claude-haiku-4-5-20251001')

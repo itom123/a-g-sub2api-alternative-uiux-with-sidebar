@@ -81,9 +81,8 @@ export interface UnitPrice { unit: 'image' | 'second' | 'request'; prices: Array
 export function unitPrice(model: PlazaModel, group: ModelPlazaGroup): UnitPrice | null {
   const mode = model.pricing?.billing_mode
   if (!model.pricing || !mode || mode === 'token') return null
-  const own = group.user_rate_multiplier ?? group.rate_multiplier
-  const rate = mode === BILLING_MODE_VIDEO && group.video_rate_independent ? Math.max(0, group.video_rate_multiplier)
-    : mode === BILLING_MODE_IMAGE && group.image_rate_independent ? group.image_rate_multiplier : own
+  const rate = model.rate_multiplier ?? (mode === BILLING_MODE_VIDEO && group.video_rate_independent ? Math.max(0, group.video_rate_multiplier)
+    : mode === BILLING_MODE_IMAGE && group.image_rate_independent ? group.image_rate_multiplier : group.user_rate_multiplier ?? group.rate_multiplier)
   const tiers = (model.pricing.intervals ?? []).filter(tier => tier.per_request_price != null)
   const prices = tiers.length ? tiers.map(tier => ({ tier: tier.tier_label || contextTier(tier.min_tokens, tier.max_tokens), usd: tier.per_request_price! * rate }))
     : model.pricing.per_request_price != null ? [{ tier: '', usd: model.pricing.per_request_price * rate }] : []

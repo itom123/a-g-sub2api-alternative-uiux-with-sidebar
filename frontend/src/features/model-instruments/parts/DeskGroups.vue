@@ -1,10 +1,11 @@
 <template>
-  <!-- Who pays which price in the end: the rate of each group, and the price of the model there. The head has the shape of a row. -->
+  <!-- Who pays which price in the end: the rate of each group, and the price of the model there. A model with a rate of its
+       own shows that one. The head has the shape of a row. -->
   <div class="ins-desk-groups">
     <p class="ins-desk-groups-head"><span>{{ copy.group }}</span><span>{{ copy.rate }}</span><small>{{ copy.input }} / {{ copy.output }}</small></p>
     <ul :aria-label="copy.groups" @pointerleave="emit('look', null)">
       <li v-for="group in groups" :key="group.id"><button type="button" :data-group="group.id" :data-on="chosen === group.id || undefined" :data-none="!offers.has(group.id) || undefined" :data-off="fault(group.id) || undefined" :aria-pressed="chosen === group.id" @click="emit('choose', group.id)" @pointerenter="emit('look', group.id)" @focus="emit('look', group.id)" @blur="emit('look', null)">
-        <i class="ins-jack" aria-hidden="true" /><span class="ins-desk-group-name"><GroupMark :name="group.raw" :platform="group.platform" />{{ group.name }}</span><span>{{ group.rate }}×</span>
+        <i class="ins-jack" aria-hidden="true" /><span class="ins-desk-group-name"><GroupMark :name="group.raw" :platform="group.platform" />{{ group.name }}</span><span>{{ offers.get(group.id)?.rate ?? group.rate }}×</span>
         <small>{{ line(group.id) }}</small><b>{{ fault(group.id) }}</b>
       </button></li>
     </ul>

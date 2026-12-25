@@ -1557,6 +1557,8 @@ charged prices were right. The pages were not.
   Input and output are named or stand in headed columns, never with an arrow between
   them. It reads `GET /admin/channels/pricing/board`: every
   group, with `price_source` for each price. Customers never receive `price_source`.
+- A model with a rate of its own (`rate_multiplier`, Kimi and DeepSeek) shows that rate
+  on all four pages, never the rate of the group.
 - A part of a status strip is judged by its own requests, never by the average of the
   window.
 - Under a finger both dials follow section 46: a tap marks and stays, a drag to the side
