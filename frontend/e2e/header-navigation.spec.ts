@@ -172,3 +172,43 @@ test('the closed sidebar visits at the left edge and stays only when the mark is
   await expect(sidebar).toBeVisible()
   expect((await main.boundingBox())!.x).toBeGreaterThanOrEqual(256)
 })
+
+// Owner, 25 December 2026: a press keeps "the glitching ASCII effect"; the rest is as in Notion.
+test('every press on the mark glitches, Ctrl+\\ does the same, and a closed sidebar stays closed', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'The drawer of a phone slides.')
+  await prepare(page, 'light', true, 'admin', 'zh', subscriptionFixtures)
+  await page.goto('/keys', { waitUntil: 'domcontentloaded' })
+  const mark = page.locator('.ag-sidebar-toggle'), sidebar = page.locator('#app-sidebar')
+  await expect(sidebar).toBeVisible()
+  // Every change is written down as it happens, so a slow machine misses none and no clock decides.
+  await page.evaluate(() => {
+    const seen: string[] = []
+    Object.assign(window, { glitchSeen: seen })
+    const sidebar = document.querySelector('#app-sidebar')!, drawing = document.querySelector('.ag-sidebar-toggle svg')!
+    new MutationObserver(() => {
+      const tear = [...sidebar.classList].find((name) => name.startsWith('ag-glitch-'))
+      if (tear) seen.push(tear)
+    }).observe(sidebar, { attributeFilter: ['class'] })
+    new MutationObserver(() => seen.push(drawing.getAttribute('data-phase')!)).observe(drawing, { attributeFilter: ['data-phase'] })
+  })
+  const seen = () => page.evaluate(() => (window as unknown as { glitchSeen: string[] }).glitchSeen)
+  for (const [press, tear] of [
+    [() => mark.click(), 'ag-glitch-out'],
+    // The mouse stands on the mark, so the sidebar is already visiting when the mark is pressed.
+    [async () => { await page.mouse.move(700, 500); await mark.hover(); await expect(sidebar).toBeVisible(); await mark.click() }, 'ag-glitch-in'],
+    [() => page.keyboard.press('Control+Backslash'), 'ag-glitch-out'],
+  ] as const) {
+    // The press before is over.
+    await expect(sidebar).not.toHaveClass(/ag-glitch-/)
+    await expect(mark.locator('svg')).toHaveAttribute('data-phase', 'rest')
+    await page.evaluate(() => { (window as unknown as { glitchSeen: string[] }).glitchSeen.length = 0 })
+    await press()
+    await expect.poll(seen).toContain('ascii')
+    expect((await seen()).filter((name) => name.startsWith('ag-glitch-')).every((name) => name === tear)).toBe(true)
+    expect(await seen()).toContain(tear)
+  }
+  await expect(sidebar).toBeHidden()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(mark).toHaveAttribute('aria-expanded', 'false')
+  await expect(sidebar).toBeHidden()
+})

@@ -1470,3 +1470,15 @@ pressed, and no blank or flickering screen when a page opens.
   all of it. `relationalSelectors.spec.ts` fails on these rules. Use a class or an
   attribute: `data-switch-row`, `data-cols`, `data-action-words`.
 - `e2e/page-change.spec.ts` looks at each frame of a page change.
+
+## 46. Phones: no accidental marking or zoom, charts read with one tap; the sidebar's press
+
+Owner, 25 December 2026.
+
+- `index.html` (viewport line), `utils/touch.ts` and "Under a finger" in `ag-composition.css`: a finger does not enlarge a page or mark its words. Keep `img { -webkit-touch-callout: default }`: payment codes are saved and read with a long press.
+- `postcss.hoverless.js` runs after Tailwind and Autoprefixer. A rule with `:hover` that declares colours only goes into `@media (hover: hover)`. A rule that shows something stays as it is, because a press on a phone reads it.
+- `utils/chartTouch.ts` is registered for every chart in `utils/chartTheme.ts`. It sends the chart the event of a resting mouse, so keys, linked charts and inspectors work without a change. In a finger's hands it drops the browser's own mouse and touch events.
+- `AdminUserTrendPanel.vue`: the list reads the marked moment; its order stays the range's.
+- `StatusCells.vue`: a finger slides along the strip, and the cell it chose stays open.
+- `AppSidebar.vue`: every press plays `ag-tear-in`, forwards or backwards; `ag-sidebar-shut` keeps the closed sidebar from sliding out as well. Ctrl+\ and Cmd+\ toggle it. `stores/app.ts` keeps the state in `localStorage` (`ag_sidebar`), and the first paint in `index.html` reads it.
+- Guards: `e2e/touch-reading.spec.ts`, `e2e/header-navigation.spec.ts`, `styles/__tests__/hoverless.spec.ts`.

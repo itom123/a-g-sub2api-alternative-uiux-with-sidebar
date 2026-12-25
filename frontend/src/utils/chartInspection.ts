@@ -1,6 +1,7 @@
 import type { Chart } from 'chart.js'
 
-type SelectPoint = (index: number | null) => void
+/** `near` is the line a finger meant (utils/chartTouch.ts); the keyboard chooses only the moment. */
+type SelectPoint = (index: number | null, near?: number | null) => void
 const keyListeners = new WeakMap<Chart, SelectPoint>()
 
 /** Reuse the HTML key's normal value formatter when moving by keyboard. */
@@ -8,6 +9,9 @@ export function followChartInspection(chart: Chart, listener?: SelectPoint) {
   if (listener) keyListeners.set(chart, listener)
   else keyListeners.delete(chart)
 }
+
+/** What reads out the moment chosen in this chart: its key, or a list beside it. */
+export const chartFollower = (chart: Chart): SelectPoint | undefined => keyListeners.get(chart)
 
 /** A paired chart has its own shared keyboard target. Never insert a second stop there. */
 export function bindChartInspection(chart: Chart, hint: string, onSelect: SelectPoint) {
