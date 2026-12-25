@@ -43,6 +43,8 @@ echo "== Static invariants"
 require_text backend/internal/service/pricing_official_test.go 'TestPriceFeedIsNeverOverridden' 'the price feed is never overridden by a table in the code'
 require_text backend/internal/service/billing_service.go 's.deepseekStandardRates(model)' 'DeepSeek prices follow the feed'
 require_text backend/internal/service/billing_service.go 'isChinaPublicHoliday(beijing)' 'DeepSeek has no peak price on Chinese public holidays'
+require_text backend/internal/service/openai_gateway_usage.go 'accountBillsAtOfficialPrice(account)' 'Kimi and DeepSeek bill at exactly x1.0 (OpenAI-compatible path)'
+require_text backend/internal/service/gateway_usage_billing.go 'accountBillsAtOfficialPrice(account)' 'Kimi and DeepSeek bill at exactly x1.0 (gateway path)'
 require_text .github/workflows/price-check.yml 'tools/price-check/check.py' 'the feed is compared with the provider pages every day'
 
 # 27. Bounded upload measurement sink; separate from inference and opt-in only.
@@ -432,6 +434,7 @@ require_text frontend/src/views/user/AffiliateView.vue 'userAPI.refreshAffiliate
 require_text frontend/src/components/modelPlaza/ModelPlazaContent.vue 'PriceComparisonExplorer' "model plaza retains interactive price comparison"
 require_text frontend/src/features/pricing-comparison/pricingComparison.ts 'if (model.pricing_hidden)' "comparison excludes redacted prices before computing"
 require_text frontend/src/features/pricing-comparison/pricingComparison.ts 'group.user_rate_multiplier ?? group.rate_multiplier' "comparison preserves personal rate precedence and zero"
+require_text frontend/src/features/pricing-comparison/pricingComparison.ts 'model.rate_multiplier ?? group.user_rate_multiplier' "a model's own rate comes before the personal and group rates"
 require_text backend/internal/server/routes/admin.go '"/pricing/catalog"' "admin standard pricing catalog route retained"
 require_text frontend/src/views/admin/ChannelsView.vue 'StandardPricingCatalog' "standard catalog visible without custom channels"
 require_text frontend/src/stores/pricingCatalog.ts 'getBindableGroups' "customer model discovery respects bindable group permissions"
@@ -579,6 +582,7 @@ else
 		backend/internal/ipcheck/route_test.go
 		# 9. OpenClaw worker cell status and WeChat login
 		backend/internal/openclawworker/worker_status_test.go
+		backend/internal/service/official_price_rate_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
 		backend/internal/server/routes/glaud_session_test.go
 		backend/internal/openclawworker/worker_test.go
