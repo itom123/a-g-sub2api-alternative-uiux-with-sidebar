@@ -1507,7 +1507,8 @@ Owner, 25 December 2026.
 - `StatusCells.vue`: a finger slides along the strip, and the cell it chose stays open.
 - `AppSidebar.vue`: every press plays `ag-tear-in`, forwards or backwards; `ag-sidebar-shut` keeps the closed sidebar from sliding out as well. Ctrl+\ and Cmd+\ toggle it. `stores/app.ts` keeps the state in `localStorage` (`ag_sidebar`), and the first paint in `index.html` reads it.
 - `EndpointPopover.vue`: under a finger an address has no hint, and its description stands under it. `ag-overlays.css`: below 1024px a notice stands in the first line of the header.
-- Guards: `e2e/touch-reading.spec.ts`, `e2e/phone-taps.spec.ts`, `e2e/header-navigation.spec.ts`, `styles/__tests__/hoverless.spec.ts`.
+- Words of controls stay on one line: `ClaudeResetCreditsCell.vue` stacks the count like the OpenAI panel; `AccountBulkActionsBar.vue` has rows of six and four instead of twelve in one line; `UserDashboardRunway.vue` gives the four paces 29rem; `SettingsView.vue` stands the five payment providers three over two below 1280px; the request tables of `OpenClawFleetView.vue` and `GlaudAdminView.vue` turn into cards by their own width (`useCompactCards`); shorter English labels in `i18n/locales/en`. `ag-overlays.css`: on a phone a hint is shown after it has moved under its field and hidden before it moves back.
+- Guards: `e2e/touch-reading.spec.ts`, `e2e/phone-taps.spec.ts`, `e2e/whole-words.spec.ts`, `e2e/header-navigation.spec.ts`, `styles/__tests__/hoverless.spec.ts`.
 
 ## 48. Every price comes from the live feed
 

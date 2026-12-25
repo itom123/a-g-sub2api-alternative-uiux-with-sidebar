@@ -781,7 +781,7 @@ export default {
   affiliate: {
     title: 'Affiliate rebates',
     description: 'Earn {rate} on each friend’s first {count} eligible top-ups.',
-    yourCode: 'Your invite code',
+    yourCode: 'Invite code',
     refresh: {
       button: 'Refresh code',
       title: 'Refresh invite code?',

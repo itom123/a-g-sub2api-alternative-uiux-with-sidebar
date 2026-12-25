@@ -80,6 +80,8 @@
   :root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side > .ag-fill:not(#ag) { flex: 1 1 auto; width: auto; margin-inline: calc(var(--ag-pad-room) - var(--ag-pad-x)); }
   :root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side:not(:has(> .ag-fill-mark)) .ag-fill :is(.select-trigger, .date-picker-trigger):not(#ag):not(#ag):not(#ag) { padding-inline: var(--ag-pad-x); }
 }
+/* In half a phone the choice has the size of the button in the other half, so "Route · Default" stays whole. */
+@media (max-width: 767px) { :root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side .ag-fill .select-trigger:not(#ag):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); } }
 :root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side .ag-fill .select-value:not(#ag):not(#ag) { flex: 0 1 auto; }
 :root body :is(.ag-rooms, .ag-section, .ag-plot-room, .modal-body, .ag-frame) .ag-title-side:last-child .ag-fill .select-trigger:not(#ag):not(#ag) { justify-content: flex-end; }
 :root body .ag-title-side .ag-fill :is(.select-trigger, .date-picker-trigger):is(:hover, [aria-expanded='true']):not(#ag):not(#ag) { background: var(--ag-hover) !important; }
@@ -501,7 +503,7 @@
 :root body .ag-tool-room .select-trigger:not(#ag):not(#ag), :root body .ag-group-search > input:not(#ag):not(#ag) { font-size: var(--ag-type-reading) !important; line-height: var(--ag-lead-reading); }
 /* Filters stand two or three to a row there and keep the body size: Linux draws a letter up to 5% wider (whole pixels), and
    "All platforms" must stay whole in half a phone. */
-@media (max-width: 767px) { :root body .ag-tool-room.ag-record-filters .select-trigger:not(#ag):not(#ag):not(#ag) { gap: var(--ag-space-02) !important; padding-inline: var(--ag-space-05) var(--ag-space-04) !important; font-size: var(--ag-type-body) !important; line-height: var(--ag-lead-body); } }
+@media (max-width: 767px) { :root body .ag-tool-room:is(.ag-record-filters, .ops-scope) .select-trigger:not(#ag):not(#ag):not(#ag) { gap: var(--ag-space-02) !important; padding-inline: var(--ag-space-05) var(--ag-space-04) !important; font-size: var(--ag-type-body) !important; line-height: var(--ag-lead-body); } }
 /* The frame of a list cuts what leaves it, but not the ring of a control at its edge. */
 :root body .table-page-layout.ag-set:not(.mobile-mode):not(#ag):not(#ag) { overflow: clip; overflow-clip-margin: var(--ag-space-02); }
 /* A head and a row of one line are 48px, their line included: the height gives the air, not the padding. */
@@ -861,6 +863,8 @@
   /* Free buttons stand in halves, 16px apart; a last odd one takes its row. */
   .ag-floor:not([data-bleed]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-gap-group); }
   .ag-floor:not([data-bleed]) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* In half a phone the words need the air at the sides: "Discard changes" stays on one line. */
+  :root body .ag-floor:not([data-bleed]) > .btn:not(#ag):not(#ag) { padding-inline: var(--ag-space-03) !important; }
 }
 /* A save that stays in view (class="ag-floor" data-sticky): the free floor on paper with a soft line over it, never an
    ink bar from wall to wall. Its button stands on the axis, a quarter wide, like any page's. */
@@ -1044,7 +1048,7 @@ input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; a
 /* Records shown as cards are frames already; the list round them is none. */
 :root body :is(.ag-set, .ag-part, .ag-set > .ag-sections) > .data-card-list:not(#ag):not(#ag) { border: 0 !important; background: transparent; }
 /* The one act of a star is as high as a band. */
-:root body .ag-star > .btn:not(#ag):not(#ag) { justify-content: center; min-height: var(--ag-band); }
+:root body .ag-star > .btn:not(#ag):not(#ag) { justify-content: center; min-width: max-content; min-height: var(--ag-band); }
 /* In a frame the ring lies inside the room it belongs to. */
 :root body :is(.ag-title-side > .btn, .ag-rooms > :is(button, a), .ag-section > .ag-title-card button):focus-visible:not(#ag):not(#ag) { outline: var(--ag-focus) solid var(--ag-ink) !important; outline-offset: calc(var(--ag-focus) * -2); }
 /* A finger needs 40px: the acts of a record and the box that chooses it. */

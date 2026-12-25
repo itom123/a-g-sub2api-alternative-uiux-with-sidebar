@@ -311,6 +311,8 @@ td > .ag-usage-preview { width: auto; margin-inline: calc(var(--ag-space-02) * -
 .ag-usage-panel :deep(.ag-floor[data-bleed][data-bleed]) { border-top: 0 !important; }
 :root body .ag-usage-panel :deep(:is(.ag-floor, .ag-usage-grid, .ag-usage-refer) > .btn:not(#ag):not(#ag)) { justify-content: center; width: 100%; min-width: 0; height: auto; min-height: var(--ag-band); gap: var(--ag-space-03); padding: var(--ag-space-02) var(--ag-space-03); border: 0 !important; font-size: var(--ag-type-body); white-space: normal; }
 @media (min-width: 640px) { :root body .ag-usage-panel :deep(:is(.ag-floor, .ag-usage-grid, .ag-usage-refer) > .btn:not(#ag)) { padding-inline: var(--ag-space-02); white-space: nowrap; } }
+/* Half of the smallest phone still holds "Refresh window" on one line. */
+@media (max-width: 639px) { :root body .ag-usage-panel :deep(:is(.ag-floor, .ag-usage-grid, .ag-usage-refer) > .btn:not(#ag):not(#ag):not(#ag)) { padding-inline: var(--ag-space-02) !important; } }
 :root body .ag-usage-panel :deep(.btn-secondary:not(#ag)) { background: var(--ag-paper) !important; }
 :root body .ag-usage-panel :deep(.btn:disabled:not(#ag):not(#ag):not(#ag)) { border: 0 !important; opacity: 1 !important; background: var(--ag-paper) !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent) !important; }
 .ag-usage-panel :deep(.btn > svg) { flex: none; width: 16px; height: 16px; }
