@@ -282,7 +282,9 @@ var ErrModelPricingUnavailable = errors.New("pricing not found")
 //	https://api-docs.deepseek.com/quick_start/pricing
 //
 // 高峰价 = 2× 低谷价；高峰时段 01:00–04:00 与 06:00–10:00 UTC（仅工作日），
-// 北京时间周六/周日全天低谷。时段判定见 deepseekPeakMultiplierAt。
+// 北京时间周六/周日与中国法定节假日全天低谷。时段判定见 deepseekPeakMultiplierAt。
+// 实时价格表给的是高峰价，低谷价由 deepseekStandardRates 折半得到；
+// 下列常量只在价格表没有条目时兜底。
 const (
 	deepseekFlashOffPeakInputPrice  = 1.5e-7  // $0.15 per MTok (cache miss)
 	deepseekFlashOffPeakOutputPrice = 6.0e-7  // $0.60 per MTok
@@ -302,14 +304,42 @@ func isDeepSeekModel(model string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), "deepseek-")
 }
 
+// chinaPublicHolidays are the days off (Beijing dates) that the State Council
+// announces. DeepSeek charges no peak price on them. A make-up working day is
+// always on a weekend, which has no peak price either. Add the next year when
+// its notice is published, about November.
+// 2027: 国办发明电〔2026〕10号.
+var chinaPublicHolidays = [][2]string{
+	{"2027-01-01", "2027-01-03"},
+	{"2027-02-05", "2027-02-13"},
+	{"2027-04-03", "2027-04-05"},
+	{"2027-05-01", "2027-05-05"},
+	{"2027-06-09", "2027-06-09"},
+	{"2027-09-15", "2027-09-15"},
+	{"2027-10-01", "2027-10-07"},
+}
+
+func isChinaPublicHoliday(beijing time.Time) bool {
+	day := beijing.Format(time.DateOnly)
+	for _, span := range chinaPublicHolidays {
+		if day >= span[0] && day <= span[1] {
+			return true
+		}
+	}
+	return false
+}
+
 // deepseekPeakMultiplierAt 返回指定时刻的 DeepSeek 官方峰谷定价因子。
 // 官方口径（2026-08-23 起生效）：高峰价 = 2× 低谷价；高峰时段为
 // 01:00–04:00 与 06:00–10:00 UTC（半开区间），仅工作日；
-// 周末（北京时间周六/周日）全天低谷。北京时间用固定 +8 偏移（无夏令时）。
+// 周末（北京时间周六/周日）与中国法定节假日全天低谷。北京时间用固定 +8 偏移（无夏令时）。
 func deepseekPeakMultiplierAt(now time.Time) float64 {
 	beijing := now.In(time.FixedZone("Asia/Shanghai", 8*3600))
 	switch beijing.Weekday() {
 	case time.Saturday, time.Sunday:
+		return 1.0
+	}
+	if isChinaPublicHoliday(beijing) {
 		return 1.0
 	}
 	switch h := now.UTC().Hour(); {
@@ -788,7 +818,7 @@ func (s *BillingService) initFallbackPricing() {
 	// 其余 deepseek-*（含未知型号）统一按 flash 价兜底（见 getFallbackPricing），
 	// 避免计费中断。
 	// 以下均为官方低谷价；高峰价 = 2× 低谷价（高峰时段 01:00–04:00
-	// 与 06:00–10:00 UTC，仅工作日；北京时间周六/周日全天低谷），见 deepseekPeakMultiplierAt。
+	// 与 06:00–10:00 UTC，仅工作日；北京时间周末与法定节假日全天低谷），见 deepseekPeakMultiplierAt。
 	s.fallbackPrices["deepseek-v4-pro"] = &ModelPricing{
 		InputPricePerToken:     deepseekProOffPeakInputPrice,  // $0.66 per MTok (cache miss, off-peak)
 		OutputPricePerToken:    deepseekProOffPeakOutputPrice, // $1.98 per MTok
@@ -2117,7 +2147,7 @@ func (s *BillingService) calculateTokenCost(resolved *ResolvedPricing, input Cos
 	pricing = s.applyModelSpecificPricingPolicyEx(input.Model, pricing, resolved.Source == PricingSourceLiteLLM, pricingAt)
 
 	// DeepSeek 模型默认价卡按官方峰谷口径调整：高峰时段（01:00–04:00 与
-	// 06:00–10:00 UTC，仅工作日；北京时间周末全天低谷）按 2× 低谷价计费。
+	// 06:00–10:00 UTC，仅工作日；北京时间周末与法定节假日全天低谷）按 2× 低谷价计费。
 	// 仅作用于默认价卡（Source=LiteLLM，无分组/渠道自定义定价）——分组/渠道
 	// 自定义定价及 override_file 显式覆盖的字段不叠加。先克隆再乘，避免污染共享价卡。
 	if resolved.Source == PricingSourceLiteLLM && isDeepSeekModel(input.Model) {
@@ -2413,6 +2443,35 @@ func (s *BillingService) calculateCostInternalWithPolicy(
 	return s.computeTokenBreakdown(pricing, tokens, rateMultiplier, serviceTier, longContextBillingEnabled), nil
 }
 
+// deepseekStandardRates returns the standard-hour prices of a DeepSeek model.
+// The price feed lists DeepSeek's peak price, and DeepSeek publishes the standard
+// price as half of it, so the figures follow the feed. The constants apply only
+// when the feed has no entry.
+func (s *BillingService) deepseekStandardRates(model string) (input, output, cacheRead float64) {
+	name := "deepseek-flash"
+	input, output, cacheRead = deepseekFlashOffPeakInputPrice, deepseekFlashOffPeakOutputPrice, deepseekFlashOffPeakCacheRead
+	if isDeepSeekProModel(model) {
+		name = "deepseek-v4-pro"
+		input, output, cacheRead = deepseekProOffPeakInputPrice, deepseekProOffPeakOutputPrice, deepseekProOffPeakCacheRead
+	}
+	entry := s.pricingService.GetIdentifiedModelPricing(name)
+	if entry == nil {
+		return input, output, cacheRead
+	}
+	standard := func(backup, listed float64, fromOverrideFile bool) float64 {
+		switch {
+		case fromOverrideFile: // the operator's own figure is the standard price
+			return listed
+		case listed > 0:
+			return listed / 2
+		}
+		return backup
+	}
+	return standard(input, entry.InputCostPerToken, entry.priceOverrides.input),
+		standard(output, entry.OutputCostPerToken, entry.priceOverrides.output),
+		standard(cacheRead, entry.CacheReadInputTokenCost, entry.priceOverrides.cacheRead)
+}
+
 // applyModelSpecificPricingPolicy 对目录数据做模型特定修正：DeepSeek 官方价
 // 强制覆盖；GPT-5.6 缺 cache_write 价时按官方规则补 1.25 倍输入价；Fast/priority
 // 档按业务倍率改写（本地/远程目录的 priority 价可能沿用官方旧口径）。长上下文
@@ -2432,21 +2491,15 @@ func (s *BillingService) applyModelSpecificPricingPolicyEx(model string, pricing
 	if pricing == nil {
 		return nil
 	}
-	// DeepSeek 模型：目录/回退数据使用官方低谷价；override_file 显式覆盖的字段保留。
-	// （Flash 三档为 2026-09-10 官方降价后口径）。这是覆盖远端旧价的关键——远端
-	// 仓库不可改，生产会先拉到旧价，必须在此兜底修正；克隆后再覆盖，避免污染
-	// 共享 fallbackPrices 指针。
-	// 档位判定：含 "deepseek-v4-pro" 的版本化名称（如 deepseek-v4-pro-0813）归 pro 档，
+	// DeepSeek 模型：默认价卡按 deepseekStandardRates 取低谷价（实时价格表高峰价的一半）；
+	// override_file 显式覆盖的字段保留。deepseek-v4-pro（含版本化名称）归 pro 档，
 	// 其余 deepseek-*（含已停服的 chat/reasoner 与未知型号）统一归 flash 档。
-	// 官方后续保留了 Pro 服务及其计费方式，Pro 不按日期切换成 Flash 价。
+	// 克隆后再覆盖，避免污染共享 fallbackPrices 指针。
 	// 高峰时段倍率不在本函数处理，由 calculateTokenCost 按 deepseekPeakMultiplierAt
 	// 对默认价卡另行叠加（分组/渠道自定义定价不叠加）。
 	if forceDeepSeekRates && isDeepSeekModel(model) {
 		cloned := *pricing
-		inputPrice, outputPrice, cacheReadPrice := deepseekFlashOffPeakInputPrice, deepseekFlashOffPeakOutputPrice, deepseekFlashOffPeakCacheRead
-		if isDeepSeekProModel(model) {
-			inputPrice, outputPrice, cacheReadPrice = deepseekProOffPeakInputPrice, deepseekProOffPeakOutputPrice, deepseekProOffPeakCacheRead
-		}
+		inputPrice, outputPrice, cacheReadPrice := s.deepseekStandardRates(model)
 		if !cloned.priceOverrides.input {
 			cloned.InputPricePerToken = inputPrice
 		}

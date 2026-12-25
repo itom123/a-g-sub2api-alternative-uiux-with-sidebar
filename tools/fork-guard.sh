@@ -39,6 +39,12 @@ PY
 
 echo "== Static invariants"
 
+# 48. Every price comes from the live feed.
+require_text backend/internal/service/pricing_official_test.go 'TestPriceFeedIsNeverOverridden' 'the price feed is never overridden by a table in the code'
+require_text backend/internal/service/billing_service.go 's.deepseekStandardRates(model)' 'DeepSeek prices follow the feed'
+require_text backend/internal/service/billing_service.go 'isChinaPublicHoliday(beijing)' 'DeepSeek has no peak price on Chinese public holidays'
+require_text .github/workflows/price-check.yml 'tools/price-check/check.py' 'the feed is compared with the provider pages every day'
+
 # 27. Bounded upload measurement sink; separate from inference and opt-in only.
 require_text tools/upload-sink/sink.go 'StateCapacity' 'upload sink retains bounded admission state'
 require_text tools/upload-sink/sink.go 'idleEnd' 'upload sink retains progress-based idle deadlines'

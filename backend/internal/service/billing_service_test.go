@@ -2335,7 +2335,7 @@ func TestNewModelPricingCatalogFallbackAndContext(t *testing.T) {
 	data, err := os.ReadFile("../../resources/model-pricing/model_prices_and_context_window.json")
 	require.NoError(t, err)
 	catalog := &PricingService{}
-	catalog.pricingData, err = catalog.parseCatalogPricingData(data)
+	catalog.pricingData, err = catalog.parsePricingData(data)
 	require.NoError(t, err)
 	sources := map[string]*BillingService{
 		"billing fallback": newTestBillingService(),

@@ -147,7 +147,7 @@ pass (`GO_GUARD_FILES` and the frontend spec list in `tools/fork-guard.sh`).
 | 3 | Ops monitor: per-job health, TTFT/SLA scoring, exact window percentiles, gateway overhead with upload/processing split, context-window errors attributed to the client | `ops_job_health.go`, `ops_gateway_overhead.go`, `ops_request_timing.go`, `ops_context_limit_error.go` | `ops_health_score.go`, `ops_dashboard*.go`, `ops_service.go`, `ops_repo_dashboard.go`, `ops_error_logger.go`, `gateway_handler.go`, ops admin views |
 | 4 | Claude bridge failover: hold `message_start`, 400 for context window, `overloaded_error` | (tests) `openai_gateway_messages_failover_test.go` | `openai_gateway_messages.go`, `openai_gateway_handler.go` |
 | 5 | Customer dashboard (full): insights, exact aggregates, comparison trends, subscription widgets, admin subscription usage columns | `usagestats/user_insights.go`, `usage_log_repo_user_insights.go`, `frontend/src/components/user/dashboard/insights/*`, `trendComparison.ts`, `usageDisplay.ts`, `SubscriptionUsageCell.vue` | `usage_handler.go`, `usage_service.go`, `DashboardView.vue`, `AppHeader.vue`, `stores/subscriptions.ts` |
-| 6 | OpenClaw pricing and billing lock; official pricing | (tests) `openclaw_billing_lock_test.go` | `openclaw.go`, `api_key_service.go`, `pricing_official.go`, `OpenClawFleetView.vue` |
+| 6 | OpenClaw pricing and billing lock; backup pricing (section 48) | (tests) `openclaw_billing_lock_test.go` | `openclaw.go`, `api_key_service.go`, `pricing_official.go`, `OpenClawFleetView.vue` |
 
 ---
 
@@ -1507,3 +1507,14 @@ Owner, 25 December 2026.
 - `StatusCells.vue`: a finger slides along the strip, and the cell it chose stays open.
 - `AppSidebar.vue`: every press plays `ag-tear-in`, forwards or backwards; `ag-sidebar-shut` keeps the closed sidebar from sliding out as well. Ctrl+\ and Cmd+\ toggle it. `stores/app.ts` keeps the state in `localStorage` (`ag_sidebar`), and the first paint in `index.html` reads it.
 - Guards: `e2e/touch-reading.spec.ts`, `e2e/header-navigation.spec.ts`, `styles/__tests__/hoverless.spec.ts`.
+
+## 48. Every price comes from the live feed
+
+Owner, 25 December 2026. Group multipliers and plan prices stay hand-set.
+
+- The price feed is never overridden. `pricing_official.go` answers only for a model that the feed does not list. Do not call it from the catalog load again.
+- A new price card starts with no figures (`PricingEntryCard.vue`). A card without figures follows the feed. The explicit reference-price button still writes fixed figures.
+- DeepSeek: `deepseekStandardRates` takes half of the feed's peak price. The constants apply only without a feed entry. The bundled price file uses the feed's convention (peak).
+- DeepSeek has no peak price on Chinese public holidays. Add each year to `chinaPublicHolidays` when the State Council publishes it (about November).
+- `tools/price-check/check.py` runs once a day. It fails when the feed and a provider page differ, when a page cannot be read, or when the holiday list is out of date.
+- Guards: `TestPriceFeedIsNeverOverridden`, `deepseek_pricing_test.go`, `PricingEntryCard.noPriceCopy.spec.ts`, the price check.
