@@ -363,6 +363,8 @@ type channelMonitorV2MatrixAccumulator struct {
 	groupName string
 	total     *metricAccumulator
 	buckets   map[string]*metricAccumulator
+	// own is set once one of the viewer's groups called the model.
+	own bool
 }
 
 func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter service.ChannelMonitorV2Filter, cfg service.ChannelMonitorV2Config, groupBy service.ChannelMonitorV2GroupBy, admin bool) (*service.ChannelMonitorV2Matrix, error) {
@@ -373,7 +375,16 @@ func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter servi
 	if err != nil {
 		return nil, err
 	}
-	effectiveFilter := channelMonitorV2CommonCoverageFilter(filter, *coverage)
+	// A customer's table of models counts every group; what may be shown is decided below.
+	everyGroup := filter.Offered != nil && groupBy == service.ChannelMonitorV2GroupByPlatformModel
+	source, own := filter, map[int64]bool{}
+	if everyGroup {
+		source.RestrictGroups, source.AllowedGroupIDs, source.GroupIDs = false, nil, nil
+		for _, id := range configuredChannelMonitorV2GroupIDs(filter, cfg) {
+			own[id] = true
+		}
+	}
+	effectiveFilter := channelMonitorV2CommonCoverageFilter(source, *coverage)
 	facts, err := r.loadFacts(ctx, effectiveFilter, cfg, true)
 	if err != nil {
 		return nil, err
@@ -417,6 +428,7 @@ func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter servi
 		if key.groupID > 0 {
 			acc.groupName = fact.GroupName
 		}
+		acc.own = acc.own || own[fact.GroupID]
 		bucket := acc.buckets[fact.BucketStart]
 		if bucket == nil {
 			bucket = newMetricAccumulator()
@@ -450,7 +462,23 @@ func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter servi
 	if err != nil {
 		return nil, fmt.Errorf("load ignored error counts by matrix key: %w", err)
 	}
+	var answered map[channelMonitorV2MatrixKey]bool
+	if filter.RestrictGroups && (groupBy == service.ChannelMonitorV2GroupByPlatformModel || groupBy == service.ChannelMonitorV2GroupByPlatformGroupModel) {
+		if answered, err = r.loadAnsweredModels(ctx, filter.End); err != nil {
+			return nil, fmt.Errorf("load answered models: %w", err)
+		}
+	}
 	for key, acc := range accs {
+		offered := everyGroup && filter.Offered[service.ChannelMonitorV2ModelKey{Platform: key.platform, Model: key.model}]
+		// Another group's request tells of a model only what the viewer's groups offer or called themselves.
+		if everyGroup && !offered && !acc.own {
+			continue
+		}
+		// The model name is whatever a caller typed, a pasted key included. Unless it is
+		// the name of an offer, it is shown to customers only if it was answered once.
+		if !offered && answered != nil && acc.total.success == 0 && !answered[channelMonitorV2MatrixKey{platform: key.platform, model: key.model}] {
+			continue
+		}
 		// platform_group views only emit rows with a real group_id.
 		if (groupBy == service.ChannelMonitorV2GroupByPlatformGroup || groupBy == service.ChannelMonitorV2GroupByPlatformGroupModel) &&
 			key.groupID <= 0 {
@@ -493,6 +521,25 @@ func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter servi
 		return a.Model < b.Model
 	})
 	return result, nil
+}
+
+// loadAnsweredModels returns the platform and model names that had a successful
+// request in the 30 days before end.
+func (r *channelMonitorV2Repository) loadAnsweredModels(ctx context.Context, end time.Time) (map[channelMonitorV2MatrixKey]bool, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT platform, model FROM channel_monitor_v2_metrics_rollup m WHERE m.bucket_start >= $1 AND m.bucket_start < $2 AND m.success_requests > 0 AND `+channelMonitorV2RollupRowsSQL("m", 86400), end.Add(-30*24*time.Hour), end)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[channelMonitorV2MatrixKey]bool{}
+	for rows.Next() {
+		var key channelMonitorV2MatrixKey
+		if err := rows.Scan(&key.platform, &key.model); err != nil {
+			return nil, err
+		}
+		out[key] = true
+	}
+	return out, rows.Err()
 }
 
 func channelMonitorV2MatrixDimensionKey(groupBy service.ChannelMonitorV2GroupBy, cfg service.ChannelMonitorV2Config, platform string, groupID int64, model string) channelMonitorV2MatrixKey {
@@ -944,7 +991,7 @@ func (r *channelMonitorV2Repository) loadFacts(ctx context.Context, filter servi
 	group := "m.platform,m.group_id,g.name,m.model"
 	if byBucket {
 		if bucketSeconds > 0 {
-			bucketExpr = "m.bucket_start"
+			bucketExpr = channelMonitorV2RollupBucketExpr("m", bucketSeconds)
 			group = bucketExpr + "," + group
 		} else {
 			args = append([]any{fmt.Sprintf("%d seconds", int(filter.Bucket.Seconds()))}, args...)
@@ -984,7 +1031,7 @@ func (r *channelMonitorV2Repository) loadHistograms(ctx context.Context, filter 
 	group := "h.platform,h.group_id,h.model,h.user_id,h.metric,h.upper_bound_ms"
 	if byBucket {
 		if bucketSeconds > 0 {
-			bucketExpr = "h.bucket_start"
+			bucketExpr = channelMonitorV2RollupBucketExpr("h", bucketSeconds)
 			group = bucketExpr + "," + group
 		} else {
 			oldArgs := args
@@ -1153,10 +1200,30 @@ func channelMonitorV2WhereWithRollup(filter service.ChannelMonitorV2Filter, cfg 
 	where, args := channelMonitorV2Where(filter, cfg, alias)
 	bucketSeconds := channelMonitorV2FixedBucketSeconds(filter)
 	if bucketSeconds > 0 {
-		args = append(args, bucketSeconds)
-		where += fmt.Sprintf(" AND %s.bucket_seconds = $%d", alias, len(args))
+		where += " AND " + channelMonitorV2RollupRowsSQL(alias, bucketSeconds)
 	}
 	return where, args, bucketSeconds
+}
+
+// channelMonitorV2RollupRowsSQL picks the rollup rows that together make up buckets of bucketSeconds.
+//
+// The aggregator writes a 12h or 1d bucket only once it is over (recomputeFixedRollups), so on their own those rows
+// leave out the half day or day still running: the 7d and 30d windows then say nothing about today. The 1h rows are
+// rewritten every minute, so the running bucket is read from them. It is the one holding the newest aggregated minute.
+func channelMonitorV2RollupRowsSQL(alias string, bucketSeconds int) string {
+	if bucketSeconds < channelMonitorV2CoarseRollupSeconds {
+		return fmt.Sprintf("%s.bucket_seconds = %d", alias, bucketSeconds)
+	}
+	running := fmt.Sprintf("COALESCE((SELECT date_bin(INTERVAL '%d seconds', w.data_through - INTERVAL '1 microsecond', %s) FROM channel_monitor_v2_watermarks w WHERE w.id = 1), 'infinity'::timestamptz)", bucketSeconds, channelMonitorV2DateBinOrigin)
+	return fmt.Sprintf("((%[1]s.bucket_seconds = %[2]d AND %[1]s.bucket_start < %[3]s) OR (%[1]s.bucket_seconds = 3600 AND %[1]s.bucket_start >= %[3]s))", alias, bucketSeconds, running)
+}
+
+// channelMonitorV2RollupBucketExpr is the bucket a row chosen by channelMonitorV2RollupRowsSQL belongs to.
+func channelMonitorV2RollupBucketExpr(alias string, bucketSeconds int) string {
+	if bucketSeconds < channelMonitorV2CoarseRollupSeconds {
+		return alias + ".bucket_start"
+	}
+	return fmt.Sprintf("date_bin(INTERVAL '%d seconds', %s.bucket_start, %s)", bucketSeconds, alias, channelMonitorV2DateBinOrigin)
 }
 
 func channelMonitorV2Where(filter service.ChannelMonitorV2Filter, cfg service.ChannelMonitorV2Config, alias string) (string, []any) {
@@ -1439,8 +1506,8 @@ func (r *channelMonitorV2Repository) loadIgnoredErrorCounts(
 		return byBucket, 0, nil
 	}
 	where, args, bucketSeconds := channelMonitorV2WhereWithRollup(filter, cfg, "e")
-	bucketExpr := "e.bucket_start"
-	groupBy := "e.bucket_start, e.platform, e.model"
+	bucketExpr := channelMonitorV2RollupBucketExpr("e", bucketSeconds)
+	groupBy := bucketExpr + ", e.platform, e.model"
 	if filter.Bucket > 0 && bucketSeconds == 0 {
 		args = append([]any{fmt.Sprintf("%d seconds", int(filter.Bucket.Seconds()))}, args...)
 		where = shiftSQLPlaceholders(where, 1)
@@ -1535,8 +1602,8 @@ func (r *channelMonitorV2Repository) loadIgnoredErrorCountsByMatrixKey(
 		return byDimBucket, byDim, nil
 	}
 	where, args, bucketSeconds := channelMonitorV2WhereWithRollup(filter, cfg, "e")
-	bucketExpr := "e.bucket_start"
-	groupSQL := "e.bucket_start, e.platform, e.group_id, e.model"
+	bucketExpr := channelMonitorV2RollupBucketExpr("e", bucketSeconds)
+	groupSQL := bucketExpr + ", e.platform, e.group_id, e.model"
 	if filter.Bucket > 0 && bucketSeconds == 0 {
 		args = append([]any{fmt.Sprintf("%d seconds", int(filter.Bucket.Seconds()))}, args...)
 		where = shiftSQLPlaceholders(where, 1)

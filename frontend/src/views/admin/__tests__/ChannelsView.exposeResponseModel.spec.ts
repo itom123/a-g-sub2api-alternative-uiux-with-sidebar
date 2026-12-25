@@ -34,7 +34,7 @@ function mountView() {
     global: {
       provide: channelRoute('custom'),
       stubs: {
-        StandardPricingCatalog: true,
+        PricingBoard: true,
         PricingVisibilityPanel: true,
         AppLayout: defineComponent({ template: '<main><slot /></main>' }),
         TablePageLayout: defineComponent({

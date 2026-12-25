@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 )
 
 const (
@@ -82,10 +85,21 @@ type ChannelMonitorV2Filter struct {
 	// the unrestricted admin/configured scope represented by an empty slice.
 	AllowedGroupIDs []int64
 	RestrictGroups  bool
-	Models          []string
-	Start           time.Time
-	End             time.Time
-	Bucket          time.Duration
+	// Offered is set for a customer's table of models: what the viewer's groups offer.
+	// Each row then counts the requests of every group, because the customer's own
+	// groups are often quiet. Only models named here, or called in the viewer's
+	// groups, are shown.
+	Offered map[ChannelMonitorV2ModelKey]bool
+	Models  []string
+	Start   time.Time
+	End     time.Time
+	Bucket  time.Duration
+}
+
+// ChannelMonitorV2ModelKey is a name that is called and the provider that answers it.
+type ChannelMonitorV2ModelKey struct {
+	Platform string
+	Model    string
 }
 
 type ChannelMonitorV2Metric struct {
@@ -433,6 +447,30 @@ func (s *ChannelMonitorV2Service) getEnabledConfig(ctx context.Context) (*Channe
 	return cfg, nil
 }
 
+// channelMonitorV2CustomerConfig widens the operator's saved scope to what the
+// viewer may use. The saved model and group lists are written by hand and grow
+// old: new models fell into "__other__", which the status page leaves out, and
+// retired ones stood there without a request. A customer's scope is their own
+// groups, and their rows are the models that were really called. A platform the
+// operator switched off stays off.
+func channelMonitorV2CustomerConfig(cfg ChannelMonitorV2Config) *ChannelMonitorV2Config {
+	cfg.GroupIDs = nil
+	configured := cfg.Platforms
+	cfg.Platforms = make([]ChannelMonitorV2PlatformConfig, 0, len(configured))
+	known := make(map[string]bool, len(configured))
+	for _, p := range configured {
+		known[p.Platform] = true
+		p.Models = nil
+		cfg.Platforms = append(cfg.Platforms, p)
+	}
+	for _, platform := range domain.ConcretePlatformIDs() {
+		if !known[platform] {
+			cfg.Platforms = append(cfg.Platforms, ChannelMonitorV2PlatformConfig{Platform: platform, Enabled: true})
+		}
+	}
+	return &cfg
+}
+
 func (s *ChannelMonitorV2Service) UpdateConfig(ctx context.Context, cfg ChannelMonitorV2Config, expectedVersion int, actorID int64) (*ChannelMonitorV2Config, error) {
 	if err := normalizeChannelMonitorV2Config(&cfg); err != nil {
 		return nil, err
@@ -474,6 +512,9 @@ func (s *ChannelMonitorV2Service) Dimensions(ctx context.Context, filter Channel
 	cfg, err := s.getEnabledConfig(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if filter.RestrictGroups {
+		cfg = channelMonitorV2CustomerConfig(*cfg)
 	}
 	dims, err := s.repo.GetDimensions(ctx, filter, *cfg)
 	if err != nil {
@@ -526,16 +567,27 @@ func (s *ChannelMonitorV2Service) Matrix(ctx context.Context, filter ChannelMoni
 	if err != nil {
 		return nil, err
 	}
+	if filter.RestrictGroups {
+		cfg = channelMonitorV2CustomerConfig(*cfg)
+	}
 	matrix, err := s.repo.GetMatrix(ctx, filter, *cfg, groupBy, admin)
 	if err != nil {
 		return nil, err
 	}
 	if !admin && matrix != nil {
-		hideTP := s.hideThroughputForViewer(ctx, admin)
+		// Rates over every group are the scale of the whole site: never for a customer.
+		hideTP := s.hideThroughputForViewer(ctx, admin) || filter.Offered != nil
 		for i := range matrix.Items {
-			redactChannelMonitorV2Metric(&matrix.Items[i].Metrics, hideTP)
-			for j := range matrix.Items[i].Buckets {
-				redactChannelMonitorV2Metric(&matrix.Items[i].Buckets[j].Metrics, hideTP)
+			row := &matrix.Items[i]
+			redactChannelMonitorV2Metric(&row.Metrics, hideTP)
+			for j := range row.Buckets {
+				redactChannelMonitorV2Metric(&row.Buckets[j].Metrics, hideTP)
+			}
+			if filter.Offered != nil {
+				coarsenChannelMonitorV2Reading(&row.Metrics, &row.Health)
+				for j := range row.Buckets {
+					coarsenChannelMonitorV2Reading(&row.Buckets[j].Metrics, &row.Buckets[j].Health)
+				}
 			}
 		}
 	}
@@ -658,6 +710,24 @@ func redactChannelMonitorV2Metric(m *ChannelMonitorV2Metric, hideThroughput bool
 	if hideThroughput {
 		m.RPM = 0
 		m.TPM = 0
+	}
+}
+
+// coarsenChannelMonitorV2Reading rounds what is a quotient of volumes. In full
+// precision a rate such as 1/808 names the number of requests it was made from.
+func coarsenChannelMonitorV2Reading(m *ChannelMonitorV2Metric, h *ChannelMonitorV2Health) {
+	for _, rate := range []*float64{&m.ErrorRate, &m.SuccessRate, &m.CacheRate} {
+		*rate = math.Round(*rate*100) / 100
+	}
+	for _, value := range []*float64{m.TTFT.AvgMs, m.Duration.AvgMs} {
+		if value != nil {
+			*value = math.Round(*value/10) * 10
+		}
+	}
+	for _, score := range []*float64{h.Score, h.ErrorRateScore, h.TTFTScore, h.CacheScore} {
+		if score != nil {
+			*score = math.Round(*score)
+		}
 	}
 }
 

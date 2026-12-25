@@ -23,8 +23,12 @@ type PlazaOfficialPricing struct {
 
 // PlazaModel 模型广场中单个模型条目：按实收口径合成的展示定价 + 官方参考价。
 type PlazaModel struct {
-	Name            string
-	Platform        string
+	Name     string
+	Platform string
+	// ServedModel is set when a composite route answers this name with another
+	// model. That model is what gets billed, so it sets every price here, and
+	// Platform is its provider.
+	ServedModel     string
 	Pricing         *ChannelModelPricing
 	OfficialPricing *PlazaOfficialPricing
 	// LongContextBasis 多档时的计价基准（整单 / 仅超出部分），单档为空。
@@ -32,6 +36,9 @@ type PlazaModel struct {
 	// TimePricing 计费会生效的分时倍率时段；无分时为 nil。
 	TimePricing         *TimePricingSchedule
 	CacheWrite12hPrices []PlazaCacheWritePrice
+	// PriceSource names the rule that sets the price (PricingSource*). For administrators only: the customer's answer
+	// leaves it out.
+	PriceSource string
 }
 
 // PlazaCacheWritePrice is display-only; it never changes channel price cards.
@@ -87,6 +94,8 @@ type ModelPlazaService struct {
 	pricingService *PricingService
 	billingService *BillingService
 	resolver       *ModelPricingResolver
+	routeRepo      CompositeModelRouteRepository
+	accountRepo    AccountRepository
 }
 
 // NewModelPlazaService 创建模型广场服务。
@@ -96,6 +105,8 @@ func NewModelPlazaService(
 	pricingService *PricingService,
 	billingService *BillingService,
 	resolver *ModelPricingResolver,
+	routeRepo CompositeModelRouteRepository,
+	accountRepo AccountRepository,
 ) *ModelPlazaService {
 	return &ModelPlazaService{
 		channelRepo:    channelRepo,
@@ -103,6 +114,8 @@ func NewModelPlazaService(
 		pricingService: pricingService,
 		billingService: billingService,
 		resolver:       resolver,
+		routeRepo:      routeRepo,
+		accountRepo:    accountRepo,
 	}
 }
 
@@ -120,13 +133,56 @@ func NewModelPlazaService(
 //
 // 可见性过滤（专属分组）不在此层做，由 handler 按登录态裁剪。
 func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error) {
+	out, groups, err := s.groupsWithModels(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	officialMemo := make(map[string]*PlazaOfficialPricing)
+	for i := range out {
+		pg := &out[i]
+		for j := range pg.Models {
+			s.fillDisplayPricing(ctx, &pg.Models[j], groups[pg.ID])
+			pg.Models[j].OfficialPricing = s.lookupOfficialPricing(ctx, pg.Models[j].billedName(), officialMemo)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].RateMultiplier != out[j].RateMultiplier {
+			return out[i].RateMultiplier < out[j].RateMultiplier
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out, nil
+}
+
+// OfferedModels names what the given groups offer, by the provider that answers.
+func (s *ModelPlazaService) OfferedModels(ctx context.Context, groupIDs []int64) (map[ChannelMonitorV2ModelKey]bool, error) {
+	wanted := make(map[int64]bool, len(groupIDs))
+	for _, id := range groupIDs {
+		wanted[id] = true
+	}
+	groups, _, err := s.groupsWithModels(ctx, wanted)
+	if err != nil {
+		return nil, err
+	}
+	out := map[ChannelMonitorV2ModelKey]bool{}
+	for i := range groups {
+		for _, m := range groups[i].Models {
+			out[ChannelMonitorV2ModelKey{Platform: m.Platform, Model: m.Name}] = true
+		}
+	}
+	return out, nil
+}
+
+// groupsWithModels lists the active groups with the models they offer, still
+// without display prices. wanted narrows it to some groups; nil means all.
+func (s *ModelPlazaService) groupsWithModels(ctx context.Context, wanted map[int64]bool) ([]PlazaGroup, map[int64]*Group, error) {
 	channels, err := s.channelRepo.ListAll(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list channels: %w", err)
+		return nil, nil, fmt.Errorf("list channels: %w", err)
 	}
 	groups, err := s.groupRepo.ListActive(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list active groups: %w", err)
+		return nil, nil, fmt.Errorf("list active groups: %w", err)
 	}
 
 	sort.SliceStable(channels, func(i, j int) bool {
@@ -138,7 +194,7 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 	order := make([]int64, 0, len(groups))
 	for i := range groups {
 		g := &groups[i]
-		if g.IsManagedOpenClaw() {
+		if g.IsManagedOpenClaw() || (wanted != nil && !wanted[g.ID]) {
 			continue
 		}
 		byGroup[g.ID] = &PlazaGroup{
@@ -225,7 +281,6 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 		}
 	}
 
-	officialMemo := make(map[string]*PlazaOfficialPricing)
 	out := make([]PlazaGroup, 0, len(order))
 	for _, gid := range order {
 		pg := byGroup[gid]
@@ -240,6 +295,11 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 				}
 			}
 		}
+		if pg.Platform == PlatformComposite {
+			if err := s.completeCompositeModels(ctx, pg, g, channels); err != nil {
+				return nil, nil, err
+			}
+		}
 		if len(pg.Models) == 0 {
 			continue
 		}
@@ -249,27 +309,95 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 			}
 			return pg.Models[i].Platform < pg.Models[j].Platform
 		})
-		for j := range pg.Models {
-			s.fillDisplayPricing(ctx, &pg.Models[j], g)
-			pg.Models[j].OfficialPricing = s.lookupOfficialPricing(ctx, pg.Models[j].Name, officialMemo)
-		}
 		out = append(out, *pg)
 	}
+	return out, groupEnt, nil
+}
 
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].RateMultiplier != out[j].RateMultiplier {
-			return out[i].RateMultiplier < out[j].RateMultiplier
+// billedName is the model whose price a request for m pays.
+func (m *PlazaModel) billedName() string {
+	if m.ServedModel != "" {
+		return m.ServedModel
+	}
+	return m.Name
+}
+
+// completeCompositeModels makes a composite group's list match what the gateway
+// serves. The group reaches every provider it has accounts for, not only those
+// whose channel it is attached to, and its routes answer some names with
+// another provider's model.
+func (s *ModelPlazaService) completeCompositeModels(ctx context.Context, pg *PlazaGroup, g *Group, channels []Channel) error {
+	if s.routeRepo == nil || s.accountRepo == nil {
+		return nil
+	}
+	accounts, err := s.accountRepo.ListModelAvailabilityCandidates(ctx, &g.ID, compositeOwnershipQueryPlatforms(), false)
+	if err != nil {
+		return fmt.Errorf("list accounts of group %d: %w", g.ID, err)
+	}
+	routes, err := s.routeRepo.ListByGroup(ctx, g.ID, false)
+	if err != nil {
+		return fmt.Errorf("list routes of group %d: %w", g.ID, err)
+	}
+	reachable := make(map[string]bool, len(accounts))
+	for i := range accounts {
+		reachable[accounts[i].Platform] = true
+	}
+
+	models := make([]PlazaModel, 0, len(pg.Models))
+	at := make(map[string]int, len(pg.Models))
+	put := func(m PlazaModel, replace bool) {
+		if m.Name == "" || m.Name == "__other__" || !reachable[m.Platform] || !g.ModelAllowlist.Allows(m.Name) {
+			return
 		}
-		return out[i].Name < out[j].Name
-	})
-	return out, nil
+		if i, seen := at[m.Name]; !seen {
+			at[m.Name] = len(models)
+			models = append(models, m)
+		} else if replace {
+			models[i] = m
+		}
+	}
+	for _, m := range pg.Models {
+		put(m, false)
+	}
+	for i := range channels {
+		if channels[i].Status != StatusActive {
+			continue
+		}
+		supported := channels[i].SupportedModels()
+		fillGlobalPricingFallback(s.pricingService, supported)
+		for _, m := range supported {
+			if isConcreteRequestPlatform(m.Platform) {
+				put(PlazaModel{Name: m.Name, Platform: m.Platform, Pricing: m.Pricing}, false)
+			}
+		}
+	}
+	routed := make(map[string]bool, len(routes))
+	for _, route := range routes { // by priority: the first route of a name wins
+		if !route.Enabled || route.MatchType != CompositeRouteMatchExact || routed[route.PublicModel] {
+			continue
+		}
+		routed[route.PublicModel] = true
+		served := route.UpstreamModel
+		if served == route.PublicModel {
+			served = ""
+		}
+		put(PlazaModel{Name: route.PublicModel, Platform: route.TargetPlatform, ServedModel: served}, true)
+	}
+	for _, route := range routes {
+		if route.Enabled && !routed[route.UpstreamModel] {
+			put(PlazaModel{Name: route.UpstreamModel, Platform: route.TargetPlatform}, false)
+		}
+	}
+	pg.Models = models
+	return nil
 }
 
 // fillDisplayPricing 把模型的展示定价换成实收口径：
 // token 模型取计费阶梯表（单价与档位均由真实计费函数得出），
 // 图片/按次模型（或阶梯表不可用时）沿用渠道定价与分组图片档位价。
 func (s *ModelPlazaService) fillDisplayPricing(ctx context.Context, m *PlazaModel, g *Group) {
-	if groupPricing := matchGroupModelPricing(g, m.Name); groupPricing != nil {
+	m.PriceSource = s.priceSource(ctx, m.billedName(), g)
+	if groupPricing := matchGroupModelPricing(g, m.billedName()); groupPricing != nil {
 		m.Pricing = groupPricing
 		// 分组模型级固定价就是实收价，不能再被分组图片兜底档位覆盖。
 		// 否则模型广场会显示 image_price_1k/2k/4k，而实际按 model_pricing 扣费。
@@ -279,7 +407,7 @@ func (s *ModelPlazaService) fillDisplayPricing(ctx context.Context, m *PlazaMode
 	}
 	if s.billingService != nil && s.resolver != nil {
 		sched, err := s.billingService.ResolveContextPricingSchedule(ctx, s.resolver, ContextPricingScheduleInput{
-			Model:    m.Name,
+			Model:    m.billedName(),
 			Group:    g,
 			Platform: m.Platform,
 		})
@@ -294,6 +422,35 @@ func (s *ModelPlazaService) fillDisplayPricing(ctx context.Context, m *PlazaMode
 		}
 	}
 	m.Pricing = plazaImageDisplayPricing(m.Pricing, g)
+}
+
+// priceSource follows the billing chain: the group's own card, the channel's card, the catalogue, the built-in list. A card
+// that names a model without a price follows the catalogue, so the catalogue is the source.
+func (s *ModelPlazaService) priceSource(ctx context.Context, model string, g *Group) string {
+	if s.resolver == nil || g == nil {
+		return ""
+	}
+	resolved := s.resolver.Resolve(ctx, PricingInput{Model: model, GroupID: &g.ID, Group: g})
+	if resolved == nil {
+		return ""
+	}
+	if (resolved.Source == PricingSourceGroup || resolved.Source == PricingSourceChannel) && !namesPrice(resolved.channelPricing) {
+		_, source := s.resolver.resolveBasePricing(model)
+		return source
+	}
+	return resolved.Source
+}
+
+func namesPrice(card *ChannelModelPricing) bool {
+	if card == nil {
+		return false
+	}
+	for _, price := range []*float64{card.InputPrice, card.OutputPrice, card.CacheWritePrice, card.CacheWrite1hPrice, card.CacheWrite12hPrice, card.CacheReadPrice, card.ImageInputPrice, card.ImageOutputPrice, card.PerRequestPrice} {
+		if price != nil {
+			return true
+		}
+	}
+	return len(card.Intervals) > 0
 }
 
 func plazaCacheWrite12hPrices(tiers []ContextPricingTier) []PlazaCacheWritePrice {

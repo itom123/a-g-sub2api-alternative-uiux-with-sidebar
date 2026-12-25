@@ -1,12 +1,13 @@
 <template>
   <AppLayout>
     <!-- One frame per view; its tabs are the frame's first band. -->
-    <StandardPricingCatalog v-if="pricingView === 'standard'" id="channel-pricing-panel-standard">
-      <template #tabs><ViewTabs v-model="pricingView" id-base="channel-pricing" :tabs="pricingTabs" :label="t('admin.channels.catalog.viewMode')" /></template>
-    </StandardPricingCatalog>
+    <div v-if="pricingView === 'standard'" id="channel-pricing-panel-standard" class="ag-set">
+      <ViewTabs v-model="pricingView" id-base="channel-pricing" :tabs="pricingTabs" :label="t('admin.channels.catalog.viewMode')" />
+      <PricingBoard ref="desk" @maintain="openPricingDialog" />
+    </div>
     <div v-if="pricingView === 'visibility'" id="channel-pricing-panel-visibility" class="ag-set">
       <ViewTabs v-model="pricingView" id-base="channel-pricing" :tabs="pricingTabs" :label="t('admin.channels.catalog.viewMode')" />
-      <PricingVisibilityPanel open />
+      <PricingVisibilityPanel />
     </div>
     <TablePageLayout v-show="pricingView === 'custom'" id="channel-pricing-panel-custom" ref="listPage" class="channel-list" :cards="compactCards">
       <template v-if="pricingView === 'custom'" #actions>
@@ -364,7 +365,7 @@
 
 <script setup lang="ts">
 import ViewTabs from '@/components/common/ViewTabs.vue'
-import { useId, ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { useId, ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useElementSize, useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -399,7 +400,7 @@ import FieldBand from '@/components/admin/channel/FieldBand.vue'
 import FieldRoom from '@/components/admin/channel/FieldRoom.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
-import StandardPricingCatalog from '@/components/admin/channel/StandardPricingCatalog.vue'
+import PricingBoard from '@/features/model-instruments/PricingBoard.vue'
 import { useRoute } from 'vue-router'
 import PricingVisibilityPanel from '@/features/pricing-controls/PricingVisibilityPanel.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -519,6 +520,9 @@ const sortState = reactive({
 
 // Dialog state
 const showDialog = ref(false)
+/** The desk reads its prices again after a channel was worked on. */
+const desk = ref<InstanceType<typeof PricingBoard> | null>(null)
+watch(showDialog, open => { if (!open) desk.value?.refresh() })
 const editingChannel = ref<Channel | null>(null)
 const submitting = ref(false)
 const showDeleteDialog = ref(false)
@@ -1144,7 +1148,8 @@ async function loadChannels() {
     const e = error as { name?: string; code?: string }
     if (e?.name === 'AbortError' || e?.code === 'ERR_CANCELED') return
     loadFailed.value = true
-    appStore.showError(extractApiErrorMessage(error, t('admin.channels.loadError', 'Failed to load channels')))
+    // The other views say for themselves what they could not read.
+    if (pricingView.value === 'custom') appStore.showError(extractApiErrorMessage(error, t('admin.channels.loadError', 'Failed to load channels')))
   } finally {
     if (abortController === ctrl) {
       loading.value = false

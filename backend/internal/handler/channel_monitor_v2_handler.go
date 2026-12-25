@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -16,14 +17,20 @@ import (
 type ChannelMonitorV2Handler struct {
 	service       *service.ChannelMonitorV2Service
 	apiKeyService channelMonitorV2GroupAuthorizer
+	catalog       channelMonitorV2Catalog
 }
 
 type channelMonitorV2GroupAuthorizer interface {
 	GetAvailableGroups(ctx context.Context, userID int64) ([]service.Group, error)
 }
 
-func NewChannelMonitorV2Handler(svc *service.ChannelMonitorV2Service, apiKeyService *service.APIKeyService) *ChannelMonitorV2Handler {
-	return &ChannelMonitorV2Handler{service: svc, apiKeyService: apiKeyService}
+// channelMonitorV2Catalog names the models that groups offer.
+type channelMonitorV2Catalog interface {
+	OfferedModels(ctx context.Context, groupIDs []int64) (map[service.ChannelMonitorV2ModelKey]bool, error)
+}
+
+func NewChannelMonitorV2Handler(svc *service.ChannelMonitorV2Service, apiKeyService *service.APIKeyService, plazaService *service.ModelPlazaService) *ChannelMonitorV2Handler {
+	return &ChannelMonitorV2Handler{service: svc, apiKeyService: apiKeyService, catalog: plazaService}
 }
 
 // channelMonitorV2IsAdmin is true when the request already passed admin auth
@@ -144,6 +151,13 @@ func (h *ChannelMonitorV2Handler) matrix(c *gin.Context, admin bool) {
 	if !h.scopeFilter(c, &filter, admin) {
 		return
 	}
+	// The status page of a customer: their models, judged by the requests of everyone.
+	if !admin && groupBy == service.ChannelMonitorV2GroupByPlatformModel {
+		if filter.Offered, err = h.catalog.OfferedModels(c.Request.Context(), channelMonitorV2ChosenGroups(filter)); err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+	}
 	result, err := h.service.Matrix(c.Request.Context(), filter, groupBy, admin)
 	if err != nil {
 		response.ErrorFrom(c, err)
@@ -214,6 +228,20 @@ func (h *ChannelMonitorV2Handler) scopeFilter(c *gin.Context, filter *service.Ch
 		filter.AllowedGroupIDs = append(filter.AllowedGroupIDs, groups[i].ID)
 	}
 	return true
+}
+
+// channelMonitorV2ChosenGroups returns the viewer's groups, or those of them that were asked for.
+func channelMonitorV2ChosenGroups(filter service.ChannelMonitorV2Filter) []int64 {
+	if len(filter.GroupIDs) == 0 {
+		return filter.AllowedGroupIDs
+	}
+	chosen := make([]int64, 0, len(filter.GroupIDs))
+	for _, id := range filter.GroupIDs {
+		if slices.Contains(filter.AllowedGroupIDs, id) {
+			chosen = append(chosen, id)
+		}
+	}
+	return chosen
 }
 
 func (h *ChannelMonitorV2Handler) parseFilter(c *gin.Context) (service.ChannelMonitorV2Filter, bool) {

@@ -58,6 +58,8 @@ export interface UserSupportedModel {
   pricing_hidden?: boolean
   name: string
   platform: string
+  /** The model that answers and is billed, when a composite group sends this name to another one. */
+  served_model?: string
   pricing: UserSupportedModelPricing | null
 }
 

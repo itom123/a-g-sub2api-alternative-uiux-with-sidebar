@@ -1,4 +1,4 @@
-<template><AvailabilityView /></template>
+<template><StatusPage /></template>
 <script setup lang="ts">
-import AvailabilityView from '@/features/model-availability/AvailabilityView.vue'
+import StatusPage from '@/features/model-instruments/StatusPage.vue'
 </script>

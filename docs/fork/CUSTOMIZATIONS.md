@@ -159,7 +159,7 @@ demand. Group headers keep configured limits and special billing notices while
 omitting duplicate names and unconfigured-limit boilerplate. This presentation
 does not change price calculations, quotas or access policies. Guard specs:
 `i18n/__tests__/defaultLocale.spec.ts` and
-`components/modelPlaza/__tests__/{PlazaGroupSection,PlazaModelPricingTable}.spec.ts`.
+`features/model-instruments/__tests__/instruments.spec.ts` (the full price list).
 
 **What it does.** The upstream first-use tutorial (driver.js tour) is removed, and everything a user or admin sees
 says `AG_>` where upstream said "Sub2API": UI text, site-name fallbacks, emails, TOTP issuer (follows the site name),
@@ -1033,8 +1033,9 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
 
 ## Standard pricing catalog and customer model access
 
-The admin channel workspace defaults to a read-only standard catalog, populated
-from the live pricing service even without configured channels. All reference
+The admin channel workspace opens on the price desk (section 47), with the read-only
+standard catalog one press away, populated from the live pricing service even without
+configured channels. All reference
 amounts remain USD/token on the API; CNY display uses the current site exchange
 rate and never saves converted snapshots. Standard/custom view toggles must not
 create price overrides or change model permissions. Cache durations, zero versus
@@ -1047,7 +1048,7 @@ showcase visibility alone never grants access. Private state resets on session
 or authorization changes, and unscoped model lists are not used as a fallback.
 
 See PRICING-CATALOG-DESIGN.md. Guard files include the pricing reference/catalog
-backend tests, StandardPricingCatalog.spec.ts, ChannelsView.modelSync.spec.ts,
+backend tests, PricingBoard.spec.ts, ChannelsView.modelSync.spec.ts,
 pricingCatalog.spec.ts and AvailableChannelsView.pricing.spec.ts. Browser
 acceptance is e2e/pricing-catalog.spec.ts.
 
@@ -1511,6 +1512,64 @@ Owner, 25 December 2026.
 - `EndpointPopover.vue`: under a finger an address has no hint, and its description stands under it. `ag-overlays.css`: below 1024px a notice stands in the first line of the header.
 - Words of controls stay on one line: `ClaudeResetCreditsCell.vue` stacks the count like the OpenAI panel; `AccountBulkActionsBar.vue` has rows of six and four instead of twelve in one line; `UserDashboardRunway.vue` gives the four paces 29rem; `SettingsView.vue` stands the five payment providers three over two below 1280px; the request tables of `OpenClawFleetView.vue` and `GlaudAdminView.vue` turn into cards by their own width (`useCompactCards`); shorter English labels in `i18n/locales/en`. `ag-overlays.css`: on a phone a hint is shown after it has moved under its field and hidden before it moves back.
 - Guards: `e2e/touch-reading.spec.ts`, `e2e/phone-taps.spec.ts`, `e2e/whole-words.spec.ts`, `e2e/header-navigation.spec.ts`, `styles/__tests__/hoverless.spec.ts`.
+
+## 47. The model pages say what is served and what is charged
+
+An audit on 25 December 2026 compared the pages with the requests of the week. The
+charged prices were right. The pages were not.
+
+**How it works**
+- `/monitor` lists the models that had a request in the chosen range. The state
+  "not yet observed" is gone for good (owner, 25 December). Below the minimum
+  sample, half of the requests failing makes a model an issue.
+- For customers the saved model and group lists of the monitor config do not apply
+  (`channelMonitorV2CustomerConfig`). They are written by hand and grow old. A
+  platform that is switched off stays off.
+- A customer's table of models counts the requests of every group (owner, 25 December
+  2026), because their own groups are often quiet. `Offered` on the filter names what
+  the viewer's groups offer (`ModelPlazaService.OfferedModels`); only those names, and
+  names called in the viewer's own groups, are shown. No volume and no group leaves the
+  server, and rates are rounded, because 1/808 names the number of requests. Every
+  other monitor answer keeps to the viewer's own groups.
+- A model name is what a caller typed. A name that is not an offer is shown only if it
+  was answered once in 30 days.
+- `ModelPlazaService.completeCompositeModels` lists every model a composite group
+  can serve. `served_model` names the model that answers a routed name. Prices are
+  the prices of that model.
+- `/channels/available` names the same models as the plaza. A composite group has an
+  entry of its own.
+- The 7-day and 30-day windows take the running half day or day from the 1h rows
+  (`channelMonitorV2RollupRowsSQL`). The aggregator writes a 12h or 1d row only when
+  its period is over, so before this both windows left out today.
+- DeepSeek's built-in peak hours are shown as `time_pricing`. `peakScheduleOf` asks the
+  billing rule about today, so a weekday without a peak price is shown without one. The listed price is the
+  standard price, not the one of the minute in which the page was opened.
+- `features/model-instruments` holds the four model pages, chosen by the owner on 25
+  December 2026: a price dial (`/model-plaza`), a clock for each provider (`/monitor`),
+  a patch bay (`/available-channels`) and a price desk (`/admin/channels/pricing`).
+- The dial is the whole page: the full price list stands in its corners, so there is no
+  second view. A group or a provider is chosen on the dial itself. The price pages load
+  prices only and never call the monitor.
+- The desk shows the billing chain: group price, channel price, catalogue price; the
+  first that names a price wins. Prices come from the live feed (owner, 25 December
+  2026), so there is no filter for prices set by hand; `有偏差` is the alarm for a price
+  that is not the one of the feed. Yuan is the money of the page, dollars stand under it.
+  Input and output are named or stand in headed columns, never with an arrow between
+  them. It reads `GET /admin/channels/pricing/board`: every
+  group, with `price_source` for each price. Customers never receive `price_source`.
+- A model with a rate of its own (`rate_multiplier`, Kimi and DeepSeek) shows that rate
+  on all four pages, never the rate of the group.
+- A part of a status strip is judged by its own requests, never by the average of the
+  window.
+- Under a finger both dials follow section 46: a tap marks and stays, a drag to the side
+  walks round.
+
+**Rules that a merge can break without an error**
+- Do not price a routed name by its own name: the bill uses the serving model.
+- Do not fold unknown models into `__other__` for customers. The page leaves that
+  row out, so new models disappear.
+- A price card without a price follows the catalogue. `priceSource` says so; do not
+  report the card as the source.
 
 ## 48. Every price comes from the live feed
 

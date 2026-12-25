@@ -10,7 +10,7 @@
       @focusin="onEnter"
       @click="onEnter"
       @focusout="onLeave"
-    >{{ model.name }}<small v-if="showPlatform && effectivePlatform"> {{ platformLabel(effectivePlatform) }}</small></span>
+    >{{ model.name }}<small v-if="model.served_model"> → {{ model.served_model }}</small><small v-if="showPlatform && effectivePlatform"> {{ platformLabel(effectivePlatform) }}</small></span>
 
     <!-- Teleport to body so the popover is not clipped by overflow-hidden ancestors. Fixed-position coords are computed from
          the trigger's bounding rect; re-measured on enter / scroll / resize. -->

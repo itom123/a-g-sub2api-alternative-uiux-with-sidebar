@@ -4,6 +4,7 @@
  */
 
 import { apiClient } from '../client'
+import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import type { BillingMode, ChannelStatus, BillingModelSource } from '@/constants/channel'
 
 export type { BillingMode } from '@/constants/channel'
@@ -240,6 +241,12 @@ export async function listStandardPricing(
   return data
 }
 
+/** Every group with every price and the rule that sets it, whoever is signed in. */
+export async function getPricingBoard(options?: { signal?: AbortSignal }): Promise<ModelPlazaGroup[]> {
+  const { data } = await apiClient.get<{ groups: ModelPlazaGroup[] }>('/admin/channels/pricing/board', { signal: options?.signal })
+  return data.groups ?? []
+}
+
 /**
  * Fetch the latest model names from the LiteLLM pricing catalog for the given platform
  */
@@ -250,5 +257,5 @@ export async function syncPricingModels(platform: string): Promise<SyncPricingMo
   return data
 }
 
-const channelsAPI = { list, getById, create, update, remove, getModelDefaultPricing, syncPricingModels, listStandardPricing }
+const channelsAPI = { list, getById, create, update, remove, getModelDefaultPricing, syncPricingModels, listStandardPricing, getPricingBoard }
 export default channelsAPI

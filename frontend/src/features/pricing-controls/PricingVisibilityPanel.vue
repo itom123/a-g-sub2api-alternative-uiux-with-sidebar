@@ -1,9 +1,7 @@
 <template>
-  <!-- Whose prices the plaza and the group pages show. On the pricing page it is a view of its own (`open`); elsewhere it
-       waits behind a free button on the axis. Each provider is a setting: name at the left wall, switch at the right. -->
-  <component :is="open ? 'section' : 'details'" class="price-visibility" :class="!open && (unfolded ? 'ag-frameless' : 'ag-controls')" data-testid="provider-pricing-controls" :aria-label="open ? (zh ? '供应商报价展示' : 'Provider price visibility') : undefined" @toggle="unfolded = ($event.target as HTMLDetailsElement).open">
-    <!-- Closed it is one of the page's controls; open it ends in a frame, and the next one keeps a section's distance. -->
-    <summary v-if="!open">{{ zh ? '供应商报价展示' : 'Provider price visibility' }}<Icon name="chevronDown" size="xs" aria-hidden="true" /></summary>
+  <!-- Whose prices the plaza and the group pages show: a view of the pricing page, and behind a button under the plaza.
+       Each provider is a setting: name at the left wall, switch at the right. -->
+  <section class="price-visibility" data-testid="provider-pricing-controls" :aria-label="zh ? '供应商报价展示' : 'Provider price visibility'">
     <!-- Nothing was ever read: there is no last state to show, only the way to try again. -->
     <EmptyState v-if="error && !providers.length && !loading" class="price-visibility-body" role="alert" :title="zh ? '报价展示设置加载失败' : 'Could not load the price visibility settings'" retry @retry="load" />
     <div v-else class="ag-rooms price-visibility-body" style="--ag-rooms: 1">
@@ -36,10 +34,9 @@
       </div>
       <p v-if="policy.updated_at" class="price-visibility-line" role="status">{{ zh ? '上次保存' : 'Last saved' }} {{ new Date(policy.updated_at).toLocaleString(locale) }}</p>
     </div>
-  </component>
+  </section>
 </template>
 <script setup lang="ts">
-import Icon from '@/components/icons/Icon.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -49,7 +46,6 @@ import { useI18n } from 'vue-i18n'
 import { platformLabel } from '@/utils/platformColors'
 import { getPricingVisibility, setPricingVisibility, type PricingVisibility } from './api'
 const emit = defineEmits<{ changed: [] }>()
-defineProps<{ open?: boolean }>()
 const { t, locale } = useI18n()
 const fieldId = useId()
 const zh = computed(() => locale.value.startsWith('zh'))
@@ -60,7 +56,6 @@ const columns = computed(() => providers.value.length % 4 === 0 ? 4 : providers.
 const loading = ref(false)
 const saving = ref(false)
 const error = ref(false)
-const unfolded = ref(false)
 async function load() {
   loading.value = true
   try { const data = await getPricingVisibility(); if (!Array.isArray(data.providers) || !Array.isArray(data.policy?.hidden_providers)) throw new Error('Invalid visibility response'); policy.value = data.policy; providers.value = data.providers; error.value = false }
@@ -79,13 +74,6 @@ onMounted(load)
 </script>
 <style scoped>
 .price-visibility { min-width: 0; }
-/* Its word is a free button, at least as wide as those at the foot of the page, on the axis (contract: no bar from wall to wall on a
-   page); what it opens is a frame of its own under it. */
-:root body .price-visibility > summary:not(#ag):not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); box-sizing: border-box; width: fit-content; min-width: calc((100% - 2 * var(--ag-pad-room) - 3 * var(--ag-gap-group)) / 4); min-height: var(--ag-control); margin-inline: auto; padding: 0 var(--ag-space-05); border: var(--ag-line) solid var(--ag-rule) !important; font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); cursor: pointer; list-style: none; }
-:root body .price-visibility > summary:not(#ag):not(#ag)::before, .price-visibility > summary::-webkit-details-marker { content: none; display: none; }
-:root body .price-visibility > summary:hover:not(#ag) { background: var(--ag-hover); }
-.price-visibility[open] > summary > svg { transform: rotate(180deg); }
-:root body details.price-visibility > .price-visibility-body:not(#ag) { margin-top: var(--ag-gap-group); border: var(--ag-line) solid var(--ag-rule) !important; }
 .price-visibility-waiting { display: flex; align-items: center; min-height: var(--ag-band); }
 :root body .price-visibility-provider:not(#ag) { min-height: var(--ag-band); padding: var(--ag-space-02) var(--ag-space-06); }
 /* Fours, threes, else pairs: only pairs can leave one over, and it takes its row. */
@@ -99,5 +87,5 @@ onMounted(load)
   .price-visibility-line > .status-mark { margin-inline-end: var(--ag-gap-icon); }
   :root body .price-visibility-line > button:not(#ag) { min-height: var(--ag-control); margin-inline-start: var(--ag-gap-icon); }
 }
-@media (max-width: 767px) { :root body .price-visibility > summary:not(#ag):not(#ag) { width: 100%; } .price-visibility-providers { grid-template-columns: minmax(0, 1fr); } :root body .price-visibility-provider:not(#ag) { padding-inline: var(--ag-space-05); } }
+@media (max-width: 767px) { .price-visibility-providers { grid-template-columns: minmax(0, 1fr); } :root body .price-visibility-provider:not(#ag) { padding-inline: var(--ag-space-05); } }
 </style>

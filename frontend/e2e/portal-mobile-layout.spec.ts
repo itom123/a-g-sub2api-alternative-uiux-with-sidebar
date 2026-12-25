@@ -94,16 +94,16 @@ const health = { minimum_sample: 50, warning_error_rate: .05, critical_error_rat
 const config = { version: 1, enabled: true, refresh_interval_seconds: 60, platforms: [{ platform: 'openai', enabled: true, models: [] }], group_ids: [], ignored_error_categories: ['authentication'], health_thresholds: health }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme} 390px pricing canvas retains data geometry and the sticky header`, async ({ page }, info) => {
+  test(`${theme} 390px price dial retains data geometry and the sticky header`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await start(page, theme, 'zh', 'user')
     await page.route(url => url.pathname === '/api/v1/model-plaza', route => route.fulfill({ json: { code: 0, data: {
-      groups: [{ ...groups[0], models: [{ name: 'Synthetic pricing canvas', platform: 'openai', official_pricing: null,
+      groups: [{ ...groups[0], models: [{ name: 'synthetic-model', platform: 'openai', official_pricing: null,
         pricing: { billing_mode: 'token', input_price: 1e-6, output_price: 4e-6, cache_read_price: 1e-7, intervals: [] } }] }],
     } } }))
     await page.goto('/model-plaza', { waitUntil: 'domcontentloaded' })
-    await page.getByTestId('comparison-mode-3d').click()
-    const canvas = page.getByTestId('comparison-chart')
+    // The dial itself: before its prices a pale one stands in the same place.
+    const canvas = page.getByTestId('instrument-compass').locator('.ins-dial > svg')
     await expect(canvas).toBeVisible()
     const box = (await canvas.boundingBox())!
     expect(box.width, 'A data canvas must not inherit an icon width').toBeGreaterThan(250)

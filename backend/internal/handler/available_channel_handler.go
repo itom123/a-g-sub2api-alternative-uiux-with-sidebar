@@ -23,6 +23,7 @@ type AvailableChannelHandler struct {
 	channelService *service.ChannelService
 	apiKeyService  *service.APIKeyService
 	settingService *service.SettingService
+	plazaService   *service.ModelPlazaService
 }
 
 // NewAvailableChannelHandler 创建用户侧可用渠道 handler。
@@ -30,11 +31,13 @@ func NewAvailableChannelHandler(
 	channelService *service.ChannelService,
 	apiKeyService *service.APIKeyService,
 	settingService *service.SettingService,
+	plazaService *service.ModelPlazaService,
 ) *AvailableChannelHandler {
 	return &AvailableChannelHandler{
 		channelService: channelService,
 		apiKeyService:  apiKeyService,
 		settingService: settingService,
+		plazaService:   plazaService,
 	}
 }
 
@@ -105,6 +108,7 @@ type userPricingIntervalDTO struct {
 type userSupportedModel struct {
 	Name          string                     `json:"name"`
 	Platform      string                     `json:"platform"`
+	ServedModel   string                     `json:"served_model,omitempty"`
 	PricingHidden bool                       `json:"pricing_hidden,omitempty"`
 	Pricing       *userSupportedModelPricing `json:"pricing"`
 }
@@ -160,7 +164,18 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		return
 	}
 
+	plaza, err := h.plazaService.ListGroups(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	offers := make(map[int64][]service.PlazaModel, len(plaza))
+	for i := range plaza {
+		offers[plaza[i].ID] = plaza[i].Models
+	}
+
 	acceptLanguage := c.GetHeader("Accept-Language")
+	composite := make(map[int64]userAvailableGroup)
 	out := make([]userAvailableChannel, 0, len(channels))
 	for _, ch := range channels {
 		if ch.Status != service.StatusActive {
@@ -171,7 +186,16 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 			continue
 		}
 		localizeUserAvailableGroups(visibleGroups, acceptLanguage)
-		sections := buildPlatformSections(ch, visibleGroups)
+		// A composite group is not a part of one channel: it gets its own entry.
+		concrete := visibleGroups[:0]
+		for _, g := range visibleGroups {
+			if g.Platform == service.PlatformComposite {
+				composite[g.ID] = g
+			} else {
+				concrete = append(concrete, g)
+			}
+		}
+		sections := offeredSections(buildPlatformSections(ch, concrete), offers)
 		if len(sections) == 0 {
 			continue
 		}
@@ -182,6 +206,8 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		})
 	}
 
+	out = append(out, compositeChannels(composite, offers)...)
+
 	policy, err := h.settingService.GetProviderPricingVisibility(c.Request.Context())
 	if err != nil {
 		response.ErrorFrom(c, err)
@@ -190,6 +216,52 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 	redactChannelProviderPricing(out, policy)
 	c.Header("Cache-Control", "private, no-store")
 	response.Success(c, out)
+}
+
+// offeredSections keeps the models at least one group of the section offers, so
+// this page and the model plaza name the same ones.
+func offeredSections(sections []userChannelPlatformSection, offers map[int64][]service.PlazaModel) []userChannelPlatformSection {
+	for i := range sections {
+		offered := map[string]struct{}{}
+		for _, g := range sections[i].Groups {
+			for _, m := range offers[g.ID] {
+				offered[m.Name] = struct{}{}
+			}
+		}
+		kept := make([]userSupportedModel, 0, len(sections[i].SupportedModels))
+		for _, m := range sections[i].SupportedModels {
+			if _, ok := offered[m.Name]; ok {
+				kept = append(kept, m)
+			}
+		}
+		sections[i].SupportedModels = kept
+	}
+	return sections
+}
+
+// compositeChannels gives every composite group an entry of its own, with a
+// section for each provider that answers it.
+func compositeChannels(groups map[int64]userAvailableGroup, offers map[int64][]service.PlazaModel) []userAvailableChannel {
+	out := make([]userAvailableChannel, 0, len(groups))
+	for id, group := range groups {
+		byPlatform := map[string][]userSupportedModel{}
+		for _, m := range offers[id] {
+			byPlatform[m.Platform] = append(byPlatform[m.Platform], userSupportedModel{
+				Name: m.Name, Platform: m.Platform, ServedModel: m.ServedModel, Pricing: toUserPricing(m.Pricing),
+			})
+		}
+		sections := make([]userChannelPlatformSection, 0, len(byPlatform))
+		for platform, models := range byPlatform {
+			sections = append(sections, userChannelPlatformSection{Platform: platform, Groups: []userAvailableGroup{group}, SupportedModels: models})
+		}
+		if len(sections) == 0 {
+			sections = append(sections, userChannelPlatformSection{Platform: service.PlatformComposite, Groups: []userAvailableGroup{group}, SupportedModels: []userSupportedModel{}})
+		}
+		sort.Slice(sections, func(i, j int) bool { return sections[i].Platform < sections[j].Platform })
+		out = append(out, userAvailableChannel{Name: group.Name, Platforms: sections})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }
 
 // localizeUserAvailableGroups 把分组名称就地换成请求首选语言的版本。

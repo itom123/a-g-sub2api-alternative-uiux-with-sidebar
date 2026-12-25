@@ -70,226 +70,154 @@ async function noOverflow(page: Page) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`wide-range comparison is interactive and precise ${theme}`, async ({ page }, info) => {
+  test(`the dial holds the whole price list and is exact over six orders of magnitude ${theme}`, async ({ page }, info) => {
     await prepare(page, theme, true, 'user', 'zh')
     const observations = await fixtures(page)
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto('/model-plaza')
-    const explorer = page.getByTestId('price-comparison-explorer')
-    const chart = page.getByTestId('comparison-chart')
-    await expect(explorer).toBeVisible()
-    await expect(page.getByTestId('comparison-scale-log')).toHaveAttribute('aria-pressed', 'true')
-    await expect(explorer).toContainText('deepseek-low-test')
-    await expect(explorer).toContainText('claude-expensive-test')
-    await page.getByTestId('comparison-mode-3d').click()
-    await expect(page.getByTestId('comparison-series').first()).toBeVisible()
-    await noOverflow(page)
-    const initialYaw = await chart.getAttribute('data-yaw')
-    await chart.focus()
-    await page.keyboard.press('ArrowRight')
-    await expect(chart).not.toHaveAttribute('data-yaw', initialYaw!)
-    const zoom = await chart.getAttribute('data-zoom')
-    await page.getByTestId('comparison-zoom-in').click()
-    await expect(chart).not.toHaveAttribute('data-zoom', zoom!)
-    await page.getByTestId('comparison-reset').click()
-    await expect(chart).toHaveAttribute('data-yaw', initialYaw!)
-    await chart.scrollIntoViewIfNeeded()
-    const box = (await chart.boundingBox())!
-    if (info.project.name === 'phone') {
-      const client = await page.context().newCDPSession(page)
-      const mark = (await chart.locator('.cmp-hit').first().boundingBox())!
-      const start = { x: mark.x + mark.width / 2, y: mark.y + mark.height / 2 }
-      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
-      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x + 20, y: start.y }] })
-      await expect(chart).not.toHaveAttribute('data-yaw', initialYaw!)
-      const firstMove = await chart.getAttribute('data-yaw')
-      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x + 50, y: start.y }] })
-      await expect(chart).not.toHaveAttribute('data-yaw', firstMove!)
-      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      await client.detach()
-    } else {
-      await page.mouse.move(box.x + box.width * .35, box.y + box.height * .5)
-      await page.mouse.down()
-      await page.mouse.move(box.x + box.width * .55, box.y + box.height * .5, { steps: 6 })
-      await page.mouse.up()
+    const spokes = page.locator('.ins-dial-spoke')
+    await expect(spokes).toHaveCount(6)
+    // One view: nothing to switch to.
+    await expect(page.locator('main').getByRole('tab')).toHaveCount(0)
+    const phone = info.project.name === 'phone'
+    const point = async (name: string) => {
+      const spoke = page.locator(`.ins-dial-spoke[aria-label^="${name},"]`)
+      const box = (await spoke.locator('.ins-dial-cap').boundingBox())!
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      if (phone) await page.touchscreen.tap(at.x, at.y)
+      else await page.mouse.move(at.x, at.y)
+      await expect(spoke).toHaveAttribute('aria-selected', 'true')
     }
-    await expect(chart).not.toHaveAttribute('data-yaw', initialYaw!)
-    await page.getByTestId('comparison-reset').click()
-    await explorer.getByTestId('comparison-legend-item').filter({ hasText: 'deepseek-low-test' }).click()
-    await expect(page.getByTestId('comparison-selection-panel')).toContainText('¥0.00175')
-    await page.getByTestId('comparison-scale-linear').click()
-    await expect(page.getByTestId('comparison-scale-linear')).toHaveAttribute('aria-pressed', 'true')
-    await page.getByTestId('comparison-scale-log').click()
-    await page.screenshot({ path: info.outputPath(`price-3d-${theme}.png`), fullPage: true })
-    await page.getByTestId('comparison-mode-2d').click()
-    await expect(page.getByTestId('comparison-mode-2d')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByTestId('comparison-selection-panel')).toBeVisible()
-    expect(await explorer.locator('.cmp-flat-plot').evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true)
+    const who = page.locator('[data-place=who]'), pay = page.locator('[data-place=pay]')
+    await page.locator('.ins-dial').scrollIntoViewIfNeeded()
+    await page.waitForTimeout(900)
+    await point('deepseek-low-test')
+    await expect(who).toContainText('deepseek-low-test')
+    // ¥7 × $0.001 × 0.25, not rounded away.
+    await expect(pay).toContainText('¥0.0018')
+    await point('zero-personal-rate-test')
+    await expect(pay).toContainText('¥0')
+    await point('partially-priced-test')
+    await expect(pay).toContainText('—')
+    // A key goes on from the model that is shown, all the way round.
+    await spokes.and(page.locator('[tabindex="0"]')).focus()
+    const seen = new Set<string>()
+    for (let step = 0; step < 6; step++) { seen.add((await page.locator('.ins-dial-spoke[aria-selected=true]').getAttribute('data-ins'))!); await page.keyboard.press('ArrowRight') }
+    expect(seen.size).toBe(6)
     await noOverflow(page)
-    await page.screenshot({ path: info.outputPath(`price-2d-${theme}.png`), fullPage: true })
-    await page.getByTestId('pricing-view-table').click()
-    const details = page.getByTestId('pricing-detail-tables')
-    await expect(details).toBeVisible()
-    await expect(details).toContainText('zero-personal-rate-test')
-    const cache = details.locator('.pricing-cache-details').first()
-    // Missing cache write values never need an empty expanded card.
-    if (await cache.count()) {
-      await cache.locator('summary').click()
-      await expect(cache).toHaveAttribute('open', '')
-    }
-    await noOverflow(page)
-    await page.screenshot({ path: info.outputPath(`price-table-${theme}.png`), fullPage: true })
-    await page.getByTestId('pricing-view-compare').click()
-    await expect(page.getByTestId('comparison-mode-2d')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByTestId('comparison-selection-panel')).toContainText('deepseek-low-test')
+    await page.screenshot({ path: info.outputPath(`price-dial-${theme}.png`), fullPage: true })
     expect(observations.writes).toEqual([])
     expect(observations.monitoring).toEqual([])
     expect(errors).toEqual([])
   })
 
-  test(`redacted refresh removes a previously visible comparison ${theme}`, async ({ page }) => {
+  test(`a finger marks a model and it stays, a drag walks round the dial ${theme}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'Fingers only')
+    await prepare(page, theme, true, 'user', 'zh')
+    await fixtures(page)
+    await page.goto('/model-plaza')
+    await expect(page.locator('.ins-dial-spoke')).toHaveCount(6)
+    await page.locator('.ins-dial').scrollIntoViewIfNeeded()
+    await page.waitForTimeout(900)
+    const middle = async (name: string) => { const box = (await page.locator(`.ins-dial-spoke[aria-label^="${name},"] .ins-dial-cap`).boundingBox())!; return { x: box.x + box.width / 2, y: box.y + box.height / 2 } }
+    const shown = page.locator('[data-place=who] h3')
+    const from = await middle('gpt-test'), to = await middle('claude-expensive-test')
+    const client = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => client.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] })
+    await touch('touchStart', from)
+    await expect(shown).toHaveText('gpt-test')
+    // To the side first: up and down belongs to the page.
+    for (let step = 1; step <= 8; step++) await touch('touchMove', { x: from.x + (to.x - from.x) * step / 8, y: from.y + (to.y - from.y) * Math.max(0, step - 2) / 6 })
+    await expect(shown).toHaveText('claude-expensive-test')
+    await touch('touchEnd')
+    await page.waitForTimeout(400)
+    await expect(shown).toHaveText('claude-expensive-test')
+    await client.detach()
+  })
+
+  test(`redacted refresh removes a previously visible price ${theme}`, async ({ page }) => {
     await prepare(page, theme, true, 'user', 'zh')
     const observations = await fixtures(page)
     await page.goto('/model-plaza')
-    const explorer = page.getByTestId('price-comparison-explorer')
-    await expect(explorer).toContainText('claude-expensive-test')
+    const spoke = page.locator('.ins-dial-spoke[aria-label^="claude-expensive-test"]')
+    await expect(spoke).toHaveCount(1)
     observations.hideExpensive()
     await page.getByRole('button', { name: '刷新价格', exact: true }).click()
-    await expect(explorer).not.toContainText('claude-expensive-test')
+    await expect(spoke).toHaveCount(0)
+    // It is named, without a figure.
+    await expect(page.locator('.ins-undrawn')).toContainText('claude-expensive-test')
+    await expect(page.locator('.ins-undrawn')).not.toContainText('¥')
     expect(observations.writes).toEqual([])
   })
-}
 
-for (const layoutTheme of ['light', 'dark'] as const) test(`compact layouts remain legible at phone, tablet and wide desktop widths ${layoutTheme}`, async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'Extra responsive widths run once.')
-  await prepare(page, layoutTheme, true, 'user', 'zh')
-  await fixtures(page)
-  await page.goto('/model-plaza')
-  for (const width of [360, 768, 1024, 1920]) {
-    await page.setViewportSize({ width, height: 1000 })
-    await page.getByTestId('pricing-view-compare').click()
-    await page.getByTestId('comparison-mode-3d').click()
-    await expect(page.getByTestId('comparison-chart')).toBeVisible()
-    await noOverflow(page)
-    await page.getByTestId('pricing-view-table').click()
-    await expect(page.getByTestId('pricing-detail-tables')).toBeVisible()
-    await noOverflow(page)
-    const table = page.locator('table[aria-label="模型实付价格"]').first()
-    if (width >= 1280) {
-      const tableWidth = (await table.boundingBox())!.width
-      const identityWidth = (await table.locator('tbody td').first().boundingBox())!.width
-      expect(identityWidth / tableWidth).toBeLessThan(.28)
-    } else {
-      // Half a page and less: the name has its own line, the three prices stand under it in equal thirds.
-      const [identity, ...prices] = await table.locator('tbody tr').first().locator('td:visible').evaluateAll(cells => cells.map(cell => {
-        const box = cell.getBoundingClientRect()
-        return { top: box.top, bottom: box.bottom, width: box.width }
-      }))
-      expect(prices).toHaveLength(3)
-      for (const price of prices) {
-        expect(price.top).toBeGreaterThanOrEqual(identity!.bottom)
-        expect(Math.abs(price.width - prices[0]!.width)).toBeLessThanOrEqual(1)
-      }
-    }
-    await page.screenshot({ path: info.outputPath(`compact-table-${layoutTheme}-${width}.png`), fullPage: true })
-  }
-  await page.setViewportSize({ width: 1280, height: 1000 })
-  await page.getByTestId('pricing-view-compare').click()
-  await page.evaluate(() => { document.documentElement.style.zoom = '1.25' })
-  await noOverflow(page)
-  const workspace = (await page.getByTestId('pricing-workspace').boundingBox())!
-  expect(workspace.x + workspace.width).toBeLessThanOrEqual(1281)
-  await page.screenshot({ path: info.outputPath(`comparison-zoom125-${layoutTheme}.png`), fullPage: true })
-})
-
-for (const theme of ['light', 'dark'] as const) {
-  test(`expanded customer pricing controls wrap on portrait screens ${theme}`, async ({ page }, info) => {
-    await page.setViewportSize(info.project.name === 'phone' ? { width: 390, height: 844 } : { width: 820, height: 1280 })
+  test(`the dial keeps its names, corners and lists apart from 320 to 1920 ${theme}`, async ({ page }, info) => {
     await prepare(page, theme, true, 'user', 'zh')
-    const observations = await fixtures(page, portraitGroups(), true)
-    await page.goto('/model-plaza')
-    if (info.project.name === 'phone') await page.locator('.ag-phone-filters-toggle').click()
-    for (const name of ['供应商筛选', '分组筛选', '倍率筛选']) await expect(page.getByRole('button', { name })).toBeVisible()
-    const picker = page.getByTestId('comparison-model-picker')
-    await expect(picker).toBeHidden()
-    await page.getByTestId('comparison-open-picker').click()
-    const search = page.getByTestId('comparison-model-search').locator('input')
-    await search.fill(longModel)
-    await expect(page.getByTestId('comparison-model-option')).toHaveCount(9)
-    await page.getByTestId('comparison-selection-clear').click()
-    await page.getByTestId('comparison-model-option').first().check()
-    await expect(page.getByTestId('comparison-selection-panel')).toContainText(longModel)
-    await search.fill('')
-    await page.getByTestId('comparison-model-option').last().focus()
-    await expect(page.getByTestId('comparison-model-option').last()).toBeFocused()
-    expect(await picker.locator('.cmp-options').evaluate(element => element.scrollTop)).toBeGreaterThan(0)
-    for (const selector of ['.cmp-picker-tools', '.cmp-options', '.cmp-option']) {
-      expect(await picker.locator(selector).evaluateAll(elements => elements.every(element => element.scrollWidth <= element.clientWidth + 1))).toBe(true)
+    await fixtures(page, portraitGroups())
+    for (const width of info.project.name === 'phone' ? [320, 390] : [768, 1024, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/model-plaza')
+      await expect(page.locator('.ins-dial-spoke').first()).toBeVisible()
+      await page.waitForTimeout(700)
+      await noOverflow(page)
+      const faults = await page.evaluate(() => {
+        const out: string[] = []
+        const stage = document.querySelector('.ins-stage')!.getBoundingClientRect()
+        const dial = document.querySelector('.ins-dial > svg')!.getBoundingClientRect(), middle = { x: dial.left + dial.width / 2, y: dial.top + dial.height / 2 }
+        const scale = dial.width / 752, reach = 352 * scale
+        // No name leaves the dial.
+        for (const text of document.querySelectorAll<SVGTextElement>('.ins-dial-name')) {
+          const last = text.getNumberOfChars() - 1, from = text.getStartPositionOfChar(0).x, to = text.getEndPositionOfChar(last).x
+          if (Math.abs(to - from) > 126) out.push(`name ${text.textContent} ${Math.abs(to - from).toFixed(1)}`)
+        }
+        for (const corner of document.querySelectorAll<HTMLElement>('.ins-corner')) {
+          const box = corner.getBoundingClientRect()
+          if (box.left < stage.left - 1 || box.right > stage.right + 1) out.push(`${corner.dataset.place} leaves the frame`)
+          if (getComputedStyle(corner).position !== 'absolute') continue
+          const near = { x: Math.max(box.left, Math.min(middle.x, box.right)), y: Math.max(box.top, Math.min(middle.y, box.bottom)) }
+          if (Math.hypot(near.x - middle.x, near.y - middle.y) < reach - 6) out.push(`${corner.dataset.place} lies on the dial`)
+        }
+        return out
+      })
+      expect(faults, `${width}px`).toEqual([])
+      await page.screenshot({ path: info.outputPath(`price-dial-${theme}-${width}.png`), fullPage: true })
     }
-    await page.getByTestId('comparison-open-exact').click()
-    await expect(page.getByTestId('comparison-exact-data')).toContainText(longGroup)
-    expect(await page.locator('.cmp-data li').evaluateAll(elements => elements.every(element => element.scrollWidth <= element.clientWidth + 1))).toBe(true)
-    await page.getByTestId('comparison-mode-3d').click()
-    const diagramBox = (await page.locator('.cmp-diagram').boundingBox())!
-    const inspectorBox = (await page.getByTestId('comparison-selection-panel').boundingBox())!
-    // The chosen model's prices stand over the diagram, on the lines of its columns.
-    expect(inspectorBox.y + inspectorBox.height).toBeLessThanOrEqual(diagramBox.y + 2)
-    const legendDensity = await page.getByTestId('comparison-legend-item').first().evaluate(element => {
-      const words = document.createRange()
-      words.selectNodeContents(element.firstChild!)
-      return { height: element.getBoundingClientRect().height, contentHeight: words.getBoundingClientRect().height }
-    })
-    expect(legendDensity.height - legendDensity.contentHeight).toBeLessThanOrEqual(16)
-    await noOverflow(page)
-    await page.screenshot({ path: info.outputPath(`portrait-expanded-comparison-${theme}.png`), fullPage: true })
-
-    await page.getByTestId('pricing-view-table').click()
-    const priceTable = page.locator('.plaza-pricing-table').filter({ hasText: longModel }).first()
-    const row = priceTable.locator('tbody tr').first()
-    await row.locator('.pricing-cache-details summary').first().click()
-    await expect(row.locator('.pricing-cache-details').first()).toHaveAttribute('open', '')
-    // One panel is open at a time, and it says every tier it covers.
-    await expect(row).toContainText('272K')
-    await page.locator('section').filter({ has: priceTable }).getByRole('button', { name: '查看参考价', exact: true }).first().click()
-    await row.locator('.pricing-cache-details summary').last().click()
-    await expect(row.locator('.pricing-cache-details').last()).toHaveAttribute('open', '')
-    expect(await row.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
-    const labelSize = await row.locator('td[data-head]').first().evaluate(element => parseFloat(getComputedStyle(element, '::before').fontSize))
-    expect(labelSize).toBeGreaterThanOrEqual(12)
-    await noOverflow(page)
-    await page.screenshot({ path: info.outputPath(`portrait-expanded-cache-${theme}.png`), fullPage: true })
-
-    await page.goto('/available-channels')
-    const chip = page.locator('.models-groups-model-list [tabindex="0"]').filter({ hasText: longModel }).first()
-    await chip.focus()
-    const tooltip = page.getByRole('tooltip')
-    await expect(tooltip).toBeVisible()
-    const box = (await tooltip.boundingBox())!
-    const viewport = page.viewportSize()!
-    expect(box.x).toBeGreaterThanOrEqual(7)
-    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width - 7)
-    expect(box.y).toBeGreaterThanOrEqual(7)
-    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - 7)
-    await noOverflow(page)
-    await page.screenshot({ path: info.outputPath(`portrait-group-model-popover-${theme}.png`), fullPage: true })
-    expect(observations.writes).toEqual([])
-    expect(observations.monitoring).toEqual([])
+    // On a phone the names stand in the list, and a press opens the whole price list.
+    if (info.project.name === 'phone') {
+      await page.locator('.ins-dial-list button').first().click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.locator('.ins-sheet')).toBeVisible()
+      // The list hangs outside the page and still stands in its columns: names at one wall, prices at the other.
+      const lines = await dialog.locator('.ins-sheet tbody tr, .ins-offers button').evaluateAll(rows => rows.map(row => {
+        const first = row.firstElementChild!.getBoundingClientRect(), last = row.lastElementChild!.getBoundingClientRect(), box = row.getBoundingClientRect()
+        return { left: first.left - box.left, right: box.right - last.right, apart: last.left - first.right, wide: box.width }
+      }))
+      expect(lines.length).toBeGreaterThan(3)
+      for (const line of lines) {
+        expect(line.left).toBeLessThanOrEqual(1)
+        expect(line.right).toBeLessThanOrEqual(1)
+        expect(line.apart).toBeGreaterThanOrEqual(-1)
+        expect(line.wide).toBeGreaterThan(240)
+      }
+      await noOverflow(page)
+    }
   })
 
   test(`admin provider pricing disclosure stays legible on portrait screens ${theme}`, async ({ page }, info) => {
     await page.setViewportSize(info.project.name === 'phone' ? { width: 390, height: 844 } : { width: 720, height: 1280 })
     await prepare(page, theme, true, 'admin', 'zh')
     const observations = await fixtures(page, portraitGroups())
-    for (const path of ['/model-plaza', '/available-channels']) {
+    for (const path of ['/model-plaza']) {
       await page.goto(path)
       const controls = page.getByTestId('provider-pricing-controls')
-      await controls.locator('summary').click()
+      const opener = page.getByTestId('show-visibility')
+      await opener.click()
+      await expect(opener).toHaveAttribute('aria-expanded', 'true')
       await expect(controls.getByRole('switch')).toHaveCount(4)
       await expect(controls.getByRole('switch').first()).toHaveAttribute('aria-checked', 'true')
       await noOverflow(page)
       await page.screenshot({ path: info.outputPath(`portrait-admin-${path.slice(1)}-${theme}.png`), fullPage: true })
-      expect(await controls.locator('summary').evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(12)
+      expect(await opener.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(12)
       for (const button of await controls.getByRole('switch').all()) {
         expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(39)
       }

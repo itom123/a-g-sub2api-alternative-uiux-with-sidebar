@@ -27,6 +27,7 @@ async function fixtures(page:Page){
   else if(path==='/groups/available')data=[group]
   else if(path==='/groups/rates')data={}
   else if(path==='/admin/groups/all')data=[group]
+  else if(path==='/admin/channels/pricing/board')data={groups:[{...group,models:baseModels.map(model=>({...model,price_source:'litellm'}))}]}
   else if(path==='/admin/channels')data={items:[channel],total:1,page:1,page_size:20}
   else if(path==='/admin/channels/1'){if(route.request().method()==='PUT'){const body=route.request().postDataJSON();updates.push(body);Object.assign(channel,body)}data=channel}
   else if(path==='/admin/channels/model-pricing')data={...quote,found:true,billing_mode:'token',source_updated_at:'2026-12-10T12:00:00Z'}
@@ -35,9 +36,10 @@ async function fixtures(page:Page){
    monitorCalls.push(url)
    if(offline)return route.fulfill({status:503,json:{code:503,message:'offline'}})
    const now=Date.now(),at=new Date(now-60_000).toISOString()
-   const coverage={data_through:at,computed_at:at,aggregation_lag_seconds:60,bucket_seconds:60,coverage_complete:true}
+   const end=Math.ceil(now/3_600_000)*3_600_000,part=new Date(end-3_600_000).toISOString()
+   const coverage={requested_start:new Date(end-24*3_600_000).toISOString(),requested_end:new Date(end).toISOString(),data_through:at,computed_at:at,aggregation_lag_seconds:60,bucket_seconds:3600,coverage_complete:true}
    if(path.endsWith('/dimensions'))data={platforms:[{value:'openai',label:'OpenAI'}],groups:[group,{...group,id:10,name:'研究'}],models:[]}
-   else if(path.endsWith('/matrix'))data={coverage,group_by:'platform_group_model',items:[['gpt-working','healthy'],['gpt-failing','critical'],['gpt-new','unknown']].map(([model,state])=>({model,platform:'openai',group_id:9,group_name:'通用',metrics:metric,health:health(state),buckets:state==='unknown'?[]:[{bucket_start:at,metrics:metric,health:health(state)}]}))}
+   else if(path.endsWith('/matrix'))data={coverage,group_by:'platform_model',items:[['gpt-working','healthy'],['gpt-failing','critical'],['gpt-new','unknown']].map(([model,state])=>({model,platform:'openai',group_id:9,group_name:'通用',metrics:metric,health:health(state),buckets:state==='unknown'?[]:[{bucket_start:part,metrics:metric,health:health(state)}]}))}
    else throw new Error('Unexpected expanded monitoring request: '+path)
   }else if(path==='/currency')return route.fulfill({json:{cnyPerUsd:7,source:'fixture',rateDate:'2026-12-10',updatedAt:'2026-12-10T12:00:00Z',nextRefreshAt:'2099-01-01T00:00:00Z'}})
   else return route.fallback()
@@ -57,7 +59,7 @@ for (const theme of ['light', 'dark'] as const) for (const width of [320, 1440])
    await page.goto(path)
    await expect(page.locator('main.ag-workspace')).toBeVisible()
    await page.evaluate(() => document.fonts.ready)
-   if (name === 'availability') await expect(page.locator('.availability-row')).toHaveCount(3)
+   if (name === 'availability') await expect(page.locator('.ins-credits button')).toHaveCount(2)
    const tokens = await page.evaluate(() => {
     const root = getComputedStyle(document.documentElement)
     const body = getComputedStyle(document.body)
@@ -68,22 +70,18 @@ for (const theme of ['light', 'dark'] as const) for (const width of [320, 1440])
    await noOverflow(page)
    await page.screenshot({ path: info.outputPath(`shell-${name}-${theme}-${width}.png`), animations: 'disabled' })
   }
-  const shell = page.getByTestId('model-availability')
+  const shell = page.locator('main.ag-workspace')
   await expect(page.locator('.ag-app-header').getByRole('heading', { name: '模型状态' })).toBeVisible()
-  await expect(shell.getByRole('button', { name: '刷新状态', exact: true })).toBeVisible()
+  await expect(shell.getByRole('button', { name: '刷新', exact: true })).toBeVisible()
   const signal = await shell.evaluate(element => {
-   const label = element.querySelector<HTMLElement>('[data-state=issues] .availability-result strong')!
-   const root = getComputedStyle(document.documentElement)
-   const probe = document.createElement('span'); probe.style.setProperty('color',root.getPropertyValue('--ag-crit-ink'),'important'); document.body.append(probe)
+   const label = element.querySelector<HTMLElement>('.ins-state[data-state=issue]')!
+   const probe = document.createElement('span'); probe.style.setProperty('color', getComputedStyle(document.documentElement).getPropertyValue('--ag-crit-ink'), 'important'); document.body.append(probe)
    const expected = getComputedStyle(probe).color; probe.remove()
-   const second = element.querySelectorAll('.availability-row')[1]
-   return { actual:getComputedStyle(label).color, expected, rule:getComputedStyle(second,'::before').height }
+   return { actual: getComputedStyle(label).color, expected }
   })
   expect(signal.actual).toBe(signal.expected)
-  expect(signal.rule).toBe('1px')
-  await expect(shell.locator('#availability-basis')).toHaveCount(0)
-  const first = await shell.locator('.availability-row').first().boundingBox()
-  expect(first!.y).toBeLessThan(520)
+  // The first dial begins on the first screen.
+  expect((await shell.locator('.ins-plate').first().boundingBox())!.y).toBeLessThan(520)
   const { writeFile } = await import('node:fs/promises')
   await writeFile(info.outputPath('AG-shell-comparison.json'), JSON.stringify(proofs, null, 2))
  })
@@ -92,21 +90,20 @@ for(const theme of ['light','dark'] as const)for(const locale of ['zh','en'] as 
  test(`availability ${theme} ${locale} ${width}`,async({page},info)=>{
   await page.setViewportSize({width,height:900});await prepare(page,theme,true,'user',locale);const mock=await fixtures(page)
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
-  await page.goto('/monitor');const board=page.getByTestId('model-availability');await expect(board.locator('.availability-row')).toHaveCount(3)
-  await expect(board.locator('.availability-summary button').nth(1)).toContainText(locale === 'zh' ? '可用' : 'Up')
-  await expect(board.locator('.availability-summary button').nth(2)).toContainText(locale === 'zh' ? '异常' : 'Issues')
-  await expect(board.locator('.availability-summary button').nth(3)).toContainText(locale === 'zh' ? '待观测' : 'Unknown')
-  await expect(board.locator('[data-state=issues]')).toContainText('gpt-failing')
-  await expect(board.locator('[data-state=available]')).toContainText('gpt-working')
-  await expect(board.locator('[data-state=unknown]')).toContainText('gpt-new')
-  await expect(board.locator('#availability-basis')).toHaveCount(0)
-  const first=await board.locator('.availability-row').first().boundingBox();expect(first!.y).toBeLessThan(520)
+  await page.goto('/monitor');const board=page.locator('main.ag-workspace'),rows=board.locator('.ins-credits button');await expect(rows).toHaveCount(2)
+  await expect(board.getByRole('tab').nth(1)).toContainText(locale === 'zh' ? '可用' : 'Up')
+  await expect(board.getByRole('tab').nth(2)).toContainText(locale === 'zh' ? '异常' : 'Issues')
+  await expect(board.getByRole('tab')).toHaveCount(3)
+  // What needs a look stands first; a model without a request has no state and is left out.
+  await expect(rows.first()).toContainText('gpt-failing')
+  await expect(rows.last()).toContainText('gpt-working')
+  await expect(board).not.toContainText('gpt-new')
   await noOverflow(page);await page.screenshot({path:info.outputPath(`status-${theme}-${locale}-${width}.png`),fullPage:true})
   await audit(page, info, `status-audit-${theme}-${locale}-${width}`)
-  const search=board.getByRole('textbox');await search.fill('gpt-working');await expect(board.locator('.availability-row')).toHaveCount(1);await search.fill('')
-  await board.locator('.availability-group .select-trigger').click();await page.getByRole('option',{name:'通用',exact:true}).click();await expect.poll(()=>mock.monitorCalls.some(u=>u.searchParams.get('group_id')==='9')).toBe(true)
-  await expect(board.locator('[data-state=available]')).toHaveCount(1)
-  mock.offline();await board.getByRole('button',{name:locale==='zh'?'刷新状态':'Refresh status',exact:true}).click();await expect(board.getByRole('alert')).toBeVisible();await expect(board.locator('[data-state=stale]')).toHaveCount(3)
+  const search=board.getByRole('textbox');await search.fill('gpt-working');await expect(rows).toHaveCount(1);await search.fill('');await expect(rows).toHaveCount(2)
+  await board.locator('.ag-record-tools .select-trigger').click();await page.getByRole('option',{name:'通用',exact:true}).click();await expect.poll(()=>mock.monitorCalls.some(u=>u.searchParams.get('group_id')==='9')).toBe(true)
+  await expect(board.locator('.ins-state[data-state=ok]')).toHaveCount(1)
+  mock.offline();await board.getByRole('button',{name:locale==='zh'?'刷新':'Refresh',exact:true}).click();await expect(board.getByRole('alert')).toBeVisible();await expect(board.locator('.ins-state[data-state=old]')).toHaveCount(2)
   expect(mock.writes).toEqual([]);expect(mock.monitorCalls.every(u=>/\/(matrix|dimensions)$/.test(u.pathname))).toBe(true);expect(errors).toEqual([])
  })
 }
@@ -114,17 +111,17 @@ for(const theme of ['light','dark'] as const)for(const width of [390,1440]){
  test(`pricing control and maintenance ${theme} ${width}`,async({page},info)=>{
   await page.setViewportSize({width,height:1000});await prepare(page,theme,true,'admin','zh');const mock=await fixtures(page)
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
-  await page.goto('/admin/channels/pricing');await expect(page.getByTestId('standard-pricing-catalog')).toBeVisible()
+  await page.goto('/admin/channels/pricing');await expect(page.getByTestId('pricing-desk')).toBeVisible();await expect(page.locator('.ins-desk-models [data-ins]')).toHaveCount(2)
   await audit(page,info,`standard-pricing-audit-${theme}-${width}`)
-  await page.goto('/model-plaza?embedded=1');await page.getByTestId('pricing-view-table').click();await expect(page.locator('.plaza-pricing-table')).toBeVisible();await noOverflow(page)
+  await page.goto('/model-plaza?embedded=1');const dial=page.locator('.ins-dial-spoke');await expect(dial).toHaveCount(2);await noOverflow(page)
+  await audit(page,info,`plaza-audit-${theme}-${width}`)
   await page.screenshot({path:info.outputPath(`pricing-${theme}-${width}.png`),fullPage:true})
-  if(width<768)await page.locator('.ag-phone-filters-toggle').click();const providerFilter=page.getByRole('button',{name:'供应商筛选'});const choose=async(name:string)=>{await providerFilter.click();await page.getByRole('option',{name,exact:true}).click()}
-  await choose('Anthropic');await expect(page.locator('.plaza-pricing-table')).toContainText('claude-working');await expect(page.locator('.plaza-pricing-table')).not.toContainText('gpt-working');await choose('全部供应商')
-  const controls=page.getByTestId('provider-pricing-controls');await controls.locator('summary').click()
+  const provider=page.locator('.ins-dial-bow').filter({hasText:'Anthropic'});await provider.focus();await page.keyboard.press('Enter');await expect(dial).toHaveCount(1);await expect(dial).toHaveAttribute('data-ins','anthropic:claude-working');await page.keyboard.press('Enter');await expect(dial).toHaveCount(2)
+  const controls=page.getByTestId('provider-pricing-controls');const opener=page.getByTestId('show-visibility');await opener.click()
   const toggle=controls.getByRole('switch',{name:'OpenAI 展示报价'});await expect(toggle).toHaveAttribute('aria-checked','true');expect(mock.writes).toEqual([])
-  await toggle.click();await expect(toggle).toHaveAttribute('aria-checked','false');await expect(page.locator('.pricing-hidden-models')).toContainText('gpt-working')
-  await page.reload();await controls.locator('summary').click();await expect(toggle).toHaveAttribute('aria-checked','false')
-  await page.goto('/available-channels');await expect(page.getByTestId('provider-pricing-controls')).toBeVisible();await expect(page.locator('.configured-channel')).toHaveCount(1);await noOverflow(page)
+  await toggle.click();await expect(toggle).toHaveAttribute('aria-checked','false');await expect(page.locator('.ins-undrawn')).toContainText('gpt-working')
+  await page.reload();await opener.click();await expect(toggle).toHaveAttribute('aria-checked','false')
+  await page.goto('/available-channels');await expect(page.getByTestId('instrument-patch')).toBeVisible();await expect(page.locator('.ins-bay-side[data-side=in] button')).toHaveCount(1);await noOverflow(page);await audit(page,info,`groups-audit-${theme}-${width}`)
   await page.goto('/admin/channels/pricing?view=custom');await expect(page.locator('[data-testid=catalog-mode-custom]')).toHaveAttribute('aria-selected','true')
   await page.getByRole('button',{name:'维护报价',exact:true}).first().click()
   const update=page.getByRole('button',{name:'更新参考价',exact:true}).first();await expect(update).toBeVisible();await update.click();const preview=page.getByTestId('reference-price-preview');await expect(preview).toContainText('目录更新于')

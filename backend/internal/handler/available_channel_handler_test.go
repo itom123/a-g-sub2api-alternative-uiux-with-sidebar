@@ -271,3 +271,26 @@ func TestBuildPlatformSections_CompositeWithoutModelsKeepsEmptyCompositeSection(
 	require.Len(t, sections[0].Groups, 1)
 	require.Empty(t, sections[0].SupportedModels)
 }
+
+func TestCompositeChannels_OneEntryPerGroupWithAllItsProviders(t *testing.T) {
+	groups := map[int64]userAvailableGroup{31: {ID: 31, Name: "交响", Platform: service.PlatformComposite}}
+	offers := map[int64][]service.PlazaModel{31: {
+		{Name: "claude-opus-5-6", Platform: service.PlatformAnthropic},
+		{Name: "claude-sonnet-5-5", Platform: service.PlatformOpenAI, ServedModel: "gpt-6.2-sol"},
+	}}
+	out := compositeChannels(groups, offers)
+	require.Len(t, out, 1)
+	require.Equal(t, "交响", out[0].Name)
+	require.Len(t, out[0].Platforms, 2)
+	require.Equal(t, service.PlatformAnthropic, out[0].Platforms[0].Platform)
+	require.Equal(t, "gpt-6.2-sol", out[0].Platforms[1].SupportedModels[0].ServedModel)
+}
+
+func TestOfferedSections_DropsModelsNoGroupOffers(t *testing.T) {
+	sections := []userChannelPlatformSection{{
+		Platform: service.PlatformOpenAI, Groups: []userAvailableGroup{{ID: 1}, {ID: 2}},
+		SupportedModels: []userSupportedModel{{Name: "a"}, {Name: "b"}, {Name: "c"}},
+	}}
+	out := offeredSections(sections, map[int64][]service.PlazaModel{1: {{Name: "a"}}, 2: {{Name: "b"}}, 3: {{Name: "c"}}})
+	require.Equal(t, []userSupportedModel{{Name: "a"}, {Name: "b"}}, out[0].SupportedModels)
+}

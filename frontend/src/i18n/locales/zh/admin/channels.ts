@@ -50,7 +50,7 @@ export default {
     channels: {
       catalog: {
         viewMode: '定价视图',
-        standardMode: '标准定价',
+        standardMode: '配价台',
         customMode: '自定义渠道',
         visibilityMode: '报价展示',
         visibilityHint: '关闭后，客户看不到该供应商的报价；调用与计费不变。',

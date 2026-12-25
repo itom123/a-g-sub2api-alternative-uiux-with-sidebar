@@ -641,3 +641,43 @@ func TestResolveContextPricingSchedule_TimePricing(t *testing.T) {
 		require.Nil(t, sched.TimePricing)
 	})
 }
+
+func TestDeepSeekPeakIsAScheduleNotAPrice(t *testing.T) {
+	// A Wednesday, the same day seen from late UTC, and a Sunday: always the hours of a working day.
+	for _, now := range []time.Time{
+		time.Date(2026, time.December, 23, 5, 0, 0, 0, time.UTC),
+		time.Date(2026, time.December, 22, 23, 0, 0, 0, time.UTC),
+		time.Date(2026, time.December, 27, 5, 0, 0, 0, time.UTC),
+	} {
+		schedule := peakScheduleOf(now, deepseekPeakMultiplierAt)
+		require.NotNil(t, schedule)
+		require.Equal(t, "Asia/Shanghai", schedule.Timezone)
+		require.True(t, schedule.WeekdaysOnly)
+		require.Equal(t, []TimePricingPeriod{
+			{StartTime: "09:00", EndTime: "12:00", Multiplier: 2},
+			{StartTime: "14:00", EndTime: "18:00", Multiplier: 2},
+		}, schedule.Periods)
+	}
+	// A weekday on which billing asks no peak price is shown without one.
+	holiday := time.Date(2026, time.December, 23, 5, 0, 0, 0, time.UTC)
+	require.Nil(t, peakScheduleOf(holiday, func(time.Time) float64 { return 1 }))
+
+	peak := time.Date(2026, time.December, 25, 9, 18, 0, 0, time.UTC)
+	require.Equal(t, 2.0, deepseekPeakMultiplierAt(peak))
+	standard := deepseekStandardTime(peak)
+	require.Equal(t, time.Date(2026, time.December, 25, 5, 0, 0, 0, time.UTC), standard)
+	require.Equal(t, 1.0, deepseekPeakMultiplierAt(standard))
+	calm := time.Date(2026, time.December, 25, 11, 30, 0, 0, time.UTC)
+	require.Equal(t, calm, deepseekStandardTime(calm))
+}
+
+func TestResolveContextPricingSchedule_DeepSeekShowsTheStandardPrice(t *testing.T) {
+	bs := NewBillingService(&config.Config{}, nil)
+	group := &Group{ID: 31, Platform: PlatformComposite}
+	schedule, err := bs.ResolveContextPricingSchedule(context.Background(), NewModelPricingResolver(nil, bs), ContextPricingScheduleInput{Model: "deepseek-flash", Group: group, Platform: PlatformDeepseek})
+	require.NoError(t, err)
+	require.InDelta(t, deepseekFlashOffPeakInputPrice, *schedule.Tiers[0].Input, 1e-15)
+	require.InDelta(t, deepseekFlashOffPeakOutputPrice, *schedule.Tiers[0].Output, 1e-15)
+	// Read at the same clock: what the page says follows what billing does today.
+	require.Equal(t, peakScheduleOf(time.Now(), deepseekPeakMultiplierAt), schedule.TimePricing)
+}

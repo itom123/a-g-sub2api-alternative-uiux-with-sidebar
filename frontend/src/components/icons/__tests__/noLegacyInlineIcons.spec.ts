@@ -31,6 +31,11 @@ function isComparisonDataSvg(path: string, svg: string) {
     && root.includes('class="cmp-canvas"') && root.includes('data-testid="comparison-chart"')
 }
 
+/** The rulers, dials, clocks and wires of the model pages are drawn from prices and states; their glyphs stay <Icon>. */
+function isInstrumentPlot(path: string, svg: string) {
+  return path.includes('/features/model-instruments/') && /^<svg class="ins-plot"/.test(svg)
+}
+
 describe('interface icons', () => {
   it('keeps ordinary glyphs and other components outside the data-plot exception', () => {
     const path = '/src/features/pricing-comparison/PriceComparisonExplorer.vue'
@@ -39,6 +44,9 @@ describe('interface icons', () => {
     expect(isComparisonDataSvg(path, '<svg viewBox="0 0 24 24"><path /></svg>')).toBe(false)
     expect(isComparisonDataSvg('/src/components/common/Button.vue', plot)).toBe(false)
     expect(isComparisonDataSvg(path, '<svg><g class="cmp-canvas" data-testid="comparison-chart" /></svg>')).toBe(false)
+    expect(isInstrumentPlot('/src/features/model-instruments/views/PlazaRuler.vue', '<svg class="ins-plot"><path /></svg>')).toBe(true)
+    expect(isInstrumentPlot('/src/features/model-instruments/views/PlazaRuler.vue', '<svg viewBox="0 0 24 24"><path /></svg>')).toBe(false)
+    expect(isInstrumentPlot('/src/components/common/Button.vue', '<svg class="ins-plot"><path /></svg>')).toBe(false)
   })
 
   it('uses the shared loading symbol for pending actions and page loads', () => {
@@ -53,7 +61,7 @@ describe('interface icons', () => {
     for (const [path, source] of Object.entries(sources)) {
       if (brandFiles.some(file => path.endsWith(file))) continue
       for (const svg of templateOf(source).match(/<svg\b[\s\S]*?<\/svg>/g) ?? []) {
-        if (isComparisonDataSvg(path, svg) || allowedMarkers.some(marker => svg.includes(marker))) continue
+        if (isComparisonDataSvg(path, svg) || isInstrumentPlot(path, svg) || allowedMarkers.some(marker => svg.includes(marker))) continue
         offenders.push(`${path}: ${svg.slice(0, 120).replace(/\s+/g, ' ')}`)
       }
     }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"sort"
 	"strconv"
@@ -112,6 +113,17 @@ func (s *BillingService) ResolveContextPricingSchedule(ctx context.Context, reso
 		Resolver:       resolver,
 		Resolved:       resolved,
 	}
+	timePricing := resolvedTimePricingSchedule(resolved)
+	// The tiers are standard-hour prices. DeepSeek's own peak factor is built into
+	// the default price card, so without this the page showed twice the price for
+	// seven hours of a working day and did not say why.
+	if resolved.Source == PricingSourceLiteLLM && isDeepSeekModel(in.Model) {
+		now := timezone.Now()
+		req.PricingAt = deepseekStandardTime(now)
+		if timePricing == nil {
+			timePricing = peakScheduleOf(now, deepseekPeakMultiplierAt)
+		}
+	}
 	probe := func(tokens UsageTokens) (*CostBreakdown, error) {
 		r := req
 		r.Tokens = tokens
@@ -132,7 +144,46 @@ func (s *BillingService) ResolveContextPricingSchedule(ctx context.Context, reso
 	tiers = mergeEqualContextTiers(tiers)
 	applyContextTierLabels(tiers, plan)
 
-	return &ContextPricingSchedule{Basis: ContextPricingBasisWholeRequest, Tiers: tiers, TimePricing: resolvedTimePricingSchedule(resolved)}, nil
+	return &ContextPricingSchedule{Basis: ContextPricingBasisWholeRequest, Tiers: tiers, TimePricing: timePricing}, nil
+}
+
+// deepseekStandardTime returns now, or the last full hour before it without the
+// peak factor.
+func deepseekStandardTime(now time.Time) time.Time {
+	for deepseekPeakMultiplierAt(now) != 1 {
+		now = now.Truncate(time.Hour).Add(-time.Hour)
+	}
+	return now
+}
+
+// peakScheduleOf reads the peak hours from the billing rule itself, hour by hour
+// through the day of now. A weekday without a peak, such as a public holiday, has no
+// schedule. At a weekend the hours of an ordinary Monday are listed.
+func peakScheduleOf(now time.Time, multiplierAt func(time.Time) float64) *TimePricingSchedule {
+	shanghai := time.FixedZone("Asia/Shanghai", 8*3600)
+	today := now.In(shanghai)
+	day := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, shanghai)
+	if today.Weekday() == time.Saturday || today.Weekday() == time.Sunday {
+		day = time.Date(2026, time.January, 5, 0, 0, 0, 0, shanghai)
+	}
+	out := &TimePricingSchedule{Timezone: "Asia/Shanghai", WeekdaysOnly: true}
+	before := 1.0
+	for hour := 0; hour < 24; hour++ {
+		multiplier := multiplierAt(day.Add(time.Duration(hour) * time.Hour))
+		if multiplier != 1 {
+			end := fmt.Sprintf("%02d:00", hour+1)
+			if multiplier == before {
+				out.Periods[len(out.Periods)-1].EndTime = end
+			} else {
+				out.Periods = append(out.Periods, TimePricingPeriod{StartTime: fmt.Sprintf("%02d:00", hour), EndTime: end, Multiplier: multiplier})
+			}
+		}
+		before = multiplier
+	}
+	if len(out.Periods) == 0 {
+		return nil
+	}
+	return out
 }
 
 // resolvedTimePricingSchedule 列出计费会生效的分时倍率时段。

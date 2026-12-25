@@ -36,7 +36,8 @@ async function pricingFixtures(page: Page) {
       const all = [{ model: 'gpt-6.2-sol', platform: 'openai', pricing: standardPrice }]
       const items = all.filter(row => row.model.includes(search))
       data = { items, total: items.length, page: 1, page_size: 50 }
-    } else if (path === '/admin/channels') data = { items: [], total: 0, page: 1, page_size: 20 }
+    } else if (path === '/admin/channels/pricing/board') data = { groups: [] }
+    else if (path === '/admin/channels') data = { items: [], total: 0, page: 1, page_size: 20 }
     else if (path === '/model-plaza') data = { description: '', groups: [group, freeGroup] }
     else if (path === '/channels/available') data = [{ name: '公开模型', description: '按实际用量计费。', platforms: [{ platform: 'openai', groups: [group, freeGroup], supported_models: group.models }] }]
     else if (path === '/groups/rates') data = { 102: 0 }
@@ -52,19 +53,17 @@ for (const locale of ['en', 'zh'] as const) {
     await prepare(page, info.project.name === 'phone' ? 'light' : 'dark', true, 'user', locale)
     await pricingFixtures(page)
     await page.goto('/model-plaza')
-    // Shared selects, one for each fact with a choice: this catalogue has one provider, so groups and rates are left. On a
-    // phone they wait behind one named button. Opened, no choice of theirs is cut.
-    const menus = page.locator('[data-facet] .select-trigger')
-    await expect(menus).toHaveCount(2)
+    // One shared select for the group; the providers are chosen on the dial. Opened, no choice is cut.
+    const menus = page.locator('main .ag-record-tools .select-trigger')
+    await expect(menus).toHaveCount(1)
     for (const width of [320, 359, 360, 390, 639, 1024]) {
       await page.setViewportSize({ width, height: 900 })
-      if (!await menus.first().isVisible()) await page.locator('.ag-phone-filters-toggle').click()
       for (const menu of await menus.all()) {
         await menu.click()
-        await expect(page.getByRole('option').first()).toBeVisible()
-        await expect.poll(() => page.getByRole('option').evaluateAll(options => options.filter(option => option.scrollWidth > option.clientWidth + 1).map(option => option.textContent)), { message: 'Filter choices at ' + width + 'px' }).toEqual([])
+        await expect(page.locator('[role=option]:not(.ins-dial-spoke)').first()).toBeVisible()
+        await expect.poll(() => page.locator('[role=option]:not(.ins-dial-spoke)').evaluateAll(options => options.filter(option => option.scrollWidth > option.clientWidth + 1).map(option => option.textContent)), { message: 'Filter choices at ' + width + 'px' }).toEqual([])
         await page.keyboard.press('Escape')
-        await expect(page.getByRole('option')).toHaveCount(0)
+        await expect(page.locator('[role=option]:not(.ins-dial-spoke)')).toHaveCount(0)
       }
     }
   })
@@ -81,15 +80,21 @@ for (const theme of ['light', 'dark'] as const) {
     await prepare(page, theme, true, 'admin', 'zh')
     const observations = await pricingFixtures(page)
     await page.goto('/admin/channels/pricing')
-    const catalog = page.getByTestId('standard-pricing-catalog')
-    await expect(catalog).toBeVisible()
-    await expect(catalog).toContainText('gpt-6.2-sol')
-    await expect(catalog).toContainText('14')
-    await expect(catalog).toContainText('2026-12-10')
+    const board = page.getByTestId('pricing-board')
+    await expect(board).toBeVisible()
+    await page.getByTestId('desk-standard').click()
+    const catalog = page.getByTestId('pricing-desk')
+    await expect(catalog.locator('.ins-desk-models')).toContainText('gpt-6.2-sol')
+    if (testInfo.project.name === 'phone') await catalog.locator('.ins-desk-models [data-ins]').first().click()
+    const card = page.getByTestId('standard-card')
+    await expect(card).toContainText('¥14.00')
+    await expect(card).toContainText('$2')
+    await expect(board).toContainText('2026-12-10')
+    if (testInfo.project.name === 'phone') await page.keyboard.press('Escape')
     await expect(page.getByTestId('catalog-mode-standard')).toHaveAttribute('aria-selected', 'true')
     await page.getByTestId('catalog-mode-custom').click()
     await page.getByTestId('catalog-mode-standard').click()
-    await expect(catalog).toBeVisible()
+    await expect(board).toBeVisible()
     expect(observations.mutations).toEqual([])
     await noPageOverflow(page)
     await page.screenshot({ path: testInfo.outputPath(`admin-prices-${theme}.png`), fullPage: true })
