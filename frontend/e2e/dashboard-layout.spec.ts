@@ -64,19 +64,19 @@ const rows = [
   { platform: 'openai', model: 'observed-errors-only', metrics: { ...baseMetric, has_observation: true, error_rate: 1 }, health },
   { platform: 'openai', model: 'unobserved-model', metrics: baseMetric, health },
 ]
-async function monitorFixtures(page: Page) {
+async function monitorFixtures(page: Page, models = rows) {
   await prepare(page, 'light')
   await page.addInitScript(() => { if (window.__APP_CONFIG__) window.__APP_CONFIG__.compact_home_enabled = false })
   await page.route('**/api/v1/settings/public*', route => route.fulfill(fulfill({ ...settings, compact_home_enabled: false })))
   await page.route('**/api/v1/channel-monitor-v2/**', async route => {
     const path = new URL(route.request().url()).pathname
     const coverage = monitorCoverage()
-    if (path.endsWith('/models')) return route.fulfill(fulfill({ items: rows, coverage }))
-    if (path.endsWith('/matrix')) return route.fulfill(fulfill({ items: rows.map(row => ({ ...row, group_id: 1, group_name: 'Standard', buckets: row.metrics.has_observation ? [{ bucket_start: coverage.data_through, metrics: row.metrics, health }] : [] })), coverage, group_by: 'platform_group_model' }))
+    if (path.endsWith('/models')) return route.fulfill(fulfill({ items: models, coverage }))
+    if (path.endsWith('/matrix')) return route.fulfill(fulfill({ items: models.map(row => ({ ...row, group_id: 1, group_name: 'Standard', buckets: row.metrics.has_observation ? [{ bucket_start: coverage.data_through, metrics: row.metrics, health }] : [] })), coverage, group_by: 'platform_group_model' }))
     if (path.endsWith('/dimensions')) return route.fulfill(fulfill({ platforms: [], groups: [], models: [] }))
     return route.fulfill(fulfill({ config: { refresh_interval_seconds: 60 }, coverage, metrics: rows[0].metrics, health, trend: [] }))
   })
-  await page.route('**/api/v1/model-plaza*', route => route.fulfill(fulfill({ groups: [{ id: 1, name: 'Standard', platform: 'openai', models: rows.map(row => ({ name: row.model, platform: row.platform })) }] })))
+  await page.route('**/api/v1/model-plaza*', route => route.fulfill(fulfill({ groups: [{ id: 1, name: 'Standard', platform: 'openai', models: models.map(row => ({ name: row.model, platform: row.platform })) }] })))
   await page.route('**/api/v1/channels/available*', route => route.fulfill(fulfill([{ name: 'Standard', platforms: [{ platform: 'openai', groups: [{ id: 1 }] }] }])))
 }
 // The home page no longer lists models (owner, 6 December 2026: the public home is the IP check only); the monitor keeps
@@ -94,6 +94,20 @@ test('the monitor preserves redacted and error-only traffic', async ({ page }) =
   await expect(board).not.toContainText('unobserved-model')
   await expect(board).not.toContainText('100.0%')
   await noOverflow(page)
+})
+
+// Owner, 25 December 2026: the end of a very long name touched the mark of its state.
+test('a long model name ends before the state beside it', async ({ page }, info) => {
+  await monitorFixtures(page, rows.slice(0, 2).map(row => ({ ...row, model: `${row.model}-extended-thinking-long-context-preview-20261224-with-a-name-that-never-ends` })))
+  await page.goto('/monitor', { waitUntil: 'networkidle' })
+  const list = page.getByTestId('instrument-clock').locator('.ins-credits button')
+  for (const width of info.project.name === 'phone' ? [320, 390] : [1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(list).toHaveCount(2)
+    const gaps = await list.evaluateAll(all => all.map(row => Math.round(row.querySelector('.ins-state')!.getBoundingClientRect().left - row.querySelector('.ins-name-id')!.getBoundingClientRect().right)))
+    for (const gap of gaps) expect(gap, `${width}px`).toBeGreaterThanOrEqual(16)
+    await noOverflow(page)
+  }
 })
 for (const lastUsed of [undefined, '2026-10-18T15:42:00Z']) {
   test(`workspace activity timestamp ${lastUsed || 'absent'}`, async ({ page }) => {
