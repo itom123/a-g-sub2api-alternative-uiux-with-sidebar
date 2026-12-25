@@ -78,3 +78,14 @@ describe('RowActions', () => {
     expect(wrapper.find('[data-testid="row-actions"]').exists()).toBe(false)
   })
 })
+
+it('tells its table when the actions are said in words, and takes it back', async () => {
+  const wrapper = mount({
+    components: { RowActions }, props: ['words'], setup: () => ({ actions: [action('a')] }),
+    template: '<table><tbody><tr v-for="n in 2" :key="n"><td><RowActions :actions="actions" :words="words" /></td></tr></tbody></table>',
+  }, { props: { words: true } })
+  await wrapper.vm.$nextTick()
+  expect(wrapper.attributes()).toHaveProperty('data-action-words')
+  await wrapper.setProps({ words: false })
+  expect(wrapper.attributes()).not.toHaveProperty('data-action-words')
+})

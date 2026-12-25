@@ -4010,7 +4010,7 @@ onMounted(() => {
   :root body .groups-list :deep(td .ag-group-usage:not(#ag):not(#ag):not(#ag)), :root body .groups-list :deep(td .ag-group-usage > span:not(#ag):not(#ag):not(#ag)) { font-size: var(--ag-type-caption); }
 }
 /* With the number or the platform switched on the list is as wide as its words: a long name leaves the amounts their room. */
-:root body .groups-list :deep(table:has(th:nth-child(10)) td .group-name) { max-width: 240px; }
+:root body .groups-list :deep(table[data-cols~='10'] td .group-name) { max-width: 240px; }
 .group-name { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--ag-gap-icon); }
 .group-name:has(> svg) { grid-template-columns: 16px minmax(0, 1fr); }
 .group-route { display: flex; align-items: center; justify-content: center; gap: var(--ag-space-03); max-width: 100%; min-width: 0; }

@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport :to="floatingLayer()">
     <div v-if="paletteOpen" class="ag-palette-scrim" data-testid="command-palette" @mousedown.self="close">
       <div
         ref="panelRef"
@@ -59,6 +59,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'

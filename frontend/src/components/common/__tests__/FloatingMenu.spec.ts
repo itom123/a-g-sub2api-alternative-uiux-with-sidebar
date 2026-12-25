@@ -58,7 +58,9 @@ describe('FloatingMenu', () => {
     await openMenu()
 
     const menu = panel()
-    expect(menu?.parentElement).toBe(document.body)
+    expect(menu?.parentElement).toBe(document.getElementById('ag-layer'))
+    // Last in body, so that opening it restyles nothing else (utils/floatingLayer.ts).
+    expect(document.body.lastElementChild).toBe(menu?.parentElement)
     expect(menu?.classList.contains('menu-look')).toBe(true)
     expect(menu?.getAttribute('role')).toBe('menu')
     expect(menu?.getAttribute('aria-label')).toBe('Columns')

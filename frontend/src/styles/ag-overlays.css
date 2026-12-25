@@ -109,6 +109,8 @@
 
 /* ===================================================================== 3. Date range: two columns of rooms, two dates, one way out */
 :root body .date-picker-dropdown:not(#ag) { width: min(384px, calc(100vw - 32px)); overflow: hidden auto; }
+/* Beside a phone's sheet it is as wide as its trigger: useFloatingPanel sets that as the least width. */
+@media (min-width: 641px) { :root body .date-picker-dropdown:not(#ag) { width: 0; } }
 :root body .date-picker-presets:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; padding: 0; background: var(--ag-wall); }
 :root body .date-picker-preset:not(#ag) { min-height: var(--ag-control); margin: 0; padding: 0 var(--ag-space-03); border: 0 !important; background: var(--ag-paper); font-size: var(--ag-type-body); text-align: center; }
 :root body .date-picker-preset:last-child:nth-child(odd):not(#ag) { grid-column: 1 / -1; }

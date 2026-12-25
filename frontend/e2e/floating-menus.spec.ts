@@ -223,6 +223,40 @@ test.describe('floating menus stay on screen', () => {
     })
   }
 
+  // Owner, 25 December 2026: "clicking some toggles drift pixel". The date panel was 320px under a wider trigger and slid
+  // 8px while it opened; every list was rounded to a whole pixel under a trigger that stood on half a one.
+  test('a list keeps the walls of its trigger from the first frame', async ({ page }, info) => {
+    desktopOnly(info)
+    await page.setViewportSize({ width: 1603, height: 900 })
+    await prepare(page, 'light', true, 'admin', 'zh')
+    await page.goto('/admin/dashboard')
+    const triggers = page.getByTestId('dashboard-chart-controls').locator('.date-picker-trigger, .select-trigger')
+    await expect(triggers).toHaveCount(2)
+    for (const index of [0, 1]) {
+      const frames = await triggers.nth(index).evaluate((trigger: HTMLElement) => new Promise<number[][]>((resolve) => {
+        const seen: number[][] = []
+        const look = () => {
+          const panel = document.querySelector('.date-picker-dropdown, .select-dropdown-portal')
+          if (panel) {
+            const box = panel.getBoundingClientRect(), field = trigger.getBoundingClientRect()
+            seen.push([box.left - field.left, box.right - field.right, box.top - field.bottom])
+          }
+          if (seen.length < 15) requestAnimationFrame(look)
+          else resolve(seen)
+        }
+        trigger.click()
+        requestAnimationFrame(look)
+      }))
+      // The panel lies on the trigger's own lower line (-1); left and right are the trigger's.
+      for (const [left, right, top] of frames) {
+        expect(Math.abs(left!)).toBeLessThan(0.1)
+        expect(Math.abs(right!)).toBeLessThan(0.1)
+        expect(Math.abs(top! + 1)).toBeLessThan(0.1)
+      }
+      await page.keyboard.press('Escape')
+    }
+  })
+
   test('menus inside the users table escape its scroll box', async ({ page }, info) => {
     desktopOnly(info)
     test.setTimeout(90_000)

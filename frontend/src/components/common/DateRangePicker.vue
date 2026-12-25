@@ -26,7 +26,7 @@
 
     <!-- Teleported and placed by useFloatingPanel: inside the visible screen at every width from the tablet up, and
          scrolled within itself on a short screen. On phones (640px and under) it is goblin.css's bottom sheet. -->
-    <Teleport to="body">
+    <Teleport :to="floatingLayer()">
     <Transition name="date-picker-dropdown">
       <div v-if="isOpen" ref="dropdownRef" :id="panelId" role="dialog" :aria-label="t('dates.selectDateRange')" class="date-picker-dropdown" data-testid="date-range-panel" @keydown="onPanelKeydown">
         <!-- Quick presets -->
@@ -85,6 +85,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import { ref, computed, useId, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
@@ -121,7 +122,7 @@ const triggerRef = ref<HTMLButtonElement | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
 
 // Phones get the stylesheet's bottom sheet (goblin.css, max-width 640px); wider screens get a panel under the trigger,
-// right-aligned to it and moved inside the screen where that would cross an edge (narrow-view audit, 6 December).
+// as wide as it and moved inside the screen where that would cross an edge (narrow-view audit, 6 December).
 const SHEET_QUERY = '(max-width: 640px)'
 const phoneSheet = ref(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(SHEET_QUERY).matches)
 let sheetQuery: MediaQueryList | null = null
@@ -131,7 +132,9 @@ useFloatingPanel({
   open: isOpen,
   anchor: containerRef,
   panel: dropdownRef,
-  width: 320,
+  // As wide as its trigger, like every other list; 288px is the least two dates need.
+  width: 'anchor',
+  minWidth: 288,
   align: 'end',
   enabled: () => !phoneSheet.value
 })
@@ -415,15 +418,14 @@ onUnmounted(() => {
 .date-picker-dropdown { @apply absolute left-0 z-[100] min-w-[320px] overflow-hidden; }
 .date-picker-label { @apply block; }
 
-/* It opens as a small part does, from a little above. */
+/* It fades in like every menu (motion fast-02). It does not slide: its walls are the trigger's from the first frame. */
 .date-picker-dropdown-enter-active,
 .date-picker-dropdown-leave-active {
-  transition: opacity var(--ag-moderate-01) var(--ag-ease), transform var(--ag-moderate-01) var(--ag-ease);
+  transition: opacity var(--ag-fast-02) var(--ag-ease-in);
 }
 
 .date-picker-dropdown-enter-from,
 .date-picker-dropdown-leave-to {
   opacity: 0;
-  transform: translateY(-8px);
 }
 </style>

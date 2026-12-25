@@ -3,7 +3,7 @@
        placed by useFloatingPanel, so it always lies inside the visible screen: never cut by the screen's edge or by a
        table's scroll box, and never taller than the room it opens into (the list scrolls inside instead).
        Callers keep their own classes for the look; the menu owns position, outside click, Escape and focus. -->
-  <Teleport to="body">
+  <Teleport :to="floatingLayer()">
     <div
       v-if="open"
       :id="id"
@@ -25,6 +25,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { MENU_FOCUSABLE, navigateMenu } from '@/utils/menuNavigation'
 import { useFloatingPanel, type FloatingWidth } from '@/composables/useFloatingPanel'

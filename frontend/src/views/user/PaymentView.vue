@@ -174,7 +174,7 @@
       </div>
     </BaseDialog>
     <!-- The help picture, full size -->
-    <Teleport to="body">
+    <Teleport :to="floatingLayer()">
       <Transition name="modal">
         <div v-if="previewImage" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70" role="dialog" aria-modal="true" @click="previewImage = ''">
           <img :src="previewImage" alt="" class="pay-help-large" />
@@ -185,6 +185,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import { subscriptionWeeklyCopy } from '@/utils/subscriptionDisplay'
 import PageLoading from '@/components/common/PageLoading.vue'
 import { cnyNumber, groupReading, toCny } from '@/utils/currency'

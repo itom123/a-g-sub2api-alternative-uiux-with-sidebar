@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport :to="floatingLayer()">
     <!-- Notifications as terminal lines (owner, 6 December 2026: notifications redesigned with the login, "cooler"): one
        dark strip in both themes with an ASCII tag in the state's colour — [ok], [x], [!], [i] — the message, a close
        control and a 2px timer line. A strip glitches in (a sideways tear that settles) and folds away. -->
@@ -28,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import { computed, getCurrentInstance } from 'vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useAppStore } from '@/stores/app'

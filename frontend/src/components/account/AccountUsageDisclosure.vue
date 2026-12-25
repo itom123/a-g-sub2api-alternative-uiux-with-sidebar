@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import Icon from '@/components/icons/Icon.vue'
 import { isPhoneWidth } from '@/composables/usePhoneWidth'
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowReactive, useId, watch } from 'vue'
@@ -185,7 +186,7 @@ onBeforeUnmount(removeListeners)
       <span class="ag-usage-glance-more" aria-hidden="true"><Icon name="chevronDown" size="sm" /></span>
     </button>
     <!-- Phones open the details in place, inside the card (owner, 7 December 2026); wider screens keep the anchored panel. -->
-    <Teleport to="body" :disabled="!open || inline">
+    <Teleport :to="floatingLayer()" :disabled="!open || inline">
       <div
         ref="content"
         :id="panelId"

@@ -145,12 +145,12 @@
 /* Second-level tabs, under the tabs of a hub and inside a dialog, are lines, never folders in folders (Carbon, Tabs: "line
    tabs" inside a component): words on one soft line, the chosen one with the zone's 2px bar on it. The frame under them is
    whole again and stands 16px away; in a dialog the line is the wall of the room below. */
-:root body :is(.ag-workspace:has(.ag-hub-tabs), .modal-body) .ag-view-tabs:not(#ag):not(#ag) { gap: 0; border-bottom: var(--ag-line) solid var(--ag-wall) !important; background: var(--ag-paper); }
-:root body :is(.ag-workspace:has(.ag-hub-tabs), .modal-body) .ag-view-tab:not(#ag):not(#ag):not(#ag) { margin-bottom: 0; border: 0 !important; background: transparent !important; }
-:root body :is(.ag-workspace:has(.ag-hub-tabs), .modal-body) .ag-view-tab[aria-selected='true']:not(#ag):not(#ag)::before { inset: auto 0 -1px; }
-:root body :is(.ag-workspace:has(.ag-hub-tabs), .modal-body) .ag-view-tab[aria-selected='false']:hover:not(#ag):not(#ag):not(#ag) { background: var(--ag-hover) !important; }
-:root body .ag-workspace:has(.ag-hub-tabs) .ag-view-tabs + *:not(#ag):not(#ag):not(#ag):not(#ag) { margin-top: var(--ag-gap-group); }
-:root body .ag-workspace:has(.ag-hub-tabs) :is(.ag-set, .ag-part, .ag-set > .ag-sections, .ag-part > .ag-sections) > .ag-view-tabs + :not(.ag-title-card, .ag-view-tabs, .ag-record-toolbar, .ag-controls, .ag-tool-room, .ag-tool-band, .ag-floor, .ag-part, .ag-sections, .ag-frameless, .table-page-layout, .sr-only):not(#ag):not(#ag):not(#ag):not(#ag) { border-top: var(--ag-line) solid var(--ag-rule) !important; }
+:root body :is(.ag-workspace > .ag-hub-tabs ~ *, .modal-body) .ag-view-tabs:not(#ag):not(#ag) { gap: 0; border-bottom: var(--ag-line) solid var(--ag-wall) !important; background: var(--ag-paper); }
+:root body :is(.ag-workspace > .ag-hub-tabs ~ *, .modal-body) .ag-view-tab:not(#ag):not(#ag):not(#ag) { margin-bottom: 0; border: 0 !important; background: transparent !important; }
+:root body :is(.ag-workspace > .ag-hub-tabs ~ *, .modal-body) .ag-view-tab[aria-selected='true']:not(#ag):not(#ag)::before { inset: auto 0 -1px; }
+:root body :is(.ag-workspace > .ag-hub-tabs ~ *, .modal-body) .ag-view-tab[aria-selected='false']:hover:not(#ag):not(#ag):not(#ag) { background: var(--ag-hover) !important; }
+:root body .ag-workspace > .ag-hub-tabs ~ * .ag-view-tabs + *:not(#ag):not(#ag):not(#ag):not(#ag) { margin-top: var(--ag-gap-group); }
+:root body .ag-workspace > .ag-hub-tabs ~ * :is(.ag-set, .ag-part, .ag-set > .ag-sections, .ag-part > .ag-sections) > .ag-view-tabs + :not(.ag-title-card, .ag-view-tabs, .ag-record-toolbar, .ag-controls, .ag-tool-room, .ag-tool-band, .ag-floor, .ag-part, .ag-sections, .ag-frameless, .table-page-layout, .sr-only):not(#ag):not(#ag):not(#ag):not(#ag) { border-top: var(--ag-line) solid var(--ag-rule) !important; }
 /* In a stack of a dialog the 1px gap is already the line. */
 :root body .modal-body :is(.ag-sections, .ag-rooms) > .ag-view-tabs:not(#ag):not(#ag):not(#ag) { border-bottom: 0 !important; }
 /* On a phone, tabs that need two rows are equal cells parted by soft walls; the chosen one is paper under the bar. */
@@ -159,8 +159,8 @@
   :root body .ag-view-tabs:has(> :nth-child(4)) > .ag-view-tab:not(#ag):not(#ag) { margin-bottom: 0; border-inline: 0 !important; }
   /* These cells have no side lines, so the bar ends with its cell. In a dialog and under a hub they keep their walls too. */
   :root body .ag-view-tabs:has(> :nth-child(4)) > .ag-view-tab[aria-selected='true']:not(#ag):not(#ag)::before { inset-inline: 0; }
-  :root body :is(.ag-workspace:has(.ag-hub-tabs), .modal-body) .ag-view-tabs:has(> :nth-child(4)):not(#ag):not(#ag) { gap: var(--ag-gap-wall); background: var(--ag-wall); }
-  :root body :is(.ag-workspace:has(.ag-hub-tabs), .modal-body) .ag-view-tabs:has(> :nth-child(4)) > .ag-view-tab:not(#ag):not(#ag):not(#ag) { background: var(--ag-paper) !important; }
+  :root body :is(.ag-workspace > .ag-hub-tabs ~ *, .modal-body) .ag-view-tabs:has(> :nth-child(4)):not(#ag):not(#ag) { gap: var(--ag-gap-wall); background: var(--ag-wall); }
+  :root body :is(.ag-workspace > .ag-hub-tabs ~ *, .modal-body) .ag-view-tabs:has(> :nth-child(4)) > .ag-view-tab:not(#ag):not(#ag):not(#ag) { background: var(--ag-paper) !important; }
   /* "Content moderation" on one line in half a phone. */
   :root body .ag-hub-tabs > *:not(#ag) { padding-inline: var(--ag-space-03) !important; }
 }
@@ -331,7 +331,7 @@
 /* Decisions in words. */
 :root body .ag-row-actions[data-words] > .ag-row-action:not(#ag) { gap: var(--ag-space-03); width: auto; min-width: 0; padding-inline: var(--ag-space-03) !important; }
 :root body .ag-row-actions[data-words] > .ag-row-action:last-child:not(#ag) { margin-inline-end: calc(var(--ag-space-03) * -1); }
-:root body :is(.ag-set, .ag-sections) .table-wrapper table:has(.ag-row-actions[data-words]) tr > [data-column='actions']:not(#ag):not(#ag) { width: 240px; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper table[data-action-words] tr > [data-column='actions']:not(#ag):not(#ag) { width: 240px; }
 @media (max-width: 1279px) {
   .ag-module-table, .ag-module-table > tbody { display: block; }
   .ag-module-table > :is(thead, colgroup) { display: none; }
@@ -374,7 +374,7 @@
 :root body .ag-tool-room .select-value:not(#ag) { flex: 1 1 auto; min-width: 0; text-align: start; }
 
 /* Rows (Carbon, Data table). Up to nine columns share the frame evenly; the first holds the name and takes two shares. */
-:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper table:not(:has(th:nth-child(10))):not(#ag) { width: 100%; min-width: 0; table-layout: fixed; }
+:root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper table:not([data-cols~='10']):not(#ag) { width: 100%; min-width: 0; table-layout: fixed; }
 :root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper.table-wrapper :is(th, td):not(#ag) { height: var(--ag-row-list-tall); padding: var(--ag-space-03) !important; border-inline: 0 !important; border-bottom-color: var(--ag-wall) !important; text-align: center; vertical-align: middle; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 /* A list whose records are one line each (Carbon: 48px; 64px only for two lines). DataTable `lines`. */
 :root body :is(.ag-set, .ag-sections, .modal-body) .table-wrapper[data-lines='1'] td:not(#ag):not(#ag) { height: var(--ag-row-list); }
@@ -721,12 +721,12 @@
 :root body .ag-floor[data-bleed] > .btn:not(#ag):not(#ag) { min-height: var(--ag-band); border: 0 !important; }
 :root body :is(.ag-set, .modal-content) .btn:disabled:not(#ag):not(#ag) { border: var(--ag-line) solid var(--ag-wall) !important; opacity: 1 !important; background: var(--ag-paper) !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-off-share), transparent) !important; }
 /* A setting is a pair: its name on the left wall, its switch on the right. Settings stand on one line pitch. */
-:root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch):not(.ag-tool-room, .ag-title-side):not(#ag) { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--ag-space-05); min-height: var(--ag-control); border-radius: 0; }
+:root body :is(.ag-set, .modal-body) .flex[data-switch-row]:not(.ag-tool-room, .ag-title-side):not(#ag) { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--ag-space-05); min-height: var(--ag-control); border-radius: 0; }
 :root body :is(.ag-set, .modal-body) .flex > .ag-switch:not(#ag) { flex: none; }
 /* What a switch does, when its name does not say it, shows on touch and focus like any other hint. */
-:root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch) > div:has(> :is(label, h3, h4, p, span) + p):not(#ag) { position: relative; flex: 1; min-width: 0; }
-:root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch) > div > :is(label, h3, h4, p, span) + p:not([class*='text-red'], [class*='text-amber'], [data-keep]):not(#ag) { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; max-width: 56ch; margin: 0; padding: var(--ag-space-03) var(--ag-space-04); background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); opacity: 0; pointer-events: none; }
-:root body :is(.ag-set, .modal-body) .flex:has(> .ag-switch):is(:hover, :has(:focus-visible)) > div > :is(label, h3, h4, p, span) + p:not(#ag) { opacity: 1; transition: opacity 0s 400ms; }
+:root body :is(.ag-set, .modal-body) .flex[data-switch-row] > div:has(> :is(label, h3, h4, p, span) + p):not(#ag) { position: relative; flex: 1; min-width: 0; }
+:root body :is(.ag-set, .modal-body) .flex[data-switch-row] > div > :is(label, h3, h4, p, span) + p:not([class*='text-red'], [class*='text-amber'], [data-keep]):not(#ag) { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; max-width: 56ch; margin: 0; padding: var(--ag-space-03) var(--ag-space-04); background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); opacity: 0; pointer-events: none; }
+:root body :is(.ag-set, .modal-body) .flex[data-switch-row]:is(:hover, :has(:focus-visible)) > div > :is(label, h3, h4, p, span) + p:not(#ag) { opacity: 1; transition: opacity 0s 400ms; }
 /* A line of small readings anywhere on a page is a row of equal rooms, centred. */
 :root body .ag-reading-grid dl:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 50% - 1px), 1fr)); gap: 1px; margin: 0; background: var(--ag-wall); }
 :root body .ag-reading-grid .reading-cell:not(#ag) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ag-space-02); min-height: var(--ag-space-12); padding: var(--ag-space-05); border: 0 !important; background: var(--ag-paper); text-align: center; }
@@ -751,8 +751,8 @@
 :is(.ag-section, .ag-plot-room) > .ag-title-card:not(:has(> .ag-title-side > *)) > .ag-title-side { display: none; }
 :is(.ag-section, .ag-plot-room) > .ag-title-card:not(:has(> .ag-title-side > *)) > :is(h2, h3, h4) { grid-column: 1 / -1; }
 @media (min-width: 768px) {
-  .ag-rooms:has(> :is(.ag-section, .ag-plot-room) > .ag-title-card > .ag-title-side > *) > :is(.ag-section, .ag-plot-room) > .ag-title-card > .ag-title-side:not(#ag) { display: flex; }
-  .ag-rooms:has(> :is(.ag-section, .ag-plot-room) > .ag-title-card > .ag-title-side > *) > :is(.ag-section, .ag-plot-room) > .ag-title-card > :is(h2, h3, h4):not(#ag) { grid-column: auto; }
+  .ag-rooms:has(> :is(.ag-section, .ag-plot-room) > .ag-title-card > .ag-title-side > *) > :is(.ag-section, .ag-plot-room) > .ag-title-card:not(:has(> .ag-title-side > *)) > .ag-title-side:not(#ag) { display: flex; }
+  .ag-rooms:has(> :is(.ag-section, .ag-plot-room) > .ag-title-card > .ag-title-side > *) > :is(.ag-section, .ag-plot-room) > .ag-title-card:not(:has(> .ag-title-side > *)) > :is(h2, h3, h4):not(#ag) { grid-column: auto; }
 }
 .ag-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; background: var(--ag-wall); }
 .ag-sections > :not(.ag-section, .ag-sections, .ag-rooms, .ag-floor, .ag-view-tabs, .ag-title-card) { background: var(--ag-paper); }
@@ -965,10 +965,10 @@ html.dark { --ag-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.or
   :root body .ag-pagination:not([data-single]) > .ag-pagination-count:not(#ag) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 /* A list with every column switched on is as wide as its words: shares of a frame mean nothing there. */
-:root body :is(.ag-set, .ag-sections) .table-wrapper table:has(th:nth-child(10)) tr > [data-column]:not([data-column='select'], [data-column='actions']):not(#ag):not(#ag) { width: auto; padding-inline-end: var(--ag-space-04) !important; }
-:root body :is(.ag-set, .ag-sections) .table-wrapper table:has(th:nth-child(10)) tr > [data-column]:not(:first-child, [data-column='select'], [data-column='actions']):not(#ag):not(#ag) { padding-inline-start: var(--ag-space-04) !important; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper table[data-cols~='10'] tr > [data-column]:not([data-column='select'], [data-column='actions']):not(#ag):not(#ag) { width: auto; padding-inline-end: var(--ag-space-04) !important; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper table[data-cols~='10'] tr > [data-column]:not(:first-child, [data-column='select'], [data-column='actions']):not(#ag):not(#ag) { padding-inline-start: var(--ag-space-04) !important; }
 /* The name keeps its place beside its box, however many columns follow. */
-:root body :is(.ag-set, .ag-sections) .table-wrapper table:has(th:nth-child(10)) tr > :is(.w-11, [data-column='select']) + [data-column]:not(#ag):not(#ag):not(#ag) { padding-inline-start: var(--ag-space-03) !important; }
+:root body :is(.ag-set, .ag-sections) .table-wrapper table[data-cols~='10'] tr > :is(.w-11, [data-column='select']) + [data-column]:not(#ag):not(#ag):not(#ag) { padding-inline-start: var(--ag-space-03) !important; }
 :root body .ag-chart-key-cell-value > small:not(#ag) { line-height: var(--ag-lead-caption); }
 /* A tick that stands for a whole section fills its quarter; the quarter is its target. */
 .ag-title-side > .ag-title-check { display: flex; align-items: center; justify-content: flex-start; width: 100%; padding-inline: var(--ag-pad-room); min-height: var(--ag-band); cursor: pointer; }

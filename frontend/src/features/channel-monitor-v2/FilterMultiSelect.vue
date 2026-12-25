@@ -28,7 +28,7 @@
       </span>
     </button>
 
-    <Teleport to="body">
+    <Teleport :to="floatingLayer()">
       <Transition name="select-dropdown">
         <div
           v-if="isOpen"
@@ -79,6 +79,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import type { CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'

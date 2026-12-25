@@ -1,5 +1,6 @@
 <template>
   <button
+    ref="root"
     type="button"
     @click="toggle"
     class="ag-switch"
@@ -15,6 +16,7 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 const props = defineProps<{
@@ -25,6 +27,18 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
 }>()
+
+// The row around a switch is named here, because a stylesheet that looks for it (div:has(> .ag-switch) > *) makes the
+// browser restyle the whole page at every change on it.
+const root = ref<HTMLElement | null>(null)
+let row: HTMLElement | null = null
+onMounted(() => {
+  row = root.value?.parentElement ?? null
+  row?.setAttribute('data-switch-row', '')
+})
+onBeforeUnmount(() => {
+  if (row && ![...row.children].some(child => child !== root.value && child.classList.contains('ag-switch'))) row.removeAttribute('data-switch-row')
+})
 
 function toggle() {
   emit('update:modelValue', !props.modelValue)

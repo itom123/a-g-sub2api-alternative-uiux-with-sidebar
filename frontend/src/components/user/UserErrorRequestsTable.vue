@@ -162,7 +162,7 @@ function openDetail(id: number) {
 .table-wrapper td:not(:first-child) .usage-errors-line { margin-inline: auto; }
 /* The model and what went wrong need the room. From ten columns on the list scrolls sideways, each column as wide as what
    it holds, words at most 240px. */
-:root body .usage-errors :deep(.table-wrapper table:not(:has(th:nth-child(10))) tr > [data-column='model']:first-child):not(#ag):not(#ag) { width: 26%; }
-:root body .usage-errors :deep(.table-wrapper table:not(:has(th:nth-child(10))) tr > [data-column='message']):not(#ag):not(#ag) { width: 24%; }
-:root body .usage-errors :deep(.table-wrapper table:has(th:nth-child(10)) :is(.usage-errors-line, .usage-errors-clamp)):not(#ag) { max-width: 240px; }
+:root body .usage-errors :deep(.table-wrapper table:not([data-cols~='10']) tr > [data-column='model']:first-child):not(#ag):not(#ag) { width: 26%; }
+:root body .usage-errors :deep(.table-wrapper table:not([data-cols~='10']) tr > [data-column='message']):not(#ag):not(#ag) { width: 24%; }
+:root body .usage-errors :deep(.table-wrapper table[data-cols~='10'] :is(.usage-errors-line, .usage-errors-clamp)):not(#ag) { max-width: 240px; }
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport :to="floatingLayer()">
     <div v-if="show && anchorRect">
       <!-- Backdrop: click anywhere outside to close -->
       <div class="fixed inset-0 z-[9998]" @click="emit('close')"></div>
@@ -29,6 +29,7 @@
 </template>
 
 <script setup lang="ts">
+import { floatingLayer } from '@/utils/floatingLayer'
 import { computed, ref, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { readViewportBounds } from '@/utils/floatingPanel'

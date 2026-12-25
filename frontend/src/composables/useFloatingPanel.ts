@@ -127,8 +127,10 @@ export function useFloatingPanel(options: UseFloatingPanelOptions) {
     // A page that keeps a scrollbar gutter on both sides (the sign-in pages) starts its fixed boxes behind the left one.
     const root = document.documentElement
     const gutter = getComputedStyle(root).getPropertyValue('scrollbar-gutter').includes('both-edges') ? root.getBoundingClientRect().left : 0
-    style.left = `${Math.round(placement.left - gutter)}px`
-    style.top = `${Math.round(placement.top)}px`
+    // Not rounded: a trigger often starts on half a pixel (a centred page). The browser snaps both the same way, so their
+    // walls meet; a rounded panel stood one pixel beside its trigger.
+    style.left = `${placement.left - gutter}px`
+    style.top = `${placement.top}px`
     style.maxHeight = `${Math.floor(placement.maxHeight)}px`
 
     // A trigger scrolled out of sight takes its panel with it until it returns.

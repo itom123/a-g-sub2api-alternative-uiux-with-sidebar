@@ -116,7 +116,7 @@
       'is-scrollable': isScrollable
     }"
   >
-    <table class="w-full min-w-max" :style="tableSizing" :class="{ 'ag-auto-table': !hasColumnWidths }">
+    <table class="w-full min-w-max" :style="tableSizing" :class="{ 'ag-auto-table': !hasColumnWidths }" :data-cols="columnSteps">
       <colgroup v-if="hasColumnWidths">
         <col v-if="selectable" style="width: 48px" />
         <col v-for="column in columns" :key="column.key" :style="column.width ? { width: `${column.width}px` } : undefined" />
@@ -586,6 +586,12 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 // Widths are opt-in: fixed utility columns, with an unassigned column absorbing spare space.
+// The stylesheets ask how many columns there are ([data-cols~='10']: ten or more). table:has(th:nth-child(10)) asks the
+// same, but then every change inside a long table restyles all of it.
+const columnSteps = computed(() => {
+  const count = props.columns.length + (props.selectable ? 1 : 0)
+  return [8, 9, 10].filter(step => count >= step).join(' ') || undefined
+})
 const hasColumnWidths = computed(() => props.columns.some(column => column.width != null))
 const tableSizing = computed(() => hasColumnWidths.value ? {
   tableLayout: 'fixed' as const,
