@@ -456,7 +456,6 @@ fieldset:has(> .ag-radio-options) { min-inline-size: 0; }
 
 /* Keep angular strokes consistent in legacy inline interface glyphs. */
 :root body svg { stroke-linecap: square; stroke-linejoin: miter; }
-@media (min-width: 1024px) { .sidebar.ag-sidebar-hidden { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ag-app-main { transition: none; } }
 
 /* Charts and their labels must shrink within dashboard grid tracks. */

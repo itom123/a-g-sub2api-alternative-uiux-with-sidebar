@@ -18,10 +18,10 @@
   <aside
     id="app-sidebar"
     ref="sidebarRef"
-    :inert="isDesktop ? appStore.sidebarCollapsed : !mobileOpen"
+    :inert="isDesktop ? appStore.sidebarCollapsed && !peeking : !mobileOpen"
     class="sidebar w-64"
     :class="[
-      { 'ag-sidebar-hidden': appStore.sidebarCollapsed },
+      { 'ag-sidebar-hidden': appStore.sidebarCollapsed, 'ag-sidebar-peek': peeking },
       { '-translate-x-full lg:translate-x-0': !mobileOpen },
       { 'ag-glitch-in': glitchingIn }
     ]"
@@ -131,7 +131,7 @@
       </div>
     </nav>
 
-    <ApiStatus v-if="isDesktop ? !appStore.sidebarCollapsed : mobileOpen" />
+    <ApiStatus v-if="isDesktop ? !appStore.sidebarCollapsed || visited : mobileOpen" />
 
     <!-- Two view settings on one quiet row; the words are the buttons' names and tooltips. -->
     <div class="ag-sidebar-foot">
@@ -148,11 +148,12 @@
       <button
         type="button"
         class="ag-sidebar-foot-action"
-        :title="t('nav.collapse')"
-        :aria-label="t('nav.collapse')"
+        :title="peeking ? t('nav.expand') : t('nav.collapse')"
+        :aria-label="peeking ? t('nav.expand') : t('nav.collapse')"
         @click="toggleSidebar"
       >
-        <ChevronDoubleLeftIcon aria-hidden="true" />
+        <ChevronDoubleRightIcon v-if="peeking" aria-hidden="true" />
+        <ChevronDoubleLeftIcon v-else aria-hidden="true" />
       </button>
     </div>
   </aside>
@@ -174,6 +175,7 @@ import GlitchText from '@/components/brand/GlitchText.vue'
 import { glitchNow } from '@/components/brand/glitchClock'
 import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { useModalScrollLock } from '@/composables/useModalScrollLock'
+import { useSidebarPeek } from '@/composables/useSidebarPeek'
 import { useDark, useMediaQuery } from '@vueuse/core'
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -280,6 +282,10 @@ const isAdmin = computed(() => authStore.isAdmin)
 const sidebarRef = ref<HTMLElement | null>(null)
 const markRef = ref<HTMLButtonElement | null>(null)
 const sidebarNavRef = ref<HTMLElement | null>(null)
+// The closed sidebar visits while the mouse is at the left edge. After its first visit the API status stays loaded.
+const { peeking, end: endPeek } = useSidebarPeek(computed(() => isDesktop.value && appStore.sidebarCollapsed), sidebarRef, markRef)
+const visited = ref(false)
+watch(peeking, (here) => { if (here) visited.value = true })
 const isDark = useDark({ storageKey: 'theme', valueDark: 'dark', valueLight: 'light' })
 
 const homePath = computed(() => (isAdmin.value ? '/admin/dashboard' : '/dashboard'))
@@ -326,6 +332,7 @@ const CogIcon = { render: () => h(Icon, { name: 'cog' }) }
 const SunIcon = { render: () => h(Icon, { name: 'sun' }) }
 const MoonIcon = { render: () => h(Icon, { name: 'moon' }) }
 const ChevronDoubleLeftIcon = { render: () => h(Icon, { name: 'doubleLeft' }) }
+const ChevronDoubleRightIcon = { render: () => h(Icon, { name: 'doubleRight' }) }
 const SafetyIcon = { render: () => h(Icon, { name: 'shieldX' }) }
 const PriceTagIcon = { render: () => h(Icon, { name: 'priceTag' }) }
 const ChevronDownIcon = { render: () => h(Icon, { name: 'chevronDown' }) }
@@ -712,15 +719,18 @@ onBeforeUnmount(() => {
 useModalScrollLock(mobileOpen)
 // Opening the sidebar from the AG mark: the layout changes in one step (no per-frame margin animation, which made every
 // chart relayout and dropped frames) and the sidebar tears in with the mark's glitch (owner, 6 December 2026). Only a
-// toggle animates; a page change remounts the sidebar without it. The mark itself glitches where it stands.
+// toggle animates; a page change remounts the sidebar without it. The mark itself glitches where it stands, and a sidebar
+// that is already visiting stays as it is.
 const glitchingIn = ref(false)
 let glitchTimer: ReturnType<typeof setTimeout> | undefined
 watch(() => appStore.sidebarCollapsed, (collapsed) => {
+  const shown = endPeek()
   if (collapsed) {
     // Closed from its own foot: the focus goes to the mark instead of getting lost with the button.
     if (sidebarRef.value?.contains(document.activeElement)) markRef.value?.focus({ preventScroll: true })
     return
   }
+  if (shown) return
   glitchingIn.value = true
   if (glitchTimer) clearTimeout(glitchTimer)
   glitchTimer = setTimeout(() => { glitchingIn.value = false }, 360)
@@ -733,8 +743,12 @@ watch(isDesktop, (desktop) => {
 // The mark is the drawer's first control: it holds the focus when the drawer opens and has it back when it closes.
 watch(mobileOpen, () => markRef.value?.focus({ preventScroll: true }))
 function handleDrawerKey(event: KeyboardEvent) {
-  if (!mobileOpen.value || event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+  if (!(mobileOpen.value || peeking.value) || event.defaultPrevented || event.isComposing || event.keyCode === 229) return
   if (document.querySelector('[aria-modal="true"]')) return
+  if (peeking.value) {
+    if (event.key === 'Escape') endPeek()
+    return
+  }
   if (event.key === 'Escape') closeMobile()
   if (event.key !== 'Tab') return
   const elements = [markRef.value, ...(sidebarRef.value?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)') || [])]
