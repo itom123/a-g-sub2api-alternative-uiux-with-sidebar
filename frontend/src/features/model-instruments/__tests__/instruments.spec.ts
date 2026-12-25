@@ -59,10 +59,10 @@ describe('names', () => {
     expect([['claude-haiku-5-5', 'anthropic'], ['gpt-6', 'openai'], ['o3', 'openai'], ['jev-latest', 'openai']].map(([name, home]) => answeredElsewhere(name!, home!))).toEqual([false, false, false, false])
   })
   it('gives a group whose provider was cut from its name that provider back', () => {
-    const cut = groupTitle('openai-管理', 'openai')
+    const cut = groupTitle('openai-团队', 'openai')
     expect(nameWithoutProvider('交响', 'composite')).toBe(false)
     expect(groupTitle('交响', 'composite')).toBe('交响')
-    expect(cut === 'openai-管理' || cut.startsWith('OpenAI ')).toBe(true)
+    expect(cut === 'openai-团队' || cut.startsWith('OpenAI ')).toBe(true)
   })
 })
 describe('scales', () => {

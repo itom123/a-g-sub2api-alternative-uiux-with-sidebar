@@ -38,7 +38,7 @@ const en: Messages = {
   noStatus: 'No requests in this time', statusFailed: 'Could not load the model status',
   statusStale: 'The refresh failed or the data is out of date. Current availability cannot be confirmed.', loadingStatus: 'Loading model status…',
   outerFirst: '1 is the outer ring',
-  calledName: 'Name you call', answers: 'Model that answers and is billed', prices: 'Group prices',
+  calledName: 'Name you call', answers: 'Model billed', prices: 'Group prices',
   metered: 'Metered', subscription: 'Subscription', exclusive: 'Exclusive',
   catalog: 'Catalog', maintain: 'Maintain prices',
   search: 'Search models', noMatch: 'No matching models', clear: 'Clear filters', refresh: 'Refresh',

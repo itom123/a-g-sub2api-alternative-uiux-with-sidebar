@@ -13,10 +13,10 @@ const price = (input: number, output: number) => ({ billing_mode: 'token', input
 const model = (name: string, source: string, input: number, output: number, factor = 1) => ({ name, platform: 'openai', price_source: source, pricing: price(input * factor, output * factor), official_pricing: price(input, output) })
 const group = (id: number, name: string, rate: number, models: object[]) => ({ id, name, platform: 'openai', subscription_type: 'standard', description: '', rate_multiplier: rate, is_exclusive: false, models })
 const board = [
-  group(6, 'GPT 管理', 0.2, [model('gpt-a', 'litellm', 1, 5), model('gpt-astra', 'group', 10, 50, 2)]),
-  group(10, 'GPT 高档', 0.225, [model('gpt-a', 'litellm', 1, 5), model('gpt-astra', 'litellm', 10, 50), model('gpt-hand', 'channel', 4, 20)]),
+  group(1, 'GPT A', 0.2, [model('gpt-a', 'litellm', 1, 5), model('gpt-own', 'group', 10, 50, 2)]),
+  group(2, 'GPT B', 0.225, [model('gpt-a', 'litellm', 1, 5), model('gpt-own', 'litellm', 10, 50), model('gpt-hand', 'channel', 4, 20)]),
 ]
-const channel = { id: 1, name: 'openai', status: 'active', group_ids: [6, 10], model_pricing: [{ platform: 'openai', models: ['gpt-hand'] }] }
+const channel = { id: 1, name: 'openai', status: 'active', group_ids: [1, 2], model_pricing: [{ platform: 'openai', models: ['gpt-hand'] }] }
 const standard = { items: [{ model: 'gpt-old', platform: 'openai', pricing: { found: true, ...price(3, 15), fast_multiplier: 2, long_context_input_threshold: 272000, long_context_input_multiplier: 2, long_context_output_multiplier: 1.5 } }], total: 1, page: 1, page_size: 50, source_updated_at: '2026-12-25T00:00:00Z' }
 
 let wrapper: ReturnType<typeof render>
@@ -35,22 +35,22 @@ afterEach(() => wrapper.unmount())
 describe('the price desk', () => {
   it('opens on the price that is not the official one, and shows which rule sets it and for whom', async () => {
     wrapper = render(); await flushPromises()
-    expect(wrapper.get('.ins-desk-models [data-on]').attributes('data-ins')).toBe('openai:gpt-astra')
-    expect(socket('group').text()).toContain('GPT 管理')
+    expect(wrapper.get('.ins-desk-models [data-on]').attributes('data-ins')).toBe('openai:gpt-own')
+    expect(socket('group').text()).toContain('GPT A')
     expect(socket('group').text()).toContain('+100%')
     // Every figure has its name: yuan first, the dollars of the list under it.
     expect(socket('group').text()).toMatch(/输入\s*¥140\.00\s*\$20\s*输出\s*¥700\.00\s*\$100/)
     expect(socket('group').get('.ins-socket-facts').text()).toMatch(/缓存读取\s*¥14\.00/)
     expect(socket('catalog').text()).toMatch(/输入\s*¥70\.00\s*\$10\s*输出\s*¥350\.00\s*\$50/)
     expect(socket('channel').attributes('data-live')).toBeUndefined()
-    expect(wrapper.get('[data-group="6"]').text()).toContain('+100%')
-    expect(wrapper.get('[data-group="10"]').text()).not.toContain('%')
+    expect(wrapper.get('[data-group="1"]').text()).toContain('+100%')
+    expect(wrapper.get('[data-group="2"]').text()).not.toContain('%')
   })
   it('says what each group charges in the end, and which groups do not sell a model', async () => {
     wrapper = render(); await flushPromises()
     await wrapper.get('[data-ins="openai:gpt-hand"]').trigger('pointerenter')
-    expect(wrapper.get('[data-group="10"]').text()).toContain('¥6.30 / ¥31.50')
-    expect(wrapper.get('[data-group="6"]').attributes('data-none')).toBeDefined()
+    expect(wrapper.get('[data-group="2"]').text()).toContain('¥6.30 / ¥31.50')
+    expect(wrapper.get('[data-group="1"]').attributes('data-none')).toBeDefined()
     expect(socket('channel').text()).toContain('openai')
     await socket('channel').get('button').trigger('click')
     expect(wrapper.emitted('maintain')?.[0]).toEqual([channel])
@@ -60,12 +60,12 @@ describe('the price desk', () => {
     expect(wrapper.get('[data-testid="desk-off"]').text()).toMatch(/1$/)
     expect(wrapper.find('[data-testid="desk-hand"]').exists()).toBe(false)
     await press('off')
-    expect(wrapper.findAll('.ins-desk-models [data-ins]').map(row => row.attributes('data-ins'))).toEqual(['openai:gpt-astra'])
+    expect(wrapper.findAll('.ins-desk-models [data-ins]').map(row => row.attributes('data-ins'))).toEqual(['openai:gpt-own'])
   })
   it('leads from the catalogue price to the whole entry of that model', async () => {
     wrapper = render(); await flushPromises(); api.listStandardPricing.mockClear()
     await socket('catalog').get('button').trigger('click'); await new Promise(resolve => setTimeout(resolve, 300)); await flushPromises()
-    expect(api.listStandardPricing.mock.calls.at(-1)?.[0]).toMatchObject({ search: 'gpt-astra', platform: 'all' })
+    expect(api.listStandardPricing.mock.calls.at(-1)?.[0]).toMatchObject({ search: 'gpt-own', platform: 'all' })
     expect(wrapper.find('[data-testid="standard-card"]').exists()).toBe(true)
   })
   it('keeps the standard catalogue with every factor, in both currencies, without writing anything', async () => {

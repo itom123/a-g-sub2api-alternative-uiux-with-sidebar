@@ -5,7 +5,7 @@ import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformLabel } from '@/utils/platformColors'
 import { nameWithoutProvider } from '../groups'
 
-/** The provider's mark before a group whose shown name has lost its provider ("openai-管理" is shown as "管理"). */
+/** The provider's mark before a group whose shown name has lost its provider ("openai-团队" is shown as "团队"). */
 const props = defineProps<{ name: string; platform: string }>()
 const cut = computed(() => nameWithoutProvider(props.name, props.platform))
 </script>
