@@ -564,3 +564,52 @@ func TestChannelMonitorV2CustomerMatrixHidesNamesNeverAnswered(t *testing.T) {
 	}
 	require.Equal(t, []string{"down-now", "works"}, shown)
 }
+
+func TestChannelMonitorV2CustomerModelsCountEveryGroupAndShowOnlyTheirOwn(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	end := time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)
+	filter := service.ChannelMonitorV2Filter{
+		RestrictGroups: true, AllowedGroupIDs: []int64{3},
+		Offered: map[service.ChannelMonitorV2ModelKey]bool{
+			{Platform: "openai", Model: "offered"}: true, {Platform: "openai", Model: "offered-down"}: true, {Platform: "openai", Model: "offered-quiet"}: true,
+		},
+		Start: end.Add(-90 * time.Minute), End: end, Bucket: time.Minute,
+	}
+	cfg := service.ChannelMonitorV2Config{Platforms: []service.ChannelMonitorV2PlatformConfig{{Platform: "openai", Enabled: true}, {Platform: "deepseek", Enabled: true}}}
+	facts := sqlmock.NewRows([]string{"bucket", "platform", "group_id", "name", "model", "success", "errors", "ua", "un", "in", "out", "cc", "cr", "ts", "tc", "ds", "dc"})
+	for _, row := range []struct {
+		platform string
+		group    int64
+		model    string
+		ok, ko   int64
+	}{
+		{"openai", 9, "offered", 30, 10}, {"openai", 3, "offered", 0, 0},
+		{"openai", 9, "offered-down", 0, 8},
+		// The same name from a provider the viewer's groups do not use.
+		{"deepseek", 9, "offered", 5, 0},
+		{"openai", 9, "private-model", 50, 0},
+		{"openai", 3, "called-by-name", 1, 0}, {"openai", 9, "called-by-name", 3, 0},
+		{"openai", 3, "typed-by-mistake", 0, 1}, {"openai", 9, "typed-elsewhere", 0, 1},
+	} {
+		facts.AddRow(end.Add(-5*time.Minute), row.platform, row.group, "secret name", row.model, row.ok, row.ko, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+	}
+	mock.ExpectQuery("channel_monitor_v2_watermarks").WillReturnError(sql.ErrNoRows)
+	// No group in the query: the step, the two ends and the platforms are its only arguments.
+	mock.ExpectQuery("SUM\\(m.success_requests\\)").WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), pq.Array([]string{"openai", "deepseek"})).WillReturnRows(facts)
+	mock.ExpectQuery("SUM\\(h.sample_count\\)").WillReturnRows(sqlmock.NewRows([]string{"b", "p", "g", "m", "u", "k", "l", "n"}))
+	mock.ExpectQuery("FROM groups").WillReturnRows(sqlmock.NewRows([]string{"id", "name", "platform"}).AddRow(3, "g", "openai"))
+	mock.ExpectQuery("SELECT DISTINCT platform, model").WillReturnRows(sqlmock.NewRows([]string{"platform", "model"}).AddRow("openai", "called-by-name"))
+
+	matrix, err := (&channelMonitorV2Repository{db: db}).GetMatrix(context.Background(), filter, cfg, service.ChannelMonitorV2GroupByPlatformModel, false)
+	require.NoError(t, err)
+	require.NoError(t, mock.ExpectationsWereMet())
+	rates := map[string]float64{}
+	for _, item := range matrix.Items {
+		require.Nil(t, item.GroupID)
+		require.Empty(t, item.GroupName)
+		rates[item.Platform+":"+item.Model] = item.Metrics.ErrorRate
+	}
+	require.Equal(t, map[string]float64{"openai:offered": 0.25, "openai:offered-down": 1, "openai:called-by-name": 0}, rates)
+}

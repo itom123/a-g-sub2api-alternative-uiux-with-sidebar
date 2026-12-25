@@ -1515,14 +1515,20 @@ An audit on 25 December 2026 compared the pages with the requests of the week. T
 charged prices were right. The pages were not.
 
 **How it works**
-- `/monitor` lists the models that had a request in the last 90 minutes. The state
+- `/monitor` lists the models that had a request in the chosen range. The state
   "not yet observed" is gone for good (owner, 25 December). Below the minimum
   sample, half of the requests failing makes a model an issue.
 - For customers the saved model and group lists of the monitor config do not apply
   (`channelMonitorV2CustomerConfig`). They are written by hand and grow old. A
   platform that is switched off stays off.
-- A model name is what a caller typed. The status page shows a name only if it was
-  answered once in 30 days.
+- A customer's table of models counts the requests of every group (owner, 25 December
+  2026), because their own groups are often quiet. `Offered` on the filter names what
+  the viewer's groups offer (`ModelPlazaService.OfferedModels`); only those names, and
+  names called in the viewer's own groups, are shown. No volume and no group leaves the
+  server, and rates are rounded, because 1/808 names the number of requests. Every
+  other monitor answer keeps to the viewer's own groups.
+- A model name is what a caller typed. A name that is not an offer is shown only if it
+  was answered once in 30 days.
 - `ModelPlazaService.completeCompositeModels` lists every model a composite group
   can serve. `served_model` names the model that answers a routed name. Prices are
   the prices of that model.

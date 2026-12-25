@@ -35,8 +35,8 @@ import Icon from '@/components/icons/Icon.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import StatusMark from '@/components/user/monitor/StatusMark.vue'
-import { groupDisplayName } from '@/utils/groupDisplayName'
 import { platformLabel } from '@/utils/platformColors'
+import { groupTitle } from './groups'
 import { useCopy } from './messages'
 import { useModelStatuses } from './status'
 import { provideStatusBoard } from './statusBoard'
@@ -53,7 +53,7 @@ const state = ref<'all' | 'ok' | 'issue'>('all')
 const live = useModelStatuses(range, () => group.value ? Number(group.value) : null)
 const dimensions = ref<Array<{ id: number; name: string; platform?: string }>>([])
 onMounted(async () => { try { dimensions.value = (await getDimensions({ range: '90m', platforms: [], groupIds: [], models: [] }, false)).groups } catch { /* The choice of a group is not drawn without its names. */ } })
-const groups = computed(() => [{ value: '', label: copy.value.allGroups }, ...dimensions.value.map(entry => ({ value: String(entry.id), label: groupDisplayName(entry.name, entry.platform ?? '') }))])
+const groups = computed(() => [{ value: '', label: copy.value.allGroups }, ...dimensions.value.map(entry => ({ value: String(entry.id), label: groupTitle(entry.name, entry.platform ?? '') }))])
 const found = computed(() => { const text = search.value.trim().toLowerCase(); return [...live.statuses.value.values()].filter(entry => `${entry.model} ${platformLabel(entry.platform)}`.toLowerCase().includes(text)) })
 const shown = computed(() => found.value.filter(entry => state.value === 'all' || entry.state === state.value))
 const count = (value: 'ok' | 'issue') => found.value.filter(entry => entry.state === value).length

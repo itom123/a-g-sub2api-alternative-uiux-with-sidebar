@@ -133,13 +133,56 @@ func NewModelPlazaService(
 //
 // 可见性过滤（专属分组）不在此层做，由 handler 按登录态裁剪。
 func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error) {
+	out, groups, err := s.groupsWithModels(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	officialMemo := make(map[string]*PlazaOfficialPricing)
+	for i := range out {
+		pg := &out[i]
+		for j := range pg.Models {
+			s.fillDisplayPricing(ctx, &pg.Models[j], groups[pg.ID])
+			pg.Models[j].OfficialPricing = s.lookupOfficialPricing(ctx, pg.Models[j].billedName(), officialMemo)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].RateMultiplier != out[j].RateMultiplier {
+			return out[i].RateMultiplier < out[j].RateMultiplier
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out, nil
+}
+
+// OfferedModels names what the given groups offer, by the provider that answers.
+func (s *ModelPlazaService) OfferedModels(ctx context.Context, groupIDs []int64) (map[ChannelMonitorV2ModelKey]bool, error) {
+	wanted := make(map[int64]bool, len(groupIDs))
+	for _, id := range groupIDs {
+		wanted[id] = true
+	}
+	groups, _, err := s.groupsWithModels(ctx, wanted)
+	if err != nil {
+		return nil, err
+	}
+	out := map[ChannelMonitorV2ModelKey]bool{}
+	for i := range groups {
+		for _, m := range groups[i].Models {
+			out[ChannelMonitorV2ModelKey{Platform: m.Platform, Model: m.Name}] = true
+		}
+	}
+	return out, nil
+}
+
+// groupsWithModels lists the active groups with the models they offer, still
+// without display prices. wanted narrows it to some groups; nil means all.
+func (s *ModelPlazaService) groupsWithModels(ctx context.Context, wanted map[int64]bool) ([]PlazaGroup, map[int64]*Group, error) {
 	channels, err := s.channelRepo.ListAll(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list channels: %w", err)
+		return nil, nil, fmt.Errorf("list channels: %w", err)
 	}
 	groups, err := s.groupRepo.ListActive(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list active groups: %w", err)
+		return nil, nil, fmt.Errorf("list active groups: %w", err)
 	}
 
 	sort.SliceStable(channels, func(i, j int) bool {
@@ -151,7 +194,7 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 	order := make([]int64, 0, len(groups))
 	for i := range groups {
 		g := &groups[i]
-		if g.IsManagedOpenClaw() {
+		if g.IsManagedOpenClaw() || (wanted != nil && !wanted[g.ID]) {
 			continue
 		}
 		byGroup[g.ID] = &PlazaGroup{
@@ -238,7 +281,6 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 		}
 	}
 
-	officialMemo := make(map[string]*PlazaOfficialPricing)
 	out := make([]PlazaGroup, 0, len(order))
 	for _, gid := range order {
 		pg := byGroup[gid]
@@ -255,7 +297,7 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 		}
 		if pg.Platform == PlatformComposite {
 			if err := s.completeCompositeModels(ctx, pg, g, channels); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 		if len(pg.Models) == 0 {
@@ -267,20 +309,9 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 			}
 			return pg.Models[i].Platform < pg.Models[j].Platform
 		})
-		for j := range pg.Models {
-			s.fillDisplayPricing(ctx, &pg.Models[j], g)
-			pg.Models[j].OfficialPricing = s.lookupOfficialPricing(ctx, pg.Models[j].billedName(), officialMemo)
-		}
 		out = append(out, *pg)
 	}
-
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].RateMultiplier != out[j].RateMultiplier {
-			return out[i].RateMultiplier < out[j].RateMultiplier
-		}
-		return out[i].Name < out[j].Name
-	})
-	return out, nil
+	return out, groupEnt, nil
 }
 
 // billedName is the model whose price a request for m pays.

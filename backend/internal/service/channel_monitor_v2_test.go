@@ -629,3 +629,40 @@ func TestChannelMonitorV2CustomerConfigIgnoresSavedModelAndGroupLists(t *testing
 	require.Equal(t, []string{"gpt-5.5"}, saved.Platforms[0].Models, "the saved config is not changed")
 	require.Equal(t, []int64{10}, saved.GroupIDs)
 }
+
+func TestChannelMonitorV2CustomerMatrixOverEveryGroupKeepsItsScaleToItself(t *testing.T) {
+	// One failure in 808 requests: in full precision the rate names their number.
+	metric := func() ChannelMonitorV2Metric {
+		first := 1234.5678
+		return ChannelMonitorV2Metric{RequestCount: 808, SuccessRequests: 807, ErrorRequests: 1, TokenCount: 5000, RPM: 12, TPM: 34, ErrorRate: 1.0 / 808, SuccessRate: 807.0 / 808, CacheRate: 0.123456, TTFT: ChannelMonitorV2Latency{AvgMs: &first}}
+	}
+	score := func() ChannelMonitorV2Health { value := 99.1234; return ChannelMonitorV2Health{Score: &value} }
+	for _, tc := range []struct {
+		name    string
+		offered map[ChannelMonitorV2ModelKey]bool
+		rpm     float64
+		want    []float64
+	}{
+		{"own groups follow the setting", nil, 12, []float64{1.0 / 808, 807.0 / 808, 0.123456, 1234.5678, 99.1234}},
+		{"every group never", map[ChannelMonitorV2ModelKey]bool{}, 0, []float64{0, 1, 0.12, 1230, 99}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &channelMonitorV2RepoStub{config: ChannelMonitorV2Config{Enabled: true}, matrix: &ChannelMonitorV2Matrix{Items: []ChannelMonitorV2MatrixRow{
+				{Platform: PlatformOpenAI, Model: "gpt", Metrics: metric(), Health: score(), Buckets: []ChannelMonitorV2TrendPoint{{Metrics: metric(), Health: score()}}},
+			}}}
+			svc := NewChannelMonitorV2Service(repo)
+			svc.SetRuntimeReader(channelMonitorV2RuntimeStub{rt: ChannelMonitorRuntime{HideThroughput: false}})
+			got, err := svc.Matrix(context.Background(), ChannelMonitorV2Filter{RestrictGroups: true, Offered: tc.offered}, ChannelMonitorV2GroupByPlatformModel, false)
+			require.NoError(t, err)
+			row := got.Items[0]
+			for i, m := range []ChannelMonitorV2Metric{row.Metrics, row.Buckets[0].Metrics} {
+				health := []ChannelMonitorV2Health{row.Health, row.Buckets[0].Health}[i]
+				require.Equal(t, tc.rpm, m.RPM)
+				require.Equal(t, tc.rpm > 0, m.TPM > 0)
+				require.Zero(t, m.RequestCount+m.SuccessRequests+m.ErrorRequests+m.TokenCount)
+				require.True(t, m.HasObservation)
+				require.InDeltaSlice(t, tc.want, []float64{m.ErrorRate, m.SuccessRate, m.CacheRate, *m.TTFT.AvgMs, *health.Score}, 1e-9)
+			}
+		})
+	}
+}

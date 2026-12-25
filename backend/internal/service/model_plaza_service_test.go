@@ -813,4 +813,14 @@ func TestListPlazaGroups_CompositeListsWhatItServesAtTheServingModelsPrice(t *te
 	require.Empty(t, models["claude-opus-5-5"].ServedModel)
 	require.InDelta(t, 2e-6, *models["gpt-6.1-sol"].Pricing.InputPrice, 1e-15)
 	require.Contains(t, models, "gpt-6-astra", "a route's target can be called by its own name")
+
+	// The status page asks for the names alone: the same ones, by the provider that answers.
+	offered, err := svc.OfferedModels(context.Background(), []int64{31})
+	require.NoError(t, err)
+	require.Len(t, offered, 4)
+	require.True(t, offered[ChannelMonitorV2ModelKey{Platform: PlatformOpenAI, Model: "claude-fable-5-1"}])
+	require.False(t, offered[ChannelMonitorV2ModelKey{Platform: PlatformAnthropic, Model: "claude-fable-5-1"}])
+	none, err := svc.OfferedModels(context.Background(), nil)
+	require.NoError(t, err)
+	require.Empty(t, none, "a viewer without a group is offered nothing")
 }

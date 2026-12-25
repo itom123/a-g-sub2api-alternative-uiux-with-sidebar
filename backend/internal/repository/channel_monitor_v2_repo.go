@@ -363,6 +363,8 @@ type channelMonitorV2MatrixAccumulator struct {
 	groupName string
 	total     *metricAccumulator
 	buckets   map[string]*metricAccumulator
+	// own is set once one of the viewer's groups called the model.
+	own bool
 }
 
 func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter service.ChannelMonitorV2Filter, cfg service.ChannelMonitorV2Config, groupBy service.ChannelMonitorV2GroupBy, admin bool) (*service.ChannelMonitorV2Matrix, error) {
@@ -373,7 +375,16 @@ func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter servi
 	if err != nil {
 		return nil, err
 	}
-	effectiveFilter := channelMonitorV2CommonCoverageFilter(filter, *coverage)
+	// A customer's table of models counts every group; what may be shown is decided below.
+	everyGroup := filter.Offered != nil && groupBy == service.ChannelMonitorV2GroupByPlatformModel
+	source, own := filter, map[int64]bool{}
+	if everyGroup {
+		source.RestrictGroups, source.AllowedGroupIDs, source.GroupIDs = false, nil, nil
+		for _, id := range configuredChannelMonitorV2GroupIDs(filter, cfg) {
+			own[id] = true
+		}
+	}
+	effectiveFilter := channelMonitorV2CommonCoverageFilter(source, *coverage)
 	facts, err := r.loadFacts(ctx, effectiveFilter, cfg, true)
 	if err != nil {
 		return nil, err
@@ -417,6 +428,7 @@ func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter servi
 		if key.groupID > 0 {
 			acc.groupName = fact.GroupName
 		}
+		acc.own = acc.own || own[fact.GroupID]
 		bucket := acc.buckets[fact.BucketStart]
 		if bucket == nil {
 			bucket = newMetricAccumulator()
@@ -457,9 +469,14 @@ func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter servi
 		}
 	}
 	for key, acc := range accs {
-		// The model name is whatever a caller typed, a pasted key included. Only
-		// names that were answered at least once are shown to other customers.
-		if answered != nil && acc.total.success == 0 && !answered[channelMonitorV2MatrixKey{platform: key.platform, model: key.model}] {
+		offered := everyGroup && filter.Offered[service.ChannelMonitorV2ModelKey{Platform: key.platform, Model: key.model}]
+		// Another group's request tells of a model only what the viewer's groups offer or called themselves.
+		if everyGroup && !offered && !acc.own {
+			continue
+		}
+		// The model name is whatever a caller typed, a pasted key included. Unless it is
+		// the name of an offer, it is shown to customers only if it was answered once.
+		if !offered && answered != nil && acc.total.success == 0 && !answered[channelMonitorV2MatrixKey{platform: key.platform, model: key.model}] {
 			continue
 		}
 		// platform_group views only emit rows with a real group_id.
