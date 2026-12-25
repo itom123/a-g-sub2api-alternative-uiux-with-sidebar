@@ -1256,6 +1256,10 @@ func (r *videoRouteModerationRepo) CleanupExpiredLogs(context.Context, time.Time
 	return &service.ContentModerationCleanupResult{}, nil
 }
 
+func (r *videoRouteModerationRepo) CountUpstreamRefusals(context.Context, int64, time.Time) (int, int, error) {
+	return 0, 0, nil
+}
+
 func (r *videoRouteModerationRepo) UpdateLogEmailSent(context.Context, int64, bool) error {
 	return nil
 }

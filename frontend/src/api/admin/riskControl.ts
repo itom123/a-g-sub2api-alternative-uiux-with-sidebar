@@ -186,6 +186,26 @@ export interface ContentModerationRuntimeStatus {
   last_cleanup_at?: string
   last_cleanup_deleted_hit: number
   last_cleanup_deleted_non_hit: number
+  /** Checks that wait for another try after a rate limit or an outage. */
+  waiting?: number
+  /** Numbers of the last days, newest first. They hold no text and no user. */
+  daily?: ContentModerationDailyCounts[]
+  score_steps?: number[]
+  /** For each category, how many checks reached each of `score_steps`. */
+  scores?: ContentModerationScoreReach[]
+}
+
+export interface ContentModerationDailyCounts {
+  date: string
+  checked: number
+  flagged: number
+  lost: number
+  refused: number
+}
+
+export interface ContentModerationScoreReach {
+  category: string
+  reached: number[]
 }
 
 export interface ContentModerationAPIKeyLoad {

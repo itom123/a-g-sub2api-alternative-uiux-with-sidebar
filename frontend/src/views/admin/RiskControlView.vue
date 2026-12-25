@@ -68,7 +68,7 @@
               <div>
                 <dt>{{ t('admin.riskControl.processed') }}</dt>
                 <dd>{{ formatNumber(status?.processed ?? 0) }}</dd>
-                <dd class="ag-figure-note">{{ t('admin.riskControl.enqueuedCount', { count: formatNumber(status?.enqueued ?? 0) }) }}</dd>
+                <dd class="ag-figure-note">{{ t('admin.riskControl.enqueuedCount', { count: formatNumber(status?.enqueued ?? 0) }) }}<template v-if="status?.waiting"> · {{ t('admin.riskControl.waitingCount', { count: formatNumber(status.waiting) }) }}</template></dd>
               </div>
               <div>
                 <dt>{{ t('admin.riskControl.droppedErrors') }}</dt>
@@ -111,6 +111,17 @@
             </template>
             <template #empty><EmptyState :title="t('admin.riskControl.preBlockAPIKeyLoadEmpty')" /></template>
           </DataTable>
+        </SetSection>
+
+        <!-- Kept by day, so a restart does not empty them: whether the audit runs, and where a limit belongs. -->
+        <SetSection v-if="status?.daily?.length" bare :level="2" :title="t('admin.riskControl.daily.title')" data-test="risk-daily">
+          <DataTable class="risk-loads" :columns="dailyColumns" :data="status.daily" row-key="date">
+            <template #cell-lost="{ row }"><div :class="{ 'text-amber-600': row.lost > 0 }">{{ formatNumber(row.lost) }}</div></template>
+          </DataTable>
+        </SetSection>
+
+        <SetSection v-if="scoreRows.length" bare :level="2" :title="t('admin.riskControl.daily.scores')" data-test="risk-scores">
+          <DataTable class="risk-loads" :columns="scoreColumns" :data="scoreRows" row-key="category" />
         </SetSection>
 
         <SetSection bare :level="2" :title="t('admin.riskControl.records')">
@@ -1201,6 +1212,33 @@ const preBlockMetricItems = computed<Figure[]>(() => {
 const preBlockAPIKeyLoads = computed<ContentModerationAPIKeyLoad[]>(() => (
   [...(status.value?.pre_block_api_key_loads ?? [])].sort((a, b) => a.index - b.index)
 ))
+
+const dailyColumns = computed<Column[]>(() => [
+  { key: 'date', label: t('admin.riskControl.daily.date'), mobileRole: 'title' },
+  ...(['checked', 'flagged', 'lost', 'refused'] as const).map((key): Column => ({
+    key,
+    label: t(`admin.riskControl.daily.${key}`),
+    mobileRole: 'pair',
+    numeric: true,
+    formatter: (value: number) => formatNumber(value),
+  })),
+])
+
+const scoreColumns = computed<Column[]>(() => [
+  { key: 'category', label: t('admin.riskControl.daily.category'), mobileRole: 'title' },
+  ...(status.value?.score_steps ?? []).map((step, index): Column => ({
+    key: `step_${index}`,
+    label: `≥ ${Math.round(step * 100)}%`,
+    mobileRole: 'pair',
+    numeric: true,
+    formatter: (value: number) => formatNumber(value),
+  })),
+])
+
+const scoreRows = computed(() => (status.value?.scores ?? []).map((row) => ({
+  category: row.category,
+  ...Object.fromEntries(row.reached.map((count, index) => [`step_${index}`, count])),
+})))
 
 const keyLoadColumns = computed<Column[]>(() => [
   { key: 'masked', label: t('admin.riskControl.apiKey'), mobileRole: 'title' },

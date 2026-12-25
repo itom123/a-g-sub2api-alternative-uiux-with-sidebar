@@ -1057,6 +1057,8 @@ func notificationEmailSampleVariables(locale string) map[string]string {
 			"moderation_category": "violence",
 			"moderation_score":    "0.982",
 			"violation_count":     "2",
+			"api_key_name":        "默认密钥",
+			"refusal_count":       "3",
 			"ban_threshold":       "3",
 			"rule_name":           "错误率过高",
 			"severity":            "critical",
@@ -1105,6 +1107,8 @@ func notificationEmailSampleVariables(locale string) map[string]string {
 		"moderation_category": "violence",
 		"moderation_score":    "0.982",
 		"violation_count":     "2",
+		"api_key_name":        "Default key",
+		"refusal_count":       "3",
 		"ban_threshold":       "3",
 		"rule_name":           "High error rate",
 		"severity":            "critical",
@@ -1253,11 +1257,11 @@ var notificationEmailEventDefinitions = map[string]NotificationEmailEventInfo{
 	NotificationEmailEventCyberPolicyNotice: {
 		Event:       NotificationEmailEventCyberPolicyNotice,
 		Label:       "Cyber policy notice",
-		Description: "Sent to users when an upstream request is blocked by cyber-security policy (cyber_policy).",
+		Description: "Sent to a user at the third request the upstream provider refuses within 24 hours, at most once in that time.",
 		Category:    "risk_control",
 		Optional:    false,
 		Placeholders: append(append([]string{}, notificationEmailCommonPlaceholders...),
-			"triggered_at", "model", "group_name", "upstream_message"),
+			"triggered_at", "model", "group_name", "api_key_name", "refusal_count", "upstream_message"),
 	},
 	NotificationEmailEventOpsAlert: {
 		Event:       NotificationEmailEventOpsAlert,
@@ -1511,9 +1515,10 @@ var notificationEmailOfficialTemplates = map[string]map[string]notificationEmail
 			Subject: "[{{site_name}}] Cyber-security policy notice",
 			HTML: notificationEmailCard("#ef4444", "Cyber-security policy notice", `
 <p>Hello {{recipient_name}},</p>
-<p>Your request was blocked by the upstream provider's cyber-security policy.</p>
+<p>In the last 24 hours the upstream provider's safety policy refused {{refusal_count}} of your requests. Such a refusal can be a false alarm.</p>
 <table style="width:100%;border-collapse:collapse;table-layout:fixed;">
-  <tr><td style="width:128px;vertical-align:top;">Triggered at</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{triggered_at}}</td></tr>
+  <tr><td style="width:128px;vertical-align:top;">API key</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{api_key_name}}</td></tr>
+  <tr><td style="width:128px;vertical-align:top;">Latest at</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{triggered_at}}</td></tr>
   <tr><td style="width:128px;vertical-align:top;">Model</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{model}}</td></tr>
   <tr><td style="width:128px;vertical-align:top;">Group</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{group_name}}</td></tr>
   <tr><td style="width:128px;vertical-align:top;">Upstream message</td><td style="overflow-wrap:anywhere;word-break:break-all;white-space:pre-wrap;">{{upstream_message}}</td></tr>
@@ -1524,9 +1529,10 @@ var notificationEmailOfficialTemplates = map[string]map[string]notificationEmail
 			Subject: "[{{site_name}}] 网络安全策略拦截提醒",
 			HTML: notificationEmailCard("#ef4444", "网络安全策略拦截提醒", `
 <p>{{recipient_name}}，您好：</p>
-<p>您的请求被上游服务商的网络安全策略（cyber policy）拦截。</p>
+<p>过去 24 小时内，您有 {{refusal_count}} 个请求被上游服务商的安全策略拦截。这类拦截可能是误判。</p>
 <table style="width:100%;border-collapse:collapse;table-layout:fixed;">
-  <tr><td style="width:128px;vertical-align:top;">触发时间</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{triggered_at}}</td></tr>
+  <tr><td style="width:128px;vertical-align:top;">密钥</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{api_key_name}}</td></tr>
+  <tr><td style="width:128px;vertical-align:top;">最近一次</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{triggered_at}}</td></tr>
   <tr><td style="width:128px;vertical-align:top;">模型</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{model}}</td></tr>
   <tr><td style="width:128px;vertical-align:top;">所属分组</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{group_name}}</td></tr>
   <tr><td style="width:128px;vertical-align:top;">上游说明</td><td style="overflow-wrap:anywhere;word-break:break-all;white-space:pre-wrap;">{{upstream_message}}</td></tr>

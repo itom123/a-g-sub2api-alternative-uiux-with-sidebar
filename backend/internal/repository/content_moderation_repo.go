@@ -223,6 +223,26 @@ WHERE user_id = $1
 	return count, nil
 }
 
+// CountUpstreamRefusals leaves out events of allowlisted users: they are evidence only.
+func (r *contentModerationRepository) CountUpstreamRefusals(ctx context.Context, userID int64, since time.Time) (int, int, error) {
+	if userID <= 0 {
+		return 0, 0, nil
+	}
+	var refusals, notices int
+	err := r.db.QueryRowContext(ctx, `
+SELECT COUNT(*), COUNT(*) FILTER (WHERE email_sent = TRUE)
+FROM content_moderation_logs
+WHERE user_id = $1
+  AND action IN ('cyber_policy', 'claude_safeguard')
+  AND mode <> 'cyber_log_only'
+  AND created_at >= $2
+`, userID, since).Scan(&refusals, &notices)
+	if err != nil {
+		return 0, 0, fmt.Errorf("count upstream refusals: %w", err)
+	}
+	return refusals, notices, nil
+}
+
 func (r *contentModerationRepository) UpdateLogEmailSent(ctx context.Context, id int64, sent bool) error {
 	_, err := r.db.ExecContext(ctx, `UPDATE content_moderation_logs SET email_sent = $1 WHERE id = $2`, sent, id)
 	if err != nil {

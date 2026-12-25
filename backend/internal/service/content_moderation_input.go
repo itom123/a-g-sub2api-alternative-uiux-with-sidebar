@@ -250,12 +250,7 @@ func (collector moderationTextCollector) collectAnthropicUserContentValue(value 
 	case !value.Exists():
 		return
 	case value.Type == gjson.String:
-		raw := value.String()
-		if !collector.filterReminders || !isAnthropicSystemReminderText(raw) {
-			collector.addModerationText(parts, raw)
-		} else if collector.keywordParts != nil {
-			collector.addKeywordOnlyText(raw)
-		}
+		collector.addModerationText(parts, value.String())
 	case value.IsArray():
 		value.ForEach(func(_, item gjson.Result) bool {
 			collector.collectAnthropicUserContentValue(item, parts, images)
@@ -266,12 +261,7 @@ func (collector moderationTextCollector) collectAnthropicUserContentValue(value 
 		switch typ {
 		case "", "text", "input_text", "message":
 			if value.Get("text").Exists() {
-				raw := value.Get("text").String()
-				if !collector.filterReminders || !isAnthropicSystemReminderText(raw) {
-					collector.addModerationText(parts, raw)
-				} else if collector.keywordParts != nil {
-					collector.addKeywordOnlyText(raw)
-				}
+				collector.addModerationText(parts, value.Get("text").String())
 			}
 			if value.Get("content").Exists() {
 				collector.collectAnthropicUserContentValue(value.Get("content"), parts, images)
@@ -573,17 +563,6 @@ func limitContentModerationImages(images []string) []string {
 	return []string{images[int(idx.Int64())]}
 }
 
-func (collector moderationTextCollector) addKeywordOnlyText(text string) {
-	if collector.keywordParts == nil {
-		return
-	}
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return
-	}
-	*collector.keywordParts = append(*collector.keywordParts, text)
-}
-
 func (collector moderationTextCollector) addModerationText(parts *[]string, text string) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -592,10 +571,41 @@ func (collector moderationTextCollector) addModerationText(parts *[]string, text
 	if collector.keywordParts != nil {
 		*collector.keywordParts = append(*collector.keywordParts, text)
 	}
-	if collector.filterReminders && strings.Contains(text, "<system-reminder>") {
-		return
+	if collector.filterReminders {
+		if text = strings.TrimSpace(stripSystemReminders(text)); text == "" {
+			return
+		}
 	}
 	*parts = append(*parts, text)
+}
+
+const (
+	systemReminderOpen  = "<system-reminder>"
+	systemReminderClose = "</system-reminder>"
+)
+
+// stripSystemReminders takes out the closed reminder blocks a client adds and keeps the rest, which is the user's.
+// A tag without its end hides nothing: that text stays in the check.
+func stripSystemReminders(text string) string {
+	if !strings.Contains(text, systemReminderOpen) {
+		return text
+	}
+	var kept strings.Builder
+	for {
+		start := strings.Index(text, systemReminderOpen)
+		if start < 0 {
+			break
+		}
+		end := strings.Index(text[start:], systemReminderClose)
+		if end < 0 {
+			break
+		}
+		_, _ = kept.WriteString(text[:start])
+		_ = kept.WriteByte('\n')
+		text = text[start+end+len(systemReminderClose):]
+	}
+	_, _ = kept.WriteString(text)
+	return kept.String()
 }
 
 func normalizeContentModerationText(text string) string {
