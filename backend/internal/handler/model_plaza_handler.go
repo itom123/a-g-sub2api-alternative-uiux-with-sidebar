@@ -71,6 +71,8 @@ type modelPlazaModel struct {
 	PricingHidden   bool                       `json:"pricing_hidden,omitempty"`
 	Pricing         *userSupportedModelPricing `json:"pricing"`
 	OfficialPricing *modelPlazaOfficialPricing `json:"official_pricing"`
+	// RateMultiplier replaces the group's and the person's multiplier for this model; omitted when those apply.
+	RateMultiplier *float64 `json:"rate_multiplier,omitempty"`
 	// LongContextBasis 多档时的计价基准："whole_request"（整单按档）| "marginal"（仅超出部分）。
 	LongContextBasis string `json:"long_context_basis,omitempty"`
 	// TimePricing 分时倍率时段，落在时段内的请求整单乘倍率；无分时省略。
@@ -223,6 +225,7 @@ func toModelPlazaGroupDTO(g *service.PlazaGroup, userRates map[int64]float64) mo
 			Platform:            m.Platform,
 			Pricing:             toUserPricing(m.Pricing),
 			OfficialPricing:     toModelPlazaOfficialPricing(m.OfficialPricing),
+			RateMultiplier:      service.OfficialPriceRate(m.Platform),
 			LongContextBasis:    string(m.LongContextBasis),
 			TimePricing:         toModelPlazaTimePricing(m.TimePricing),
 			CacheWrite12hPrices: m.CacheWrite12hPrices,

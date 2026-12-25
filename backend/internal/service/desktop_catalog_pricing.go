@@ -247,7 +247,10 @@ func (p *desktopPricer) price(ctx context.Context, id string, target desktopTarg
 	if model == "" {
 		return desktopPricing{}, false
 	}
-	f := p.multipliers(ctx, rates)
+	f := desktopFactors{text: officialPriceRate, image: officialPriceRate, ok: true}
+	if !billsAtOfficialPrice(target.platform) {
+		f = p.multipliers(ctx, rates)
+	}
 	if !f.ok {
 		return unavailable, true
 	}

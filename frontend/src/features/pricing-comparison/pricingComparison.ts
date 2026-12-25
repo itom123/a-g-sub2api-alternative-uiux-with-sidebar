@@ -84,7 +84,7 @@ export function buildComparisonCatalog(groups: ModelPlazaGroup[]): ComparisonCat
         catalog.nonTokenCount++
         continue
       }
-      const rate = group.user_rate_multiplier ?? group.rate_multiplier
+      const rate = model.rate_multiplier ?? group.user_rate_multiplier ?? group.rate_multiplier
       if (!validPrice(rate)) {
         catalog.unavailableCount++
         continue
@@ -99,7 +99,7 @@ export function buildComparisonCatalog(groups: ModelPlazaGroup[]): ComparisonCat
       seen.add(id)
       catalog.models.push({
         id, name: model.name, platform: model.platform, groupId: group.id, groupName: group.name,
-        prices, rate, personalRate: group.user_rate_multiplier != null
+        prices, rate, personalRate: model.rate_multiplier == null && group.user_rate_multiplier != null
       })
     }
   }

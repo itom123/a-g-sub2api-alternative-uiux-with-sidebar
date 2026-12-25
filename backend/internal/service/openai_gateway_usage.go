@@ -319,6 +319,10 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	pricingAt := openAIUsagePricingAt(input)
 	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, baseMultiplier, pricingAt)
 	videoMultiplier := resolveVideoRateMultiplier(apiKey, baseMultiplier)
+	if accountBillsAtOfficialPrice(account) {
+		baseMultiplier, multiplier = officialPriceRate, officialPriceRate
+		imageMultiplier, videoMultiplier = officialPriceRate, officialPriceRate
+	}
 
 	var cost *CostBreakdown
 	concreteBillingModel := forwardResultBillingModel(result.Model, result.UpstreamModel)
