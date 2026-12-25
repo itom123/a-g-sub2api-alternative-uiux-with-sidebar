@@ -262,7 +262,7 @@ onUnmounted(() => { controller?.abort(); clearInterval(timer); document.removeEv
   .channel-overview-wait-list { grid-auto-rows: var(--ag-space-11); }
 }
 /* The settings alone are no bar: as wide as the free button at the foot, on the axis. */
-:root body .channel-overview-controls:has(> :only-child):not(#ag) { grid-auto-columns: calc((100% - 2 * var(--ag-pad-room) - 3 * var(--ag-gap-group)) / 4); justify-content: center; }
+:root body .channel-overview-controls:has(> :only-child):not(#ag) { grid-auto-columns: max(10.5rem, calc((100% - 2 * var(--ag-pad-room) - 3 * var(--ag-gap-group)) / 4)); justify-content: center; }
 :root body .channel-overview-half .ag-floor > .btn:not(#ag) { gap: var(--ag-space-03); }
 :root body .channel-overview-notice:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--ag-space-04); min-height: var(--ag-band); margin: 0; padding: var(--ag-space-03) var(--ag-space-06); font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); text-align: center; }
 :root body .channel-overview-notice > :is(a, button):not(#ag) { min-height: var(--ag-size-xs); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }

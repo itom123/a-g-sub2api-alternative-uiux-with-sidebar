@@ -45,9 +45,9 @@ export default {
   filters: {
     label: 'Filter',
     all: 'All',
-    likely: 'Likely to top up',
+    likely: 'May top up',
     deplete: 'Running low',
-    risk: 'May have lapsed',
+    risk: 'At risk',
   },
   columns: {
     customer: 'Customer',
