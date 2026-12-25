@@ -40,7 +40,8 @@
            models side by side. Without a rate the comparison says its unit itself. It stays mounted, so a choice keeps. -->
       <div v-show="displayMode === 'compare'" :id="`${uid}-panel-compare`" class="ag-rooms pricing-compare" style="--ag-rooms: 1" role="tabpanel" :aria-labelledby="`${uid}-tab-compare`">
         <PricingCurrencyNote v-if="currencyRate" class="pricing-line"><span>{{ t('catalog.unitNote') }}</span><span class="pricing-basis" data-testid="comparison-basis">{{ t('priceCompare.basis') }}</span></PricingCurrencyNote>
-        <PriceComparisonExplorer :groups="filteredGroups" />
+        <LabPlaza v-if="LabPlaza" :groups="filteredGroups" />
+        <PriceComparisonExplorer v-else :groups="filteredGroups" />
       </div>
     </template>
     <!-- What the list holds, and how it is billed; the note about signing in, for a visitor. -->
@@ -58,7 +59,7 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
 import ViewTabs from '@/components/common/ViewTabs.vue'
 import StatusMark from '@/components/user/monitor/StatusMark.vue'
-import { computed, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useId, watch } from 'vue'
 import { currencyRate } from '@/utils/currency'
 import { groupDisplayName } from '@/utils/groupDisplayName'
 import { useRoute } from 'vue-router'
@@ -73,6 +74,9 @@ import PlazaFilterBar from './PlazaFilterBar.vue'
 import PlazaGroupSection from './PlazaGroupSection.vue'
 import type { ModelPlazaGroup, ModelPlazaResponse } from '@/api/modelPlaza'
 import { useAuthStore } from '@/stores/auth'
+
+/** Only in the design preview; a normal build holds nothing of it. */
+const LabPlaza = import.meta.env.VITE_AG_DESIGN_LAB === '1' ? defineAsyncComponent(() => import('@/features/model-instruments/lab/LabPlaza.vue')) : null
 
 const props = defineProps<{
   response: ModelPlazaResponse | null

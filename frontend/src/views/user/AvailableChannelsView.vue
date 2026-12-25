@@ -1,5 +1,6 @@
 <template>
-  <AppLayout>
+  <LabGroups v-if="LabGroups" />
+  <AppLayout v-else>
     <!-- Which group, at which rate, with which models. A channel is a title card; each of its groups a row of three rooms with
          the rate, the row's one figure, on the axis; its models stand under them like credits, on the same axis. -->
     <div class="models-groups-workspace ag-set" data-testid="models-groups-page" :aria-busy="Boolean(isRefreshing)">
@@ -70,7 +71,7 @@
   </AppLayout>
 </template>
 <script setup lang="ts">
-import { computed, reactive, ref, useId } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/components/common/EmptyState.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
@@ -91,6 +92,7 @@ import { groupDisplayName } from '@/utils/groupDisplayName'
 import { platformLabel } from '@/utils/platformColors'
 import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 
+const LabGroups = import.meta.env.VITE_AG_DESIGN_LAB === '1' ? defineAsyncComponent(() => import('@/features/model-instruments/lab/LabGroups.vue')) : null
 const { t } = useI18n()
 const uid = useId()
 const live = useLivePricingCatalog()

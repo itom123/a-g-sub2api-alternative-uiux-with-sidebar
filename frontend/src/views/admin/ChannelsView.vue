@@ -1,7 +1,11 @@
 <template>
   <AppLayout>
     <!-- One frame per view; its tabs are the frame's first band. -->
-    <StandardPricingCatalog v-if="pricingView === 'standard'" id="channel-pricing-panel-standard">
+    <div v-if="LabPricing && pricingView === 'standard'" id="channel-pricing-panel-standard" class="ag-set">
+      <ViewTabs v-model="pricingView" id-base="channel-pricing" :tabs="pricingTabs" :label="t('admin.channels.catalog.viewMode')" />
+      <div class="ag-rooms" style="--ag-rooms: 1"><LabPricing /></div>
+    </div>
+    <StandardPricingCatalog v-else-if="pricingView === 'standard'" id="channel-pricing-panel-standard">
       <template #tabs><ViewTabs v-model="pricingView" id-base="channel-pricing" :tabs="pricingTabs" :label="t('admin.channels.catalog.viewMode')" /></template>
     </StandardPricingCatalog>
     <div v-if="pricingView === 'visibility'" id="channel-pricing-panel-visibility" class="ag-set">
@@ -364,7 +368,7 @@
 
 <script setup lang="ts">
 import ViewTabs from '@/components/common/ViewTabs.vue'
-import { useId, ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { useId, ref, reactive, computed, defineAsyncComponent, onMounted, onUnmounted } from 'vue'
 import { useElementSize, useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -408,6 +412,7 @@ import ChannelBulk from '@/components/bulk/ChannelBulk.vue'
 import { useBulkList } from '@/composables/useBulkList'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
 
+const LabPricing = import.meta.env.VITE_AG_DESIGN_LAB === '1' ? defineAsyncComponent(() => import('@/features/model-instruments/lab/LabPricing.vue')) : null
 const fieldId = useId()
 
 const { t } = useI18n()

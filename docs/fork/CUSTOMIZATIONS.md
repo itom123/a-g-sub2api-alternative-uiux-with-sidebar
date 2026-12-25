@@ -1495,6 +1495,10 @@ charged prices were right. The pages were not.
   its period is over, so before this both windows left out today.
 - DeepSeek's built-in peak hours are shown as `time_pricing`. The listed price is the
   standard price, not the one of the minute in which the page was opened.
+- `features/model-instruments` holds the drawings of the four model pages. A part of a
+  status strip is judged by its own requests, never by the average of the window. The
+  folder `lab` and its hooks run only with `VITE_AG_DESIGN_LAB=1`, and go once the
+  owner has chosen.
 
 **Rules that a merge can break without an error**
 - Do not price a routed name by its own name: the bill uses the serving model.
