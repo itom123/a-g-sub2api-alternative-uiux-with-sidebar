@@ -1373,11 +1373,8 @@ func (s *BillingService) getFallbackPricing(model string) *ModelPricing {
 	}
 
 	// 按模型系列匹配
-	if claude.IsFable52(modelLower) {
-		return s.fallbackPrices["claude-fable-5-2"]
-	}
-	if claude.IsMythos52(modelLower) {
-		return s.fallbackPrices["claude-mythos-5-2"]
+	if id := claude.PriceModelID(modelLower); id != "" {
+		return s.fallbackPrices[id]
 	}
 	if isClaudeFable51Model(modelLower) {
 		return s.fallbackPrices["claude-fable-5-1"]
@@ -1386,20 +1383,8 @@ func (s *BillingService) getFallbackPricing(model string) *ModelPricing {
 		return s.fallbackPrices["claude-fable-5"]
 	}
 	claudeModel := normalizeAntigravityClaudeTierAlias(lastSegment(modelLower))
-	if id := claude.Claude56ModelID(claudeModel); id != "" {
-		return s.fallbackPrices[id]
-	}
-	if claude.IsOpus55(claudeModel) {
-		return s.fallbackPrices["claude-opus-5-5"]
-	}
-	if claude.IsSonnet55(claudeModel) {
-		return s.fallbackPrices["claude-sonnet-5-5"]
-	}
 	if claude.IsSonnet5(claudeModel) {
 		return s.fallbackPrices["claude-sonnet-5"]
-	}
-	if claude.IsHaiku55(modelLower) {
-		return s.fallbackPrices["claude-haiku-5-5"]
 	}
 	if strings.Contains(modelLower, "opus") {
 		// "opus-5" 必须先判：不能用裸 "5" 匹配，否则 claude-opus-4-5 会被误判。
@@ -2529,7 +2514,8 @@ func (s *BillingService) applyModelSpecificPricingPolicyEx(model string, pricing
 	needsCacheCreationPolicy := usesCacheWritePremium && !pricing.CacheCreationPriceExplicit && (pricing.CacheCreationPricePerToken <= 0 ||
 		(pricing.InputPricePerTokenPriority > 0 && pricing.CacheCreationPricePerTokenPriority <= 0))
 	fastRatio := openAIModelFastPricingRatio(normalized)
-	needsOpusFastMultiplier := pricing.FastMultiplier == nil && (claude.IsOpus55(model) || claude.Claude56ModelID(model) == "claude-opus-5-6")
+	priceID := claude.PriceModelID(model)
+	needsOpusFastMultiplier := pricing.FastMultiplier == nil && (priceID == "claude-opus-5-5" || priceID == "claude-opus-5-6")
 	if !needsCacheCreationPolicy && fastRatio <= 0 && !needsOpusFastMultiplier {
 		return pricing
 	}

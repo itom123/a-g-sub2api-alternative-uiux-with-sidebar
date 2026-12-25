@@ -204,6 +204,17 @@ var (
 		LongContextInputCostMultiplier: 5, LongContextOutputCostMultiplier: 5,
 		LiteLLMProvider: "anthropic", Mode: "chat", SupportsPromptCaching: true,
 	}
+	// claude5xFallbackPricing holds the built-in price of every claude.PriceModelID.
+	// The 5.6 models have the same published rates as the 5.5 models.
+	claude5xFallbackPricing = map[string]*LiteLLMModelPricing{
+		"claude-opus-5-5":   claudeOpus55FallbackPricing,
+		"claude-opus-5-6":   claudeOpus55FallbackPricing,
+		"claude-sonnet-5-5": claudeSonnet55FallbackPricing,
+		"claude-sonnet-5-6": claudeSonnet55FallbackPricing,
+		"claude-haiku-5-5":  claudeHaiku55FallbackPricing,
+		"claude-fable-5-2":  claude52FallbackPricing,
+		"claude-mythos-5-2": claude52FallbackPricing,
+	}
 	openAIGPT56SolFallbackPricing = &LiteLLMModelPricing{
 		InputCostPerToken:                   5e-06,
 		InputCostPerTokenPriority:           1e-05,
@@ -1645,47 +1656,14 @@ func isBedrockVersionSegment(part string) bool {
 // matchByModelFamily 基于模型系列匹配
 func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
 	model = normalizeAntigravityClaudeTierAlias(model)
-	var claude52Model string
-	switch {
-	case claude.IsFable52(model):
-		claude52Model = "claude-fable-5-2"
-	case claude.IsMythos52(model):
-		claude52Model = "claude-mythos-5-2"
-	}
-	if claude52Model != "" {
-		if pricing, ok := s.pricingData[claude52Model]; ok {
-			return pricing
-		}
-		return claude52FallbackPricing
-	}
-	// 5.6 has the same published rates as 5.5. Never inherit custom 5.5
-	// prices or let a stale catalog match the more expensive Opus 5 family.
-	if id := claude.Claude56ModelID(model); id != "" {
+	// These models come before the family table: its patterns would give them an
+	// older model's price. A 5.6 model never takes the 5.5 entry, which may hold
+	// a custom price.
+	if id := claude.PriceModelID(model); id != "" {
 		if pricing, ok := s.pricingData[id]; ok {
 			return pricing
 		}
-		if id == "claude-opus-5-6" {
-			return claudeOpus55FallbackPricing
-		}
-		return claudeSonnet55FallbackPricing
-	}
-	if claude.IsOpus55(model) {
-		if pricing, ok := s.pricingData["claude-opus-5-5"]; ok {
-			return pricing
-		}
-		return claudeOpus55FallbackPricing
-	}
-	if claude.IsSonnet55(model) {
-		if pricing, ok := s.pricingData["claude-sonnet-5-5"]; ok {
-			return pricing
-		}
-		return claudeSonnet55FallbackPricing
-	}
-	if claude.IsHaiku55(model) {
-		if pricing, ok := s.pricingData["claude-haiku-5-5"]; ok {
-			return pricing
-		}
-		return claudeHaiku55FallbackPricing
+		return claude5xFallbackPricing[id]
 	}
 	// Not a row in the family table below: there "claude-sonnet-5" would also
 	// match the keys of Sonnet 5.5 and 5.6.
@@ -1795,7 +1773,8 @@ func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
 	}
 	// 请求名写出的型号优先；没写出任何型号时按 lookups 顺序，取系列里最新的型号。
 	key, ok := s.bestPricingKeyLocked(model, func(keyLower string) (int, int) {
-		if matched.name == "opus-5" && (claude.IsOpus55(keyLower) || claude.Claude56ModelID(keyLower) == "claude-opus-5-6") {
+		// An Opus 5.5 or 5.6 entry is not an Opus 5 price.
+		if matched.name == "opus-5" && claude.PriceModelID(keyLower) != "" {
 			return 0, -1
 		}
 		for tier, pattern := range lookups {
