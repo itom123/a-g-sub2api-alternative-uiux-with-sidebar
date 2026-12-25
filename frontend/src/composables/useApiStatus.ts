@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue'
-import { useDocumentVisibility, useMediaQuery } from '@vueuse/core'
+import { useDocumentVisibility } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { apiClient } from '@/api/client'
 import type { StatusState } from '@/components/user/monitor/statusCells'
@@ -11,8 +11,6 @@ const CELLS: Record<RoundState, StatusState> = { pass: 'ok', part: 'warn', fail:
 export function useApiStatus() {
   const { t } = useI18n()
   const visibility = useDocumentVisibility()
-  // A finger has nothing to point with: its cells carry no hint.
-  const pointer = useMediaQuery('(hover: hover) and (pointer: fine)')
   const sample = ref<ApiSample | null>(null)
 
   const rows = computed<EntryRow[]>(() => ENTRIES.filter((id) => id === 'SG' || id === 'JP' || sample.value?.rounds[id]).map((id) => {
@@ -21,7 +19,7 @@ export function useApiStatus() {
       id,
       state: rounds[latest(rounds)]!.state,
       rounds,
-      cells: rounds.map((round) => ({ state: CELLS[round.state], lines: pointer.value && round.at ? [clock(round.at), ...howItWent(round, t)] : [] })),
+      cells: rounds.map((round) => ({ state: CELLS[round.state], lines: round.at ? [clock(round.at), ...howItWent(round, t)] : [] })),
       label: t('nav.apiStatus.strip', { well: rounds.filter((round) => round.state === 'pass').length, not: rounds.filter((round) => round.state === 'part' || round.state === 'fail').length }),
     }
   }))

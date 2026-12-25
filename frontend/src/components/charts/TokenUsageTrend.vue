@@ -246,7 +246,9 @@ const lineOptions = computed(() => ({
       }
     },
     tooltip: {
-      // The key beside the plot already reads this hour's tokens, so one line carries what they cost.
+      // The key beside the plot already reads this hour's tokens, so one line carries what they cost. Under a finger that
+      // line stands with the time (utils/chartTouch.ts).
+      agBeside: !props.comparison,
       filter: (_: unknown, index: number) => index === 0,
       callbacks: {
         label: (item: { dataIndex: number }) => costLines(item.dataIndex)[0],

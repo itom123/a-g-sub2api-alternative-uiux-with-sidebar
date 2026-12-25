@@ -9,6 +9,7 @@
     :aria-label="t('common.toggleMenu')"
     :aria-expanded="isDesktop ? !appStore.sidebarCollapsed : mobileOpen"
     aria-controls="app-sidebar"
+    aria-keyshortcuts="Control+\\ Meta+\\"
     @click="toggleSidebar"
   >
     <!-- The glitching AG mark replaces the logo image everywhere (owner, 6 December 2026). -->
@@ -21,9 +22,9 @@
     :inert="isDesktop ? appStore.sidebarCollapsed && !peeking : !mobileOpen"
     class="sidebar w-64"
     :class="[
-      { 'ag-sidebar-hidden': appStore.sidebarCollapsed, 'ag-sidebar-peek': peeking },
+      { 'ag-sidebar-hidden': appStore.sidebarCollapsed, 'ag-sidebar-peek': peeking, 'ag-sidebar-shut': shut },
       { '-translate-x-full lg:translate-x-0': !mobileOpen },
-      { 'ag-glitch-in': glitchingIn }
+      { 'ag-glitch-in': glitching === 'in', 'ag-glitch-out': glitching === 'out' }
     ]"
   >
     <!-- The name beside the mark -->
@@ -148,7 +149,7 @@
       <button
         type="button"
         class="ag-sidebar-foot-action"
-        :title="peeking ? t('nav.expand') : t('nav.collapse')"
+        :title="`${peeking ? t('nav.expand') : t('nav.collapse')} (${SHORTCUT})`"
         :aria-label="peeking ? t('nav.expand') : t('nav.collapse')"
         @click="toggleSidebar"
       >
@@ -285,7 +286,9 @@ const sidebarNavRef = ref<HTMLElement | null>(null)
 // The closed sidebar visits while the mouse is at the left edge. After its first visit the API status stays loaded.
 const { peeking, end: endPeek } = useSidebarPeek(computed(() => isDesktop.value && appStore.sidebarCollapsed), sidebarRef, markRef)
 const visited = ref(false)
-watch(peeking, (here) => { if (here) visited.value = true })
+// Closed by a press: it has torn away and does not slide out as well.
+const shut = ref(appStore.sidebarCollapsed)
+watch(peeking, (here) => { if (here) { visited.value = true; shut.value = false } })
 const isDark = useDark({ storageKey: 'theme', valueDark: 'dark', valueLight: 'light' })
 
 const homePath = computed(() => (isAdmin.value ? '/admin/dashboard' : '/dashboard'))
@@ -732,21 +735,18 @@ onBeforeUnmount(() => {
 useModalScrollLock(mobileOpen)
 // Opening the sidebar from the AG mark: the layout changes in one step (no per-frame margin animation, which made every
 // chart relayout and dropped frames) and the sidebar tears in with the mark's glitch (owner, 6 December 2026). Only a
-// toggle animates; a page change remounts the sidebar without it. The mark itself glitches where it stands, and a sidebar
-// that is already visiting stays as it is.
-const glitchingIn = ref(false)
+// toggle animates; a page change does not. The mark itself glitches where it stands. Every press glitches, also when the
+// sidebar was already visiting and when it goes (owner, 25 December 2026); only a visit slides.
+const glitching = ref<'in' | 'out' | null>(null)
 let glitchTimer: ReturnType<typeof setTimeout> | undefined
 watch(() => appStore.sidebarCollapsed, (collapsed) => {
-  const shown = endPeek()
-  if (collapsed) {
-    // Closed from its own foot: the focus goes to the mark instead of getting lost with the button.
-    if (sidebarRef.value?.contains(document.activeElement)) markRef.value?.focus({ preventScroll: true })
-    return
-  }
-  if (shown) return
-  glitchingIn.value = true
+  endPeek()
+  // Closed from its own foot: the focus goes to the mark instead of getting lost with the button.
+  if (collapsed && sidebarRef.value?.contains(document.activeElement)) markRef.value?.focus({ preventScroll: true })
+  shut.value = collapsed
+  glitching.value = collapsed ? 'out' : 'in'
   if (glitchTimer) clearTimeout(glitchTimer)
-  glitchTimer = setTimeout(() => { glitchingIn.value = false }, 360)
+  glitchTimer = setTimeout(() => { glitching.value = null }, 360)
 })
 onBeforeUnmount(() => { if (glitchTimer) clearTimeout(glitchTimer) })
 
@@ -755,6 +755,14 @@ watch(isDesktop, (desktop) => {
 })
 // The mark is the drawer's first control: it holds the focus when the drawer opens and has it back when it closes.
 watch(mobileOpen, () => markRef.value?.focus({ preventScroll: true }))
+// Ctrl+\ or Cmd+\ opens and closes the sidebar, as in Notion (owner, 25 December 2026).
+const SHORTCUT = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '') ? '⌘\\' : 'Ctrl \\'
+function handleShortcut(event: KeyboardEvent) {
+  if (event.key !== '\\' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.repeat || event.defaultPrevented) return
+  if (document.querySelector('[aria-modal="true"]')) return
+  event.preventDefault()
+  toggleSidebar()
+}
 function handleDrawerKey(event: KeyboardEvent) {
   if (!(mobileOpen.value || peeking.value) || event.defaultPrevented || event.isComposing || event.keyCode === 229) return
   if (document.querySelector('[aria-modal="true"]')) return
@@ -770,8 +778,14 @@ function handleDrawerKey(event: KeyboardEvent) {
   if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
 }
-onMounted(() => document.addEventListener('keydown', handleDrawerKey))
-onBeforeUnmount(() => document.removeEventListener('keydown', handleDrawerKey))
+onMounted(() => {
+  document.addEventListener('keydown', handleDrawerKey)
+  document.addEventListener('keydown', handleShortcut)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', handleDrawerKey)
+  document.removeEventListener('keydown', handleShortcut)
+})
 
 </script>
 

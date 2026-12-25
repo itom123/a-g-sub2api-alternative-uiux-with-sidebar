@@ -27,14 +27,13 @@ function render(locale = 'en') {
   const i18n = createI18n({ legacy: false, locale, messages: { en, zh } })
   return mount(ApiStatus, { attachTo: document.body, global: { plugins: [i18n] } })
 }
-const media = (hover: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('hover') ? hover : false, addEventListener: () => {}, removeEventListener: () => {} }))
 
 beforeEach(() => {
   get.mockReset()
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
-  media(true)
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
 })
 afterEach(() => {
   vi.restoreAllMocks()
@@ -61,7 +60,7 @@ describe('API status', () => {
     wrapper.unmount()
   })
 
-  it('tells when and how a round was checked under the pointer, and nothing under a finger', async () => {
+  it('tells when and how a round was checked under the pointer, and under a finger that slides', async () => {
     get.mockResolvedValue(payload())
     const point = async (index: number) => {
       const wrapper = render()
@@ -75,8 +74,15 @@ describe('API status', () => {
     const time = new Date((slot - 1) * 300_000 + 61_000).toTimeString().slice(0, 8)
     expect(await point(10)).toEqual([time, 'Unreachable for some networks', '612 ms response'])
     expect((await point(11))[1]).toBe('Not checked')
-    media(false)
-    expect(await point(10)).toEqual([])
+    // A finger reads the cell it lies on, and what it chose stays after it has gone (StatusCells.vue).
+    const wrapper = render()
+    await flushPromises()
+    const strip = wrapper.findAll('.status-cells')[1]!
+    strip.findAll('.status-cell').forEach((cell, index) => { cell.element.getBoundingClientRect = () => new DOMRect(index * 10, 0, 8, 12) })
+    for (const type of ['pointerdown', 'pointerleave']) strip.element.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType: 'touch', clientX: 104 }))
+    await flushPromises()
+    expect(document.querySelector('.status-cell-panel')?.textContent).toContain(time)
+    wrapper.unmount()
   })
 
   // Owner, 25 December 2026.

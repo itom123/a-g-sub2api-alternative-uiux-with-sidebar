@@ -24,10 +24,9 @@ for (const code of ['NL', 'US'] as const) {
     await expect(panel.locator('tbody td:last-child')).toHaveText(['Pass', 'Partial', 'Fail'])
     expect(await panel.innerText()).not.toMatch(/\d{1,2}:\d{2}|\d+\/\d+/)
 
-    if (!phone) {
-      await panel.locator('tbody tr').nth(1).locator('.status-cell').last().hover()
-      await expect(page.locator('.status-cell-panel')).toContainText('Unreachable for some networks')
-    }
+    const cell = panel.locator('tbody tr').nth(1).locator('.status-cell').last()
+    await (phone ? cell.tap() : cell.hover())
+    await expect(page.locator('.status-cell-panel')).toContainText('Unreachable for some networks')
     const head = panel.locator('.ag-api-head')
     await head.press('Enter')
     await expect(panel.locator('table')).toBeHidden()
