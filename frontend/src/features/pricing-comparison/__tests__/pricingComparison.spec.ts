@@ -18,6 +18,18 @@ describe('actual standard-period token prices', () => {
     expect(catalog.models[0].personalRate).toBe(true)
   })
 
+  it('uses the rate of the model itself instead of the group and personal rates', () => {
+    const pricing = tokenPricing({ input_price: 0.15e-6, output_price: 0.6e-6, cache_read_price: 0.003e-6 })
+    const catalog = buildComparisonCatalog([group({
+      rate_multiplier: 0.27, user_rate_multiplier: 0.225,
+      models: [tokenModel({ name: 'deepseek-flash', platform: 'deepseek', rate_multiplier: 1, pricing }), tokenModel({ name: 'other', pricing })]
+    })])
+    expect(catalog.models[0]).toMatchObject({ rate: 1, personalRate: false })
+    expect(catalog.models[0].prices.output).toBeCloseTo(0.6)
+    expect(catalog.models[1]).toMatchObject({ rate: 0.225, personalRate: true })
+    expect(catalog.models[1].prices.output).toBeCloseTo(0.135)
+  })
+
   it('preserves explicit zero, absent fields, and a zero personal rate', () => {
     const catalog = buildComparisonCatalog([group({
       user_rate_multiplier: 0, rate_multiplier: 3,

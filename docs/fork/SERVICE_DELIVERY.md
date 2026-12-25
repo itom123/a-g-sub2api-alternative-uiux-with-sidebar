@@ -118,15 +118,11 @@ pure rules in `serviceNotices.ts`:
   Reset removes the browser override. Email preferences remain in Profile. Missing FX
   does not fabricate a low-balance comparison; zero/negative available funds still warn.
 - Low-balance dismissal is rearmed after recovery. It never hides zero available
-  balance, subscription exhaustion or actual recent wallet charges.
-- A latest positive wallet usage row belonging to the same account, within the past
-  24 hours, is displayed with actual billed amount/time/group. The current ledger
-  does not record why wallet billing occurred. The notice therefore explicitly cannot
-  distinguish subscription fallback from a wallet-only request. Flags alone never
-  produce an observed-fallback claim.
-  Lookup scans newest-first pages of 100, bounded at five pages, skipping zero-cost
-  rows. Reaching that bound without a result shows unknown evidence instead of
-  claiming that no wallet spending occurred.
+  balance or subscription exhaustion.
+- A single wallet charge is not a notice (owner, 25 December 2026): it is a fraction
+  of a yuan, and the usage records have it. The notices read no usage records. The
+  ledger does not record why wallet billing occurred, so flags alone never produce an
+  observed-fallback claim.
 - Top-up opens `/purchase?tab=recharge` when balance payment is enabled, otherwise
   `/redeem`; subscription notices also link to plans and existing overflow controls.
 

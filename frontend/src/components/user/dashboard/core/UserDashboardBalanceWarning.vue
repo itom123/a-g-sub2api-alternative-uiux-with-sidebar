@@ -1,11 +1,11 @@
 <template>
   <!-- Account notices. The rules are PR 52's, unchanged (utils/serviceNotices.ts): this file only lays them out. One room a
        notice, on the axis: its signal and title, then the facts in the notice's own words. A low balance or a pool near its
-       limit is a warning, an empty wallet or pool an alert; the pools-and-fallback policy and a recent wallet charge are
-       information, and data that did not refresh says so in a room of its own, not as a notice. One floor under them holds
-       what can be done, 充值 at its end as the main act; a page that has its own 充值 leaves it out, and then a charge opens no
-       row. -->
-  <section v-if="showBalance || quotas.length || wallet || unavailable" class="ag-rooms account-notices" style="--ag-rooms: 1" aria-live="polite" data-testid="service-notices">
+       limit is a warning, an empty wallet or pool an alert; the pools-and-fallback policy is information, and data that
+       did not refresh says so in a room of its own, not as a notice. One floor under them holds what can be done, 充值 at
+       its end as the main act; a page that has its own 充值 leaves it out. A single wallet charge is not a notice: it is a
+       fraction of a yuan, and the records have it (owner, 25 December 2026). -->
+  <section v-if="showBalance || quotas.length || unavailable" class="ag-rooms account-notices" style="--ag-rooms: 1" aria-live="polite" data-testid="service-notices">
     <div v-if="showBalance" class="account-notice" :data-tone="balanceState === 'empty' ? 'crit' : 'warn'" data-testid="balance-warning">
       <h3 class="account-notice-title"><Icon :name="balanceState === 'empty' ? 'xCircle' : 'exclamationTriangle'" size="sm" class="account-notice-icon" aria-hidden="true" />{{ t(`serviceNotices.${balanceState === 'empty' ? 'emptyTitle' : 'lowTitle'}`) }}</h3>
       <p class="account-notice-fact">{{ t('serviceNotices.available', { amount: money(profile.balance) }) }}</p>
@@ -32,14 +32,8 @@
       <p class="account-notice-fact">{{ t('serviceNotices.independentPools') }}</p>
       <p class="account-notice-fact">{{ t(`serviceNotices.overflow.${overflow}`) }}</p>
     </div>
-    <div v-if="wallet" class="account-notice" data-tone="info" data-testid="wallet-evidence">
-      <h3 class="account-notice-title"><Icon name="infoCircle" size="sm" class="account-notice-icon" aria-hidden="true" />{{ t('serviceNotices.walletTitle') }}</h3>
-      <p class="account-notice-fact">{{ t('serviceNotices.walletCharge', { amount: money(wallet.actual_cost), date: dateTime(wallet.created_at), group: wallet.group?.name || t('serviceNotices.groupFallback', { id: wallet.group_id ?? '—' }) }) }}</p>
-      <p class="account-notice-note">{{ t('serviceNotices.walletEvidenceNote') }}</p>
-      <RouterLink to="/usage" class="ag-cell-link account-notice-way">{{ t('serviceNotices.viewUsage') }}</RouterLink>
-    </div>
     <div v-if="unavailable"><p role="status" class="account-notice-unknown" data-testid="service-notices-unavailable"><Icon name="infoCircle" size="sm" aria-hidden="true" />{{ t('serviceNotices.unavailable') }}</p></div>
-    <div v-if="quotas.length || topUp && (showBalance || wallet)" class="ag-floor account-notice-actions">
+    <div v-if="quotas.length || topUp && showBalance" class="ag-floor account-notice-actions">
       <RouterLink v-if="quotas.length" to="/purchase?tab=subscription" class="btn btn-secondary">{{ t('serviceNotices.plans') }}</RouterLink>
       <RouterLink v-if="quotas.length" to="/subscriptions" class="btn btn-secondary">{{ t('serviceNotices.manageOverflow') }}</RouterLink>
       <button v-if="topUp" type="button" class="btn" :class="showBalance ? 'btn-primary' : 'btn-secondary'" data-testid="service-top-up" @click="goToTopUp">{{ t('accountInsights.warning.topUp') }}</button>
@@ -55,11 +49,10 @@ import Icon from '@/components/icons/Icon.vue'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
-import { usageAPI } from '@/api/usage'
 import subscriptionsAPI from '@/api/subscriptions'
-import type { SubscriptionProgressInfo, UsageLog, User } from '@/types'
+import type { SubscriptionProgressInfo, User } from '@/types'
 import { formatSubscriptionMoney as money } from '@/utils/subscriptionQuota'
-import { accountBalanceNotice, accountTopUpPath, balanceWarningThreshold, overflowNotice, quotaServiceNotices, recentWalletCharge } from '@/utils/serviceNotices'
+import { accountBalanceNotice, accountTopUpPath, balanceWarningThreshold, overflowNotice, quotaServiceNotices } from '@/utils/serviceNotices'
 
 const props = withDefaults(defineProps<{
   profile: User
@@ -74,7 +67,6 @@ const localOverride = ref<string | null>(null)
 const dismissed = ref(false)
 const thresholdInput = ref<number | null>(null)
 const progress = ref<SubscriptionProgressInfo[]>([])
-const walletRows = ref<UsageLog[]>([])
 const evidenceUnavailable = ref(false)
 const now = ref(Date.now())
 let generation = 0
@@ -87,7 +79,6 @@ const showBalance = computed(() => balanceState.value === 'empty' || balanceStat
 const overflow = computed(() => overflowNotice(props.profile))
 const quotas = computed(() => subscriptionEnabled.value && !subscriptionStore.error
   ? quotaServiceNotices(subscriptionStore.currentSubscriptions.filter(subscription => subscription.user_id === props.profile.id), progress.value, subscriptionStore.lastFetchedAt, now.value) : [])
-const wallet = computed(() => recentWalletCharge(walletRows.value, props.profile.id, now.value))
 const unavailable = computed(() => evidenceUnavailable.value || subscriptionEnabled.value && (
   Boolean(subscriptionStore.error) || subscriptionStore.lastFetchedAt !== null && now.value - subscriptionStore.lastFetchedAt > 6 * 60_000
 ))
@@ -109,39 +100,22 @@ async function goToTopUp() {
   const path = accountTopUpPath(appStore.cachedPublicSettings)
   try { await router.push(path) } catch { if (path !== '/redeem') await router.push('/redeem') }
 }
-async function fetchWalletEvidence(signal: AbortSignal) {
-  const accountId = props.profile.id
-  const checkedAt = now.value
-  for (let page = 1; page <= 5; page++) {
-    // Use absolute row timestamps for the rolling 24h bound, not calendar-day filters
-    // interpreted in a browser timezone by the shared API interceptor.
-    const result = await usageAPI.query({ page, page_size: 100, billing_type: 0,
-      sort_by: 'created_at', sort_order: 'desc' }, { signal })
-    const rows = result.items
-    const charge = recentWalletCharge(rows, accountId, checkedAt)
-    if (charge) return { rows: [charge], complete: true }
-    if (rows.length < 100 || rows.some(row => Date.parse(row.created_at) < checkedAt - 24 * 60 * 60_000)) return { rows: [], complete: true }
-  }
-  // A bounded scan cannot establish absence of spending beyond its checked pages.
-  return { rows: [], complete: false }
-}
 async function refreshEvidence() {
   const request = ++generation
   const id = props.profile.id
   now.value = Date.now()
   controller?.abort(); controller = new AbortController()
-  const signal = controller.signal
-  const results = await Promise.allSettled([
-    fetchWalletEvidence(signal),
-    subscriptionEnabled.value ? subscriptionsAPI.getSubscriptionsProgress({ signal }) : Promise.resolve([])
-  ])
+  let rows: SubscriptionProgressInfo[] = []
+  let failed = false
+  try {
+    if (subscriptionEnabled.value) rows = await subscriptionsAPI.getSubscriptionsProgress({ signal: controller.signal })
+  } catch { failed = true }
   if (request !== generation || id !== props.profile.id) return
-  walletRows.value = results[0].status === 'fulfilled' ? results[0].value.rows : []
-  progress.value = results[1].status === 'fulfilled' ? results[1].value : []
-  evidenceUnavailable.value = results.some(result => result.status === 'rejected') || results[0].status === 'fulfilled' && !results[0].value.complete
+  progress.value = rows
+  evidenceUnavailable.value = failed
 }
 watch(() => props.profile.id, () => {
-  walletRows.value = []; progress.value = []; evidenceUnavailable.value = false
+  progress.value = []; evidenceUnavailable.value = false
   localOverride.value = storageRead('threshold'); dismissed.value = storageRead('dismissed') === '1'; updateThreshold()
 }, { immediate: true })
 watch(threshold, updateThreshold)
@@ -172,9 +146,6 @@ onBeforeUnmount(() => { ++generation; controller?.abort(); if (clockTimer) clear
 :root body .account-notice-link:not(#ag) { min-height: var(--ag-control); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 :root body .account-notice-unknown:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-gap-icon); min-height: var(--ag-band); margin: 0; padding: var(--ag-space-04) var(--ag-space-05); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; }
 .account-notice-unknown > svg { flex: none; }
-/* A word leads on, in the line of the facts. */
-:root body .account-notice > .account-notice-way:not(#ag) { order: 1; display: inline-flex; align-items: center; min-height: var(--ag-size-xs); margin-block: calc(var(--ag-space-01) * -1); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-@media (max-width: 767px) { :root body .account-notice > .account-notice-way:not(#ag) { min-height: var(--ag-control); } }
 :root body .account-notices > .account-notice-actions:not(#ag) { padding-block: var(--ag-space-05); }
 /* Three rooms stand in pairs where a third is too short for their words. */
 .account-notices { container: account-notices / inline-size; }
@@ -193,6 +164,6 @@ onBeforeUnmount(() => { ++generation; controller?.abort(); if (clockTimer) clear
   :root body .account-notice-unknown:not(#ag) { padding-block: var(--ag-space-05); }
   .account-notice-field { flex: 1 0 100%; }
   /* On a phone a sentence is read, not a caption (owner, 10 December 2026); the note stays the second word by its ink. */
-  :root body .account-notice > :is(h3, p, .account-notice-way):not(#ag):not(#ag), :root body .account-notice-unknown:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
+  :root body .account-notice > :is(h3, p):not(#ag):not(#ag), :root body .account-notice-unknown:not(#ag) { font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); }
 }
 </style>

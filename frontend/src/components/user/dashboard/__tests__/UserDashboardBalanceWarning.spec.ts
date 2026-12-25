@@ -48,25 +48,15 @@ describe('personal account service warnings', () => {
     expect(wrapper.find('[data-testid="balance-warning"]').exists()).toBe(false)
     expect(localStorage.getItem('account-insights:warning-dismissed:7')).toBeNull()
   })
-  it('shows independent near/exhausted pools and disabled-overflow copy without inventing wallet evidence', async () => {
+  it('shows independent near/exhausted pools and disabled-overflow copy', async () => {
     mocks.store.currentSubscriptions = [sub(1, 80), sub(2, 100), sub(3, 10)]
     const wrapper = render(user({ balance_overflow_admin_allowed: false })); await flushPromises()
     expect(wrapper.findAll('[data-testid^="quota-notice-"]')).toHaveLength(2)
     expect(wrapper.get('[data-testid="overflow-policy"]').text()).toContain('serviceNotices.overflow.adminDisabled')
-    expect(wrapper.find('[data-testid="wallet-evidence"]').exists()).toBe(false)
     await wrapper.setProps({ profile: user({ balance_overflow_enabled: false }) }); await flushPromises()
     expect(wrapper.get('[data-testid="overflow-policy"]').text()).toContain('serviceNotices.overflow.userDisabled')
     await wrapper.setProps({ profile: user({ id: 8 }) }); await flushPromises()
     expect(wrapper.findAll('[data-testid^="quota-notice-"]')).toHaveLength(0)
-  })
-  it('shows a real recent wallet charge, and clears its evidence on account change or API failure', async () => {
-    mocks.usage.mockResolvedValue({ items: [{ id: 1, user_id: 7, billing_type: 0, subscription_id: null, actual_cost: 2, created_at: new Date().toISOString(), group_id: 5 }] })
-    const wrapper = render(); await flushPromises()
-    expect(wrapper.get('[data-testid="wallet-evidence"]').text()).toContain('serviceNotices.walletEvidenceNote')
-    mocks.usage.mockRejectedValue(new Error('offline'))
-    await wrapper.setProps({ profile: user({ id: 8 }) }); await flushPromises()
-    expect(wrapper.find('[data-testid="wallet-evidence"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="service-notices-unavailable"]').exists()).toBe(true)
   })
   it('suppresses stale quota claims and reports unknown evidence rather than treating a failure as zero quota', async () => {
     mocks.store.currentSubscriptions = [sub(1, 99)]
@@ -75,26 +65,12 @@ describe('personal account service warnings', () => {
     const wrapper = render(); await flushPromises()
     expect(wrapper.find('[data-testid="quota-notice-1"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="service-notices-unavailable"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="wallet-evidence"]').exists()).toBe(false)
   })
-  it('finds an earlier positive wallet charge behind the newest zero-cost row', async () => {
-    mocks.usage.mockResolvedValue({ items: [
-      { id: 2, user_id: 7, billing_type: 0, subscription_id: null, actual_cost: 0, created_at: new Date().toISOString() },
-      { id: 1, user_id: 7, billing_type: 0, subscription_id: null, actual_cost: 2, created_at: new Date(Date.now() - 60_000).toISOString(), group_id: 5 }
-    ] })
+  // A single charge read as ¥0.00 and said nothing (owner, 25 December 2026).
+  it('draws nothing for a wallet charge, and reads no usage records', async () => {
+    mocks.usage.mockResolvedValue({ items: [{ id: 1, user_id: 7, billing_type: 0, subscription_id: null, actual_cost: 0.0004, created_at: new Date().toISOString(), group_id: 5 }] })
     const wrapper = render(); await flushPromises()
-    expect(wrapper.get('[data-testid="wallet-evidence"]').text()).toContain('serviceNotices.walletCharge')
-    expect(mocks.usage).toHaveBeenCalledWith(expect.objectContaining({ page_size: 100 }), expect.anything())
-  })
-  it('continues past a full zero-cost page and reports an incomplete bounded scan honestly', async () => {
-    const zeros = Array.from({ length: 100 }, (_, id) => ({ id, user_id: 7, billing_type: 0, subscription_id: null, actual_cost: 0, created_at: new Date().toISOString() }))
-    mocks.usage.mockResolvedValueOnce({ items: zeros }).mockResolvedValueOnce({ items: [{ ...zeros[0], actual_cost: 2 }] })
-    const wrapper = render(); await flushPromises()
-    expect(wrapper.find('[data-testid="wallet-evidence"]').exists()).toBe(true)
-    expect(mocks.usage).toHaveBeenNthCalledWith(2, expect.objectContaining({ page: 2 }), expect.anything())
-    mocks.usage.mockResolvedValue({ items: zeros })
-    await wrapper.setProps({ profile: user({ id: 8 }) }); await flushPromises()
-    expect(wrapper.find('[data-testid="wallet-evidence"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="service-notices-unavailable"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="service-notices"]').exists()).toBe(false)
+    expect(mocks.usage).not.toHaveBeenCalled()
   })
 })
