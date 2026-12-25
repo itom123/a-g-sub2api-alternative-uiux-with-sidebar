@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/url"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -312,8 +313,33 @@ func completeCellModel(existing map[string]any, id, name string) map[string]any 
 	if compat := childObject(model, "compat"); compat["supportsPromptCacheKey"] == nil {
 		compat["supportsPromptCacheKey"] = true
 	}
+	// A custom model without "reasoning" only knows the levels off and ultra: OpenClaw then drops the level an agent
+	// or a chat asks for, and the model answers at its own default (medium). The list ends at high, so that ultra,
+	// until now the only choice beside off, does not become the most expensive level by itself. A cell that names its
+	// own levels keeps them.
+	if reasoningModel.MatchString(id) {
+		if model["reasoning"] == nil {
+			model["reasoning"] = true
+		}
+		if compat := childObject(model, "compat"); model["reasoning"] == true {
+			if compat["supportsReasoningEffort"] == nil {
+				compat["supportsReasoningEffort"] = true
+			}
+			if compat["supportsReasoningEffort"] == true && compat["supportedReasoningEfforts"] == nil {
+				compat["supportedReasoningEfforts"] = []any{"low", "medium", "high"}
+			}
+			// Thinking counts towards the answer limit. OpenClaw 2026.10 sends 8192 when the model names none, too little
+			// for a long answer at high; 32768 is what 2026.11 sends by itself.
+			if model["maxTokens"] == nil {
+				model["maxTokens"] = 32768
+			}
+		}
+	}
 	return model
 }
+
+// reasoningModel names the GPT models that take a reasoning effort: GPT-5 and later.
+var reasoningModel = regexp.MustCompile(`^gpt-([5-9]|[1-9][0-9])([.-]|$)`)
 
 // summarizeCellModels reads the models a cell offers and the one each agent starts with.
 func summarizeCellModels(config cellModelConfig) CellModels {
