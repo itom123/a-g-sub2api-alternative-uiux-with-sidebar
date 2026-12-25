@@ -1531,7 +1531,8 @@ charged prices were right. The pages were not.
 - The 7-day and 30-day windows take the running half day or day from the 1h rows
   (`channelMonitorV2RollupRowsSQL`). The aggregator writes a 12h or 1d row only when
   its period is over, so before this both windows left out today.
-- DeepSeek's built-in peak hours are shown as `time_pricing`. The listed price is the
+- DeepSeek's built-in peak hours are shown as `time_pricing`. `peakScheduleOf` asks the
+  billing rule about today, so a weekday without a peak price is shown without one. The listed price is the
   standard price, not the one of the minute in which the page was opened.
 - `features/model-instruments` holds the four model pages, chosen by the owner on 25
   December 2026: a price dial (`/model-plaza`), a clock for each provider (`/monitor`),

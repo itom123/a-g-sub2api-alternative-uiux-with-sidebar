@@ -118,9 +118,10 @@ func (s *BillingService) ResolveContextPricingSchedule(ctx context.Context, reso
 	// the default price card, so without this the page showed twice the price for
 	// seven hours of a working day and did not say why.
 	if resolved.Source == PricingSourceLiteLLM && isDeepSeekModel(in.Model) {
-		req.PricingAt = deepseekStandardTime(timezone.Now())
+		now := timezone.Now()
+		req.PricingAt = deepseekStandardTime(now)
 		if timePricing == nil {
-			timePricing = deepseekTimePricingSchedule()
+			timePricing = peakScheduleOf(now, deepseekPeakMultiplierAt)
 		}
 	}
 	probe := func(tokens UsageTokens) (*CostBreakdown, error) {
@@ -155,14 +156,20 @@ func deepseekStandardTime(now time.Time) time.Time {
 	return now
 }
 
-// deepseekTimePricingSchedule reads the peak hours of a working day from the
-// billing rule itself.
-func deepseekTimePricingSchedule() *TimePricingSchedule {
-	monday := time.Date(2026, time.January, 5, 0, 0, 0, 0, time.FixedZone("Asia/Shanghai", 8*3600))
+// peakScheduleOf reads the peak hours from the billing rule itself, hour by hour
+// through the day of now. A weekday without a peak, such as a public holiday, has no
+// schedule. At a weekend the hours of an ordinary Monday are listed.
+func peakScheduleOf(now time.Time, multiplierAt func(time.Time) float64) *TimePricingSchedule {
+	shanghai := time.FixedZone("Asia/Shanghai", 8*3600)
+	today := now.In(shanghai)
+	day := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, shanghai)
+	if today.Weekday() == time.Saturday || today.Weekday() == time.Sunday {
+		day = time.Date(2026, time.January, 5, 0, 0, 0, 0, shanghai)
+	}
 	out := &TimePricingSchedule{Timezone: "Asia/Shanghai", WeekdaysOnly: true}
 	before := 1.0
 	for hour := 0; hour < 24; hour++ {
-		multiplier := deepseekPeakMultiplierAt(monday.Add(time.Duration(hour) * time.Hour))
+		multiplier := multiplierAt(day.Add(time.Duration(hour) * time.Hour))
 		if multiplier != 1 {
 			end := fmt.Sprintf("%02d:00", hour+1)
 			if multiplier == before {
@@ -172,6 +179,9 @@ func deepseekTimePricingSchedule() *TimePricingSchedule {
 			}
 		}
 		before = multiplier
+	}
+	if len(out.Periods) == 0 {
+		return nil
 	}
 	return out
 }
