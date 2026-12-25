@@ -228,6 +228,11 @@ export function useToolbarFit(targets: Array<Ref<HTMLElement | null>>): void {
   const schedule = () => {
     if (!disposed && !frame) frame = requestAnimationFrame(run)
   }
+  // A canvas made before the typeface was there goes on measuring with the fallback.
+  const measureAgain = () => {
+    textMeasure = null
+    schedule()
+  }
   onMounted(() => {
     run()
     if (typeof ResizeObserver !== 'undefined') {
@@ -252,12 +257,14 @@ export function useToolbarFit(targets: Array<Ref<HTMLElement | null>>): void {
         childList: true, subtree: true, characterData: true, attributeFilter: ['data-ag-short-prompt']
       })
     }
-    document.fonts?.ready.then(schedule).catch(() => {})
+    document.fonts?.ready.then(measureAgain).catch(() => {})
+    document.fonts?.addEventListener?.('loadingdone', measureAgain)
   })
   onBeforeUnmount(() => {
     disposed = true
     if (frame) cancelAnimationFrame(frame)
     resize?.disconnect()
     mutations?.disconnect()
+    document.fonts?.removeEventListener?.('loadingdone', measureAgain)
   })
 }
