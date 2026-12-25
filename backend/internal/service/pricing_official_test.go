@@ -8,42 +8,44 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-func TestOfficialPricingCorrectsStaleCatalogAndKeepsOperatorOverrides(t *testing.T) {
-	const catalog = `{
-		"gpt-5.6-sol": {"input_cost_per_token": 0.000004, "output_cost_per_token": 0.00002, "max_input_tokens": 922000},
-		"claude-sonnet-5-5": {"input_cost_per_token": 0.000002, "output_cost_per_token": 0.00001, "cache_read_input_token_cost": 0.0000002},
-		"bedrock/claude-sonnet-5-5": {"input_cost_per_token": 0.000009, "cache_read_input_token_cost": 0.0000009},
-		"custom-model": {"input_cost_per_token": 0.000007}
-	}`
-	svc := &PricingService{}
-	data, err := svc.parseCatalogPricingData([]byte(catalog))
+// backupAsFeed is a price feed that gives the same figures as the backup table.
+func backupAsFeed(t *testing.T) map[string]*LiteLLMModelPricing {
+	t.Helper()
+	data, err := (&PricingService{}).parsePricingData([]byte(officialBackupPricingJSON))
 	require.NoError(t, err)
-	require.InDelta(t, 5e-6, data["gpt-5.6-sol"].InputCostPerToken, 1e-15)
-	require.InDelta(t, 30e-6, data["gpt-5.6-sol"].OutputCostPerToken, 1e-15)
-	require.InDelta(t, 0.5e-6, data["gpt-5.6-sol"].CacheReadInputTokenCost, 1e-15)
-	require.InDelta(t, 6.25e-6, data["gpt-5.6-sol"].CacheCreationInputTokenCost, 1e-15)
-	require.InDelta(t, 12.5e-6, data["gpt-5.6-sol"].CacheCreationInputTokenCostAbove12hr, 1e-15)
-	require.InDelta(t, 0.1e-6, data["claude-sonnet-5-5"].CacheReadInputTokenCost, 1e-15)
-	require.InDelta(t, 0.9e-6, data["bedrock/claude-sonnet-5-5"].CacheReadInputTokenCost, 1e-15)
-	require.InDelta(t, 7e-6, data["custom-model"].InputCostPerToken, 1e-15)
-	require.InDelta(t, 1e-6, data["gpt-6.1-terra"].InputCostPerToken, 1e-15)
+	return data
+}
 
-	// Correctly synced fields survive, while explicit local overrides win.
-	svc = newPricingServiceWithOverride(t, `{"claude-sonnet-5-5":{"cache_read_input_token_cost":0.0000003},"gpt-6.1-terra":{"cache_creation_input_token_cost":0,"cache_creation_input_token_cost_above_12hr":0}}`)
-	data, err = svc.parseCatalogPricingData([]byte(catalog))
+func TestPriceFeedIsNeverOverridden(t *testing.T) {
+	const feed = `{
+		"gpt-5.6-sol": {"input_cost_per_token": 0.000004, "output_cost_per_token": 0.00002},
+		"gpt-5.6-terra": {"input_cost_per_token": 0.000007, "output_cost_per_token": 0.00002},
+		"claude-sonnet-5-5": {"input_cost_per_token": 0.000003, "output_cost_per_token": 0.000015, "cache_read_input_token_cost": 0.0000002}
+	}`
+	data, err := (&PricingService{}).parsePricingData([]byte(feed))
 	require.NoError(t, err)
-	require.InDelta(t, 2e-6, data["claude-sonnet-5-5"].InputCostPerToken, 1e-15)
-	require.InDelta(t, 0.3e-6, data["claude-sonnet-5-5"].CacheReadInputTokenCost, 1e-15)
-	require.Zero(t, data["gpt-6.1-terra"].CacheCreationInputTokenCostAbove12hr)
+	require.Len(t, data, 3, "a model that the feed does not list is not added to it")
 	billing := NewBillingService(&config.Config{}, &PricingService{pricingData: data})
-	cost, err := billing.CalculateCostWithServiceTier("gpt-6.1-terra", UsageTokens{CacheCreationTokens: 100, CacheCreation30mTokens: 50, CacheCreation12hTokens: 50}, 1, "fast")
+	for model, want := range map[string]float64{"gpt-5.6-sol": 4e-6, "gpt-5.6-terra-high": 7e-6, "claude-sonnet-5-5": 3e-6} {
+		pricing, err := billing.GetModelPricing(model)
+		require.NoError(t, err)
+		require.InDelta(t, want, pricing.InputPricePerToken, 1e-15, model)
+	}
+
+	// Without an entry in the feed, the backup figure applies.
+	pricing, err := NewBillingService(&config.Config{}, nil).GetModelPricing("gpt-5.6-sol")
 	require.NoError(t, err)
-	require.Zero(t, cost.CacheCreationCost)
+	require.InDelta(t, 5e-6, pricing.InputPricePerToken, 1e-15)
+
+	// A local override file is still the operator's last word.
+	svc := newPricingServiceWithOverride(t, `{"claude-sonnet-5-5":{"cache_read_input_token_cost":0.0000003}}`)
+	data, err = svc.parsePricingData([]byte(feed))
+	require.NoError(t, err)
+	require.InDelta(t, 0.3e-6, data["claude-sonnet-5-5"].CacheReadInputTokenCost, 1e-15)
 }
 
 func TestOpenAI12hCacheBillingUsesSeparateWritesAcrossTiers(t *testing.T) {
-	data, err := (&PricingService{}).parseCatalogPricingData([]byte(`{"sentinel":{"input_cost_per_token":1}}`))
-	require.NoError(t, err)
+	data := backupAsFeed(t)
 	for _, dynamic := range []bool{false, true} {
 		var pricing *PricingService
 		if dynamic {
@@ -92,8 +94,7 @@ func TestOpenAI12hCacheLongContextAndCustomPrices(t *testing.T) {
 }
 
 func TestOfficialClaudeFastCachePricesAndHaikuBoundary(t *testing.T) {
-	data, err := (&PricingService{}).parseCatalogPricingData([]byte(`{"claude-opus-5-5":{"input_cost_per_token":0.000004,"input_cost_per_token_priority":0.000008,"cache_creation_input_token_cost_priority":0.00001}}`))
-	require.NoError(t, err)
+	data := backupAsFeed(t)
 	billing := NewBillingService(&config.Config{}, &PricingService{pricingData: data})
 	fast, err := billing.CalculateCostWithServiceTier("claude-opus-5-5", UsageTokens{CacheCreationTokens: 1000, CacheCreation5mTokens: 400, CacheCreation1hTokens: 600}, 1, "fast")
 	require.NoError(t, err)
