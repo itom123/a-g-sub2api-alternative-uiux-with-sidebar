@@ -42,8 +42,8 @@
                 <StatusCells class="availability-cells" :cells="item.cells" :label="item.said" />
                 <div class="availability-result" :title="item.observedAt ? `${copy.observed} ${formatTime(item.observedAt)}` : undefined">
                   <strong><StatusMark :state="marks[item.state]" />{{ copy[item.state] }}</strong>
-                  <!-- A state that is not known says since when; the others were seen minutes ago, their cells show it. -->
-                  <time v-if="item.observedAt" :class="{ 'sr-only': item.state !== 'unknown' }" :datetime="item.observedAt">{{ copy.observed }} {{ formatTime(item.observedAt) }}</time>
+                  <!-- A state from more than a quarter of an hour ago says when; the others are minutes old, their cells show it. -->
+                  <time v-if="item.observedAt" :class="{ 'sr-only': item.recent }" :datetime="item.observedAt">{{ copy.observed }} {{ formatTime(item.observedAt) }}</time>
                 </div>
               </article>
             </section>
@@ -85,10 +85,10 @@ const live = useAvailability()
 const uid = useId()
 const search = ref('')
 const explained = ref(false)
-const states = ['all', 'available', 'issues', 'unknown'] as const
+const states = ['all', 'available', 'issues'] as const
 const selected = ref<typeof states[number]>('all')
-const marks = { available: 'ok', issues: 'issue', unknown: 'none', stale: 'warn' } as const
-const words = { ok: 'available', issue: 'issues', seen: 'unknown', none: 'cellNone' } as const
+const marks = { available: 'ok', issues: 'issue', stale: 'warn' } as const
+const words = { ok: 'available', issue: 'issues', none: 'cellNone' } as const
 const groupOptions = computed(() => [
   { value: '', label: copy.value.allGroups },
   ...live.dimensions.value.groups.map(group => ({ value: String(group.id), label: groupDisplayName(group.name, group.platform || '') })),
@@ -107,35 +107,36 @@ const span = computed(() => {
 })
 const narrowed = computed(() => Boolean(search.value || selected.value !== 'all' || live.group.value))
 function clear() { search.value = ''; selected.value = 'all'; live.group.value = '' }
-const rows = computed(() => (live.matrix.value?.items ?? []).filter(row => row.model && row.model !== '__other__').map(row => {
+const rows = computed(() => (live.matrix.value?.items ?? []).filter(row => row.model && row.model !== '__other__').flatMap(row => {
+  const state = availability(row, live.matrix.value?.coverage, live.now.value, live.failed.value)
+  if (!state) return []
   const cells = availabilityCells(row, live.matrix.value?.coverage)
-  return {
+  return [{
     row, key: JSON.stringify([row.platform, row.group_id, row.model]),
     cells: cells.map(cell => ({ state: cell.state, lines: [`${formatTime(cell.start)}–${formatTime(cell.end)}`, copy.value[words[cell.state]]] })),
     said: said(cells),
     // The dot holds on to the platform's name: no line begins with it.
     place: [platformLabel(row.platform), row.group_name && groupDisplayName(row.group_name, row.platform)].filter(Boolean).join('\u00a0· '),
-    ...availability(row, live.matrix.value?.coverage, live.now.value, live.failed.value)
-  }
+    ...state
+  }]
 }).sort((a, b) => {
-  const order = { issues: 0, stale: 1, unknown: 2, available: 3 }
+  const order = { issues: 0, stale: 1, available: 2 }
   return order[a.state] - order[b.state] || a.row.model!.localeCompare(b.row.model!)
 }))
 const counts = computed(() => ({
   all: rows.value.length,
   available: rows.value.filter(item => item.state === 'available').length,
-  issues: rows.value.filter(item => item.state === 'issues').length,
-  unknown: rows.value.filter(item => ['unknown', 'stale'].includes(item.state)).length
+  issues: rows.value.filter(item => item.state === 'issues').length
 }))
 /** Before the first answer there is nothing to count. */
 const tabs = computed(() => states.map(state => ({ value: state, label: copy.value[state], count: live.matrix.value ? counts.value[state] : undefined })))
 const filtered = computed(() => rows.value.filter(item =>
-  (selected.value === 'all' || item.state === selected.value || selected.value === 'unknown' && item.state === 'stale')
+  (selected.value === 'all' || item.state === selected.value)
   && `${item.row.model} ${item.row.group_name ?? ''} ${platformLabel(item.row.platform)}`.toLowerCase().includes(search.value.trim().toLowerCase())
 ))
 function said(cells: AvailabilityCell[]) {
   const count = (...of: AvailabilityCell['state'][]) => String(cells.filter(cell => of.includes(cell.state)).length)
-  return copy.value.cells.replace('{window}', span.value).replace('{ok}', count('ok')).replace('{issue}', count('issue')).replace('{none}', count('seen', 'none'))
+  return copy.value.cells.replace('{window}', span.value).replace('{ok}', count('ok')).replace('{issue}', count('issue')).replace('{none}', count('none'))
 }
 /** The hour alone while it is today's; another day is named with it. */
 function formatTime(value: string | number) {

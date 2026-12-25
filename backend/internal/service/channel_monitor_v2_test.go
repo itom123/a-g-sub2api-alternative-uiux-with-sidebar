@@ -610,3 +610,22 @@ func TestChannelMonitorV2ObservationSurvivesRedaction(t *testing.T) {
 		})
 	}
 }
+
+func TestChannelMonitorV2CustomerConfigIgnoresSavedModelAndGroupLists(t *testing.T) {
+	saved := ChannelMonitorV2Config{Enabled: true, GroupIDs: []int64{10}, Platforms: []ChannelMonitorV2PlatformConfig{
+		{Platform: PlatformOpenAI, Enabled: true, Models: []string{"gpt-5.5"}},
+		{Platform: PlatformGemini, Enabled: false, Models: []string{"gemini-2.5-pro"}},
+	}}
+	got := channelMonitorV2CustomerConfig(saved)
+	require.Empty(t, got.GroupIDs)
+	enabled := map[string]bool{}
+	for _, p := range got.Platforms {
+		require.Empty(t, p.Models)
+		enabled[p.Platform] = p.Enabled
+	}
+	require.True(t, enabled[PlatformOpenAI])
+	require.False(t, enabled[PlatformGemini], "switched off by the operator")
+	require.True(t, enabled[PlatformDeepseek], "never configured")
+	require.Equal(t, []string{"gpt-5.5"}, saved.Platforms[0].Models, "the saved config is not changed")
+	require.Equal(t, []int64{10}, saved.GroupIDs)
+}

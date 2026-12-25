@@ -35,7 +35,7 @@ describe('what the status page may say', () => {
   it('counts nothing before the first answer', () => {
     live.loading.value = true
     wrapper = view()
-    expect(wrapper.findAll('[role="tab"]')).toHaveLength(4)
+    expect(wrapper.findAll('[role="tab"]')).toHaveLength(3)
     expect(wrapper.findAll('.ag-view-tab-count')).toHaveLength(0)
   })
   it('calls the strip the last 90 minutes only while that is true', () => {
@@ -57,13 +57,16 @@ describe('what the status page may say', () => {
     // Another day is named with its hour.
     expect(wrapper.get('.availability-through').text()).toMatch(/12.09.*18:00/)
   })
-  it('says since when a state is unknown, for everybody to see', () => {
-    live.matrix.value = matrix(1, 2)
-    const [quiet, busy] = live.matrix.value.items
+  it('leaves out a model without a request, and says how old an older state is', () => {
+    live.matrix.value = matrix(1, 3)
+    const [quiet, busy, silent] = live.matrix.value.items
+    silent!.buckets = []
     quiet!.buckets = [{ ...busy!.buckets[0]!, bucket_start: new Date(now - 40 * 60_000).toISOString() }]
     wrapper = view()
     const rows = Object.fromEntries(wrapper.findAll('.availability-row').map(row => [row.get('code').text(), row]))
-    expect(rows['model-0']!.attributes('data-state')).toBe('unknown')
+    expect(Object.keys(rows).sort()).toEqual(['model-0', 'model-1'])
+    expect(wrapper.text()).not.toContain('待观测')
+    expect(rows['model-0']!.attributes('data-state')).toBe('available')
     expect(rows['model-0']!.get('time').text()).toBe(`${copy.observed} 17:20`)
     expect(rows['model-0']!.get('time').classes()).not.toContain('sr-only')
     // A model that answers now needs no such line; readers without the strip still hear it.

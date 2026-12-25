@@ -450,7 +450,18 @@ func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter servi
 	if err != nil {
 		return nil, fmt.Errorf("load ignored error counts by matrix key: %w", err)
 	}
+	var answered map[channelMonitorV2MatrixKey]bool
+	if filter.RestrictGroups && (groupBy == service.ChannelMonitorV2GroupByPlatformModel || groupBy == service.ChannelMonitorV2GroupByPlatformGroupModel) {
+		if answered, err = r.loadAnsweredModels(ctx, filter.End); err != nil {
+			return nil, fmt.Errorf("load answered models: %w", err)
+		}
+	}
 	for key, acc := range accs {
+		// The model name is whatever a caller typed, a pasted key included. Only
+		// names that were answered at least once are shown to other customers.
+		if answered != nil && acc.total.success == 0 && !answered[channelMonitorV2MatrixKey{platform: key.platform, model: key.model}] {
+			continue
+		}
 		// platform_group views only emit rows with a real group_id.
 		if (groupBy == service.ChannelMonitorV2GroupByPlatformGroup || groupBy == service.ChannelMonitorV2GroupByPlatformGroupModel) &&
 			key.groupID <= 0 {
@@ -493,6 +504,25 @@ func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter servi
 		return a.Model < b.Model
 	})
 	return result, nil
+}
+
+// loadAnsweredModels returns the platform and model names that had a successful
+// request in the 30 days before end.
+func (r *channelMonitorV2Repository) loadAnsweredModels(ctx context.Context, end time.Time) (map[channelMonitorV2MatrixKey]bool, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT platform, model FROM channel_monitor_v2_metrics_rollup WHERE bucket_seconds = 86400 AND bucket_start >= $1 AND bucket_start < $2 AND success_requests > 0`, end.Add(-30*24*time.Hour), end)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[channelMonitorV2MatrixKey]bool{}
+	for rows.Next() {
+		var key channelMonitorV2MatrixKey
+		if err := rows.Scan(&key.platform, &key.model); err != nil {
+			return nil, err
+		}
+		out[key] = true
+	}
+	return out, rows.Err()
 }
 
 func channelMonitorV2MatrixDimensionKey(groupBy service.ChannelMonitorV2GroupBy, cfg service.ChannelMonitorV2Config, platform string, groupID int64, model string) channelMonitorV2MatrixKey {

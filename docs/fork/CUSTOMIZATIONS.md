@@ -1470,3 +1470,28 @@ pressed, and no blank or flickering screen when a page opens.
   all of it. `relationalSelectors.spec.ts` fails on these rules. Use a class or an
   attribute: `data-switch-row`, `data-cols`, `data-action-words`.
 - `e2e/page-change.spec.ts` looks at each frame of a page change.
+
+## 46. The model pages say what is served and what is charged
+
+An audit on 25 December 2026 compared the pages with the requests of the week. The
+charged prices were right. The pages were not.
+
+**How it works**
+- `/monitor` lists the models that had a request in the last 90 minutes. The state
+  "not yet observed" is gone for good (owner, 25 December). Below the minimum
+  sample, half of the requests failing makes a model an issue.
+- For customers the saved model and group lists of the monitor config do not apply
+  (`channelMonitorV2CustomerConfig`). They are written by hand and grow old. A
+  platform that is switched off stays off.
+- A model name is what a caller typed. The status page shows a name only if it was
+  answered once in 30 days.
+- `ModelPlazaService.completeCompositeModels` lists every model a composite group
+  can serve. `served_model` names the model that answers a routed name. Prices are
+  the prices of that model.
+- `/channels/available` names the same models as the plaza. A composite group has an
+  entry of its own.
+
+**Rules that a merge can break without an error**
+- Do not price a routed name by its own name: the bill uses the serving model.
+- Do not fold unknown models into `__other__` for customers. The page leaves that
+  row out, so new models disappear.

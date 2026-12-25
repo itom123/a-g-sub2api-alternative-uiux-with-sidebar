@@ -68,6 +68,7 @@ type modelPlazaTimePricing struct {
 type modelPlazaModel struct {
 	Name            string                     `json:"name"`
 	Platform        string                     `json:"platform"`
+	ServedModel     string                     `json:"served_model,omitempty"`
 	PricingHidden   bool                       `json:"pricing_hidden,omitempty"`
 	Pricing         *userSupportedModelPricing `json:"pricing"`
 	OfficialPricing *modelPlazaOfficialPricing `json:"official_pricing"`
@@ -221,6 +222,7 @@ func toModelPlazaGroupDTO(g *service.PlazaGroup, userRates map[int64]float64) mo
 		models = append(models, modelPlazaModel{
 			Name:                m.Name,
 			Platform:            m.Platform,
+			ServedModel:         m.ServedModel,
 			Pricing:             toUserPricing(m.Pricing),
 			OfficialPricing:     toModelPlazaOfficialPricing(m.OfficialPricing),
 			LongContextBasis:    string(m.LongContextBasis),

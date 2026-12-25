@@ -7,12 +7,16 @@ const coverage = { data_through: '2026-12-10T17:59:00Z', aggregation_lag_seconds
 const health = (state: string) => ({ overall: 'critical', error_rate: state, minimum_sample: 50 }) as MonitorMatrixRow['health']
 const row = (state = 'healthy', time = '2026-12-10T17:58:00Z'): MonitorMatrixRow => ({ model: 'model', platform: 'openai', metrics: metric, health: health('healthy'), buckets: [{ bucket_start: time, metrics: metric, health: health(state) }] })
 describe('customer availability uses fresh error evidence, never aggregate latency or missing traffic', () => {
- it('supports redacted absolute counts and ignores TTFT degradation', () => expect(availability(row(), coverage, now).state).toBe('available'))
- it('lets newest error evidence supersede earlier successes', () => { const item = row(); item.buckets.push({ bucket_start: '2026-12-10T17:59:00Z', metrics: metric, health: health('critical') }); expect(availability(item, coverage, now).state).toBe('issues') })
- it('never marks a no-sample or insufficient-sample model down', () => { const empty = row(); empty.buckets = []; expect(availability(empty, coverage, now).state).toBe('unknown'); const insufficient = row('unknown'); insufficient.health = health('unknown'); expect(availability(insufficient, coverage, now).state).toBe('unknown') })
- it('uses sufficient server window evidence when a recent minute has too few samples', () => expect(availability(row('unknown'), coverage, now).state).toBe('available'))
- it('does not use older successes as current availability', () => expect(availability(row('healthy','2026-12-10T17:00:00Z'), coverage, now).state).toBe('unknown'))
- it('marks failed refresh and expired coverage stale', () => { expect(availability(row(), coverage, now, true).state).toBe('stale'); expect(availability(row(), coverage, now + 20*60_000).state).toBe('stale') })
+ it('supports redacted absolute counts and ignores TTFT degradation', () => expect(availability(row(), coverage, now)!.state).toBe('available'))
+ it('lets newest error evidence supersede earlier successes', () => { const item = row(); item.buckets.push({ bucket_start: '2026-12-10T17:59:00Z', metrics: metric, health: health('critical') }); expect(availability(item, coverage, now)!.state).toBe('issues') })
+ it('has no state for a model without a request', () => { const empty = row(); empty.buckets = []; expect(availability(empty, coverage, now)).toBeNull() })
+ it('lets few requests speak for themselves', () => {
+  const few = (error_rate: number) => { const item = row('unknown'); item.health = health('unknown'); item.buckets[0]!.metrics = { ...metric, error_rate }; return availability(item, coverage, now)!.state }
+  expect([few(0), few(0.3), few(0.5), few(1)]).toEqual(['available', 'available', 'issues', 'issues'])
+ })
+ it('uses sufficient server window evidence when a recent minute has too few samples', () => expect(availability(row('unknown'), coverage, now)!.state).toBe('available'))
+ it('says that a state is not from the last minutes', () => { expect(availability(row('healthy','2026-12-10T17:00:00Z'), coverage, now)).toEqual({ state: 'available', observedAt: '2026-12-10T17:00:00Z', recent: false }); expect(availability(row(), coverage, now)!.recent).toBe(true) })
+ it('marks failed refresh and expired coverage stale', () => { expect(availability(row(), coverage, now, true)!.state).toBe('stale'); expect(availability(row(), coverage, now + 20*60_000)!.state).toBe('stale') })
  it('draws the last 90 minutes as equal cells that end where the data ends', () => {
   const cells = availabilityCells(row(), coverage)
   expect(cells).toHaveLength(30)
@@ -27,10 +31,8 @@ describe('customer availability uses fresh error evidence, never aggregate laten
   expect(states[29]).toBe('issue')
   expect(states.filter(state => state === 'issue')).toHaveLength(1)
  })
- it('draws no cell without coverage and says "seen" where the server gives no verdict', () => {
+ it('draws no cell without coverage', () => {
   expect(availabilityCells(row(), undefined)).toEqual([])
-  const unrated = row('unknown'); unrated.health = health('unknown')
-  expect(availabilityCells(unrated, coverage)[29]!.state).toBe('seen')
  })
- it('does not green-light missing or future coverage', () => { expect(availability(row(), undefined, now).state).toBe('unknown'); expect(availability(row(), {...coverage, data_through:'2026-12-11T00:00:00Z'},now).state).toBe('stale') })
+ it('does not green-light missing or future coverage', () => { expect(availability(row(), undefined, now)).toBeNull(); expect(availability(row(), {...coverage, data_through:'2026-12-11T00:00:00Z'},now)!.state).toBe('stale') })
 })

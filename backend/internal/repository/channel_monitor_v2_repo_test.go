@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"testing"
 	"time"
@@ -500,4 +501,41 @@ func TestChannelMonitorV2ObservationIncludesErrorOnlyTraffic(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestChannelMonitorV2CustomerMatrixHidesNamesNeverAnswered(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	repo := &channelMonitorV2Repository{db: db}
+	end := time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)
+	filter := service.ChannelMonitorV2Filter{
+		RestrictGroups: true, AllowedGroupIDs: []int64{3},
+		Start: end.Add(-90 * time.Minute), End: end, Bucket: time.Minute,
+	}
+	cfg := service.ChannelMonitorV2Config{Platforms: []service.ChannelMonitorV2PlatformConfig{{Platform: "openai", Enabled: true}}}
+	facts := sqlmock.NewRows([]string{"bucket", "platform", "group_id", "name", "model", "success", "errors", "ua", "un", "in", "out", "cc", "cr", "ts", "tc", "ds", "dc"})
+	for _, row := range []struct {
+		model  string
+		ok, ko int64
+	}{{"works", 5, 0}, {"down-now", 0, 4}, {"typed-by-mistake", 0, 1}} {
+		facts.AddRow(end.Add(-5*time.Minute), "openai", 3, "g", row.model, row.ok, row.ko, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+	}
+	mock.ExpectQuery("channel_monitor_v2_watermarks").WillReturnError(sql.ErrNoRows)
+	mock.ExpectQuery("SUM\\(m.success_requests\\)").WillReturnRows(facts)
+	mock.ExpectQuery("SUM\\(h.sample_count\\)").WillReturnRows(sqlmock.NewRows([]string{"b", "p", "g", "m", "u", "k", "l", "n"}))
+	mock.ExpectQuery("FROM groups").WillReturnRows(sqlmock.NewRows([]string{"id", "name", "platform"}).AddRow(3, "g", "openai"))
+	mock.ExpectQuery("SELECT DISTINCT platform, model").WithArgs(end.Add(-30*24*time.Hour), end).
+		WillReturnRows(sqlmock.NewRows([]string{"platform", "model"}).AddRow("openai", "down-now"))
+
+	matrix, err := repo.GetMatrix(context.Background(), filter, cfg, service.ChannelMonitorV2GroupByPlatformGroupModel, false)
+	require.NoError(t, err)
+	require.NoError(t, mock.ExpectationsWereMet())
+	shown := []string{}
+	for _, item := range matrix.Items {
+		if item.Model != "" {
+			shown = append(shown, item.Model)
+		}
+	}
+	require.Equal(t, []string{"down-now", "works"}, shown)
 }

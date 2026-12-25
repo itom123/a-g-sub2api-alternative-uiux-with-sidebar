@@ -16,7 +16,7 @@ func newPlazaService(channels []Channel, groups []Group, pricing *PricingService
 	repo := &mockChannelRepository{
 		listAllFn: func(ctx context.Context) ([]Channel, error) { return channels, nil },
 	}
-	return NewModelPlazaService(repo, &stubGroupRepoForAvailable{activeGroups: groups}, pricing, nil, nil)
+	return NewModelPlazaService(repo, &stubGroupRepoForAvailable{activeGroups: groups}, pricing, nil, nil, nil, nil)
 }
 
 func TestListPlazaGroups_AllowlistAndSubscriptionAccountCatalog(t *testing.T) {
@@ -534,7 +534,7 @@ func TestListPlazaGroups_RepoErrorsPropagate(t *testing.T) {
 	repo := &mockChannelRepository{
 		listAllFn: func(ctx context.Context) ([]Channel, error) { return nil, sentinel },
 	}
-	svc := NewModelPlazaService(repo, &stubGroupRepoForAvailable{}, nil, nil, nil)
+	svc := NewModelPlazaService(repo, &stubGroupRepoForAvailable{}, nil, nil, nil, nil, nil)
 	out, err := svc.ListGroups(context.Background())
 	require.Nil(t, out)
 	require.ErrorIs(t, err, sentinel)
@@ -542,7 +542,7 @@ func TestListPlazaGroups_RepoErrorsPropagate(t *testing.T) {
 	svc2 := NewModelPlazaService(
 		&mockChannelRepository{listAllFn: func(ctx context.Context) ([]Channel, error) { return nil, nil }},
 		&stubGroupRepoForAvailable{listActiveErr: sentinel},
-		nil, nil, nil,
+		nil, nil, nil, nil, nil,
 	)
 	out2, err2 := svc2.ListGroups(context.Background())
 	require.Nil(t, out2)
@@ -559,7 +559,7 @@ func newPlazaServiceWithBilling(channels []Channel, groups []Group, groupPlatfor
 	}
 	cs := NewChannelService(repo, nil, nil, nil, nil)
 	bs := NewBillingService(&config.Config{}, catalog)
-	return NewModelPlazaService(repo, &stubGroupRepoForAvailable{activeGroups: groups}, catalog, bs, NewModelPricingResolver(cs, bs))
+	return NewModelPlazaService(repo, &stubGroupRepoForAvailable{activeGroups: groups}, catalog, bs, NewModelPricingResolver(cs, bs), nil, nil)
 }
 
 func plazaModelsByName(models []PlazaModel) map[string]PlazaModel {
@@ -729,4 +729,66 @@ func TestListPlazaGroups_DeploymentAllowlistAndManagedGroup(t *testing.T) {
 	require.Equal(t, "gpt-6-sol", out[0].Models[0].Name)
 	require.Equal(t, "gpt-6.1-sol", out[0].Models[1].Name)
 	require.NotNil(t, out[0].Models[1].Pricing, "mapped model retains deployed target pricing")
+}
+
+type plazaRouteRepo struct {
+	CompositeModelRouteRepository
+	routes []CompositeModelRoute
+}
+
+func (r plazaRouteRepo) ListByGroup(context.Context, int64, bool) ([]CompositeModelRoute, error) {
+	return r.routes, nil
+}
+
+type plazaAccountRepo struct {
+	AccountRepository
+	platforms []string
+}
+
+func (r plazaAccountRepo) ListModelAvailabilityCandidates(context.Context, *int64, []string, bool) ([]Account, error) {
+	out := make([]Account, 0, len(r.platforms))
+	for _, p := range r.platforms {
+		out = append(out, Account{Platform: p})
+	}
+	return out, nil
+}
+
+func TestListPlazaGroups_CompositeListsWhatItServesAtTheServingModelsPrice(t *testing.T) {
+	catalog := &PricingService{pricingData: map[string]*LiteLLMModelPricing{}}
+	for _, name := range []string{"claude-fable-5-1", "claude-opus-5-5", "gpt-6.1-sol", "gpt-6-astra"} {
+		catalog.pricingData[name] = officialFallbackPrices[name]
+	}
+	channel := func(id int64, platform string, groups []int64, models ...string) Channel {
+		return Channel{ID: id, Name: platform, Status: StatusActive, GroupIDs: groups,
+			ModelPricing: []ChannelModelPricing{{Platform: platform, Models: models, BillingMode: BillingModeToken}}}
+	}
+	// The group is attached to the Anthropic channel only, as in production.
+	channels := []Channel{
+		channel(1, PlatformAnthropic, []int64{31}, "claude-fable-5-1", "claude-opus-5-5"),
+		channel(2, PlatformOpenAI, []int64{10}, "gpt-6.1-sol"),
+		channel(3, PlatformGemini, []int64{11}, "gemini-2.5-pro"),
+	}
+	group := Group{ID: 31, Platform: PlatformComposite, LongContextPricingEnabled: true}
+	svc := newPlazaServiceWithBilling(channels, []Group{group}, map[int64]string{31: PlatformComposite}, catalog)
+	svc.accountRepo = plazaAccountRepo{platforms: []string{PlatformAnthropic, PlatformOpenAI}}
+	svc.routeRepo = plazaRouteRepo{routes: []CompositeModelRoute{
+		{PublicModel: "claude-fable-5-1", MatchType: CompositeRouteMatchExact, TargetPlatform: PlatformOpenAI, UpstreamModel: "gpt-6-astra", Enabled: true},
+		{PublicModel: "claude-haiku-4-5", MatchType: CompositeRouteMatchExact, TargetPlatform: PlatformKimi, UpstreamModel: "kimi-k3", Enabled: true},
+	}}
+
+	out, err := svc.ListGroups(context.Background())
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	models := plazaModelsByName(out[0].Models)
+	require.Len(t, out[0].Models, 4, "no provider without an account, and no name twice")
+
+	routed := models["claude-fable-5-1"]
+	require.Equal(t, "gpt-6-astra", routed.ServedModel)
+	require.Equal(t, PlatformOpenAI, routed.Platform)
+	require.InDelta(t, officialFallbackPrices["gpt-6-astra"].CacheReadInputTokenCost, *routed.Pricing.CacheReadPrice, 1e-15)
+	require.InDelta(t, officialFallbackPrices["gpt-6-astra"].CacheReadInputTokenCost, *routed.OfficialPricing.CacheReadPrice, 1e-15)
+
+	require.Empty(t, models["claude-opus-5-5"].ServedModel)
+	require.InDelta(t, 2e-6, *models["gpt-6.1-sol"].Pricing.InputPrice, 1e-15)
+	require.Contains(t, models, "gpt-6-astra", "a route's target can be called by its own name")
 }

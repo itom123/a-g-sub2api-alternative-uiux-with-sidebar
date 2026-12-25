@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 )
 
 const (
@@ -433,6 +435,30 @@ func (s *ChannelMonitorV2Service) getEnabledConfig(ctx context.Context) (*Channe
 	return cfg, nil
 }
 
+// channelMonitorV2CustomerConfig widens the operator's saved scope to what the
+// viewer may use. The saved model and group lists are written by hand and grow
+// old: new models fell into "__other__", which the status page leaves out, and
+// retired ones stood there without a request. A customer's scope is their own
+// groups, and their rows are the models that were really called. A platform the
+// operator switched off stays off.
+func channelMonitorV2CustomerConfig(cfg ChannelMonitorV2Config) *ChannelMonitorV2Config {
+	cfg.GroupIDs = nil
+	configured := cfg.Platforms
+	cfg.Platforms = make([]ChannelMonitorV2PlatformConfig, 0, len(configured))
+	known := make(map[string]bool, len(configured))
+	for _, p := range configured {
+		known[p.Platform] = true
+		p.Models = nil
+		cfg.Platforms = append(cfg.Platforms, p)
+	}
+	for _, platform := range domain.ConcretePlatformIDs() {
+		if !known[platform] {
+			cfg.Platforms = append(cfg.Platforms, ChannelMonitorV2PlatformConfig{Platform: platform, Enabled: true})
+		}
+	}
+	return &cfg
+}
+
 func (s *ChannelMonitorV2Service) UpdateConfig(ctx context.Context, cfg ChannelMonitorV2Config, expectedVersion int, actorID int64) (*ChannelMonitorV2Config, error) {
 	if err := normalizeChannelMonitorV2Config(&cfg); err != nil {
 		return nil, err
@@ -474,6 +500,9 @@ func (s *ChannelMonitorV2Service) Dimensions(ctx context.Context, filter Channel
 	cfg, err := s.getEnabledConfig(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if filter.RestrictGroups {
+		cfg = channelMonitorV2CustomerConfig(*cfg)
 	}
 	dims, err := s.repo.GetDimensions(ctx, filter, *cfg)
 	if err != nil {
@@ -525,6 +554,9 @@ func (s *ChannelMonitorV2Service) Matrix(ctx context.Context, filter ChannelMoni
 	cfg, err := s.getEnabledConfig(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if filter.RestrictGroups {
+		cfg = channelMonitorV2CustomerConfig(*cfg)
 	}
 	matrix, err := s.repo.GetMatrix(ctx, filter, *cfg, groupBy, admin)
 	if err != nil {

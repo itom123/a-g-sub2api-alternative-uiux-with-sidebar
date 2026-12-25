@@ -42,6 +42,8 @@
                 @click="copyModel(m.name)"
               ><Icon :name="copied === m.name ? 'check' : 'clipboard'" size="sm" aria-hidden="true" /></button>{{ m.name }}</span>
             </div>
+            <!-- The group sends this name to another model: that one answers, and its price is the one charged. -->
+            <div v-if="m.served_model" class="price-notes"><span class="price-served">→ {{ m.served_model }}</span></div>
             <div v-if="hasNotes(m, period)" class="price-notes">
               <span v-if="period" :title="timePricingRowHint(m)"><template v-if="m.time_pricing?.weekdays_only">{{ t('modelPlaza.table.timePricingWeekdays') }}{{ ' ' }}</template>{{ formatTimeWindow(period) }}</span>
               <!-- 本行倍率与分组标题所示不同时才写出:时段倍率、图片 / 视频独立倍率 -->
