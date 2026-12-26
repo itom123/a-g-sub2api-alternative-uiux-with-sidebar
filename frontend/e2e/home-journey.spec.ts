@@ -14,7 +14,7 @@ async function open(page: Page, size?: { width: number; height: number }) {
 }
 // Read from the earth itself: a screenshot of a dense phone takes a calculated graphics card some seconds.
 const still = (page: Page) => expect.poll(() => page.evaluate(async () => {
-  const earth = document.querySelector<HTMLCanvasElement>('.ag-ipcheck-globe')!
+  const earth = document.querySelector<HTMLCanvasElement>('[data-testid="network-globe"]')!
   const small = document.createElement('canvas')
   small.width = small.height = 160
   const context = small.getContext('2d', { willReadFrequently: true })!
@@ -82,4 +82,46 @@ test('leaves when the check starts', async ({ page }) => {
   await page.getByTestId('ip-check-run').click()
   await expect(page.getByRole('alert')).toBeVisible()
   await expect(page.getByTestId('ip-check-run')).toBeEnabled()
+})
+
+// The earth from the graphics card (owner, 26 December 2026: "full incognito"). Drawn here in every state by the calculated card, so a
+// program that does not compile is found before a reader finds it.
+test('draws the new earth, calm and in a strike, and asks nobody but this site', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', (request) => { if (/^https?:/.test(request.url())) asked.push(request.url()) })
+  await open(page)
+  const seen = await page.evaluate(async () => {
+    const from = (path: string) => import(/* @vite-ignore */ path)
+    const [{ createEarth }, { sunAt, place }] = await Promise.all([from('/src/components/home/earth/index.ts'), from('/src/components/home/earth/sun.ts')])
+    const canvas = document.createElement('canvas')
+    const earth = createEarth(canvas, { anyway: true })
+    if (!earth) return { none: true }
+    earth.paint({ ink: '#000000', paper: '#ffffff', line: '#017469', warm: '#f9a03f', hot: '#e84a5f', cool: '#6a4c93', lamp: '#f9a03f', font: 'monospace' })
+    earth.resize(400, 320, 280, 1)
+    const until = performance.now() + 25000
+    while (!earth.ready() && !earth.failed() && performance.now() < until) await new Promise((done) => setTimeout(done, 30))
+    if (earth.failed() || performance.now() >= until) return { failed: earth.failed(), late: true }
+    const small = document.createElement('canvas')
+    small.width = 400; small.height = 320
+    const context = small.getContext('2d', { willReadFrequently: true })!
+    // How many dots of the picture have a colour that is neither ink nor paper, and how many are drawn at all.
+    const look = (more: object) => {
+      earth.draw({ time: 3, turn: 0, tilt: 0.24, phase: 0, bands: [], shake: 0, sweep: 2, panes: [], sun: sunAt(1766750400), waves: [], strikes: [], alive: 1, ...more })
+      context.clearRect(0, 0, 400, 320)
+      context.drawImage(canvas, 0, 0)
+      const { data } = context.getImageData(0, 0, 400, 320)
+      let [drawn, red] = [0, 0]
+      for (let i = 0; i < data.length; i += 4) if (data[i + 3]! > 40) { drawn++; if (data[i]! > data[i + 1]! + 60) red++ }
+      return { drawn, red }
+    }
+    const strike = (age: number) => [{ at: place(30, 40), stage: 3, age, life: 10, seed: 3 }]
+    return { calm: look({}), plain: look({ alive: 0 }), signs: look({ phase: 2 }), slip: look({ phase: 1, bands: Array(14).fill(0.02) }), hit: look({ strikes: strike(0.8) }), rises: look({ strikes: strike(4) }), falls: look({ strikes: strike(-0.4) }) }
+  }) as Record<string, { drawn: number; red: number }>
+  for (const part of ['calm', 'plain', 'signs', 'slip', 'hit', 'rises', 'falls']) expect(seen[part]?.drawn, `${part}: ${JSON.stringify(seen)}`).toBeGreaterThan(1500)
+  expect(seen.calm!.drawn).toBeGreaterThan(seen.plain!.drawn)
+  expect(seen.hit!.red).toBeGreaterThan(seen.calm!.red + 100)
+  const home = new URL(page.url()).origin
+  expect(asked.filter((url) => new URL(url).origin !== home)).toEqual([])
+  // The pictures of the recorded sky and of the signs are files of this site.
+  for (const file of ['sky', 'wind', 'matisse']) expect(asked.some((url) => new RegExp(`/${file}[^/]*\\.webp`).test(url)), file).toBe(true)
 })
