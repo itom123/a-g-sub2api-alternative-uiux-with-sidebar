@@ -26,7 +26,7 @@
           <ul class="redeem-rules redeem-words">
             <li>{{ t('redeem.codeRule1') }}</li>
             <li>{{ t('redeem.codeRule2') }}</li>
-            <li>{{ t('redeem.codeRule3') }}<template v-if="contactInfo"> <strong>{{ contactInfo }}</strong></template></li>
+            <li>{{ t('redeem.codeRule3') }}<template v-if="contactInfo"> <SupportContact :value="contactInfo" /></template></li>
             <li>{{ t('redeem.codeRule4') }}</li>
           </ul>
         </details>
@@ -84,6 +84,7 @@ import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import SupportContact from '@/components/common/SupportContact.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'

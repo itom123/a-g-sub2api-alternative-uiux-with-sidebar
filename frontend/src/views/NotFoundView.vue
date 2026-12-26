@@ -6,7 +6,7 @@
         <p>{{ t('common.pageUnavailable') }}</p>
       </div>
       <p v-if="app.contactInfo" class="ag-auth-note ag-missing-contact">
-        <strong>{{ t('common.contactSupport') }}</strong> {{ app.contactInfo }}
+        <strong>{{ t('common.contactSupport') }}</strong> <SupportContact :value="app.contactInfo" />
       </p>
       <div class="ag-floor" data-bleed>
         <button type="button" class="btn btn-secondary" @click="goBack">{{ t('common.back') }}</button>
@@ -21,6 +21,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { AuthLayout } from '@/components/layout'
 import { useAppStore } from '@/stores/app'
+import SupportContact from '@/components/common/SupportContact.vue'
 
 const { t } = useI18n()
 const router = useRouter()

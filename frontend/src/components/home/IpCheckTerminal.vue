@@ -101,10 +101,10 @@
     </div>
 
     <!-- Before the answer: a poster. Everything on it stands on the axis. -->
-    <div v-else class="ag-ipcheck-poster">
+    <div v-else class="ag-ipcheck-poster" :data-frozen="!live || undefined">
       <LiveStatus v-if="live" title-id="ag-ipcheck-title" />
       <template v-else>
-        <NetworkGlobe class="ag-ipcheck-globe" />
+        <EarthJourney />
         <p class="ag-ipcheck-cmd">
           <span class="ag-ipcheck-prompt" aria-hidden="true">$ </span>{{ t('ipCheck.command') }}<span v-if="phase === 'idle'" class="ag-ipcheck-cursor" aria-hidden="true" />
         </p>
@@ -136,6 +136,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import EarthJourney from './EarthJourney.vue'
 import NetworkGlobe from './NetworkGlobe.vue'
 import LiveStatus from './LiveStatus.vue'
 import SignalIcon from '@/components/common/SignalIcon.vue'
@@ -436,9 +437,9 @@ onBeforeUnmount(() => { stopTimers(); narrow?.removeEventListener?.('change', me
 :root body .ag-ipcheck p:not(#ag) { margin: 0; }
 
 /* ---- the poster */
-.ag-ipcheck-poster { flex: 1; display: grid; align-content: center; justify-items: center; padding: var(--ag-margin); text-align: center; }
+.ag-ipcheck-poster { position: relative; isolation: isolate; flex: 1; display: grid; align-content: center; justify-items: center; padding: var(--ag-margin); text-align: center; }
 /* The globe takes what the window leaves over the words under it. */
-.ag-ipcheck-globe { width: 100%; max-width: 1200px; height: clamp(200px, 100dvh - 524px, 640px); }
+.ag-ipcheck-poster :deep(.ag-ipcheck-globe) { width: 100%; max-width: 1200px; height: clamp(200px, 100dvh - 524px, 640px); }
 .ag-ipcheck-poster :deep(.ag-ipcheck-cmd) { position: relative; margin-top: var(--ag-space-06) !important; font-weight: 600; }
 .ag-ipcheck-poster :deep(.ag-ipcheck-prompt), .ag-ipcheck-spinner, .ag-ipcheck-promise > [aria-hidden] { color: var(--term-ok) !important; font-weight: 600; }
 /* The prompt and the cursor hang outside the words, so the words stand on the axis. */
@@ -520,6 +521,10 @@ onBeforeUnmount(() => { stopTimers(); narrow?.removeEventListener?.('change', me
 .ag-ipcheck-advice a { display: inline-block; min-height: var(--ag-space-06); margin: 0 var(--ag-space-03); text-decoration: underline; text-underline-offset: 4px; }
 
 /* ---- the promise, and what stands behind it: two bands across the page */
+/* Where a screen is too low for all of it, the poster stays under the bar and the lines below it come up over its foot. */
+.ag-ipcheck-poster[data-frozen] { position: sticky; top: 65px; }
+@media (max-width: 767px) { .ag-ipcheck-poster[data-frozen] { top: 57px; } }
+.ag-ipcheck-notice { position: relative; z-index: 1; background: var(--ag-paper); }
 .ag-ipcheck-notice { display: grid; border-top: 1px solid var(--ag-wall) !important; text-align: center; }
 @media (min-width: 640px) { .ag-ipcheck-notice { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); } }
 .ag-ipcheck-promise { padding: var(--ag-space-04) var(--ag-margin); }
@@ -539,7 +544,7 @@ onBeforeUnmount(() => { stopTimers(); narrow?.removeEventListener?.('change', me
 @media (max-width: 1023px) { .ag-ipcheck-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767px) {
   .ag-ipcheck-poster { padding-block: var(--ag-space-06); }
-  .ag-ipcheck-globe { height: clamp(160px, 100dvh - 580px, 320px); }
+  .ag-ipcheck-poster :deep(.ag-ipcheck-globe) { height: clamp(160px, 100dvh - 580px, 320px); }
   :root body .ag-ipcheck-poster > :deep(h1:not(#ag)) { font-size: var(--ag-type-hero); line-height: var(--ag-lead-hero); }
   :root body .ag-ipcheck-run:not(#ag) { width: 100%; }
   .ag-ipcheck-earth { height: 280px; }
@@ -552,7 +557,7 @@ onBeforeUnmount(() => { stopTimers(); narrow?.removeEventListener?.('change', me
   :root body .ag-ipcheck-poster > :is(.ag-ipcheck-hint, .ag-ipcheck-error):not(#ag) { min-height: 40px; }
 }
 /* A phone with its browser's bars leaves about 660px: the earth stays, smaller, and the promise is one short scroll away. */
-@media (max-width: 767px) and (max-height: 760px) { .ag-ipcheck-globe { height: 200px; } .ag-ipcheck-poster { padding-block: var(--ag-space-05); } }
-@media (max-height: 520px) { .ag-ipcheck-globe { display: none; } }
+@media (max-width: 767px) and (max-height: 760px) { .ag-ipcheck-poster :deep(.ag-ipcheck-globe) { height: 200px; } .ag-ipcheck-poster { padding-block: var(--ag-space-05); } }
+@media (max-height: 520px) { .ag-ipcheck-poster :deep(.ag-ipcheck-globe) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ag-ipcheck-cursor, .ag-ipcheck-line { animation: none; } }
 </style>

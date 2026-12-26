@@ -340,7 +340,7 @@ Sizes: controls 40px, 32px in dense rows, 48px for tabs, table heads and floors,
 | Loading | `aria-busy`; skeletons on `paper-2`; ink spinner. |
 | Warning / error | Mark and word in the signal's ink, on the axis of a band of the frame. A notice drops on the axis of the page, white on black in both themes, with its mark, its words and its close button. |
 | Keyboard | Ctrl/⌘ K opens the command palette (↑ ↓ to move, Enter to open, Esc to close; focus returns to where it was). The phone drawer traps focus and closes on Esc. |
-| Motion | Carbon's productive times: 70ms a surface, 110ms a fade, 150 and 240ms something that opens, 400ms a large part (`--ag-fast-01` …). `prefers-reduced-motion` sets all of them to 0. Only the AG mark and the earth of the landing page move by themselves. |
+| Motion | Carbon's productive times: 70ms a surface, 110ms a fade, 150 and 240ms something that opens, 400ms a large part (`--ag-fast-01` …). `prefers-reduced-motion` sets all of them to 0. Only the AG mark and the earth of the landing page, with the slogans on it, move by themselves. |
 
 **Glyphs survive every state** (owner, 5 December: no toggle or highlight may white out or black out an arrow, an icon or a piece of information). Everything drawn inside a control (text, icons, arrows, checks, ticks, dots) either follows the control's text colour in every state or is chosen against the fill it sits on:
 - An icon never takes a zone ink on that zone's tint: current rows keep an ink icon, and the zone shows in the bar and the tint.

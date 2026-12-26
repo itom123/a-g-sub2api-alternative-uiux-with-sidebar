@@ -44,7 +44,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 for (const authenticated of [false, true]) {
-  test(`the home page is only the IP check (${authenticated ? 'signed in' : 'visitor'})`, async ({ page }) => {
+  test(`the home page is the IP check and the way to the model plaza (${authenticated ? 'signed in' : 'visitor'})`, async ({ page }) => {
     await prepare(page, 'light', authenticated)
     const asked: Array<Record<string, string>> = []
     await page.route('**/api/v1/ip-check', (route) => {
@@ -57,12 +57,13 @@ for (const authenticated of [false, true]) {
     await expect(check).toBeVisible()
     await expect(page.getByTestId('ip-check-promise')).toContainText('We do not collect your data')
     const text = await page.locator('body').innerText()
-    expect(text).not.toMatch(/Pac-Man|Model Plaza|pricing|Available channels|Docs|USD/i)
-    // One picture: the earth. The game that once stood here had a canvas of its own.
-    expect(await page.locator('canvas').count()).toBe(1)
+    expect(text).not.toMatch(/Pac-Man|pricing|Available channels|Docs|USD/i)
+    // The earth, and for a visitor the stage of the journey behind it (home-journey.spec.ts). The game that once stood here had one, too.
+    expect(await page.locator('canvas').count()).toBe(authenticated ? 1 : 2)
     await expect(page.getByTestId('network-globe')).toHaveAttribute('aria-hidden', 'true')
     const hrefs = await page.locator('a[href]').evaluateAll((links) => links.map((a) => a.getAttribute('href')))
-    expect(hrefs.every((href) => href === '/home' || href === '/login' || href === '/dashboard')).toBe(true)
+    expect(hrefs.every((href) => ['/home', '/login', '/dashboard', '/model-plaza'].includes(href!))).toBe(true)
+    await expect(page.getByTestId('landing-plaza')).toHaveAttribute('href', '/model-plaza')
 
     await page.waitForTimeout(300)
     expect(asked).toHaveLength(0)

@@ -12,6 +12,17 @@ export default {
     dashboard: '控制台',
     live: { command: 'agctl status --live', pass: 'API 全部正常', part: 'API 部分异常', fail: 'API 异常', unknown: 'API 数据不全' },
     login: '登录',
+    plaza: '模型广场',
+    journey: {
+      pause: '暂停动画', play: '播放动画', faster: '快进',
+      pure: { big: '拒绝\n掺水', small: '完整 1:1 转发，\n没有暗箱计费' },
+      home: { big: '家宽\n转发', small: '英欧\n原生家宽' },
+      steady: { big: '最稳定的\n使用环境', small: 'AI 模型\n集中平台' },
+      private: { big: '隐私\n安全', small: '纯透明\n转发' },
+      latest: { big: '同步\n最新模型', small: '一键使用\n最新模型' },
+      credit: { big: '充值余额\n永不过期', small: '用多少\n扣多少' },
+      start: { big: '免费\n开始', small: '注册账号\n立即开始' }
+    },
     getStarted: '立即开始',
     goToDashboard: '进入控制台',
     // 新增：面向用户的价值主张

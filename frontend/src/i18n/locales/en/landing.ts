@@ -12,6 +12,17 @@ export default {
     dashboard: 'Dashboard',
     live: { command: 'agctl status --live', pass: 'API is healthy', part: 'API partly disrupted', fail: 'API disrupted', unknown: 'API data incomplete' },
     login: 'Sign in',
+    plaza: 'Models',
+    journey: {
+      pause: 'Pause the animation', play: 'Play the animation', faster: 'Fast forward',
+      pure: { big: 'Never\ndiluted', small: 'Forwarded 1:1,\nno hidden billing' },
+      home: { big: 'Home\nbroadband', small: 'Native UK and\nEuropean home lines' },
+      steady: { big: 'The most\nstable', small: 'Every AI model\nin one place' },
+      private: { big: 'Private\nand safe', small: 'Pure, transparent\nforwarding' },
+      latest: { big: 'Latest\nmodels', small: 'One click\nto use them' },
+      credit: { big: 'Never\nexpires', small: 'Your balance stays,\npay for what you use' },
+      start: { big: 'Start\nfree', small: 'Create an account\nand begin' }
+    },
     getStarted: 'Get Started',
     goToDashboard: 'Go to Dashboard',
     // User-focused value proposition

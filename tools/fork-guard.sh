@@ -251,7 +251,9 @@ require_text backend/internal/server/router.go "routes.RegisterIPCheckRoutes(v1,
 require_text backend/internal/ipcheck/check.go "StateUnverified = \"unverified\"" "an IP check that could not be asked is unverified, never clean"
 require_text frontend/src/components/goblin/GoblinLanding.vue "<IpCheckTerminal" "the landing page offers the IP check"
 require_text frontend/src/views/HomeView.vue "<GoblinLanding v-else />" "the public home is one page, the IP check, whatever the compact-home setting says"
-if grep -qE "ArcadeGame|model-plaza|CurrencyMenu|docUrl|doc_url" frontend/src/components/goblin/GoblinLanding.vue frontend/src/views/HomeView.vue; then fail "the public home shows nothing about the business (owner, 6 December)"; else ok "the public home shows nothing about the business"; fi
+if grep -qE "ArcadeGame|CurrencyMenu|docUrl|doc_url" frontend/src/components/goblin/GoblinLanding.vue frontend/src/views/HomeView.vue; then fail "the public home shows nothing about the business but the model plaza and the slogans (owner, 6 and 26 December)"; else ok "the public home shows nothing about the business but the model plaza and the slogans"; fi
+require_text frontend/src/components/goblin/GoblinLanding.vue 'data-testid="landing-plaza"' "the public home leads to the model plaza while the plaza is open to the visitor (owner, 26 December)"
+require_text frontend/src/components/home/IpCheckTerminal.vue "<EarthJourney />" "the slogans turn with the earth of the public home (owner, 26 December)"
 require_text backend/internal/server/middleware/logger.go 'if path == "/api/v1/ip-check" || path == "/api/v1/ip-check/route" {' "the IP check and its route leave no access-log line"
 require_text frontend/src/api/ipCheck.ts "credentials: 'omit'" "the IP check is never tied to an account"
 require_text backend/internal/ipcheck/route.go 'url.Values{"resource": {block.String()}}' "the route asks about the announced block, never about the visitor's address"

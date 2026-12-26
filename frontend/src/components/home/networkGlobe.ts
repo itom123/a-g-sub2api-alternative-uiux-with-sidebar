@@ -212,9 +212,10 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
 
     // ---- the land: dots in five sizes, by how much light reaches them
     const dot = size / 640
-    const dots = (shift: number) => {
-      const groups = Array.from({ length: 5 }, () => new Path2D())
-      const lit = Array.from({ length: 5 }, () => new Path2D())
+    // Asked once for a picture: the ghosts of a glitch are the same dots, a little to one side.
+    const groups = Array.from({ length: 5 }, () => new Path2D())
+    const lit = Array.from({ length: 5 }, () => new Path2D())
+    const gather = () => {
       for (const row of land) for (let i = 0; i < row.turns.length; i += 2) {
         const sin = row.turns[i]!
         const cos = row.turns[i + 1]!
@@ -224,30 +225,36 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
         const east = row.cos * (sin * cosTurn + cos * sinTurn)
         const up = row.sin * cosTilt - row.cos * depth * sinTilt
         const y = middle - up * radius
-        const x = middle + east * radius + slip(y) + shift
+        const x = middle + east * radius + slip(y)
         if (reads(x, y)) continue
         const light = Math.min(1, Math.max(0, z * 0.62 + up * 0.34 - east * 0.3 + 0.12))
         const group = Math.min(4, Math.floor(light * 5))
-        const own = !shift && inside(row.cos * sin, row.sin, row.cos * cos)
+        const own = inside(row.cos * sin, row.sin, row.cos * cos)
         const reach = (0.55 + group * 0.24) * dot * (own ? 1.25 : 1.05)
         const path = (own ? lit : groups)[group]!
         path.moveTo(x + reach, y)
         path.arc(x, y, reach, 0, 6.2832)
       }
-      groups.forEach((path, group) => { context.globalAlpha = 0.5 + group * 0.125; context.fill(path) })
-      if (!wide || shift) return
-      context.fillStyle = ink.line
-      lit.forEach((path, group) => { context.globalAlpha = 0.7 + group * 0.075; context.fill(path) })
+    }
+    const weigh = (paths: Path2D[], from: number, by: number) => paths.forEach((path, group) => { context.globalAlpha = from + group * by; context.fill(path) })
+    const ghost = (colour: string, shift: number) => {
+      context.save()
+      context.translate(shift, 0)
+      context.fillStyle = colour
+      weigh(groups, 0.5, 0.125)
+      if (wide) weigh(lit, 0.5, 0.125)
+      context.restore()
     }
     if (!signs) {
+      gather()
       if (glitch) {
-        context.fillStyle = ink.ghostA
-        dots(-size * 0.011)
-        context.fillStyle = ink.ghostB
-        dots(size * 0.011)
+        ghost(ink.ghostA, -size * 0.011)
+        ghost(ink.ghostB, size * 0.011)
       }
       context.fillStyle = ink.ink
-      dots(0)
+      weigh(groups, 0.5, 0.125)
+      context.fillStyle = ink.line
+      if (wide) weigh(lit, 0.7, 0.075)
     }
 
     // ---- the letters: each cell asks what lies under it; land answers with a sign as heavy as its light
