@@ -319,6 +319,12 @@ export default {
       ack: 'I am an invited member and understand that {siteName} is not open to the public and is for internal debugging and learning only.',
       ackRequired: 'Please confirm that you were invited and understand that this site is not open to the public.'
     },
+    openNotice: {
+      title: 'Open for a short time',
+      body: 'No invitation code is needed while sign-up is open.',
+      ack: 'This account is for me only. I will not transfer or share it.',
+      ackRequired: 'Please confirm that the account is for you only.'
+    },
     terminal: { awaiting: 'awaiting credentials', connect: 'connect', rights: 'All rights reserved' },
     signIn: 'Sign in',
     signingIn: 'Signing in…',

@@ -319,6 +319,12 @@ export default {
       ack: '我是受邀成员，已知悉 {siteName} 不对外开放，仅供内部调试与学习使用。',
       ackRequired: '请先确认你是受邀成员，并已知悉本站不对外开放。'
     },
+    openNotice: {
+      title: '限时开放注册',
+      body: '开放期间不需要邀请码。',
+      ack: '账号仅限我本人使用，不转让，也不提供给他人。',
+      ackRequired: '请先确认账号仅限你本人使用。'
+    },
     terminal: { awaiting: '等待身份验证', connect: '连接', rights: '保留所有权利' },
     signIn: '登录',
     signingIn: '登录中…',
