@@ -140,12 +140,16 @@
               </router-link>
             </div>
 
-            <!-- Contact Support (only show if configured) -->
-            <div v-if="contactInfo" class="ag-hang-menu-user">
-              <div class="flex items-center gap-2 text-xs">
-                <Icon name="chat" size="compact" class="flex-shrink-0" />
-                <span class="ag-header-account-role">{{ t('common.contactSupport') }}:</span>
-                <span class="font-medium">{{ contactInfo }}</span>
+            <!-- Contact support, only when the site has one: a link is a row like the others, named by where it leads. -->
+            <div v-if="contact.label" class="ag-hang-menu-section" data-testid="account-support">
+              <a v-if="contact.href" :href="contact.href" target="_blank" rel="noopener noreferrer" class="dropdown-item" @click="closeDropdown">
+                <Icon name="chat" size="sm" />{{ t('common.contactSupport') }}
+                <span class="ag-header-account-role ml-auto text-xs">{{ contact.label }}</span>
+                <Icon name="externalLink" size="compact" aria-hidden="true" />
+              </a>
+              <div v-else class="ag-hang-menu-user text-xs">
+                <div class="ag-header-account-role">{{ t('common.contactSupport') }}</div>
+                <div class="break-words font-medium">{{ contact.label }}</div>
               </div>
             </div>
 
@@ -177,6 +181,7 @@ import Icon from '@/components/icons/Icon.vue'
 import CurrencyMenu from '@/components/common/CurrencyMenu.vue'
 import CurrencyDetails from '@/components/common/CurrencyDetails.vue'
 import { sanitizeUrl } from '@/utils/url'
+import { supportContact } from '@/utils/supportContact'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveRouteMetaKeys } from '@/router/title'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
@@ -198,7 +203,7 @@ const accountPanel = useHeaderPanel(dropdownRef)
 const cashPanel = useHeaderPanel(cashRef)
 const rateOpen = ref(false)
 watch(accountPanel.open, () => { rateOpen.value = false })
-const contactInfo = computed(() => appStore.contactInfo)
+const contact = computed(() => supportContact(appStore.contactInfo))
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
 const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
 const availableBalance = computed(() => Number(user.value?.balance || 0))

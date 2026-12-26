@@ -8,9 +8,14 @@ import { usePreferredReducedMotion } from '@vueuse/core'
 import { useGlitchClock } from '@/components/brand/glitchClock'
 import { createGlobe, facing, spin, turned, type GlobeInk, type GlobePlan } from './networkGlobe'
 
+interface Lead { turn: number; tilt: number }
 const props = defineProps<{
   /** What it shows instead of the six planned cities. Its main city comes to the front and stays in sight. */
   plan?: GlobePlan
+  /** Somebody else leads it (the landing page): where it has turned to, in radians. */
+  pose?: () => Lead
+  /** Nobody sees it, or it was stopped: it keeps its last picture and costs nothing. */
+  asleep?: boolean
 }>()
 
 // Sharp on a dense screen, and still under 8 MB.
@@ -40,10 +45,11 @@ const still = () => motion.value === 'reduce'
 // way comes into sight and the main city never leaves it.
 const LOOK = 0.95
 const LOOK_SECONDS = 26
-let held: { turn: number; tilt: number } | undefined
+let held: Lead | undefined
 let since = 0
 
 function steer(passed: number) {
+  if (props.pose) { held = props.pose(); return }
   const front = props.plan?.front
   if (front) {
     // It starts with everything in sight and turns from there.
@@ -101,7 +107,7 @@ function step(now: number) {
 function run() {
   cancelAnimationFrame(request)
   request = last = 0
-  if (context && onScreen && !still()) request = requestAnimationFrame(step)
+  if (context && onScreen && !props.asleep && !still()) request = requestAnimationFrame(step)
   else { steer(0); paint() }
 }
 
@@ -122,6 +128,7 @@ onMounted(() => {
   void document.fonts?.ready.then(paint)
 })
 watch(motion, run)
+watch(() => props.asleep, run)
 watch(() => props.plan, (plan) => {
   if (!context) return
   draw = createGlobe(plan)
@@ -134,4 +141,6 @@ onBeforeUnmount(() => {
   theme?.disconnect()
   if (canvas.value) canvas.value.width = canvas.value.height = 0
 })
+/** Draws it once more as it is led now, for who leads it while nothing moves. */
+defineExpose({ refresh() { steer(0); paint() } })
 </script>

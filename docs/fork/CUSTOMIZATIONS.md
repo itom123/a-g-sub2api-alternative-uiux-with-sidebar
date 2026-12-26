@@ -635,7 +635,16 @@ CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，�
   our business nature"): `GoblinLanding.vue` keeps the mark, language, theme and the sign-in (or dashboard) entry in its
   header and © in its footer; the game (`ArcadeGame.vue`, its tests), the model plaza, channels, monitor and docs links,
   the exchange rate and the signed-in live-models list are gone, and `HomeView.vue` shows the same page whatever the
-  compact-home setting says (an administrator's own home content still replaces it). The `/api/v1/arcade` routes remain
+  compact-home setting says (an administrator's own home content still replaces it). **One exception since 26 December
+  2026 (owner: the plaza is public, show it on the home page):** the header's right room holds the model plaza (中文
+  模型广场, English "Models") beside the way in, only while this reader may open `/model-plaza` (enabled, not behind
+  sign-in for a visitor, not backend mode for a non-administrator). The second exception, the same day:
+  seven short slogans on the earth itself (`EarthJourney.vue`, `journey/`; the words are `home.journey.*`). Each one is
+  printed on the ground in the projection of `networkGlobe.ts`, turns with it, flashes up in ASCII and vanishes; no frame,
+  no enlargement. It runs by itself; scrolling down hurries it, scrolling up stops it, and the bar and the IP check never
+  move. The words claim no speed, no invoice and nothing about logs, and 家宽 is always 英欧, never 英国. Without WebGL the
+  page keeps its turning earth. Nothing else about the business returns. The
+  `/api/v1/arcade` routes remain
   but nothing links to them. The full-viewport terminal shares the page background in both themes. It keeps
   the glitching mark, `$ agctl ip-check --self` and the privacy notice "我们不收集你的数据 …" visible. The
   fetch is a plain `fetch` with `credentials: 'omit'`, no Authorization header, `no-referrer`, `no-store`, so a member's

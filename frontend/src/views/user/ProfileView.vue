@@ -34,7 +34,7 @@
         :user-email="user.email"
       />
 
-      <p v-if="contactInfo" class="ag-frameless profile-contact">{{ t('common.contactSupport') }} <strong>{{ contactInfo }}</strong></p>
+      <p v-if="contactInfo" class="ag-frameless profile-contact">{{ t('common.contactSupport') }} <SupportContact :value="contactInfo" /></p>
     </div>
   </AppLayout>
 </template>
@@ -43,6 +43,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import SupportContact from '@/components/common/SupportContact.vue'
 import ProfileBalanceNotifyCard from '@/components/user/profile/ProfileBalanceNotifyCard.vue'
 import ProfileInfoCard from '@/components/user/profile/ProfileInfoCard.vue'
 import ProfilePasswordForm from '@/components/user/profile/ProfilePasswordForm.vue'
