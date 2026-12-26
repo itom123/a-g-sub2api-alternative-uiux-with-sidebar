@@ -52,9 +52,13 @@ CREATE TABLE users (id BIGINT PRIMARY KEY, role TEXT NOT NULL DEFAULT 'user', em
 CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, created_at TIMESTAMPTZ NOT NULL,
 	input_tokens INT NOT NULL DEFAULT 0, output_tokens INT NOT NULL DEFAULT 0, cache_creation_tokens INT NOT NULL DEFAULT 0,
 	cache_read_tokens INT NOT NULL DEFAULT 0, actual_cost DECIMAL(20,10) NOT NULL DEFAULT 0,
-	billing_type SMALLINT NOT NULL DEFAULT 0, model TEXT NOT NULL DEFAULT 'm', requested_model TEXT);
+	billing_type SMALLINT NOT NULL DEFAULT 0, model TEXT NOT NULL DEFAULT 'm', requested_model TEXT, user_agent TEXT);
 CREATE TABLE redeem_codes (id BIGSERIAL PRIMARY KEY, code TEXT NOT NULL DEFAULT '', type TEXT NOT NULL, value DECIMAL(20,8) NOT NULL,
 	status TEXT NOT NULL DEFAULT 'used', used_by BIGINT, used_at TIMESTAMPTZ);
+CREATE TABLE user_affiliate_ledger (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, action VARCHAR(32) NOT NULL,
+	amount DECIMAL(20,8) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+CREATE TABLE user_subscriptions (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, starts_at TIMESTAMPTZ NOT NULL,
+	expires_at TIMESTAMPTZ NOT NULL, deleted_at TIMESTAMPTZ);
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 INSERT INTO users (id) VALUES (1);`)
 	require.NoError(t, err)
@@ -193,14 +197,21 @@ func TestStoreReadsWhatTheModelNeeds(t *testing.T) {
 	_, err := db.Exec(`
 INSERT INTO users (id, role, email, username, balance) VALUES (2, 'admin', 'a@x', 'a', 9), (3, 'user', 'c@x', NULL, 3.5);
 INSERT INTO users (id, email, deleted_at) VALUES (4, 'gone@x', NOW());
-INSERT INTO usage_logs (user_id, created_at, actual_cost, billing_type, model, requested_model) VALUES
-	(1, NOW() - INTERVAL '1 day', 0.5, 0, 'claude-x', NULL),
-	(1, NOW() - INTERVAL '1 day', 0.25, 1, 'claude-x', 'claude-y'),
-	(2, NOW() - INTERVAL '1 day', 1.0, 0, 'm', NULL),
-	(4, NOW() - INTERVAL '1 day', 1.0, 0, 'm', NULL);
-INSERT INTO redeem_codes (type, value, used_by, used_at) VALUES
-	('balance', 20, 1, NOW() - INTERVAL '3 days'), ('admin_balance', -2, 1, NOW() - INTERVAL '2 days'),
-	('admin_concurrency', 5, 1, NOW() - INTERVAL '2 days'), ('admin_balance', 10, 2, NOW());`)
+INSERT INTO usage_logs (user_id, created_at, actual_cost, billing_type, model, requested_model, user_agent) VALUES
+	(1, NOW() - INTERVAL '1 day', 0.5, 0, 'claude-x', NULL, 'claude-cli/2.1.0 (external, cli)'),
+	(1, NOW() - INTERVAL '1 day', 0.25, 1, 'claude-x', 'claude-y', NULL),
+	(2, NOW() - INTERVAL '1 day', 1.0, 0, 'm', NULL, 'curl/8'),
+	(4, NOW() - INTERVAL '1 day', 1.0, 0, 'm', NULL, 'curl/8');
+INSERT INTO redeem_codes (code, type, value, used_by, used_at) VALUES
+	('PAY-3-abc', 'balance', 20, 1, NOW() - INTERVAL '5 days'), ('GIFT-1', 'balance', 5, 1, NOW() - INTERVAL '4 days'),
+	('x1', 'admin_balance', -2, 1, NOW() - INTERVAL '2 days'), ('x2', 'admin_concurrency', 5, 1, NOW() - INTERVAL '2 days'),
+	('x3', 'admin_balance', 10, 2, NOW()), ('PAY-4-abc', 'balance', 10, 4, NOW());
+INSERT INTO redeem_codes (code, type, value, status, used_by, used_at) VALUES ('PAY-5-abc', 'balance', 7, 'unused', 1, NOW());
+INSERT INTO user_affiliate_ledger (user_id, action, amount, created_at) VALUES
+	(1, 'accrue', 1.5, NOW() - INTERVAL '4 days'), (1, 'transfer', 1.5, NOW() - INTERVAL '3 days'), (2, 'transfer', 9, NOW());
+INSERT INTO user_subscriptions (user_id, starts_at, expires_at, deleted_at) VALUES
+	(1, NOW() - INTERVAL '9 days', NOW() + INTERVAL '21 days', NULL), (1, NOW() - INTERVAL '9 days', NOW() + INTERVAL '90 days', NOW()),
+	(2, NOW(), NOW() + INTERVAL '30 days', NULL);`)
 	require.NoError(t, err)
 
 	n, err := store.IngestPending(ctx)
@@ -231,12 +242,18 @@ INSERT INTO redeem_codes (type, value, used_by, used_at) VALUES
 
 	moves, err := store.BalanceMoves(ctx)
 	require.NoError(t, err)
-	require.Len(t, moves, 1, "only live customers' balance codes")
-	require.Len(t, moves[1], 2)
-	require.InDelta(t, 20, moves[1][0].Amount, 1e-9)
-	require.Equal(t, "payment", moves[1][0].Source)
-	require.InDelta(t, -2, moves[1][1].Amount, 1e-9)
-	require.Equal(t, "admin", moves[1][1].Source)
+	require.Len(t, moves, 1, "only live customers' balances")
+	require.Len(t, moves[1], 4, "used codes and transferred earnings, each once")
+	for i, want := range []BalanceMove{{Amount: 20, Source: SourcePayment}, {Amount: 5, Source: SourceCode}, {Amount: 1.5, Source: SourceAffiliate}, {Amount: -2, Source: SourceAdmin}} {
+		require.InDelta(t, want.Amount, moves[1][i].Amount, 1e-9)
+		require.Equal(t, want.Source, moves[1][i].Source)
+	}
+
+	subs, err := store.Subscriptions(ctx)
+	require.NoError(t, err)
+	require.Len(t, subs, 1)
+	require.Len(t, subs[1], 1, "not the one withdrawn")
+	require.WithinDuration(t, time.Now().AddDate(0, 0, 21), subs[1][0].Expires, 26*time.Hour)
 
 	recent, err := store.RecentUse(ctx, 90)
 	require.NoError(t, err)
@@ -248,7 +265,10 @@ INSERT INTO redeem_codes (type, value, used_by, used_at) VALUES
 	for _, h := range r.Hours {
 		total += h
 	}
-	require.InDelta(t, 2, total, 1e-9)
+	require.InDelta(t, 1, total, 1e-9, "two requests in an hour are one hour of use")
+	require.Len(t, r.Clients, 1, "a request without a User-Agent names no tool")
+	require.Equal(t, "Claude Code", r.Clients[0].Name)
+	require.InDelta(t, 0.5/0.75, r.Clients[0].Share, 1e-9)
 	require.Len(t, r.Models, 2)
 	require.Equal(t, "claude-x", r.Models[0].Model)
 	require.InDelta(t, 0.5/0.75, r.Models[0].Share, 1e-9)

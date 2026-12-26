@@ -51,6 +51,9 @@ type Service struct {
 type snapshot struct {
 	overview Overview
 	prepared map[int64]prepared
+	profiles map[int64]Profile
+	draws    coefficients
+	perDraw  int
 	models   Models
 	recent   map[int64]*RecentUse
 	readAt   time.Time // when recent was read
@@ -170,7 +173,7 @@ func (s *Service) Customer(ctx context.Context, userID int64) (CustomerDetail, e
 	if !ok {
 		return CustomerDetail{}, ErrNotFound
 	}
-	return p.detail(snap.models, snap.overview.Paths, snap.today), nil
+	return p.detail(snap.models, snap.draws, snap.perDraw, snap.profiles[userID], snap.overview.ComputedAt), nil
 }
 
 func (s *Service) current(ctx context.Context) (*snapshot, error) {
@@ -187,8 +190,9 @@ func (s *Service) current(ctx context.Context) (*snapshot, error) {
 }
 
 // refresh recomputes every forecast; it re-reads the usage window and refits when asked, when the
-// last fit is old, or on a new day.
+// last fit is old, or on a new day. The backtest runs again when asked and on a new day.
 func (s *Service) refresh(ctx context.Context, refit bool) (snap *snapshot, err error) {
+	backtest := refit
 	s.refreshMu.Lock()
 	defer s.refreshMu.Unlock()
 	defer func() {
@@ -214,10 +218,14 @@ func (s *Service) refresh(ctx context.Context, refit bool) (snap *snapshot, err 
 	if err != nil {
 		return nil, err
 	}
+	subs, err := s.store.Subscriptions(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var recent map[int64]*RecentUse
 	readAt := now
 	if refit {
-		if recent, err = s.store.RecentUse(ctx, spendWindowDays); err != nil {
+		if recent, err = s.store.RecentUse(ctx, trainingDays); err != nil {
 			return nil, err
 		}
 	} else {
@@ -234,31 +242,42 @@ func (s *Service) refresh(ctx context.Context, refit bool) (snap *snapshot, err 
 			continue
 		}
 		registered++
-		d := newCustomerData(c, ledger[c.ID], moves[c.ID], recent[c.ID], today)
+		d := newCustomerData(c, ledger[c.ID], moves[c.ID], subs[c.ID], recent[c.ID], today)
 		if d.modelled() {
 			cohort = append(cohort, d)
 		}
 	}
+	lines, live := timelines(cohort, today)
+	perDraw := pathsPerDraw
+	if len(cohort) > largeCohort {
+		perDraw = pathsPerDrawLarge
+	}
 	var models Models
 	if refit {
-		models = fitModels(cohort, today, now)
+		var kept *Backtest
+		if last != nil && last.today == today && !backtest {
+			kept = &last.models.Backtest
+		}
+		models = fitModels(lines, live, today, now, perDraw, kept)
 	} else {
 		models = last.models
 	}
-	paths := pathsSmall
-	if len(cohort) > 300 {
-		paths = pathsLarge
-	}
-	snap = &snapshot{models: models, recent: recent, readAt: readAt, today: today, prepared: make(map[int64]prepared, len(cohort))}
+	snap = &snapshot{models: models, recent: recent, readAt: readAt, today: today, perDraw: perDraw,
+		draws: drawCoefficients(models, drawsLive, uint64(today)), prepared: make(map[int64]prepared, len(cohort)), profiles: make(map[int64]Profile, len(cohort))}
 	views := make([]CustomerView, 0, len(cohort))
-	for _, c := range cohort {
+	for _, t := range lines {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		p := prepare(c, models, now, today)
-		snap.prepared[c.ID] = p
-		v, _ := p.view(models, paths, false, today)
-		views = append(views, v)
+		p := prepare(t, models)
+		snap.prepared[t.c.ID] = p
+		views = append(views, p.view(models, snap.draws, perDraw, false, now))
+	}
+	classifyValue(views)
+	summary := summarise(views, models, registered, today)
+	for i := range views {
+		views[i].Forecast.paths = pathTotals{}
+		snap.profiles[views[i].UserID] = views[i].Profile
 	}
 	sort.SliceStable(views, func(i, j int) bool {
 		if views[i].Forecast.PTopup7 != views[j].Forecast.PTopup7 {
@@ -266,8 +285,7 @@ func (s *Service) refresh(ctx context.Context, refit bool) (snap *snapshot, err 
 		}
 		return views[i].UserID < views[j].UserID
 	})
-	snap.overview = Overview{ComputedAt: now, LedgerThrough: through, Paths: paths, Summary: summarise(views, registered, today),
-		Model: models, Customers: views}
+	snap.overview = Overview{ComputedAt: now, LedgerThrough: through, Paths: drawsLive * perDraw, Summary: summary, Model: models, Customers: views}
 	s.mu.Lock()
 	s.snapshot = snap
 	s.mu.Unlock()

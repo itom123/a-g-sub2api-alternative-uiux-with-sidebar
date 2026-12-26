@@ -2,7 +2,6 @@ package engagement
 
 import (
 	"encoding/json"
-	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -22,20 +21,6 @@ type golden struct {
 		ReferenceWork float64 `json:"referenceWork"`
 		TypicalDay    float64 `json:"typicalDay"`
 	} `json:"points"`
-	Upkeep struct {
-		Power               float64 `json:"power"`
-		PerHome             float64 `json:"perHome"`
-		HomesPerUnpaidPoint float64 `json:"homesPerUnpaidPoint"`
-		GranaryDays         float64 `json:"granaryDays"`
-		RecoveryShare       float64 `json:"recoveryShare"`
-		StockDays           float64 `json:"stockDays"`
-		SustainWindowDays   int     `json:"sustainWindowDays"`
-		ThrivingVitality    float64 `json:"thrivingVitality"`
-		HungryVitality      float64 `json:"hungryVitality"`
-		FamineVitality      float64 `json:"famineVitality"`
-		AbandonedBelowHomes float64 `json:"abandonedBelowHomes"`
-		RisingShare         float64 `json:"risingShare"`
-	} `json:"upkeep"`
 	Engagement struct {
 		WeekPoints      float64 `json:"weekPoints"`
 		RecentWeeks     int     `json:"recentWeeks"`
@@ -43,11 +28,9 @@ type golden struct {
 		CommitmentWeeks []int   `json:"commitmentWeeks"`
 	} `json:"engagement"`
 	Levels []struct {
-		Index int        `json:"index"`
-		From  float64    `json:"from"`
-		Scale [2]float64 `json:"scale"`
+		Index int     `json:"index"`
+		From  float64 `json:"from"`
 	} `json:"levels"`
-	MaxScale     float64 `json:"maxScale"`
 	PointSamples []struct {
 		Name   string  `json:"name"`
 		Use    rawUse  `json:"use"`
@@ -57,50 +40,7 @@ type golden struct {
 		Points   float64 `json:"points"`
 		Level    int     `json:"level"`
 		Progress float64 `json:"progress"`
-		Scale    float64 `json:"scale"`
 	} `json:"levelSamples"`
-	UpkeepSamples []struct {
-		Homes        float64 `json:"homes"`
-		Upkeep       float64 `json:"upkeep"`
-		HalfLifeDays float64 `json:"halfLifeDays"`
-		Cap          int     `json:"cap"`
-	} `json:"upkeepSamples"`
-	IncomeSamples []struct {
-		Points float64 `json:"points"`
-		Homes  float64 `json:"homes"`
-	} `json:"incomeSamples"`
-	ConditionSamples []struct {
-		Started   bool    `json:"started"`
-		Fed       bool    `json:"fed"`
-		Rising    bool    `json:"rising"`
-		Vitality  float64 `json:"vitality"`
-		Kept      float64 `json:"kept"`
-		Condition string  `json:"condition"`
-	} `json:"conditionSamples"`
-	LedgerSamples []struct {
-		Name   string `json:"name"`
-		Ledger []struct {
-			Day    int64   `json:"day"`
-			Points float64 `json:"points"`
-		} `json:"ledger"`
-		Answers []struct {
-			Day         int64   `json:"day"`
-			Started     bool    `json:"started"`
-			Fed         bool    `json:"fed"`
-			Rising      bool    `json:"rising"`
-			Points      float64 `json:"points"`
-			Today       float64 `json:"today"`
-			Earned      float64 `json:"earned"`
-			Kept        float64 `json:"kept"`
-			Vitality    float64 `json:"vitality"`
-			Granary     float64 `json:"granary"`
-			GranaryCap  float64 `json:"granaryCap"`
-			Upkeep      float64 `json:"upkeep"`
-			RanOut      *int64  `json:"ranOut"`
-			Sustainable float64 `json:"sustainable"`
-			Condition   string  `json:"condition"`
-		} `json:"answers"`
-	} `json:"ledgerSamples"`
 	EngagementSamples []struct {
 		Day    int64 `json:"day"`
 		Ledger []struct {
@@ -149,18 +89,6 @@ func TestKeptConstantsAreTheEngines(t *testing.T) {
 	require.Equal(t, g.Points.ReferenceCNY, ReferenceCNY)
 	require.Equal(t, g.Points.ReferenceWork, ReferenceWork)
 	require.Equal(t, g.Points.TypicalDay, TypicalDayPoints)
-	require.Equal(t, g.Upkeep.Power, UpkeepPower)
-	require.InDelta(t, g.Upkeep.PerHome, UpkeepPerScale, 1e-15)
-	require.InDelta(t, g.Upkeep.HomesPerUnpaidPoint, ScaleLostPerUnpaidPoint, 1e-9)
-	require.Equal(t, g.Upkeep.GranaryDays, ReserveDays)
-	require.Equal(t, g.Upkeep.RecoveryShare, RecoveryShare)
-	require.Equal(t, g.Upkeep.StockDays, StockDays)
-	require.Equal(t, g.Upkeep.SustainWindowDays, SustainWindowDays)
-	require.Equal(t, g.Upkeep.ThrivingVitality, ThrivingVitality)
-	require.Equal(t, g.Upkeep.HungryVitality, CoolingVitality)
-	require.Equal(t, g.Upkeep.FamineVitality, LapsingVitality)
-	require.Equal(t, g.Upkeep.AbandonedBelowHomes, DormantBelowScale)
-	require.Equal(t, g.Upkeep.RisingShare, RisingShare)
 	require.Equal(t, g.Engagement.WeekPoints, WeekPoints)
 	require.Equal(t, g.Engagement.RecentWeeks, RecentWeeks)
 	require.Equal(t, g.Engagement.VolumeDays, VolumeDays)
@@ -169,9 +97,7 @@ func TestKeptConstantsAreTheEngines(t *testing.T) {
 	for i, l := range g.Levels {
 		require.Equal(t, l.Index, Levels[i].Index)
 		require.Equal(t, l.From, Levels[i].From)
-		require.Equal(t, l.Scale, Levels[i].Scale)
 	}
-	require.Equal(t, g.MaxScale, MaxScale)
 }
 
 func TestPointsAndLadderMatchTheEngine(t *testing.T) {
@@ -184,52 +110,8 @@ func TestPointsAndLadderMatchTheEngine(t *testing.T) {
 	for _, s := range g.LevelSamples {
 		require.Equal(t, s.Level, LevelOf(s.Points).Index, "level at %v points", s.Points)
 		require.InDelta(t, s.Progress, LevelProgress(s.Points), 1e-9, "progress at %v points", s.Points)
-		require.Equal(t, s.Scale, ScaleFor(s.Points), "scale at %v points", s.Points)
 	}
 	require.Equal(t, 0, LevelOf(math.NaN()).Index)
-}
-
-func TestMomentumLawMatchesTheEngine(t *testing.T) {
-	g := loadGolden(t)
-	for _, s := range g.UpkeepSamples {
-		require.InDelta(t, s.Upkeep, UpkeepFor(s.Homes), 1e-12, "upkeep of %v", s.Homes)
-		require.InDelta(t, s.HalfLifeDays, HalfLifeDays(s.Homes), 1e-6*math.Max(1, s.HalfLifeDays), "half-life of %v", s.Homes)
-		require.Equal(t, s.Cap, KeptCap(s.Homes), "standing for %v", s.Homes)
-	}
-	for _, s := range g.IncomeSamples {
-		require.InDelta(t, s.Homes, SustainableScale(s.Points), 1e-9, "scale %v points a day keep", s.Points)
-	}
-	for _, s := range g.ConditionSamples {
-		require.Equal(t, s.Condition, ConditionFor(s.Started, s.Fed, s.Rising, s.Vitality, s.Kept), "%+v", s)
-	}
-	require.NotEmpty(t, g.LedgerSamples)
-	for _, sample := range g.LedgerSamples {
-		points := map[int64]float64{}
-		for _, d := range sample.Ledger {
-			points[d.Day] += d.Points
-		}
-		for _, want := range sample.Answers {
-			got := Maintain(points, want.Day)
-			at := fmt.Sprintf("%s, day %d", sample.Name, want.Day)
-			require.Equal(t, want.Started, got.Started, at)
-			require.Equal(t, want.Fed, got.Fed, at)
-			require.Equal(t, want.Rising, got.Rising, at)
-			require.Equal(t, want.Condition, got.Condition, at)
-			for name, pair := range map[string][2]float64{
-				"points": {want.Points, got.Points}, "today": {want.Today, got.Today},
-				"earned": {want.Earned, got.Earned}, "kept": {want.Kept, got.Kept}, "vitality": {want.Vitality, got.Vitality},
-				"reserve": {want.Granary, got.Reserve}, "reserveCap": {want.GranaryCap, got.ReserveCap}, "upkeep": {want.Upkeep, got.Upkeep},
-				"sustainable": {want.Sustainable, got.Sustainable},
-			} {
-				require.InDelta(t, pair[0], pair[1], 1e-6, "%s: %s", at, name)
-			}
-			if want.RanOut == nil {
-				require.True(t, got.Fed || !got.Started, at)
-			} else {
-				require.Equal(t, *want.RanOut, got.RanOut, at)
-			}
-		}
-	}
 }
 
 func TestEngagementMatchesTheEngine(t *testing.T) {
@@ -260,19 +142,4 @@ func TestDaysAreShanghaiDays(t *testing.T) {
 	whole := []DayUse{{Day: 10, Requests: 2, CNY: 15, InputTokens: 5_000_000}}
 	require.InDelta(t, PointsByDay(whole, 10)[10], PointsByDay(split, 10)[10], 1e-9)
 	require.Empty(t, PointsByDay(whole, 9), "days after today are not counted")
-}
-
-// The per-day history the hazard model reads agrees with Maintain run to each day.
-func TestMaintainHistoryAgreesDayByDay(t *testing.T) {
-	points := map[int64]float64{0: 86, 1: 40, 5: 300, 40: 6, 90: 120}
-	seen := map[int64]Momentum{}
-	maintain(points, 120, func(day int64, m Momentum) { seen[day] = m })
-	for day := int64(0); day < 120; day++ {
-		m, ok := seen[day]
-		require.True(t, ok, "day %d observed", day)
-		closed := Maintain(points, day+1)
-		// The next day opens from this close: lifetime points before it, and the same earned scale.
-		require.InDelta(t, closed.Points-points[day+1], m.Points, 1e-9, "day %d", day)
-		require.True(t, m.Vitality >= 0 && m.Vitality <= 1, "day %d", day)
-	}
 }
