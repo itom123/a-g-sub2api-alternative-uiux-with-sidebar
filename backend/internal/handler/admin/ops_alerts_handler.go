@@ -31,6 +31,7 @@ var validOpsAlertMetricTypes = []string{
 	"account_error_ratio",
 	"account_temp_unscheduled_count",
 	"overload_account_count",
+	"content_audit_lost_count",
 	"proxy_expired_count",
 	"proxy_expiring_soon_count",
 }

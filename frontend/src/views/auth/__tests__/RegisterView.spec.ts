@@ -78,10 +78,14 @@ vi.mock('@/api/auth', async () => {
   }
 })
 
-// Every sign-up first confirms the non-public notice; mountRegister ticks it, and the tests below check the gate itself.
+// Every sign-up first confirms the notice; mountRegister ticks it once the settings have said which notice stands, and the
+// tests below check the gate itself.
 function mountRegister({ acknowledge = true } = {}) {
   const wrapper = mountRegisterView()
-  if (acknowledge) void wrapper.get('[data-testid="register-private-ack"]').setValue(true)
+  if (acknowledge) void flushPromises().then(() => {
+    const ack = wrapper.find('[data-testid="register-private-ack"]')
+    if (ack.exists()) return ack.setValue(true)
+  })
   return wrapper
 }
 
@@ -128,7 +132,7 @@ describe('RegisterView', () => {
     registerMock.mockResolvedValue({})
   })
   it('states that AG_> is not open to the public and stops sign-up until the visitor confirms', async () => {
-    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, turnstile_enabled: false })
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, turnstile_enabled: false, invitation_code_enabled: true })
     const wrapper = mountRegister({ acknowledge: false })
     await flushPromises()
     expect(wrapper.get('[data-testid="register-private-notice"]').attributes('role')).toBe('note')
@@ -136,11 +140,37 @@ describe('RegisterView', () => {
     await wrapper.get('#email').setValue('user@example.com')
     await wrapper.get('#password').setValue('secret-123')
     await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('#invitation_code').setValue('FRIEND')
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
     expect(registerMock).not.toHaveBeenCalled()
     expect(wrapper.get('[data-testid="register-error"]').text()).toContain('auth.privateNotice.ackRequired')
     expect(wrapper.get('[data-testid="register-private-ack"]').attributes('aria-invalid')).toBe('true')
+
+    await wrapper.get('[data-testid="register-private-ack"]').setValue(true)
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(registerMock).toHaveBeenCalled()
+  })
+
+  it('says that sign-up is open while no invitation code is needed, and still asks for the confirmation', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, turnstile_enabled: false })
+    const wrapper = mountRegister({ acknowledge: false })
+    const notice = wrapper.get('[data-testid="register-private-notice"]')
+    // Until the settings answer, the stricter notice stands; a tick given to it does not count for the other one.
+    expect(notice.text()).toContain('auth.privateNotice.body')
+    await wrapper.get('[data-testid="register-private-ack"]').setValue(true)
+    await flushPromises()
+    expect(notice.attributes('data-open')).toBe('true')
+    expect(notice.text()).toContain('auth.openNotice.body')
+    expect(wrapper.text()).not.toContain('auth.privateNotice')
+    await wrapper.get('#email').setValue('user@example.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(registerMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="register-error"]').text()).toContain('auth.openNotice.ackRequired')
 
     await wrapper.get('[data-testid="register-private-ack"]').setValue(true)
     await wrapper.get('form').trigger('submit.prevent')

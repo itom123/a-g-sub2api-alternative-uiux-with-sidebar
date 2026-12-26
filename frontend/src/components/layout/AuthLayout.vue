@@ -370,6 +370,8 @@ watch(() => frame.value.tick, () => drawNoise())
 @media (min-width: 768px) { .ag-auth-frame :deep(.ag-private-notice .ag-sentence) { display: inline-block; } }
 @media (max-width: 767px) { .ag-auth-frame :deep(.ag-private-notice .ag-sentence) { display: inline; } }
 .ag-auth-frame :deep(.ag-private-notice-title)::before, .ag-auth-frame :deep(.ag-private-notice-title)::after { content: ''; flex: none; width: 8px; height: 8px; background: var(--ag-warn); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+/* An open window is no warning: its title has the ink squares of a core page. */
+.ag-auth-frame :deep(.ag-private-notice[data-open] .ag-private-notice-title)::before, .ag-auth-frame :deep(.ag-private-notice[data-open] .ag-private-notice-title)::after { background: var(--ag-ink); clip-path: none; }
 /* A consent is one centred sentence that begins with its box; the box is as high as its line. */
 :root body .ag-auth-frame :deep(:is(.ag-private-ack, .ag-auth-consent) > input:not(#ag):not(#ag)) { width: 16px; height: 16px; margin: 0 var(--ag-space-03) 0 0; vertical-align: top; }
 

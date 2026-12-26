@@ -52,6 +52,8 @@
 :root body .ins-plate-middle > small:not(#ag) { max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: var(--ag-lead-caption); }
 :root body .ins .ins-credits:not(#ag) { padding: 0 0 var(--ag-space-05); }
 :root body .ins .ins-credits button:not(#ag) { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; width: 100%; min-height: var(--ag-size-sm); padding-inline: var(--ag-space-06); transition: background-color var(--ag-fast-01) var(--ag-ease); }
+/* A long name ends before the state beside it. */
+:root body .ins .ins-credits .ins-state:not(#ag) { margin-inline-start: var(--ag-gap-group); }
 :root body .ins .ins-credits button:is(:hover, [data-on]):not(#ag) { background: var(--ag-hover); }
 :root body .ins .ins-credits button:active:not(#ag) { background: var(--ag-active); }
 :root body .ins-credits-number:not(#ag) { font-size: var(--ag-type-caption); color: var(--ins-soft) !important; }

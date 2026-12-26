@@ -681,6 +681,11 @@ CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，�
   In the form, a required confirmation ("我是受邀成员，已知悉 … 不对外开放，仅供内部调试与学习使用"): neither the email
   sign-up nor any third-party sign-up starts until it is ticked. The wording states only what the owner stated; it makes no
   claim about payments or commercial terms.
+  - *Open window* (owner, 26 December 2026: "turn codes off and change wording in registration page"). While registration is
+    on and `invitation_code_enabled` is off, the notice says "限时开放注册 / 开放期间不需要邀请码" (`auth.openNotice`), with ink
+    squares instead of the warning marks. The required confirmation then covers the personal use of the account only. When
+    the administrator turns the codes on again, the notice of 6 December comes back without a release. Unknown settings show
+    the notice of 6 December. A tick given to one text does not count for the other.
 
 Guard tests: `backend/internal/ipcheck/check_test.go`, `route_test.go`, `components/home/__tests__/IpCheckTerminal.spec.ts`,
 `views/auth/__tests__/RegisterView.spec.ts`. The review server serves `/__ipcheck/<clean|caution|risky|unverified>`; the
@@ -973,8 +978,9 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   `components/layout/extensionAccess.ts` (a remounted sidebar no longer shows 申请使用 …) and its scroll
   position is restored before the first paint. `NavigationProgress` is a 2px top line, not a full-screen `PageLoading`
   sheet; `PageLoading` sits in the content area and appears only after 200 ms. `index.html` applies the saved theme
-  before the first paint and draws the signed-in frame (sidebar edge, header rule) until the app mounts; its script
-  carries the `__CSP_NONCE_VALUE__` placeholder the Go server replaces per request.
+  before the first paint and draws the signed-in frame (sidebar edge, header rule) until the app mounts. The script is
+  `src/boot.js`; the build puts it into the head as `/assets/boot-<hash>.js`. It was inline until 25 December 2026, and the
+  live web server, which sends the page as a fixed file under a rule without a nonce, never let it run.
 - **Bar colours (owner, 6 December: "很多其他的loading bar都需要重新上色", above all 上游账号):** `.ag-usage-meter` fills
   are never plain ink. `UsageProgressBar.vue` judges each detailed window by its own thresholds (warn from 75% used or
   50% left, crit from 90% used or 20% left) and sets `data-tone`: teal healthy, orange warning, coral critical, with the
@@ -1582,3 +1588,19 @@ Owner, 25 December 2026. Group multipliers and plan prices stay hand-set.
 - DeepSeek has no peak price on Chinese public holidays. Add each year to `chinaPublicHolidays` when the State Council publishes it (about November).
 - `tools/price-check/check.py` runs once a day. It fails when the feed and a provider page differ, when a page cannot be read, or when the holiday list is out of date.
 - Guards: `TestPriceFeedIsNeverOverridden`, `TestOfficialPriceProvidersBillAtExactlyOne`, `deepseek_pricing_test.go`, `PricingEntryCard.noPriceCopy.spec.ts`, the price check.
+
+## 49. A quieter content audit that shows what it misses
+
+Owner, 25 December 2026.
+
+- **Refusals by the provider** (`cyber_policy`, `claude_safeguard`): every one is recorded. The user gets one email at the third refusal within 24 hours, and at most one in 24 hours (`content_moderation_refusal_notice.go`). An automatic ban is still sent at once.
+- The email gives the provider's reason as plain text, the name of the API key and the number of refusals. Templates edited in the admin page keep their own text; `api_key_name` and `refusal_count` are there to use.
+- **Reminders of the client:** only a closed `<system-reminder>` block is left out of the check. The text around it is checked. A tag that is never closed hides nothing, because a user can type one.
+- **Retries:** a check that meets a rate limit or an outage waits and is tried again, for at most 10 minutes (`content_moderation_retry.go`). The request body is not kept while it waits.
+- A check that is given up writes the warning `content_moderation.check_lost`. The alert metric `content_audit_lost_count` counts these, so an alert rule can report it.
+- **Daily counts** (`content_moderation_daily.go`) live in Redis for 40 days and hold numbers only: no text, no user. They show whether the audit runs and where a threshold belongs.
+
+**Rules that a merge can break without an error**
+- Do not skip a whole text block because it contains a reminder tag.
+- Do not reword `content_moderation.check_lost` in one place only: the alert reads that text.
+- Guards: `content_moderation_refusal_notice_test.go`, `content_moderation_retry_test.go`, `content_moderation_reminder_test.go`, `content_moderation_daily_test.go`.

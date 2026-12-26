@@ -186,7 +186,8 @@ require_text frontend/src/components/layout/AppSidebar.vue "extensionAccessCache
 require_text frontend/src/components/common/NavigationProgress.vue "navigation-progress-run" "route changes show a thin top line, never a full-screen paper sheet"
 if grep -qE 'position: fixed' frontend/src/components/common/PageLoading.vue; then fail "a page loading its data never covers the screen with paper (owner, 6 December)"; else ok "a page loading its data shows its spinner in the content area"; fi
 require_text frontend/index.html "ag-boot-shell" "a reload keeps the theme and the app's frame before the app loads"
-require_text frontend/index.html 'nonce="__CSP_NONCE_VALUE__"' "the boot script carries the CSP nonce placeholder the server fills in"
+require_text frontend/vite.config.ts "bootScript()," "the boot script is a file of the build, which the live security rule allows"
+if grep -qE "<script( nonce|>)" frontend/index.html; then fail "the page carries no inline script: the live web server's security rule refuses it"; else ok "the page carries no inline script"; fi
 require_text frontend/src/components/user/dashboard/UserDashboardStats.vue "data-testid=\"platform-share\"" "each platform row shows its share of spend beside its name"
 require_text frontend/src/components/account/UsageProgressBar.vue ':data-tone="tone"' "upstream account usage windows fill teal, orange or coral by their thresholds, so the ones needing action stand out"
 require_text frontend/src/styles/ag-system.css ".ag-usage-meter[data-tone='crit'] > span" "usage meters take the signal colours, never plain ink"
@@ -258,6 +259,7 @@ require_text frontend/src/components/home/IpCheckTerminal.vue '<NetworkGlobe cla
 if grep -qE "cacheTTL|cache map" backend/internal/ipcheck/check.go backend/internal/ipcheck/route.go; then fail "the IP check keeps no results"; else ok "the IP check keeps no results"; fi
 require_text frontend/src/views/auth/RegisterView.vue 'data-testid="register-private-notice"' "registration states that AG_> is not open to the public"
 require_text frontend/src/views/auth/RegisterView.vue "if (!requirePrivateAck()) return" "no sign-up starts before the non-public confirmation"
+require_text frontend/src/views/auth/RegisterView.vue "injected?.invitation_code_enabled !== false" "the open-window notice shows only while no invitation code is needed (owner, 26 December)"
 for logo in frontend/public/logo.svg assets/logo.svg; do if grep -qF "M58 356L96 164H224" "$logo"; then fail "$logo is the owner's AG STUDIO mark, not the old blocky AG"; else ok "$logo is the owner's AG STUDIO mark, not the old blocky AG"; fi; done
 require_text frontend/src/components/common/CurrencyMenu.vue "useHeaderPanel(container)" "the exchange rate is a hover panel hanging from the header"
 require_text frontend/src/components/common/SubscriptionProgressMini.vue 'class="ag-meter" data-size="sm"' "the plan panel draws each window on the design system's meter"
@@ -511,6 +513,12 @@ require_text backend/internal/config/config.go '"gateway.stream_client_disconnec
 require_text deploy/production/poller.py "'release-not-published-by-workflow'" \
 	"production poller checks who published a release"
 
+# 49. The content audit says what it misses, and a refusal email is rare.
+require_text backend/internal/service/content_moderation_retry.go 'ContentModerationLostCheckMessage = "content_moderation.check_lost"' \
+	"a lost content check leaves a warning the alert can count"
+require_text backend/internal/service/ops_alert_evaluator_service.go 'content_audit_lost_count' "lost content checks can raise an alert"
+require_text frontend/src/views/admin/ops/components/OpsAlertRulesCard.vue 'content_audit_lost_count' "the lost check alert can be chosen in the rule editor"
+
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo
 else
@@ -586,6 +594,11 @@ else
 		# 9. OpenClaw worker cell status and WeChat login
 		backend/internal/openclawworker/worker_status_test.go
 		backend/internal/service/official_price_rate_test.go
+		# 49. A quieter content audit that shows what it misses
+		backend/internal/service/content_moderation_refusal_notice_test.go
+		backend/internal/service/content_moderation_retry_test.go
+		backend/internal/service/content_moderation_reminder_test.go
+		backend/internal/repository/content_moderation_daily_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
 		backend/internal/server/routes/glaud_session_test.go
 		backend/internal/openclawworker/worker_test.go

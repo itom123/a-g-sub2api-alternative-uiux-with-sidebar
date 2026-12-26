@@ -306,6 +306,43 @@ describe('admin RiskControlView', () => {
     wrapper.unmount()
   })
 
+  it('shows the counts of each day and how many checks reached each score', async () => {
+    getStatus.mockResolvedValue({
+      ...runtimeStatus(),
+      mode: 'observe',
+      waiting: 3,
+      daily: [
+        { date: '2026-12-25', checked: 39260, flagged: 2, lost: 1, refused: 4 },
+        { date: '2026-12-24', checked: 120, flagged: 0, lost: 0, refused: 0 },
+      ],
+      score_steps: [0.3, 0.95],
+      scores: [{ category: 'violence', reached: [57, 6] }],
+    })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+
+    const daily = wrapper.get('[data-test="risk-daily"]')
+    expect(daily.text()).toContain('2026-12-25')
+    expect(daily.text()).toContain('39,260')
+    // Only a day that lost a check is marked, and not by its colour alone.
+    expect(daily.findAll('.badge-warning').map((cell) => cell.text())).toEqual(['1'])
+    expect(daily.text()).not.toContain('violence')
+
+    wrapper.findComponent('[data-test="risk-daily-view"]').vm.$emit('update:modelValue', 'scores')
+    await flushPromises()
+    for (const text of ['violence', '≥ 30%', '57', '≥ 95%', '6']) expect(daily.text()).toContain(text)
+    expect(daily.text()).not.toContain('2026-12-25')
+    expect(wrapper.get('[data-test="worker-runtime"]').text()).toContain('admin.riskControl.waitingCount')
+    wrapper.unmount()
+  })
+
+  it('leaves the daily figures out while there are none', async () => {
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    expect(wrapper.find('[data-test="risk-daily"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('renders image safety rejections as log-only hits, not audit errors', async () => {
     const row: ContentModerationLog = {
       engine_meta: null, id: 1, request_id: 'req-1', user_id: 100, user_email: 'u@example.com',

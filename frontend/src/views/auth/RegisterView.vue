@@ -13,11 +13,25 @@
     <div v-show="!agreementOpen" class="ag-auth-step">
       <!-- Not a public service (owner, 6 December 2026: "声明不对外开放注册，仅供内部调试学习使用", legally clear about
            AG_>'s non-public nature). Shown whether or not registration is switched on; the form below also asks for an
-           explicit confirmation before any sign-up, by email or by a third-party account. -->
-      <aside class="ag-private-notice" role="note" data-testid="register-private-notice" :aria-label="t('auth.privateNotice.title')">
-        <p class="ag-private-notice-title">{{ t('auth.privateNotice.title') }}</p>
-        <p><Sentences :text="t('auth.privateNotice.body', { siteName })" /></p>
-        <p><Sentences :text="t('auth.privateNotice.invitedOnly')" /></p>
+           explicit confirmation before any sign-up, by email or by a third-party account.
+           While the administrator lets people in without an invitation code (owner, 26 December 2026: "turn codes off and
+           change wording in registration page"), both say that instead; with the codes the notice comes back by itself. -->
+      <aside
+        class="ag-private-notice"
+        role="note"
+        data-testid="register-private-notice"
+        :data-open="openWindow || undefined"
+        :aria-label="openWindow ? t('auth.openNotice.title') : t('auth.privateNotice.title')"
+      >
+        <template v-if="openWindow">
+          <p class="ag-private-notice-title">{{ t('auth.openNotice.title') }}</p>
+          <p><Sentences :text="t('auth.openNotice.body')" /></p>
+        </template>
+        <template v-else>
+          <p class="ag-private-notice-title">{{ t('auth.privateNotice.title') }}</p>
+          <p><Sentences :text="t('auth.privateNotice.body', { siteName })" /></p>
+          <p><Sentences :text="t('auth.privateNotice.invitedOnly')" /></p>
+        </template>
       </aside>
 
       <template v-if="!registrationEnabled">
@@ -197,7 +211,7 @@
             data-testid="register-private-ack"
             :aria-invalid="privateAckMissing || undefined"
           >
-          <span>{{ t('auth.privateNotice.ack', { siteName }) }}</span>
+          <span>{{ openWindow ? t('auth.openNotice.ack') : t('auth.privateNotice.ack', { siteName }) }}</span>
         </label>
 
         <LoginAgreementPrompt
@@ -342,6 +356,9 @@ const emailVerifyEnabled = ref<boolean>(injected?.email_verify_enabled === true)
 // is unavailable, fail closed until the request explicitly enables the field.
 const promoCodeEnabled = ref<boolean>(injected?.promo_code_enabled === true)
 const invitationCodeEnabled = ref<boolean>(injected?.invitation_code_enabled === true)
+// Open to everyone only on a clear answer that no code is needed; until then the stricter notice stands.
+const inviteOnly = ref<boolean>(injected?.invitation_code_enabled !== false)
+const openWindow = computed(() => registrationEnabled.value && !inviteOnly.value)
 const affiliateEnabled = ref<boolean>(injected?.affiliate_enabled === true)
 const turnstileEnabled = ref<boolean>(injected?.turnstile_enabled === true)
 const turnstileSiteKey = ref<string>(injected?.turnstile_site_key || '')
@@ -371,6 +388,8 @@ const agreementAccepted = ref<boolean>(false)
 const privateAck = ref(false)
 const privateAckMissing = ref(false)
 watch(privateAck, (ticked) => { if (ticked) privateAckMissing.value = false })
+// A tick counts only for the sentence it was given to.
+watch(openWindow, () => { privateAck.value = false })
 const showAgreementModal = ref<boolean>(false)
 
 // Turnstile
@@ -555,6 +574,7 @@ onMounted(async () => {
     emailVerifyEnabled.value = settings.email_verify_enabled
     promoCodeEnabled.value = settings.promo_code_enabled
     invitationCodeEnabled.value = settings.invitation_code_enabled
+    inviteOnly.value = settings.invitation_code_enabled !== false
     affiliateEnabled.value = settings.affiliate_enabled
     turnstileEnabled.value = settings.turnstile_enabled
     turnstileSiteKey.value = settings.turnstile_site_key || ''
@@ -976,11 +996,11 @@ function buildEmailSuffixNotAllowedMessage(): string {
   })
 }
 
-/** The non-public confirmation: false (with the reason shown) until the box is ticked. */
+/** The confirmation under the form: false (with the reason shown) until the box is ticked. */
 function requirePrivateAck(): boolean {
   privateAckMissing.value = !privateAck.value
   if (privateAck.value) return true
-  stopSubmit(t('auth.privateNotice.ackRequired'), validationToastMessage.value)
+  stopSubmit(openWindow.value ? t('auth.openNotice.ackRequired') : t('auth.privateNotice.ackRequired'), validationToastMessage.value)
   return false
 }
 
