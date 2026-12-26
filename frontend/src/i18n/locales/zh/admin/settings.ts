@@ -1082,6 +1082,13 @@ export default {
         saved: '自动恢复设置保存成功',
         saveFailed: '保存自动恢复设置失败'
       },
+      autoPriority: {
+        title: '按周用量自动调整优先级',
+        enabled: '启用按周用量自动调整优先级',
+        enabledHint: 'OpenAI 和 Claude 账号按本周剩余额度与剩余时间排在 1 到 5；手动改的数值保留 24 小时，大于 5 的一直不动；关闭后恢复原来的数值',
+        saved: '自动优先级设置保存成功',
+        saveFailed: '保存自动优先级设置失败'
+      },
       streamTimeout: {
         title: '流超时处理',
         enabled: '启用流超时处理',

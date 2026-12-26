@@ -22,6 +22,8 @@ const {
   updateRateLimit429CooldownSettings,
   getUsageRenewalRecoverySettings,
   updateUsageRenewalRecoverySettings,
+  getAutoPrioritySettings,
+  updateAutoPrioritySettings,
   getPanelRateLimitSettings,
   updatePanelRateLimitSettings,
   getStreamTimeoutSettings,
@@ -52,6 +54,8 @@ const {
   updateRateLimit429CooldownSettings: vi.fn(),
   getUsageRenewalRecoverySettings: vi.fn().mockResolvedValue({ enabled: true }),
   updateUsageRenewalRecoverySettings: vi.fn().mockImplementation(async (payload) => payload),
+  getAutoPrioritySettings: vi.fn().mockResolvedValue({ enabled: true }),
+  updateAutoPrioritySettings: vi.fn().mockImplementation(async (payload) => payload),
   getPanelRateLimitSettings: vi.fn().mockResolvedValue({
     enabled: true,
     user_rpm: 240,
@@ -106,6 +110,8 @@ vi.mock("@/api", () => ({
       updateRateLimit429CooldownSettings,
       getUsageRenewalRecoverySettings,
       updateUsageRenewalRecoverySettings,
+      getAutoPrioritySettings,
+      updateAutoPrioritySettings,
       getPanelRateLimitSettings,
       updatePanelRateLimitSettings,
       getStreamTimeoutSettings,
@@ -1467,6 +1473,23 @@ describe("admin SettingsView payment visible method controls", () => {
 
     expect(updateUsageRenewalRecoverySettings.mock.calls).toEqual([[{ enabled: false }]]);
     expect(showSuccess).toHaveBeenCalledWith("admin.settings.usageRenewalRecovery.saved");
+  });
+
+  it("shows the priority switch on and saves it off", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await openGatewayTab(wrapper);
+
+    const section = wrapper.get('[data-testid="auto-priority"]');
+    const toggle = section.get<HTMLInputElement>("input.toggle-stub");
+    expect(toggle.element.checked).toBe(true);
+    await toggle.setValue(false);
+    await flushPromises();
+    await section.get(".ag-floor button").trigger("click");
+    await flushPromises();
+
+    expect(updateAutoPrioritySettings.mock.calls).toEqual([[{ enabled: false }]]);
+    expect(showSuccess).toHaveBeenCalledWith("admin.settings.autoPriority.saved");
   });
 
   it("submits Anthropic cache TTL injection gateway setting", async () => {

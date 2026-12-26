@@ -1086,6 +1086,13 @@ export default {
         saved: 'Restore settings saved',
         saveFailed: 'Failed to save the restore settings'
       },
+      autoPriority: {
+        title: 'Priority by weekly pace',
+        enabled: 'Set priority by weekly pace',
+        enabledHint: 'Ranks OpenAI and Claude accounts 1 to 5 by what is left of the week; a number set by hand stands for 24 hours, above 5 always',
+        saved: 'Priority settings saved',
+        saveFailed: 'Failed to save the priority settings'
+      },
       streamTimeout: {
         title: 'Stream timeout handling',
         enabled: 'Enable stream timeout handling',
