@@ -260,6 +260,18 @@ func TestBacktestBeatsTheBaseRateWhenThereIsSignal(t *testing.T) {
 	require.Zero(t, runBacktest(nil, 0, 100, 5, 5).Activity.Predictions)
 }
 
+func TestALargeSiteIsBacktestedOnAnEvenSample(t *testing.T) {
+	lines, live := timelines(payers(11, backtestCustomers*3, 25), DayNumber(testNow))
+	sample := evenSample(lines, backtestCustomers)
+	require.Len(t, sample, backtestCustomers)
+	require.Same(t, lines[0], sample[0])
+	require.Same(t, lines[3*(backtestCustomers-1)], sample[backtestCustomers-1])
+	require.Len(t, evenSample(lines[:7], backtestCustomers), 7)
+	bt := runBacktest(lines, live, DayNumber(testNow), 1, 1)
+	require.LessOrEqual(t, bt.Activity.Customers, backtestCustomers)
+	require.Positive(t, bt.Activity.Customers)
+}
+
 func TestAUC(t *testing.T) {
 	require.Equal(t, 1.0, auc([]float64{0.9, 0.8}, []float64{0.1, 0.7}))
 	require.Equal(t, 0.5, auc([]float64{0.5}, []float64{0.5, 0.5}))

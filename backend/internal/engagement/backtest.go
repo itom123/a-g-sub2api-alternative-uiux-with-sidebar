@@ -14,6 +14,9 @@ const (
 	backtestWeek    = 7
 	backtestMonth   = 28
 	skillResamples  = 1000
+	// backtestCustomers is the most customers forecast again (the models still learn from everyone):
+	// beyond it an even sample speaks for the rest, so the backtest stays well within a refresh.
+	backtestCustomers = 200
 )
 
 // Score is one seven-day forecast's record.
@@ -47,6 +50,18 @@ type Backtest struct {
 	TotalTopup IntervalScore `json:"total_topup"`
 }
 
+// evenSample is at most n of the lines, evenly spaced.
+func evenSample(lines []*timeline, n int) []*timeline {
+	if len(lines) <= n {
+		return lines
+	}
+	out := make([]*timeline, n)
+	for i := range out {
+		out[i] = lines[i*len(lines)/n]
+	}
+	return out
+}
+
 type outcome struct {
 	user     int64
 	p, base  float64
@@ -78,6 +93,7 @@ func runBacktest(lines []*timeline, live, today int64, cutoffs, perDraw int) Bac
 	}
 	var activity, topup []outcome
 	var spend, totalSpend, totalTopup []window
+	sample := evenSample(lines, backtestCustomers)
 	last := today - backtestWeek
 	for cut := last - int64(cutoffs) + 1; cut <= last; cut++ {
 		m := fitRegressions(lines, live, cut)
@@ -96,7 +112,7 @@ func runBacktest(lines []*timeline, live, today int64, cutoffs, perDraw int) Bac
 		payBase := weekly(cut, func(t *timeline) int64 { return max(t.from, live) }, paid)
 		var spenders, payers []*timeline
 		var spentBy, paidBy [][][]float64
-		for _, t := range lines {
+		for _, t := range sample {
 			if t.from >= cut {
 				continue
 			}
