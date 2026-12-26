@@ -185,7 +185,8 @@ require_text frontend/src/components/layout/AppSidebar.vue "extensionAccessCache
 require_text frontend/src/components/common/NavigationProgress.vue "navigation-progress-run" "route changes show a thin top line, never a full-screen paper sheet"
 if grep -qE 'position: fixed' frontend/src/components/common/PageLoading.vue; then fail "a page loading its data never covers the screen with paper (owner, 6 December)"; else ok "a page loading its data shows its spinner in the content area"; fi
 require_text frontend/index.html "ag-boot-shell" "a reload keeps the theme and the app's frame before the app loads"
-require_text frontend/index.html 'nonce="__CSP_NONCE_VALUE__"' "the boot script carries the CSP nonce placeholder the server fills in"
+require_text frontend/vite.config.ts "bootScript()," "the boot script is a file of the build, which the live security rule allows"
+if grep -qE "<script( nonce|>)" frontend/index.html; then fail "the page carries no inline script: the live web server's security rule refuses it"; else ok "the page carries no inline script"; fi
 require_text frontend/src/components/user/dashboard/UserDashboardStats.vue "data-testid=\"platform-share\"" "each platform row shows its share of spend beside its name"
 require_text frontend/src/components/account/UsageProgressBar.vue ':data-tone="tone"' "upstream account usage windows fill teal, orange or coral by their thresholds, so the ones needing action stand out"
 require_text frontend/src/styles/ag-system.css ".ag-usage-meter[data-tone='crit'] > span" "usage meters take the signal colours, never plain ink"
