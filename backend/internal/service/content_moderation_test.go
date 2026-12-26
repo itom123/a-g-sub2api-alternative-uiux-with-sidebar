@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -117,6 +118,10 @@ func (r *contentModerationTestRepo) CleanupExpiredLogs(ctx context.Context, hitB
 	return &ContentModerationCleanupResult{}, nil
 }
 
+func (r *contentModerationTestRepo) CountUpstreamRefusals(context.Context, int64, time.Time) (int, int, error) {
+	return 0, 0, nil
+}
+
 func (r *contentModerationTestRepo) UpdateLogEmailSent(ctx context.Context, id int64, sent bool) error {
 	return nil
 }
@@ -165,6 +170,8 @@ type contentModerationTestHashCache struct {
 	deleted       []string
 	hasResult     bool
 	hasResultUsed bool
+	daily         map[string]map[string]int64
+	dailyErr      error
 }
 
 type contentModerationTestUserRepo struct {
@@ -379,6 +386,34 @@ func (c *contentModerationTestHashCache) CountFlaggedInputHashes(ctx context.Con
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return int64(len(c.hashes)), nil
+}
+
+func (c *contentModerationTestHashCache) AddDailyCounts(_ context.Context, day string, counts map[string]int64) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.dailyErr != nil {
+		return c.dailyErr
+	}
+	if c.daily == nil {
+		c.daily = map[string]map[string]int64{}
+	}
+	if c.daily[day] == nil {
+		c.daily[day] = map[string]int64{}
+	}
+	for field, n := range counts {
+		c.daily[day][field] += n
+	}
+	return nil
+}
+
+func (c *contentModerationTestHashCache) ListDailyCounts(_ context.Context, days []string) (map[string]map[string]int64, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := map[string]map[string]int64{}
+	for _, day := range days {
+		out[day] = maps.Clone(c.daily[day])
+	}
+	return out, nil
 }
 
 func (c *contentModerationTestHashCache) snapshotRecorded() []string {
@@ -934,7 +969,8 @@ func TestExtractContentModerationInput_AnthropicKeepsEphemeralUserTextAndSkipsSy
 
 	input := ExtractContentModerationInput(ContentModerationProtocolAnthropicMessages, body)
 
-	require.Equal(t, "hid", input.Text)
+	// A tag that never ends hides nothing: otherwise anyone could write it to skip the check.
+	require.Equal(t, "<system-reminder>Ainder> hid", input.Text)
 	require.Empty(t, input.Images)
 }
 

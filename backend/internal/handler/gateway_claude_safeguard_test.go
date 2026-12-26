@@ -34,6 +34,10 @@ func (r *captureModerationRepo) CreateLog(_ context.Context, log *service.Conten
 	return nil
 }
 
+func (r *captureModerationRepo) CountUpstreamRefusals(context.Context, int64, time.Time) (int, int, error) {
+	return 0, 0, nil
+}
+
 func (r *captureModerationRepo) UpdateLogEmailSent(context.Context, int64, bool) error {
 	return nil
 }

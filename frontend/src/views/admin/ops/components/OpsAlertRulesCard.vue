@@ -188,6 +188,14 @@ const metricDefinitions = computed(() => {
       recommendedOperator: '>',
       recommendedThreshold: 10
     },
+    {
+      type: 'content_audit_lost_count',
+      group: 'system',
+      label: t('admin.ops.alertRules.metrics.contentAuditLostCount'),
+      description: t('admin.ops.alertRules.metricDescriptions.contentAuditLostCount'),
+      recommendedOperator: '>',
+      recommendedThreshold: 0
+    },
 
     // Group-level metrics (requires group_id filter)
     {

@@ -30,6 +30,10 @@ func (r *cyberOrderingTestRepo) CreateLog(ctx context.Context, log *ContentModer
 	return nil
 }
 
+func (r *cyberOrderingTestRepo) CountUpstreamRefusals(context.Context, int64, time.Time) (int, int, error) {
+	return 0, 0, nil
+}
+
 func (r *cyberOrderingTestRepo) UpdateLogEmailSent(ctx context.Context, id int64, sent bool) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

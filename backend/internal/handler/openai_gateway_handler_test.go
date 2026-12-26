@@ -1380,6 +1380,10 @@ func (r *contentModerationHandlerTestRepo) CleanupExpiredLogs(ctx context.Contex
 	return &service.ContentModerationCleanupResult{}, nil
 }
 
+func (r *contentModerationHandlerTestRepo) CountUpstreamRefusals(context.Context, int64, time.Time) (int, int, error) {
+	return 0, 0, nil
+}
+
 func (r *contentModerationHandlerTestRepo) UpdateLogEmailSent(ctx context.Context, id int64, sent bool) error {
 	return nil
 }

@@ -49,9 +49,10 @@ func TestContentModerationCheck_ReminderKeywordModes(t *testing.T) {
 				t.Run(protocol+"/"+name+"/"+mode, func(t *testing.T) {
 					body := reminderTestBody(t, protocol, texts)
 					semantic := ExtractContentModerationInput(protocol, body)
-					wantSemantic := ""
-					if name == "plain" || (name == "separate" && protocol != ContentModerationProtocolOpenAIImages) {
-						wantSemantic = "今晚打老虎"
+					// Only the reminder is left out; what stands beside it is the user's.
+					wantSemantic := "今晚打老虎"
+					if name == "inside" {
+						wantSemantic = ""
 					}
 					require.Equal(t, wantSemantic, semantic.Text)
 					require.Contains(t, extractContentModerationKeywordText(protocol, body), "今晚打老虎")

@@ -570,6 +570,23 @@ func (s *OpsAlertEvaluatorService) computeRuleMetric(
 		return float64(countAccountsByCondition(availability.Accounts, func(acc *AccountAvailability) bool {
 			return acc.IsOverloaded
 		})), true
+	case "content_audit_lost_count":
+		if s == nil || s.opsRepo == nil {
+			return 0, false
+		}
+		// Each lost check leaves one stored warning, so the window of the rule holds across a restart.
+		logs, err := s.opsRepo.ListSystemLogs(ctx, &OpsSystemLogFilter{
+			StartTime: &start,
+			EndTime:   &end,
+			Level:     "warn",
+			Query:     ContentModerationLostCheckMessage,
+			Page:      1,
+			PageSize:  1,
+		})
+		if err != nil || logs == nil {
+			return 0, false
+		}
+		return float64(logs.Total), true
 	case "proxy_expired_count":
 		if s == nil || s.proxyRepo == nil {
 			return 0, false
