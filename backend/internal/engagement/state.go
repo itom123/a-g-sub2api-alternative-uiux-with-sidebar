@@ -45,16 +45,18 @@ type Change struct {
 	PUp   float64 `json:"p_up"`
 }
 
-// change is nil without enough of the customer's own past, or without any use in either span.
+// isNew says the customer's own past is still too short to compare with.
+func (t *timeline) isNew(today int64) bool {
+	return t.started && today-recentSpanDays-t.first < baselineLeastDays
+}
+
+// change is nil while the customer is new, or without any spend in either span.
 func (t *timeline) change(today int64) *Change {
-	if !t.started {
+	if !t.started || t.isNew(today) {
 		return nil
 	}
 	from := max(t.first, today-recentSpanDays-baselineSpanDays)
 	split := today - recentSpanDays
-	if split-from < baselineLeastDays {
-		return nil
-	}
 	span := func(a, b int64) []float64 {
 		var out []float64
 		for day := a; day < b; day++ {
@@ -93,16 +95,20 @@ func (t *timeline) change(today int64) *Change {
 	return &Change{Ratio: median(ratios), PDown: float64(down) / changeDraws, PUp: float64(up) / changeDraws}
 }
 
-func conditionOf(started bool, f Forecast, change *Change) string {
+// condition reads the state off the forecast and the change. Someone back after a silence longer than
+// both spans has nothing to be compared with, and reads as steady until they have.
+func (t *timeline) condition(f Forecast, change *Change, today int64) string {
 	switch {
-	case !started:
+	case !t.started:
 		return ConditionNotStarted
 	case f.PActive30 < 0.5:
 		return ConditionLapsed
 	case f.PActive7 < 0.5:
 		return ConditionQuiet
-	case change == nil:
+	case t.isNew(today):
 		return ConditionNew
+	case change == nil:
+		return ConditionSteady
 	case change.PDown >= changeCertainty:
 		return ConditionCooling
 	case change.PUp >= changeCertainty:

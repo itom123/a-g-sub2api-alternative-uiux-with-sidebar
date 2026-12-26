@@ -1,7 +1,7 @@
 /**
  * 积极度 (engagement analytics): backend `internal/engagement`, administrators only.
  *
- * Two daily regressions (does the customer use AG, do they pay on a day of use) and amounts drawn from the customer's own
+ * Daily regressions (does the customer use AG, do they pay on a day of use) and amounts drawn from the customer's own
  * past are simulated 30 days ahead; the state and the profile are read off that. Every amount is in balance units (format
  * with formatCurrency, which shows yuan); every probability is 0–1. docs/fork/ENGAGEMENT-PROPENSITY.md
  */
@@ -46,6 +46,8 @@ export interface EngagementForecast {
 }
 
 export type EngagementActivityFeature = 'rate' | 'idle' | 'paid'
+/** Days since the account opened, for customers who have never used AG. */
+export type EngagementStartFeature = 'age'
 export type EngagementTopupFeature = 'frequency' | 'burn' | 'balance'
 
 export interface EngagementDriver {
@@ -178,6 +180,7 @@ export interface EngagementModel {
   version: string
   activity: EngagementRegression<EngagementActivityFeature>
   topup: EngagementRegression<EngagementTopupFeature>
+  start: EngagementRegression<EngagementStartFeature>
   backtest: {
     cutoffs: number
     activity: EngagementScore
@@ -216,8 +219,8 @@ export interface EngagementDetail extends EngagementCustomer {
   peak_hours: number[] | null
   models: Array<{ model: string; usd: number; share: number }> | null
   clients: EngagementShare[] | null
-  /** Every recorded balance move; only a payment is a top-up. */
-  topup_history: Array<{ at: string; amount: number; source: 'payment' | 'code' | 'admin' | 'affiliate' }> | null
+  /** Every recorded balance move; only a payment is a top-up, less what was refunded. */
+  topup_history: Array<{ at: string; amount: number; source: 'payment' | 'code' | 'admin' | 'affiliate' | 'refund' }> | null
 }
 
 function checked<T extends object>(data: T | null | undefined, field: keyof T): T {
@@ -231,7 +234,10 @@ export async function getOverview(signal?: AbortSignal): Promise<EngagementOverv
   return { ...overview, customers: Array.isArray(overview.customers) ? overview.customers : [] }
 }
 
-/** Recomputes now; refit also refits the population models. A refresh within ten seconds returns the last one. */
+/**
+ * Recomputes now; refit also refits the population models, and has the backtest run again in the background (a later
+ * refresh brings it). A refresh within ten seconds returns the last one.
+ */
 export async function refresh(refit = false): Promise<EngagementOverview> {
   const { data } = await apiClient.post<EngagementOverview>('/admin/engagement/refresh', null, { params: refit ? { refit: 1 } : undefined })
   const overview = checked(data, 'customers')

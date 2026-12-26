@@ -58,7 +58,9 @@ CREATE TABLE redeem_codes (id BIGSERIAL PRIMARY KEY, code TEXT NOT NULL DEFAULT 
 CREATE TABLE user_affiliate_ledger (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, action VARCHAR(32) NOT NULL,
 	amount DECIMAL(20,8) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
 CREATE TABLE user_subscriptions (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, starts_at TIMESTAMPTZ NOT NULL,
-	expires_at TIMESTAMPTZ NOT NULL, deleted_at TIMESTAMPTZ);
+	expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), deleted_at TIMESTAMPTZ);
+CREATE TABLE payment_orders (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, amount DECIMAL(20,8) NOT NULL, recharge_code VARCHAR(64) NOT NULL DEFAULT '',
+	order_type VARCHAR(20) NOT NULL DEFAULT 'balance', status VARCHAR(30) NOT NULL DEFAULT 'COMPLETED', refund_amount DECIMAL(20,8) NOT NULL DEFAULT 0, refund_at TIMESTAMPTZ);
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 INSERT INTO users (id) VALUES (1);`)
 	require.NoError(t, err)
@@ -209,9 +211,12 @@ INSERT INTO redeem_codes (code, type, value, used_by, used_at) VALUES
 INSERT INTO redeem_codes (code, type, value, status, used_by, used_at) VALUES ('PAY-5-abc', 'balance', 7, 'unused', 1, NOW());
 INSERT INTO user_affiliate_ledger (user_id, action, amount, created_at) VALUES
 	(1, 'accrue', 1.5, NOW() - INTERVAL '4 days'), (1, 'transfer', 1.5, NOW() - INTERVAL '3 days'), (2, 'transfer', 9, NOW());
-INSERT INTO user_subscriptions (user_id, starts_at, expires_at, deleted_at) VALUES
-	(1, NOW() - INTERVAL '9 days', NOW() + INTERVAL '21 days', NULL), (1, NOW() - INTERVAL '9 days', NOW() + INTERVAL '90 days', NOW()),
-	(2, NOW(), NOW() + INTERVAL '30 days', NULL);`)
+INSERT INTO payment_orders (user_id, amount, recharge_code, order_type, status, refund_amount, refund_at) VALUES
+	(1, 20, 'PAY-3-abc', 'balance', 'PARTIALLY_REFUNDED', 6, NOW() - INTERVAL '1 day'), (1, 8, 'PAY-6-abc', 'balance', 'REFUND_REQUESTED', 8, NULL),
+	(1, 30, '', 'subscription', 'REFUNDED', 30, NOW()), (2, 5, 'PAY-7-abc', 'balance', 'REFUNDED', 5, NOW());
+INSERT INTO user_subscriptions (user_id, created_at, starts_at, expires_at, deleted_at) VALUES
+	(1, NOW() - INTERVAL '50 days', NOW() - INTERVAL '9 days', NOW() + INTERVAL '21 days', NULL), (1, NOW(), NOW() - INTERVAL '9 days', NOW() + INTERVAL '90 days', NOW()),
+	(3, NOW(), NOW() - INTERVAL '4 days', NOW() + INTERVAL '26 days', NULL), (2, NOW(), NOW(), NOW() + INTERVAL '30 days', NULL);`)
 	require.NoError(t, err)
 
 	n, err := store.IngestPending(ctx)
@@ -243,16 +248,19 @@ INSERT INTO user_subscriptions (user_id, starts_at, expires_at, deleted_at) VALU
 	moves, err := store.BalanceMoves(ctx)
 	require.NoError(t, err)
 	require.Len(t, moves, 1, "only live customers' balances")
-	require.Len(t, moves[1], 4, "used codes and transferred earnings, each once")
-	for i, want := range []BalanceMove{{Amount: 20, Source: SourcePayment}, {Amount: 5, Source: SourceCode}, {Amount: 1.5, Source: SourceAffiliate}, {Amount: -2, Source: SourceAdmin}} {
+	require.Len(t, moves[1], 5, "used codes, transferred earnings and completed refunds, each once")
+	for i, want := range []BalanceMove{{Amount: 20, Source: SourcePayment, Refunded: 6}, {Amount: 5, Source: SourceCode}, {Amount: 1.5, Source: SourceAffiliate}, {Amount: -2, Source: SourceAdmin}, {Amount: -6, Source: SourceRefund}} {
+		require.InDelta(t, want.Refunded, moves[1][i].Refunded, 1e-9)
 		require.InDelta(t, want.Amount, moves[1][i].Amount, 1e-9)
 		require.Equal(t, want.Source, moves[1][i].Source)
 	}
 
 	subs, err := store.Subscriptions(ctx)
 	require.NoError(t, err)
-	require.Len(t, subs, 1)
+	require.Len(t, subs, 2)
 	require.Len(t, subs[1], 1, "not the one withdrawn")
+	require.WithinDuration(t, time.Now().AddDate(0, 0, -50), subs[1][0].Since, 26*time.Hour, "renewed since: they paid when they first took it")
+	require.True(t, subs[3][0].Since.Equal(subs[3][0].Starts), "one entered later counts from its start")
 	require.WithinDuration(t, time.Now().AddDate(0, 0, 21), subs[1][0].Expires, 26*time.Hour)
 
 	recent, err := store.RecentUse(ctx, 90)

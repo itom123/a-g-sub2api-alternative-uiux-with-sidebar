@@ -15,6 +15,7 @@ models were rebuilt (`engagement-forecast-3`). What was wrong:
 | Weeks before online payment opened taught the model that nobody pays | they were training days | they are left out |
 | The 30-day top-up amount was far too low | each customer's first top-up only | every top-up in the 30 days |
 | Rebuilt balances drifted | affiliate transfers were missing | every recorded move is read |
+| An account that never used AG was expected to come, and so to pay, like a customer | it was read as an average customer's first day | it has a model of its own, on the days since it opened |
 | Intervals were too narrow and nobody checked | the simulation's own spread was shown | intervals are widened by what past forecasts missed by, and their record is on the page |
 
 Code: `backend/internal/engagement` (the handler is mounted at `/api/v1/admin/engagement`), page
@@ -28,8 +29,9 @@ Code: `backend/internal/engagement` (the handler is mounted at `/api/v1/admin/en
 | `town_usage_daily` (the permanent ledger, ingested every minute) | each Shanghai day's requests, tokens and spend | all days |
 | `usage_logs` | spend by day split by what paid (`billing_type` 0 = balance), the days on which each hour saw use, spend by model and by client (User-Agent product) | 90 days (retention) |
 | `redeem_codes` of type `balance` and `admin_balance`, status used | balance moves. A `PAY-` code is a paid order: the only top-up. Another code, an administrator's credit or a deduction moves the balance and nothing else | all |
+| `payment_orders`, refunded balance orders | a refund takes the amount off the balance without a code of its own, and off the top-up it belongs to | all |
 | `user_affiliate_ledger` transfers | balance moves | all |
-| `user_subscriptions` | whether a subscription covers the customer, and until when | all |
+| `user_subscriptions` | whether a subscription covers the customer, since when and until when (`starts_at` moves when a lapsed one is renewed, so `created_at` says when they first took it) | all |
 | `users` | balance, status, opening date | now |
 
 Customers are live (`deleted_at` null), non-administrator accounts with status `active` that have any use, balance move
@@ -48,6 +50,10 @@ known when each day began, and what the day brought. Past balances are rebuilt b
 
    It replaces BG/BB (Fader, Hardie and Shang 2010), which gives each customer one rate for life and so noticed a change
    late.
+
+   Someone who has never used AG has no habit to read. Their first day of use has a regression of its own (`Start`), on
+   the days since the account opened, learned from how long the other accounts waited. From that day on they are
+   simulated like everyone else.
 2. **Top-ups** (`topup.go`): does the customer pay on a day of use? People pay when they come to use AG, so only days of
    use are asked (every recorded top-up day was one). A daily logistic regression on
    - `frequency`: their own top-up days per day of use, starting from half a top-up in six days;
@@ -55,18 +61,21 @@ known when each day began, and what the day brought. Past balances are rebuilt b
    - `balance`: what is left when the day begins.
 
    Three inputs are what the events carry, at about ten events each.
-3. **The regression** (`logit.go`) is the same for both: a ridge penalty (λ = 2 on standardised inputs) and a covariance
+3. **The regression** (`logit.go`) is the same for all three: a ridge penalty (λ = 2 on standardised inputs) and a covariance
    that is robust to one customer's days resembling each other (the clustered sandwich of Liang and Zeger 1986, with the
    prior's precision in its middle). Fewer than eight events, or eight non-events, or three customers fit the base rate
    only.
 4. **Amounts** (`sampler.go`): a day's spend is drawn from the customer's own days of use (half-life seven days), a
    top-up from their own top-ups, each with a small share of everyone's. The weights themselves are drawn by the Bayesian
    bootstrap (Rubin 1981), so a thin history gives a wide forecast. No distribution is assumed.
-5. **Simulation** (`forecast.go`): 100 draws of both regressions' coefficients, 20 paths each (10 above 300 customers), 30
+5. **Simulation** (`forecast.go`): 100 draws of the regressions' coefficients, 20 paths each (10 above 300 customers), 30
    days in 24-hour steps from now. On each day the customer comes or not; on a day of use they top up or not, as often as
-   the path brings it, and spend; the balance pays its share while it lasts. The draws are the same for every customer, so
+   the path brings it, and spend; the balance pays its share while it lasts. That share is what it paid on the customer's
+   recent days under the same cover (a subscription, or none), pulled towards everyone's under that cover: when a
+   subscription begins or ends, the share changes the same day. The draws are the same for every customer, so
    sums over customers keep what their errors have in common. The seed is the customer and the day: unchanged data give
-   unchanged figures.
+   unchanged figures. The interval of the seven-day top-up chance is what the coefficients leave open; the noise of the
+   finite number of paths is taken out of it.
 6. **Intervals** (`intervals.go`): the simulation expects the coming weeks to look like the last ones, so its own 80%
    intervals are too narrow. The backtest measures how far past them the truth fell and every spend interval is moved out
    by that much: conformalised quantiles (Romano, Patterson and Candès 2019), each end on its own, on the log scale, growing
@@ -83,7 +92,7 @@ known when each day began, and what the day brought. Past balances are rebuilt b
 | 新客 `new` | less than seven days of own past before the last seven |
 | 降温 `cooling` | the last seven closed days' mean spend fell below 0.7 of the four weeks before, at least 80% certain |
 | 升温 `rising` | it rose above 1/0.7 of them, at least 80% certain |
-| 平稳 `steady` | everyone else |
+| 平稳 `steady` | everyone else, and someone just back after five weeks or more without spend: there is nothing to compare them with yet |
 
 The certainty is the Bayesian bootstrap's over both spans, which assumes nothing about how uneven the days are. `score` is
 the share of the coming seven days the customer is expected to use AG on, 0–100.
@@ -109,7 +118,8 @@ nothing reads a customer's state from a store of points any more.
 ## Validation
 
 Once a day, and whenever a refit is asked for, the forecasts are made again as they would have been on each of the last 45
-days with a closed week after it, every model refitted to the days before (rolling origin), and scored:
+days with a closed week after it, every model refitted to the days before (rolling origin), and scored. Only customers who
+had used AG by the day are forecast again: the others have no habit to test, and there are too few first uses to score.
 
 - **Seven-day chances** (use, top-up): Brier score against the earlier weeks' base rate, as a skill. Customers' weeks
   overlap and resemble each other, so the skill's 90% interval resamples whole customers. AUC, and events forecast against
@@ -121,7 +131,7 @@ The page states the skill with its interval, also when the interval reaches belo
 is replayed; the models still learn from everyone.
 
 Against the old model on the same past days (26 December 2026, 30 cutoffs): the seven-day activity chance has 22% less
-squared error, a difference whose 90% interval excludes zero. The seven-day top-up chance has 14% less, also clear of zero;
+squared error, a difference whose 90% interval excludes zero. The seven-day top-up chance has 15% less, also clear of zero;
 given the cleaned payments the old top-up model does as well, so that gain is the data's, not the form's. The old state
 called every past customer-day "thriving".
 
@@ -132,16 +142,17 @@ then says so):
 
 - every minute: ingest new usage into the ledger (under advisory lock `0x41477477`, the key the town's ticks held), read
   balances, moves, subscriptions and the ledger, and recompute every customer's forecast;
-- every 15 minutes, at start and on a new day: re-read the usage window and refit both regressions;
-- on a new day: the backtest;
-- `POST /api/v1/admin/engagement/refresh` recomputes at once (`?refit=1` refits and backtests too), at most every ten
-  seconds.
+- every 15 minutes, at start and on a new day: re-read the usage window and refit the regressions;
+- on a new day and after a start: the backtest, in the background. No request waits for it; the page shows the last one (for
+  the first seconds after a start: 尚无回测, and intervals not yet widened) until the next refresh takes the new one up;
+- `POST /api/v1/admin/engagement/refresh` recomputes at once, at most every ten seconds; `?refit=1` refits too and has the
+  backtest run again in the background.
 
 Nothing is stored except the ledger; forecasts live in memory and are recomputed after a restart.
 
 ## API (administrators only; the handler checks the role itself, `Cache-Control: private, no-store`)
 
-- `GET /api/v1/admin/engagement/overview`: `computed_at`, `ledger_through`, `paths`, `summary`, `model` (both regressions
+- `GET /api/v1/admin/engagement/overview`: `computed_at`, `ledger_through`, `paths`, `summary`, `model` (the regressions
   with standard errors, the backtest, windows, `version`) and `customers` (sorted by the seven-day top-up chance).
 - `GET /api/v1/admin/engagement/customers/:id`: one customer with the spend path, 60 days of history (requests, spend,
   balance spend, points, top-ups), hours, models, clients and every balance move with its source.
@@ -152,6 +163,8 @@ Nothing is stored except the ledger; forecasts live in memory and are recomputed
 - A small population makes every parameter uncertain. The priors, ridge and shrinkage keep them sensible, and the backtest
   says how much the model adds. Read figures as probabilities, not promises.
 - Seven-day top-up chances have run about one and a half times too high in the backtest.
+- First uses so far are mostly invited customers'. If open registration brings accounts that seldom start, the start model
+  learns it from their waiting days, but not on the first day.
 - A subscription in force is assumed to renew. The effect of a promotion cannot be known ahead.
 - An offline payment credited by an administrator is not seen as a top-up: no record tells it from a gift.
 - A change of state needs evidence: about one in nine histories that change by chance alone is still flagged.
@@ -168,7 +181,7 @@ The page, navigation and document title are **积极度 / Engagement**.
 3. The customers: filters 全部, 可能充值, 余额告急, 需要回访, 可转化; search; the way of paying and value class under the address; the
    state with the days of use expected this week; the chance's interval and reasons in its tooltip.
 4. A customer opens in a dialog with four views: 预测, 画像, 余额, 指标.
-5. 模型与可靠性, folded: the backtest with its intervals, the method, both regressions' coefficients ± standard error and the
+5. 模型与可靠性, folded: the backtest with its intervals, the method, the activity and top-up regressions' coefficients ± standard error and the
    manual refit.
 
 A forecast's chance stops at <1% and >99%: it is never certain. Population figures stay independent of the table's filters. Failed reads keep the last overview and offer a retry.

@@ -30,6 +30,13 @@ const (
 // ActivityFeatures name the activity model's inputs, in order.
 var ActivityFeatures = []string{"rate", "idle", "paid"}
 
+// StartFeatures name the start model's input. Someone who has never used AG has no habit to read, so
+// their first day of use has a regression of its own, on the days since the account opened: most who
+// ever start do so at once, and an account that has waited for weeks is unlikely to.
+var StartFeatures = []string{"age"}
+
+func startFeatures(age float64) []float64 { return []float64{math.Log1p(age)} }
+
 var activityDecay = math.Pow(0.5, 1/activityHalfLifeDays)
 
 // activityState is what is known about a customer's use when a day begins.

@@ -69,7 +69,7 @@ type CustomerDetail struct {
 	TopupHistory []TopupView  `json:"topup_history"`
 }
 
-// TopupView is one past balance move: a top-up, or a credit or deduction that was not one.
+// TopupView is one past balance move: a top-up, a refund, or a credit or deduction that was neither.
 type TopupView struct {
 	At     time.Time `json:"at"`
 	Amount float64   `json:"amount"`
@@ -122,7 +122,7 @@ func (p prepared) view(m Models, draws coefficients, perDraw int, detail bool, n
 	change := t.change(today)
 	v := CustomerView{
 		UserID: c.ID, Email: c.Email, Username: c.Username, Balance: c.Balance,
-		Condition: conditionOf(t.started, f, change), Score: scoreOf(t.started, f), Change: change,
+		Condition: t.condition(f, change, today), Score: scoreOf(t.started, f), Change: change,
 		Engagement:         EngagementOf(daysOf(c.days), today),
 		ExpectedDailySpend: f.Spend30.Mean / HorizonDays, MeanActiveDay: p.input.spend.mean(), BalanceShare: p.input.balanceShare,
 		DailyBalanceSpend: p.input.wallet.burn(), TypicalTopup: p.input.topup.median(),
@@ -200,7 +200,7 @@ func (p prepared) detail(m Models, draws coefficients, perDraw int, profile Prof
 		d.Models, d.Clients = c.recent.Models, c.recent.Clients
 	}
 	for _, mv := range c.moves {
-		d.TopupHistory = append(d.TopupHistory, TopupView(mv))
+		d.TopupHistory = append(d.TopupHistory, TopupView{At: mv.At, Amount: mv.Amount, Source: mv.Source})
 	}
 	sort.Slice(d.TopupHistory, func(i, j int) bool { return d.TopupHistory[i].At.After(d.TopupHistory[j].At) })
 	return d
@@ -252,9 +252,7 @@ func summarise(views []CustomerView, m Models, registered int, today int64) Summ
 		if v.LastActiveDay != nil && today-DayNumber(*v.LastActiveDay) < 7 {
 			s.Active7++
 		}
-		if v.Condition != ConditionNotStarted {
-			s.ExpectedActive7 += v.Forecast.PActive7
-		}
+		s.ExpectedActive7 += v.Forecast.PActive7
 		s.ExpectedTopups7 += v.Forecast.PTopup7
 		s.ExpectedTopups30 += v.Forecast.PTopup30
 		s.PaidLast30 += v.Profile.Paid30

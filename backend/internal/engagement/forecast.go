@@ -6,11 +6,12 @@ import (
 )
 
 // Forecast: Monte Carlo over the next HorizonDays days, one 24-hour step at a time from now. Every
-// path first draws what the data leave uncertain (both regressions' coefficients, how much each past
-// amount counts), then lives day by day: the customer uses AG or not (activity.go); on a day of use
-// they top up or not (topup.go), as often as the path brings it, and spend an amount drawn from days
-// like their own (sampler.go), of which the balance pays its usual share while it lasts. The paths'
-// shares are the probabilities, their spread the intervals.
+// path first draws what the data leave uncertain (the regressions' coefficients, how much each past
+// amount counts), then lives day by day: the customer uses AG or not (activity.go: a first use, for one
+// who has never used it, then the daily habit); on a day of use they top up or not (topup.go), as often
+// as the path brings it, and spend an amount drawn from days like their own (sampler.go), of which the
+// balance pays its usual share while it lasts. The paths' shares are the probabilities, their spread the
+// intervals.
 
 const (
 	HorizonDays = 30
@@ -26,6 +27,9 @@ const (
 
 // forecastInput is one customer when the forecast is made.
 type forecastInput struct {
+	// waiting says they have never used AG, age how many days the account has been open.
+	waiting      bool
+	age          float64
 	activity     activityState
 	wallet       wallet
 	spend, topup amounts
@@ -34,9 +38,9 @@ type forecastInput struct {
 	seed         uint64
 }
 
-// coefficients are shared draws from both regressions' posteriors.
+// coefficients are shared draws from the regressions' posteriors.
 type coefficients struct {
-	activity, topup [][]float64
+	activity, topup, start [][]float64
 }
 
 func drawCoefficients(m Models, n int, seed uint64) coefficients {
@@ -45,6 +49,9 @@ func drawCoefficients(m Models, n int, seed uint64) coefficients {
 	for i := 0; i < n; i++ {
 		c.activity = append(c.activity, m.Activity.draw(r))
 		c.topup = append(c.topup, m.Topup.draw(r))
+	}
+	for i := 0; i < n; i++ {
+		c.start = append(c.start, m.Start.draw(r))
 	}
 	return c
 }
@@ -102,7 +109,7 @@ func simulate(in forecastInput, m Models, c coefficients, perDraw, horizon int, 
 	out := Forecast{TopupCDF: make([]float64, horizon)}
 	spend7, spend30 := make([]float64, 0, n), make([]float64, 0, n)
 	balance30, topup30 := make([]float64, 0, n), make([]float64, 0, n)
-	weekly := make([]float64, 0, len(c.activity))
+	weekly := weekChances{perDraw: perDraw}
 	depleted := make([]float64, horizon+1)
 	var spentBy, paidBy [][]float64
 	if detail {
@@ -114,9 +121,8 @@ func simulate(in forecastInput, m Models, c coefficients, perDraw, horizon int, 
 	xa, xw := make([]float64, len(ActivityFeatures)), make([]float64, len(TopupFeatures))
 	for g := range c.activity {
 		spendW, topupW := in.spend.posterior(r), in.topup.posterior(r)
-		weekChance := 0.0
 		for p := 0; p < perDraw; p++ {
-			use, w := in.activity, in.wallet
+			use, w, started := in.activity, in.wallet, !in.waiting
 			// bare is the balance had nobody topped up: it says when it runs out, and the chance of the
 			// first top-up is read from it, so none of that rides on a coin toss.
 			bare := in.wallet
@@ -125,8 +131,16 @@ func simulate(in forecastInput, m Models, c coefficients, perDraw, horizon int, 
 			used7, used30 := 0, 0
 			topped := false
 			for k := 0; k < horizon; k++ {
-				use.put(xa)
-				active := r.Float64() < m.Activity.probAt(c.activity[g], xa)
+				var active bool
+				if started {
+					use.put(xa)
+					active = r.Float64() < m.Activity.probAt(c.activity[g], xa)
+					use.step(active)
+				} else {
+					// The habit is followed from the day after the first use.
+					active = r.Float64() < m.Start.probAt(c.start[g], startFeatures(in.age+float64(k)))
+					started = active
+				}
 				day, due := 0.0, 0.0
 				if active {
 					bare.put(xw)
@@ -161,7 +175,6 @@ func simulate(in forecastInput, m Models, c coefficients, perDraw, horizon int, 
 					}
 					used30++
 				}
-				use.step(active)
 				out.TopupCDF[k] += 1 - none
 				w.balance -= due
 				w.spend(due)
@@ -178,7 +191,7 @@ func simulate(in forecastInput, m Models, c coefficients, perDraw, horizon int, 
 				}
 				if k == week-1 {
 					spend7 = append(spend7, spent)
-					weekChance += 1 - none
+					weekly.add(1 - none)
 				}
 			}
 			out.ActiveDays7 += float64(used7)
@@ -188,7 +201,7 @@ func simulate(in forecastInput, m Models, c coefficients, perDraw, horizon int, 
 			spend30, balance30, topup30 = append(spend30, spent), append(balance30, paid), append(topup30, credited)
 			depleted[empty]++
 		}
-		weekly = append(weekly, weekChance/float64(perDraw))
+		weekly.close()
 	}
 	total := float64(n)
 	for _, v := range []*float64{&out.ActiveDays7, &out.ActiveDays30, &out.PActive7, &out.PActive30, &out.Topups7, &out.Topups30} {
@@ -199,8 +212,7 @@ func simulate(in forecastInput, m Models, c coefficients, perDraw, horizon int, 
 	}
 	out.NextTopupDays = medianDay(out.TopupCDF)
 	out.PTopup1, out.PTopup7, out.PTopup30 = out.TopupCDF[0], out.TopupCDF[week-1], out.TopupCDF[horizon-1]
-	sort.Float64s(weekly)
-	out.PTopup7Low, out.PTopup7High = quantile(weekly, 0.1), quantile(weekly, 0.9)
+	out.PTopup7Low, out.PTopup7High = weekly.interval()
 	out.paths = pathTotals{spend: spend30, balance: balance30, topup: topup30, spentBy: spentBy, paidBy: paidBy}
 	margin := m.Backtest.Spend.Margin
 	atWeek, atEnd := margin.ahead(week), margin.ahead(horizon)
@@ -220,6 +232,49 @@ func simulate(in forecastInput, m Models, c coefficients, perDraw, horizon int, 
 		}
 	}
 	return out
+}
+
+// weekChances are the seven-day chances under each coefficient draw. Each is a mean over perDraw paths,
+// which adds noise of its own; interval takes that out, so what is left is what the coefficients leave
+// open.
+type weekChances struct {
+	perDraw      int
+	sum, squares float64   // of the open draw's paths
+	means        []float64 // of the closed draws
+	variances    float64   // of those means, from their paths
+}
+
+func (w *weekChances) add(p float64) {
+	w.sum += p
+	w.squares += p * p
+}
+
+func (w *weekChances) close() {
+	n := float64(w.perDraw)
+	m := w.sum / n
+	w.means = append(w.means, m)
+	if w.perDraw > 1 {
+		w.variances += math.Max(0, w.squares-n*m*m) / (n - 1) / n
+	}
+	w.sum, w.squares = 0, 0
+}
+
+// interval holds 80% of the draws, each pulled towards their mean by the noise's part of the variance.
+func (w *weekChances) interval() (low, high float64) {
+	if len(w.means) == 0 {
+		return 0, 0
+	}
+	centre, spread := mean(w.means), 0.0
+	for _, m := range w.means {
+		spread += (m - centre) * (m - centre) / math.Max(1, float64(len(w.means)-1))
+	}
+	keep := 0.0
+	if noise := w.variances / float64(len(w.means)); spread > noise {
+		keep = math.Sqrt(1 - noise/spread)
+	}
+	s := append([]float64(nil), w.means...)
+	sort.Float64s(s)
+	return centre + keep*(quantile(s, 0.1)-centre), centre + keep*(quantile(s, 0.9)-centre)
 }
 
 // medianDay is when a cumulative chance by the end of each day passes a half, read within the day.

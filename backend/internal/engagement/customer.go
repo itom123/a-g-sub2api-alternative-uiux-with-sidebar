@@ -46,8 +46,38 @@ func (c *customerData) isActive(day int64) bool {
 
 func (c *customerData) opened() int64 { return DayNumber(c.CreatedAt) }
 
-// share is the part of the spend before `day` the balance paid, pulled towards the population's by
-// one typical day of spend. Spend a subscription covers leaves the balance alone.
+// covered says whether a subscription covered the day (0 no, 1 yes: an index into pools.under). One
+// that ends during the day no longer counts, nor does one that has not begun.
+func (c *customerData) covered(day int64) int {
+	for _, s := range c.subs {
+		if DayNumber(s.Starts) <= c.today && DayNumber(s.Since) <= day && day < DayNumber(s.Expires) {
+			return 1
+		}
+	}
+	return 0
+}
+
+// shareAhead is the part of the coming spend the balance will pay, for a forecast made on `day` from
+// the spend before `until`: what it paid on the customer's own days under the same cover, recent ones
+// counting more, pulled towards everyone's under that cover by one typical day of spend. A
+// subscription leaves the balance alone, so what its days say ends with it.
+func (c *customerData) shareAhead(day, until int64, pools pools) float64 {
+	cover := c.covered(day)
+	bal, total := 0.0, 0.0
+	if c.recent != nil {
+		for d, v := range c.recent.TotalUSD {
+			if d < until && c.covered(d) == cover {
+				w := recencyWeight(until-1-d, spendHalfLifeDays)
+				total += w * v
+				bal += w * c.recent.BalanceUSD[d]
+			}
+		}
+	}
+	return clamp((bal+pools.pseudo*pools.under[cover])/(total+pools.pseudo), 0, 1)
+}
+
+// share is the part of all the spend before `day` the balance paid, pulled the same way: it splits the
+// ledger's days older than usage_logs.
 func (c *customerData) share(day int64, population, pseudo float64) float64 {
 	bal, total := 0.0, 0.0
 	if c.recent != nil {
@@ -77,11 +107,12 @@ type topupDay struct {
 	at     time.Time
 }
 
-// topups are the customer's top-up days, oldest first: paid orders only.
+// topups are the customer's top-up days, oldest first: paid orders only, without what was refunded.
 func (c *customerData) topups() []topupDay {
 	byDay := map[int64]*topupDay{}
 	for _, m := range c.moves {
-		if m.Source != SourcePayment || m.Amount <= 0 {
+		paid := m.Amount - m.Refunded
+		if m.Source != SourcePayment || paid <= 0 {
 			continue
 		}
 		day := DayNumber(m.At)
@@ -90,7 +121,7 @@ func (c *customerData) topups() []topupDay {
 			t = &topupDay{day: day}
 			byDay[day] = t
 		}
-		t.amount += m.Amount
+		t.amount += paid
 		if m.At.After(t.at) {
 			t.at = m.At
 		}
@@ -109,7 +140,7 @@ func (c *customerData) paidBefore(day int64, topups []topupDay) bool {
 		return true
 	}
 	for _, s := range c.subs {
-		if DayNumber(s.Starts) < day {
+		if DayNumber(s.Since) < day {
 			return true
 		}
 	}
@@ -181,7 +212,7 @@ func timelineOf(c *customerData, live int64, share float64) *timeline {
 		a.paid = c.paidBefore(day, t.topups)
 		w.balance = opening[i]
 		t.activity[i], t.wallets[i] = a, w
-		if day > t.first {
+		if t.started && day > t.first {
 			a.step(c.isActive(day))
 		}
 		w.spend(c.balanceSpend(day, share))
@@ -203,6 +234,21 @@ func (t *timeline) index(day int64) (int, bool) {
 func (t *timeline) toppedUp(day int64) bool {
 	i := sort.Search(len(t.topups), func(i int) bool { return t.topups[i].day >= day })
 	return i < len(t.topups) && t.topups[i].day == day
+}
+
+// startRows are the closed days in the training window before `until` on which the customer had not yet
+// used AG, up to and including the one they first did.
+func (t *timeline) startRows(until int64) []logitRow {
+	opened := t.c.opened()
+	last := until - 1
+	if t.started {
+		last = min(last, t.first)
+	}
+	var rows []logitRow
+	for day := max(opened, until-trainingDays); day <= last; day++ {
+		rows = append(rows, logitRow{user: t.c.ID, day: day, x: startFeatures(float64(day - opened)), event: t.started && day == t.first})
+	}
+	return rows
 }
 
 // activityRows are the closed days after the first use in the training window before `until`.
@@ -279,7 +325,10 @@ func (t *timeline) paidIn(from, to int64) float64 {
 func (t *timeline) input(day int64, pools pools) forecastInput {
 	i, _ := t.index(day)
 	i = max(0, min(i, len(t.wallets)-1))
-	in := forecastInput{activity: t.activity[i], wallet: t.wallets[i], balanceShare: t.c.share(day, pools.share, pools.pseudo), seed: seedFor(t.c.ID, day, 'f')}
+	in := forecastInput{activity: t.activity[i], wallet: t.wallets[i], balanceShare: t.c.shareAhead(day, day, pools), seed: seedFor(t.c.ID, day, 'f')}
+	if !t.started || t.first >= day {
+		in.waiting, in.age = true, float64(max(0, day-t.c.opened()))
+	}
 	days, usd := t.spendDays(day)
 	for k, d := range days {
 		in.spend.add(usd[k], recencyWeight(day-1-d, spendHalfLifeDays))
@@ -300,7 +349,8 @@ func (t *timeline) inputNow(pools pools) forecastInput {
 		in.activity.step(true)
 	}
 	in.activity.paid = t.c.paidBefore(today+1, t.topups)
-	in.balanceShare = t.share
+	in.waiting = !t.started
+	in.balanceShare = t.c.shareAhead(today, today+1, pools)
 	in.wallet.balance = t.c.Balance
 	if t.c.isActive(today) {
 		in.wallet.exposure++

@@ -1,6 +1,7 @@
 package engagement
 
 import (
+	"context"
 	"encoding/json"
 	"math"
 	"testing"
@@ -85,7 +86,14 @@ func payers(seed uint64, n, days int) []*customerData {
 func fitted(t *testing.T, cohort []*customerData) ([]*timeline, Models) {
 	t.Helper()
 	lines, live := timelines(cohort, DayNumber(testNow))
-	return lines, fitModels(lines, live, DayNumber(testNow), testNow, 10, &Backtest{})
+	return lines, fitModels(lines, live, DayNumber(testNow), testNow)
+}
+
+func backtested(t *testing.T, lines []*timeline, live int64, cutoffs, perDraw int) Backtest {
+	t.Helper()
+	bt, err := runBacktest(context.Background(), lines, live, DayNumber(testNow), cutoffs, perDraw)
+	require.NoError(t, err)
+	return bt
 }
 
 func viewOf(t *timeline, m Models) CustomerView {
@@ -129,7 +137,127 @@ func TestTopupsAreAskedOfDaysOfUse(t *testing.T) {
 	}
 }
 
+// A refund takes back the top-up it belongs to, and the balance it had added.
+func TestARefundTakesTheTopupBack(t *testing.T) {
+	at := func(d int) time.Time { return testNow.AddDate(0, 0, -d) }
+	c := person{id: 1, days: 30, spend: every(1, 1), balance: 12, moves: []BalanceMove{
+		{At: at(20), Amount: 50, Source: SourcePayment, Refunded: 50}, {At: at(18), Amount: -50, Source: SourceRefund},
+		{At: at(10), Amount: 30, Source: SourcePayment, Refunded: 10}, {At: at(8), Amount: -10, Source: SourceRefund},
+	}}.data()
+	paid := c.topups()
+	require.Len(t, paid, 1, "a payment paid back in full was no top-up")
+	require.Equal(t, 20.0, paid[0].amount)
+	line := timelineOf(c, paid[0].day, 1)
+	i, _ := line.index(DayNumber(at(19)))
+	require.InDelta(t, 12+19-20+50, line.wallets[i].balance, 1e-9, "between payment and refund the balance held it")
+	require.InDelta(t, 12+30-20, line.wallets[0].balance, 1e-9)
+}
+
+// Renewing a lapsed subscription does not rewrite when the customer first paid.
+func TestARenewalKeepsWhenTheyFirstPaid(t *testing.T) {
+	ago := func(d int) time.Time { return testNow.AddDate(0, 0, -d) }
+	c := person{id: 1, days: 80, spend: every(1, 1), subs: []Subscription{{Since: ago(70), Starts: ago(5), Expires: ago(-25)}}}.data()
+	require.False(t, c.paidBefore(c.today-70, nil))
+	require.True(t, c.paidBefore(c.today-60, nil))
+}
+
 // ---------------------------------------------------------------- the forecast
+
+// A subscription leaves the balance alone while it runs, and only while it runs.
+func TestTheBalanceShareFollowsTheSubscription(t *testing.T) {
+	ago := func(d int) time.Time { return testNow.AddDate(0, 0, -d) }
+	covered := func(since, expires int) *timeline {
+		c := person{id: 1, days: 60, spend: every(1, 4), balance: 50, subs: []Subscription{{Since: ago(since), Starts: ago(since), Expires: ago(expires)}}}.data()
+		for day, v := range c.recent.TotalUSD {
+			if c.covered(day) == 0 {
+				c.recent.BalanceUSD[day] = v
+			}
+		}
+		return timelineOf(c, c.today+1, 0.5)
+	}
+	_, m := fitted(t, payers(5, 12, 60))
+	require.Equal(t, [2]float64{1, 0}, m.pools.under)
+	ended, begun, always := covered(40, 1), covered(1, -29), covered(70, -5)
+	require.Greater(t, ended.inputNow(m.pools).balanceShare, 0.95, "it ended yesterday: the balance pays again")
+	require.Less(t, begun.inputNow(m.pools).balanceShare, 0.3, "it began yesterday: the balance rests")
+	require.Less(t, always.inputNow(m.pools).balanceShare, 0.05)
+	require.Greater(t, ended.input(ended.c.today-41, m.pools).balanceShare, 0.95, "as it was before it began")
+}
+
+// Registering is not using AG: what an unused account may bring is read from how soon others began.
+func TestUnusedAccountsExpectLittle(t *testing.T) {
+	cohort := payers(5, 24, 70)
+	for i := 0; i < 60; i++ {
+		cohort = append(cohort, person{id: int64(1000 + i), days: 1 + i, spend: every(1000, -1), balance: 7.48}.data())
+	}
+	lines, live := timelines(cohort, DayNumber(testNow))
+	m := fitModels(lines, live, DayNumber(testNow), testNow)
+	require.True(t, m.Start.Full)
+	require.Equal(t, 24+60, m.Start.Users)
+	require.Equal(t, 24, m.Start.Events, "one first use each")
+	require.Negative(t, m.Start.Coef[1], "the longer an account waits, the less likely it starts")
+	draws := drawCoefficients(m, drawsLive, 1)
+	forecast := func(l *timeline) Forecast {
+		return simulate(l.inputNow(m.pools), m, draws, pathsPerDraw, HorizonDays, false)
+	}
+	unused := lines[len(lines)-1]
+	in := unused.inputNow(m.pools)
+	require.True(t, in.waiting)
+	require.Equal(t, 60.0, in.age)
+	require.Zero(t, in.activity.idle, "waiting is not a silence")
+	old := forecast(unused)
+	require.Less(t, old.PActive7, 0.1)
+	require.Less(t, old.PTopup7, 0.03)
+	require.LessOrEqual(t, old.PActive7, forecast(lines[24]).PActive7, "one just opened is likelier to start")
+
+	// Their use counts from the first day of it, whenever that comes.
+	first := lines[0].first
+	require.True(t, lines[0].input(first, m.pools).waiting)
+	require.False(t, lines[0].input(first+1, m.pools).waiting)
+	require.Zero(t, lines[0].input(first+1, m.pools).activity.idle)
+
+	// The backtest neither forecasts them nor gives them a place in its sample.
+	with, without := backtested(t, lines, live, 3, 2), backtested(t, lines[:24], live, 3, 2)
+	require.Equal(t, without.Activity, with.Activity)
+	require.Equal(t, without.Topup, with.Topup)
+	require.Equal(t, 24, with.Topup.Customers)
+}
+
+// A first use today starts the habit at once.
+func TestAFirstUseTodayIsNoLongerWaiting(t *testing.T) {
+	c := newCustomerData(Customer{ID: 1, Status: "active", Balance: 7, CreatedAt: testNow.AddDate(0, 0, -3)}, []DayUse{{Day: DayNumber(testNow), Requests: 4, USD: 0.5}}, nil, nil, nil, DayNumber(testNow))
+	line := timelineOf(c, c.today+1, 1)
+	require.True(t, line.input(c.today, pools{under: [2]float64{1, 0}, pseudo: 1}).waiting)
+	now := line.inputNow(pools{under: [2]float64{1, 0}, pseudo: 1})
+	require.False(t, now.waiting)
+	require.Equal(t, 1.0, now.balanceShare)
+	require.Len(t, line.startRows(c.today), 3)
+	require.Len(t, line.startRows(c.today+1), 4)
+	require.True(t, line.startRows(c.today + 1)[3].event)
+}
+
+// The interval of the chance is about the coefficients, not about how many paths were run.
+func TestTheChancesIntervalLeavesTheSimulationsNoiseOut(t *testing.T) {
+	r := newRand(3, 9)
+	width := func(truth func() float64, perDraw int) float64 {
+		w := weekChances{perDraw: perDraw}
+		for g := 0; g < 400; g++ {
+			p := truth()
+			for i := 0; i < perDraw; i++ {
+				w.add(boolFloat(r.Float64() < p))
+			}
+			w.close()
+		}
+		low, high := w.interval()
+		return high - low
+	}
+	require.Less(t, width(func() float64 { return 0.3 }, 20), 0.12, "nothing is open: noise alone would show 0.26")
+	open := func() float64 { return 0.2 + 0.4*r.Float64() }
+	require.InDelta(t, 0.32, width(open, 20), 0.08)
+	require.InDelta(t, 0.32, width(open, 1000), 0.03)
+	low, high := (&weekChances{perDraw: 5}).interval()
+	require.Zero(t, low+high)
+}
 
 func TestForecastIsReproducibleAndCoherent(t *testing.T) {
 	lines, m := fitted(t, payers(5, 24, 70))
@@ -244,7 +372,7 @@ func TestPastForecastsSeeNothingLater(t *testing.T) {
 
 func TestBacktestBeatsTheBaseRateWhenThereIsSignal(t *testing.T) {
 	lines, live := timelines(payers(8, 24, 80), DayNumber(testNow))
-	bt := runBacktest(lines, live, DayNumber(testNow), 12, 5)
+	bt := backtested(t, lines, live, 12, 5)
 	require.Equal(t, 12, bt.Cutoffs)
 	for name, s := range map[string]Score{"activity": bt.Activity, "topup": bt.Topup} {
 		require.Equal(t, 24*12, s.Predictions, name)
@@ -259,7 +387,11 @@ func TestBacktestBeatsTheBaseRateWhenThereIsSignal(t *testing.T) {
 	require.Equal(t, 24*(12+5), bt.Spend.Windows)
 	require.Equal(t, 12+5, bt.TotalSpend.Windows)
 	require.Equal(t, 12+5, bt.TotalTopup.Windows)
-	require.Zero(t, runBacktest(nil, 0, 100, 5, 5).Activity.Predictions)
+	require.Zero(t, backtested(t, nil, 0, 5, 5).Activity.Predictions)
+	stopped, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := runBacktest(stopped, lines, live, DayNumber(testNow), 12, 5)
+	require.ErrorIs(t, err, context.Canceled)
 }
 
 func TestALargeSiteIsBacktestedOnAnEvenSample(t *testing.T) {
@@ -269,7 +401,7 @@ func TestALargeSiteIsBacktestedOnAnEvenSample(t *testing.T) {
 	require.Same(t, lines[0], sample[0])
 	require.Same(t, lines[3*(backtestCustomers-1)], sample[backtestCustomers-1])
 	require.Len(t, evenSample(lines[:7], backtestCustomers), 7)
-	bt := runBacktest(lines, live, DayNumber(testNow), 1, 1)
+	bt := backtested(t, lines, live, 1, 1)
 	require.LessOrEqual(t, bt.Activity.Customers, backtestCustomers)
 	require.Positive(t, bt.Activity.Customers)
 }
@@ -352,16 +484,34 @@ func TestChanceAloneIsRarelyAChange(t *testing.T) {
 	require.Less(t, float64(flagged)/float64(n), 0.15)
 }
 
+// Someone back after a silence longer than both spans is not a new customer.
+func TestComingBackIsNotBeingNew(t *testing.T) {
+	c := person{id: 1, days: 80, balance: 40, spend: func(d int) float64 {
+		if d < 20 {
+			return 5
+		}
+		return -1
+	}}.data()
+	line := timelineOf(c, c.today+1, 1)
+	require.Nil(t, line.change(c.today))
+	coming := Forecast{PActive7: 0.9, PActive30: 1}
+	require.Equal(t, ConditionSteady, line.condition(coming, nil, c.today))
+	fresh := person{id: 2, days: baselineLeastDays + recentSpanDays - 1, balance: 40, spend: every(1, 5)}.data()
+	require.Equal(t, ConditionNew, timelineOf(fresh, fresh.today+1, 1).condition(coming, nil, fresh.today))
+	settled := person{id: 3, days: baselineLeastDays + recentSpanDays, balance: 40, spend: every(1, 5)}.data()
+	require.NotNil(t, timelineOf(settled, settled.today+1, 1).change(settled.today))
+}
+
 // ---------------------------------------------------------------- 用户画像
 
 func TestProfileSaysWhoTheCustomerIs(t *testing.T) {
 	today := DayNumber(testNow)
 	past, soon := testNow.AddDate(0, 0, -40), testNow.AddDate(0, 0, 20)
-	subscriber := person{id: 1, days: 60, spend: every(1, 2), subs: []Subscription{{Starts: past, Expires: soon}, {Starts: soon, Expires: soon.AddDate(0, 1, 0)}}}.data()
+	subscriber := person{id: 1, days: 60, spend: every(1, 2), subs: []Subscription{{Since: past, Starts: past, Expires: soon}, {Since: soon, Starts: soon, Expires: soon.AddDate(0, 1, 0)}}}.data()
 	payer, until := payerOf(subscriber, testNow, subscriber.topups())
 	require.Equal(t, PayerSubscriber, payer)
 	require.True(t, until.Equal(soon), "a subscription that has not begun does not count yet")
-	lapsed := person{id: 2, days: 60, spend: every(1, 2), subs: []Subscription{{Starts: past, Expires: past.AddDate(0, 0, 30)}}}.data()
+	lapsed := person{id: 2, days: 60, spend: every(1, 2), subs: []Subscription{{Since: past, Starts: past, Expires: past.AddDate(0, 0, 30)}}}.data()
 	payer, until = payerOf(lapsed, testNow, nil)
 	require.Equal(t, PayerTopup, payer)
 	require.Nil(t, until)
@@ -464,7 +614,7 @@ func TestDetailAndSummary(t *testing.T) {
 // A new site has nobody to model; the page still gets an answer it can read.
 func TestAnEmptySiteStillAnswers(t *testing.T) {
 	lines, live := timelines(nil, DayNumber(testNow))
-	m := fitModels(lines, live, DayNumber(testNow), testNow, 5, nil)
+	m := fitModels(lines, live, DayNumber(testNow), testNow)
 	require.False(t, m.Activity.Full)
 	require.Nil(t, m.PaymentsSince)
 	raw, err := json.Marshal(Overview{Summary: summarise(nil, m, 0, 1), Model: m})

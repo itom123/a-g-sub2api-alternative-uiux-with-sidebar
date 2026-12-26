@@ -1,9 +1,13 @@
 package engagement
 
-import "sort"
+import (
+	"context"
+	"sort"
+)
 
 // Backtest: the forecasts made again as they would have been on past days whose outcome is known, with
 // every model refitted to the days before each, and scored against what happened (rolling origin).
+// Only customers who had used AG by then are forecast again: for the others there is no habit to test.
 // The chances are compared with the plain base rate of the earlier weeks; customers' weeks overlap and
 // resemble each other, so the skill's interval resamples whole customers. The amounts' intervals are
 // checked against what was spent and paid, and widened by what they missed by (intervals.go).
@@ -15,7 +19,7 @@ const (
 	backtestMonth   = 28
 	skillResamples  = 1000
 	// backtestCustomers is the most customers forecast again (the models still learn from everyone):
-	// beyond it an even sample speaks for the rest, so the backtest stays well within a refresh.
+	// beyond it an even sample speaks for the rest, so the backtest takes seconds, not minutes.
 	backtestCustomers = 200
 )
 
@@ -68,8 +72,15 @@ type outcome struct {
 	happened bool
 }
 
-func runBacktest(lines []*timeline, live, today int64, cutoffs, perDraw int) Backtest {
+// runBacktest stops with the context's error when ctx ends.
+func runBacktest(ctx context.Context, all []*timeline, live, today int64, cutoffs, perDraw int) (Backtest, error) {
 	var out Backtest
+	var lines []*timeline
+	for _, t := range all {
+		if t.started {
+			lines = append(lines, t)
+		}
+	}
 	within := func(from int64, happened func(int64) bool) bool {
 		for d := from; d < from+backtestWeek; d++ {
 			if happened(d) {
@@ -81,10 +92,10 @@ func runBacktest(lines []*timeline, live, today int64, cutoffs, perDraw int) Bac
 	used := func(t *timeline, from int64) bool { return within(from, t.c.isActive) }
 	paid := func(t *timeline, from int64) bool { return within(from, t.toppedUp) }
 	// The base rate is the share of the earlier whole weeks, starting any day, that saw the event.
-	weekly := func(cut int64, from func(*timeline) int64, happened func(*timeline, int64) bool) float64 {
+	weekly := func(cut, from int64, happened func(*timeline, int64) bool) float64 {
 		n, k := 0.0, 0.0
 		for _, t := range lines {
-			for d := max(from(t), cut-trainingDays); d+backtestWeek <= cut; d++ {
+			for d := max(from, t.first+1, cut-trainingDays); d+backtestWeek <= cut; d++ {
 				n++
 				k += boolFloat(happened(t, d))
 			}
@@ -96,6 +107,9 @@ func runBacktest(lines []*timeline, live, today int64, cutoffs, perDraw int) Bac
 	sample := evenSample(lines, backtestCustomers)
 	last := today - backtestWeek
 	for cut := last - int64(cutoffs) + 1; cut <= last; cut++ {
+		if err := ctx.Err(); err != nil {
+			return Backtest{}, err
+		}
 		m := fitRegressions(lines, live, cut)
 		if !m.Activity.Full && !m.Topup.Full {
 			continue
@@ -103,28 +117,24 @@ func runBacktest(lines []*timeline, live, today int64, cutoffs, perDraw int) Bac
 		out.Cutoffs++
 		pools := poolsAt(lines, cut)
 		draws := drawCoefficients(m, drawsBacktest, uint64(cut))
-		useBase := weekly(cut, func(t *timeline) int64 {
-			if !t.started {
-				return cut
-			}
-			return t.first + 1
-		}, used)
-		payBase := weekly(cut, func(t *timeline) int64 { return max(t.from, live) }, paid)
-		var spenders, payers []*timeline
+		useBase, payBase := weekly(cut, 0, used), weekly(cut, live, paid)
+		var known []*timeline
 		var spentBy, paidBy [][][]float64
 		for _, t := range sample {
-			if t.from >= cut {
+			if t.first >= cut {
 				continue
 			}
 			f := simulate(t.input(cut, pools), m, draws, perDraw, backtestMonth, true)
+			known, spentBy, paidBy = append(known, t), append(spentBy, f.paths.spentBy), append(paidBy, f.paths.paidBy)
+			if m.Activity.Full {
+				activity = append(activity, outcome{user: t.c.ID, p: f.PActive7, base: useBase, happened: used(t, cut)})
+			}
 			if m.Topup.Full {
 				topup = append(topup, outcome{user: t.c.ID, p: f.PTopup7, base: payBase, happened: paid(t, cut)})
-				payers, paidBy = append(payers, t), append(paidBy, f.paths.paidBy)
 			}
-			if m.Activity.Full && t.started && t.first < cut {
-				activity = append(activity, outcome{user: t.c.ID, p: f.PActive7, base: useBase, happened: used(t, cut)})
-				spenders, spentBy = append(spenders, t), append(spentBy, f.paths.spentBy)
-			}
+		}
+		if len(known) == 0 {
+			continue
 		}
 		for days := int64(backtestWeek); days <= backtestMonth && cut+days <= today; days += backtestWeek {
 			at := func(all [][][]float64) [][]float64 {
@@ -135,25 +145,25 @@ func runBacktest(lines []*timeline, live, today int64, cutoffs, perDraw int) Bac
 				return one
 			}
 			spent, credited := 0.0, 0.0
-			for i, t := range spenders {
+			for i, t := range known {
 				v := t.spentIn(cut, cut+days)
 				spent += v
-				spend = append(spend, windowOf(cut, days, v, interval(spentBy[i][days-1])))
-			}
-			for _, t := range payers {
 				credited += t.paidIn(cut, cut+days)
+				if m.Activity.Full {
+					spend = append(spend, windowOf(cut, days, v, interval(spentBy[i][days-1])))
+				}
 			}
-			if len(spenders) > 0 {
+			if m.Activity.Full {
 				totalSpend = append(totalSpend, windowOf(cut, days, spent, interval(sumPaths(at(spentBy)))))
 			}
-			if len(payers) > 0 {
+			if m.Topup.Full {
 				totalTopup = append(totalTopup, windowOf(cut, days, credited, interval(sumPaths(at(paidBy)))))
 			}
 		}
 	}
 	out.Activity, out.Topup = scoreOutcomes(activity), scoreOutcomes(topup)
 	out.Spend, out.TotalSpend, out.TotalTopup = scoreIntervals(spend), scoreIntervals(totalSpend), scoreIntervals(totalTopup)
-	return out
+	return out, nil
 }
 
 func scoreOutcomes(all []outcome) Score {

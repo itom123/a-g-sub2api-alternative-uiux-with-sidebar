@@ -241,6 +241,7 @@ const (
 	SourceCode      = "code"      // any other balance code they redeemed
 	SourceAdmin     = "admin"     // an administrator's credit or deduction
 	SourceAffiliate = "affiliate" // referral earnings they moved to the balance
+	SourceRefund    = "refund"    // what an order's refund took back
 )
 
 // BalanceMove is one recorded change to a customer's balance other than paying for use. Only a
@@ -249,19 +250,29 @@ type BalanceMove struct {
 	At     time.Time
 	Amount float64
 	Source string
+	// Refunded is how much of a payment was paid back later.
+	Refunded float64
 }
 
 // BalanceMoves are every live customer's, oldest first. The PAY- prefix is reserved for the codes
-// payment orders redeem (service/payment_recharge_code.go).
+// payment orders redeem (service/payment_recharge_code.go). A refund leaves its code used and takes the
+// amount off the balance without a code of its own, so it is read from the order.
 func (s Store) BalanceMoves(ctx context.Context) (map[int64][]BalanceMove, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT m.user_id, m.at, m.amount, m.source FROM (
-			SELECT used_by AS user_id, used_at AS at, value::float8 AS amount,
-				CASE WHEN type = 'admin_balance' THEN 'admin' WHEN code LIKE 'PAY-%' THEN 'payment' ELSE 'code' END AS source
-			FROM redeem_codes
-			WHERE type IN ('balance', 'admin_balance') AND status = 'used' AND used_at IS NOT NULL AND value <> 0
+	rows, err := s.DB.QueryContext(ctx, `WITH refunds AS (
+			SELECT user_id, recharge_code, refund_at, refund_amount::float8 AS amount FROM payment_orders
+			WHERE order_type = 'balance' AND status IN ('REFUNDED', 'PARTIALLY_REFUNDED') AND refund_at IS NOT NULL AND refund_amount > 0
+		)
+		SELECT m.user_id, m.at, m.amount, m.source, m.refunded FROM (
+			SELECT r.used_by AS user_id, r.used_at AS at, r.value::float8 AS amount,
+				CASE WHEN r.type = 'admin_balance' THEN 'admin' WHEN r.code LIKE 'PAY-%' THEN 'payment' ELSE 'code' END AS source,
+				COALESCE(b.amount, 0) AS refunded
+			FROM redeem_codes r LEFT JOIN (SELECT recharge_code, SUM(amount) AS amount FROM refunds GROUP BY 1) b ON b.recharge_code = r.code
+			WHERE r.type IN ('balance', 'admin_balance') AND r.status = 'used' AND r.used_at IS NOT NULL AND r.value <> 0
 			UNION ALL
-			SELECT user_id, created_at, amount::float8, 'affiliate' FROM user_affiliate_ledger
+			SELECT user_id, created_at, amount::float8, 'affiliate', 0 FROM user_affiliate_ledger
 			WHERE action = 'transfer' AND amount <> 0
+			UNION ALL
+			SELECT user_id, refund_at, -amount, 'refund', 0 FROM refunds
 		) m JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL AND u.role <> 'admin'
 		ORDER BY m.user_id, m.at`)
 	if err != nil {
@@ -272,7 +283,7 @@ func (s Store) BalanceMoves(ctx context.Context) (map[int64][]BalanceMove, error
 	for rows.Next() {
 		var id int64
 		var m BalanceMove
-		if err := rows.Scan(&id, &m.At, &m.Amount, &m.Source); err != nil {
+		if err := rows.Scan(&id, &m.At, &m.Amount, &m.Source, &m.Refunded); err != nil {
 			return nil, err
 		}
 		out[id] = append(out[id], m)
@@ -280,14 +291,15 @@ func (s Store) BalanceMoves(ctx context.Context) (map[int64][]BalanceMove, error
 	return out, rows.Err()
 }
 
-// Subscription is one a customer held or holds.
+// Subscription is one a customer held or holds. Renewing one that had lapsed moves Starts to the
+// renewal; Since stays when they first took it.
 type Subscription struct {
-	Starts, Expires time.Time
+	Since, Starts, Expires time.Time
 }
 
 // Subscriptions are every live customer's, without the ones withdrawn.
 func (s Store) Subscriptions(ctx context.Context) (map[int64][]Subscription, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT s.user_id, s.starts_at, s.expires_at
+	rows, err := s.DB.QueryContext(ctx, `SELECT s.user_id, LEAST(s.created_at, s.starts_at), s.starts_at, s.expires_at
 		FROM user_subscriptions s JOIN users u ON u.id = s.user_id AND u.deleted_at IS NULL AND u.role <> 'admin'
 		WHERE s.deleted_at IS NULL ORDER BY s.user_id, s.starts_at`)
 	if err != nil {
@@ -298,7 +310,7 @@ func (s Store) Subscriptions(ctx context.Context) (map[int64][]Subscription, err
 	for rows.Next() {
 		var id int64
 		var sub Subscription
-		if err := rows.Scan(&id, &sub.Starts, &sub.Expires); err != nil {
+		if err := rows.Scan(&id, &sub.Since, &sub.Starts, &sub.Expires); err != nil {
 			return nil, err
 		}
 		out[id] = append(out[id], sub)
