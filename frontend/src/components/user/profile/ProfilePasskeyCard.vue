@@ -194,8 +194,11 @@ async function addPasskey(): Promise<void> {
     await loadCredentials()
     nextTick(() => addButton.value?.focus())
   } catch (error) {
-    if (!(error instanceof DOMException && error.name === 'NotAllowedError')) {
+    // The browser's own faults carry technical English, so they get our words; closing its prompt is no fault.
+    if (!(error instanceof DOMException)) {
       appStore.showError(extractErrorMessage(error, t('profile.passkey.addFailed')))
+    } else if (error.name !== 'NotAllowedError') {
+      appStore.showError(t(error.name === 'InvalidStateError' ? 'profile.passkey.alreadyAdded' : 'profile.passkey.addFailed'))
     }
   } finally {
     busy.value = false

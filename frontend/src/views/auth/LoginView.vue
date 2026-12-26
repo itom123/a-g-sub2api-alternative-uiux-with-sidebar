@@ -597,10 +597,10 @@ async function handlePasskeyLogin(): Promise<void> {
     const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
     await router.push(redirectTo)
   } catch (error: unknown) {
-    const fallback = error instanceof DOMException && error.name === 'NotAllowedError'
-      ? t('auth.passkeyCancelled')
-      : t('auth.passkeyFailed')
-    errorMessage.value = extractI18nErrorMessage(error, t, 'auth.errors', fallback)
+    // The browser's own faults carry technical English; only the server's answers are worth passing on.
+    errorMessage.value = error instanceof DOMException
+      ? t(error.name === 'NotAllowedError' ? 'auth.passkeyCancelled' : 'auth.passkeyFailed')
+      : extractI18nErrorMessage(error, t, 'auth.errors', t('auth.passkeyFailed'))
     appStore.showError(errorMessage.value)
   } finally {
     if (actionCaptchaEnabled.value) {

@@ -120,6 +120,7 @@ require_text frontend/src/utils/ccswitchImport.ts "configuredCcSwitchRoutes" "cr
 require_text frontend/src/components/user/dashboard/UserDashboardStats.vue "UserDashboardBalanceWarning" "dashboard retains personalized service notices"
 require_text frontend/src/views/user/SubscriptionsView.vue "UserDashboardBalanceWarning" "subscriptions retain personalized service notices"
 require_text frontend/src/components/user/dashboard/__tests__/UserDashboardBalanceWarning.spec.ts "draws nothing for a wallet charge" "a single wallet charge stays out of the account notices"
+require_text frontend/src/components/user/profile/TotpSetupModal.vue "profile.totp.openApp" "a phone can hand the 2FA account to its authenticator app"
 
 # 11. One-time removal of existing subscription daily spending caps.
 daily_migration=backend/migrations/900_fork_remove_subscription_daily_limits.sql

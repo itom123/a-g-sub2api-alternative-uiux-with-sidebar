@@ -88,6 +88,13 @@ server:
 # or port), while RP origins are exact browser origins.
 # Passkey 在生产环境要求 HTTPS。RP ID 只填写域名（不含协议和端口），RP origins
 # 填写浏览器访问使用的完整 Origin。
+# Every passkey is tied to rp_id: changing it later makes all registered passkeys
+# useless. A parent domain covers every listed origin below it.
+# 所有 Passkey 都与 rp_id 绑定，之后更改会使已注册的 Passkey 全部失效；填写上级域名可覆盖
+# 下方列出的各个子域名。
+# The switch in the admin settings must also be on; a deployment that ran without
+# this block may have stored it as off.
+# 管理后台的开关也需开启；此前未配置过的部署可能已将其保存为关闭。
 webauthn:
   enabled: false
   rp_display_name: "AG_>"
