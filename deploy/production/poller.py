@@ -40,6 +40,8 @@ ACTIVATION_START = (5, 30)
 ACTIVATION_END = (6, 30)
 OVERRIDE_NAME = 'ACTIVATION-OVERRIDE.json'
 MAX_OVERRIDE_SECONDS = 3600
+# A candidate outside the window is normally still being checked or packaged.
+NOT_READY = ('checks-not-green', 'production-release-not-ready', 'superseded-candidate')
 
 
 class Failure(RuntimeError):
@@ -405,6 +407,12 @@ class Poller:
         return self.status('deferred', commit=sha, reason='outside-activation-window',
                            activation_gate=decision)
 
+    def canary_retry_after(self):
+        """A failed rehearsal gets a second chance when the window opens; a failure
+        inside the window waits a day."""
+        gate = activation_window(self.clock())
+        return self.clock() + 86400 if gate['allowed'] else gate['next_activation_at']
+
     def stage(self, sha):
         release = self.api.release(sha)
         require(release is not None and not release.get('draft') and release.get('tag_name') == 'production-' + sha,
@@ -550,7 +558,7 @@ class Poller:
         if phase in ('canary_started', 'prepared'):
             root = Path(operation['canary_root'])
             if (root / 'failure.json').exists():
-                self.operation(phase='canary_failed', retry_after=self.clock() + 86400)
+                self.operation(phase='canary_failed', retry_after=self.canary_retry_after())
                 return self.status('canary-failed', commit=operation['sha'])
             if not (root / 'prepare-receipt.json').exists():
                 return self.status('canary-pending-inspection', commit=operation['sha'])
@@ -571,6 +579,7 @@ class Poller:
                 # A canary may finish after 06:30. Release its prepared lock;
                 # never keep a controller armed until tomorrow's window.
                 cli(root / 'controller.py', ['close-untouched', '--attempt', receipt['attempt']], timeout=90)
+                self.operation(rehearsed=operation['sha'])
                 return self.defer_activation(operation['sha'], decision)
             # Durable activation intent precedes invocation. An exception or
             # crash after this point is reconciled exclusively through status.
@@ -599,20 +608,19 @@ class Poller:
                 return self.settled_status('up-to-date', commit=sha)
             if operation.get('sha') == sha and operation.get('retry_after', 0) > self.clock():
                 return self.status('candidate-blocked', commit=sha, reason=operation.get('reason', operation.get('phase')))
-            # Waiting candidates need only the normal main-SHA lookup. Hashing
-            # the installed binary/frontend on every deferred poll is wasteful;
-            # the full safety gate still runs before any preparation/activation.
+            # Outside the window a candidate is rehearsed once: the same gates and the
+            # same trial, closed untouched afterwards. A fault then shows hours before
+            # the window and not inside it. After that, waiting needs only the main-SHA
+            # lookup, and the window runs every gate and a fresh trial again.
             decision = self.activation_permission(sha)
-            if not decision['allowed']:
+            rehearsal = not decision['allowed']
+            if rehearsal and operation.get('rehearsed') == sha:
                 return self.defer_activation(sha, decision)
             self.operation(sha=sha, phase='checking', started_at=self.clock(), activation_gate=None)
             try:
                 self.gate_current(sha)
                 require(self.api.is_descendant(installed['source_commit'], sha), 'candidate-not-descendant-of-installed')
                 current = verify_baseline(self.app, installed)
-                decision = self.activation_permission(sha)
-                if not decision['allowed']:
-                    return self.defer_activation(sha, decision)
                 stage, package, manifest, deployment = self.stage(sha)
                 self.gate_current(sha)
                 baseline_path = stage / 'host-baseline.json'
@@ -644,11 +652,17 @@ class Poller:
                         # Keep the daily backoff and the underlying reason; a failed canary
                         # must not be retried every 15 minutes under a generic "blocked".
                         self.operation(phase='canary_failed', reason='canary-failed', detail=reason,
-                                       retry_after=self.clock() + 86400)
+                                       retry_after=self.canary_retry_after())
                         current_op = read_json(self.operation_path)
                 if current_op.get('phase') not in ('activation_started', 'activation_pending', 'canary_started', 'prepared',
                                                    'canary_failed'):
-                    self.operation(phase='blocked', reason=reason, retry_after=self.clock() + 900)
+                    retry = self.clock() + 900
+                    if rehearsal:
+                        # Never let this wait reach into the window.
+                        retry = min(retry, decision['next_activation_at'])
+                    self.operation(phase='blocked', reason=reason, retry_after=retry)
+                    if rehearsal and reason in NOT_READY:
+                        return self.status('deferred', commit=sha, reason=reason, activation_gate=decision)
                 raise
 
 

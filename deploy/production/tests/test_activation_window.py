@@ -3,6 +3,7 @@ from datetime import datetime
 import json
 import os
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -110,7 +111,7 @@ class ActivationBoundaryTests(unittest.TestCase):
         self.now = stamp('2026-12-10T12:00:00+08:00')
         self.api = fixtures.FakeAPI()
         self.worker = poller.Poller({'schema': 1, 'repository': fixtures.REPO,
-                                     'app_root': str(self.app), 'enabled': True,
+                                     'app_root': str(self.app), 'enabled': True, 'public_base': 'https://example.test',
                                      'retention_enabled': False}, self.api, clock=lambda: self.now)
         poller.save(self.worker.installed_path, {'source_commit': OLD})
 
@@ -120,13 +121,72 @@ class ActivationBoundaryTests(unittest.TestCase):
         return self.worker.operation(phase='prepared', sha=NEW, canary_root=str(root),
                                      package_root=str(self.app/'package'), stage=str(self.app))
 
+    def rehearsed(self, sha=NEW):
+        self.worker.operation(sha=sha, phase='deferred', rehearsed=sha, retry_after=0)
+
+    def trial(self, outcome):
+        """Run once() with a stand-in for the package and for every command."""
+        stage = self.state/'packages'/NEW; stage.mkdir(parents=True, exist_ok=True)
+        home = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, home)
+        calls = []
+        def command(script, args, **kwargs):
+            calls.append(Path(script).name if Path(script).name != 'controller.py' else args[0])
+            if Path(script).name == 'prepare_canary.py':
+                root = Path(args[args.index('--root')+1]); root.mkdir()
+                if outcome == 'failed':
+                    poller.save(root/'failure.json', {'status': 'failed'})
+                    raise poller.Failure('protected-command-failed')
+                poller.save(root/'prepare-receipt.json', {'state': 'prepared', 'attempt': '/synthetic/attempt'})
+            return {}
+        with mock.patch.object(poller.Path, 'home', return_value=home), \
+                mock.patch.object(poller, 'verify_baseline', return_value={}), \
+                mock.patch.object(self.api, 'is_descendant', return_value=True), \
+                mock.patch.object(self.worker, 'stage',
+                                  return_value=(stage, stage/'payload', {}, {'archive_sha256': 'd'*64})), \
+                mock.patch.object(poller, 'cli', side_effect=command):
+            try:
+                result = self.worker.once()
+            except poller.Failure as failure:
+                result = str(failure)
+        return result, calls
+
+    def test_candidate_is_rehearsed_once_before_the_window(self):
+        result, calls = self.trial('passed')
+        self.assertEqual(result['state'], 'deferred')
+        self.assertEqual(calls, ['prepare_canary.py', 'close-untouched'])
+        self.api.calls.clear()
+        self.assertEqual(self.trial('passed')[1], [])
+        self.assertEqual(self.api.calls, ['main'])
+
+    def test_failed_rehearsal_shows_early_and_is_tried_again_at_the_opening(self):
+        self.assertEqual(self.trial('failed'), ('protected-command-failed', ['prepare_canary.py']))
+        operation = poller.read_json(self.worker.operation_path)
+        self.assertEqual(operation['phase'], 'canary_failed')
+        opening = stamp('2026-12-11T05:30:00+08:00')
+        self.assertEqual(operation['retry_after'], opening)
+        self.now = opening-1
+        result, calls = self.trial('passed')
+        self.assertEqual((result['state'], result['reason'], calls), ('candidate-blocked', 'canary-failed', []))
+        self.now = opening
+        with mock.patch.object(self.worker, 'finish', return_value={'state': 'activation-pending'}):
+            self.assertEqual(self.trial('passed')[1], ['prepare_canary.py', 'activate_prepared.py'])
+
+    def test_unfinished_checks_before_the_window_are_ordinary_waiting(self):
+        self.api.green = False
+        self.now = stamp('2026-12-11T05:25:00+08:00')
+        result, calls = self.trial('passed')
+        self.assertEqual((result['state'], result['reason'], calls), ('deferred', 'checks-not-green', []))
+        self.assertEqual(poller.read_json(self.worker.operation_path)['retry_after'],
+                         stamp('2026-12-11T05:30:00+08:00'))
+
     def override(self, expires=None):
         poller.save(self.state/poller.OVERRIDE_NAME, {
             'schema': 1, 'source_commit': NEW, 'approved_by': 'owner',
             'approval_id': 'SYNTHETIC-F3', 'issued_at': self.now-10,
             'expires_at': expires if expires is not None else self.now+300})
 
-    def test_outside_window_defers_before_staging_without_backoff_or_alert_error(self):
+    def test_rehearsed_candidate_waits_without_staging_backoff_or_alert_error(self):
+        self.rehearsed()
         with mock.patch.object(poller, 'verify_baseline') as baseline, \
                 mock.patch.object(self.worker, 'stage') as stage:
             result = self.worker.once()
@@ -139,6 +199,7 @@ class ActivationBoundaryTests(unittest.TestCase):
         self.assertEqual(poller.read_json(self.state/'status.json')['state'], 'deferred')
 
     def test_deferred_then_next_window_runs_all_gates_and_reaches_stage(self):
+        self.rehearsed()
         self.assertEqual(self.worker.once()['state'], 'deferred')
         self.now = stamp('2026-12-11T05:30:00+08:00')
         self.api.calls.clear()
@@ -153,14 +214,16 @@ class ActivationBoundaryTests(unittest.TestCase):
         self.assertIn(('gate', NEW), self.api.calls)
 
     def test_pausing_a_deferred_candidate_avoids_all_network_requests(self):
+        self.rehearsed()
         self.assertEqual(self.worker.once()['state'], 'deferred')
         (self.state/'PAUSED').touch(); self.api.calls.clear()
         self.assertEqual(self.worker.once()['state'], 'paused')
         self.assertEqual(self.api.calls, [])
 
     def test_main_advancing_while_deferred_gates_only_latest_descendant(self):
+        self.rehearsed()
         self.assertEqual(self.worker.once()['state'], 'deferred')
-        latest = '3'*40; self.api.main = latest
+        latest = '3'*40; self.api.main = latest; self.rehearsed(latest)
         result = self.worker.once()
         self.assertEqual(result['commit'], latest)
         self.now = stamp('2026-12-11T05:30:00+08:00'); self.api.calls.clear()
@@ -175,7 +238,7 @@ class ActivationBoundaryTests(unittest.TestCase):
         self.assertNotIn(('gate', NEW), self.api.calls)
 
     def test_override_for_previous_main_does_not_authorize_advanced_main(self):
-        self.override(); self.api.main = '3'*40
+        self.override(); self.api.main = '3'*40; self.rehearsed('3'*40)
         with mock.patch.object(self.worker, 'stage') as stage:
             result = self.worker.once()
         stage.assert_not_called()
@@ -184,6 +247,7 @@ class ActivationBoundaryTests(unittest.TestCase):
         self.assertEqual(self.api.calls, ['main'])
 
     def test_main_returns_zero_for_deferred_state(self):
+        self.rehearsed()
         config = self.app/'config.json'; poller.save(config, {})
         with mock.patch.object(poller.sys, 'argv', ['poller.py', '--config', str(config)]), \
                 mock.patch.object(poller.sys, 'platform', 'darwin'), \
