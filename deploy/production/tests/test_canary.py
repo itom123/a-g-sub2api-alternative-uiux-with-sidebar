@@ -211,8 +211,9 @@ class FakeCanary(m.Canary):
         if 'UPDATE security_secrets' in query:
             assert "key='jwt_secret'" in query and self.jwt in query and db == 'canary'
             return '0' if self.fault == 'jwt_secret_missing' else '1'
-        if 'SELECT value FROM settings' in query:
-            return 'PRIVATE-RESTORED-ADMIN-KEY'
+        if 'admin_api_key' in query:
+            # Production may have no admin key, and the trial must not borrow one.
+            assert query.startswith('INSERT INTO settings') and self.admin_key in query and db == 'canary'
         if 'count(*) FROM payment_orders' in query:
             return '6|7' if self.fault == 'order_created' and self.blocked else self.order_count
         return ''
@@ -253,8 +254,9 @@ class Harness(unittest.TestCase):
         self.assertEqual(['new', 'old'], [label for label, path, *_ in worker.reads if path == '/health'])
         self.assertTrue(any('same-platform' not in q and "'active'" in q and 'user_subscriptions' in q for q in worker.queries))
         serialized = (worker.root / 'evidence.json').read_text() + (worker.root / 'canary-result.json').read_text()
-        for secret in ('NEVER-PRINT-ME', 'PRIVATE-RESTORED-ADMIN-KEY', worker.password, worker.jwt):
+        for secret in ('NEVER-PRINT-ME', worker.admin_key, worker.password, worker.jwt):
             self.assertNotIn(secret, serialized)
+        self.assertEqual(1, sum('admin_api_key' in q for q in worker.queries))
         self.assertFalse(any('schema_migrations SET' in q or 'INSERT INTO schema_migrations' in q for q in worker.queries))
         for _, _, env in worker.commands:
             if env.get('PGPASSWORD') == 'NEVER-PRINT-ME':
