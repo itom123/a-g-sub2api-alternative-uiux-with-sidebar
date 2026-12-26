@@ -113,6 +113,7 @@ export default {
         raise: '数值 −1：更优先使用',
         lower: '数值 +1：更靠后使用',
         editHint: '点击直接输入；数值越小越优先',
+        autoHint: '按周用量自动调整；手动改的数值保留 24 小时',
         failed: '更新优先级失败'
       },
       groupCountTotal: '共 {count} 个分组',

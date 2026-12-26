@@ -1160,6 +1160,17 @@
             </template>
           </SetSection>
 
+          <!-- Account priorities follow the weekly pace -->
+          <SetSection :level="2" :title="t('admin.settings.autoPriority.title')" data-testid="auto-priority">
+            <template v-if="!autoPriorityCopy.lost" #right>
+              <Toggle :id="`${fieldId}-switch-auto-priority-form-enabled`" v-model="autoPriorityForm.enabled" compact :disabled="!autoPriorityCopy.ready" :aria-label="t('admin.settings.autoPriority.enabled')" />
+              <p class="input-hint">{{ t("admin.settings.autoPriority.enabledHint") }}</p>
+            </template>
+            <template #foot>
+              <SectionSave :lost="autoPriorityCopy.lost" :changed="autoPriorityCopy.changed" :saving="autoPrioritySaving" @save="saveAutoPrioritySettings" @retry="loadAutoPrioritySettings" />
+            </template>
+          </SetSection>
+
           <!-- Stream Timeout -->
           <SetSection data-own :level="2" :title="t('admin.settings.streamTimeout.title')">
             <template v-if="!streamTimeoutCopy.lost" #right>
@@ -3677,6 +3688,11 @@ const rateLimit429CooldownCopy = useSavedCopy(() => rateLimit429CooldownForm);
 const usageRenewalRecoverySaving = ref(false);
 const usageRenewalRecoveryForm = reactive({ enabled: true });
 const usageRenewalRecoveryCopy = useSavedCopy(() => usageRenewalRecoveryForm);
+
+// Account priorities by weekly pace
+const autoPrioritySaving = ref(false);
+const autoPriorityForm = reactive({ enabled: true });
+const autoPriorityCopy = useSavedCopy(() => autoPriorityForm);
 
 // Panel API Rate Limit 状态
 const panelRateLimitSaving = ref(false);
@@ -6874,6 +6890,33 @@ async function saveUsageRenewalRecoverySettings() {
   }
 }
 
+// Account priorities by weekly pace
+async function loadAutoPrioritySettings() {
+  autoPriorityCopy.wait();
+  try {
+    Object.assign(autoPriorityForm, await adminAPI.settings.getAutoPrioritySettings());
+    autoPriorityCopy.keep();
+  } catch (_error: unknown) {
+    autoPriorityCopy.lose();
+  }
+}
+
+async function saveAutoPrioritySettings() {
+  autoPrioritySaving.value = true;
+  try {
+    Object.assign(
+      autoPriorityForm,
+      await adminAPI.settings.updateAutoPrioritySettings({ enabled: autoPriorityForm.enabled }),
+    );
+    autoPriorityCopy.keep();
+    appStore.showSuccess(t("admin.settings.autoPriority.saved"));
+  } catch (error: unknown) {
+    appStore.showError(extractApiErrorMessage(error, t("admin.settings.autoPriority.saveFailed")));
+  } finally {
+    autoPrioritySaving.value = false;
+  }
+}
+
 // Rate Limit Cooldown (429) 方法
 async function loadRateLimit429CooldownSettings() {
   rateLimit429CooldownCopy.wait();
@@ -7560,6 +7603,7 @@ onMounted(() => {
   loadOverloadCooldownSettings();
   loadRateLimit429CooldownSettings();
   loadUsageRenewalRecoverySettings();
+  loadAutoPrioritySettings();
   loadPanelRateLimitSettings();
   loadStreamTimeoutSettings();
   loadRectifierSettings();

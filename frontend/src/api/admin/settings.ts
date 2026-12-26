@@ -1396,6 +1396,29 @@ export async function updateUsageRenewalRecoverySettings(
   return data;
 }
 
+// ==================== Auto Priority Settings ====================
+
+export interface AutoPrioritySettings {
+  enabled: boolean;
+}
+
+export async function getAutoPrioritySettings(): Promise<AutoPrioritySettings> {
+  const { data } = await apiClient.get<AutoPrioritySettings>(
+    "/admin/settings/auto-priority",
+  );
+  return data;
+}
+
+export async function updateAutoPrioritySettings(
+  settings: AutoPrioritySettings,
+): Promise<AutoPrioritySettings> {
+  const { data } = await apiClient.put<AutoPrioritySettings>(
+    "/admin/settings/auto-priority",
+    settings,
+  );
+  return data;
+}
+
 // ==================== Panel Rate Limit Settings ====================
 
 /**
@@ -1686,6 +1709,8 @@ export const settingsAPI = {
   updateRateLimit429CooldownSettings,
   getUsageRenewalRecoverySettings,
   updateUsageRenewalRecoverySettings,
+  getAutoPrioritySettings,
+  updateAutoPrioritySettings,
   getRegistrationEmailBlacklist,
   updateRegistrationEmailBlacklist,
   getPanelRateLimitSettings,
