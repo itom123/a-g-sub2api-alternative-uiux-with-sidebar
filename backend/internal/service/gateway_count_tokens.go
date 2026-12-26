@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/tidwall/gjson"
@@ -541,14 +542,38 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 		ctEnableFP, ctEnableMPT, _ = s.settingService.GetGatewayForwardingSettings(ctx)
 	}
 	var ctFingerprint *Fingerprint
-	if account.IsOAuth() && s.identityService != nil {
-		fp, err := s.identityService.GetOrCreateFingerprint(ctx, account.ID, clientHeaders)
-		if err == nil {
-			ctFingerprint = fp
-			if !ctEnableMPT {
+	var deviceSlot *config.DeviceSlotConfig
+	if account.IsOAuth() {
+		slotCfg, slotFP, slotErr := s.resolveDeviceSlot(account)
+		if slotErr != nil {
+			return nil, nil, slotErr
+		}
+		deviceSlot = slotCfg
+		if deviceSlot != nil && s.identityService == nil {
+			return nil, nil, fmt.Errorf("account %d uses device slot %q but identity service is unavailable", account.ID, deviceSlotName(account))
+		}
+		if deviceSlot != nil || s.identityService != nil {
+			var fp *Fingerprint
+			if deviceSlot != nil {
+				fp = slotFP
+				ctFingerprint = slotFP
+			} else {
+				cached, err := s.identityService.GetOrCreateFingerprint(ctx, account.ID, clientHeaders)
+				if err == nil {
+					fp = cached
+					ctFingerprint = cached
+				}
+			}
+			if fp != nil && (!ctEnableMPT || deviceSlot != nil) {
 				accountUUID := account.GetExtraString("account_uuid")
-				if accountUUID != "" && fp.ClientID != "" {
-					if newBody, err := s.identityService.RewriteUserIDWithMasking(ctx, body, account, accountUUID, fp.ClientID, fp.UserAgent); err == nil && len(newBody) > 0 {
+				deviceID, uaVersion, entrypoint := fp.ClientID, fp.UserAgent, ""
+				if deviceSlot != nil {
+					deviceID = deviceSlot.DeviceID
+					uaVersion = deviceSlot.UserAgent
+					entrypoint = deviceSlot.CCEntrypoint
+				}
+				if accountUUID != "" && deviceID != "" {
+					if newBody, err := s.identityService.RewriteUserIDWithMaskingAndEntrypoint(ctx, body, account, accountUUID, deviceID, uaVersion, entrypoint); err == nil && len(newBody) > 0 {
 						body = newBody
 					}
 				}
@@ -558,12 +583,15 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 
 	// Disabled fingerprint unification does not disable forced mimicry headers.
 	var billingFingerprint *Fingerprint
-	if ctEnableFP {
+	if ctEnableFP || deviceSlot != nil {
 		billingFingerprint = ctFingerprint
 	}
 	// 一致性铁律：同一次请求内只取一次 mimic UA，billing cc_version 与出站
 	// User-Agent 头共用这一个字符串（同 buildUpstreamRequest）。
 	ctMimicUserAgent := claude.DefaultUserAgent()
+	if deviceSlot != nil {
+		ctMimicUserAgent = deviceSlot.UserAgent
+	}
 	body = syncOAuthBillingHeader(body, ctMimicUserAgent, tokenType, mimicClaudeCode, billingFingerprint, clientHeaders.Get("User-Agent"))
 
 	// === 计算最终 anthropic-beta header（先于 body sanitize 与 CCH 签名）===
@@ -612,7 +640,7 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 	}
 
 	// OAuth 账号：应用指纹到请求头（受设置开关控制）
-	if ctEnableFP && ctFingerprint != nil {
+	if (ctEnableFP || deviceSlot != nil) && ctFingerprint != nil {
 		s.identityService.ApplyFingerprint(req, ctFingerprint)
 	}
 
@@ -630,6 +658,9 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 	// OAuth + mimic Claude Code：强制注入 CLI 指纹 header
 	if tokenType == "oauth" && mimicClaudeCode {
 		applyClaudeCodeMimicHeaders(req, false, ctMimicUserAgent)
+	}
+	if deviceSlot != nil && ctFingerprint != nil {
+		s.identityService.ApplyFingerprint(req, ctFingerprint)
 	}
 
 	// 写入最终 anthropic-beta header（Del 一次避免白名单透传值残留）

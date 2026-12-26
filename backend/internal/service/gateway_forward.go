@@ -273,11 +273,24 @@ func (s *GatewayService) Forward(ctx context.Context, c *gin.Context, account *A
 
 		normalizeOpts := claudeOAuthNormalizeOptions{}
 		if s.identityService != nil && c != nil {
-			fp, err := s.identityService.GetOrCreateFingerprint(ctx, account.ID, c.Request.Header)
-			if err == nil && fp != nil {
+			slot, slotFP, slotErr := s.resolveDeviceSlot(account)
+			if slotErr != nil {
+				return nil, slotErr
+			}
+			var fp *Fingerprint
+			if slot != nil {
+				fp = slotFP
+			} else {
+				var err error
+				fp, err = s.identityService.GetOrCreateFingerprint(ctx, account.ID, c.Request.Header)
+				if err != nil {
+					fp = nil
+				}
+			}
+			if fp != nil {
 				// metadata 透传开启时跳过 metadata 注入
 				_, mimicMPT, _ := s.settingService.GetGatewayForwardingSettings(ctx)
-				if !mimicMPT {
+				if !mimicMPT || slot != nil {
 					if metadataUserID := s.buildOAuthMetadataUserID(parsed, account, fp); metadataUserID != "" {
 						normalizeOpts.injectMetadata = true
 						normalizeOpts.metadataUserID = metadataUserID

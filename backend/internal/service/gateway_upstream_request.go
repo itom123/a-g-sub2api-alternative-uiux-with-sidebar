@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
@@ -97,28 +98,49 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 
 	// OAuth账号：应用统一指纹和metadata重写（受设置开关控制）
 	var fingerprint *Fingerprint
+	var deviceSlot *config.DeviceSlotConfig
 	enableFP, enableMPT := true, false
 	if s.settingService != nil {
 		enableFP, enableMPT, _ = s.settingService.GetGatewayForwardingSettings(ctx)
 	}
-	if account.IsOAuth() && s.identityService != nil {
-		// 1. 获取或创建指纹（包含随机生成的ClientID）
-		fp, err := s.identityService.GetOrCreateFingerprint(ctx, account.ID, clientHeaders)
-		if err != nil {
-			logger.LegacyPrintf("service.gateway", "Warning: failed to get fingerprint for account %d: %v", account.ID, err)
-			// 失败时降级为透传原始headers
-		} else {
-			if enableFP {
-				fingerprint = fp
+	if account.IsOAuth() {
+		slotCfg, slotFP, slotErr := s.resolveDeviceSlot(account)
+		if slotErr != nil {
+			return nil, nil, slotErr
+		}
+		deviceSlot = slotCfg
+		if deviceSlot != nil && s.identityService == nil {
+			return nil, nil, fmt.Errorf("account %d uses device slot %q but identity service is unavailable", account.ID, deviceSlotName(account))
+		}
+		if deviceSlot != nil || s.identityService != nil {
+			var fp *Fingerprint
+			if deviceSlot != nil {
+				fp = slotFP
+				fingerprint = slotFP
+			} else {
+				// 1. 获取或创建账号级指纹（包含随机生成的 ClientID）
+				var err error
+				fp, err = s.identityService.GetOrCreateFingerprint(ctx, account.ID, clientHeaders)
+				if err != nil {
+					logger.LegacyPrintf("service.gateway", "Warning: failed to get fingerprint for account %d: %v", account.ID, err)
+					fp = nil
+				} else if enableFP {
+					fingerprint = fp
+				}
 			}
 
-			// 2. 重写metadata.user_id（需要指纹中的ClientID和账号的account_uuid）
-			// 如果启用了会话ID伪装，会在重写后替换 session 部分为固定值
-			// 当 metadata 透传开启时跳过重写
-			if !enableMPT {
+			// 2. 重写 metadata.user_id。槽位绑定账号始终重写，使用槽位固定身份；
+			//    未绑定账号沿用全局开关：metadata 透传开启时跳过重写。
+			if fp != nil && (!enableMPT || deviceSlot != nil) {
 				accountUUID := account.GetExtraString("account_uuid")
-				if accountUUID != "" && fp.ClientID != "" {
-					if newBody, err := s.identityService.RewriteUserIDWithMasking(ctx, body, account, accountUUID, fp.ClientID, fp.UserAgent); err == nil && len(newBody) > 0 {
+				deviceID, uaVersion, entrypoint := fp.ClientID, fp.UserAgent, ""
+				if deviceSlot != nil {
+					deviceID = deviceSlot.DeviceID
+					uaVersion = deviceSlot.UserAgent
+					entrypoint = deviceSlot.CCEntrypoint
+				}
+				if accountUUID != "" && deviceID != "" {
+					if newBody, err := s.identityService.RewriteUserIDWithMaskingAndEntrypoint(ctx, body, account, accountUUID, deviceID, uaVersion, entrypoint); err == nil && len(newBody) > 0 {
 						body = newBody
 					}
 				}
@@ -130,6 +152,9 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 	// 请求体 x-anthropic-billing-header 的 cc_version 都源自这一个字符串，
 	// 避免运行期版本缓存翻转瞬间头/体版本自相矛盾（会被判非正版客户端）。
 	mimicUserAgent := claude.DefaultUserAgent()
+	if deviceSlot != nil {
+		mimicUserAgent = deviceSlot.UserAgent
+	}
 
 	// Mimicry may override the cached User-Agent later, even without a fingerprint.
 	body = syncOAuthBillingHeader(body, mimicUserAgent, tokenType, mimicClaudeCode, fingerprint, clientHeaders.Get("User-Agent"))
@@ -219,6 +244,11 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 	// （user-agent/x-stainless-*/x-app/Accept/x-stainless-helper-method/x-client-request-id）
 	if tokenType == "oauth" && mimicClaudeCode {
 		applyClaudeCodeMimicHeaders(req, reqStream, mimicUserAgent)
+	}
+	// Mimic headers use the built-in Linux/arm64 set. Re-apply the slot after that
+	// force step so OS, runtime, timeout, and retry values stay slot-specific.
+	if deviceSlot != nil && fingerprint != nil {
+		s.identityService.ApplyFingerprint(req, fingerprint)
 	}
 
 	// 写入最终 anthropic-beta header
