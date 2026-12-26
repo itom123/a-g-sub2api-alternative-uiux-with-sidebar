@@ -1583,3 +1583,19 @@ Owner, 25 December 2026. Group multipliers and plan prices stay hand-set.
 - DeepSeek has no peak price on Chinese public holidays. Add each year to `chinaPublicHolidays` when the State Council publishes it (about November).
 - `tools/price-check/check.py` runs once a day. It fails when the feed and a provider page differ, when a page cannot be read, or when the holiday list is out of date.
 - Guards: `TestPriceFeedIsNeverOverridden`, `TestOfficialPriceProvidersBillAtExactlyOne`, `deepseek_pricing_test.go`, `PricingEntryCard.noPriceCopy.spec.ts`, the price check.
+
+## 49. A quieter content audit that shows what it misses
+
+Owner, 25 December 2026.
+
+- **Refusals by the provider** (`cyber_policy`, `claude_safeguard`): every one is recorded. The user gets one email at the third refusal within 24 hours, and at most one in 24 hours (`content_moderation_refusal_notice.go`). An automatic ban is still sent at once.
+- The email gives the provider's reason as plain text, the name of the API key and the number of refusals. Templates edited in the admin page keep their own text; `api_key_name` and `refusal_count` are there to use.
+- **Reminders of the client:** only a closed `<system-reminder>` block is left out of the check. The text around it is checked. A tag that is never closed hides nothing, because a user can type one.
+- **Retries:** a check that meets a rate limit or an outage waits and is tried again, for at most 10 minutes (`content_moderation_retry.go`). The request body is not kept while it waits.
+- A check that is given up writes the warning `content_moderation.check_lost`. The alert metric `content_audit_lost_count` counts these, so an alert rule can report it.
+- **Daily counts** (`content_moderation_daily.go`) live in Redis for 40 days and hold numbers only: no text, no user. They show whether the audit runs and where a threshold belongs.
+
+**Rules that a merge can break without an error**
+- Do not skip a whole text block because it contains a reminder tag.
+- Do not reword `content_moderation.check_lost` in one place only: the alert reads that text.
+- Guards: `content_moderation_refusal_notice_test.go`, `content_moderation_retry_test.go`, `content_moderation_reminder_test.go`, `content_moderation_daily_test.go`.

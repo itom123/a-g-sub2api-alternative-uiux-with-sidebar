@@ -474,6 +474,10 @@ type ContentModerationRuntimeStatus struct {
 	LastCleanupAt                *time.Time                      `json:"last_cleanup_at,omitempty"`
 	LastCleanupDeletedHit        int64                           `json:"last_cleanup_deleted_hit"`
 	LastCleanupDeletedNonHit     int64                           `json:"last_cleanup_deleted_non_hit"`
+	Waiting                      int                             `json:"waiting"` // checks that wait for another try
+	Daily                        []ContentModerationDailyCounts  `json:"daily"`
+	ScoreSteps                   []float64                       `json:"score_steps"`
+	Scores                       []ContentModerationScoreReach   `json:"scores"`
 }
 
 type ContentModerationUnbanUserResult struct {
@@ -497,6 +501,8 @@ type ContentModerationRepository interface {
 	// excludeCyberPolicy 为 true 时额外排除 cyber_policy 行）。
 	CountFlaggedByUserSince(ctx context.Context, userID int64, since time.Time, excludeCyberPolicy bool) (int, error)
 	CleanupExpiredLogs(ctx context.Context, hitBefore time.Time, nonHitBefore time.Time) (*ContentModerationCleanupResult, error)
+	// CountUpstreamRefusals counts the user's upstream refusals since a time, and how many of them sent a notice.
+	CountUpstreamRefusals(ctx context.Context, userID int64, since time.Time) (refusals int, notices int, err error)
 	// UpdateLogEmailSent 回写邮件发送结果（F7：CreateLog 先行后补 EmailSent）。
 	UpdateLogEmailSent(ctx context.Context, id int64, sent bool) error
 	// SearchModerationAccounts 按审计分组范围模糊搜索排除账户候选。
@@ -511,6 +517,9 @@ type ContentModerationHashCache interface {
 	DeleteFlaggedInputHash(ctx context.Context, inputHash string) (bool, error)
 	ClearFlaggedInputHashes(ctx context.Context) (int64, error)
 	CountFlaggedInputHashes(ctx context.Context) (int64, error)
+	// AddDailyCounts and ListDailyCounts keep the numbers of the audit by day (content_moderation_daily.go).
+	AddDailyCounts(ctx context.Context, day string, counts map[string]int64) error
+	ListDailyCounts(ctx context.Context, days []string) (map[string]map[string]int64, error)
 }
 
 type ContentModerationService struct {
@@ -553,6 +562,12 @@ type ContentModerationService struct {
 	cleanCache               atomic.Pointer[moderationCleanCache]
 	cleanCacheTTL            time.Duration
 	inflightSync             singleflight.Group
+	refusalNoticeMu          sync.Mutex
+	retryMu                  sync.Mutex
+	retryTasks               []contentModerationTask
+	retryBytes               int
+	dailyMu                  sync.Mutex
+	dailyCounts              map[string]map[string]int64 // day, field: not yet written
 	// stopCh is closed by Stop; workers tracks the goroutines started by
 	// NewContentModerationService so Stop can wait for them to exit.
 	stopCh   chan struct{}
@@ -580,6 +595,8 @@ type contentModerationTask struct {
 	recordHash       bool
 	applySideEffects bool
 	enqueuedAt       time.Time
+	calls            int       // rounds that reached the engine and failed
+	retryAt          time.Time // not before this, after a failure
 }
 
 type contentModerationKeyHealth struct {
@@ -627,7 +644,7 @@ func NewContentModerationService(
 		stopCh:               make(chan struct{}),
 	}
 	if settingRepo != nil && repo != nil {
-		svc.workers.Add(svc.workerCount + 1)
+		svc.workers.Add(svc.workerCount + 2)
 		for i := 0; i < svc.workerCount; i++ {
 			go func(id int) {
 				defer svc.workers.Done()
@@ -637,6 +654,10 @@ func NewContentModerationService(
 		go func() {
 			defer svc.workers.Done()
 			svc.cleanupWorker()
+		}()
+		go func() {
+			defer svc.workers.Done()
+			svc.dailyCountsWorker()
 		}()
 	}
 	return svc
@@ -655,6 +676,8 @@ func (s *ContentModerationService) Stop() {
 	if s.stopCh != nil {
 		s.stopOnce.Do(func() { close(s.stopCh) })
 		s.workers.Wait()
+		s.countUnfinishedChecks()
+		s.flushDailyCounts(context.Background())
 	}
 	s.waitRuntimeRefresh()
 }
@@ -1122,6 +1145,7 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 			"group_id", contentModerationLogGroupID(input.GroupID),
 			"endpoint", input.Endpoint,
 			"protocol", input.Protocol)
+		s.recordLostCheck(input, "no_api_key", nil)
 		return allow, nil
 	}
 	if cfg.Mode == ContentModerationModeObserve {
@@ -1139,7 +1163,7 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 	return s.checkSync(ctx, input, cfg, content, hashText, nil, true), nil
 }
 
-func (s *ContentModerationService) checkSync(ctx context.Context, input ContentModerationCheckInput, cfg *ContentModerationConfig, content ContentModerationInput, hashText string, queueDelay *int, allowBlock bool) *ContentModerationDecision {
+func (s *ContentModerationService) checkSync(ctx context.Context, input ContentModerationCheckInput, cfg *ContentModerationConfig, content ContentModerationInput, hashText string, queueDelay *int, allowBlock bool, retry ...func(error) bool) *ContentModerationDecision {
 	allow := &ContentModerationDecision{Allowed: true, Action: ContentModerationActionAllow}
 	trackPreBlock := queueDelay == nil && allowBlock && cfg != nil && cfg.Mode == ContentModerationModePreBlock
 	if trackPreBlock {
@@ -1193,6 +1217,9 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 	}
 	latency := int(time.Since(start).Milliseconds())
 	if err != nil {
+		if len(retry) > 0 && retry[0](err) {
+			return allow
+		}
 		if trackPreBlock {
 			s.recordPreBlockSyncMetric(latency, ContentModerationActionError)
 		}
@@ -1211,6 +1238,7 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 		if queueDelay != nil {
 			s.asyncErrors.Add(1)
 		}
+		s.recordLostCheck(input, "engine_failed", err)
 		if cfg.RecordNonHits {
 			log := s.buildLog(input, cfg, ContentModerationActionError, false, "", 0, nil, content.ExcerptText(), &latency, queueDelay, err.Error())
 			log.EngineMeta = moderationAttemptMeta(cfg, content)
@@ -1220,6 +1248,7 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 	}
 
 	flagged, highestCategory, highestScore := evaluateModerationScores(result.CategoryScores, cfg.Thresholds)
+	s.countDailyCheck(result.CategoryScores, flagged)
 	if !flagged && hashText != "" && !nonReusable && s != nil {
 		s.storeCleanInputCache(hashText, evalDigest)
 	}
@@ -1441,6 +1470,7 @@ func (s *ContentModerationService) enqueueAsync(input ContentModerationCheckInpu
 	if s.queueDisabled() {
 		return
 	}
+	input.Body = nil // the text to check is in content; a waiting check must not hold the whole request
 	task := contentModerationTask{
 		input:      input,
 		content:    content,
@@ -1454,12 +1484,14 @@ func (s *ContentModerationService) enqueueAsync(input ContentModerationCheckInpu
 	}
 	slog.Warn("content_moderation.async_queue_full", "user_id", input.UserID, "endpoint", input.Endpoint, "queue_size", queueSize)
 	s.asyncDropped.Add(1)
+	s.recordLostCheck(input, "queue_full", nil)
 }
 
 func (s *ContentModerationService) enqueueRecord(input ContentModerationCheckInput, cfg *ContentModerationConfig, log *ContentModerationLog, inputHash string, recordHash bool, applySideEffects bool) {
 	if log == nil || s.queueDisabled() {
 		return
 	}
+	input.Body = nil
 	accepted, queueSize := s.enqueueTask(cfg, contentModerationTask{
 		input:            input,
 		inputHash:        inputHash,
@@ -1491,7 +1523,10 @@ func (s *ContentModerationService) worker(id int) {
 			continue
 		}
 		cfg := runtimeSnapshot.config
-		task, ok := s.dequeueAsyncTask(ctx, time.Second)
+		task, ok := s.takeDueRetry(time.Now())
+		if !ok {
+			task, ok = s.dequeueAsyncTask(ctx, time.Second)
+		}
 		if !ok {
 			cancel()
 			continue
@@ -1531,8 +1566,14 @@ func (s *ContentModerationService) worker(id int) {
 			s.asyncActive.Add(1)
 			defer s.asyncActive.Add(-1)
 			queueDelay := int(time.Since(task.enqueuedAt).Milliseconds())
-			_ = s.checkSync(ctx, task.input, cfg, task.content, task.inputHash, &queueDelay, false)
-			s.asyncProcessed.Add(1)
+			waiting := false
+			_ = s.checkSync(ctx, task.input, cfg, task.content, task.inputHash, &queueDelay, false, func(err error) bool {
+				waiting = s.retryLater(cfg, task, err)
+				return waiting
+			})
+			if !waiting {
+				s.asyncProcessed.Add(1)
+			}
 		}()
 	}
 }
@@ -1711,7 +1752,12 @@ func (s *ContentModerationService) GetStatus(ctx context.Context) (*ContentModer
 		t := time.Unix(unix, 0)
 		lastCleanupAt = &t
 	}
+	daily, scores := s.dailyStatus(ctx)
 	return &ContentModerationRuntimeStatus{
+		Waiting:                      s.waitingRetries(),
+		Daily:                        daily,
+		ScoreSteps:                   contentModerationScoreSteps,
+		Scores:                       scores,
 		Engine:                       cfg.Engine,
 		Enabled:                      cfg.Enabled,
 		RiskControlEnabled:           riskEnabled,
@@ -2015,12 +2061,11 @@ func (s *ContentModerationService) callModeration(ctx context.Context, cfg *Cont
 		attempts = maxContentModerationRetryCount + 1
 	}
 	trackLoad := len(trackKeyLoad) > 0 && trackKeyLoad[0]
-	var lastErr error
+	failed := &moderationCallError{err: errNoModerationAPIKey}
 	for attempt := 0; attempt < attempts; attempt++ {
 		key, ok := s.nextUsableAPIKey(cfg)
 		if !ok {
-			lastErr = errors.New("no moderation api key available")
-			break
+			break // failed keeps the reason of the last call, if there was one
 		}
 		if trackLoad {
 			s.beginModerationAPIKeyCall(key, cfg.Engine)
@@ -2040,7 +2085,7 @@ func (s *ContentModerationService) callModeration(ctx context.Context, cfg *Cont
 			s.finishModerationAPIKeyCall(key, latency, false, cfg.Engine)
 		}
 		s.markAPIKeyError(key, err.Error(), latency, httpStatus, cfg.Engine)
-		lastErr = err
+		failed = &moderationCallError{err: err, status: httpStatus, called: true}
 		if httpStatus == http.StatusBadRequest {
 			break
 		}
@@ -2054,7 +2099,7 @@ func (s *ContentModerationService) callModeration(ctx context.Context, cfg *Cont
 		case <-time.After(wait):
 		}
 	}
-	return nil, lastErr
+	return nil, failed
 }
 
 func (s *ContentModerationService) callModerationOnceWithInput(ctx context.Context, cfg *ContentModerationConfig, apiKey string, input any, httpStatus *int) (*moderationAPIResult, error) {
@@ -3385,7 +3430,8 @@ type CyberPolicyRecordInput struct {
 }
 
 // RecordCyberPolicyEvent 把一次 cyber_policy / claude_safeguard 事件写入风控中心日志、
-// 计入违规计数、并给用户发邮件。当前请求已由 gateway 透传给用户；本方法仅做事后记录/通知/计数。
+// 计入违规计数；24 小时内累计达到 3 次才给用户发一次邮件（见 notifyUpstreamRefusals）。
+// 当前请求已由 gateway 透传给用户；本方法仅做事后记录/通知/计数。
 // 受 risk_control_enabled 总开关和内容审核 group/model scope 约束，
 // 不受内容审核 Enabled/Mode/sample 约束。
 func (s *ContentModerationService) RecordCyberPolicyEvent(ctx context.Context, in CyberPolicyRecordInput) {
@@ -3467,37 +3513,30 @@ func (s *ContentModerationService) RecordCyberPolicyEvent(ctx context.Context, i
 		logPersisted = false
 		slog.Warn("content_moderation.cyber_create_log_failed", "user_id", in.UserID, "error", err)
 	}
-	emailSent := false
-	if !in.LogOnly && s.emailService != nil && strings.TrimSpace(log.UserEmail) != "" {
-		if err := s.sendCyberPolicyEmail(ctx, log); err != nil {
-			slog.Warn("content_moderation.cyber_email_failed", "user_id", in.UserID, "error", err)
-		} else {
-			emailSent = true
-		}
-		if autoBanned {
-			if err := s.sendAccountDisabledEmail(ctx, cfg, log); err != nil {
-				slog.Warn("content_moderation.cyber_ban_email_failed", "user_id", in.UserID, "error", err)
-			} else {
-				emailSent = true
+	s.countDaily(contentModerationDailyRefused, 1)
+	if in.LogOnly || s.emailService == nil || strings.TrimSpace(log.UserEmail) == "" {
+		return
+	}
+	// A closed account is always told at once, and that email says why.
+	if autoBanned {
+		if err := s.sendAccountDisabledEmail(ctx, cfg, log); err != nil {
+			slog.Warn("content_moderation.cyber_ban_email_failed", "user_id", in.UserID, "error", err)
+		} else if logPersisted {
+			if err := s.repo.UpdateLogEmailSent(ctx, log.ID, true); err != nil {
+				slog.Warn("content_moderation.cyber_update_email_sent_failed", "log_id", log.ID, "error", err)
 			}
 		}
+		return
 	}
-	if logPersisted && emailSent {
-		if err := s.repo.UpdateLogEmailSent(ctx, log.ID, true); err != nil {
-			slog.Warn("content_moderation.cyber_update_email_sent_failed", "log_id", log.ID, "error", err)
-		}
+	if logPersisted {
+		s.notifyUpstreamRefusals(ctx, log, in.UpstreamMessage)
 	}
 }
 
-func (s *ContentModerationService) sendCyberPolicyEmail(ctx context.Context, log *ContentModerationLog) error {
+func (s *ContentModerationService) sendCyberPolicyEmail(ctx context.Context, log *ContentModerationLog, reason string, refusals int) error {
 	siteName := s.siteName(ctx)
 	if s.emailService.notificationEmailService != nil {
-		variables := map[string]string{
-			"triggered_at":     log.CreatedAt.UTC().Format(time.RFC3339),
-			"model":            defaultContentModerationString(log.Model, "-"),
-			"group_name":       defaultContentModerationString(log.GroupName, "-"),
-			"upstream_message": defaultContentModerationString(log.Error, "-"),
-		}
+		variables := upstreamRefusalNoticeVariables(log, reason, refusals)
 		err := s.emailService.notificationEmailService.Send(ctx, NotificationEmailSendInput{
 			Event:          NotificationEmailEventCyberPolicyNotice,
 			RecipientEmail: log.UserEmail,
@@ -3516,5 +3555,5 @@ func (s *ContentModerationService) sendCyberPolicyEmail(ctx context.Context, log
 		slog.Warn("template cyber policy email failed; falling back", "err", err.Error())
 	}
 	subject := fmt.Sprintf("[%s] 网络安全策略拦截 / Cyber Policy Notice", sanitizeEmailHeader(siteName))
-	return s.emailService.SendEmail(ctx, log.UserEmail, subject, buildCyberPolicyNoticeEmailBody(siteName, log))
+	return s.emailService.SendEmail(ctx, log.UserEmail, subject, buildCyberPolicyNoticeEmailBody(siteName, log, reason, refusals))
 }

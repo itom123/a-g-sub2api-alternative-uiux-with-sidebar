@@ -511,6 +511,12 @@ require_text backend/internal/config/config.go '"gateway.stream_client_disconnec
 require_text deploy/production/poller.py "'release-not-published-by-workflow'" \
 	"production poller checks who published a release"
 
+# 49. The content audit says what it misses, and a refusal email is rare.
+require_text backend/internal/service/content_moderation_retry.go 'ContentModerationLostCheckMessage = "content_moderation.check_lost"' \
+	"a lost content check leaves a warning the alert can count"
+require_text backend/internal/service/ops_alert_evaluator_service.go 'content_audit_lost_count' "lost content checks can raise an alert"
+require_text frontend/src/views/admin/ops/components/OpsAlertRulesCard.vue 'content_audit_lost_count' "the lost check alert can be chosen in the rule editor"
+
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo
 else
@@ -586,6 +592,11 @@ else
 		# 9. OpenClaw worker cell status and WeChat login
 		backend/internal/openclawworker/worker_status_test.go
 		backend/internal/service/official_price_rate_test.go
+		# 49. A quieter content audit that shows what it misses
+		backend/internal/service/content_moderation_refusal_notice_test.go
+		backend/internal/service/content_moderation_retry_test.go
+		backend/internal/service/content_moderation_reminder_test.go
+		backend/internal/repository/content_moderation_daily_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
 		backend/internal/server/routes/glaud_session_test.go
 		backend/internal/openclawworker/worker_test.go
