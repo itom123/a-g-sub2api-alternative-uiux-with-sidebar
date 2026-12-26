@@ -258,6 +258,7 @@ require_text frontend/src/components/home/IpCheckTerminal.vue '<NetworkGlobe cla
 if grep -qE "cacheTTL|cache map" backend/internal/ipcheck/check.go backend/internal/ipcheck/route.go; then fail "the IP check keeps no results"; else ok "the IP check keeps no results"; fi
 require_text frontend/src/views/auth/RegisterView.vue 'data-testid="register-private-notice"' "registration states that AG_> is not open to the public"
 require_text frontend/src/views/auth/RegisterView.vue "if (!requirePrivateAck()) return" "no sign-up starts before the non-public confirmation"
+require_text frontend/src/views/auth/RegisterView.vue "injected?.invitation_code_enabled !== false" "the open-window notice shows only while no invitation code is needed (owner, 26 December)"
 for logo in frontend/public/logo.svg assets/logo.svg; do if grep -qF "M58 356L96 164H224" "$logo"; then fail "$logo is the owner's AG STUDIO mark, not the old blocky AG"; else ok "$logo is the owner's AG STUDIO mark, not the old blocky AG"; fi; done
 require_text frontend/src/components/common/CurrencyMenu.vue "useHeaderPanel(container)" "the exchange rate is a hover panel hanging from the header"
 require_text frontend/src/components/common/SubscriptionProgressMini.vue 'class="ag-meter" data-size="sm"' "the plan panel draws each window on the design system's meter"

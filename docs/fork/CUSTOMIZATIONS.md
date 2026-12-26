@@ -681,6 +681,11 @@ CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，�
   In the form, a required confirmation ("我是受邀成员，已知悉 … 不对外开放，仅供内部调试与学习使用"): neither the email
   sign-up nor any third-party sign-up starts until it is ticked. The wording states only what the owner stated; it makes no
   claim about payments or commercial terms.
+  - *Open window* (owner, 26 December 2026: "turn codes off and change wording in registration page"). While registration is
+    on and `invitation_code_enabled` is off, the notice says "限时开放注册 / 开放期间不需要邀请码" (`auth.openNotice`), with ink
+    squares instead of the warning marks. The required confirmation then covers the personal use of the account only. When
+    the administrator turns the codes on again, the notice of 6 December comes back without a release. Unknown settings show
+    the notice of 6 December. A tick given to one text does not count for the other.
 
 Guard tests: `backend/internal/ipcheck/check_test.go`, `route_test.go`, `components/home/__tests__/IpCheckTerminal.spec.ts`,
 `views/auth/__tests__/RegisterView.spec.ts`. The review server serves `/__ipcheck/<clean|caution|risky|unverified>`; the
