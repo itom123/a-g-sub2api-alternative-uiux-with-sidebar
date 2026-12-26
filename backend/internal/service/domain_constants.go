@@ -602,6 +602,9 @@ const (
 
 	// SettingKeyUsageRenewalRecoverySettings stores the switch for restoring usage-stopped accounts after a renewal.
 	SettingKeyUsageRenewalRecoverySettings = "usage_renewal_recovery_settings"
+
+	// SettingKeyAutoPrioritySettings stores the switch for setting account priorities by weekly pace.
+	SettingKeyAutoPrioritySettings = "auto_priority_settings"
 	// SettingKeyOpenAIImagesOAuthUnavailableCooldownSettings stores the cooldown applied when the OAuth image tool is unavailable.
 	SettingKeyOpenAIImagesOAuthUnavailableCooldownSettings = "openai_images_oauth_unavailable_cooldown_settings"
 	// SettingKeyOpenAIAPIKeyHealthBreakerSettings stores the opt-in OpenAI pool API-key breaker config.

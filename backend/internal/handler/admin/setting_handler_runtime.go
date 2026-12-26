@@ -201,6 +201,35 @@ func (h *SettingHandler) UpdateUsageRenewalRecoverySettings(c *gin.Context) {
 	response.Success(c, settings)
 }
 
+// GetAutoPrioritySettings 获取按周用量自动调整账号优先级的开关
+// GET /api/v1/admin/settings/auto-priority
+func (h *SettingHandler) GetAutoPrioritySettings(c *gin.Context) {
+	settings, err := h.settingService.GetAutoPrioritySettings(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, settings)
+}
+
+// UpdateAutoPrioritySettings 更新按周用量自动调整账号优先级的开关
+// PUT /api/v1/admin/settings/auto-priority
+func (h *SettingHandler) UpdateAutoPrioritySettings(c *gin.Context) {
+	var req struct {
+		Enabled *bool `json:"enabled" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	settings := service.AutoPrioritySettings{Enabled: *req.Enabled}
+	if err := h.settingService.SetAutoPrioritySettings(c.Request.Context(), settings); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, settings)
+}
+
 func (h *SettingHandler) GetOpenAIImagesOAuthUnavailableCooldownSettings(c *gin.Context) {
 	settings, err := h.settingService.GetOpenAIImagesOAuthUnavailableCooldownSettings(c.Request.Context())
 	if err != nil {

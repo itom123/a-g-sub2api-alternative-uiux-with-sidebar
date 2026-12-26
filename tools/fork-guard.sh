@@ -520,6 +520,10 @@ require_text backend/internal/service/wire.go 'service := NewUsageRenewalRecover
 require_text backend/internal/handler/admin/claude_reset_handler.go 'h.usageRenewal.RecoverAfterCoupon(ctx, id)' 'a Claude reset puts the account back to work'
 require_text frontend/src/views/admin/SettingsView.vue 'data-testid="usage-renewal-recovery"' 'admin settings keep the switch for restoring renewed accounts'
 
+# 51. Account priorities follow the weekly pace.
+require_text backend/internal/service/usage_renewal_recovery.go 's.balance(ctx)' 'priorities are set by weekly pace in the background'
+require_text frontend/src/views/admin/SettingsView.vue 'data-testid="auto-priority"' 'admin settings keep the switch for priorities by weekly pace'
+
 # 49. The content audit says what it misses, and a refusal email is rare.
 require_text backend/internal/service/content_moderation_retry.go 'ContentModerationLostCheckMessage = "content_moderation.check_lost"' \
 	"a lost content check leaves a warning the alert can count"
@@ -608,6 +612,7 @@ else
 		backend/internal/repository/content_moderation_daily_test.go
 		# 50. Renewed accounts
 		backend/internal/service/usage_renewal_recovery_test.go
+		backend/internal/service/usage_pace_priority_test.go
 		backend/internal/handler/admin/claude_reset_handler_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
 		backend/internal/server/routes/glaud_session_test.go
