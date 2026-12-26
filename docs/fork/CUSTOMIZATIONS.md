@@ -973,8 +973,9 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   `components/layout/extensionAccess.ts` (a remounted sidebar no longer shows 申请使用 …) and its scroll
   position is restored before the first paint. `NavigationProgress` is a 2px top line, not a full-screen `PageLoading`
   sheet; `PageLoading` sits in the content area and appears only after 200 ms. `index.html` applies the saved theme
-  before the first paint and draws the signed-in frame (sidebar edge, header rule) until the app mounts; its script
-  carries the `__CSP_NONCE_VALUE__` placeholder the Go server replaces per request.
+  before the first paint and draws the signed-in frame (sidebar edge, header rule) until the app mounts. The script is
+  `src/boot.js`; the build puts it into the head as `/assets/boot-<hash>.js`. It was inline until 25 December 2026, and the
+  live web server, which sends the page as a fixed file under a rule without a nonce, never let it run.
 - **Bar colours (owner, 6 December: "很多其他的loading bar都需要重新上色", above all 上游账号):** `.ag-usage-meter` fills
   are never plain ink. `UsageProgressBar.vue` judges each detailed window by its own thresholds (warn from 75% used or
   50% left, crit from 90% used or 20% left) and sets `data-tone`: teal healthy, orange warning, coral critical, with the
