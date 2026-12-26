@@ -407,7 +407,10 @@ func (s *GatewayService) applyClaudeCodeOAuthMimicryToBody(
 	normalizeOpts := claudeOAuthNormalizeOptions{}
 
 	if s.identityService != nil && c != nil && c.Request != nil {
-		slot, slotFP, _ := s.resolveDeviceSlot(account)
+		slot, slotFP, slotErr := s.resolveDeviceSlot(account)
+		if slotErr != nil {
+			return body
+		}
 		var fp *Fingerprint
 		if slot != nil {
 			fp = slotFP

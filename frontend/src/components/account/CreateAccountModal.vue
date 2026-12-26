@@ -704,6 +704,16 @@
               <SettingRow :label="t('admin.accounts.quotaControl.sessionIdMasking.label')" :hint="t('admin.accounts.quotaControl.sessionIdMasking.hint')" :control-id="`${fieldId}-switch-session-id-masking-enabled`">
                 <Toggle :id="`${fieldId}-switch-session-id-masking-enabled`" v-model="sessionIdMaskingEnabled" compact :aria-label="t('admin.accounts.quotaControl.sessionIdMasking.label')" />
               </SettingRow>
+              <SettingRow v-if="deviceSlots.length" :class="deviceSlotEnabled && 'account-beside'" :label="t('admin.accounts.quotaControl.deviceSlot.label')" :hint="t('admin.accounts.quotaControl.deviceSlot.hint')" :control-id="`${fieldId}-device-slot-enabled`">
+                <Toggle :id="`${fieldId}-device-slot-enabled`" v-model="deviceSlotEnabled" compact :aria-label="t('admin.accounts.quotaControl.deviceSlot.label')" />
+              </SettingRow>
+              <div v-if="deviceSlots.length && deviceSlotEnabled">
+                <label :for="`${fieldId}-device-slot`" class="input-label">{{ t('admin.accounts.quotaControl.deviceSlot.slot') }}</label>
+                <select :id="`${fieldId}-device-slot`" v-model="deviceSlot" class="input">
+                  <option value="">{{ t('admin.accounts.quotaControl.deviceSlot.unassigned') }}</option>
+                  <option v-for="slot in deviceSlots" :key="slot" :value="slot">{{ slot }}</option>
+                </select>
+              </div>
               <SettingRow :class="tlsFingerprintEnabled && 'account-beside'" :label="t('admin.accounts.quotaControl.tlsFingerprint.label')" :hint="t('admin.accounts.quotaControl.tlsFingerprint.hint')" :control-id="`${fieldId}-tls-fingerprint-enabled`">
                 <Toggle :id="`${fieldId}-tls-fingerprint-enabled`" v-model="tlsFingerprintEnabled" compact :aria-label="t('admin.accounts.quotaControl.tlsFingerprint.label')" />
               </SettingRow>
@@ -2039,6 +2049,9 @@ const tlsFingerprintEnabled = ref(false)
 const tlsFingerprintProfileId = ref<number | null>(null)
 const tlsFingerprintProfiles = ref<{ id: number; name: string }[]>([])
 const sessionIdMaskingEnabled = ref(false)
+const deviceSlots = ref<string[]>([])
+const deviceSlot = ref('')
+const deviceSlotEnabled = ref(false)
 const cacheTTLOverrideEnabled = ref(false)
 const cacheTTLOverrideTarget = ref<string>('5m')
 const customBaseUrlEnabled = ref(false)
@@ -2241,6 +2254,7 @@ const advancedInUse = computed(() => {
       key && anthropicPassthroughEnabled.value,
       key && anthropicAPIKeyAuthScheme.value !== 'x_api_key',
       seat && sessionIdMaskingEnabled.value,
+      seat && deviceSlotEnabled.value,
       seat && tlsFingerprintEnabled.value,
       seat && cacheTTLOverrideEnabled.value,
       seat && customBaseUrlEnabled.value
@@ -2257,6 +2271,7 @@ watch(
       adminAPI.tlsFingerprintProfiles.list()
         .then(profiles => { tlsFingerprintProfiles.value = profiles.map(p => ({ id: p.id, name: p.name })) })
         .catch(() => { tlsFingerprintProfiles.value = [] })
+      adminAPI.accounts.listDeviceSlots?.().then(slots => { deviceSlots.value = slots }).catch(() => { deviceSlots.value = [] })
       // Modal opened - fill related models
       allowedModels.value = [...getModelsByPlatform(form.platform)]
     } else if (wasOpen) {
@@ -2798,6 +2813,8 @@ const resetForm = () => {
   tlsFingerprintEnabled.value = false
   tlsFingerprintProfileId.value = null
   sessionIdMaskingEnabled.value = false
+  deviceSlot.value = ''
+  deviceSlotEnabled.value = false
   cacheTTLOverrideEnabled.value = false
   cacheTTLOverrideTarget.value = '5m'
   customBaseUrlEnabled.value = false
@@ -4447,6 +4464,7 @@ const handleAnthropicExchange = async (authCode: string) => {
     if (sessionIdMaskingEnabled.value) {
       extra.session_id_masking_enabled = true
     }
+    if (deviceSlotEnabled.value && deviceSlot.value) extra.device_slot = deviceSlot.value
 
     // Add cache TTL override settings
     if (cacheTTLOverrideEnabled.value) {
@@ -4572,6 +4590,7 @@ const handleCookieAuth = async (sessionKey: string) => {
         if (sessionIdMaskingEnabled.value) {
           extra.session_id_masking_enabled = true
         }
+        if (deviceSlotEnabled.value && deviceSlot.value) extra.device_slot = deviceSlot.value
 
         // Add cache TTL override settings
         if (cacheTTLOverrideEnabled.value) {

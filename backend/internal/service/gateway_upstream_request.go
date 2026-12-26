@@ -109,6 +109,11 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 			return nil, nil, slotErr
 		}
 		deviceSlot = slotCfg
+		if deviceSlot != nil {
+			if err := validateDeviceSlotMetadata(body); err != nil {
+				return nil, nil, err
+			}
+		}
 		if deviceSlot != nil && s.identityService == nil {
 			return nil, nil, fmt.Errorf("account %d uses device slot %q but identity service is unavailable", account.ID, deviceSlotName(account))
 		}

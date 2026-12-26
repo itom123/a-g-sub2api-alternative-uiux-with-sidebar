@@ -168,8 +168,6 @@ func defaultFingerprint() Fingerprint {
 		StainlessArch:           "arm64",
 		StainlessRuntime:        "node",
 		StainlessRuntimeVersion: "v24.3.0",
-		StainlessRetryCount:     "0",
-		StainlessTimeout:        "600",
 	}
 }
 

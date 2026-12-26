@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/tidwall/gjson"
 )
 
 // resolveDeviceSlot returns the fixed identity bound to an Anthropic OAuth/SetupToken
@@ -12,7 +13,7 @@ import (
 // fingerprint behavior. An explicit binding that cannot be resolved is an error so the
 // request never silently falls back to a different device identity.
 func (s *GatewayService) resolveDeviceSlot(account *Account) (*config.DeviceSlotConfig, *Fingerprint, error) {
-	if s == nil || s.cfg == nil || account == nil || !account.IsOAuth() {
+	if s == nil || s.cfg == nil || account == nil || !account.IsAnthropicOAuthOrSetupToken() {
 		return nil, nil, nil
 	}
 	name := deviceSlotName(account)
@@ -23,7 +24,24 @@ func (s *GatewayService) resolveDeviceSlot(account *Account) (*config.DeviceSlot
 	if !ok {
 		return nil, nil, fmt.Errorf("account %d references unknown device slot %q", account.ID, name)
 	}
+	if strings.TrimSpace(account.GetExtraString("account_uuid")) == "" {
+		return nil, nil, fmt.Errorf("account %d uses device slot %q without account_uuid", account.ID, name)
+	}
 	return &slot, fingerprintFromDeviceSlot(slot), nil
+}
+
+// validateDeviceSlotMetadata rejects an existing metadata.user_id that the
+// slot rewrite cannot understand. An absent value is valid because the mimic
+// path will create one from the slot identity.
+func validateDeviceSlotMetadata(body []byte) error {
+	value := gjson.GetBytes(body, "metadata.user_id")
+	if !value.Exists() || value.Type == gjson.Null || value.String() == "" {
+		return nil
+	}
+	if value.Type != gjson.String || ParseMetadataUserID(value.String()) == nil {
+		return fmt.Errorf("device slot requires a valid metadata.user_id")
+	}
+	return nil
 }
 
 func deviceSlotName(account *Account) string {

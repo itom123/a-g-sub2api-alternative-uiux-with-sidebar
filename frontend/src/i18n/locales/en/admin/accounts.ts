@@ -1292,6 +1292,12 @@ export default {
           label: 'Session ID masking',
           hint: 'Keeps the session ID in metadata.user_id for 15 minutes; the upstream sees one session.'
         },
+        deviceSlot: {
+          label: 'Device slot',
+          hint: 'Use a configured device identity for this Anthropic account.',
+          slot: 'Slot name',
+          unassigned: 'No device slot'
+        },
         cacheTTLOverride: {
           label: 'Cache TTL override',
           hint: 'Force all cache creation tokens to be billed as the selected TTL tier (5m or 1h)',

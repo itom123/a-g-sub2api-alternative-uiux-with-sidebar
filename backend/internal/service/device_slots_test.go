@@ -183,6 +183,37 @@ func TestBuildUpstreamRequestRejectsUnknownDeviceSlot(t *testing.T) {
 	require.Contains(t, err.Error(), `unknown device slot "missing-slot"`)
 }
 
+func TestBuildUpstreamRequestRejectsDeviceSlotWithoutAccountUUID(t *testing.T) {
+	c, body := deviceSlotTestRequest(t)
+	svc := &GatewayService{cfg: deviceSlotTestConfig(), identityService: NewIdentityService(&identityCacheStub{})}
+	account := &Account{ID: 42, Platform: PlatformAnthropic, Type: AccountTypeOAuth, Extra: map[string]any{"device_slot": "example-device"}}
+
+	_, _, err := svc.buildUpstreamRequest(context.Background(), c, account, body, "oauth-token", "oauth", "claude-haiku-4-5", false, false)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "without account_uuid")
+}
+
+func TestBuildUpstreamRequestRejectsMalformedDeviceSlotMetadata(t *testing.T) {
+	c, _ := deviceSlotTestRequest(t)
+	body := []byte(`{"model":"claude-haiku-4-5","metadata":{"user_id":"not-valid"},"messages":[{"role":"user","content":"hi"}]}`)
+	svc := &GatewayService{cfg: deviceSlotTestConfig(), identityService: NewIdentityService(&identityCacheStub{})}
+	account := &Account{ID: 42, Platform: PlatformAnthropic, Type: AccountTypeOAuth, Extra: map[string]any{"account_uuid": "acct-uuid", "device_slot": "example-device"}}
+
+	_, _, err := svc.buildUpstreamRequest(context.Background(), c, account, body, "oauth-token", "oauth", "claude-haiku-4-5", false, false)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "valid metadata.user_id")
+}
+
+func TestDeviceSlotDoesNotApplyToForeignOAuthPlatform(t *testing.T) {
+	account := &Account{ID: 42, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Extra: map[string]any{"account_uuid": "acct-uuid", "device_slot": "example-device"}}
+	svc := &GatewayService{cfg: deviceSlotTestConfig()}
+
+	slot, fp, err := svc.resolveDeviceSlot(account)
+	require.NoError(t, err)
+	require.Nil(t, slot)
+	require.Nil(t, fp)
+}
+
 func TestBuildOAuthMetadataUserIDSlotOverridesClaudeUserID(t *testing.T) {
 	svc := &GatewayService{cfg: deviceSlotTestConfig()}
 	account := &Account{
