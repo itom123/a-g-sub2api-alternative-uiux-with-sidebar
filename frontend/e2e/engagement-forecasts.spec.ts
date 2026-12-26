@@ -36,7 +36,7 @@ function customer(id: number, email: string, { condition, segment, payer = 'topu
     topups, topup_total: topups * 20, last_topup_at: topups ? ago(9) : null, typical_topup: 20, topup_hazard_today: hazard,
     forecast: { p_active_7d: use > 3 ? 0.99 : use / 3, p_active_30d: use > 1 ? 1 : 0.6, active_days_7d: use, active_days_30d: use * 4.2,
       topup_cdf: p, p_topup_1d: p[0]!, p_topup_7d: p[6]!, p_topup_7d_low: p[6]! * 0.8, p_topup_7d_high: Math.min(1, p[6]! * 1.15), p_topup_30d: p[29]!,
-      next_topup_days: hazard > 0.023 ? Math.log(0.5) / Math.log(1 - hazard) : null, topups_30d: hazard * 30, topup_amount_30d: interval(hazard * 30 * 20),
+      next_topup_days: hazard > 0.023 ? Math.log(0.5) / Math.log(1 - hazard) : null, topups_7d: hazard * 7, topups_30d: hazard * 30, topup_amount_30d: interval(hazard * 30 * 20),
       spend_7d: interval(daily * 7), spend_30d: interval(daily * 30), balance_spend_30d: interval(daily * 30), p_deplete_7d: runway !== null && runway < 7 ? 0.97 : 0.05, p_deplete_30d: 0.7, depletion_days: runway },
     drivers: [{ feature: 'balance', effect: balance < 5 ? 1.2 : -0.4, value: balance }, { feature: 'frequency', effect: 0.6, value: 6.2 }],
   }
@@ -51,7 +51,7 @@ const customers = [
   customer(15, 'campus.plan@example.test', { condition: 'steady', segment: 'settled', payer: 'subscriber', use: 6.1, daily: 4.2, balance: 3.1 }),
   customer(16, 'weekend.maker@example.test', { condition: 'steady', segment: 'convert', payer: 'trial', use: 4.4, daily: 0.6, balance: 4.8, topups: 0 }),
   customer(17, 'first.week@example.test', { condition: 'new', segment: 'convert', payer: 'trial', use: 5.1, daily: 0.9, balance: 5.2, topups: 0, change: null }),
-  customer(18, 'cooling.trial@example.test', { condition: 'cooling', segment: 'trial_over', payer: 'trial', use: 2.2, daily: 0.2, balance: 3.4, hazard: 0.004, topups: 0, change: [0.35, 0.9, 0.01] }),
+  customer(18, 'cooling.trial@example.test', { condition: 'cooling', segment: 'convert', payer: 'trial', use: 2.2, daily: 0.2, balance: 3.4, hazard: 0.004, topups: 0, change: [0.35, 0.9, 0.01] }),
   customer(19, 'silent.trial@example.test', { condition: 'quiet', segment: 'trial_over', payer: 'trial', use: 0.4, daily: 0.05, balance: 7.4, hazard: 0.001, idle: 19, topups: 0, change: null }),
   customer(20, 'gone.since.october@example.test', { condition: 'lapsed', segment: 'win_back', use: 0.1, daily: 0.01, balance: 0.6, hazard: 0.001, idle: 61, topups: 1, change: null }),
   customer(21, 'signed.up.only@example.test', { condition: 'not_started', segment: 'start', payer: 'trial', use: 0, daily: 0, balance: 1, hazard: 0, idle: null, topups: 0, change: null }),

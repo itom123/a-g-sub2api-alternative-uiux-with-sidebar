@@ -67,7 +67,8 @@ type Forecast struct {
 	PTopup30    float64   `json:"p_topup_30d"`
 	// NextTopupDays is the median wait for the next top-up, nil past the horizon.
 	NextTopupDays *float64 `json:"next_topup_days"`
-	// Topups30 and TopupAmount30 count every top-up in the horizon, not just the next.
+	// Topups7, Topups30 and TopupAmount30 count every top-up, not just the next.
+	Topups7       float64  `json:"topups_7d"`
 	Topups30      float64  `json:"topups_30d"`
 	TopupAmount30 Interval `json:"topup_amount_30d"`
 	// Spend7 and Spend30 are total spend; BalanceSpend30 what the balance pays of it.
@@ -141,6 +142,9 @@ func simulate(in forecastInput, m Models, c coefficients, perDraw, horizon int, 
 						w.topups++
 						credited += v
 						out.Topups30++
+						if k < week {
+							out.Topups7++
+						}
 						topped = true
 					}
 					w.exposure++
@@ -187,7 +191,7 @@ func simulate(in forecastInput, m Models, c coefficients, perDraw, horizon int, 
 		weekly = append(weekly, weekChance/float64(perDraw))
 	}
 	total := float64(n)
-	for _, v := range []*float64{&out.ActiveDays7, &out.ActiveDays30, &out.PActive7, &out.PActive30, &out.Topups30} {
+	for _, v := range []*float64{&out.ActiveDays7, &out.ActiveDays30, &out.PActive7, &out.PActive30, &out.Topups7, &out.Topups30} {
 		*v /= total
 	}
 	for k := range out.TopupCDF {

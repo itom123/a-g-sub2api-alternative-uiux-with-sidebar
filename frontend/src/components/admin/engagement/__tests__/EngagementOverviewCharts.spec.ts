@@ -13,8 +13,8 @@ vi.mock('vue-chartjs', async () => {
 })
 const overview = {
   customers: [
-    { condition: 'steady', profile: { segment: 'settled', value_class: 'A', value_share: 0.75 }, forecast: { topup_cdf: Array.from({ length: 30 }, (_, day) => (day + 1) / 30), spend_30d: { mean: 30 } } },
-    { condition: 'cooling', profile: { segment: 'recall', value_class: 'B', value_share: 0.25 }, forecast: { topup_cdf: Array(30).fill(0.2), spend_30d: { mean: 10 } } },
+    { condition: 'steady', profile: { segment: 'settled', value_class: 'A', value_share: 0.75 }, forecast: { topup_cdf: Array.from({ length: 30 }, (_, day) => (day + 1) / 30), topups_7d: 0.3, topups_30d: 1.4, spend_30d: { mean: 30 } } },
+    { condition: 'cooling', profile: { segment: 'recall', value_class: 'B', value_share: 0.25 }, forecast: { topup_cdf: Array(30).fill(0.2), topups_7d: 0.1, topups_30d: 0.6, spend_30d: { mean: 10 } } },
   ],
   summary: { active_7d: 1, expected_active_7d: 1.8 },
 } as EngagementOverview
@@ -29,6 +29,8 @@ describe('EngagementOverviewCharts', () => {
     expect(wrapper.get('[data-testid="engagement-horizon-30"]').attributes('aria-pressed')).toBe('false')
     expect(wrapper.findComponent({ name: 'ChartPlotStub' }).props('data').datasets[0].data).toHaveLength(7)
     expect(wrapper.get('[data-testid="engagement-curve-total"]').text()).toBe('0.4 people')
+    // Beside the customers, their payments: repeats count, over the same days.
+    expect(wrapper.findAll('[data-testid="engagement-forecast-chart"] dd')[1]!.text()).toBe('engagement.overview.times')
     // The axis names its first and its last day, at either horizon, and a point is read with its unit.
     const plot = wrapper.findComponent({ name: 'ChartPlotStub' })
     const days = () => { const axis = { ticks: [] as Array<{ value: number }> }; plot.props('options').scales.x.afterBuildTicks(axis); return axis.ticks.map((tick) => tick.value) }

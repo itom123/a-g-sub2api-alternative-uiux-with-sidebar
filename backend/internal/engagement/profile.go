@@ -19,8 +19,8 @@ const (
 	SegmentSettled   = "settled"    // paying, steady or new
 	SegmentRecall    = "recall"     // paying, cooling
 	SegmentWinBack   = "win_back"   // paying, quiet or lapsed
-	SegmentConvert   = "convert"    // never paid, in use
-	SegmentTrialOver = "trial_over" // never paid, cooling, quiet or lapsed
+	SegmentConvert   = "convert"    // never paid, in use (cooling still counts: they still come)
+	SegmentTrialOver = "trial_over" // never paid, quiet or lapsed
 	SegmentStart     = "start"      // never used AG
 
 	RhythmWorkdays = "workdays"
@@ -83,7 +83,7 @@ func segmentOf(payer, condition string) string {
 	switch {
 	case condition == ConditionNotStarted:
 		return SegmentStart
-	case payer == PayerTrial && inUse:
+	case payer == PayerTrial && (inUse || condition == ConditionCooling):
 		return SegmentConvert
 	case payer == PayerTrial:
 		return SegmentTrialOver

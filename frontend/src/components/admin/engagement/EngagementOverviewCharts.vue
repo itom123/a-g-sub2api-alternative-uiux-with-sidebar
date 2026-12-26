@@ -10,8 +10,9 @@
       </TitleCard>
       <template v-if="overview.customers.length">
         <div class="engagement-plot"><Line :data="chart" :options="options" :aria-label="t('engagement.overview.curve')" role="img" /></div>
-        <dl class="ag-rooms ag-figures" style="--ag-rooms: 1" aria-live="polite" :title="t('engagement.overview.curveNote')">
+        <dl class="ag-rooms ag-figures" style="--ag-rooms: 2" aria-live="polite" :title="t('engagement.overview.curveNote')">
           <div><dt>{{ t('engagement.overview.curveTotal', { days: horizon }) }}</dt><dd data-testid="engagement-curve-total">{{ t('engagement.people', { count: expected.toFixed(1) }) }}</dd></div>
+          <div><dt>{{ t('engagement.overview.curveCount', { days: horizon }) }}</dt><dd>{{ t('engagement.overview.times', { count: topups.toFixed(1) }) }}</dd></div>
         </dl>
       </template>
       <!-- Its place is the plot's, so the resting axis stands clear of the frame's line. -->
@@ -22,7 +23,7 @@
       <TitleCard :level="2" plain title-id="engagement-states-title" :title="t('engagement.overview.distribution')" />
       <ul class="engagement-states">
         <li v-for="state in states" :key="state.key">
-          <span class="badge" :class="conditionBadge(state.key)">{{ t(`engagement.conditions.${state.key}`) }}</span>
+          <span class="engagement-name" :data-widest="longest"><span class="badge" :class="conditionBadge(state.key)">{{ t(`engagement.conditions.${state.key}`) }}</span></span>
           <span class="ag-meter" aria-hidden="true"><span class="ag-meter-track"><span class="ag-meter-fill" :style="{ width: `${state.share * 100}%` }" /></span></span>
           <strong>{{ state.count }}</strong>
           <span>{{ percent(state.share) }}</span>
@@ -50,7 +51,7 @@
       <TitleCard :level="2" plain title-id="engagement-segments-title" :title="t('engagement.overview.segments')" />
       <ul class="engagement-states">
         <li v-for="group in groups" :key="group.key">
-          <span>{{ t(`engagement.segments.${group.key}`) }}</span>
+          <span class="engagement-name" :data-widest="longest">{{ t(`engagement.segments.${group.key}`) }}</span>
           <span class="ag-meter" aria-hidden="true"><span class="ag-meter-track"><span class="ag-meter-fill" :style="{ width: `${group.share * 100}%` }" /></span></span>
           <strong>{{ group.count }}</strong>
           <span>{{ percent(group.share) }}</span>
@@ -72,7 +73,7 @@ import { Line } from '@/components/charts/runtime'
 import EmptyState from '@/components/common/EmptyState.vue'
 import TitleCard from '@/components/common/TitleCard.vue'
 import type { EngagementOverview } from '@/api/admin/engagement'
-import { conditionBadge, conditionBreakdown, cumulativeTopups, matchesFilter, percent, pinTicks, segmentBreakdown, spendConcentration, valueClassShare } from './engagement'
+import { conditionBadge, conditionBreakdown, cumulativeTopups, matchesFilter, percent, pinTicks, segmentBreakdown, spendConcentration, valueClassShare, widest } from './engagement'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip)
 
@@ -81,8 +82,11 @@ const { t } = useI18n()
 const horizon = ref<7 | 30>(30)
 const path = computed(() => cumulativeTopups(props.overview.customers, horizon.value))
 const expected = computed(() => path.value.at(-1) ?? 0)
+const topups = computed(() => props.overview.customers.reduce((sum, { forecast }) => sum + (horizon.value === 7 ? forecast.topups_7d : forecast.topups_30d), 0))
 const states = computed(() => conditionBreakdown(props.overview.customers))
 const groups = computed(() => segmentBreakdown(props.overview.customers))
+/** Both lists give their names the room of the longest one, so the bars of all four rooms start on one line. */
+const longest = computed(() => widest(groups.value.map((group) => t(`engagement.segments.${group.key}`))))
 const fading = computed(() => props.overview.customers.filter((customer) => matchesFilter(customer, 'recall')).length)
 const converting = computed(() => props.overview.customers.filter((customer) => matchesFilter(customer, 'convert')).length)
 const concentration = computed(() => spendConcentration(props.overview.customers))
@@ -136,13 +140,14 @@ const shareOptions = computed(() => {
 :root body .engagement-horizon:hover:not(#ag) { text-decoration: underline; text-underline-offset: 5px; }
 :root body .engagement-horizon:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -5px; }
 /* One line per state: its name at the left wall, its share at the right, the bars on one scale between them. The names are as
-   wide as the longest in this language and the bars have the rest. */
+   wide as the longest of both lists in this language and the bars have the rest. */
 .engagement-states { display: grid; grid-template-columns: max-content minmax(0, 1fr) repeat(2, max-content); align-content: space-between; column-gap: var(--ag-space-05); margin: 0; padding: var(--ag-space-03) var(--ag-pad-room) var(--ag-pad-room); list-style: none; }
 .engagement-states > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: var(--ag-control); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
+.engagement-name::after { content: attr(data-widest); display: block; height: 0; visibility: hidden; white-space: nowrap; }
 /* Marks of three widths stand on one axis, so the names keep one left edge. */
 :root body .engagement-states .badge:not(#ag):not(#ag) { display: grid; grid-template-columns: 10px minmax(0, 1fr); justify-content: start; font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); }
 .engagement-states .badge::before { justify-self: center; }
 .engagement-states > li > :nth-child(n + 3) { text-align: right; }
 :root body .engagement-states > li > :last-child:not(#ag) { font-size: var(--ag-type-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
-@media (max-width: 767px) { .engagement-plot { min-height: 240px; } }
+@media (max-width: 767px) { .engagement-plot { min-height: 240px; } .engagement-states { column-gap: var(--ag-space-03); } }
 </style>

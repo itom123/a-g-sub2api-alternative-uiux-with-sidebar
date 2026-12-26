@@ -93,7 +93,8 @@ the share of the coming seven days the customer is expected to use AG on, 0–10
 Every label is a recorded fact or carries its evidence; without enough of it, it says so.
 
 - **Payer**: a subscription in force, top-ups, or not yet paid.
-- **Segment**: payer × state: 付费增长, 付费稳定, 付费降温, 付费沉睡, 试用活跃, 试用转冷, 从未使用. It says what a follow-up is for.
+- **Segment**: payer × state, in the state's own words: 付费 · 升温, 付费 · 平稳或新客, 付费 · 降温, 付费 · 沉睡或流失, 试用 · 在用 (cooling included:
+  they still come), 试用 · 沉睡或流失, 未启用. It says what a follow-up is for.
 - **Value class**: ABC by expected 30-day spend: A the first 80%, B the next 15%, C the rest.
 - **Rhythm**: workdays or weekends when one side sees a tenth more days of use with 90% certainty (Beta posteriors, at
   least 21 days known); else any day.
@@ -162,15 +163,15 @@ The page, navigation and document title are **积极度 / Engagement**.
 
 1. Four figures: customers expected to top up within 7 days, top-up amount and spend over 30 days with their 80% intervals,
    balances that run out within 7 days.
-2. Two pairs of twins: the top-up outlook (7 or 30 days; expected distinct customers, not payments) beside the seven
-   states, and the spend share (added up from the largest customer down) beside the segments.
-3. The customers: filters 全部, 可能充值, 余额告急, 需要回访, 可转化; search; the segment and value class under the address; the
+2. Two pairs of twins: the top-up outlook (7 or 30 days; the curve counts distinct customers, the figure beside their sum
+   counts payments) beside the seven states, and the spend share (added up from the largest customer down) beside the segments.
+3. The customers: filters 全部, 可能充值, 余额告急, 需要回访, 可转化; search; the way of paying and value class under the address; the
    state with the days of use expected this week; the chance's interval and reasons in its tooltip.
 4. A customer opens in a dialog with four views: 预测, 画像, 余额, 指标.
 5. 模型与可靠性, folded: the backtest with its intervals, the method, both regressions' coefficients ± standard error and the
    manual refit.
 
-Population figures stay independent of the table's filters. Failed reads keep the last overview and offer a retry.
+A forecast's chance stops at <1% and >99%: it is never certain. Population figures stay independent of the table's filters. Failed reads keep the last overview and offer a retry.
 
 Reference patterns were selected through **awesome-design-md** from the pinned
 [VoltAgent collection](https://github.com/VoltAgent/awesome-design-md/tree/dd50aa80080529ed23ef8e5a908e3fbd298ce625):

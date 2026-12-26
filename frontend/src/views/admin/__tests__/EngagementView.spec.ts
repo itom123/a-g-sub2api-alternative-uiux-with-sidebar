@@ -5,7 +5,7 @@ import type { EngagementCustomer, EngagementOverview } from '@/api/admin/engagem
 import { currencyRate } from '@/utils/currency'
 import EngagementView from '../EngagementView.vue'
 import {
-  conditionBadge, conditionBreakdown, cumulativeTopups, driverText, hoursRange, matchesFilter, nextTopupText, percent, rangeCny, runwayText, segmentBreakdown, spendConcentration, valueClassShare,
+  chance, conditionBadge, conditionBreakdown, cumulativeTopups, driverText, hoursRange, matchesFilter, nextTopupText, percent, rangeCny, runwayText, segmentBreakdown, spendConcentration, valueClassShare, widest,
 } from '@/components/admin/engagement/engagement'
 
 const { getOverview, refresh, getCustomer } = vi.hoisted(() => ({
@@ -52,7 +52,7 @@ function customer(overrides: Partial<EngagementCustomer> = {}): EngagementCustom
     forecast: {
       p_active_7d: 0.99, p_active_30d: 1, active_days_7d: 6, active_days_30d: 25.4,
       topup_cdf: Array.from({ length: 30 }, (_, k) => Math.min(0.9, 0.02 * (k + 1))), p_topup_1d: 0.02, p_topup_7d: 0.14, p_topup_7d_low: 0.08, p_topup_7d_high: 0.22, p_topup_30d: 0.6,
-      next_topup_days: 25.5, topups_30d: 0.9, topup_amount_30d: { mean: 18, p10: 0, p50: 20, p90: 40 },
+      next_topup_days: 25.5, topups_7d: 0.2, topups_30d: 0.9, topup_amount_30d: { mean: 18, p10: 0, p50: 20, p90: 40 },
       spend_7d: { mean: 10, p10: 4, p50: 9, p90: 17 }, spend_30d: { mean: 45, p10: 30, p50: 44, p90: 62 },
       balance_spend_30d: { mean: 45, p10: 30, p50: 44, p90: 62 }, p_deplete_7d: 0.05, p_deplete_30d: 0.7, depletion_days: 14,
     },
@@ -144,7 +144,7 @@ describe('EngagementView', () => {
     const wrapper = await mountPage()
     expect(wrapper.findAll('[data-test="row"]')).toHaveLength(3)
     expect(wrapper.get('[data-testid="engagement-p7-2"]').text()).toBe('81%')
-    expect(wrapper.findAll('[data-testid="engagement-profile"]').map((line) => line.text())[1]).toBe('engagement.profileLine{"segment":"engagement.segments.recall","value":"B"}')
+    expect(wrapper.findAll('[data-testid="engagement-profile"]').map((line) => line.text())[1]).toBe('engagement.profileLine{"payer":"engagement.payers.topup","value":"B"}')
     // What the chance rests on is said where the chance stands.
     expect(wrapper.get('[data-testid="engagement-p7-2"]').element.parentElement!.title.split('\n')).toEqual(
       ['engagement.stats.interval 70% – 90%', '↑ engagement.drivers.balance{"value":"¥8.40"}', '↑ engagement.drivers.frequency{"value":"6.2"}'])
@@ -210,6 +210,14 @@ describe('engagement formatting', () => {
     expect(states.find((state) => state.key === 'steady')?.count).toBe(2)
     expect(conditionBreakdown([]).every((state) => state.share === 0)).toBe(true)
     expect(segmentBreakdown([first, urgent, silent]).filter((group) => group.count).map((group) => group.key)).toEqual(['settled', 'recall', 'trial_over'])
+  })
+
+  it('never calls a forecast certain, and finds the longest name as it is set', () => {
+    expect([0, 0.004, 0.42, 0.996, 1, null].map(chance)).toEqual(['<1%', '<1%', '42%', '>99%', '>99%', '—'])
+    expect([0, 1].map(percent)).toEqual(['0%', '100%'])
+    expect(widest(['付费 · 升温', '付费 · 沉睡或流失', '未启用'])).toBe('付费 · 沉睡或流失')
+    expect(widest(['Payer, rising', 'Payer, quiet or lapsed'])).toBe('Payer, quiet or lapsed')
+    expect(widest([])).toBe('')
   })
 
   it('adds the expected spend up from the largest customer down', () => {

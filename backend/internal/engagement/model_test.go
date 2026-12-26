@@ -152,6 +152,8 @@ func TestForecastIsReproducibleAndCoherent(t *testing.T) {
 		require.GreaterOrEqual(t, a.PTopup7High, a.PTopup7-0.05)
 		require.LessOrEqual(t, a.PTopup30, a.PActive30+1e-9, "nobody tops up without coming")
 		require.GreaterOrEqual(t, a.Topups30, a.PTopup30-0.03, "every top-up counts, not just the first")
+		require.GreaterOrEqual(t, a.Topups7, a.PTopup7-0.03)
+		require.LessOrEqual(t, a.Topups7, a.Topups30)
 		require.LessOrEqual(t, a.PActive7, a.PActive30)
 		require.LessOrEqual(t, a.ActiveDays7, 7*a.PActive7+1e-9)
 		for _, iv := range append([]Interval{a.Spend7, a.Spend30, a.BalanceSpend30, a.TopupAmount30}, a.SpendPath...) {
@@ -372,6 +374,7 @@ func TestProfileSaysWhoTheCustomerIs(t *testing.T) {
 	require.Equal(t, SegmentRecall, segmentOf(PayerSubscriber, ConditionCooling))
 	require.Equal(t, SegmentWinBack, segmentOf(PayerTopup, ConditionQuiet))
 	require.Equal(t, SegmentConvert, segmentOf(PayerTrial, ConditionNew))
+	require.Equal(t, SegmentConvert, segmentOf(PayerTrial, ConditionCooling), "a cooling trial still comes")
 	require.Equal(t, SegmentTrialOver, segmentOf(PayerTrial, ConditionLapsed))
 	require.Equal(t, SegmentStart, segmentOf(PayerTrial, ConditionNotStarted))
 

@@ -452,8 +452,9 @@ administrators' page, `/admin/engagement`:
   spend over 30 days (each with its 80% interval under it), balances that run out within 7 days. Forecast amounts are
   whole yuan; people are 人 in Chinese and bare figures in English.
 - **Two pairs of twins**: a plot beside seven rows, twice. 充值预期 beside 积极度分布, then 消费集中度 beside 客户分群. All four stand on
-  one floor line of figures. A state wears its mark (filled, triangle, cross, empty square); a segment is a plain word.
-- **The table**: five filters with their counts, a search; the segment and value class under the address, the state over
+  one floor line of figures. A state wears its mark (filled, triangle, cross, empty square); a segment is a plain word,
+  and both lists give their names one width, so all bars start on one line.
+- **The table**: five filters with their counts, a search; the way of paying and value class under the address, the state over
   the days of use expected this week, the daily spend, the balance over its runway, the seven-day chance over a meter (its
   interval and reasons in the tooltip), the next top-up over the last. Every row is two lines; phones get cards.
 - **A customer** opens in an extra-wide dialog: the same four readings, then four views of one height: 预测 (the top-up curve

@@ -40,7 +40,7 @@
                 <template #cell-email="{ row, mobile }">
                   <div class="ag-cell-lines">
                     <button type="button" class="engagement-customer" :title="row.username ? `${row.email} · ${row.username}` : row.email" :aria-label="t('engagement.overview.openCustomer', { email: row.email })" @click.stop="open(row)"><span class="ag-cell-link"><template v-if="mobile"><template v-for="(part, index) in breakAfter(row.email)" :key="index">{{ part }}<wbr /></template></template><template v-else>{{ row.email }}</template></span></button>
-                    <span class="ag-cell-note" data-testid="engagement-profile">{{ t('engagement.profileLine', { segment: t(`engagement.segments.${row.profile.segment}`), value: row.profile.value_class }) }}</span>
+                    <span class="ag-cell-note" data-testid="engagement-profile">{{ t('engagement.profileLine', { payer: t(`engagement.payers.${row.profile.payer}`), value: row.profile.value_class }) }}</span>
                   </div>
                 </template>
                 <template #cell-score="{ row }">
@@ -55,7 +55,7 @@
                 </template>
                 <template #cell-p7="{ row }">
                   <div class="engagement-chance" :title="chanceDetail(row)">
-                    <strong :data-testid="`engagement-p7-${row.user_id}`">{{ percent(row.forecast.p_topup_7d) }}</strong>
+                    <strong :data-testid="`engagement-p7-${row.user_id}`">{{ chance(row.forecast.p_topup_7d) }}</strong>
                     <span class="ag-meter" data-size="sm" aria-hidden="true"><span class="ag-meter-track"><span class="ag-meter-fill" :style="{ width: `${Math.round(row.forecast.p_topup_7d * 100)}%` }" /></span></span>
                   </div>
                 </template>
@@ -95,7 +95,7 @@ import type { Column } from '@/components/common/types'
 import EngagementCustomerDialog from '@/components/admin/engagement/EngagementCustomerDialog.vue'
 import EngagementOverviewCharts from '@/components/admin/engagement/EngagementOverviewCharts.vue'
 import EngagementModelCard from '@/components/admin/engagement/EngagementModelCard.vue'
-import { conditionBadge, days, driverText, matchesFilter, matchesSearch, nextTopupText, percent, rangeCny, roughCny, runwayText, type EngagementFilter } from '@/components/admin/engagement/engagement'
+import { chance, conditionBadge, days, driverText, matchesFilter, matchesSearch, nextTopupText, rangeCny, roughCny, runwayText, type EngagementFilter } from '@/components/admin/engagement/engagement'
 import { engagementAPI, type EngagementCustomer, type EngagementOverview } from '@/api/admin/engagement'
 import { useCompactCards } from '@/composables/useCompactCards'
 import { formatCny } from '@/utils/currency'
@@ -164,7 +164,7 @@ function nextDetail(row: EngagementCustomer) {
 function chanceDetail(row: EngagementCustomer) {
   const { p_topup_7d_low: low, p_topup_7d_high: high } = row.forecast
   const reasons = (row.drivers ?? []).map((driver) => `${driver.effect > 0 ? '↑' : '↓'} ${driverText(t, driver, row.topups)}`)
-  return [`${t('engagement.stats.interval')} ${percent(low)} – ${percent(high)}`, ...reasons].join('\n')
+  return [`${t('engagement.stats.interval')} ${chance(low)} – ${chance(high)}`, ...reasons].join('\n')
 }
 function open(row: EngagementCustomer) { selected.value = row.user_id }
 function clock(at: string): string { return new Date(at).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' }) }

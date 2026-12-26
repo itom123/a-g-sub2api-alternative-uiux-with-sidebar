@@ -15,6 +15,12 @@ export function percent(p: number | null | undefined): string {
   return `${Math.round(p * 100)}%`
 }
 
+/** A forecast's chance: never certain, so it stops at <1% and >99%. */
+export function chance(p: number | null | undefined): string {
+  if (p === null || p === undefined || !Number.isFinite(p)) return '—'
+  return p < 0.005 ? '<1%' : p > 0.995 ? '>99%' : percent(p)
+}
+
 /** Days with one decimal under ten, whole days above; none at all is 0. */
 export function days(value: number): string {
   if (!Number.isFinite(value)) return '—'
@@ -91,6 +97,12 @@ export function spendConcentration(customers: EngagementCustomer[]): number[] {
   return spend.map((value) => (total > 0 ? (run += value) / total : 0))
 }
 
+/** The longest of the names as they are set: a Chinese character is an em wide, any other three fifths of one. */
+export function widest(names: string[]): string {
+  const width = (name: string) => [...name].reduce((sum, letter) => sum + (letter.charCodeAt(0) > 0x2e7f ? 5 : 3), 0)
+  return names.reduce((longest, name) => (width(name) > width(longest) ? name : longest), '')
+}
+
 export function valueClassShare(customers: EngagementCustomer[], valueClass: EngagementValueClass) {
   const members = customers.filter((customer) => customer.profile.value_class === valueClass)
   return { count: members.length, share: members.reduce((sum, customer) => sum + customer.profile.value_share, 0) }
@@ -109,7 +121,7 @@ export function driverText(t: Translate, driver: EngagementDriver, topups: numbe
 
 export type EngagementFilter = 'all' | 'likely' | 'deplete' | 'recall' | 'convert'
 
-/** Whether a customer belongs under a filter: likely to top up within a week, running low, paying but fading, or in use and never paid. */
+/** Whether a customer belongs under a filter: likely to top up within a week, running low, a payer cooling or silent, or in use and never paid. */
 export function matchesFilter(customer: EngagementCustomer, filter: EngagementFilter): boolean {
   switch (filter) {
     case 'likely':

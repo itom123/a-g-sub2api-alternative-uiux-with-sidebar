@@ -31,7 +31,8 @@ export interface EngagementForecast {
   p_topup_30d: number
   /** Median wait for the next top-up in days; null past 30 days. */
   next_topup_days: number | null
-  /** Every top-up within 30 days, repeats included. */
+  /** Every top-up within 7 and 30 days, repeats included. */
+  topups_7d: number
   topups_30d: number
   topup_amount_30d: EngagementInterval
   spend_7d: EngagementInterval
