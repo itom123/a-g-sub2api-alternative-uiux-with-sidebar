@@ -1373,6 +1373,29 @@ export async function updateRateLimit429CooldownSettings(
   return data;
 }
 
+// ==================== Usage Renewal Recovery Settings ====================
+
+export interface UsageRenewalRecoverySettings {
+  enabled: boolean;
+}
+
+export async function getUsageRenewalRecoverySettings(): Promise<UsageRenewalRecoverySettings> {
+  const { data } = await apiClient.get<UsageRenewalRecoverySettings>(
+    "/admin/settings/usage-renewal-recovery",
+  );
+  return data;
+}
+
+export async function updateUsageRenewalRecoverySettings(
+  settings: UsageRenewalRecoverySettings,
+): Promise<UsageRenewalRecoverySettings> {
+  const { data } = await apiClient.put<UsageRenewalRecoverySettings>(
+    "/admin/settings/usage-renewal-recovery",
+    settings,
+  );
+  return data;
+}
+
 // ==================== Panel Rate Limit Settings ====================
 
 /**
@@ -1661,6 +1684,8 @@ export const settingsAPI = {
   updateOverloadCooldownSettings,
   getRateLimit429CooldownSettings,
   updateRateLimit429CooldownSettings,
+  getUsageRenewalRecoverySettings,
+  updateUsageRenewalRecoverySettings,
   getRegistrationEmailBlacklist,
   updateRegistrationEmailBlacklist,
   getPanelRateLimitSettings,

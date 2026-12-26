@@ -62,7 +62,7 @@
         while usage is still loading survives the usage response. The local query
         button shares its row.
       -->
-      <ClaudeResetCreditsCell :account="account" @redeemed="loadActiveUsage">
+      <ClaudeResetCreditsCell :account="account" @redeemed="handleClaudeRedeemed">
         <template #pre-actions>
           <button type="button" class="btn btn-secondary" :disabled="activeQueryLoading || loading" :title="t('admin.accounts.usageWindow.refreshHint')" data-testid="usage-active-query" @click="loadActiveUsage">
             <Icon v-if="activeQueryLoading || loading" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
@@ -410,6 +410,7 @@ import AccountQuotaInfo from './AccountQuotaInfo.vue'
 import AccountTodayFigures from './AccountTodayFigures.vue'
 import { accountUsageAnchorKey, useUsageNote, type UsageNote } from './usageSummary'
 import ClaudeResetCreditsCell from './ClaudeResetCreditsCell.vue'
+import type { ClaudeResetOutcome } from '@/api/admin/claudeResetCredits'
 import OpenAIQuotaResetCell from './OpenAIQuotaResetCell.vue'
 import GrokQuotaProbeCell from './GrokQuotaProbeCell.vue'
 import CNProviderQuotaCell from './CNProviderQuotaCell.vue'
@@ -1324,6 +1325,11 @@ const quotaTotalBar = computed((): QuotaBarInfo | null => {
 
 const handleQuotaResetAccountUpdated = (account: Account) => {
   emit('account-updated', account)
+}
+
+const handleClaudeRedeemed = (outcome: ClaudeResetOutcome) => {
+  if (outcome.account) emit('account-updated', outcome.account)
+  void loadActiveUsage()
 }
 
 const handleOllamaCloudUsageUpdated = (state: NonNullable<Account['ollama_cloud_usage']>) => {

@@ -54,3 +54,42 @@ func TestClaudeResetHandlerRedeemContract(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, w.Code)
 	require.Equal(t, 2, stub.calls)
 }
+
+type couponRecovererStub struct{ ids []int64 }
+
+func (s *couponRecovererStub) RecoverAfterCoupon(_ context.Context, id int64) bool {
+	s.ids = append(s.ids, id)
+	return false
+}
+
+type claudeResetOutcomeStub struct {
+	claudeResetHandlerStub
+	outcome service.ClaudeResetOutcome
+}
+
+func (s *claudeResetOutcomeStub) Redeem(context.Context, int64, string) (*service.ClaudeResetOutcome, error) {
+	return &s.outcome, nil
+}
+
+func TestClaudeResetHandlerRestoresOnlyAfterAFreshReset(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, tc := range []struct {
+		outcome service.ClaudeResetOutcome
+		want    []int64
+	}{
+		{service.ClaudeResetOutcome{Outcome: service.ClaudeResetOutcomeReset}, []int64{18}},
+		{service.ClaudeResetOutcome{Outcome: service.ClaudeResetOutcomeReset, Replayed: true}, nil},
+		{service.ClaudeResetOutcome{Outcome: service.ClaudeResetOutcomeUnknown}, nil},
+		{service.ClaudeResetOutcome{Outcome: service.ClaudeResetOutcomeAlreadyUsed}, nil},
+	} {
+		renewal := &couponRecovererStub{}
+		h := &AccountHandler{claudeResetCredits: &claudeResetOutcomeStub{outcome: tc.outcome}, usageRenewal: renewal}
+		r := gin.New()
+		r.POST("/accounts/:id/claude/reset-credits/redeem", h.RedeemClaudeResetCredit)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/accounts/18/claude/reset-credits/redeem", nil))
+		require.Equal(t, http.StatusOK, w.Code)
+		require.Equal(t, tc.want, renewal.ids)
+		require.NotContains(t, w.Body.String(), `"account"`)
+	}
+}

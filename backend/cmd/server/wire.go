@@ -134,6 +134,7 @@ func provideCleanup(
 	opencodeGoUsage *service.OpenCodeGoUsageService,
 	auditLog *service.AuditLogService,
 	openAIAutoReset *service.OpenAIQuotaAutoResetService,
+	usageRenewal *service.UsageRenewalRecoveryService,
 	promptAudit *securityaudit.PromptService,
 	pluginManager *service.PluginManager,
 	telegramBot *service.TelegramBotService,
@@ -158,6 +159,7 @@ func provideCleanup(
 				}
 				return nil
 			}},
+			{"UsageRenewalRecoveryService", func() error { usageRenewal.Stop(); return nil }},
 			{"AuthCacheInvalidationWorker", func() error {
 				if authCacheInvalidationWorker != nil {
 					authCacheInvalidationWorker.Stop()

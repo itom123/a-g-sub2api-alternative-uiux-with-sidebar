@@ -515,6 +515,11 @@ require_text backend/internal/config/config.go '"gateway.stream_client_disconnec
 require_text deploy/production/poller.py "'release-not-published-by-workflow'" \
 	"production poller checks who published a release"
 
+# 50. A renewed account goes back to work by itself; one that a person stopped does not.
+require_text backend/internal/service/wire.go 'service := NewUsageRenewalRecoveryService(' 'renewed accounts are looked for in the background'
+require_text backend/internal/handler/admin/claude_reset_handler.go 'h.usageRenewal.RecoverAfterCoupon(ctx, id)' 'a Claude reset puts the account back to work'
+require_text frontend/src/views/admin/SettingsView.vue 'data-testid="usage-renewal-recovery"' 'admin settings keep the switch for restoring renewed accounts'
+
 # 49. The content audit says what it misses, and a refusal email is rare.
 require_text backend/internal/service/content_moderation_retry.go 'ContentModerationLostCheckMessage = "content_moderation.check_lost"' \
 	"a lost content check leaves a warning the alert can count"
@@ -601,6 +606,9 @@ else
 		backend/internal/service/content_moderation_retry_test.go
 		backend/internal/service/content_moderation_reminder_test.go
 		backend/internal/repository/content_moderation_daily_test.go
+		# 50. Renewed accounts
+		backend/internal/service/usage_renewal_recovery_test.go
+		backend/internal/handler/admin/claude_reset_handler_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
 		backend/internal/server/routes/glaud_session_test.go
 		backend/internal/openclawworker/worker_test.go

@@ -20,6 +20,8 @@ const {
   getOverloadCooldownSettings,
   getRateLimit429CooldownSettings,
   updateRateLimit429CooldownSettings,
+  getUsageRenewalRecoverySettings,
+  updateUsageRenewalRecoverySettings,
   getPanelRateLimitSettings,
   updatePanelRateLimitSettings,
   getStreamTimeoutSettings,
@@ -48,6 +50,8 @@ const {
   getOverloadCooldownSettings: vi.fn(),
   getRateLimit429CooldownSettings: vi.fn(),
   updateRateLimit429CooldownSettings: vi.fn(),
+  getUsageRenewalRecoverySettings: vi.fn().mockResolvedValue({ enabled: true }),
+  updateUsageRenewalRecoverySettings: vi.fn().mockImplementation(async (payload) => payload),
   getPanelRateLimitSettings: vi.fn().mockResolvedValue({
     enabled: true,
     user_rpm: 240,
@@ -100,6 +104,8 @@ vi.mock("@/api", () => ({
       getOverloadCooldownSettings,
       getRateLimit429CooldownSettings,
       updateRateLimit429CooldownSettings,
+      getUsageRenewalRecoverySettings,
+      updateUsageRenewalRecoverySettings,
       getPanelRateLimitSettings,
       updatePanelRateLimitSettings,
       getStreamTimeoutSettings,
@@ -1444,6 +1450,23 @@ describe("admin SettingsView payment visible method controls", () => {
         affiliate_admin_recharge_enabled: true,
       }),
     );
+  });
+
+  it("shows the restore switch on and saves it off", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await openGatewayTab(wrapper);
+
+    const section = wrapper.get('[data-testid="usage-renewal-recovery"]');
+    const toggle = section.get<HTMLInputElement>("input.toggle-stub");
+    expect(toggle.element.checked).toBe(true);
+    await toggle.setValue(false);
+    await flushPromises();
+    await section.get(".ag-floor button").trigger("click");
+    await flushPromises();
+
+    expect(updateUsageRenewalRecoverySettings.mock.calls).toEqual([[{ enabled: false }]]);
+    expect(showSuccess).toHaveBeenCalledWith("admin.settings.usageRenewalRecovery.saved");
   });
 
   it("submits Anthropic cache TTL injection gateway setting", async () => {

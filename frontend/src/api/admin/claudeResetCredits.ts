@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import type { Account } from '@/types'
 
 export interface ClaudeResetCredit {
   label: string
@@ -35,6 +36,8 @@ export interface ClaudeResetOutcome {
   cooldown_until?: string
   credits?: ClaudeResetCredits
   replayed: boolean
+  // Present when the reset also put the stopped account back to work.
+  account?: Account
 }
 
 // Consumes one reset credit (irreversible). The server picks the grant; the key
