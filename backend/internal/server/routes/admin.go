@@ -643,6 +643,9 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpA
 		// 额度更新后自动恢复状态
 		adminSettings.GET("/usage-renewal-recovery", h.Admin.Setting.GetUsageRenewalRecoverySettings)
 		adminSettings.PUT("/usage-renewal-recovery", h.Admin.Setting.UpdateUsageRenewalRecoverySettings)
+		// 按周用量自动调整账号优先级
+		adminSettings.GET("/auto-priority", h.Admin.Setting.GetAutoPrioritySettings)
+		adminSettings.PUT("/auto-priority", h.Admin.Setting.UpdateAutoPrioritySettings)
 		// OpenAI OAuth image-tool unavailable cooldown configuration
 		adminSettings.GET("/openai-images-oauth-unavailable-cooldown", h.Admin.Setting.GetOpenAIImagesOAuthUnavailableCooldownSettings)
 		adminSettings.PUT("/openai-images-oauth-unavailable-cooldown", h.Admin.Setting.UpdateOpenAIImagesOAuthUnavailableCooldownSettings)
