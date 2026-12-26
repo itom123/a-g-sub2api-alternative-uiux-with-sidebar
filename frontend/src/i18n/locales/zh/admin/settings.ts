@@ -1075,6 +1075,13 @@ export default {
         saved: '429 默认回避设置保存成功',
         saveFailed: '保存 429 默认回避设置失败'
       },
+      usageRenewalRecovery: {
+        title: '额度更新后自动恢复状态',
+        enabled: '启用额度更新后自动恢复状态',
+        enabledHint: '用重置卡或上游提前更新额度后，恢复因用量停用的 OpenAI 和 Claude 账号；手动停用和出错的账号不动',
+        saved: '自动恢复设置保存成功',
+        saveFailed: '保存自动恢复设置失败'
+      },
       streamTimeout: {
         title: '流超时处理',
         enabled: '启用流超时处理',

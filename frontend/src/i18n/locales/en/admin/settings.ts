@@ -1079,6 +1079,13 @@ export default {
         saved: '429 default cooldown settings saved',
         saveFailed: 'Failed to save 429 default cooldown settings'
       },
+      usageRenewalRecovery: {
+        title: 'Restore accounts after a renewal',
+        enabled: 'Restore accounts after a renewal',
+        enabledHint: 'When a reset credit or the provider renews usage early, restores OpenAI and Claude accounts stopped by usage; accounts turned off by hand or in error stay as they are',
+        saved: 'Restore settings saved',
+        saveFailed: 'Failed to save the restore settings'
+      },
       streamTimeout: {
         title: 'Stream timeout handling',
         enabled: 'Enable stream timeout handling',

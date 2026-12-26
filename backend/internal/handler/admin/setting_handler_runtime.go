@@ -172,6 +172,35 @@ func (h *SettingHandler) UpdateRateLimit429CooldownSettings(c *gin.Context) {
 	})
 }
 
+// GetUsageRenewalRecoverySettings 获取额度更新后自动恢复状态的开关
+// GET /api/v1/admin/settings/usage-renewal-recovery
+func (h *SettingHandler) GetUsageRenewalRecoverySettings(c *gin.Context) {
+	settings, err := h.settingService.GetUsageRenewalRecoverySettings(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, settings)
+}
+
+// UpdateUsageRenewalRecoverySettings 更新额度更新后自动恢复状态的开关
+// PUT /api/v1/admin/settings/usage-renewal-recovery
+func (h *SettingHandler) UpdateUsageRenewalRecoverySettings(c *gin.Context) {
+	var req struct {
+		Enabled *bool `json:"enabled" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	settings := service.UsageRenewalRecoverySettings{Enabled: *req.Enabled}
+	if err := h.settingService.SetUsageRenewalRecoverySettings(c.Request.Context(), settings); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, settings)
+}
+
 func (h *SettingHandler) GetOpenAIImagesOAuthUnavailableCooldownSettings(c *gin.Context) {
 	settings, err := h.settingService.GetOpenAIImagesOAuthUnavailableCooldownSettings(c.Request.Context())
 	if err != nil {

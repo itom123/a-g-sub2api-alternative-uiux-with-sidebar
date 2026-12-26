@@ -1179,6 +1179,26 @@ describe('AccountUsageCell', () => {
     wrapper.unmount()
   })
 
+  it('Claude 用券后带回恢复的账号时更新该行，否则只刷新用量', async () => {
+    getUsage.mockResolvedValue({ five_hour: null, seven_day: null })
+    const account = makeAccount({ id: 6764, platform: 'anthropic', type: 'oauth' })
+    const wrapper = mount(AccountUsageCell, {
+      props: { account },
+      global: { stubs: { UsageProgressBar: true, ClaudeResetCreditsCell: { name: 'ClaudeResetCreditsCell', emits: ['redeemed'], template: '<div />' } } }
+    })
+    await flushPromises()
+    const coupon = wrapper.getComponent({ name: 'ClaudeResetCreditsCell' })
+    getUsage.mockClear()
+    coupon.vm.$emit('redeemed', { outcome: 'unknown', replayed: false })
+    await flushPromises()
+    expect(wrapper.emitted('account-updated')).toBeUndefined()
+    coupon.vm.$emit('redeemed', { outcome: 'reset', replayed: false, account })
+    await flushPromises()
+    expect(wrapper.emitted('account-updated')).toEqual([[account]])
+    expect(getUsage).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
   it.each([
     { utilization: 0, cost: 12 },
     { utilization: -1, cost: 12 },

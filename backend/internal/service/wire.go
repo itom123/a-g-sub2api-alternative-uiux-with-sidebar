@@ -226,6 +226,21 @@ func ProvideOpenAIQuotaAutoResetService(
 	return service
 }
 
+// ProvideUsageRenewalRecoveryService starts the check that puts renewed accounts back to work.
+func ProvideUsageRenewalRecoveryService(
+	accountRepo AccountRepository,
+	quotaService *OpenAIQuotaService,
+	usageService *AccountUsageService,
+	rateLimitService *RateLimitService,
+	settingService *SettingService,
+	audit *AuditLogService,
+	leaderLock LeaderLockCache,
+) *UsageRenewalRecoveryService {
+	service := NewUsageRenewalRecoveryService(accountRepo, quotaService, usageService, rateLimitService, settingService, audit, leaderLock)
+	service.Start()
+	return service
+}
+
 func ProvideAccountUsageService(
 	accountRepo AccountRepository,
 	usageLogRepo UsageLogRepository,
@@ -933,6 +948,7 @@ var ProviderSet = wire.NewSet(
 	ProvideOpenAITokenProvider,
 	ProvideOpenAIQuotaService,
 	ProvideOpenAIQuotaAutoResetService,
+	ProvideUsageRenewalRecoveryService,
 	ProvideGrokQuotaService,
 	ProvideCNProviderQuotaService,
 	ProvideCNProviderBalanceService,

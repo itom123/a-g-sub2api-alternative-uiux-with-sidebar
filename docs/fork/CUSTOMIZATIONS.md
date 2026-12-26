@@ -1613,3 +1613,17 @@ Owner, 25 December 2026.
 - Do not skip a whole text block because it contains a reminder tag.
 - Do not reword `content_moderation.check_lost` in one place only: the alert reads that text.
 - Guards: `content_moderation_refusal_notice_test.go`, `content_moderation_retry_test.go`, `content_moderation_reminder_test.go`, `content_moderation_daily_test.go`.
+
+## 50. A renewed account goes back to work by itself
+
+Owner, 26 December 2026. `usage_renewal_recovery.go`; the switch is 系统设置 → 网关服务 → 额度更新后自动恢复状态 (setting `usage_renewal_recovery_settings`, on by default).
+
+- **Reset coupon:** a Claude reset (`outcome: reset`, not a replay) restores the account in the same request. An OpenAI reset has always done so in its own workflow, and does it with the switch off too.
+- **Renewed by the provider:** every five minutes the service asks OpenAI (`/wham/usage`) and Claude (`/api/oauth/usage`) about each login that a usage limit holds back. When every window is under 95%, it restores the account (`RecoverUsageStop`). It writes `system.accounts.recover_state.auto` to the audit log.
+- **Only a stop by usage is lifted** (`usageStopOf`): a rate limit, a pause by the scheduling threshold, or a used-up Fable window. The button 恢复状态 clears every pause; this does not. A custom rule on one model stays, and so does the plain cooldown after a 429 without a reset time. An account that a person switched off, that stands in error, has expired, is overloaded or is paused for another reason is left alone.
+- **One try per window:** the end of a lifted stop is kept in `extra.usage_renewal_lifted_until`. The same end again means that the usage figures did not explain the stop, so it waits for its timer. A lift that failed is tried again.
+
+**Rules that a merge can break without an error**
+- Do not lift a stop because the provider did not answer.
+- Do not set `schedulable` here. It is the person's switch.
+- Guards: `usage_renewal_recovery_test.go`, `TestClaudeResetHandlerRestoresOnlyAfterAFreshReset`.

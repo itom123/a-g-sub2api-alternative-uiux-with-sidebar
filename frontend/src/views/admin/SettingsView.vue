@@ -1149,6 +1149,17 @@
             </SetSection>
           </div>
 
+          <!-- Renewed usage puts a stopped account back to work -->
+          <SetSection :level="2" :title="t('admin.settings.usageRenewalRecovery.title')" data-testid="usage-renewal-recovery">
+            <template v-if="!usageRenewalRecoveryCopy.lost" #right>
+              <Toggle :id="`${fieldId}-switch-usage-renewal-recovery-form-enabled`" v-model="usageRenewalRecoveryForm.enabled" compact :disabled="!usageRenewalRecoveryCopy.ready" :aria-label="t('admin.settings.usageRenewalRecovery.enabled')" />
+              <p class="input-hint">{{ t("admin.settings.usageRenewalRecovery.enabledHint") }}</p>
+            </template>
+            <template #foot>
+              <SectionSave :lost="usageRenewalRecoveryCopy.lost" :changed="usageRenewalRecoveryCopy.changed" :saving="usageRenewalRecoverySaving" @save="saveUsageRenewalRecoverySettings" @retry="loadUsageRenewalRecoverySettings" />
+            </template>
+          </SetSection>
+
           <!-- Stream Timeout -->
           <SetSection data-own :level="2" :title="t('admin.settings.streamTimeout.title')">
             <template v-if="!streamTimeoutCopy.lost" #right>
@@ -3661,6 +3672,11 @@ const rateLimit429CooldownForm = reactive({
   cooldown_seconds: 5,
 });
 const rateLimit429CooldownCopy = useSavedCopy(() => rateLimit429CooldownForm);
+
+// Restoring accounts after a renewal
+const usageRenewalRecoverySaving = ref(false);
+const usageRenewalRecoveryForm = reactive({ enabled: true });
+const usageRenewalRecoveryCopy = useSavedCopy(() => usageRenewalRecoveryForm);
 
 // Panel API Rate Limit 状态
 const panelRateLimitSaving = ref(false);
@@ -6831,6 +6847,33 @@ async function savePanelRateLimitSettings() {
   }
 }
 
+// Restoring accounts after a renewal
+async function loadUsageRenewalRecoverySettings() {
+  usageRenewalRecoveryCopy.wait();
+  try {
+    Object.assign(usageRenewalRecoveryForm, await adminAPI.settings.getUsageRenewalRecoverySettings());
+    usageRenewalRecoveryCopy.keep();
+  } catch (_error: unknown) {
+    usageRenewalRecoveryCopy.lose();
+  }
+}
+
+async function saveUsageRenewalRecoverySettings() {
+  usageRenewalRecoverySaving.value = true;
+  try {
+    Object.assign(
+      usageRenewalRecoveryForm,
+      await adminAPI.settings.updateUsageRenewalRecoverySettings({ enabled: usageRenewalRecoveryForm.enabled }),
+    );
+    usageRenewalRecoveryCopy.keep();
+    appStore.showSuccess(t("admin.settings.usageRenewalRecovery.saved"));
+  } catch (error: unknown) {
+    appStore.showError(extractApiErrorMessage(error, t("admin.settings.usageRenewalRecovery.saveFailed")));
+  } finally {
+    usageRenewalRecoverySaving.value = false;
+  }
+}
+
 // Rate Limit Cooldown (429) 方法
 async function loadRateLimit429CooldownSettings() {
   rateLimit429CooldownCopy.wait();
@@ -7516,6 +7559,7 @@ onMounted(() => {
   loadOpenCodeGoUsageSettings();
   loadOverloadCooldownSettings();
   loadRateLimit429CooldownSettings();
+  loadUsageRenewalRecoverySettings();
   loadPanelRateLimitSettings();
   loadStreamTimeoutSettings();
   loadRectifierSettings();
