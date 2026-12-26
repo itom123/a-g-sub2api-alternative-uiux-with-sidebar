@@ -53,25 +53,38 @@ type UsageRenewalRecoverySettings struct {
 
 func (s *SettingService) GetUsageRenewalRecoverySettings(ctx context.Context) (*UsageRenewalRecoverySettings, error) {
 	settings := &UsageRenewalRecoverySettings{Enabled: true}
-	value, err := s.settingRepo.GetValue(ctx, SettingKeyUsageRenewalRecoverySettings)
-	if errors.Is(err, ErrSettingNotFound) || (err == nil && value == "") {
-		return settings, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("get usage renewal recovery settings: %w", err)
-	}
-	if err := json.Unmarshal([]byte(value), settings); err != nil {
-		return nil, fmt.Errorf("parse usage renewal recovery settings: %w", err)
+	if err := s.readSettingOver(ctx, SettingKeyUsageRenewalRecoverySettings, settings); err != nil {
+		return nil, err
 	}
 	return settings, nil
 }
 
 func (s *SettingService) SetUsageRenewalRecoverySettings(ctx context.Context, settings UsageRenewalRecoverySettings) error {
+	return s.writeSetting(ctx, SettingKeyUsageRenewalRecoverySettings, settings)
+}
+
+// readSettingOver reads a stored setting over the defaults in target. A setting that was
+// never stored leaves them as they are.
+func (s *SettingService) readSettingOver(ctx context.Context, key string, target any) error {
+	value, err := s.settingRepo.GetValue(ctx, key)
+	if errors.Is(err, ErrSettingNotFound) || (err == nil && value == "") {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("get %s: %w", key, err)
+	}
+	if err := json.Unmarshal([]byte(value), target); err != nil {
+		return fmt.Errorf("parse %s: %w", key, err)
+	}
+	return nil
+}
+
+func (s *SettingService) writeSetting(ctx context.Context, key string, settings any) error {
 	data, err := json.Marshal(settings)
 	if err != nil {
-		return fmt.Errorf("marshal usage renewal recovery settings: %w", err)
+		return fmt.Errorf("marshal %s: %w", key, err)
 	}
-	return s.settingRepo.Set(ctx, SettingKeyUsageRenewalRecoverySettings, string(data))
+	return s.settingRepo.Set(ctx, key, string(data))
 }
 
 // usageStop is a stop that a usage limit wrote on an account.
@@ -160,6 +173,8 @@ type usageRenewalRecoverer interface {
 	RecoverUsageStop(ctx context.Context, account *Account, fable bool) error
 }
 
+// UsageRenewalRecoveryService also sets the priorities by pace (usage_pace_priority.go):
+// both read the same usage figures.
 type UsageRenewalRecoveryService struct {
 	accounts    AccountRepository
 	openAIQuota usageRenewalOpenAIQuota
@@ -216,7 +231,7 @@ func (s *UsageRenewalRecoveryService) Start() {
 				case <-s.ctx.Done():
 					return
 				case <-ticker.C:
-					s.scan(s.ctx)
+					s.tick(s.ctx)
 				}
 			}
 		}()
@@ -242,14 +257,9 @@ func (s *UsageRenewalRecoveryService) enabled(ctx context.Context) bool {
 	return settings.Enabled
 }
 
-// scan asks the provider about every account that a usage limit holds back. Only
-// OpenAI and Claude logins have a usage answer that costs nothing to read.
-func (s *UsageRenewalRecoveryService) scan(ctx context.Context) {
-	if !s.enabled(ctx) {
-		return
-	}
+func (s *UsageRenewalRecoveryService) tick(ctx context.Context) {
 	if s.leaderLock != nil {
-		// Without the lock two instances may both ask; lifting twice does no harm.
+		// Without the lock two instances may both ask; doing it twice does no harm.
 		acquired, err := s.leaderLock.TryAcquireLeaderLock(ctx, usageRenewalLockKey, s.owner, usageRenewalScanInterval-10*time.Second)
 		if err == nil && !acquired {
 			return
@@ -261,6 +271,16 @@ func (s *UsageRenewalRecoveryService) scan(ctx context.Context) {
 				_ = s.leaderLock.ReleaseLeaderLock(releaseCtx, usageRenewalLockKey, s.owner)
 			}()
 		}
+	}
+	s.scan(ctx)
+	s.balance(ctx)
+}
+
+// scan asks the provider about every account that a usage limit holds back. Only
+// OpenAI and Claude logins have a usage answer that costs nothing to read.
+func (s *UsageRenewalRecoveryService) scan(ctx context.Context) {
+	if !s.enabled(ctx) {
+		return
 	}
 	for _, platform := range []string{PlatformOpenAI, PlatformAnthropic} {
 		accounts, err := s.accounts.ListByPlatform(ctx, platform)
@@ -350,16 +370,8 @@ func (s *UsageRenewalRecoveryService) isPlainCooldown(ctx context.Context, stop 
 // renewed asks the provider and keeps the answer as the account's usage snapshot.
 func (s *UsageRenewalRecoveryService) renewed(ctx context.Context, account *Account, stop usageStop) (bool, error) {
 	if account.Platform == PlatformOpenAI {
-		usage, err := s.openAIQuota.QueryUsage(ctx, account.ID)
-		if err != nil {
-			return false, err
-		}
-		if updates := buildOpenAIAutoResetUsageUpdates(usage, time.Now()); len(updates) > 0 {
-			if err := s.accounts.UpdateExtra(ctx, account.ID, updates); err != nil {
-				return false, err
-			}
-		}
-		return openAIUsageRenewed(usage), nil
+		usage, err := s.askOpenAIUsage(ctx, account.ID)
+		return err == nil && openAIUsageRenewed(usage), err
 	}
 	usage, err := s.claudeUsage.GetUsage(ctx, account.ID)
 	if err != nil {
@@ -368,17 +380,54 @@ func (s *UsageRenewalRecoveryService) renewed(ctx context.Context, account *Acco
 	if !claudeUsageRenewed(usage, stop.fableOnly) {
 		return false, nil
 	}
-	if !stop.fableOnly && usage.SevenDay == nil {
-		// The stored weekly figure is from before the renewal. Left there, the owner's
-		// threshold would stop the account on it again.
-		if err := s.accounts.UpdateExtra(ctx, account.ID, map[string]any{
-			"passive_usage_7d_utilization": nil,
-			"passive_usage_7d_reset":       nil,
-		}); err != nil {
+	if !stop.fableOnly {
+		// Left there, the owner's threshold would stop the account on the old figure again.
+		if err := s.forgetOldClaudeWeek(ctx, account.ID, usage); err != nil {
 			return false, err
 		}
 	}
 	return true, nil
+}
+
+// forgetOldClaudeWeek clears the stored weekly figure when Claude's answer names no
+// week: the figure is from before a renewal.
+func (s *UsageRenewalRecoveryService) forgetOldClaudeWeek(ctx context.Context, accountID int64, usage *UsageInfo) error {
+	if usage.SevenDay != nil {
+		return nil
+	}
+	return s.accounts.UpdateExtra(ctx, accountID, map[string]any{
+		"passive_usage_7d_utilization": nil,
+		"passive_usage_7d_reset":       nil,
+	})
+}
+
+func (s *UsageRenewalRecoveryService) askOpenAIUsage(ctx context.Context, accountID int64) (*OpenAIQuotaUsage, error) {
+	usage, err := s.openAIQuota.QueryUsage(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	if updates := buildOpenAIAutoResetUsageUpdates(usage, time.Now()); len(updates) > 0 {
+		if err := s.accounts.UpdateExtra(ctx, accountID, updates); err != nil {
+			return nil, err
+		}
+	}
+	return usage, nil
+}
+
+// refreshUsage brings the stored usage figures of an account up to date.
+func (s *UsageRenewalRecoveryService) refreshUsage(ctx context.Context, account *Account) error {
+	if account.Platform == PlatformOpenAI {
+		_, err := s.askOpenAIUsage(ctx, account.ID)
+		return err
+	}
+	usage, err := s.claudeUsage.GetUsage(ctx, account.ID)
+	if err != nil {
+		return err
+	}
+	if usage == nil || usage.Error != "" {
+		return errors.New("claude gave no usage figures")
+	}
+	return s.forgetOldClaudeWeek(ctx, account.ID, usage)
 }
 
 func openAIUsageRenewed(usage *OpenAIQuotaUsage) bool {

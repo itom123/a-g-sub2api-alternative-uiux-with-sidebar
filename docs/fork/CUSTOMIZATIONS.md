@@ -1627,3 +1627,20 @@ Owner, 26 December 2026. `usage_renewal_recovery.go`; the switch is 系统设置
 - Do not lift a stop because the provider did not answer.
 - Do not set `schedulable` here. It is the person's switch.
 - Guards: `usage_renewal_recovery_test.go`, `TestClaudeResetHandlerRestoresOnlyAfterAFreshReset`.
+
+## 51. Account priorities follow the weekly pace
+
+Owner, 26 December 2026. `usage_pace_priority.go`; the switch is 系统设置 → 网关服务 → 按周用量自动调整优先级 (setting `auto_priority_settings`, on by default). It runs every five minutes in the service of section 50.
+
+- **Measure:** the room is the share of the week's allowance that is left, over the share of the week that is left. 1 is on pace. Bounds 2.5, 1.25, 0.8 and 0.4 give the priorities 1 to 5; 3 is on pace. A change needs 10 % past a bound.
+- **Only the number `priority` changes.** The schedulers are not touched: they already take the lowest number first and share the work among equals.
+- **5h window:** from 80 % used an account goes to 4 or lower, until it is under 70 %.
+- **A person's number stands:** one set by hand is kept for 24 hours, one above 5 for good. The mark is `extra.auto_priority` (`own`, `set`, `held_until`). Turning the switch off brings `own` back.
+- **API keys cost money for each request,** so a login in the same group stays ahead of them: its number is at most the key's number less 1. Give a key 6 or more to leave the full range; a key at 1 holds the logins of its group at 1. This looks at keys of the same platform only. In a composite group a key of another platform can compete for the same model: give that model a route.
+- Figures older than one hour are asked for again. No answer means no change. Claude names no week until its first use after a renewal: fresh figures without a week count as a full allowance.
+- Each change is in the audit log as `system.accounts.priority.auto`.
+
+**Rules that a merge can break without an error**
+- The number and its mark are written in one update. Apart, the number would look like one set by hand.
+- Do not judge the rule by what is left over at a reset. That follows from the demand. Judge it by how long accounts stand empty (`TestAutoPriorityEvensOutAWeek`).
+- Guard: `usage_pace_priority_test.go`.

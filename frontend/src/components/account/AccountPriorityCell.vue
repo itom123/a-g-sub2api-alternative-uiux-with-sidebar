@@ -34,7 +34,7 @@
       type="button"
       class="ag-priority-value"
       :disabled="saving"
-      :title="t('admin.accounts.priorityQuick.editHint')"
+      :title="t(byPace ? 'admin.accounts.priorityQuick.autoHint' : 'admin.accounts.priorityQuick.editHint')"
       data-testid="account-priority-value"
       @click="startEditing"
     >
@@ -85,6 +85,11 @@ const inputRef = ref<HTMLInputElement | null>(null)
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 
 const dirty = computed(() => draft.value !== props.account.priority)
+// 数值由系统按周用量写入，且没有被手动改过
+const byPace = computed(() => {
+  const mark = props.account.extra?.auto_priority
+  return !!mark && !mark.held_until && mark.set === props.account.priority
+})
 
 watch(
   () => props.account.priority,

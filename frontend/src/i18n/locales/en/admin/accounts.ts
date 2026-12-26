@@ -115,6 +115,7 @@ export default {
         raise: 'Value −1: used earlier',
         lower: 'Value +1: used later',
         editHint: 'Click to type a value; lower is used first',
+        autoHint: 'Set by weekly pace; a number set by hand stands for 24 hours',
         failed: 'Failed to update priority'
       },
       groupCountTotal: '{count} groups total',
