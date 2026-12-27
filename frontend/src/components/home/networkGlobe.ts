@@ -1,4 +1,5 @@
 import type { GlitchPhase } from '@/components/brand/glitchClock'
+import type { Writer } from './earth/writer'
 import { landMask, landRows } from './landDots'
 
 /**
@@ -16,6 +17,8 @@ export interface City {
   code: string
   lat: number
   lon: number
+  /** Its name in Japanese, written in EVA Matisse where that is there (earth/writer.ts); else the code stands. */
+  name?: string
   /** Stands beside the code instead of the coordinates. */
   note?: string
   /** The one the picture is about: larger, always ringed, its name always on the right. */
@@ -30,22 +33,26 @@ export interface GlobePlan {
   lines: Array<[string, string]>
   /** What stands exactly in the middle at the start, when no city is the main one. From there the earth turns. */
   front?: { lat: number; lon: number }
+  /** The colours of the signals speak here (the live status): the earth itself keeps to ink, so an orange light is never read as a fault. */
+  signals?: boolean
 }
 export const CITIES: City[] = [
-  { code: 'LON', lat: 51.51, lon: -0.13 },
-  { code: 'AMS', lat: 52.37, lon: 4.9 },
-  { code: 'LAX', lat: 34.05, lon: -118.24 },
-  { code: 'SHA', lat: 31.23, lon: 121.47 },
-  { code: 'OSA', lat: 34.69, lon: 135.5 },
-  { code: 'SIN', lat: 1.35, lon: 103.82 },
+  { code: 'LON', name: 'ロンドン', lat: 51.51, lon: -0.13 },
+  { code: 'AMS', name: 'アムステルダム', lat: 52.37, lon: 4.9 },
+  { code: 'LAX', name: 'ロサンゼルス', lat: 34.05, lon: -118.24 },
+  { code: 'SHA', name: '上海', lat: 31.23, lon: 121.47 },
+  { code: 'OSA', name: '大阪', lat: 34.69, lon: 135.5 },
+  { code: 'SIN', name: 'シンガポール', lat: 1.35, lon: 103.82 },
 ]
 /** Pairs of cities; no city is marked as more than another. */
 export const LINES: GlobePlan['lines'] = [['LON', 'AMS'], ['LON', 'LAX'], ['LON', 'SIN'], ['LON', 'OSA'], ['SHA', 'LAX'], ['SHA', 'OSA'], ['SHA', 'SIN']]
 
 export interface GlobeInk { ink: string; paper: string; line: string; warn?: string; crit?: string; ghostA: string; ghostB: string; font: string }
-export interface GlobeFrame { /** Seconds since the start. */ time: number; phase: GlitchPhase; tick: number; /** One picture that stays: every name is written out. */ still?: boolean; /** Where it has turned to and how far it leans, in radians; without them it turns by itself. */ turn?: number; tilt?: number }
+export interface GlobeFrame { /** Seconds since the start. */ time: number; phase: GlitchPhase; tick: number; /** One picture that stays: every name is written out. */ still?: boolean; /** Where it has turned to and how far it leans, in radians; without them it turns by itself. */ turn?: number; tilt?: number; /** The graphics card draws the ground (earth/): here come only the scale, the lines, the cities and their names. */ deep?: boolean; /** Shocks that the scale round the globe writes down like a seismograph: from which side, how far it has run, how strong. */ quakes?: Array<{ angle: number; front: number; power: number }>; /** Writes the names of the cities, when its signs have come. */ writer?: Writer }
+/** A signal that has just reached a city: where, and how far its ring has opened, 0 to 1. */
+export interface Arrival { at: Point; age: number; tone?: City['tone'] }
 
-type Point = [number, number, number]
+export type Point = [number, number, number]
 const RAD = Math.PI / 180
 const EARTH = 6371
 /** Up to here the mark itself covers the distance; beyond it a full mark would promise too much. */
@@ -65,6 +72,24 @@ export const facing = (lat: number, lon: number) => ({ turn: -lon * RAD, tilt: M
 const ringed = (n: number) => n - Math.floor(n)
 /** The same number for the same question: a frame can be drawn again and looks the same. */
 const noise = (a: number, b = 0) => ringed(Math.sin(a * 127.1 + b * 311.7) * 43758.5453)
+
+/** How far a band of the picture stands aside on a slip, in parts of its size. */
+export const slipOf = (band: number, tick: number) => { const pull = noise(band, tick); return pull > 0.45 ? (pull - 0.72) * 0.16 : 0 }
+export const slipFrom = (tick: number) => noise(tick) * 3
+/** What is read as signs at a moment: the band that runs from pole to pole, in radii from the middle, and small windows, in pixels from it. */
+export const sweepAt = (time: number) => ringed(time / 7) * 2.6 - 1.3
+export function windowsAt(time: number, radius: number, cell: number, cellHeight: number) {
+  const windows: Array<[number, number, number, number]> = []
+  for (let i = 0; i < 4; i++) {
+    const slot = Math.floor(time / 1.1 + i * 0.27)
+    if (noise(slot, i) < 0.35) continue
+    windows.push([
+      Math.floor((noise(slot, i + 10) * 1.5 - 0.75) * radius / cell) * cell, Math.floor((noise(slot, i + 20) * 1.5 - 0.75) * radius / cellHeight) * cellHeight,
+      cell * (5 + Math.floor(noise(slot, i + 30) * 9)), cellHeight * (2 + Math.floor(noise(slot, i + 40) * 3)),
+    ])
+  }
+  return windows
+}
 
 function place(lat: number, lon: number): Point {
   return [Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD), Math.cos(lat * RAD) * Math.cos(lon * RAD)]
@@ -120,10 +145,23 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
   const [wideX, wideY, wideZ] = wide?.at ?? [0, 0, 0]
   const inside = (x: number, y: number, z: number) => x * wideX + y * wideY + z * wideZ > within
 
+  /** The names in Matisse, on one line or two; undefined where the code stands instead. */
+  let written: Array<string[] | undefined> = []
+  let setFor = ''
+  const setNames = (writer: Writer | undefined, space: number, tall: number) => cities.map(({ name }) => {
+    if (!writer || !name) return undefined
+    const signs = [...name]
+    let fits = signs.length
+    while (fits > 1 && writer.width(signs.slice(0, fits).join(''), tall) > space) fits--
+    if (fits === signs.length) return [name]
+    const first = Math.max(fits, Math.ceil(signs.length / 2))
+    return first * 2 >= signs.length && writer.width(signs.slice(0, first).join(''), tall) <= space + 4 ? [signs.slice(0, first).join(''), signs.slice(first).join('')] : undefined
+  })
+
   /** The side each name stands on, and since when. */
   const names = cities.map(() => ({ side: 0, since: -9, at: 0 }))
 
-  return function draw(context: CanvasRenderingContext2D, across: number, size: number, ratio: number, ink: GlobeInk, frame: GlobeFrame) {
+  return function draw(context: CanvasRenderingContext2D, across: number, size: number, ratio: number, ink: GlobeInk, frame: GlobeFrame): Arrival[] {
     const turn = frame.turn ?? spin(frame.time)
     const sinTilt = Math.sin(frame.tilt ?? TILT)
     const cosTilt = Math.cos(frame.tilt ?? TILT)
@@ -142,9 +180,7 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
     // On a slip each band of the picture stands a little to one side.
     const slip = (y: number) => {
       if (frame.phase !== 'slice' && frame.phase !== 'slice-back') return 0
-      const band = Math.floor((y / size) * 11 + noise(frame.tick) * 3)
-      const pull = noise(band, frame.tick)
-      return pull > 0.45 ? (pull - 0.72) * size * 0.16 : 0
+      return slipOf(Math.floor((y / size) * 11 + slipFrom(frame.tick)), frame.tick) * size
     }
     const project = ([x, y, z]: Point): Point => {
       const east = x * cosTurn + z * sinTurn
@@ -163,7 +199,13 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
       for (let degree = 0; degree < 360; degree += 2) {
         if ((degree % 30 === 0) !== long) continue
         const angle = degree * RAD + turn
-        const [inner, outer] = [radius * 1.115, radius * (long ? 1.165 : degree % 10 ? 1.135 : 1.15)]
+        let high = long ? 0.05 : degree % 10 ? 0.02 : 0.035
+        // A shock runs round the scale as it runs through the earth, and each mark it passes jumps.
+        for (const { angle: from, front, power } of frame.quakes ?? []) {
+          const off = (Math.abs((((angle - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) / RAD - front) / 7
+          high += power * 0.11 * Math.exp(-off * off) * (0.45 + 0.55 * noise(degree, 3))
+        }
+        const [inner, outer] = [radius * 1.115, radius * (1.115 + high)]
         context.moveTo(middle + Math.cos(angle) * inner, middle + Math.sin(angle) * inner)
         context.lineTo(middle + Math.cos(angle) * outer, middle + Math.sin(angle) * outer)
       }
@@ -180,6 +222,9 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
     context.arc(middle, middle, radius * 1.02, 0, 2 * Math.PI)
     context.stroke()
 
+    const dot = size / 640
+    const beat = Math.floor(frame.time * 9)
+    if (!frame.deep) {
     // ---- the parallels and meridians: fine dots, 15 degrees apart
     context.fillStyle = ink.ink
     context.globalAlpha = 0.28
@@ -196,22 +241,14 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
     // ---- the signs: what the reading band and the small windows cover is drawn as letters, not dots
     const cell = Math.max(6, size / 62)
     const cellHeight = cell * 1.5
-    const sweep = ringed(frame.time / 7) * 2.6 - 1.3
+    const sweep = sweepAt(frame.time)
     // The place the picture is about, and the way to its name, stay free of signs: it is the one point to be read.
     const [mainX, mainY, mainZ] = main ? project(main.at) : [0, 0, -1]
     const clear = (x: number, y: number) => mainZ > 0 && (Math.hypot(x - mainX, y - mainY) < radius * 0.14 || (x > mainX && Math.abs(y - mainY) < cellHeight * 0.9))
     const reads = (x: number, y: number) => !clear(x, y) && (signs || Math.abs((y - middle) / radius - sweep) < 0.13 || windows.some(([left, top, width, height]) => x >= left && x < left + width && y >= top && y < top + height))
-    const windows: Array<[number, number, number, number]> = []
-    for (let i = 0; i < 4; i++) {
-      const slot = Math.floor(frame.time / 1.1 + i * 0.27)
-      if (noise(slot, i) < 0.35) continue
-      const across = Math.floor((noise(slot, i + 10) * 1.5 - 0.75) * radius / cell) * cell
-      const down = Math.floor((noise(slot, i + 20) * 1.5 - 0.75) * radius / cellHeight) * cellHeight
-      windows.push([middle + across, middle + down, cell * (5 + Math.floor(noise(slot, i + 30) * 9)), cellHeight * (2 + Math.floor(noise(slot, i + 40) * 3))])
-    }
+    const windows = windowsAt(frame.time, radius, cell, cellHeight).map(([left, top, width, height]) => [middle + left, middle + top, width, height] as const)
 
     // ---- the land: dots in five sizes, by how much light reaches them
-    const dot = size / 640
     // Asked once for a picture: the ghosts of a glitch are the same dots, a little to one side.
     const groups = Array.from({ length: 5 }, () => new Path2D())
     const lit = Array.from({ length: 5 }, () => new Path2D())
@@ -261,7 +298,6 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
     context.font = `600 ${(cell * 1.5).toFixed(1)}px ${ink.font}`
     context.textAlign = 'center'
     context.textBaseline = 'middle'
-    const beat = Math.floor(frame.time * 9)
     for (let y = middle - Math.floor(radius / cellHeight) * cellHeight; y <= middle + radius; y += cellHeight) {
       const up = (middle - y) / radius
       for (let x = middle - Math.floor(radius / cell) * cell; x <= middle + radius; x += cell) {
@@ -294,6 +330,8 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
       }
     }
 
+    }
+
     // ---- the circle of a country: a broken line on the ground
     if (wide) {
       context.strokeStyle = ink.line
@@ -309,6 +347,9 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
       context.stroke()
     }
 
+    context.font = `600 ${(Math.max(6, size / 62) * 1.5).toFixed(1)}px ${ink.font}`
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
     // ---- the lines: dots that rise over the ground, and signs that run along them both ways
     const seen = ([x, y, z]: Point) => z > 0 || Math.hypot(x - middle, y - middle) > radius * 1.02
     const arrivals = new Map<number, number>()
@@ -344,7 +385,15 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
 
     // ---- the cities: one square each, a ring when something arrives, a name outside the ring
     const letter = 12
-    const pitch = letter + 12
+    // The names in Matisse: on one line where there is room outside the ring, else on two short ones.
+    const { writer } = frame
+    const rim = size > 300 ? 1.3 : 1.235
+    const space = inset + middle - radius * rim - 6
+    const tall = size > 300 ? 15 : 11.5
+    // Thought over once for a size.
+    const key = `${Boolean(writer)} ${across} ${size}`
+    if (key !== setFor) { setFor = key; written = setNames(writer, space, tall) }
+    const pitch = written.some((lines) => lines && lines.length > 1) ? tall * 2 + 8 : letter + 12
     context.font = `600 ${letter}px ${ink.font}`
     context.textBaseline = 'middle'
     const shown = cities.map((city, index) => ({ city, index, spot: project(city.at) })).filter(({ spot }) => spot[2] > 0.06)
@@ -384,11 +433,13 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
         context.globalAlpha = (1 - pulse) * near
         context.strokeRect(x - reach, y - reach, reach * 2, reach * 2)
       }
-      const outer = middle + side * radius * 1.3
+      const outer = middle + side * radius * rim
       const coordinates = city.note ?? `${Math.abs(city.lat).toFixed(1)}${city.lat < 0 ? 'S' : 'N'} ${Math.abs(city.lon).toFixed(1).padStart(5, '0')}${city.lon < 0 ? 'W' : 'E'}`
-      const room = inset + middle - radius * 1.3
-      const full = context.measureText(`${city.code} ${coordinates}`).width + 8 <= room
-      if (context.measureText(city.code).width + 4 <= room) {
+      const room = inset + middle - radius * rim
+      const lines = written[index]
+      const named = lines ? Math.max(...lines.map((line) => writer!.width(line, tall))) : context.measureText(city.code).width
+      const full = named + context.measureText(` ${coordinates}`).width + 8 <= room && (!lines || lines.length === 1)
+      if (named + 4 <= room) {
         // The leader leaves at 45 degrees and arrives level.
         context.globalAlpha = near * 0.8
         context.beginPath()
@@ -399,22 +450,27 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
         context.lineTo(outer, at)
         context.stroke()
         const fresh = frame.time - since
-        const scramble = (text: string, offset: number) => text.replace(/[A-Z0-9]/g, (sign, position: number) => {
+        const other = (position: number, offset: number) => {
           const settled = fresh * 26 > position + offset
           const hit = glitch && !city.main && noise(position + index * 9 + offset, frame.tick) > 0.7
-          return settled && !hit ? sign : SIGNS[Math.floor(noise(position + offset, beat + index) * SIGNS.length)]!
-        })
-        context.textAlign = side > 0 ? 'left' : 'right'
+          return settled && !hit ? undefined : SIGNS[Math.floor(noise(position + offset, beat + index) * SIGNS.length)]!
+        }
+        const scramble = (text: string, offset: number) => text.replace(/[A-Z0-9]/g, (sign, position: number) => other(position, offset) ?? sign)
         context.globalAlpha = near
         context.fillStyle = ink.ink
-        const from = outer + side * 4
-        const code = context.measureText(city.code).width + 8
-        context.fillText(scramble(city.code, 0), from, at)
+        const from = outer + side * 5
+        // ASCII first; what is understood stands there in Matisse.
+        if (lines) lines.forEach((line, n) => {
+          const long = writer!.width(line, tall)
+          writer!.write(context, line, side > 0 ? from : from - long, at + (n - (lines.length - 1) / 2) * (tall + 2), tall, ratio, ink.ink, (position) => other(position + n * 4, 0))
+        })
+        context.textAlign = side > 0 ? 'left' : 'right'
+        if (!lines) context.fillText(scramble(city.code, 0), from, at)
         if (full) {
           context.globalAlpha = near * (city.tone && city.tone !== 'off' ? 1 : 0.62)
           if (city.tone && city.tone !== 'off') context.fillStyle = own
           context.font = `400 ${letter}px ${ink.font}`
-          context.fillText(scramble(coordinates, 3), from + side * code, at)
+          context.fillText(scramble(coordinates, 3), from + side * (named + 8), at)
           context.font = `600 ${letter}px ${ink.font}`
         }
       }
@@ -427,5 +483,6 @@ export function createGlobe(plan: GlobePlan = { cities: CITIES, lines: LINES }) 
       else context.fillRect(x - half, y - half, half * 2, half * 2)
     }
     context.globalAlpha = 1
+    return [...arrivals].map(([index, age]) => ({ at: cities[index]!.at, age, tone: cities[index]!.tone }))
   }
 }

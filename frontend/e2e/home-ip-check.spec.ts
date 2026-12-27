@@ -59,7 +59,8 @@ for (const authenticated of [false, true]) {
     const text = await page.locator('body').innerText()
     expect(text).not.toMatch(/Pac-Man|pricing|Available channels|Docs|USD/i)
     // The earth, and for a visitor the stage of the journey behind it (home-journey.spec.ts). The game that once stood here had one, too.
-    expect(await page.locator('canvas').count()).toBe(authenticated ? 1 : 2)
+    // Where a graphics card helps, the earth has a second sheet.
+    expect(await page.locator('canvas:not([data-testid="network-earth"])').count()).toBe(authenticated ? 1 : 2)
     await expect(page.getByTestId('network-globe')).toHaveAttribute('aria-hidden', 'true')
     const hrefs = await page.locator('a[href]').evaluateAll((links) => links.map((a) => a.getAttribute('href')))
     expect(hrefs.every((href) => ['/home', '/login', '/dashboard', '/model-plaza'].includes(href!))).toBe(true)

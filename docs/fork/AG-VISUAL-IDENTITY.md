@@ -87,6 +87,18 @@ One family: JetBrains Mono, with Noto Sans SC for Chinese. Two weights: 400 read
 
 The picture of the landing page (`frontend/src/components/home/networkGlobe.ts`): the land as about twelve thousand dots, one a degree, larger where the light falls; a band of signs that reads the land from pole to pole; six cities (London, Amsterdam, Los Angeles, Shanghai, Osaka, Singapore) and the lines between them. The cities and lines are planned by hand. They show no status, no address and no order of importance. Land: Natural Earth, public domain.
 
+Where a graphics card helps, the ground and the air are drawn by it (`home/earth/`, owner, 26 December 2026). The rules of that picture:
+
+- **Points and signs only**, in the inks of the page, on white paper as on black. No glow, no gradient, no photograph.
+- **Every part is a body in the space of the earth**, in one projection; what lies behind the earth is hidden by it.
+- **What moves, moves for a reason:** the sun stands where it really is, clouds and wind go at the speed they had, a wave runs from what set it off.
+- **Orange is a city by night, red burns now, teal is a line, a wave or the wind.** On the live status the earth keeps to ink, because there colours are signals.
+- **Incognito:** it shows nothing measured from us or from anybody. Strikes fall in the open sea only, never near a coast or a city.
+
+- **Two voices on one grid:** a sign of our ASCII takes half a square and is the grain, a sign of EVA Matisse takes a whole one and says what is there: the name of a country, fire, water, 衝撃波. Never under 12 pixels.
+
+The slogans on it are title cards on the plans of Evangelion (`journey/cards.ts`). The earth and its slogans are the one place with a Mincho.
+
 ## Words
 
 - **Short.** No label that the layout already says. Sentence case.

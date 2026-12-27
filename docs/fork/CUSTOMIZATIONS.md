@@ -643,7 +643,31 @@ CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，�
   printed on the ground in the projection of `networkGlobe.ts`, turns with it, flashes up in ASCII and vanishes; no frame,
   no enlargement. It runs by itself; scrolling down hurries it, scrolling up stops it, and the bar and the IP check never
   move. The words claim no speed, no invoice and nothing about logs, and 家宽 is always 英欧, never 英国. Without WebGL the
-  page keeps its turning earth. Nothing else about the business returns. The
+  page keeps its turning earth. **Since the evening of the same day the slogans are title cards of Evangelion**
+  (owner; `journey/cards.ts`), each on the plan of a real one: a word runs down and the next across, a giant sign leads small ones, the
+  small line stands alone at an edge, much stays empty, and the land steps back behind it. A first version of packed blocks was refused
+  ("too crowded", "far away from EVA inspired design"). The comma 、 between two words belongs to the setting, not to the slogan. The face
+  is Swei B2 Sugar CJK SC (OFL, `public/fonts/SweiB2Sugar-LICENSE.txt`), of the open Chinese faces the nearest to EVA Matisse, which has
+  no sign for 绝, 稳, 隐, 转 and others; `frontend/tools/title-face.py` cuts two files of 12 KB from it. They hold only the signs of
+  `home.journey.*`: after a new word run the script, or `cards.spec.ts` fails.
+  **The earth itself comes from the graphics card** (`home/earth/`, owner: "fully upgrade the globe … full incognito … fully blown
+  animations and effects", after the owner's own monitor wallpaper): the real sun with day, dusk and the cities of the world by
+  night, a recorded sky whose clouds and wind move at their real speed (one second for an hour), air, aurora, waves through land and
+  sea, four strikes in the open sea in each round (`journey/strikes.ts`, visitors only), signs under the pointer. `NetworkGlobe` lays
+  it under the old sheet, which keeps the scale, the lines, the cities and the names; the live status and the answer of the IP check
+  have the same earth without strikes. *Incognito*: nothing is measured from us or from anybody, no strike or light stands for a
+  request, a customer or a server; it loads three files of this site (`sky.webp`, `wind.webp`: NOAA GMGSI and GFS of 22 September 2025,
+  public domain; `matisse.webp`, below), keeps nothing, reads nothing back from the card and never asks for its name. `earth/__tests__/earth.spec.ts` and
+  `e2e/home-journey.spec.ts` hold it to that: do not feed live figures into it. A machine that does not keep up loses the sky step by
+  step and at last goes back to the plain earth; without WebGL2 or a card the plain earth is there from the start.
+  A browser without a card may claim to have one, so the claim is not trusted: some pictures are drawn out of sight and timed first, and
+  over 45 ms the plain earth stays (a card needs about 18, a processor 70 to 300).
+  **It writes in EVA Matisse EB** (owner, the same evening, after the wallpaper): the reading band turns the land into ASCII and then into
+  the Japanese name of the country or ocean, a strike is set in signs of fire and water in three sizes, its shock runs as 衝撃波, its number
+  壱 弐 参 lies on the sea, and the visitor's six cities have their names. The owner holds the licence. Only pictures of the 125 signs in use are
+  here (`matisse.webp`, made by `frontend/tools/earth-signs.py` on the owner's PC); the font file never comes into this repository or the
+  site, and a test looks for it. Country shapes: Natural Earth. Where people disagree about whom a place belongs to, nothing is written.
+  The live status and the IP check keep their codes, because the rooms below them use the same. Nothing else about the business returns. The
   `/api/v1/arcade` routes remain
   but nothing links to them. The full-viewport terminal shares the page background in both themes. It keeps
   the glitching mark, `$ agctl ip-check --self` and the privacy notice "我们不收集你的数据 …" visible. The
@@ -1422,7 +1446,7 @@ and the checks are in [AG-SYSTEM.md](AG-SYSTEM.md). The identity is in
   and line. `main.ts` loads it before the other AG stylesheets.
 - `frontend/src/styles/__tests__/agTokens.spec.ts`: fails on a number that is not
   a token.
-- `frontend/src/components/home/`: `networkGlobe.ts`, `landDots.ts` (Natural
+- `frontend/src/components/home/`: `earth/` (the earth from the graphics card), `networkGlobe.ts`, `landDots.ts` (Natural
   Earth, public domain). The cities and lines are planned by hand. Do not add a
   host name, an address or a live state.
 - `frontend/e2e/identity.html`, `Identity.vue`: the identity as sheets, drawn
