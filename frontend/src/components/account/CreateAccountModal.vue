@@ -2275,13 +2275,18 @@ const advancedInUse = computed(() => {
 // Watchers
 watch(
   () => props.show,
-  (newVal, wasOpen) => {
+  (newVal, wasOpen, onCleanup) => {
     if (newVal) {
       // Load TLS fingerprint profiles
       adminAPI.tlsFingerprintProfiles.list()
         .then(profiles => { tlsFingerprintProfiles.value = profiles.map(p => ({ id: p.id, name: p.name })) })
         .catch(() => { tlsFingerprintProfiles.value = [] })
-      adminAPI.accounts.listDeviceSlots?.().then(slots => { deviceSlots.value = slots }).catch(() => { deviceSlots.value = [] })
+      deviceSlots.value = []
+      let active = true
+      onCleanup(() => { active = false })
+      adminAPI.accounts.listDeviceSlots?.().then(slots => {
+        if (active && Array.isArray(slots)) deviceSlots.value = slots
+      }).catch(() => { /* No slot can be selected without a list. */ })
       // Modal opened - fill related models
       allowedModels.value = [...getModelsByPlatform(form.platform)]
     } else if (wasOpen) {
@@ -4479,7 +4484,14 @@ const handleAnthropicExchange = async (authCode: string) => {
     if (sessionIdMaskingEnabled.value) {
       extra.session_id_masking_enabled = true
     }
-    if (deviceSlotEnabled.value && deviceSlot.value) extra.device_slot = deviceSlot.value
+    if (deviceSlotEnabled.value) {
+      if (typeof tokenInfo.account_uuid !== 'string' || !tokenInfo.account_uuid.trim()) {
+        oauth.error.value = t('admin.accounts.quotaControl.deviceSlot.missingUUID')
+        appStore.showError(oauth.error.value)
+        return
+      }
+      extra.device_slot = deviceSlot.value
+    }
 
     // Add cache TTL override settings
     if (cacheTTLOverrideEnabled.value) {
@@ -4607,7 +4619,16 @@ const handleCookieAuth = async (sessionKey: string) => {
         if (sessionIdMaskingEnabled.value) {
           extra.session_id_masking_enabled = true
         }
-        if (deviceSlotEnabled.value && deviceSlot.value) extra.device_slot = deviceSlot.value
+        if (deviceSlotEnabled.value) {
+          if (typeof tokenInfo.account_uuid !== 'string' || !tokenInfo.account_uuid.trim()) {
+            failedCount++
+            errors.push(t('admin.accounts.oauth.keyAuthFailed', {
+              index: i + 1, error: t('admin.accounts.quotaControl.deviceSlot.missingUUID')
+            }))
+            continue
+          }
+          extra.device_slot = deviceSlot.value
+        }
 
         // Add cache TTL override settings
         if (cacheTTLOverrideEnabled.value) {

@@ -514,17 +514,39 @@ func (s *IdentityService) RewriteUserIDWithMaskingAndEntrypoint(ctx context.Cont
 		return newBody, nil
 	}
 
-	// 获取或生成固定的伪装 session ID
+	maskedSessionID := s.maskedSessionID(ctx, account, uidParsed.SessionID)
+	if maskedSessionID == uidParsed.SessionID {
+		return newBody, nil
+	}
+	version := ExtractCLIVersion(fingerprintUA)
+	newUserID := FormatMetadataUserIDWithEntrypoint(uidParsed.DeviceID, uidParsed.AccountUUID, maskedSessionID, version, uidParsed.Entrypoint)
+	slog.Debug("session_id_masking_applied", "account_id", account.ID)
+	maskedBody, setErr := sjson.SetBytes(newBody, "metadata.user_id", newUserID)
+	if setErr != nil {
+		return newBody, nil
+	}
+	return maskedBody, nil
+}
+
+func (s *IdentityService) remapSessionID(ctx context.Context, account *Account, session string) string {
+	mapped := generateUUIDFromSeed(fmt.Sprintf("%d::%s", account.ID, session))
+	if account.IsSessionIDMaskingEnabled() {
+		return s.maskedSessionID(ctx, account, mapped)
+	}
+	return mapped
+}
+
+func (s *IdentityService) maskedSessionID(ctx context.Context, account *Account, fallback string) string {
 	maskedSessionID, err := s.cache.GetMaskedSessionID(ctx, account.ID)
 	if err != nil {
 		logger.LegacyPrintf("service.identity", "Warning: failed to get masked session ID for account %d: %v", account.ID, err)
-		return newBody, nil
+		return fallback
 	}
 
 	if maskedSessionID == "" {
 		// 首次或已过期，生成新的伪装 session ID
 		maskedSessionID = generateRandomUUID()
-		logger.LegacyPrintf("service.identity", "Generated new masked session ID for account %d: %s", account.ID, maskedSessionID)
+		logger.LegacyPrintf("service.identity", "Generated new masked session ID for account %d", account.ID)
 	}
 
 	// 刷新 TTL（每次请求都刷新，保持 15 分钟有效期）
@@ -532,25 +554,7 @@ func (s *IdentityService) RewriteUserIDWithMaskingAndEntrypoint(ctx context.Cont
 		logger.LegacyPrintf("service.identity", "Warning: failed to set masked session ID for account %d: %v", account.ID, err)
 	}
 
-	// 用 FormatMetadataUserID 重建（保持与 RewriteUserID 相同的格式）
-	version := ExtractCLIVersion(fingerprintUA)
-	newUserID := FormatMetadataUserIDWithEntrypoint(uidParsed.DeviceID, uidParsed.AccountUUID, maskedSessionID, version, uidParsed.Entrypoint)
-
-	slog.Debug("session_id_masking_applied",
-		"account_id", account.ID,
-		"before", userID,
-		"after", newUserID,
-	)
-
-	if newUserID == userID {
-		return newBody, nil
-	}
-
-	maskedBody, setErr := sjson.SetBytes(newBody, "metadata.user_id", newUserID)
-	if setErr != nil {
-		return newBody, nil
-	}
-	return maskedBody, nil
+	return maskedSessionID
 }
 
 // generateRandomUUID 生成随机 UUID v4 格式字符串

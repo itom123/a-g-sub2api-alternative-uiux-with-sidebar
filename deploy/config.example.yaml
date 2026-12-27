@@ -710,6 +710,7 @@ gateway:
   # 在 Anthropic OAuth/SetupToken 账号的 extra 中设置 device_slot 即可绑定。
   # 绑定后出站 device_id / cc_entrypoint / User-Agent / X-Stainless-* 全部取自槽位。
   # Slot names normalize to lowercase. Config changes need a service restart.
+  # Use a neutral alias, a Claude CLI version >= 2.1.78, and the account's own extra.account_uuid.
   # device_slots:
   #   slots:
   #     example-device:

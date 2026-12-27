@@ -45,6 +45,9 @@ func TestDeviceSlotsConfigRejectsInvalidSlots(t *testing.T) {
 		{name: "non hex device id", mutate: func(s *DeviceSlotConfig) { s.DeviceID = strings.Repeat("z", 64) }, want: "device_id"},
 		{name: "bad entrypoint", mutate: func(s *DeviceSlotConfig) { s.CCEntrypoint = "bad entrypoint" }, want: "cc_entrypoint"},
 		{name: "non claude user agent", mutate: func(s *DeviceSlotConfig) { s.UserAgent = "curl/8.0" }, want: "user_agent"},
+		{name: "legacy metadata format", mutate: func(s *DeviceSlotConfig) { s.UserAgent = "claude-cli/2.1.77" }, want: "user_agent"},
+		{name: "multiline user agent", mutate: func(s *DeviceSlotConfig) { s.UserAgent += "\r\nBad: value" }, want: "user_agent"},
+		{name: "control character", mutate: func(s *DeviceSlotConfig) { s.StainlessOS = "bad\x00value" }, want: "stainless_os"},
 		{name: "missing os", mutate: func(s *DeviceSlotConfig) { s.StainlessOS = "" }, want: "stainless_os"},
 		{name: "newline timeout", mutate: func(s *DeviceSlotConfig) { s.StainlessTimeout = "300\n600" }, want: "stainless_timeout"},
 	}

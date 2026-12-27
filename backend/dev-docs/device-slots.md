@@ -35,12 +35,15 @@ gateway:
         stainless_timeout: "300"
 ```
 
-槽位名会转为小写。配置加载时校验所有字段。字段错误会阻止服务启动。
-配置修改后需要重启服务。
+槽位名会转为小写。只使用不含个人信息的别名。管理端只列出槽位名，不返回设备配置。
+槽位要求 Claude CLI 2.1.78 或更高版本。更早的版本不支持包含 `cc_entrypoint` 的 JSON 身份格式。
+配置加载时校验各字段。字段错误会阻止服务启动。配置修改后需要重启服务。
 
 ## 绑定账号
 
-在 Anthropic OAuth 或 SetupToken 账号的 `extra` 中加入：
+在新建或编辑 Anthropic OAuth 或 SetupToken 账号时，展开「高级」，打开「设备槽位」并选择槽位。
+账号必须有自己的 `account_uuid`。若缺失，请重新授权或关闭设备槽位。已有绑定在列表不可用时仍可关闭。
+等价的账号 `extra` 示例：
 
 ```json
 {
@@ -49,8 +52,7 @@ gateway:
 }
 ```
 
-未知槽位会使该账号的请求返回错误。请求不会静默回退到账号级随机身份。
-这是有意的故障关闭行为。
+新建和编辑时会校验绑定。移除配置前请先解绑对应账号。未知槽位会使该账号的请求返回错误，避免静默回退到随机身份。
 
 ## 优先级
 
@@ -60,6 +62,8 @@ gateway:
 - 忽略全局 `enable_metadata_passthrough`。
 - 槽位身份覆盖 mimic 模式强制写入的默认 `Linux/arm64` 请求头。
 - 槽位身份覆盖账号的 `claude_user_id`、`anthropic_user_id`。
+- Messages 请求缺少 `metadata.user_id` 时，网关会生成该字段。无法识别已有身份时，请求会失败。
+- `count_tokens` 不主动增加请求协议未声明的 `metadata`。若已有身份则重写。若只提供会话头则按账号重映射会话头。
 
 未绑定槽位账号：
 
@@ -73,15 +77,12 @@ gateway:
 
 ## 验证
 
-1. 在配置中定义槽位并重启服务。
-2. 给一个测试账号设置 `extra.device_slot`。
-3. 打开 `SUB2API_DEBUG_CLAUDE_MIMIC=1`。
-4. 从目标设备发送一次请求。
-5. 检查日志中的 `[ClaudeMimicDebug]` 行：
-   - `meta.user_id` 的 `device_id` 等于槽位的 `device_id`；
-   - `user-agent` 等于槽位的 `user_agent`；
-   - `x-stainless-os` 等于槽位的 `stainless_os`；
-   - 同一槽位绑定两个账号时，两个账号的 `device_id` 相同，`account_uuid` 不同。
+1. 在 `backend` 目录运行 `go test ./internal/config ./internal/handler/admin ./internal/service -run DeviceSlot -count=1`。
+2. 在隔离环境使用示例配置和测试账号。确认同一槽位的设备字段一致，账号和会话各自独立。
+3. 检查切换、解绑和保存后重新打开的状态。确认未绑定的账号仍使用原有设置。
+
+槽位请求跳过网关的完整请求快照。`ClaudeMimicDebug` 仅记录绑定状态、模拟状态和身份字段是否存在。
+不要在公开的问题、日志、截图或测试数据中使用真实设备值、请求内容或账号信息。
 
 ## 回滚
 

@@ -700,13 +700,13 @@
               <SettingRow :label="t('admin.accounts.quotaControl.sessionIdMasking.label')" :hint="t('admin.accounts.quotaControl.sessionIdMasking.hint')" :control-id="`${fieldId}-switch-session-id-masking-enabled`">
                 <Toggle :id="`${fieldId}-switch-session-id-masking-enabled`" v-model="sessionIdMaskingEnabled" compact :aria-label="t('admin.accounts.quotaControl.sessionIdMasking.label')" />
               </SettingRow>
-              <SettingRow v-if="deviceSlots.length" :class="deviceSlotEnabled && 'account-beside'" :label="t('admin.accounts.quotaControl.deviceSlot.label')" :hint="t('admin.accounts.quotaControl.deviceSlot.hint')" :control-id="`${fieldId}-device-slot-enabled`">
+              <SettingRow v-if="deviceSlots.length || deviceSlot" :class="deviceSlotEnabled && 'account-beside'" :label="t('admin.accounts.quotaControl.deviceSlot.label')" :hint="t('admin.accounts.quotaControl.deviceSlot.hint')" :control-id="`${fieldId}-device-slot-enabled`">
                 <Toggle :id="`${fieldId}-device-slot-enabled`" :model-value="deviceSlotEnabled" @update:model-value="setDeviceSlotEnabled" compact :aria-label="t('admin.accounts.quotaControl.deviceSlot.label')" />
               </SettingRow>
-              <div v-if="deviceSlots.length && deviceSlotEnabled">
+              <div v-if="deviceSlotEnabled">
                 <label :for="`${fieldId}-device-slot`" class="input-label">{{ t('admin.accounts.quotaControl.deviceSlot.slot') }}</label>
                 <select :id="`${fieldId}-device-slot`" v-model="deviceSlot" class="input" required>
-                  <option v-if="deviceSlot && !deviceSlots.includes(deviceSlot)" :value="deviceSlot">{{ deviceSlot }} ({{ t('admin.accounts.quotaControl.deviceSlot.unavailable') }})</option>
+                  <option v-if="deviceSlot && !deviceSlots.includes(deviceSlot)" :value="deviceSlot" disabled>{{ deviceSlot }} ({{ t('admin.accounts.quotaControl.deviceSlot.unavailable') }})</option>
                   <option v-for="slot in deviceSlots" :key="slot" :value="slot">{{ slot }}</option>
                 </select>
               </div>
@@ -1860,6 +1860,11 @@ function setDeviceSlotEnabled(enabled: boolean) {
   if (enabled && !deviceSlot.value) deviceSlot.value = deviceSlots.value[0] || ''
 }
 function validateDeviceSlotSelection(): boolean {
+  const uuid = props.account?.extra?.account_uuid
+  if (deviceSlotEnabled.value && (typeof uuid !== 'string' || !uuid.trim())) {
+    appStore.showError(t('admin.accounts.quotaControl.deviceSlot.missingUUID'))
+    return false
+  }
   if (deviceSlotEnabled.value && !deviceSlots.value.includes(deviceSlot.value)) {
     appStore.showError(t('admin.accounts.quotaControl.deviceSlot.required'))
     return false
@@ -2861,19 +2866,22 @@ async function loadTLSProfiles() {
   }
 }
 
-async function loadDeviceSlots() {
-  try { deviceSlots.value = await adminAPI.accounts.listDeviceSlots?.() || [] } catch { deviceSlots.value = [] }
-}
-
 watch(
   [() => props.show, () => props.account],
-  ([show, newAccount], [wasShow, previousAccount]) => {
+  ([show, newAccount], [wasShow, previousAccount], onCleanup) => {
     if (!show || !newAccount) {
       return
     }
     if (!wasShow || newAccount !== previousAccount) {
       syncFormFromAccount(newAccount)
-      loadDeviceSlots()
+      deviceSlots.value = []
+      if (newAccount.platform === 'anthropic' && (newAccount.type === 'oauth' || newAccount.type === 'setup-token')) {
+        let active = true
+        onCleanup(() => { active = false })
+        adminAPI.accounts.listDeviceSlots?.().then(slots => {
+          if (active && Array.isArray(slots)) deviceSlots.value = slots
+        }).catch(() => { /* Keep the saved binding available for removal. */ })
+      }
       loadTLSProfiles()
     }
   },
@@ -3136,6 +3144,7 @@ function loadQuotaControlSettings(account: Account) {
   tlsFingerprintProfileId.value = null
   sessionIdMaskingEnabled.value = false
   deviceSlot.value = ''
+  deviceSlotEnabled.value = false
   cacheTTLOverrideEnabled.value = false
   cacheTTLOverrideTarget.value = '5m'
   customBaseUrlEnabled.value = false
@@ -3185,7 +3194,7 @@ function loadQuotaControlSettings(account: Account) {
   if (account.session_id_masking_enabled === true) {
     sessionIdMaskingEnabled.value = true
   }
-  deviceSlot.value = typeof account.extra?.device_slot === 'string' ? account.extra.device_slot : ''
+  deviceSlot.value = typeof account.extra?.device_slot === 'string' ? account.extra.device_slot.trim().toLowerCase() : ''
   deviceSlotEnabled.value = deviceSlot.value !== ''
 
   // Load cache TTL override setting
@@ -3395,7 +3404,7 @@ const handleSubmit = async () => {
   if (!props.account) return
   const accountID = props.account.id
 
-  if (props.account && props.account.platform === 'anthropic' && (props.account.type === 'oauth' || props.account.type === 'setup-token') && !validateDeviceSlotSelection()) {
+  if (!validateDeviceSlotSelection()) {
     return
   }
 

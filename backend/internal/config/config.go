@@ -19,6 +19,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/sysutil"
 	"github.com/spf13/viper"
+	"golang.org/x/mod/semver"
 	"golang.org/x/net/http/httpguts"
 )
 
@@ -1644,14 +1645,14 @@ type DeviceSlotConfig struct {
 var (
 	deviceSlotNamePattern       = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 	deviceSlotEntrypointPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
-	deviceSlotUserAgentPattern  = regexp.MustCompile(`(?i)^claude-cli/\d+\.\d+\.\d+(\s|$)`)
+	deviceSlotUserAgentPattern  = regexp.MustCompile(`(?i)^claude-cli/(\d+\.\d+\.\d+)(\s|$)`)
 )
 
 func validDeviceSlotHeaderValue(value string) bool {
 	if value == "" || len(value) > 128 {
 		return false
 	}
-	return !strings.ContainsAny(value, "\r\n")
+	return httpguts.ValidHeaderFieldValue(value)
 }
 
 // NormalizeAndValidate 规范化并校验所有设备槽位。
@@ -1679,8 +1680,10 @@ func (c *DeviceSlotsConfig) NormalizeAndValidate() error {
 			return fmt.Errorf("gateway.device_slots.slots.%s.cc_entrypoint: invalid value %q", name, slot.CCEntrypoint)
 		}
 		slot.UserAgent = strings.TrimSpace(slot.UserAgent)
-		if len(slot.UserAgent) > 256 || !deviceSlotUserAgentPattern.MatchString(slot.UserAgent) {
-			return fmt.Errorf("gateway.device_slots.slots.%s.user_agent: must match claude-cli/<major>.<minor>.<patch>", name)
+		// Older clients cannot represent cc_entrypoint in metadata.user_id.
+		version := deviceSlotUserAgentPattern.FindStringSubmatch(slot.UserAgent)
+		if len(slot.UserAgent) > 256 || !httpguts.ValidHeaderFieldValue(slot.UserAgent) || version == nil || semver.Compare("v"+version[1], "v2.1.78") < 0 {
+			return fmt.Errorf("gateway.device_slots.slots.%s.user_agent: requires a valid claude-cli version >= 2.1.78", name)
 		}
 		required := map[string]*string{
 			"stainless_lang":            &slot.StainlessLang,

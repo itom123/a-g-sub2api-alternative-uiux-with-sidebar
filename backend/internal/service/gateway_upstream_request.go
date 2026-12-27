@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
@@ -98,54 +97,38 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 
 	// OAuth账号：应用统一指纹和metadata重写（受设置开关控制）
 	var fingerprint *Fingerprint
-	var deviceSlot *config.DeviceSlotConfig
 	enableFP, enableMPT := true, false
 	if s.settingService != nil {
 		enableFP, enableMPT, _ = s.settingService.GetGatewayForwardingSettings(ctx)
 	}
-	if account.IsOAuth() {
-		slotCfg, slotFP, slotErr := s.resolveDeviceSlot(account)
-		if slotErr != nil {
-			return nil, nil, slotErr
+	deviceSlot, slotFP, err := s.resolveDeviceSlot(account)
+	if err != nil {
+		return nil, nil, err
+	}
+	if deviceSlot != nil {
+		fingerprint = slotFP
+		body, err = s.rewriteDeviceSlotMetadata(ctx, account, body, slotFP, deviceSlot.CCEntrypoint, true)
+		if err != nil {
+			return nil, nil, err
 		}
-		deviceSlot = slotCfg
-		if deviceSlot != nil {
-			if err := validateDeviceSlotMetadata(body); err != nil {
-				return nil, nil, err
-			}
-		}
-		if deviceSlot != nil && s.identityService == nil {
-			return nil, nil, fmt.Errorf("account %d uses device slot %q but identity service is unavailable", account.ID, deviceSlotName(account))
-		}
-		if deviceSlot != nil || s.identityService != nil {
-			var fp *Fingerprint
-			if deviceSlot != nil {
-				fp = slotFP
-				fingerprint = slotFP
-			} else {
-				// 1. 获取或创建账号级指纹（包含随机生成的 ClientID）
-				var err error
-				fp, err = s.identityService.GetOrCreateFingerprint(ctx, account.ID, clientHeaders)
-				if err != nil {
-					logger.LegacyPrintf("service.gateway", "Warning: failed to get fingerprint for account %d: %v", account.ID, err)
-					fp = nil
-				} else if enableFP {
-					fingerprint = fp
-				}
+	} else if account.IsOAuth() && s.identityService != nil {
+		// 1. 获取或创建指纹（包含随机生成的ClientID）
+		fp, err := s.identityService.GetOrCreateFingerprint(ctx, account.ID, clientHeaders)
+		if err != nil {
+			logger.LegacyPrintf("service.gateway", "Warning: failed to get fingerprint for account %d: %v", account.ID, err)
+			// 失败时降级为透传原始headers
+		} else {
+			if enableFP {
+				fingerprint = fp
 			}
 
-			// 2. 重写 metadata.user_id。槽位绑定账号始终重写，使用槽位固定身份；
-			//    未绑定账号沿用全局开关：metadata 透传开启时跳过重写。
-			if fp != nil && (!enableMPT || deviceSlot != nil) {
+			// 2. 重写metadata.user_id（需要指纹中的ClientID和账号的account_uuid）
+			// 如果启用了会话ID伪装，会在重写后替换 session 部分为固定值
+			// 当 metadata 透传开启时跳过重写
+			if !enableMPT {
 				accountUUID := account.GetExtraString("account_uuid")
-				deviceID, uaVersion, entrypoint := fp.ClientID, fp.UserAgent, ""
-				if deviceSlot != nil {
-					deviceID = deviceSlot.DeviceID
-					uaVersion = deviceSlot.UserAgent
-					entrypoint = deviceSlot.CCEntrypoint
-				}
-				if accountUUID != "" && deviceID != "" {
-					if newBody, err := s.identityService.RewriteUserIDWithMaskingAndEntrypoint(ctx, body, account, accountUUID, deviceID, uaVersion, entrypoint); err == nil && len(newBody) > 0 {
+				if accountUUID != "" && fp.ClientID != "" {
+					if newBody, err := s.identityService.RewriteUserIDWithMasking(ctx, body, account, accountUUID, fp.ClientID, fp.UserAgent); err == nil && len(newBody) > 0 {
 						body = newBody
 					}
 				}
@@ -162,7 +145,7 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 	}
 
 	// Mimicry may override the cached User-Agent later, even without a fingerprint.
-	body = syncOAuthBillingHeader(body, mimicUserAgent, tokenType, mimicClaudeCode, fingerprint, clientHeaders.Get("User-Agent"))
+	body = syncOAuthBillingHeader(body, mimicUserAgent, tokenType, mimicClaudeCode, fingerprint, clientHeaders.Get("User-Agent"), deviceSlot)
 
 	// === 计算最终 anthropic-beta header（先于 body sanitize 与 CCH 签名）===
 	//
@@ -279,14 +262,16 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 	filterSonnet55ToolsetBetaHeader(req.Header, body, modelID)
 
 	// === DEBUG: 打印上游转发请求（headers + body 摘要），与 CLIENT_ORIGINAL 对比 ===
-	s.debugLogGatewaySnapshot("UPSTREAM_FORWARD", req.Header, body, map[string]string{
-		"url":                 req.URL.String(),
-		"token_type":          tokenType,
-		"mimic_claude_code":   strconv.FormatBool(mimicClaudeCode),
-		"fingerprint_applied": strconv.FormatBool(fingerprint != nil),
-		"enable_fp":           strconv.FormatBool(enableFP),
-		"enable_mpt":          strconv.FormatBool(enableMPT),
-	})
+	if deviceSlot == nil {
+		s.debugLogGatewaySnapshot("UPSTREAM_FORWARD", req.Header, body, map[string]string{
+			"url":                 req.URL.String(),
+			"token_type":          tokenType,
+			"mimic_claude_code":   strconv.FormatBool(mimicClaudeCode),
+			"fingerprint_applied": strconv.FormatBool(fingerprint != nil),
+			"enable_fp":           strconv.FormatBool(enableFP),
+			"enable_mpt":          strconv.FormatBool(enableMPT),
+		})
+	}
 
 	// Always capture a compact fingerprint line for later error diagnostics.
 	// We only print it when needed (or when the explicit debug flag is enabled).

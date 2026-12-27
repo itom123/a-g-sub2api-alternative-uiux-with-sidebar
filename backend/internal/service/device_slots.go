@@ -1,10 +1,12 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/tidwall/gjson"
 )
 
@@ -13,35 +15,83 @@ import (
 // fingerprint behavior. An explicit binding that cannot be resolved is an error so the
 // request never silently falls back to a different device identity.
 func (s *GatewayService) resolveDeviceSlot(account *Account) (*config.DeviceSlotConfig, *Fingerprint, error) {
-	if s == nil || s.cfg == nil || account == nil || !account.IsAnthropicOAuthOrSetupToken() {
-		return nil, nil, nil
+	slot, err := lookupDeviceSlot(s.cfg, account)
+	if slot == nil || err != nil {
+		return nil, nil, err
+	}
+	return slot, fingerprintFromDeviceSlot(*slot), nil
+}
+
+func lookupDeviceSlot(cfg *config.Config, account *Account) (*config.DeviceSlotConfig, error) {
+	if account == nil || !account.IsAnthropicOAuthOrSetupToken() {
+		return nil, nil
+	}
+	if raw := account.Extra["device_slot"]; raw != nil {
+		if _, ok := raw.(string); !ok {
+			return nil, fmt.Errorf("device_slot must be a string")
+		}
 	}
 	name := deviceSlotName(account)
 	if name == "" {
-		return nil, nil, nil
+		return nil, nil
 	}
-	slot, ok := s.cfg.Gateway.DeviceSlots.Slots[name]
+	if cfg == nil {
+		return nil, fmt.Errorf("device slot configuration is unavailable")
+	}
+	slot, ok := cfg.Gateway.DeviceSlots.Slots[name]
 	if !ok {
-		return nil, nil, fmt.Errorf("account %d references unknown device slot %q", account.ID, name)
+		return nil, fmt.Errorf("unknown device slot")
 	}
 	if strings.TrimSpace(account.GetExtraString("account_uuid")) == "" {
-		return nil, nil, fmt.Errorf("account %d uses device slot %q without account_uuid", account.ID, name)
+		return nil, fmt.Errorf("cannot bind a device slot without account_uuid")
 	}
-	return &slot, fingerprintFromDeviceSlot(slot), nil
+	return &slot, nil
 }
 
-// validateDeviceSlotMetadata rejects an existing metadata.user_id that the
-// slot rewrite cannot understand. An absent value is valid because the mimic
-// path will create one from the slot identity.
-func validateDeviceSlotMetadata(body []byte) error {
-	value := gjson.GetBytes(body, "metadata.user_id")
-	if !value.Exists() || value.Type == gjson.Null || value.String() == "" {
+func validateDeviceSlotBinding(cfg *config.Config, platform, accountType string, extra map[string]any) error {
+	if extra["device_slot"] == nil {
 		return nil
 	}
-	if value.Type != gjson.String || ParseMetadataUserID(value.String()) == nil {
-		return fmt.Errorf("device slot requires a valid metadata.user_id")
+	account := &Account{Platform: platform, Type: accountType, Extra: extra}
+	if _, err := lookupDeviceSlot(cfg, account); err != nil {
+		return infraerrors.BadRequest("INVALID_DEVICE_SLOT", err.Error())
 	}
 	return nil
+}
+
+// Messages requires a complete slot identity. The count_tokens schema omits
+// metadata, so only rewrite a user ID if the caller already included one.
+func (s *GatewayService) rewriteDeviceSlotMetadata(ctx context.Context, account *Account, body []byte, fp *Fingerprint, entrypoint string, requireUserID bool) ([]byte, error) {
+	if s.identityService == nil {
+		return nil, fmt.Errorf("device slot identity service is unavailable")
+	}
+	metadata := gjson.GetBytes(body, "metadata")
+	if metadata.Exists() && metadata.Type != gjson.Null && !metadata.IsObject() {
+		return nil, fmt.Errorf("device slot requires a metadata object")
+	}
+	value := metadata.Get("user_id")
+	if !value.Exists() || value.Type == gjson.Null || value.String() == "" {
+		if !requireUserID {
+			return body, nil
+		}
+		id := s.buildOAuthMetadataUserIDFromBody(ctx, account, fp, body)
+		var changed bool
+		if body, changed = ensureClaudeOAuthMetadataUserID(body, id); !changed {
+			return nil, fmt.Errorf("cannot insert device slot metadata")
+		}
+	} else if value.Type != gjson.String || ParseMetadataUserID(value.String()) == nil {
+		return nil, fmt.Errorf("device slot requires a valid metadata.user_id")
+	}
+	accountUUID := strings.TrimSpace(account.GetExtraString("account_uuid"))
+	updated, err := s.identityService.RewriteUserIDWithMaskingAndEntrypoint(ctx, body, account, accountUUID, fp.ClientID, fp.UserAgent, entrypoint)
+	if err != nil {
+		return nil, err
+	}
+	id := ParseMetadataUserID(gjson.GetBytes(updated, "metadata.user_id").String())
+	if id == nil || id.DeviceID != fp.ClientID || id.AccountUUID != accountUUID || id.Entrypoint != entrypoint {
+		return nil, fmt.Errorf("cannot apply device slot identity")
+	}
+	return updated, nil
 }
 
 func deviceSlotName(account *Account) string {

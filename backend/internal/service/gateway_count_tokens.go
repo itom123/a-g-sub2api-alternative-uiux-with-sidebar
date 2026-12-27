@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/tidwall/gjson"
@@ -542,43 +541,24 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 		ctEnableFP, ctEnableMPT, _ = s.settingService.GetGatewayForwardingSettings(ctx)
 	}
 	var ctFingerprint *Fingerprint
-	var deviceSlot *config.DeviceSlotConfig
-	if account.IsOAuth() {
-		slotCfg, slotFP, slotErr := s.resolveDeviceSlot(account)
-		if slotErr != nil {
-			return nil, nil, slotErr
+	deviceSlot, slotFP, err := s.resolveDeviceSlot(account)
+	if err != nil {
+		return nil, nil, err
+	}
+	if deviceSlot != nil {
+		ctFingerprint = slotFP
+		body, err = s.rewriteDeviceSlotMetadata(ctx, account, body, slotFP, deviceSlot.CCEntrypoint, false)
+		if err != nil {
+			return nil, nil, err
 		}
-		deviceSlot = slotCfg
-		if deviceSlot != nil {
-			if err := validateDeviceSlotMetadata(body); err != nil {
-				return nil, nil, err
-			}
-		}
-		if deviceSlot != nil && s.identityService == nil {
-			return nil, nil, fmt.Errorf("account %d uses device slot %q but identity service is unavailable", account.ID, deviceSlotName(account))
-		}
-		if deviceSlot != nil || s.identityService != nil {
-			var fp *Fingerprint
-			if deviceSlot != nil {
-				fp = slotFP
-				ctFingerprint = slotFP
-			} else {
-				cached, err := s.identityService.GetOrCreateFingerprint(ctx, account.ID, clientHeaders)
-				if err == nil {
-					fp = cached
-					ctFingerprint = cached
-				}
-			}
-			if fp != nil && (!ctEnableMPT || deviceSlot != nil) {
+	} else if account.IsOAuth() && s.identityService != nil {
+		fp, err := s.identityService.GetOrCreateFingerprint(ctx, account.ID, clientHeaders)
+		if err == nil {
+			ctFingerprint = fp
+			if !ctEnableMPT {
 				accountUUID := account.GetExtraString("account_uuid")
-				deviceID, uaVersion, entrypoint := fp.ClientID, fp.UserAgent, ""
-				if deviceSlot != nil {
-					deviceID = deviceSlot.DeviceID
-					uaVersion = deviceSlot.UserAgent
-					entrypoint = deviceSlot.CCEntrypoint
-				}
-				if accountUUID != "" && deviceID != "" {
-					if newBody, err := s.identityService.RewriteUserIDWithMaskingAndEntrypoint(ctx, body, account, accountUUID, deviceID, uaVersion, entrypoint); err == nil && len(newBody) > 0 {
+				if accountUUID != "" && fp.ClientID != "" {
+					if newBody, err := s.identityService.RewriteUserIDWithMasking(ctx, body, account, accountUUID, fp.ClientID, fp.UserAgent); err == nil && len(newBody) > 0 {
 						body = newBody
 					}
 				}
@@ -597,7 +577,7 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 	if deviceSlot != nil {
 		ctMimicUserAgent = deviceSlot.UserAgent
 	}
-	body = syncOAuthBillingHeader(body, ctMimicUserAgent, tokenType, mimicClaudeCode, billingFingerprint, clientHeaders.Get("User-Agent"))
+	body = syncOAuthBillingHeader(body, ctMimicUserAgent, tokenType, mimicClaudeCode, billingFingerprint, clientHeaders.Get("User-Agent"), deviceSlot)
 
 	// === 计算最终 anthropic-beta header（先于 body sanitize 与 CCH 签名）===
 	// 顺序约束同 buildUpstreamRequest。
@@ -680,6 +660,11 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 			if parsed := ParseMetadataUserID(uid); parsed != nil {
 				setHeaderRaw(req.Header, "X-Claude-Code-Session-Id", parsed.SessionID)
 			}
+		} else if deviceSlot != nil {
+			// A count request can carry only the session header. Never forward the
+			// original client session across accounts or add an unsupported body field.
+			sessionID := s.identityService.remapSessionID(ctx, account, sessionHeader)
+			setHeaderRaw(req.Header, "X-Claude-Code-Session-Id", sessionID)
 		}
 	}
 

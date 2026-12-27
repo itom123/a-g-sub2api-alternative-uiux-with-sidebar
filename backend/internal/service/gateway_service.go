@@ -329,6 +329,9 @@ func buildClaudeMimicDebugLine(req *http.Request, body []byte, account *Account,
 	if req == nil {
 		return ""
 	}
+	if account != nil && account.IsAnthropicOAuthOrSetupToken() && deviceSlotName(account) != "" {
+		return fmt.Sprintf("device_slot=bound mimic=%t metadata_present=%t", mimicClaudeCode, gjson.GetBytes(body, "metadata.user_id").Exists())
+	}
 
 	// Only log a minimal fingerprint to avoid leaking user content.
 	interesting := []string{
