@@ -424,8 +424,10 @@ class Poller:
         try:
             require(closed.get('state') == 'aborted_untouched' and closed.get('activated') is False, 'trial-not-closed')
             require(not os.path.lexists(self.app / 'deploy-controller/active.json'), 'deploy-lock-held')
-            self.discard(Path(attempt), self.app / 'deploy-controller/attempts', ATTEMPT)
+            # The attempt is the proof that the trial is over, so it goes last: after an
+            # interruption the daily cleanup still recognizes what is left.
             self.discard(root, Path.home() / '.local/share/sub2api-auto-canaries', TRIAL)
+            self.discard(Path(attempt), self.app / 'deploy-controller/attempts', ATTEMPT)
         except (Failure, OSError) as exc:
             self.operation(trial_cleanup=str(exc) if isinstance(exc, Failure) else type(exc).__name__)
 
@@ -433,6 +435,10 @@ class Poller:
     def discard(path, parent, pattern):
         require(path.parent == parent and pattern.fullmatch(path.name) is not None
                 and path.is_dir() and not path.is_symlink() and not parent.is_symlink(), 'foreign-trial-folder')
+        # Customer data first, in case the rest is interrupted.
+        (path / 'database.dump').unlink(missing_ok=True)
+        if (path / 'postgres').is_dir():
+            shutil.rmtree(path / 'postgres')
         shutil.rmtree(path)
 
     def discard_failed_trial_data(self, root):

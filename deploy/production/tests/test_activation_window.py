@@ -186,6 +186,17 @@ class ActivationBoundaryTests(unittest.TestCase):
         self.assertEqual(len(list(self.trials.iterdir())), 1)
         self.assertEqual(poller.read_json(self.worker.operation_path)['trial_cleanup'], 'deploy-lock-held')
 
+    def test_attempt_stays_as_proof_when_the_trial_cannot_be_deleted(self):
+        real = poller.shutil.rmtree
+        def refuse(path, *args, **kwargs):
+            if Path(path).parent.name == 'sub2api-auto-canaries': raise OSError('busy')
+            real(path, *args, **kwargs)
+        with mock.patch.object(poller.shutil, 'rmtree', side_effect=refuse):
+            self.assertEqual(self.trial('passed')[0]['state'], 'deferred')
+        self.assertTrue(self.attempt.is_dir())
+        trial, = self.trials.iterdir()
+        self.assertFalse((trial/'database.dump').exists() or (trial/'postgres').exists())
+
     def test_failed_trial_keeps_its_logs_but_no_customer_data(self):
         self.trial('failed')
         trial, = self.trials.iterdir()
