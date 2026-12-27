@@ -45,6 +45,29 @@ describe('the turning earth', () => {
     vi.unstubAllGlobals()
   })
 
+  it('leaves the ground to the graphics card when that draws it, and tells it which signals have arrived', () => {
+    const calls = { names: [] as string[], paths: 0 }
+    vi.stubGlobal('Path2D', class { constructor() { calls.paths++ } moveTo() {} arc() {} })
+    const context = new Proxy({} as Record<string, unknown>, {
+      get: (_, name) => (name === 'measureText' ? (text: string) => ({ width: text.length * 7 }) : (...values: unknown[]) => { if (name === 'fillText') calls.names.push(String(values[0])) }),
+      set: () => true,
+    }) as unknown as CanvasRenderingContext2D
+    const ink = { ink: '', paper: '', line: '', ghostA: '', ghostB: '', font: '' }
+    const draw = createGlobe()
+    const arrived = Array.from({ length: 60 }, (_, i) => draw(context, 960, 480, 1, ink, { time: i / 6, phase: 'rest', tick: 0, still: true, deep: true, turn: 0, tilt: 0.4, quakes: [{ angle: 1, front: 40, power: 1 }] })).flat()
+    expect(calls.paths).toBe(0)
+    expect(calls.names).toContain('LON')
+    expect(arrived.length).toBeGreaterThan(0)
+    for (const { at: [x, y, z], age } of arrived) {
+      expect(Math.hypot(x, y, z)).toBeCloseTo(1)
+      expect(age).toBeGreaterThanOrEqual(0)
+      expect(age).toBeLessThanOrEqual(1)
+    }
+    draw(context, 960, 480, 1, ink, { time: 1, phase: 'rest', tick: 0, still: true })
+    expect(calls.paths).toBeGreaterThan(0)
+    vi.unstubAllGlobals()
+  })
+
   it('never lets a city cover the mark of the visitor, near any of the six cities', () => {
     vi.stubGlobal('Path2D', class { moveTo() {} arc() {} })
     const six = [['LON', 51.51, -0.13], ['NYC', 40.71, -74.01], ['PAO', 37.44, -122.14], ['TYO', 35.68, 139.77], ['SIN', 1.35, 103.82], ['SAO', -23.55, -46.63]] as const

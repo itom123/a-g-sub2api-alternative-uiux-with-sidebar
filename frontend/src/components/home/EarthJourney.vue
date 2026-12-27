@@ -2,7 +2,7 @@
   <!-- The earth of the poster, and the slogans printed on it (owner, 26 December 2026). The canvas lies over the earth and behind
        the words of the IP check; nothing else on the page moves from its place. -->
   <canvas ref="stage" class="ag-journey-stage" :class="{ 'ag-journey-ready': ready }" aria-hidden="true" data-testid="journey-stage" />
-  <NetworkGlobe ref="globe" class="ag-ipcheck-globe" :pose="alone ? undefined : pose" :asleep="ready && stopped" />
+  <NetworkGlobe ref="globe" class="ag-ipcheck-globe" :pose="alone ? undefined : pose" :led="ready" />
   <div v-if="ready" class="ag-journey-tools" data-testid="journey-tools">
     <button type="button" class="ag-journey-tool" :aria-label="t(paused ? 'home.journey.play' : 'home.journey.pause')" :title="t(paused ? 'home.journey.play' : 'home.journey.pause')" data-testid="journey-pause" @click="toggle"><Icon :name="paused ? 'play' : 'pause'" size="sm" /></button>
     <button type="button" class="ag-journey-tool" :aria-label="t('home.journey.faster')" :title="t('home.journey.faster')" data-testid="journey-faster" @click="hurry(5)"><Icon name="doubleRight" size="sm" /></button>
@@ -17,6 +17,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import NetworkGlobe from './NetworkGlobe.vue'
 import { FACING, ROUND, stand, WORDS, type WordKey } from './journey/belt'
+import { strikes } from './journey/strikes'
 import type { Journey, Slogans } from './journey'
 
 const { t, locale } = useI18n()
@@ -74,10 +75,10 @@ const swipe = (event: TouchEvent) => {
   finger = y
 }
 
-/** What the drawn earth shows while the journey leads it. */
+/** What the drawn earth shows while the journey leads it, and what falls on it. */
 const pose = () => {
   const { lon, lat } = stand(at)
-  return { turn: (-lon * Math.PI) / 180, tilt: (lat * Math.PI) / 180 }
+  return { turn: (-lon * Math.PI) / 180, tilt: (lat * Math.PI) / 180, strikes: strikes(at) }
 }
 
 // ---- the picture
@@ -131,10 +132,10 @@ function set() {
   journey.draw(at, clock)
 }
 
-function show() {
+/** The earth and the words on it are drawn in one moment, so they never slip against each other. */
+function show(now?: number) {
+  globe.value?.refresh(now)
   journey?.draw(at, clock)
-  // Nobody else draws the earth while nothing moves.
-  if (stopped.value) globe.value?.refresh()
 }
 
 function frame(now: number) {
@@ -150,18 +151,18 @@ function frame(now: number) {
   at = (at + passed * speed) % ROUND
   clock += passed * Math.min(speed, 2)
   if (now - looked > 600) { looked = now; set() }
-  show()
+  show(now)
   keepUp(gone)
 }
 
-/** A machine that does not keep up gets a picture with fewer dots, and at last fewer pictures. */
+/** A machine that does not keep up gets a thinner sky, then a picture with fewer dots, and at last fewer pictures. */
 function keepUp(gone: number) {
-  // A second and more is a page that was away, not a slow one.
-  if (gone > 1000) return
+  // One long pause is a page that was away; many are a machine that cannot do it.
   const late = gone / (every || 16.7) - 1
   slow = Math.max(0, slow + (late > 0.5 ? Math.min(8, late) : -0.6))
   if (slow < 30) return
   slow = 0
+  if (globe.value?.lighter()) return
   if (step < STEPS.length - 1) {
     const before = Math.min(window.devicePixelRatio || 1, STEPS[step]!)
     do step++; while (step < STEPS.length - 1 && STEPS[step]! >= before)
@@ -188,7 +189,7 @@ function lost(event: Event) {
 let make: typeof import('./journey').createJourney | undefined
 function start() {
   if (!stage.value || !make) return
-  journey = make(stage.value)
+  journey = make(stage.value, () => { if (stopped.value) show() })
   alone.value = !journey
   if (!journey) return
   room = ''
