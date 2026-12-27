@@ -39,6 +39,14 @@ describe('AccountPriorityCell', () => {
     expect(wrapper.emitted('updated')?.[0]?.[0]).toMatchObject({ id: 7, priority: 4 })
   })
 
+  it('says when the number follows the weekly pace, not when a person set it', () => {
+    const hint = (extra: Account['extra']) => mountCell(account({ extra })).get('[data-testid="account-priority-value"]').attributes('title')
+    expect(hint({ auto_priority: { own: 1, set: 3 } })).toContain('autoHint')
+    expect(hint({ auto_priority: { own: 3, set: 3, held_until: '2026-12-27T00:00:00Z' } })).toContain('editHint')
+    expect(hint({ auto_priority: { own: 1, set: 4 } })).toContain('editHint')
+    expect(hint({})).toContain('editHint')
+  })
+
   it('does not go below 1', async () => {
     const wrapper = mountCell(account({ priority: 1 }))
     const dec = wrapper.get('[data-testid="account-priority-decrement"]')
