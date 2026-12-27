@@ -129,14 +129,21 @@ class ActivationBoundaryTests(unittest.TestCase):
         stage = self.state/'packages'/NEW; stage.mkdir(parents=True, exist_ok=True)
         home = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, home)
         calls = []
+        self.trials = home/'.local/share/sub2api-auto-canaries'
+        self.attempt = self.app/'deploy-controller/attempts'/('20261210T040000Z-'+'a'*32)
         def command(script, args, **kwargs):
             calls.append(Path(script).name if Path(script).name != 'controller.py' else args[0])
             if Path(script).name == 'prepare_canary.py':
-                root = Path(args[args.index('--root')+1]); root.mkdir()
+                root = Path(args[args.index('--root')+1]); (root/'postgres').mkdir(parents=True)
+                for name in ('database.dump', 'new-sub2api', 'command-001.stderr'): (root/name).write_text('x')
                 if outcome == 'failed':
                     poller.save(root/'failure.json', {'status': 'failed'})
                     raise poller.Failure('protected-command-failed')
-                poller.save(root/'prepare-receipt.json', {'state': 'prepared', 'attempt': '/synthetic/attempt'})
+                self.attempt.mkdir(parents=True, exist_ok=True)
+                poller.save(root/'prepare-receipt.json', {'state': 'prepared', 'attempt': str(self.attempt)})
+            if args[0] == 'close-untouched':
+                if outcome == 'lock-held': (self.app/'deploy-controller/active.json').write_text('{}')
+                return {'state': 'aborted_untouched', 'activated': False}
             return {}
         with mock.patch.object(poller.Path, 'home', return_value=home), \
                 mock.patch.object(poller, 'verify_baseline', return_value={}), \
@@ -154,6 +161,8 @@ class ActivationBoundaryTests(unittest.TestCase):
         result, calls = self.trial('passed')
         self.assertEqual(result['state'], 'deferred')
         self.assertEqual(calls, ['prepare_canary.py', 'close-untouched'])
+        self.assertEqual(list(self.trials.iterdir()), [])
+        self.assertFalse(self.attempt.exists())
         self.api.calls.clear()
         self.assertEqual(self.trial('passed')[1], [])
         self.assertEqual(self.api.calls, ['main'])
@@ -170,6 +179,27 @@ class ActivationBoundaryTests(unittest.TestCase):
         self.now = opening
         with mock.patch.object(self.worker, 'finish', return_value={'state': 'activation-pending'}):
             self.assertEqual(self.trial('passed')[1], ['prepare_canary.py', 'activate_prepared.py'])
+
+    def test_nothing_is_deleted_without_proof_of_a_closed_trial(self):
+        self.assertEqual(self.trial('lock-held')[0]['state'], 'deferred')
+        self.assertTrue(self.attempt.is_dir())
+        self.assertEqual(len(list(self.trials.iterdir())), 1)
+        self.assertEqual(poller.read_json(self.worker.operation_path)['trial_cleanup'], 'deploy-lock-held')
+
+    def test_failed_trial_keeps_its_logs_but_no_customer_data(self):
+        self.trial('failed')
+        trial, = self.trials.iterdir()
+        self.assertEqual(sorted(p.name for p in trial.iterdir()), ['command-001.stderr', 'failure.json'])
+
+    def test_only_a_folder_of_the_right_place_and_name_is_deleted(self):
+        parent = self.app/'trials'; good = parent/('a'*12+'-'+'b'*32)
+        for path in (parent/'other', self.app/good.name):
+            path.mkdir(parents=True)
+            with self.assertRaisesRegex(poller.Failure, 'foreign-trial-folder'):
+                self.worker.discard(path, parent, poller.TRIAL)
+            self.assertTrue(path.is_dir())
+        good.mkdir(); self.worker.discard(good, parent, poller.TRIAL)
+        self.assertFalse(good.exists())
 
     def test_unfinished_checks_before_the_window_are_ordinary_waiting(self):
         self.api.green = False

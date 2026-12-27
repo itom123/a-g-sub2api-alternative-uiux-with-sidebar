@@ -67,6 +67,9 @@ shows hours before the window and not inside it.
 - After a passed rehearsal (`operation.json`: `rehearsed`) the state is `deferred`,
   reason `outside-activation-window`, with a structured `activation_gate` and the
   next opening. Each poll then needs only the main-SHA lookup.
+- A trial that is closed untouched is deleted at once, with its attempt folder: it
+  holds a copy of the customer database. This needs the controller's proof
+  (`aborted_untouched`, no deploy lock). A failed trial keeps only its small logs.
 - After a failed rehearsal the state is `candidate-blocked`, reason `canary-failed`,
   and the candidate gets one more trial when the window opens.
 
