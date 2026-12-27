@@ -705,12 +705,11 @@
                 <Toggle :id="`${fieldId}-switch-session-id-masking-enabled`" v-model="sessionIdMaskingEnabled" compact :aria-label="t('admin.accounts.quotaControl.sessionIdMasking.label')" />
               </SettingRow>
               <SettingRow v-if="deviceSlots.length" :class="deviceSlotEnabled && 'account-beside'" :label="t('admin.accounts.quotaControl.deviceSlot.label')" :hint="t('admin.accounts.quotaControl.deviceSlot.hint')" :control-id="`${fieldId}-device-slot-enabled`">
-                <Toggle :id="`${fieldId}-device-slot-enabled`" v-model="deviceSlotEnabled" compact :aria-label="t('admin.accounts.quotaControl.deviceSlot.label')" />
+                <Toggle :id="`${fieldId}-device-slot-enabled`" :model-value="deviceSlotEnabled" @update:model-value="setDeviceSlotEnabled" compact :aria-label="t('admin.accounts.quotaControl.deviceSlot.label')" />
               </SettingRow>
               <div v-if="deviceSlots.length && deviceSlotEnabled">
                 <label :for="`${fieldId}-device-slot`" class="input-label">{{ t('admin.accounts.quotaControl.deviceSlot.slot') }}</label>
-                <select :id="`${fieldId}-device-slot`" v-model="deviceSlot" class="input">
-                  <option value="">{{ t('admin.accounts.quotaControl.deviceSlot.unassigned') }}</option>
+                <select :id="`${fieldId}-device-slot`" v-model="deviceSlot" class="input" required>
                   <option v-for="slot in deviceSlots" :key="slot" :value="slot">{{ slot }}</option>
                 </select>
               </div>
@@ -2052,6 +2051,17 @@ const sessionIdMaskingEnabled = ref(false)
 const deviceSlots = ref<string[]>([])
 const deviceSlot = ref('')
 const deviceSlotEnabled = ref(false)
+function setDeviceSlotEnabled(enabled: boolean) {
+  deviceSlotEnabled.value = enabled
+  if (enabled && !deviceSlot.value) deviceSlot.value = deviceSlots.value[0] || ''
+}
+function validateDeviceSlotSelection(): boolean {
+  if (deviceSlotEnabled.value && !deviceSlots.value.includes(deviceSlot.value)) {
+    appStore.showError(t('admin.accounts.quotaControl.deviceSlot.required'))
+    return false
+  }
+  return true
+}
 const cacheTTLOverrideEnabled = ref(false)
 const cacheTTLOverrideTarget = ref<string>('5m')
 const customBaseUrlEnabled = ref(false)
@@ -4406,6 +4416,11 @@ const handleAnthropicExchange = async (authCode: string) => {
   oauth.loading.value = true
   oauth.error.value = ''
 
+  if (!validateDeviceSlotSelection()) {
+    oauth.loading.value = false
+    return
+  }
+
   try {
     const proxyConfig = form.proxy_id ? { proxy_id: form.proxy_id } : {}
     const endpoint =
@@ -4532,6 +4547,8 @@ const handleCookieAuth = async (sessionKey: string) => {
       addMethod.value === 'oauth'
         ? '/admin/accounts/cookie-auth'
         : '/admin/accounts/setup-token-cookie-auth'
+
+    if (!validateDeviceSlotSelection()) return
 
     let successCount = 0
     let failedCount = 0

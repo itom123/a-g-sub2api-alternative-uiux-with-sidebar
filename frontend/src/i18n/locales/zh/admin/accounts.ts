@@ -1463,7 +1463,9 @@ export default {
           label: '设备槽位',
           hint: '为此 Anthropic 账号使用已配置的设备身份。',
           slot: '槽位名称',
-          unassigned: '不使用设备槽位'
+          unassigned: '不使用设备槽位',
+          unavailable: '不可用',
+          required: '请选择可用设备槽位，或关闭开关。'
         },
         cacheTTLOverride: {
           label: '缓存 TTL 强制替换',

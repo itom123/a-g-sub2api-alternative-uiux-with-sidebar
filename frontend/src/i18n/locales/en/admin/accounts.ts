@@ -1296,7 +1296,9 @@ export default {
           label: 'Device slot',
           hint: 'Use a configured device identity for this Anthropic account.',
           slot: 'Slot name',
-          unassigned: 'No device slot'
+          unassigned: 'No device slot',
+          unavailable: 'unavailable',
+          required: 'Choose an available device slot or turn off the switch.'
         },
         cacheTTLOverride: {
           label: 'Cache TTL override',
