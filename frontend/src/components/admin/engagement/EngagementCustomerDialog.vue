@@ -12,12 +12,12 @@
         <div>
           <dt>{{ t('engagement.columns.state') }}</dt>
           <dd><span class="badge engagement-condition" :class="conditionBadge(detail.condition)">{{ t(`engagement.conditions.${detail.condition}`) }}</span></dd>
-          <dd class="ag-figure-note">{{ t('engagement.level', { level: detail.level }) }}</dd>
+          <dd class="ag-figure-note">{{ t('engagement.outlook', { days: days(detail.forecast.active_days_7d) }) }}</dd>
         </div>
         <div>
           <dt>{{ t('engagement.detail.expectedDaily') }}</dt>
           <dd>{{ formatCny(detail.expected_daily_spend) }}</dd>
-          <dd class="ag-figure-note" :title="t('engagement.detail.trend')">{{ detail.trend === null ? t('engagement.detail.trendNone') : t('engagement.detail.trendValue', { value: signedPercent(detail.trend) }) }}</dd>
+          <dd class="ag-figure-note" :title="t('engagement.detail.change')">{{ detail.change === null ? t('engagement.detail.changeNone') : t('engagement.detail.changeValue', { value: signedPercent(detail.change.ratio - 1) }) }}</dd>
         </div>
         <div>
           <dt>{{ t('engagement.detail.balance') }}</dt>
@@ -26,7 +26,7 @@
         </div>
         <div>
           <dt>{{ t('engagement.columns.p7') }}</dt>
-          <dd data-testid="engagement-detail-p7">{{ percent(detail.forecast.p_topup_7d) }}</dd>
+          <dd data-testid="engagement-detail-p7" :title="`${t('engagement.stats.interval')} ${chance(detail.forecast.p_topup_7d_low)} – ${chance(detail.forecast.p_topup_7d_high)}`">{{ chance(detail.forecast.p_topup_7d) }}</dd>
           <dd class="ag-figure-note" :title="t('engagement.detail.next')">{{ t('engagement.detail.nextValue', { when: nextTopupText(t, detail.forecast.next_topup_days) }) }}</dd>
         </div>
       </dl>
@@ -37,18 +37,17 @@
           <div class="ag-rooms" data-stack>
             <section class="ag-section">
               <TitleCard :level="4" :title="t('engagement.detail.chance')">
-                <template #left><span class="engagement-reading"><span>{{ t('engagement.detail.p1') }}</span><strong>{{ percent(detail.forecast.p_topup_1d) }}</strong></span></template>
-                <template #right><span class="engagement-reading"><span>{{ t('engagement.detail.p30') }}</span><strong>{{ percent(detail.forecast.p_topup_30d) }}</strong></span></template>
+                <template #left><span class="engagement-reading"><span>{{ t('engagement.detail.p1') }}</span><strong>{{ chance(detail.forecast.p_topup_1d) }}</strong></span></template>
+                <template #right><span class="engagement-reading"><span>{{ t('engagement.detail.p30') }}</span><strong>{{ chance(detail.forecast.p_topup_30d) }}</strong></span></template>
               </TitleCard>
               <figure class="engagement-figure">
                 <div class="engagement-plot"><Line :data="topupChart" :options="percentOptions" :aria-label="t('engagement.detail.topupCurve')" role="img" /></div>
-                <figcaption>{{ t('engagement.detail.topupCurve') }}</figcaption>
               </figure>
             </section>
             <section class="ag-section">
               <TitleCard :level="4" :title="t('engagement.detail.cumulative')">
-                <template #left><span class="engagement-reading" :title="range(detail.forecast.spend_7d)"><span>{{ t('engagement.detail.p7') }}</span><strong>{{ formatCny(detail.forecast.spend_7d.mean) }}</strong></span></template>
-                <template #right><span class="engagement-reading" :title="range(detail.forecast.spend_30d)"><span>{{ t('engagement.detail.p30') }}</span><strong>{{ formatCny(detail.forecast.spend_30d.mean) }}</strong></span></template>
+                <template #left><span class="engagement-reading" :title="range(detail.forecast.spend_7d)"><span>{{ t('engagement.detail.p7') }}</span><strong>{{ roughCny(detail.forecast.spend_7d.mean) }}</strong></span></template>
+                <template #right><span class="engagement-reading" :title="range(detail.forecast.spend_30d)"><span>{{ t('engagement.detail.p30') }}</span><strong>{{ roughCny(detail.forecast.spend_30d.mean) }}</strong></span></template>
               </TitleCard>
               <figure class="engagement-figure">
                 <div class="engagement-plot"><Line :data="spendChart" :options="moneyOptions" :plugins="[spendTheme]" :aria-label="t('engagement.detail.spendCurve')" role="img" /></div>
@@ -58,15 +57,15 @@
           </div>
           <SetSection :level="4" bare :title="t('engagement.detail.drivers')">
             <ul v-if="detail.drivers?.length" class="ag-rooms engagement-drivers" data-stack :style="{ '--ag-rooms': Math.min(4, detail.drivers.length) }">
-              <li v-for="driver in detail.drivers" :key="driver.feature"><span :data-effect="driver.effect > 0 ? 'up' : 'down'">{{ driverText(t, driver) }}</span></li>
+              <li v-for="driver in detail.drivers" :key="driver.feature"><span :data-effect="driver.effect > 0 ? 'up' : 'down'">{{ driverText(t, driver, detail.topups) }}</span></li>
             </ul>
             <p v-else class="engagement-none">{{ t('engagement.detail.noDrivers') }}</p>
           </SetSection>
         </template>
 
-        <div v-else-if="view === 'habits'" class="ag-rooms" data-stack>
-          <SetSection :level="4" bare :title="t('engagement.detail.spending')">
-            <FactList :columns="1" :facts="spendingFacts" />
+        <div v-else-if="view === 'profile'" class="ag-rooms" data-stack>
+          <SetSection :level="4" bare :title="t('engagement.detail.who')">
+            <FactList data-testid="engagement-profile-facts" :columns="1" :facts="profileFacts" />
           </SetSection>
           <SetSection :level="4" bare :title="t('engagement.detail.usagePattern')">
             <FactList :columns="1" :facts="usageFacts" />
@@ -107,9 +106,9 @@ import TitleCard from '@/components/common/TitleCard.vue'
 import ViewTabs from '@/components/common/ViewTabs.vue'
 import FactList, { type Fact } from '@/components/common/FactList.vue'
 import { engagementAPI, type EngagementDetail, type EngagementInterval } from '@/api/admin/engagement'
-import { conditionBadge, driverText, hoursRange, nextTopupText, percent, pinTicks, runwayText } from './engagement'
+import { chance, conditionBadge, days, driverText, hoursRange, nextTopupText, percent, pinTicks, rangeCny, roughCny, runwayText } from './engagement'
 import { formatCny, toCny } from '@/utils/currency'
-import { formatDateTime } from '@/utils/format'
+import { formatDateOnly, formatDateTime } from '@/utils/format'
 import { usePhoneWidth } from '@/composables/usePhoneWidth'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip)
@@ -119,12 +118,12 @@ const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const phone = usePhoneWidth()
 
-type View = 'forecast' | 'habits' | 'money' | 'indicators'
+type View = 'forecast' | 'profile' | 'money' | 'indicators'
 const idBase = useId()
 const view = ref<View>('forecast')
 const views = computed(() => [
   { value: 'forecast' as const, label: t('engagement.detail.forecast') },
-  { value: 'habits' as const, label: t('engagement.detail.habits') },
+  { value: 'profile' as const, label: t('engagement.detail.profile') },
   { value: 'money' as const, label: t('engagement.detail.topups') },
   { value: 'indicators' as const, label: t('engagement.detail.engagement') },
 ])
@@ -172,66 +171,57 @@ function signedPercent(value: number): string {
 }
 
 function range(iv: EngagementInterval): string {
-  return t('engagement.detail.interval', { low: formatCny(iv.p10), high: formatCny(iv.p90) })
+  return `${t('engagement.stats.interval')} ${rangeCny(iv)}`
 }
 
-const busiestDays = computed(() => {
-  const shares = detail.value?.weekdays
-  if (!shares?.length) return '—'
-  const names = t('engagement.weekdayNames').split(',')
-  return shares.map((share, index) => ({ share, index })).sort((a, b) => b.share - a.share).slice(0, 2)
-    .map(({ share, index }) => `${names[index] ?? index} ${percent(share)}`).join(' · ')
-})
-
-const reserveDays = computed(() => {
-  const m = detail.value?.momentum
-  if (!m || m.upkeep <= 0) return '—'
-  return t('engagement.detail.reserveDays', { days: Math.round(m.reserve / m.upkeep) })
-})
-
-const spendingFacts = computed<Fact[]>(() => {
+const profileFacts = computed<Fact[]>(() => {
   const d = detail.value
-  return d ? [
-    { label: t('engagement.detail.pAlive'), value: percent(d.p_alive) },
-    { label: t('engagement.detail.activeDay'), value: percent(d.active_day_chance) },
-    { label: t('engagement.detail.meanPaidDay'), value: formatCny(d.mean_paid_day) },
-    { label: t('engagement.detail.balanceShare'), value: percent(d.balance_share) },
-  ] : []
+  if (!d) return []
+  const { profile } = d
+  return [
+    { label: t('engagement.detail.payer'), value: t(`engagement.payers.${profile.payer}`) },
+    ...(profile.subscription_until ? [{ label: t('engagement.detail.subscription'), value: formatDateOnly(profile.subscription_until), datetime: profile.subscription_until }] : []),
+    { label: t('engagement.detail.segment'), value: t(`engagement.segments.${profile.segment}`) },
+    { label: t('engagement.detail.value'), value: t('engagement.detail.valueShare', { value: profile.value_class, share: percent(profile.value_share) }), title: t('engagement.overview.concentrationNote') },
+    { label: t('engagement.detail.paid30'), value: formatCny(profile.paid_30d) },
+  ]
 })
 const usageFacts = computed<Fact[]>(() => {
   const d = detail.value
   return d ? [
+    { label: t('engagement.detail.rhythm'), value: t(`engagement.rhythms.${d.profile.rhythm}`) },
     { label: t('engagement.detail.peakHours'), value: hoursRange(d.peak_hours) },
-    { label: t('engagement.detail.weekdays'), value: busiestDays.value },
-    ...(d.models?.length ? d.models.map((model) => ({ label: model.model, value: percent(model.share) })) : [{ label: t('engagement.detail.models'), value: '' }]),
+    { label: t('engagement.detail.client'), value: d.profile.client ? t('engagement.detail.shareOf', { name: d.profile.client.name, share: percent(d.profile.client.share) }) : '' },
+    ...(d.models?.length ? d.models.slice(0, 3).map((model) => ({ label: model.model, value: percent(model.share) })) : [{ label: t('engagement.detail.models'), value: '' }]),
   ] : []
 })
 const moneyFacts = computed<Fact[]>(() => {
   const d = detail.value
   return d ? [
     { label: t('engagement.detail.amount'), value: formatCny(d.typical_topup) },
-    { label: t('engagement.detail.hazardToday'), value: percent(d.topup_hazard_today) },
-    { label: t('engagement.detail.deplete7'), value: percent(d.forecast.p_deplete_7d) },
+    { label: t('engagement.detail.amount30'), value: roughCny(d.forecast.topup_amount_30d.mean) },
+    { label: t('engagement.detail.next'), value: nextTopupText(t, d.forecast.next_topup_days) },
+    { label: t('engagement.detail.deplete7'), value: chance(d.forecast.p_deplete_7d) },
     { label: t('engagement.detail.depletion'), value: nextTopupText(t, d.forecast.depletion_days) },
   ] : []
 })
 const historyFacts = computed<Fact[]>(() => (detail.value?.topup_history ?? []).slice(0, 10).map((move) => ({
-  label: `${formatDateTime(move.at).split(/[ ,]/)[0]} · ${t(move.source === 'admin' ? 'engagement.detail.sourceAdmin' : 'engagement.detail.sourcePayment')}`,
+  label: `${formatDateTime(move.at).split(/[ ,]/)[0]} · ${t(`engagement.detail.sources.${move.source}`)}`,
   value: formatCny(move.amount),
   title: formatDateTime(move.at),
 })))
 const indicatorFacts = computed<Fact[]>(() => {
   const d = detail.value
   return d ? [
-    { label: t('engagement.detail.levelProgress'), value: percent(d.level_progress) },
+    { label: t('engagement.detail.active7'), value: chance(d.forecast.p_active_7d) },
+    { label: t('engagement.detail.active30'), value: chance(d.forecast.p_active_30d) },
+    { label: t('engagement.detail.activeDays30'), value: t('engagement.detail.days', { count: Math.round(d.forecast.active_days_30d) }) },
+    { label: t('engagement.detail.meanActiveDay'), value: formatCny(d.mean_active_day) },
+    { label: t('engagement.detail.balanceShare'), value: percent(d.balance_share) },
+    { label: t('engagement.detail.pastDays30'), value: t('engagement.detail.days', { count: d.active_days_30d }) },
+    { label: t('engagement.detail.level'), value: t('engagement.detail.levelValue', { level: d.level, progress: percent(d.level_progress) }) },
     { label: t('engagement.detail.lifetimePoints'), value: whole(d.lifetime_points) },
-    { label: t('engagement.detail.points30'), value: whole(d.points_30d) },
     { label: t('engagement.detail.commitment'), value: t('engagement.detail.commitmentValue', { value: d.engagement.commitment }) },
-    { label: t('engagement.detail.weeks'), value: `${d.engagement.qualifying_weeks} / ${d.engagement.lifetime_weeks}` },
-    { label: t('engagement.detail.tenure'), value: t('engagement.detail.days', { count: d.engagement.tenure_days }) },
-    { label: t('engagement.detail.vitality'), value: percent(d.vitality) },
-    { label: t('engagement.detail.reserve'), value: reserveDays.value },
-    { label: t('engagement.detail.sustainable'), value: percent(d.sustainable_share) },
   ] : []
 })
 

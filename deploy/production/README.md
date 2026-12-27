@@ -57,14 +57,24 @@ Asia/Shanghai**, fixed UTC+08:00 (21:30–22:30 UTC on the preceding day). The
 host's timezone and London's daylight-saving changes have no effect.
 
 The poller first preserves its existing PAUSED, unchanged-SHA and candidate
-backoff semantics. Outside the window it writes `state: deferred`, reason
-`outside-activation-window`, a structured `activation_gate` and the next opening
-timestamp; it returns exit 0 without staging/preparing a new attempt. This is a
-normal waiting state, not a deployment failure. A waiting candidate needs only
-the main-SHA lookup; green checks, ancestry and binary/frontend hashing are
-deferred until the window or a valid override. At the next eligible scheduled
-poll, it rechecks the newest candidate and every existing gate. No deferred
-status claims that unchecked CI or baseline passed.
+backoff semantics. **Outside the window it rehearses a new candidate once**, as soon
+as its checks are green and its package is published: the same gates, the same trial
+on a fresh database copy, then `close-untouched`. Nothing is activated. A fault thus
+shows hours before the window and not inside it.
+
+- A candidate that is still being checked or packaged is `deferred` with that reason,
+  and is looked at again after 15 minutes, never later than the opening.
+- After a passed rehearsal (`operation.json`: `rehearsed`) the state is `deferred`,
+  reason `outside-activation-window`, with a structured `activation_gate` and the
+  next opening. Each poll then needs only the main-SHA lookup.
+- A trial that is closed untouched is deleted at once, with its attempt folder: it
+  holds a copy of the customer database. This needs the controller's proof
+  (`aborted_untouched`, no deploy lock). A failed trial keeps only its small logs.
+- After a failed rehearsal the state is `candidate-blocked`, reason `canary-failed`,
+  and the candidate gets one more trial when the window opens.
+
+The window, or a valid override, runs every gate and a fresh trial again. A passed
+rehearsal authorizes nothing.
 
 It checks the clock again after preparation and the final GitHub gate, immediately
 before durable activation intent. If preparation crosses the end, the frozen
@@ -152,8 +162,12 @@ outside cleanup scope.
 
 Only recognized retired package directories, frontend releases, terminal
 controller attempts and successful canary copies with verified runtime cleanup
-are eligible. A one-hour grace period applies. Failed or unfinished canaries
-remain for inspection. Cleanup holds both the poller lock and controller
+are eligible. A one-hour grace period applies. Attempts that were prepared and
+closed untouched (rehearsals, a window that closed) and rolled-back attempts are
+terminal too, and their trial folders go with them. A canary that failed before
+the controller was called remains for inspection for one day, because it holds a
+copy of the customer database. A failure inside the controller step and
+unfinished canaries remain until a person has looked at them. Cleanup holds both the poller lock and controller
 ownership lock and refuses to run during an active or unsettled deployment.
 Deletion plans recheck the installed identity and pointers, move each candidate
 to a private quarantine with a durable journal, then delete it. An interrupted

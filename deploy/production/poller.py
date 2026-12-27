@@ -40,6 +40,10 @@ ACTIVATION_START = (5, 30)
 ACTIVATION_END = (6, 30)
 OVERRIDE_NAME = 'ACTIVATION-OVERRIDE.json'
 MAX_OVERRIDE_SECONDS = 3600
+# A candidate outside the window is normally still being checked or packaged.
+TRIAL = re.compile(r'[0-9a-f]{12}-[0-9a-f]{32}')
+ATTEMPT = re.compile(r'\d{8}T\d{6}Z-[0-9a-f]{32}')
+NOT_READY = ('checks-not-green', 'production-release-not-ready', 'superseded-candidate')
 
 
 class Failure(RuntimeError):
@@ -405,6 +409,52 @@ class Poller:
         return self.status('deferred', commit=sha, reason='outside-activation-window',
                            activation_gate=decision)
 
+    def canary_retry_after(self):
+        """A failed rehearsal gets a second chance when the window opens; a failure
+        inside the window waits a day."""
+        gate = activation_window(self.clock())
+        return self.clock() + 86400 if gate['allowed'] else gate['next_activation_at']
+
+    def close_trial(self, root, attempt, **operation):
+        """Close a prepared trial untouched, then delete what it made. The trial holds a
+        copy of the customer database, and trial and attempt take about 3 GB."""
+        closed = cli(root / 'controller.py', ['close-untouched', '--attempt', attempt], timeout=90)
+        # Recorded first: after a crash here the daily cleanup takes the folders.
+        self.operation(**operation)
+        try:
+            require(closed.get('state') == 'aborted_untouched' and closed.get('activated') is False, 'trial-not-closed')
+            require(not os.path.lexists(self.app / 'deploy-controller/active.json'), 'deploy-lock-held')
+            # The attempt is the proof that the trial is over, so it goes last: after an
+            # interruption the daily cleanup still recognizes what is left.
+            self.discard(root, Path.home() / '.local/share/sub2api-auto-canaries', TRIAL)
+            self.discard(Path(attempt), self.app / 'deploy-controller/attempts', ATTEMPT)
+        except (Failure, OSError) as exc:
+            self.operation(trial_cleanup=str(exc) if isinstance(exc, Failure) else type(exc).__name__)
+
+    @staticmethod
+    def discard(path, parent, pattern):
+        require(path.parent == parent and pattern.fullmatch(path.name) is not None
+                and path.is_dir() and not path.is_symlink() and not parent.is_symlink(), 'foreign-trial-folder')
+        # Customer data first, in case the rest is interrupted.
+        (path / 'database.dump').unlink(missing_ok=True)
+        if (path / 'postgres').is_dir():
+            shutil.rmtree(path / 'postgres')
+        shutil.rmtree(path)
+
+    def discard_failed_trial_data(self, root):
+        """Keep the logs of a failed trial, not its database copy or its binaries."""
+        try:
+            require(root.parent == Path.home() / '.local/share/sub2api-auto-canaries'
+                    and TRIAL.fullmatch(root.name) is not None and root.is_dir() and not root.is_symlink()
+                    and not (root / 'postgres/postmaster.pid').exists(), 'trial-still-running')
+            for name in ('postgres', 'merged-frontend', 'data-new', 'data-old', 'home', 'runtime-tmp'):
+                if (root / name).is_dir() and not (root / name).is_symlink():
+                    shutil.rmtree(root / name)
+            for name in ('database.dump', 'new-sub2api', 'old-sub2api'):
+                (root / name).unlink(missing_ok=True)
+        except (Failure, OSError) as exc:
+            self.operation(trial_cleanup=str(exc) if isinstance(exc, Failure) else type(exc).__name__)
+
     def stage(self, sha):
         release = self.api.release(sha)
         require(release is not None and not release.get('draft') and release.get('tag_name') == 'production-' + sha,
@@ -550,27 +600,27 @@ class Poller:
         if phase in ('canary_started', 'prepared'):
             root = Path(operation['canary_root'])
             if (root / 'failure.json').exists():
-                self.operation(phase='canary_failed', retry_after=self.clock() + 86400)
+                self.operation(phase='canary_failed', retry_after=self.canary_retry_after())
+                self.discard_failed_trial_data(root)
                 return self.status('canary-failed', commit=operation['sha'])
             if not (root / 'prepare-receipt.json').exists():
                 return self.status('canary-pending-inspection', commit=operation['sha'])
             receipt = read_json(root / 'prepare-receipt.json')
             require(receipt.get('state') == 'prepared', 'uncertain-prepare-receipt')
             if (self.state / 'PAUSED').exists() or self.config.get('enabled') is not True:
-                cli(root / 'controller.py', ['close-untouched', '--attempt', receipt['attempt']], timeout=90)
-                self.operation(phase='aborted_untouched', reason='paused-before-activation', retry_after=self.clock() + 900)
+                self.close_trial(root, receipt['attempt'], phase='aborted_untouched',
+                                 reason='paused-before-activation', retry_after=self.clock() + 900)
                 return self.status('paused', commit=operation['sha'])
             try:
                 self.gate_current(operation['sha'])
             except Exception:
-                cli(root / 'controller.py', ['close-untouched', '--attempt', receipt['attempt']], timeout=90)
-                self.operation(phase='aborted_untouched', retry_after=self.clock() + 900)
+                self.close_trial(root, receipt['attempt'], phase='aborted_untouched', retry_after=self.clock() + 900)
                 raise
             decision = self.activation_permission(operation['sha'])
             if not decision['allowed']:
                 # A canary may finish after 06:30. Release its prepared lock;
                 # never keep a controller armed until tomorrow's window.
-                cli(root / 'controller.py', ['close-untouched', '--attempt', receipt['attempt']], timeout=90)
+                self.close_trial(root, receipt['attempt'], phase='deferred', rehearsed=operation['sha'])
                 return self.defer_activation(operation['sha'], decision)
             # Durable activation intent precedes invocation. An exception or
             # crash after this point is reconciled exclusively through status.
@@ -599,20 +649,19 @@ class Poller:
                 return self.settled_status('up-to-date', commit=sha)
             if operation.get('sha') == sha and operation.get('retry_after', 0) > self.clock():
                 return self.status('candidate-blocked', commit=sha, reason=operation.get('reason', operation.get('phase')))
-            # Waiting candidates need only the normal main-SHA lookup. Hashing
-            # the installed binary/frontend on every deferred poll is wasteful;
-            # the full safety gate still runs before any preparation/activation.
+            # Outside the window a candidate is rehearsed once: the same gates and the
+            # same trial, closed untouched afterwards. A fault then shows hours before
+            # the window and not inside it. After that, waiting needs only the main-SHA
+            # lookup, and the window runs every gate and a fresh trial again.
             decision = self.activation_permission(sha)
-            if not decision['allowed']:
+            rehearsal = not decision['allowed']
+            if rehearsal and operation.get('rehearsed') == sha:
                 return self.defer_activation(sha, decision)
             self.operation(sha=sha, phase='checking', started_at=self.clock(), activation_gate=None)
             try:
                 self.gate_current(sha)
                 require(self.api.is_descendant(installed['source_commit'], sha), 'candidate-not-descendant-of-installed')
                 current = verify_baseline(self.app, installed)
-                decision = self.activation_permission(sha)
-                if not decision['allowed']:
-                    return self.defer_activation(sha, decision)
                 stage, package, manifest, deployment = self.stage(sha)
                 self.gate_current(sha)
                 baseline_path = stage / 'host-baseline.json'
@@ -644,11 +693,18 @@ class Poller:
                         # Keep the daily backoff and the underlying reason; a failed canary
                         # must not be retried every 15 minutes under a generic "blocked".
                         self.operation(phase='canary_failed', reason='canary-failed', detail=reason,
-                                       retry_after=self.clock() + 86400)
+                                       retry_after=self.canary_retry_after())
+                        self.discard_failed_trial_data(root)
                         current_op = read_json(self.operation_path)
                 if current_op.get('phase') not in ('activation_started', 'activation_pending', 'canary_started', 'prepared',
                                                    'canary_failed'):
-                    self.operation(phase='blocked', reason=reason, retry_after=self.clock() + 900)
+                    retry = self.clock() + 900
+                    if rehearsal:
+                        # Never let this wait reach into the window.
+                        retry = min(retry, decision['next_activation_at'])
+                    self.operation(phase='blocked', reason=reason, retry_after=retry)
+                    if rehearsal and reason in NOT_READY:
+                        return self.status('deferred', commit=sha, reason=reason, activation_gate=decision)
                 raise
 
 

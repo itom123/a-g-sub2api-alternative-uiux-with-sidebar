@@ -44,6 +44,13 @@ test('runs by itself; the wheel hurries it and stops it; the page stands still',
   await page.waitForTimeout(1500)
   // Some slogans further: the frame of the page has not moved.
   expect(await frame(page)).toEqual(before)
+  // On a phone the page has scrolled as well. Going back up is only that; at the top the same movement stops the earth.
+  if (await page.evaluate(() => window.scrollY > 0)) {
+    await page.mouse.wheel(0, -200)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+    await page.waitForTimeout(500)
+    await expect(pause).toHaveAttribute('aria-label', 'Pause the animation')
+  }
   await page.mouse.wheel(0, -200)
   await expect(pause).toHaveAttribute('aria-label', 'Play the animation')
   await still(page).toBe(true)

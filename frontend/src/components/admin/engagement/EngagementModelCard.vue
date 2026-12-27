@@ -5,23 +5,19 @@
       <summary class="ag-title-card">
         <span class="ag-title-side"><span class="ag-title-word">{{ overview.model.version }}</span></span>
         <h2 data-plain>{{ t('engagement.model.title') }}<Icon name="chevronDown" size="sm" aria-hidden="true" /></h2>
-        <span class="ag-title-side"><span class="ag-title-word" :class="{ 'engagement-worse': overview.model.backtest.predictions && overview.model.backtest.skill < 0 }">{{ calibration }}</span></span>
+        <span class="ag-title-side"><span class="ag-title-word" :class="{ 'engagement-worse': overview.model.backtest.topup.predictions && overview.model.backtest.topup.skill < 0 }">{{ calibration }}</span></span>
       </summary>
       <dl class="ag-rooms ag-figures" data-pair style="--ag-rooms: 4" data-testid="engagement-model-fit">
-        <div v-for="figure in figures" :key="figure.label"><dt>{{ figure.label }}</dt><dd>{{ figure.value }}</dd></div>
+        <div v-for="figure in figures" :key="figure.label"><dt>{{ figure.label }}</dt><dd>{{ figure.value }}</dd><dd class="ag-figure-note">{{ figure.note }}</dd></div>
       </dl>
-      <div class="ag-rooms" data-stack :style="{ '--ag-rooms': overview.model.topup.full ? 2 : 1 }">
+      <div class="ag-rooms" data-stack :style="{ '--ag-rooms': coefficients.length ? 2 : 1 }">
         <SetSection bare :title="t('engagement.model.details')">
           <ul class="engagement-method">
-            <li>{{ t('engagement.model.kept') }}</li>
-            <li>{{ activityLine }}</li>
-            <li>{{ spendLine }}</li>
-            <li>{{ hazardLine }}</li>
-            <li>{{ t('engagement.model.simulation', { paths: overview.paths }) }}</li>
+            <li v-for="line in method" :key="line">{{ line }}</li>
           </ul>
         </SetSection>
-        <SetSection v-if="overview.model.topup.full" bare :title="t('engagement.model.coefficientValue')">
-          <FactList data-testid="engagement-coefficients" :columns="1" :facts="overview.model.topup.features.map((feature, index) => ({ label: t(`engagement.features.${feature}`), value: signed(overview.model.topup.coefficients[index + 1] ?? 0) }))" />
+        <SetSection v-if="coefficients.length" bare :title="t('engagement.model.coefficientValue')">
+          <FactList data-testid="engagement-coefficients" :columns="1" :facts="coefficients" />
         </SetSection>
       </div>
       <div class="ag-floor">
@@ -38,8 +34,8 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import SetSection from '@/components/common/SetSection.vue'
-import type { EngagementOverview } from '@/api/admin/engagement'
-import FactList from '@/components/common/FactList.vue'
+import type { EngagementOverview, EngagementRegression, EngagementScore } from '@/api/admin/engagement'
+import FactList, { type Fact } from '@/components/common/FactList.vue'
 import { percent } from './engagement'
 
 const props = defineProps<{ overview: EngagementOverview; busy: boolean; refitting: boolean }>()
@@ -47,33 +43,47 @@ const emit = defineEmits<{ refit: [] }>()
 const { t, locale } = useI18n()
 const signed = (value: number) => `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(2)}`
 const calibration = computed(() => {
-  const bt = props.overview.model.backtest
-  if (!bt.predictions) return t('engagement.model.noBacktest')
-  return bt.skill >= 0 ? t('engagement.model.better', { value: percent(bt.skill) }) : t('engagement.model.worse', { value: percent(-bt.skill) })
+  const score = props.overview.model.backtest.topup
+  if (!score.predictions) return t('engagement.model.noBacktest')
+  return score.skill >= 0 ? t('engagement.model.better', { value: percent(score.skill) }) : t('engagement.model.worse', { value: percent(-score.skill) })
 })
+const signedShare = (value: number) => (value < 0 ? `−${percent(-value)}` : percent(value))
+/** The error against the plain base rate, with how sure that is. */
+function skill(label: string, score: EngagementScore) {
+  if (!score.predictions) return { label, value: '—', note: t('engagement.model.noBacktest') }
+  return {
+    label,
+    value: score.skill >= 0 ? t('engagement.model.less', { value: percent(score.skill) }) : t('engagement.model.more', { value: percent(-score.skill) }),
+    note: t('engagement.model.skillRange', { low: signedShare(score.skill_low), high: signedShare(score.skill_high) }),
+  }
+}
 const figures = computed(() => {
   const m = props.overview.model
-  const bt = m.backtest
   return [
-    { label: t('engagement.model.fitted'), value: new Date(m.fitted_at).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' }) },
-    { label: t('engagement.model.backtestDays'), value: bt.predictions ? t('engagement.detail.days', { count: bt.cutoffs }) : '—' },
-    { label: t('engagement.model.brier'), value: bt.predictions ? bt.brier.toFixed(3) : '—' },
-    { label: t('engagement.model.baseBrier'), value: bt.predictions ? bt.base_brier.toFixed(3) : '—' },
+    skill(t('engagement.model.activitySkill'), m.backtest.activity),
+    skill(t('engagement.model.topupSkill'), m.backtest.topup),
+    { label: t('engagement.model.coverage'), value: percent(m.backtest.spend.checked), note: t('engagement.model.coverageNote', { count: m.backtest.spend.windows.toLocaleString() }) },
+    { label: t('engagement.model.backtestDays'), value: t('engagement.detail.days', { count: m.backtest.cutoffs }),
+      note: t('engagement.model.fitted', { time: new Date(m.fitted_at).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' }) }) },
   ]
 })
-const activityLine = computed(() => {
-  const a = props.overview.model.activity
-  return t('engagement.model.activity', { alpha: a.alpha.toFixed(2), beta: a.beta.toFixed(2), gamma: a.gamma.toFixed(3), delta: a.delta.toFixed(2), users: a.users })
+const method = computed(() => {
+  const { activity, topup } = props.overview.model
+  return [
+    t('engagement.model.activity', { rows: activity.rows, users: activity.users }),
+    t('engagement.model.state'),
+    topup.full ? t('engagement.model.topup', { rows: topup.rows, events: topup.events }) : t('engagement.model.topupBase', { rate: percent(topup.base_rate), events: topup.events }),
+    t('engagement.model.spend'),
+    t('engagement.model.simulation', { paths: props.overview.paths.toLocaleString() }),
+    t('engagement.model.limits'),
+  ]
 })
-const spendLine = computed(() => {
-  const m = props.overview.model
-  return t('engagement.model.spend', { p: m.spend.p.toFixed(2), q: m.spend.q.toFixed(2), gamma: m.spend.gamma.toFixed(2), zero: percent(m.spend.zero_share),
-    days: m.windows.spend_days, half: m.windows.spend_half_life_days })
-})
-const hazardLine = computed(() => {
-  const h = props.overview.model.topup
-  return t(h.full ? 'engagement.model.hazard' : 'engagement.model.hazardBase', { rows: h.rows, events: h.events, rate: percent(h.base_rate) })
-})
+function facts<Feature extends string>(regression: EngagementRegression<Feature>): Fact[] {
+  if (!regression.full) return []
+  return regression.features.map((feature, index) => ({ label: t(`engagement.features.${feature}`),
+    value: `${signed(regression.coefficients[index + 1] ?? 0)} ± ${(regression.standard_errors[index + 1] ?? 0).toFixed(2)}` }))
+}
+const coefficients = computed(() => [...facts(props.overview.model.activity), ...facts(props.overview.model.topup)])
 </script>
 
 <style scoped>
