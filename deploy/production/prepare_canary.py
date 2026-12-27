@@ -539,14 +539,16 @@ print(json.dumps(rows))
         self.sql("INSERT INTO settings(key,value) VALUES ('SUBSCRIPTION_SIDEBAR_ALLOWLIST','%d') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value;\nUPDATE payment_provider_instances SET enabled=false;\nINSERT INTO settings(key,value) VALUES ('payment_enabled','false'),('RECHARGE_FEE_RATE','15'),('SUBSCRIPTION_USD_TO_CNY_RATE','7.5') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value;" % self.user)
         # Restored settings can contain SMTP/webhook endpoints. Fence networking
         # independently, and remove notification destinations in this copy only.
-        self.sql("UPDATE settings SET value='' WHERE key ~* '(smtp|webhook|notification)' AND key <> 'admin_api_key';")
+        self.sql("UPDATE settings SET value='' WHERE key ~* '(smtp|webhook|notification)';")
         # The app prefers the persisted JWT secret over JWT_SECRET. Rotate it in
         # this disposable restored copy only, so the fixture token is never
         # signed with the production secret.
         rotated = self.sql("WITH u AS (UPDATE security_secrets SET value='%s' WHERE key='jwt_secret' RETURNING 1) SELECT count(*) FROM u;" % self.jwt)
         require(rotated == '1', 'restored JWT secret row missing; refusing to sign fixture token')
-        self.admin_key = self.sql("SELECT value FROM settings WHERE key='admin_api_key';")
-        require(bool(self.admin_key), 'restored admin read credential missing')
+        # The admin reads use a key of this disposable copy only. Production may have
+        # none, and its key is not for tests.
+        self.admin_key = 'admin-' + secrets.token_hex(32)
+        self.sql("INSERT INTO settings(key,value) VALUES ('admin_api_key','%s') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value;" % self.admin_key)
         self.token = fixture_jwt(self.user, self.fixture_email, self.fixture_password_hash, self.jwt)
         self.order_counts = self.sql('SELECT (SELECT count(*) FROM payment_orders)::text || \'|\' || (SELECT count(*) FROM payment_sessions)::text;')
 

@@ -1,7 +1,8 @@
 import type { Painter } from './painter'
 import type { Setting } from './index'
 import { BELT, LEAN, type Print, type WordKey } from './belt'
-import { clamp, RAD, type View } from './view'
+import { card } from './cards'
+import { RAD, type View } from './view'
 
 /**
  * The slogans on the ground. Each dot of the screen is asked which place of the earth it shows, by the same projection as in
@@ -16,15 +17,17 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform sampler2D page; uniform vec2 paper; uniform vec2 tile; uniform vec2 strip; uniform vec2 cell; uniform float grain; uniform vec2 reach; uniform float split; uniform float halo;
+uniform sampler2D page; uniform vec2 paper; uniform vec2 tile; uniform vec2 strip; uniform vec2 cell; uniform float grain; uniform vec2 reach; uniform float halo;
 uniform float tall; uniform vec2 middle; uniform float radius; uniform vec2 lean; uniform vec2 belt; uniform float away; uniform float unit;
 uniform float storm; uniform float shown; uniform float told; uniform float tear; uniform float beat;
 uniform vec3 inks[4]; uniform vec3 ground;
 float any(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float word(vec2 b) {
   if (abs(b.x) > reach.x || abs(b.y) > reach.y) return 0.0;
-  // Written twice as fine as the screen, and its edge drawn tight: a letter that turns stays as sharp as one that stands.
-  return smoothstep(0.18, 0.82, texture2D(page, (tile + (b + reach) * grain) / paper).a);
+  // Written twice as fine as the screen, and its edge drawn tight: a letter that turns stays as sharp as one that stands. The small
+  // words are written in another colour, because they come a moment later.
+  vec4 ink = texture2D(page, (tile + (b + reach) * grain) / paper);
+  return smoothstep(0.18, 0.82, ink.a) * (ink.g > ink.r ? smoothstep(0.55, 0.95, told) : 1.0);
 }
 void main() {
   vec2 p = (vec2(gl_FragCoord.x, tall - gl_FragCoord.y) - middle) / radius;
@@ -41,8 +44,7 @@ void main() {
   vec2 heart = (at + 0.5) * cell;
   float mine = any(at);
   float far = length(heart / reach);
-  float full = b.y > split ? told : shown;
-  float own = (full * 1.5 - 0.5 * abs(heart.x) / reach.x - mine * 0.4) / 0.35;
+  float own = (shown * 1.5 - 0.5 * abs(heart.x) / reach.x - mine * 0.4) / 0.35;
   bool stormy = any(at + beat) + smoothstep(0.35, 1.05, far) * 0.9 < storm;
   bool built = own > 0.0 && own < 1.0 && word(heart) > 0.2;
   vec4 colour = vec4(0.0);
@@ -62,7 +64,10 @@ void main() {
       near = max(near, max(word(q + way), word(q + way * 1.9)));
     }
     float body = word(q);
-    colour = vec4(ground, 1.0) * max(near, body);
+    // The ground of a title card is dark: the land steps back from the whole of it, and comes back at its edge sign by sign.
+    vec2 rim = abs(heart) / reach;
+    float veil = step(mine * 0.9, smoothstep(1.0, 0.62, rim.x) * smoothstep(1.0, 0.62, rim.y)) * 0.80 * clamp(own - 1.0, 0.0, 1.0);
+    colour = vec4(ground, 1.0) * max(max(near, body), veil);
     if (tear > 0.0) {
       colour = mix(colour, vec4(inks[2], 1.0), word(q + vec2(tear * cell.x * 0.7, 0.0)) * light);
       colour = mix(colour, vec4(inks[1], 1.0), word(q - vec2(tear * cell.x * 0.7, 0.0)) * light);
@@ -72,8 +77,12 @@ void main() {
   gl_FragColor = colour;
 }`
 
-/** Where one slogan stands in the picture, and its measures in CSS pixels: half its width and height, and where the small line begins. */
-interface Place { x: number; y: number; wide: number; high: number; split: number }
+/** Where one slogan stands in the picture, and half its width and height, in CSS pixels. */
+interface Place { x: number; y: number; wide: number; high: number }
+/** The two cuts of the slogans (title.woff2 and title-small.woff2), and what stands in for them where they do not come. */
+const cut = (small?: boolean) => `${small ? 600 : 900} 100px '${small ? 'AG Title Small' : 'AG Title'}', 'Noto Serif SC', 'Songti SC', 'SimSun', serif`
+/** The air between two signs of a line, in parts of their height: more between small ones. */
+const air = (small?: boolean, cjk = true) => (small ? (cjk ? 0.08 : 0.09) : cjk ? 0.06 : 0.03)
 
 export function createPrint(painter: Painter) {
   const { gl } = painter
@@ -92,21 +101,13 @@ export function createPrint(painter: Painter) {
     write({ view, slogans, cjk, paint }: Setting) {
       const canvas = document.createElement('canvas')
       const draw = canvas.getContext('2d')!
-      const measure = (text: string, size: number) => { draw.font = `600 ${size}px ${paint.font}`; return draw.measureText(text).width }
       const { radius } = view
-      const flat = (text: string) => text.split('\n').join(cjk ? '' : ' ')
-      const all = (Object.entries(slogans) as Array<[WordKey, Setting['slogans'][WordKey]]>).map(([key, { big, small }]) => ({ key, small, lines: measure(flat(big), 100) > 440 ? big.split('\n') : [flat(big)] }))
-      // One size for all: the longest line decides.
-      const size = Math.min(radius * 0.26, ...all.flatMap(({ lines }) => lines).map((line) => (radius * 1.06 * 100) / measure(line, 100)))
-      const low = clamp(radius * 0.085, 11.5, 22)
-      const cell: [number, number] = [Math.max(5, size * 0.18), Math.max(5, size * 0.18) * 1.65]
-      const written = all.map(({ key, small, lines }) => {
-        const under = measure(flat(small), low) > radius * 1.1 ? small.split('\n') : [flat(small)]
-        const wide = Math.max(...lines.map((line) => measure(line, size)), ...under.map((line) => measure(line, low))) / 2 + cell[0] * 2.5
-        const over = cell[1] + lines.length * size * 1.1
-        const high = (over + size * 0.12 + under.length * low * 1.35 + cell[1]) / 2
-        return { key, lines, under, wide: Math.ceil(wide), high: Math.ceil(high), over, split: over + size * 0.06 - Math.ceil(high) }
-      })
+      const measure = (text: string, small?: boolean) => { draw.font = cut(small); return Math.max(0.01, [...text].reduce((sum, sign) => sum + draw.measureText(sign).width / 100, 0) + ([...text].length - 1) * air(small, cjk)) }
+      const all = (Object.entries(slogans) as Array<[WordKey, Setting['slogans'][WordKey]]>).map(([key, slogan]) => ({ key, card: card(key, slogan, cjk, measure) }))
+      // One large sign has the same size on every card.
+      const size = Math.min(...all.map(({ card: { wide, high } }) => Math.min((radius * 1.08) / wide, (radius * 0.86) / high)))
+      const cell: [number, number] = [Math.max(5, size * 0.15), Math.max(5, size * 0.15) * 1.65]
+      const written = all.map(({ key, card: one }) => ({ key, card: one, wide: Math.ceil((one.wide * size) / 2 + cell[0] * 4), high: Math.ceil((one.high * size) / 2 + cell[1] * 2) }))
       const grain = Math.min(3, painter.sharpness() * 2)
       const half = Math.max(...written.map(({ wide }) => wide)) * 2 + 4
       const row = Math.max(...written.map(({ high }) => high)) * 2 + 4
@@ -116,17 +117,34 @@ export function createPrint(painter: Painter) {
       draw.scale(grain, grain)
       draw.textAlign = 'center'
       draw.textBaseline = 'middle'
-      places = new Map(written.map(({ key, lines, under, wide, high, over, split }, i) => {
+      places = new Map(written.map(({ key, card: one, wide, high }, i) => {
         const [x, y] = [2 + (i % 2) * half, 2 + Math.floor(i / 2) * row]
-        draw.font = `600 ${size}px ${paint.font}`
-        lines.forEach((line, n) => draw.fillText(line, x + wide, y + cell[1] + (n + 0.5) * size * 1.1 + size * 0.04))
-        draw.font = `600 ${low}px ${paint.font}`
-        under.forEach((line, n) => draw.fillText(line, x + wide, y + over + size * 0.12 + (n + 0.5) * low * 1.35))
-        return [key, { x, y, wide, high, split }]
+        const [left, top] = [x + wide - (one.wide * size) / 2, y + high - (one.high * size) / 2]
+        for (const piece of one.pieces) {
+          draw.fillStyle = piece.small ? '#0f0' : '#f00'
+          const signs = [...piece.text]
+          // Each sign is set by itself, so the air between them is ours. Capitals have no tail: they fill the height of their line.
+          const tall = piece.upright ? (piece.high / signs.length) * 0.9 : piece.high
+          const across = piece.upright ? piece.wide : piece.wide / measure(piece.text, piece.small)
+          draw.font = cut(piece.small)
+          draw.textBaseline = 'alphabetic'
+          let at = piece.left
+          signs.forEach((text, n) => {
+            const wide = piece.upright ? 1 : draw.measureText(text).width / 100
+            draw.save()
+            draw.translate(left + (at + (across * wide) / 2) * size, top + (piece.upright ? (n + 0.5) * (piece.high / signs.length) + piece.top : piece.top + tall / 2) * size)
+            draw.scale((across * size) / 100, (tall * size * (cjk ? 1 : 1.34)) / 100)
+            draw.fillText(text, 0, cjk ? 38 : 35.5)
+            draw.restore()
+            if (!piece.upright) at += across * (wide + air(piece.small, cjk))
+          })
+        }
+        return [key, { x, y, wide, high }]
       }))
+      draw.fillStyle = '#f00'
       draw.font = `600 ${cell[0] / 0.6}px ${paint.font}`
       for (let i = 0; i < 93; i++) draw.fillText(String.fromCharCode(33 + i), (i + 0.5) * cell[0], strip + cell[1] * 0.54, cell[0])
-      sheet = { width: canvas.width, height: canvas.height, grain, strip, halo: Math.max(2.4, size * 0.07), cell }
+      sheet = { width: canvas.width, height: canvas.height, grain, strip, halo: Math.max(2.6, size * 0.085), cell }
       gl.activeTexture(gl.TEXTURE3)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
       ground = painter.rgb(paint.paper)
@@ -166,7 +184,6 @@ export function createPrint(painter: Painter) {
       gl.uniform1f(at('radius'), radius)
       gl.uniform1f(at('unit'), view.radius)
       gl.uniform1f(at('away'), now.away * RAD)
-      gl.uniform1f(at('split'), place.split)
       gl.uniform1f(at('beat'), Math.floor(time * 16) % 97)
       for (const name of ['storm', 'shown', 'told', 'tear'] as const) gl.uniform1f(at(name), now[name])
       gl.uniform3fv(at('inks[0]'), painter.inks())
