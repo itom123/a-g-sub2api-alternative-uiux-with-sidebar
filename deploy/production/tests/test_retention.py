@@ -158,6 +158,107 @@ class RetentionTests(unittest.TestCase):
         self.assertFalse(retry.exists())
         self.assertTrue(self.canary(6).exists())
 
+    def abort(self, i, **files):
+        """The attempt was prepared and closed again: no decision, no activation, no terminal receipt."""
+        attempt = self.attempts / self.names[i]
+        write(attempt / 'state.json', {'state': 'aborted_untouched'})
+        (attempt / 'decision.json').unlink()
+        (self.canary(i) / 'activation-terminal.json').unlink()
+        for name, value in files.items():
+            write(attempt / (name.replace('_', '-') + '.json'), value)
+        os.utime(attempt, (NOW - 7200, NOW - 7200))
+        os.utime(self.canary(i), (NOW - 7200, NOW - 7200))
+        return attempt
+
+    def test_rehearsals_leave_neither_attempt_nor_database_copy(self):
+        attempt = self.abort(1)
+        result = retention.run(self.app, apply=True, now=NOW)
+        self.assertFalse(attempt.exists())
+        self.assertFalse(self.canary(1).exists())
+        kinds = [x['kind'] for x in result['removed']]
+        self.assertLess(max(i for i, k in enumerate(kinds) if k == 'canary'), kinds.index('attempt'))
+
+    def test_a_rehearsal_does_not_push_a_successful_release_out_of_the_kept_three(self):
+        newest = self.attempts / ('20261107T000000Z-' + '7' * 32)
+        write(newest / 'config.json', {'app_root': str(self.app), 'fake': False,
+              'new_build': {'commit': '7' * 40}, 'old_build': {'commit': self.ids[6]}})
+        write(newest / 'state.json', {'state': 'aborted_untouched'})
+        os.utime(newest, (NOW - 7200, NOW - 7200))
+        result = retention.run(self.app, apply=True, now=NOW)
+        self.assertFalse(newest.exists())
+        self.assertEqual(set(result['protected_commits']), set(self.ids[3:7]))
+        for i in range(4, 7):
+            self.assertTrue((self.attempts / self.names[i]).exists())
+
+    def test_interrupted_startup_closed_as_rollback_is_recognized(self):
+        attempt = self.abort(1, decision={'decision': 'rollback'}, armed={'expiry': 1})
+        retention.run(self.app, apply=True, now=NOW)
+        self.assertFalse(attempt.exists())
+
+    def test_aborted_attempt_with_any_activation_evidence_is_retained(self):
+        for i, files in ((1, {'activation': {'deadline': 1}}), (2, {'decision': {'decision': 'committed'}})):
+            with self.subTest(files=files):
+                attempt = self.abort(i, **files)
+                paths = [x['path'] for x in retention.run(self.app, now=NOW)['candidates']]
+                self.assertNotIn(str(attempt), paths)
+                self.assertNotIn(str(self.canary(i)), paths)
+
+    def test_incomplete_preparation_needs_its_own_closing_proof(self):
+        attempt = self.abort(1)
+        (attempt / 'config.json').unlink()
+        os.utime(attempt, (NOW - 7200, NOW - 7200))
+        retention.run(self.app, apply=True, now=NOW)
+        self.assertTrue(attempt.exists())
+        for proof, gone in (({'attempt': '/somewhere/else', 'activated': False}, False), ({'attempt': str(attempt), 'activated': True}, False),
+                            ({'attempt': str(attempt), 'activated': False}, True)):
+            write(attempt / 'incomplete-close.json', dict(proof, candidate_commit=self.ids[1], old_commit=self.ids[0]))
+            os.utime(attempt, (NOW - 7200, NOW - 7200))
+            retention.run(self.app, apply=True, force=True, now=NOW)
+            self.assertEqual(not attempt.exists(), gone)
+
+    def test_rolled_back_attempt_as_the_controller_records_it(self):
+        attempt = self.attempts / self.names[1]
+        write(attempt / 'state.json', {'state': 'rolled_back'})
+        write(attempt / 'decision.json', {'decision': 'rollback'})
+        os.utime(attempt, (NOW - 7200, NOW - 7200))
+        retention.run(self.app, apply=True, now=NOW)
+        self.assertFalse(attempt.exists())
+
+    def test_rollback_that_failed_is_never_removed(self):
+        attempt = self.attempts / self.names[1]
+        write(attempt / 'state.json', {'state': 'rollback_failed'})
+        write(attempt / 'decision.json', {'decision': 'rollback'})
+        os.utime(attempt, (NOW - 7200, NOW - 7200))
+        retention.run(self.app, apply=True, now=NOW)
+        self.assertTrue(attempt.exists())
+        self.assertTrue(self.canary(1).exists())
+
+    def fail(self, i, age):
+        root = self.canary(i)
+        for name in ('canary-result.json', 'prepare-receipt.json', 'activation-terminal.json'):
+            (root / name).unlink()
+        write(root / 'failure.json', {'status': 'failed', 'stage': 'restored_only_payment_fixture', 'activation_performed': False})
+        os.utime(root, (NOW - age, NOW - age))
+        return root
+
+    def test_failed_trial_stays_for_a_day_and_then_goes(self):
+        recent, old = self.fail(1, 86000), self.fail(2, 86500)
+        retention.run(self.app, apply=True, now=NOW)
+        self.assertTrue(recent.exists())
+        self.assertFalse(old.exists())
+
+    def test_failed_trial_is_retained_when_current_running_or_near_the_controller(self):
+        cases = [self.fail(i, 10 * 86400) for i in (1, 2, 3, 6)]
+        write(cases[0] / 'prepare-invocation.json', {'command': 'prepare'})
+        (cases[1] / 'postgres').mkdir()
+        (cases[1] / 'postgres/postmaster.pid').write_text('123')
+        write(cases[2] / 'failure.json', {'status': 'failed', 'activation_performed': True})
+        for root in cases:
+            os.utime(root, (NOW - 10 * 86400, NOW - 10 * 86400))
+        retention.run(self.app, apply=True, now=NOW)
+        for root in cases:
+            self.assertTrue(root.exists(), root.name)
+
     def test_old_canary_with_removed_controller_still_requires_terminal_receipt(self):
         import shutil
         shutil.rmtree(self.attempts / self.names[1])
