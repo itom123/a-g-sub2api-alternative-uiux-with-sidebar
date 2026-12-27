@@ -23,6 +23,8 @@ ATTEMPT = re.compile(r'[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}')
 TERMINAL = {'committed', 'rolled_back', 'aborted_untouched', 'prepare_failed'}
 DEFAULT_KEEP = 3
 MIN_AGE = 3600
+# A failed trial can be looked at for a day; it holds a copy of the customer database.
+FAILED_AGE = 86400
 INTERVAL = 86400
 
 
@@ -153,13 +155,54 @@ def snapshot(app):
 
 def attempt_info(path, app):
     path = child(path, app / 'deploy-controller/attempts', ATTEMPT)
-    config, state, decision = read(path / 'config.json'), read(path / 'state.json'), read(path / 'decision.json')
+    state = read(path / 'state.json')
+    if state.get('state') == 'aborted_untouched':
+        return aborted_attempt(path, app)
+    config, decision = read(path / 'config.json'), read(path / 'decision.json')
     require(config.get('app_root') == str(app) and config.get('fake') is False, 'foreign-attempt')
-    require(state.get('state') in TERMINAL and decision.get('decision') == state.get('state'),
-            'attempt-not-terminal')
+    # The controller decides a "rollback" and then records the state "rolled_back".
+    expected = {'rolled_back': ('rollback', 'rolled_back')}.get(state.get('state'), (state.get('state'),))
+    require(state.get('state') in TERMINAL and decision.get('decision') in expected, 'attempt-not-terminal')
     for key in ('new_build', 'old_build'):
         require(SHA.fullmatch(config.get(key, {}).get('commit', '')) is not None, 'invalid-attempt-build')
     return {'path': path, 'config': config, 'state': state['state']}
+
+
+def aborted_attempt(path, app):
+    """Prepared and closed again: a rehearsal, or a candidate the window had closed on.
+
+    Nothing decided it, so it has no decision.json (a startup that was interrupted decides
+    a rollback first). What proves it is that it never had an activation.
+    """
+    require(not os.path.lexists(path / 'activation.json'), 'aborted-attempt-was-activated')
+    if os.path.lexists(path / 'decision.json'):
+        require(read(path / 'decision.json').get('decision') == 'rollback', 'attempt-not-terminal')
+    if os.path.lexists(path / 'config.json'):
+        config = read(path / 'config.json')
+        require(config.get('app_root') == str(app) and config.get('fake') is False, 'foreign-attempt')
+    else:
+        # recover_prepare.py closed a preparation that never got as far as its configuration.
+        proof = read(path / 'incomplete-close.json')
+        require(proof.get('attempt') == str(path) and proof.get('activated') is False, 'foreign-attempt')
+        config = {'new_build': {'commit': proof.get('candidate_commit', '')},
+                  'old_build': {'commit': proof.get('old_commit', '')}}
+    for key in ('new_build', 'old_build'):
+        require(SHA.fullmatch(config.get(key, {}).get('commit', '')) is not None, 'invalid-attempt-build')
+    return {'path': path, 'config': config, 'state': 'aborted_untouched'}
+
+
+def failed_canary(path, app):
+    """A trial that failed before the controller was asked for anything."""
+    path = child(path, app.parent / 'sub2api-auto-canaries', CANARY)
+    failure, package = read(path / 'failure.json'), read(path / 'package.json')
+    require(failure.get('status') == 'failed' and failure.get('activation_performed') is False, 'canary-failure-unproven')
+    require(not any(os.path.lexists(path / name) for name in
+                    ('prepare-invocation.json', 'prepare-receipt.json', 'activation-terminal.json')),
+            'canary-reached-the-controller')
+    commit = package.get('new_commit', '')
+    require(SHA.fullmatch(commit) is not None and path.name.startswith(commit[:12] + '-'), 'foreign-canary')
+    require(not any(path.rglob('postmaster.pid')), 'canary-postgres-pid-present')
+    return path
 
 
 def terminal_canary(path, app):
@@ -228,24 +271,31 @@ def plan(app, now=None, keep=DEFAULT_KEEP, min_age=MIN_AGE):
     operation_canary = Path(operation['canary_root']) if operation.get('canary_root') else None
     candidates = []
 
-    def consider(kind, path):
-        if now - path.stat().st_mtime < min_age:
+    def consider(kind, path, age=min_age):
+        if now - path.stat().st_mtime < age:
             skipped.append({'kind': kind, 'name': path.name, 'reason': 'recent'})
             return
         st = path.stat()
         candidates.append({'kind': kind, 'name': path.name, 'path': str(path),
                            'device': st.st_dev, 'inode': st.st_ino, 'bytes': allocated_bytes(path)})
 
-    for info in infos:
-        if info['path'] not in protected_attempts:
-            consider('attempt', info['path'])
+    # Trials first: an attempt is the proof that its trial is over, so it goes last. An
+    # interruption between the two must not leave a database copy nobody recognizes.
     for path in managed['canary'].iterdir():
         try:
+            if os.path.lexists(path / 'failure.json'):
+                failed_canary(path, app)
+                if path != operation_canary:
+                    consider('canary', path, FAILED_AGE)
+                continue
             canary = terminal_canary(path, app)
             if canary['attempt'] not in protected_attempts and path != operation_canary:
                 consider('canary', path)
         except (Failure, ValueError, OSError):
             skipped.append({'kind': 'canary', 'name': path.name, 'reason': 'unrecognized-or-cleanup-unproven'})
+    for info in infos:
+        if info['path'] not in protected_attempts:
+            consider('attempt', info['path'])
     for path in managed['package'].iterdir():
         try:
             child(path, managed['package'], SHA)

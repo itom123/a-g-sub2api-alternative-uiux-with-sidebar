@@ -162,8 +162,12 @@ outside cleanup scope.
 
 Only recognized retired package directories, frontend releases, terminal
 controller attempts and successful canary copies with verified runtime cleanup
-are eligible. A one-hour grace period applies. Failed or unfinished canaries
-remain for inspection. Cleanup holds both the poller lock and controller
+are eligible. A one-hour grace period applies. Attempts that were prepared and
+closed untouched (rehearsals, a window that closed) and rolled-back attempts are
+terminal too, and their trial folders go with them. A canary that failed before
+the controller was called remains for inspection for one day, because it holds a
+copy of the customer database. A failure inside the controller step and
+unfinished canaries remain until a person has looked at them. Cleanup holds both the poller lock and controller
 ownership lock and refuses to run during an active or unsettled deployment.
 Deletion plans recheck the installed identity and pointers, move each candidate
 to a private quarantine with a durable journal, then delete it. An interrupted
