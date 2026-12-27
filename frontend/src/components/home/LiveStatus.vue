@@ -55,6 +55,7 @@ const TONES: Record<RoundState, City['tone']> = { pass: undefined, part: 'warn',
 const plan = computed<GlobePlan>(() => ({
   cities: [LONDON, ...rows.value.map(({ id, state }) => ({ code: id, ...PLACES[id], note: t('nav.apiStatus.' + state), tone: TONES[state] }))],
   lines: rows.value.map(({ id }): [string, string] => [LONDON.code, id]),
+  signals: true,
   // The point the four places are nearest to together: it opens with every one in sight, then it turns.
   front: rows.value.some(({ id }) => id === 'US') ? { lat: 60, lon: 142 } : { lat: 44, lon: 76 },
 }))
