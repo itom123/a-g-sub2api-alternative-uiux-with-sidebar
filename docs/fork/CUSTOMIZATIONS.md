@@ -660,6 +660,8 @@ CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，�
   public domain; `matisse.webp`, below), keeps nothing, reads nothing back from the card and never asks for its name. `earth/__tests__/earth.spec.ts` and
   `e2e/home-journey.spec.ts` hold it to that: do not feed live figures into it. A machine that does not keep up loses the sky step by
   step and at last goes back to the plain earth; without WebGL2 or a card the plain earth is there from the start.
+  A browser without a card may claim to have one, so the claim is not trusted: some pictures are drawn out of sight and timed first, and
+  over 45 ms the plain earth stays (a card needs about 18, a processor 70 to 300).
   **It writes in EVA Matisse EB** (owner, the same evening, after the wallpaper): the reading band turns the land into ASCII and then into
   the Japanese name of the country or ocean, a strike is set in signs of fire and water in three sizes, its shock runs as 衝撃波, its number
   壱 弐 参 lies on the sea, and the visitor's six cities have their names. The owner holds the licence. Only pictures of the 125 signs in use are

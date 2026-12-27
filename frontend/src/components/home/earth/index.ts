@@ -247,7 +247,7 @@ export function createEarth(canvas: HTMLCanvasElement, options: { /** Also where
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 
-  return {
+  const earth = {
     /** True when all of it can be drawn. Asked once a frame: each time it does a little of what is left to do. */
     ready() {
       if (gone || made === 'never') return false
@@ -417,10 +417,26 @@ export function createEarth(canvas: HTMLCanvasElement, options: { /** Also where
       }
       gl.bindVertexArray(null)
     },
+    /**
+     * How long the card needs for this picture, in milliseconds. A browser without a card may say that it has one, so the time decides.
+     * The page is not held up: a fence is laid behind the picture and looked at now and then.
+     */
+    async time(frame: EarthFrame) {
+      earth.draw(frame)
+      const from = performance.now()
+      const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      gl.flush()
+      if (!fence) return Infinity
+      do await new Promise((done) => setTimeout(done, 4))
+      while (!gone && !gl.isContextLost() && performance.now() - from < 1500 && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED)
+      gl.deleteSync(fence)
+      return performance.now() - from
+    },
     end() {
       gone = true
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     },
   }
+  return earth
 }
 export type Earth = NonNullable<ReturnType<typeof createEarth>>

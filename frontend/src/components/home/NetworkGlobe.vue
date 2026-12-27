@@ -11,7 +11,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import { glitchNow, useGlitchClock } from '@/components/brand/glitchClock'
 import { circle, createGlobe, facing, slipFrom, slipOf, spin, sweepAt, turned, windowsAt, type Arrival, type GlobeInk, type GlobePlan, type Point } from './networkGlobe'
-import type { Earth, Strike, Wave } from './earth'
+import type { Earth, EarthFrame, Strike, Wave } from './earth'
 import { sunAt } from './earth/sun'
 import { writer as askWriter, type Writer } from './earth/writer'
 
@@ -32,6 +32,8 @@ const FRAME = 1000 / 30
 const OVER = 24
 /** Seconds in which the plain earth comes to life. */
 const WAKING = 1.6
+/** The most a picture of the new earth may take, in milliseconds, or the plain earth stays. */
+const SLOWEST = 45
 
 const room = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -105,7 +107,7 @@ async function wakeEarth() {
   if (left || !room.value) return
   deep = document.createElement('canvas')
   deep.dataset.testid = 'network-earth'
-  Object.assign(deep.style, { position: 'absolute', left: '0', top: `${-OVER}px`, width: '100%', height: `calc(100% + ${2 * OVER}px)`, pointerEvents: 'none' })
+  Object.assign(deep.style, { position: 'absolute', left: '0', top: `${-OVER}px`, width: '100%', height: `calc(100% + ${2 * OVER}px)`, pointerEvents: 'none', visibility: 'hidden' })
   earth = create(deep)
   if (!earth) { deep = undefined; return }
   // The card can be taken away at any time (a sleeping phone, a new driver): the plain earth takes over at once.
@@ -113,15 +115,23 @@ async function wakeEarth() {
   room.value.prepend(deep)
   readInk()
   measure()
-  const wait = () => {
+  const wait = async () => {
     if (left || !earth) return
     if (earth.failed()) { drop(); return }
     if (!earth.ready()) { requestAnimationFrame(wait); return }
+    // Some pictures out of sight first. The best of them counts: a page that is just loading is slow for a moment.
+    let best = Infinity
+    for (let i = 0; i < 4 && best > SLOWEST; i++) {
+      best = Math.min(best, await earth.time(frameOf([], { time, phase: 'rest', tick: 0, turn: held?.turn ?? 0, tilt: held?.tilt ?? 0.4 }, 1)))
+      if (left || !earth) return
+    }
+    if (best > SLOWEST) { earth.end(); drop(); return }
+    deep!.style.visibility = ''
     lives = true
     alive = still() || (props.led && !moving) ? 1 : 0
     paint()
   }
-  wait()
+  void wait()
 }
 function drop() {
   deep?.removeEventListener('webglcontextlost', drop)
@@ -161,7 +171,7 @@ function follow(passed: number) {
 }
 
 const PHASES = { rest: 0, slice: 1, 'slice-back': 1, ascii: 2, invert: 3 } as const
-function paintEarth(arrivals: Arrival[], look: { time: number; phase: keyof typeof PHASES; tick: number; turn: number; tilt: number }) {
+function frameOf(arrivals: Arrival[], look: { time: number; phase: keyof typeof PHASES; tick: number; turn: number; tilt: number }, life = alive): EarthFrame {
   const { time: now, phase, tick, turn, tilt } = look
   const radius = size * 0.4
   const cell = Math.max(12, radius * 0.056)
@@ -172,14 +182,14 @@ function paintEarth(arrivals: Arrival[], look: { time: number; phase: keyof type
     ...arrivals.map(({ at, age, tone }) => ({ at, front: 2 + age * 13, power: (1 - age) * 0.85, tone: tone ? 'warm' as const : 'line' as const })),
   ]
   const slips = phase === 'slice' || phase === 'slice-back'
-  earth!.draw({
-    time: now, turn, tilt, phase: PHASES[phase], alive, sun: sunAt(Date.now() / 1000), waves, strikes: held?.strikes ?? [],
+  return {
+    time: now, turn, tilt, phase: PHASES[phase], alive: life, sun: sunAt(Date.now() / 1000), waves, strikes: held?.strikes ?? [],
     bands: slips ? Array.from({ length: 14 }, (_, band) => slipOf(band, tick) / 0.4) : [], shake: slipFrom(tick),
     sweep: sweepAt(now), panes: windowsAt(now, radius, cell * 0.75, cell).map((pane) => pane.map((n) => n / radius) as [number, number, number, number]),
     lens: lens[3] > 0.02 ? lens : undefined,
     free: main ? freeOf(main, turn, tilt, (cell * 0.7) / radius) : undefined,
     country: country && { at: circle(country.lat, country.lon, 0, 1)[0]!, cos: Math.cos(country.reach! / 6371) },
-  }, much)
+  }
 }
 function freeOf({ lat, lon }: { lat: number; lon: number }, turn: number, tilt: number, tall: number): [number, number, number] | undefined {
   const [x, y, z] = circle(lat, lon, 0, 1)[0]!
@@ -215,7 +225,7 @@ function paint() {
   const look = calm ? { time: 2.4, phase: 'rest' as const, tick: 0 } : { time, phase: clock.value.phase, tick: clock.value.tick }
   const [turn, tilt] = [held?.turn ?? spin(look.time), held?.tilt ?? (24 * Math.PI) / 180]
   const arrivals = draw(context, wide, size, ratio, ink, { ...look, still: still(), turn, tilt, deep: lives, quakes: lives ? quakes(turn, tilt) : undefined, writer })
-  if (lives) paintEarth(arrivals, { ...look, turn, tilt })
+  if (lives) earth!.draw(frameOf(arrivals, { ...look, turn, tilt }), much)
 }
 
 function measure() {
@@ -267,7 +277,8 @@ function advance(now: number) {
 function step(now: number) {
   request = requestAnimationFrame(step)
   const gone = advance(now)
-  if (!lives || !gone || gone > 1000) return
+  // One long pause is a page that was away; many are a machine that cannot do it.
+  if (!lives || !gone) return
   slow = Math.max(0, slow + (gone > 26 ? Math.min(8, gone / 16.7 - 1) : -0.6))
   if (slow > 30) { slow = 0; lighter() }
 }

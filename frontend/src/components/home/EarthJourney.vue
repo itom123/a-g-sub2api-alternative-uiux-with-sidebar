@@ -157,8 +157,7 @@ function frame(now: number) {
 
 /** A machine that does not keep up gets a thinner sky, then a picture with fewer dots, and at last fewer pictures. */
 function keepUp(gone: number) {
-  // A second and more is a page that was away, not a slow one.
-  if (gone > 1000) return
+  // One long pause is a page that was away; many are a machine that cannot do it.
   const late = gone / (every || 16.7) - 1
   slow = Math.max(0, slow + (late > 0.5 ? Math.min(8, late) : -0.6))
   if (slow < 30) return
