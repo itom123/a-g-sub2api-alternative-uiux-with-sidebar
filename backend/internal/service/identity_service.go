@@ -181,9 +181,11 @@ type Fingerprint struct {
 	StainlessArch           string
 	StainlessRuntime        string
 	StainlessRuntimeVersion string
-	StainlessRetryCount     string
-	StainlessTimeout        string
-	UpdatedAt               int64 `json:",omitempty"` // Unix timestamp，用于判断是否需要续期TTL
+	// 以下两项是单次请求的值，只由设备槽位填写。不得从客户端请求头写入账号级缓存，
+	// 否则一个客户的重试次数和超时会发给同账号的所有客户。
+	StainlessRetryCount string
+	StainlessTimeout    string
+	UpdatedAt           int64 `json:",omitempty"` // Unix timestamp，用于判断是否需要续期TTL
 }
 
 // IdentityCache defines cache operations for identity service
@@ -328,8 +330,6 @@ func (s *IdentityService) createFingerprintFromHeaders(headers http.Header) *Fin
 	fp.StainlessArch = getHeaderOrDefault(headers, "X-Stainless-Arch", df.StainlessArch)
 	fp.StainlessRuntime = getHeaderOrDefault(headers, "X-Stainless-Runtime", df.StainlessRuntime)
 	fp.StainlessRuntimeVersion = getHeaderOrDefault(headers, "X-Stainless-Runtime-Version", df.StainlessRuntimeVersion)
-	fp.StainlessRetryCount = getHeaderOrDefault(headers, "X-Stainless-Retry-Count", df.StainlessRetryCount)
-	fp.StainlessTimeout = getHeaderOrDefault(headers, "X-Stainless-Timeout", df.StainlessTimeout)
 
 	return fp
 }
@@ -350,8 +350,6 @@ func mergeHeadersIntoFingerprint(fp *Fingerprint, headers http.Header) {
 	mergeHeader(headers, "X-Stainless-Arch", &fp.StainlessArch)
 	mergeHeader(headers, "X-Stainless-Runtime", &fp.StainlessRuntime)
 	mergeHeader(headers, "X-Stainless-Runtime-Version", &fp.StainlessRuntimeVersion)
-	mergeHeader(headers, "X-Stainless-Retry-Count", &fp.StainlessRetryCount)
-	mergeHeader(headers, "X-Stainless-Timeout", &fp.StainlessTimeout)
 }
 
 // mergeHeader 如果请求头中存在该字段则更新目标值，否则保留原值
