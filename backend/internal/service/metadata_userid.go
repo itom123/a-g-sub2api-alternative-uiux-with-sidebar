@@ -16,6 +16,7 @@ type ParsedUserID struct {
 	AccountUUID string // may be empty
 	SessionID   string // UUID
 	IsNewFormat bool   // true if the original was JSON format
+	Entrypoint  string // JSON-format cc_entrypoint (cli, sdk-cli, ...)
 }
 
 // legacyUserIDRegex matches the legacy user_id format:
@@ -28,6 +29,7 @@ type jsonUserID struct {
 	DeviceID    string `json:"device_id"`
 	AccountUUID string `json:"account_uuid"`
 	SessionID   string `json:"session_id"`
+	Entrypoint  string `json:"cc_entrypoint,omitempty"`
 }
 
 // ParseMetadataUserID parses a metadata.user_id string in either format.
@@ -52,6 +54,7 @@ func ParseMetadataUserID(raw string) *ParsedUserID {
 			AccountUUID: j.AccountUUID,
 			SessionID:   j.SessionID,
 			IsNewFormat: true,
+			Entrypoint:  j.Entrypoint,
 		}
 	}
 
@@ -72,11 +75,18 @@ func ParseMetadataUserID(raw string) *ParsedUserID {
 // appropriate for the given CLI version. Components are the rewritten values
 // (not necessarily the originals).
 func FormatMetadataUserID(deviceID, accountUUID, sessionID, uaVersion string) string {
+	return FormatMetadataUserIDWithEntrypoint(deviceID, accountUUID, sessionID, uaVersion, "")
+}
+
+// FormatMetadataUserIDWithEntrypoint builds metadata.user_id and keeps the
+// JSON-format cc_entrypoint field. Empty entrypoint preserves the previous wire shape.
+func FormatMetadataUserIDWithEntrypoint(deviceID, accountUUID, sessionID, uaVersion, entrypoint string) string {
 	if IsNewMetadataFormatVersion(uaVersion) {
 		b, _ := json.Marshal(jsonUserID{
 			DeviceID:    deviceID,
 			AccountUUID: accountUUID,
 			SessionID:   sessionID,
+			Entrypoint:  entrypoint,
 		})
 		return string(b)
 	}

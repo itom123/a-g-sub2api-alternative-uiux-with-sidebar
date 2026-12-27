@@ -179,6 +179,11 @@ export async function getById(id: number): Promise<Account> {
   return data
 }
 
+export async function listDeviceSlots(): Promise<string[]> {
+  const { data } = await apiClient.get<string[]>('/admin/accounts/device-slots')
+  return data
+}
+
 /**
  * Create new account
  * @param accountData - Account data
@@ -1156,6 +1161,7 @@ export const accountsAPI = {
   listWithEtag,
   getUpstreamBillingRatesWithEtag,
   getById,
+  listDeviceSlots,
   create,
   duplicate,
   update,

@@ -101,7 +101,17 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 	if s.settingService != nil {
 		enableFP, enableMPT, _ = s.settingService.GetGatewayForwardingSettings(ctx)
 	}
-	if account.IsOAuth() && s.identityService != nil {
+	deviceSlot, slotFP, err := s.resolveDeviceSlot(account)
+	if err != nil {
+		return nil, nil, err
+	}
+	if deviceSlot != nil {
+		fingerprint = slotFP
+		body, err = s.rewriteDeviceSlotMetadata(ctx, account, body, slotFP, deviceSlot.CCEntrypoint, true)
+		if err != nil {
+			return nil, nil, err
+		}
+	} else if account.IsOAuth() && s.identityService != nil {
 		// 1. 获取或创建指纹（包含随机生成的ClientID）
 		fp, err := s.identityService.GetOrCreateFingerprint(ctx, account.ID, clientHeaders)
 		if err != nil {
@@ -130,9 +140,12 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 	// 请求体 x-anthropic-billing-header 的 cc_version 都源自这一个字符串，
 	// 避免运行期版本缓存翻转瞬间头/体版本自相矛盾（会被判非正版客户端）。
 	mimicUserAgent := claude.DefaultUserAgent()
+	if deviceSlot != nil {
+		mimicUserAgent = deviceSlot.UserAgent
+	}
 
 	// Mimicry may override the cached User-Agent later, even without a fingerprint.
-	body = syncOAuthBillingHeader(body, mimicUserAgent, tokenType, mimicClaudeCode, fingerprint, clientHeaders.Get("User-Agent"))
+	body = syncOAuthBillingHeader(body, mimicUserAgent, tokenType, mimicClaudeCode, fingerprint, clientHeaders.Get("User-Agent"), deviceSlot)
 
 	// === 计算最终 anthropic-beta header（先于 body sanitize 与 CCH 签名）===
 	//
@@ -220,6 +233,11 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 	if tokenType == "oauth" && mimicClaudeCode {
 		applyClaudeCodeMimicHeaders(req, reqStream, mimicUserAgent)
 	}
+	// Mimic headers use the built-in Linux/arm64 set. Re-apply the slot after that
+	// force step so OS, runtime, timeout, and retry values stay slot-specific.
+	if deviceSlot != nil && fingerprint != nil {
+		s.identityService.ApplyFingerprint(req, fingerprint)
+	}
 
 	// 写入最终 anthropic-beta header
 	// 注：透传分支白名单可能写入了客户端 anthropic-beta，无条件 Del 一次再按 finalBeta
@@ -244,14 +262,16 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 	filterSonnet55ToolsetBetaHeader(req.Header, body, modelID)
 
 	// === DEBUG: 打印上游转发请求（headers + body 摘要），与 CLIENT_ORIGINAL 对比 ===
-	s.debugLogGatewaySnapshot("UPSTREAM_FORWARD", req.Header, body, map[string]string{
-		"url":                 req.URL.String(),
-		"token_type":          tokenType,
-		"mimic_claude_code":   strconv.FormatBool(mimicClaudeCode),
-		"fingerprint_applied": strconv.FormatBool(fingerprint != nil),
-		"enable_fp":           strconv.FormatBool(enableFP),
-		"enable_mpt":          strconv.FormatBool(enableMPT),
-	})
+	if deviceSlot == nil {
+		s.debugLogGatewaySnapshot("UPSTREAM_FORWARD", req.Header, body, map[string]string{
+			"url":                 req.URL.String(),
+			"token_type":          tokenType,
+			"mimic_claude_code":   strconv.FormatBool(mimicClaudeCode),
+			"fingerprint_applied": strconv.FormatBool(fingerprint != nil),
+			"enable_fp":           strconv.FormatBool(enableFP),
+			"enable_mpt":          strconv.FormatBool(enableMPT),
+		})
+	}
 
 	// Always capture a compact fingerprint line for later error diagnostics.
 	// We only print it when needed (or when the explicit debug flag is enabled).

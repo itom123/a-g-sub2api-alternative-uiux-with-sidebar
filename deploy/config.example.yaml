@@ -704,6 +704,27 @@ gateway:
     #     name: "Custom Profile 1"
     #   profile_2:
     #     name: "Custom Profile 2"
+  # Device identity slots / 设备槽位身份池
+  # Bind an Anthropic OAuth/SetupToken account with account.extra.device_slot.
+  # Bound accounts use this fixed identity instead of the account-level random fingerprint cache.
+  # 在 Anthropic OAuth/SetupToken 账号的 extra 中设置 device_slot 即可绑定。
+  # 绑定后出站 device_id / cc_entrypoint / User-Agent / X-Stainless-* 全部取自槽位。
+  # Slot names normalize to lowercase. Config changes need a service restart.
+  # Use a neutral alias, a Claude CLI version >= 2.1.78, and the account's own extra.account_uuid.
+  # device_slots:
+  #   slots:
+  #     example-device:
+  #       device_id: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  #       cc_entrypoint: "cli"
+  #       user_agent: "claude-cli/2.1.200 (external, cli)"
+  #       stainless_lang: "js"
+  #       stainless_package_version: "1.0.0"
+  #       stainless_os: "Linux"
+  #       stainless_arch: "x64"
+  #       stainless_runtime: "node"
+  #       stainless_runtime_version: "v22.19.0"
+  #       stainless_retry_count: "0"
+  #       stainless_timeout: "300"
 
 # =============================================================================
 # Logging Configuration

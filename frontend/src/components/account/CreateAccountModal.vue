@@ -704,6 +704,15 @@
               <SettingRow :label="t('admin.accounts.quotaControl.sessionIdMasking.label')" :hint="t('admin.accounts.quotaControl.sessionIdMasking.hint')" :control-id="`${fieldId}-switch-session-id-masking-enabled`">
                 <Toggle :id="`${fieldId}-switch-session-id-masking-enabled`" v-model="sessionIdMaskingEnabled" compact :aria-label="t('admin.accounts.quotaControl.sessionIdMasking.label')" />
               </SettingRow>
+              <SettingRow v-if="deviceSlots.length" :class="deviceSlotEnabled && 'account-beside'" :label="t('admin.accounts.quotaControl.deviceSlot.label')" :hint="t('admin.accounts.quotaControl.deviceSlot.hint')" :control-id="`${fieldId}-device-slot-enabled`">
+                <Toggle :id="`${fieldId}-device-slot-enabled`" :model-value="deviceSlotEnabled" @update:model-value="setDeviceSlotEnabled" compact :aria-label="t('admin.accounts.quotaControl.deviceSlot.label')" />
+              </SettingRow>
+              <div v-if="deviceSlots.length && deviceSlotEnabled">
+                <label :for="`${fieldId}-device-slot`" class="input-label">{{ t('admin.accounts.quotaControl.deviceSlot.slot') }}</label>
+                <select :id="`${fieldId}-device-slot`" v-model="deviceSlot" class="input" required>
+                  <option v-for="slot in deviceSlots" :key="slot" :value="slot">{{ slot }}</option>
+                </select>
+              </div>
               <SettingRow :class="tlsFingerprintEnabled && 'account-beside'" :label="t('admin.accounts.quotaControl.tlsFingerprint.label')" :hint="t('admin.accounts.quotaControl.tlsFingerprint.hint')" :control-id="`${fieldId}-tls-fingerprint-enabled`">
                 <Toggle :id="`${fieldId}-tls-fingerprint-enabled`" v-model="tlsFingerprintEnabled" compact :aria-label="t('admin.accounts.quotaControl.tlsFingerprint.label')" />
               </SettingRow>
@@ -2039,6 +2048,20 @@ const tlsFingerprintEnabled = ref(false)
 const tlsFingerprintProfileId = ref<number | null>(null)
 const tlsFingerprintProfiles = ref<{ id: number; name: string }[]>([])
 const sessionIdMaskingEnabled = ref(false)
+const deviceSlots = ref<string[]>([])
+const deviceSlot = ref('')
+const deviceSlotEnabled = ref(false)
+function setDeviceSlotEnabled(enabled: boolean) {
+  deviceSlotEnabled.value = enabled
+  if (enabled && !deviceSlot.value) deviceSlot.value = deviceSlots.value[0] || ''
+}
+function validateDeviceSlotSelection(): boolean {
+  if (deviceSlotEnabled.value && !deviceSlots.value.includes(deviceSlot.value)) {
+    appStore.showError(t('admin.accounts.quotaControl.deviceSlot.required'))
+    return false
+  }
+  return true
+}
 const cacheTTLOverrideEnabled = ref(false)
 const cacheTTLOverrideTarget = ref<string>('5m')
 const customBaseUrlEnabled = ref(false)
@@ -2241,6 +2264,7 @@ const advancedInUse = computed(() => {
       key && anthropicPassthroughEnabled.value,
       key && anthropicAPIKeyAuthScheme.value !== 'x_api_key',
       seat && sessionIdMaskingEnabled.value,
+      seat && deviceSlotEnabled.value,
       seat && tlsFingerprintEnabled.value,
       seat && cacheTTLOverrideEnabled.value,
       seat && customBaseUrlEnabled.value
@@ -2251,12 +2275,18 @@ const advancedInUse = computed(() => {
 // Watchers
 watch(
   () => props.show,
-  (newVal, wasOpen) => {
+  (newVal, wasOpen, onCleanup) => {
     if (newVal) {
       // Load TLS fingerprint profiles
       adminAPI.tlsFingerprintProfiles.list()
         .then(profiles => { tlsFingerprintProfiles.value = profiles.map(p => ({ id: p.id, name: p.name })) })
         .catch(() => { tlsFingerprintProfiles.value = [] })
+      deviceSlots.value = []
+      let active = true
+      onCleanup(() => { active = false })
+      adminAPI.accounts.listDeviceSlots?.().then(slots => {
+        if (active && Array.isArray(slots)) deviceSlots.value = slots
+      }).catch(() => { /* No slot can be selected without a list. */ })
       // Modal opened - fill related models
       allowedModels.value = [...getModelsByPlatform(form.platform)]
     } else if (wasOpen) {
@@ -2798,6 +2828,8 @@ const resetForm = () => {
   tlsFingerprintEnabled.value = false
   tlsFingerprintProfileId.value = null
   sessionIdMaskingEnabled.value = false
+  deviceSlot.value = ''
+  deviceSlotEnabled.value = false
   cacheTTLOverrideEnabled.value = false
   cacheTTLOverrideTarget.value = '5m'
   customBaseUrlEnabled.value = false
@@ -4389,6 +4421,11 @@ const handleAnthropicExchange = async (authCode: string) => {
   oauth.loading.value = true
   oauth.error.value = ''
 
+  if (!validateDeviceSlotSelection()) {
+    oauth.loading.value = false
+    return
+  }
+
   try {
     const proxyConfig = form.proxy_id ? { proxy_id: form.proxy_id } : {}
     const endpoint =
@@ -4446,6 +4483,14 @@ const handleAnthropicExchange = async (authCode: string) => {
     // Add session ID masking settings
     if (sessionIdMaskingEnabled.value) {
       extra.session_id_masking_enabled = true
+    }
+    if (deviceSlotEnabled.value) {
+      if (typeof tokenInfo.account_uuid !== 'string' || !tokenInfo.account_uuid.trim()) {
+        oauth.error.value = t('admin.accounts.quotaControl.deviceSlot.missingUUID')
+        appStore.showError(oauth.error.value)
+        return
+      }
+      extra.device_slot = deviceSlot.value
     }
 
     // Add cache TTL override settings
@@ -4515,6 +4560,8 @@ const handleCookieAuth = async (sessionKey: string) => {
         ? '/admin/accounts/cookie-auth'
         : '/admin/accounts/setup-token-cookie-auth'
 
+    if (!validateDeviceSlotSelection()) return
+
     let successCount = 0
     let failedCount = 0
     const errors: string[] = []
@@ -4571,6 +4618,16 @@ const handleCookieAuth = async (sessionKey: string) => {
         // Add session ID masking settings
         if (sessionIdMaskingEnabled.value) {
           extra.session_id_masking_enabled = true
+        }
+        if (deviceSlotEnabled.value) {
+          if (typeof tokenInfo.account_uuid !== 'string' || !tokenInfo.account_uuid.trim()) {
+            failedCount++
+            errors.push(t('admin.accounts.oauth.keyAuthFailed', {
+              index: i + 1, error: t('admin.accounts.quotaControl.deviceSlot.missingUUID')
+            }))
+            continue
+          }
+          extra.device_slot = deviceSlot.value
         }
 
         // Add cache TTL override settings
