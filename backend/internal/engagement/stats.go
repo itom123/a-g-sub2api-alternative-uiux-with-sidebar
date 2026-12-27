@@ -6,38 +6,8 @@ import (
 	"sort"
 )
 
-// Numerical helpers: log-beta, logistic, sampling and a Nelder–Mead minimiser. Nothing here knows
-// about customers.
-
-func lbeta(a, b float64) float64 {
-	la, _ := math.Lgamma(a)
-	lb, _ := math.Lgamma(b)
-	lab, _ := math.Lgamma(a + b)
-	return la + lb - lab
-}
-
-func lgamma(x float64) float64 {
-	v, _ := math.Lgamma(x)
-	return v
-}
-
-// logSumExp is log(Σ exp(v)) without overflow.
-func logSumExp(v ...float64) float64 {
-	top := math.Inf(-1)
-	for _, x := range v {
-		if x > top {
-			top = x
-		}
-	}
-	if math.IsInf(top, -1) {
-		return top
-	}
-	sum := 0.0
-	for _, x := range v {
-		sum += math.Exp(x - top)
-	}
-	return top + math.Log(sum)
-}
+// Numerical helpers: logistic, sampling, quantiles and small linear systems. Nothing here knows about
+// customers.
 
 func sigmoid(x float64) float64 {
 	if x >= 0 {
@@ -81,16 +51,6 @@ func gammaDraw(r *rand.Rand, shape float64) float64 {
 	}
 }
 
-// betaDraw draws from Beta(a, b).
-func betaDraw(r *rand.Rand, a, b float64) float64 {
-	x := gammaDraw(r, a)
-	y := gammaDraw(r, b)
-	if x+y == 0 {
-		return a / (a + b)
-	}
-	return x / (x + y)
-}
-
 // quantile is the q-quantile of sorted values (linear interpolation).
 func quantile(sorted []float64, q float64) float64 {
 	n := len(sorted)
@@ -116,81 +76,9 @@ func median(values []float64) float64 {
 	return quantile(s, 0.5)
 }
 
-// nelderMead minimises f from x0 (simplex steps of `step` on every axis).
-func nelderMead(f func([]float64) float64, x0 []float64, step float64, maxIter int, tol float64) ([]float64, float64) {
-	n := len(x0)
-	type vertex struct {
-		x []float64
-		v float64
-	}
-	eval := func(x []float64) float64 {
-		v := f(x)
-		if math.IsNaN(v) {
-			return math.Inf(1)
-		}
-		return v
-	}
-	simplex := make([]vertex, n+1)
-	simplex[0] = vertex{append([]float64(nil), x0...), eval(x0)}
-	for i := 0; i < n; i++ {
-		x := append([]float64(nil), x0...)
-		x[i] += step
-		simplex[i+1] = vertex{x, eval(x)}
-	}
-	point := func(base, dir []float64, t float64) []float64 {
-		out := make([]float64, n)
-		for i := range out {
-			out[i] = base[i] + t*(dir[i]-base[i])
-		}
-		return out
-	}
-	for iter := 0; iter < maxIter; iter++ {
-		sort.Slice(simplex, func(i, j int) bool { return simplex[i].v < simplex[j].v })
-		if math.Abs(simplex[n].v-simplex[0].v) <= tol*(math.Abs(simplex[0].v)+tol) {
-			break
-		}
-		centroid := make([]float64, n)
-		for _, s := range simplex[:n] {
-			for i := range centroid {
-				centroid[i] += s.x[i] / float64(n)
-			}
-		}
-		worst := simplex[n]
-		reflected := point(centroid, worst.x, -1)
-		fr := eval(reflected)
-		switch {
-		case fr < simplex[0].v:
-			expanded := point(centroid, worst.x, -2)
-			if fe := eval(expanded); fe < fr {
-				simplex[n] = vertex{expanded, fe}
-			} else {
-				simplex[n] = vertex{reflected, fr}
-			}
-		case fr < simplex[n-1].v:
-			simplex[n] = vertex{reflected, fr}
-		default:
-			contracted := point(centroid, worst.x, 0.5)
-			if fr < worst.v {
-				contracted = point(centroid, worst.x, -0.5)
-			}
-			if fc := eval(contracted); fc < math.Min(fr, worst.v) {
-				simplex[n] = vertex{contracted, fc}
-				continue
-			}
-			for i := 1; i <= n; i++ {
-				x := point(simplex[0].x, simplex[i].x, 0.5)
-				simplex[i] = vertex{x, eval(x)}
-			}
-		}
-	}
-	sort.Slice(simplex, func(i, j int) bool { return simplex[i].v < simplex[j].v })
-	return simplex[0].x, simplex[0].v
-}
-
-// solveSymmetric solves A x = b for a small symmetric positive-definite A (Cholesky), or reports
-// false when A is not positive definite.
-func solveSymmetric(a [][]float64, b []float64) ([]float64, bool) {
-	n := len(b)
+// cholesky is the lower factor of a small symmetric positive-definite matrix, or false.
+func cholesky(a [][]float64) ([][]float64, bool) {
+	n := len(a)
 	l := make([][]float64, n)
 	for i := range l {
 		l[i] = make([]float64, n)
@@ -210,6 +98,17 @@ func solveSymmetric(a [][]float64, b []float64) ([]float64, bool) {
 				l[i][j] = sum / l[j][j]
 			}
 		}
+	}
+	return l, true
+}
+
+// solveSymmetric solves A x = b for a small symmetric positive-definite A, or reports false when A
+// is not positive definite.
+func solveSymmetric(a [][]float64, b []float64) ([]float64, bool) {
+	n := len(b)
+	l, ok := cholesky(a)
+	if !ok {
+		return nil, false
 	}
 	y := make([]float64, n)
 	for i := 0; i < n; i++ {

@@ -433,12 +433,13 @@ The Usage Town (用量小镇) internal beta was closed as failed and taken offli
 is [USAGE-TOWN-SUNSET.md](USAGE-TOWN-SUNSET.md): what was removed, what was kept, and the tables migrations 903–907 leave
 in the database (the migrations stay byte for byte; fork-guard checks their checksums and that the game stays gone).
 
-Its engagement mathematics (points, the ladder, the momentum law, continuity) and its permanent daily ledger
-(`town_usage_daily`) live on in `backend/internal/engagement`, checked against the engine's frozen answers
-(`testdata/kept_math_golden.json`). They feed a statistical model, recomputed every minute and refitted every 15
-minutes: BG/BB activity and lapsing, gamma-gamma spend, a ridge-penalised discrete-time top-up hazard (runway, the
-customer's own top-up rhythm, frequency, idleness, vitality) and a 30-day Monte Carlo per customer, backtested at every
-refit. Specification: [ENGAGEMENT-PROPENSITY.md](ENGAGEMENT-PROPENSITY.md).
+Its points, ladder and continuity and its permanent daily ledger (`town_usage_daily`) live on in
+`backend/internal/engagement`, checked against the engine's frozen answers (`testdata/kept_math_golden.json`). The state,
+the forecasts and the customer profile come from a statistical model of its own (rebuilt 26 December 2026, when every
+customer read as active), recomputed every minute and refitted every 15 minutes: daily ridge regressions with
+cluster-robust errors for use and for top-ups on days of use, amounts by the Bayesian bootstrap, a 30-day Monte Carlo per
+customer, and conformal intervals from a daily rolling backtest. Only a paid order is a top-up. Specification:
+[ENGAGEMENT-PROPENSITY.md](ENGAGEMENT-PROPENSITY.md).
 
 - Backend: `backend/internal/engagement` (service, ledger, model, handler), `internal/handler/engagement.go`, the
   `/admin/engagement` group in `routes/admin.go`, wire providers. `ENGAGEMENT_DISABLED=true` stops it. CI runs its ledger

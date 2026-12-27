@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -234,22 +235,46 @@ func (s Store) Ledger(ctx context.Context) (map[int64][]DayUse, error) {
 	return out, rows.Err()
 }
 
-// BalanceMove is one change to a customer's balance recorded as a redeem code: a top-up (positive
-// `balance` from a paid order, or a positive `admin_balance` credit) or an administrator's deduction.
+// Where a balance move came from.
+const (
+	SourcePayment   = "payment"   // a completed order's code: the customer paid
+	SourceCode      = "code"      // any other balance code they redeemed
+	SourceAdmin     = "admin"     // an administrator's credit or deduction
+	SourceAffiliate = "affiliate" // referral earnings they moved to the balance
+	SourceRefund    = "refund"    // what an order's refund took back
+)
+
+// BalanceMove is one recorded change to a customer's balance other than paying for use. Only a
+// payment is a top-up; the rest matters because it changes how long the balance lasts.
 type BalanceMove struct {
 	At     time.Time
 	Amount float64
-	// Source is "payment" (a paid order's code) or "admin" (an administrator's adjustment).
 	Source string
+	// Refunded is how much of a payment was paid back later.
+	Refunded float64
 }
 
-// BalanceMoves are every live customer's recorded balance changes, oldest first. A top-up is a
-// positive one (redeem_code_repo's SumPositiveBalanceByUser counts the same rows as recharges).
+// BalanceMoves are every live customer's, oldest first. The PAY- prefix is reserved for the codes
+// payment orders redeem (service/payment_recharge_code.go). A refund leaves its code used and takes the
+// amount off the balance without a code of its own, so it is read from the order.
 func (s Store) BalanceMoves(ctx context.Context) (map[int64][]BalanceMove, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT r.used_by, r.used_at, r.value::float8, r.type
-		FROM redeem_codes r JOIN users u ON u.id = r.used_by AND u.deleted_at IS NULL AND u.role <> 'admin'
-		WHERE r.type IN ('balance', 'admin_balance') AND r.status = 'used' AND r.used_at IS NOT NULL AND r.value <> 0
-		ORDER BY r.used_by, r.used_at`)
+	rows, err := s.DB.QueryContext(ctx, `WITH refunds AS (
+			SELECT user_id, recharge_code, refund_at, refund_amount::float8 AS amount FROM payment_orders
+			WHERE order_type = 'balance' AND status IN ('REFUNDED', 'PARTIALLY_REFUNDED') AND refund_at IS NOT NULL AND refund_amount > 0
+		)
+		SELECT m.user_id, m.at, m.amount, m.source, m.refunded FROM (
+			SELECT r.used_by AS user_id, r.used_at AS at, r.value::float8 AS amount,
+				CASE WHEN r.type = 'admin_balance' THEN 'admin' WHEN r.code LIKE 'PAY-%' THEN 'payment' ELSE 'code' END AS source,
+				COALESCE(b.amount, 0) AS refunded
+			FROM redeem_codes r LEFT JOIN (SELECT recharge_code, SUM(amount) AS amount FROM refunds GROUP BY 1) b ON b.recharge_code = r.code
+			WHERE r.type IN ('balance', 'admin_balance') AND r.status = 'used' AND r.used_at IS NOT NULL AND r.value <> 0
+			UNION ALL
+			SELECT user_id, created_at, amount::float8, 'affiliate', 0 FROM user_affiliate_ledger
+			WHERE action = 'transfer' AND amount <> 0
+			UNION ALL
+			SELECT user_id, refund_at, -amount, 'refund', 0 FROM refunds
+		) m JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL AND u.role <> 'admin'
+		ORDER BY m.user_id, m.at`)
 	if err != nil {
 		return nil, err
 	}
@@ -258,30 +283,52 @@ func (s Store) BalanceMoves(ctx context.Context) (map[int64][]BalanceMove, error
 	for rows.Next() {
 		var id int64
 		var m BalanceMove
-		var kind string
-		if err := rows.Scan(&id, &m.At, &m.Amount, &kind); err != nil {
+		if err := rows.Scan(&id, &m.At, &m.Amount, &m.Source, &m.Refunded); err != nil {
 			return nil, err
-		}
-		m.Source = "payment"
-		if kind == "admin_balance" {
-			m.Source = "admin"
 		}
 		out[id] = append(out[id], m)
 	}
 	return out, rows.Err()
 }
 
+// Subscription is one a customer held or holds. Renewing one that had lapsed moves Starts to the
+// renewal; Since stays when they first took it.
+type Subscription struct {
+	Since, Starts, Expires time.Time
+}
+
+// Subscriptions are every live customer's, without the ones withdrawn.
+func (s Store) Subscriptions(ctx context.Context) (map[int64][]Subscription, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT s.user_id, LEAST(s.created_at, s.starts_at), s.starts_at, s.expires_at
+		FROM user_subscriptions s JOIN users u ON u.id = s.user_id AND u.deleted_at IS NULL AND u.role <> 'admin'
+		WHERE s.deleted_at IS NULL ORDER BY s.user_id, s.starts_at`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[int64][]Subscription{}
+	for rows.Next() {
+		var id int64
+		var sub Subscription
+		if err := rows.Scan(&id, &sub.Since, &sub.Starts, &sub.Expires); err != nil {
+			return nil, err
+		}
+		out[id] = append(out[id], sub)
+	}
+	return out, rows.Err()
+}
+
 // RecentUse is what usage_logs still hold about a customer (the retention window): spend by day
-// split by what paid for it, and the request mix by hour, weekday and model.
+// split by what paid for it, when they work, and with which models and tools.
 type RecentUse struct {
 	// BalanceUSD and TotalUSD are spend by Shanghai day: what the balance paid, and all of it.
 	BalanceUSD map[int64]float64
 	TotalUSD   map[int64]float64
-	// Hours and Weekdays count requests by Shanghai hour (0–23) and weekday (0 = Monday).
-	Hours    [24]float64
-	Weekdays [7]float64
-	// Models is spend by model, most first (at most five).
-	Models []ModelShare
+	// Hours counts the days with use in each Shanghai hour (0–23), so a burst of requests counts once.
+	Hours [24]float64
+	// Models is spend by model, most first (at most five); Clients by the tool the requests came from.
+	Models  []ModelShare
+	Clients []Share
 }
 
 // ModelShare is one model's share of a customer's recent spend.
@@ -325,25 +372,45 @@ func (s Store) RecentUse(ctx context.Context, days int) (map[int64]*RecentUse, e
 		return nil, err
 	}
 	rows, err = s.DB.QueryContext(ctx, `SELECT l.user_id, EXTRACT(HOUR FROM l.created_at AT TIME ZONE 'Asia/Shanghai')::int,
-		(EXTRACT(ISODOW FROM l.created_at AT TIME ZONE 'Asia/Shanghai')::int - 1), COUNT(*)::float8
-		FROM usage_logs l `+live+` WHERE l.created_at >= $1 GROUP BY 1, 2, 3`, since)
+		COUNT(DISTINCT (l.created_at AT TIME ZONE 'Asia/Shanghai')::date)::float8
+		FROM usage_logs l `+live+` WHERE l.created_at >= $1 GROUP BY 1, 2`, since)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var id int64
-		var hour, weekday int
+		var hour int
 		var n float64
-		if err := rows.Scan(&id, &hour, &weekday, &n); err != nil {
+		if err := rows.Scan(&id, &hour, &n); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}
-		r := get(id)
 		if hour >= 0 && hour < 24 {
-			r.Hours[hour] += n
+			get(id).Hours[hour] += n
 		}
-		if weekday >= 0 && weekday < 7 {
-			r.Weekdays[weekday] += n
+	}
+	if err := closeRows(rows); err != nil {
+		return nil, err
+	}
+	rows, err = s.DB.QueryContext(ctx, `SELECT l.user_id, LEFT(SPLIT_PART(COALESCE(l.user_agent, ''), '/', 1), 40), SUM(l.actual_cost)::float8
+		FROM usage_logs l `+live+` WHERE l.created_at >= $1 GROUP BY 1, 2`, since)
+	if err != nil {
+		return nil, err
+	}
+	clients := map[int64]map[string]float64{}
+	for rows.Next() {
+		var id int64
+		var product string
+		var usd float64
+		if err := rows.Scan(&id, &product, &usd); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		if name := clientName(product); name != "" && clean(usd) > 0 {
+			if clients[id] == nil {
+				clients[id] = map[string]float64{}
+			}
+			clients[id][name] += usd
 		}
 	}
 	if err := closeRows(rows); err != nil {
@@ -369,11 +436,12 @@ func (s Store) RecentUse(ctx context.Context, days int) (map[int64]*RecentUse, e
 	if err := closeRows(rows); err != nil {
 		return nil, err
 	}
-	for _, r := range out {
+	for id, r := range out {
 		total := 0.0
 		for _, v := range r.TotalUSD {
 			total += v
 		}
+		r.Clients = topShares(clients[id], total, 3)
 		for i := range r.Models {
 			if total > 0 {
 				r.Models[i].Share = clean(r.Models[i].USD) / total
@@ -381,6 +449,23 @@ func (s Store) RecentUse(ctx context.Context, days int) (map[int64]*RecentUse, e
 		}
 	}
 	return out, nil
+}
+
+// topShares are the largest parts of a total, most first.
+func topShares(parts map[string]float64, total float64, top int) []Share {
+	out := make([]Share, 0, len(parts))
+	for name, v := range parts {
+		if total > 0 {
+			out = append(out, Share{Name: name, Share: v / total})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Share != out[j].Share {
+			return out[i].Share > out[j].Share
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out[:min(top, len(out))]
 }
 
 func closeRows(rows *sql.Rows) error {

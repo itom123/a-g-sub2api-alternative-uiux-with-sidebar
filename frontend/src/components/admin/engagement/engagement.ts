@@ -2,7 +2,8 @@
  * Formatting shared by the engagement page and its customer dialog (views/admin/EngagementView.vue).
  * Amounts arrive in balance units and are shown in yuan through formatCny; probabilities arrive as 0–1.
  */
-import type { EngagementCondition, EngagementCustomer, EngagementDriver } from '@/api/admin/engagement'
+import type { EngagementCondition, EngagementCustomer, EngagementDriver, EngagementInterval, EngagementSegment, EngagementValueClass } from '@/api/admin/engagement'
+import { formatCny } from '@/utils/currency'
 
 type Translate = (key: string, values?: Record<string, unknown>) => string
 
@@ -14,10 +15,16 @@ export function percent(p: number | null | undefined): string {
   return `${Math.round(p * 100)}%`
 }
 
-/** Days with one decimal under ten, whole days above. */
+/** A forecast's chance: never certain, so it stops at <1% and >99%. */
+export function chance(p: number | null | undefined): string {
+  if (p === null || p === undefined || !Number.isFinite(p)) return '—'
+  return p < 0.005 ? '<1%' : p > 0.995 ? '>99%' : percent(p)
+}
+
+/** Days with one decimal under ten, whole days above; none at all is 0. */
 export function days(value: number): string {
   if (!Number.isFinite(value)) return '—'
-  return value < 10 ? value.toFixed(1) : String(Math.round(value))
+  return value > 0 && value < 10 ? value.toFixed(1) : String(Math.round(value))
 }
 
 export function nextTopupText(t: Translate, value: number | null): string {
@@ -31,15 +38,26 @@ export function runwayText(t: Translate, runway: number | null): string {
   return t('engagement.runwayDays', { days: runway >= 365 ? '365+' : days(runway) })
 }
 
-/** How a condition is meant: well while engaged, a warning cooling, a loss lapsing, nothing yet once dormant. */
+/** A forecast amount in whole yuan: fen would promise more than a forecast knows. */
+export function roughCny(value: number): string {
+  return formatCny(value, 0)
+}
+
+/** The 80% interval of a forecast amount, in whole yuan. */
+export function rangeCny(interval: EngagementInterval): string {
+  return `${roughCny(interval.p10)} – ${roughCny(interval.p90)}`
+}
+
+/** How a condition is meant: well while in use, a warning cooling, a loss once silent, nothing yet before the first use. */
 export function conditionTone(condition: EngagementCondition): 'good' | 'warn' | 'crit' | 'unknown' {
   switch (condition) {
-    case 'thriving':
-    case 'recovering':
+    case 'rising':
+    case 'steady':
+    case 'new':
       return 'good'
     case 'cooling':
       return 'warn'
-    case 'lapsing':
+    case 'quiet':
     case 'lapsed':
       return 'crit'
     default:
@@ -58,13 +76,36 @@ export function pinTicks(points: number[]) {
   return { ticks: { align: 'inner' as const, autoSkip: false, maxRotation: 0 }, afterBuildTicks: (axis: { ticks: Array<{ value: number }> }) => { axis.ticks = points.map((value) => ({ value })) } }
 }
 
-/** Mutually exclusive states; counts and shares always use the full analysed population. */
-export function conditionBreakdown(customers: EngagementCustomer[]) {
-  const conditions: EngagementCondition[] = ['thriving', 'recovering', 'cooling', 'lapsing', 'lapsed', 'dormant']
-  return conditions.map((condition) => {
-    const count = customers.filter((customer) => customer.condition === condition).length
-    return { condition, count, share: customers.length ? count / customers.length : 0 }
+const conditions: EngagementCondition[] = ['rising', 'steady', 'new', 'cooling', 'quiet', 'lapsed', 'not_started']
+const segments: EngagementSegment[] = ['growing', 'settled', 'recall', 'win_back', 'convert', 'trial_over', 'start']
+
+/** Mutually exclusive groups; counts and shares always use the full analysed population. */
+function breakdown<Key extends string>(keys: Key[], customers: EngagementCustomer[], of: (customer: EngagementCustomer) => Key) {
+  return keys.map((key) => {
+    const count = customers.filter((customer) => of(customer) === key).length
+    return { key, count, share: customers.length ? count / customers.length : 0 }
   })
+}
+export const conditionBreakdown = (customers: EngagementCustomer[]) => breakdown(conditions, customers, (customer) => customer.condition)
+export const segmentBreakdown = (customers: EngagementCustomer[]) => breakdown(segments, customers, (customer) => customer.profile.segment)
+
+/** The share of the expected 30-day spend the first k+1 customers bring, largest first. */
+export function spendConcentration(customers: EngagementCustomer[]): number[] {
+  const spend = customers.map((customer) => Math.max(0, customer.forecast.spend_30d.mean)).sort((a, b) => b - a)
+  const total = spend.reduce((sum, value) => sum + value, 0)
+  let run = 0
+  return spend.map((value) => (total > 0 ? (run += value) / total : 0))
+}
+
+/** The longest of the names as they are set: a Chinese character is an em wide, any other three fifths of one. */
+export function widest(names: string[]): string {
+  const width = (name: string) => [...name].reduce((sum, letter) => sum + (letter.charCodeAt(0) > 0x2e7f ? 5 : 3), 0)
+  return names.reduce((longest, name) => (width(name) > width(longest) ? name : longest), '')
+}
+
+export function valueClassShare(customers: EngagementCustomer[], valueClass: EngagementValueClass) {
+  const members = customers.filter((customer) => customer.profile.value_class === valueClass)
+  return { count: members.length, share: members.reduce((sum, customer) => sum + customer.profile.value_share, 0) }
 }
 
 /** Sum first-top-up CDFs: expected distinct customers, never a count of repeat payments or a revenue forecast. */
@@ -72,25 +113,25 @@ export function cumulativeTopups(customers: EngagementCustomer[], horizon: 7 | 3
   return Array.from({ length: horizon }, (_, day) => customers.reduce((total, customer) => total + (customer.forecast.topup_cdf[day] ?? 0), 0))
 }
 
-/** A driver as a sentence: what the input is, and whether it raises (up) or lowers (down) the chance. */
-export function driverText(t: Translate, driver: EngagementDriver): string {
-  const direction = driver.effect > 0 ? 'up' : 'down'
-  const value = driver.feature === 'runway' && driver.value >= 365 ? '365+' : days(driver.value)
-  const reference = driver.reference === undefined ? '' : days(driver.reference)
-  return t(`engagement.drivers.${driver.feature}.${direction}`, { value, reference })
+/** A driver as a phrase: what the input is. Whether it raises or lowers the chance is the arrow before it. */
+export function driverText(t: Translate, driver: EngagementDriver, topups: number): string {
+  if (driver.feature === 'frequency') return topups ? t('engagement.drivers.frequency', { value: days(driver.value) }) : t('engagement.neverToppedUp')
+  return t(`engagement.drivers.${driver.feature}`, { value: formatCny(driver.value) })
 }
 
-export type EngagementFilter = 'all' | 'likely' | 'deplete' | 'risk'
+export type EngagementFilter = 'all' | 'likely' | 'deplete' | 'recall' | 'convert'
 
-/** Whether a customer belongs under a filter: likely to top up within a week, running low, or may have lapsed. */
+/** Whether a customer belongs under a filter: likely to top up within a week, running low, a payer cooling or silent, or in use and never paid. */
 export function matchesFilter(customer: EngagementCustomer, filter: EngagementFilter): boolean {
   switch (filter) {
     case 'likely':
       return customer.forecast.p_topup_7d >= 0.5
     case 'deplete':
       return customer.balance > 0 ? customer.forecast.p_deplete_7d >= 0.5 : (customer.runway_days ?? Infinity) < 1
-    case 'risk':
-      return customer.p_alive < 0.5
+    case 'recall':
+      return customer.profile.segment === 'recall' || customer.profile.segment === 'win_back'
+    case 'convert':
+      return customer.profile.segment === 'convert'
     default:
       return true
   }

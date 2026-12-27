@@ -3,6 +3,7 @@ from datetime import datetime
 import json
 import os
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -110,7 +111,7 @@ class ActivationBoundaryTests(unittest.TestCase):
         self.now = stamp('2026-12-10T12:00:00+08:00')
         self.api = fixtures.FakeAPI()
         self.worker = poller.Poller({'schema': 1, 'repository': fixtures.REPO,
-                                     'app_root': str(self.app), 'enabled': True,
+                                     'app_root': str(self.app), 'enabled': True, 'public_base': 'https://example.test',
                                      'retention_enabled': False}, self.api, clock=lambda: self.now)
         poller.save(self.worker.installed_path, {'source_commit': OLD})
 
@@ -120,13 +121,113 @@ class ActivationBoundaryTests(unittest.TestCase):
         return self.worker.operation(phase='prepared', sha=NEW, canary_root=str(root),
                                      package_root=str(self.app/'package'), stage=str(self.app))
 
+    def rehearsed(self, sha=NEW):
+        self.worker.operation(sha=sha, phase='deferred', rehearsed=sha, retry_after=0)
+
+    def trial(self, outcome):
+        """Run once() with a stand-in for the package and for every command."""
+        stage = self.state/'packages'/NEW; stage.mkdir(parents=True, exist_ok=True)
+        home = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, home)
+        calls = []
+        self.trials = home/'.local/share/sub2api-auto-canaries'
+        self.attempt = self.app/'deploy-controller/attempts'/('20261210T040000Z-'+'a'*32)
+        def command(script, args, **kwargs):
+            calls.append(Path(script).name if Path(script).name != 'controller.py' else args[0])
+            if Path(script).name == 'prepare_canary.py':
+                root = Path(args[args.index('--root')+1]); (root/'postgres').mkdir(parents=True)
+                for name in ('database.dump', 'new-sub2api', 'command-001.stderr'): (root/name).write_text('x')
+                if outcome == 'failed':
+                    poller.save(root/'failure.json', {'status': 'failed'})
+                    raise poller.Failure('protected-command-failed')
+                self.attempt.mkdir(parents=True, exist_ok=True)
+                poller.save(root/'prepare-receipt.json', {'state': 'prepared', 'attempt': str(self.attempt)})
+            if args[0] == 'close-untouched':
+                if outcome == 'lock-held': (self.app/'deploy-controller/active.json').write_text('{}')
+                return {'state': 'aborted_untouched', 'activated': False}
+            return {}
+        with mock.patch.object(poller.Path, 'home', return_value=home), \
+                mock.patch.object(poller, 'verify_baseline', return_value={}), \
+                mock.patch.object(self.api, 'is_descendant', return_value=True), \
+                mock.patch.object(self.worker, 'stage',
+                                  return_value=(stage, stage/'payload', {}, {'archive_sha256': 'd'*64})), \
+                mock.patch.object(poller, 'cli', side_effect=command):
+            try:
+                result = self.worker.once()
+            except poller.Failure as failure:
+                result = str(failure)
+        return result, calls
+
+    def test_candidate_is_rehearsed_once_before_the_window(self):
+        result, calls = self.trial('passed')
+        self.assertEqual(result['state'], 'deferred')
+        self.assertEqual(calls, ['prepare_canary.py', 'close-untouched'])
+        self.assertEqual(list(self.trials.iterdir()), [])
+        self.assertFalse(self.attempt.exists())
+        self.api.calls.clear()
+        self.assertEqual(self.trial('passed')[1], [])
+        self.assertEqual(self.api.calls, ['main'])
+
+    def test_failed_rehearsal_shows_early_and_is_tried_again_at_the_opening(self):
+        self.assertEqual(self.trial('failed'), ('protected-command-failed', ['prepare_canary.py']))
+        operation = poller.read_json(self.worker.operation_path)
+        self.assertEqual(operation['phase'], 'canary_failed')
+        opening = stamp('2026-12-11T05:30:00+08:00')
+        self.assertEqual(operation['retry_after'], opening)
+        self.now = opening-1
+        result, calls = self.trial('passed')
+        self.assertEqual((result['state'], result['reason'], calls), ('candidate-blocked', 'canary-failed', []))
+        self.now = opening
+        with mock.patch.object(self.worker, 'finish', return_value={'state': 'activation-pending'}):
+            self.assertEqual(self.trial('passed')[1], ['prepare_canary.py', 'activate_prepared.py'])
+
+    def test_nothing_is_deleted_without_proof_of_a_closed_trial(self):
+        self.assertEqual(self.trial('lock-held')[0]['state'], 'deferred')
+        self.assertTrue(self.attempt.is_dir())
+        self.assertEqual(len(list(self.trials.iterdir())), 1)
+        self.assertEqual(poller.read_json(self.worker.operation_path)['trial_cleanup'], 'deploy-lock-held')
+
+    def test_attempt_stays_as_proof_when_the_trial_cannot_be_deleted(self):
+        real = poller.shutil.rmtree
+        def refuse(path, *args, **kwargs):
+            if Path(path).parent.name == 'sub2api-auto-canaries': raise OSError('busy')
+            real(path, *args, **kwargs)
+        with mock.patch.object(poller.shutil, 'rmtree', side_effect=refuse):
+            self.assertEqual(self.trial('passed')[0]['state'], 'deferred')
+        self.assertTrue(self.attempt.is_dir())
+        trial, = self.trials.iterdir()
+        self.assertFalse((trial/'database.dump').exists() or (trial/'postgres').exists())
+
+    def test_failed_trial_keeps_its_logs_but_no_customer_data(self):
+        self.trial('failed')
+        trial, = self.trials.iterdir()
+        self.assertEqual(sorted(p.name for p in trial.iterdir()), ['command-001.stderr', 'failure.json'])
+
+    def test_only_a_folder_of_the_right_place_and_name_is_deleted(self):
+        parent = self.app/'trials'; good = parent/('a'*12+'-'+'b'*32)
+        for path in (parent/'other', self.app/good.name):
+            path.mkdir(parents=True)
+            with self.assertRaisesRegex(poller.Failure, 'foreign-trial-folder'):
+                self.worker.discard(path, parent, poller.TRIAL)
+            self.assertTrue(path.is_dir())
+        good.mkdir(); self.worker.discard(good, parent, poller.TRIAL)
+        self.assertFalse(good.exists())
+
+    def test_unfinished_checks_before_the_window_are_ordinary_waiting(self):
+        self.api.green = False
+        self.now = stamp('2026-12-11T05:25:00+08:00')
+        result, calls = self.trial('passed')
+        self.assertEqual((result['state'], result['reason'], calls), ('deferred', 'checks-not-green', []))
+        self.assertEqual(poller.read_json(self.worker.operation_path)['retry_after'],
+                         stamp('2026-12-11T05:30:00+08:00'))
+
     def override(self, expires=None):
         poller.save(self.state/poller.OVERRIDE_NAME, {
             'schema': 1, 'source_commit': NEW, 'approved_by': 'owner',
             'approval_id': 'SYNTHETIC-F3', 'issued_at': self.now-10,
             'expires_at': expires if expires is not None else self.now+300})
 
-    def test_outside_window_defers_before_staging_without_backoff_or_alert_error(self):
+    def test_rehearsed_candidate_waits_without_staging_backoff_or_alert_error(self):
+        self.rehearsed()
         with mock.patch.object(poller, 'verify_baseline') as baseline, \
                 mock.patch.object(self.worker, 'stage') as stage:
             result = self.worker.once()
@@ -139,6 +240,7 @@ class ActivationBoundaryTests(unittest.TestCase):
         self.assertEqual(poller.read_json(self.state/'status.json')['state'], 'deferred')
 
     def test_deferred_then_next_window_runs_all_gates_and_reaches_stage(self):
+        self.rehearsed()
         self.assertEqual(self.worker.once()['state'], 'deferred')
         self.now = stamp('2026-12-11T05:30:00+08:00')
         self.api.calls.clear()
@@ -153,14 +255,16 @@ class ActivationBoundaryTests(unittest.TestCase):
         self.assertIn(('gate', NEW), self.api.calls)
 
     def test_pausing_a_deferred_candidate_avoids_all_network_requests(self):
+        self.rehearsed()
         self.assertEqual(self.worker.once()['state'], 'deferred')
         (self.state/'PAUSED').touch(); self.api.calls.clear()
         self.assertEqual(self.worker.once()['state'], 'paused')
         self.assertEqual(self.api.calls, [])
 
     def test_main_advancing_while_deferred_gates_only_latest_descendant(self):
+        self.rehearsed()
         self.assertEqual(self.worker.once()['state'], 'deferred')
-        latest = '3'*40; self.api.main = latest
+        latest = '3'*40; self.api.main = latest; self.rehearsed(latest)
         result = self.worker.once()
         self.assertEqual(result['commit'], latest)
         self.now = stamp('2026-12-11T05:30:00+08:00'); self.api.calls.clear()
@@ -175,7 +279,7 @@ class ActivationBoundaryTests(unittest.TestCase):
         self.assertNotIn(('gate', NEW), self.api.calls)
 
     def test_override_for_previous_main_does_not_authorize_advanced_main(self):
-        self.override(); self.api.main = '3'*40
+        self.override(); self.api.main = '3'*40; self.rehearsed('3'*40)
         with mock.patch.object(self.worker, 'stage') as stage:
             result = self.worker.once()
         stage.assert_not_called()
@@ -184,6 +288,7 @@ class ActivationBoundaryTests(unittest.TestCase):
         self.assertEqual(self.api.calls, ['main'])
 
     def test_main_returns_zero_for_deferred_state(self):
+        self.rehearsed()
         config = self.app/'config.json'; poller.save(config, {})
         with mock.patch.object(poller.sys, 'argv', ['poller.py', '--config', str(config)]), \
                 mock.patch.object(poller.sys, 'platform', 'darwin'), \

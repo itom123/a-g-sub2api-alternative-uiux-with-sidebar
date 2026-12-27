@@ -1,13 +1,13 @@
 /**
  * 积极度 (engagement analytics): backend `internal/engagement`, administrators only.
  *
- * Engagement mathematics (activity points, levels, the momentum law and continuity) feeds a statistical model:
- * BG/BB activity, gamma-gamma spend
- * and a discrete-time top-up hazard, simulated 30 days ahead. Every amount is in balance units (format with
- * formatCurrency, which shows yuan); every probability is 0–1.
+ * Daily regressions (does the customer use AG, do they pay on a day of use) and amounts drawn from the customer's own
+ * past are simulated 30 days ahead; the state and the profile are read off that. Every amount is in balance units (format
+ * with formatCurrency, which shows yuan); every probability is 0–1. docs/fork/ENGAGEMENT-PROPENSITY.md
  */
 import { apiClient } from '../client'
 
+/** A forecast amount with its 80% interval (p10 to p90). */
 export interface EngagementInterval {
   mean: number
   p10: number
@@ -16,14 +16,25 @@ export interface EngagementInterval {
 }
 
 export interface EngagementForecast {
+  /** Any use within 7 and 30 days, and on how many of them. */
+  p_active_7d: number
+  p_active_30d: number
+  active_days_7d: number
+  active_days_30d: number
   /** topup_cdf[k]: the chance of a top-up within k+1 days. */
   topup_cdf: number[]
   p_topup_1d: number
   p_topup_7d: number
+  /** 80% of what the model's own uncertainty leaves open about the seven-day chance. */
+  p_topup_7d_low: number
+  p_topup_7d_high: number
   p_topup_30d: number
   /** Median wait for the next top-up in days; null past 30 days. */
   next_topup_days: number | null
-  expected_topup_amount_30d: number
+  /** Every top-up within 7 and 30 days, repeats included. */
+  topups_7d: number
+  topups_30d: number
+  topup_amount_30d: EngagementInterval
   spend_7d: EngagementInterval
   spend_30d: EngagementInterval
   balance_spend_30d: EngagementInterval
@@ -32,19 +43,19 @@ export interface EngagementForecast {
   p_deplete_7d: number
   p_deplete_30d: number
   depletion_days: number | null
-  active_days_30d: number
 }
 
-export type EngagementFeature = 'topped_up' | 'overdue' | 'frequency' | 'runway' | 'idle' | 'never_active' | 'vitality'
+export type EngagementActivityFeature = 'rate' | 'idle' | 'paid'
+/** Days since the account opened, for customers who have never used AG. */
+export type EngagementStartFeature = 'age'
+export type EngagementTopupFeature = 'frequency' | 'burn' | 'balance'
 
 export interface EngagementDriver {
-  feature: EngagementFeature
-  /** The push on the log-odds against an average customer-day (positive raises the chance). */
+  feature: EngagementTopupFeature
+  /** The push on the log-odds against an average day of use (positive raises the chance). */
   effect: number
-  /** The input in its own unit: days, top-ups a day, 0/1 or a share. */
+  /** frequency: days of use between top-ups; burn: balance units a day; balance: balance units. */
   value: number
-  /** What value is measured against (the customer's typical gap in days, for overdue). */
-  reference?: number
 }
 
 export interface EngagementContinuity {
@@ -55,30 +66,49 @@ export interface EngagementContinuity {
   tenure_days: number
 }
 
-export type EngagementCondition = 'thriving' | 'recovering' | 'cooling' | 'lapsing' | 'lapsed' | 'dormant'
+export type EngagementCondition = 'rising' | 'steady' | 'new' | 'cooling' | 'quiet' | 'lapsed' | 'not_started'
+export type EngagementSegment = 'growing' | 'settled' | 'recall' | 'win_back' | 'convert' | 'trial_over' | 'start'
+export type EngagementValueClass = 'A' | 'B' | 'C'
+
+export interface EngagementShare {
+  name: string
+  share: number
+}
+
+export interface EngagementProfile {
+  payer: 'subscriber' | 'topup' | 'trial'
+  subscription_until: string | null
+  segment: EngagementSegment
+  /** ABC by expected 30-day spend: A makes up the first 80%, B the next 15%, C the rest. */
+  value_class: EngagementValueClass
+  value_share: number
+  paid_30d: number
+  rhythm: 'workdays' | 'weekends' | 'any' | 'unknown'
+  client: EngagementShare | null
+  model: EngagementShare | null
+}
 
 export interface EngagementCustomer {
   user_id: number
   email: string
   username: string
   balance: number
+  condition: EngagementCondition
+  /** The share of the coming seven days they are expected to use AG on, 0–100. */
+  score: number
+  /** Last seven closed days' mean spend over the four weeks before, and the chance it fell or rose by three tenths; null without a baseline. */
+  change: { ratio: number; p_down: number; p_up: number } | null
+  profile: EngagementProfile
   level: number
   level_progress: number
   lifetime_points: number
   points_30d: number
-  condition: EngagementCondition
-  vitality: number
-  sustainable_share: number
   engagement: EngagementContinuity
-  p_alive: number
-  active_day_chance: number
   expected_daily_spend: number
-  mean_paid_day: number
+  mean_active_day: number
   balance_share: number
   active_days_30d: number
   spend_30d: number
-  /** Last seven days' daily spend against the four weeks before (+0.2 = 20% more); null without a baseline. */
-  trend: number | null
   last_active_day: string | null
   history_days: number
   daily_balance_spend: number
@@ -96,39 +126,73 @@ export interface EngagementSummary {
   registered: number
   customers: number
   active_7d: number
-  expected_active: number
+  expected_active_7d: number
   expected_topups_7d: number
   expected_topups_30d: number
-  expected_topup_amount_30d: number
-  expected_spend_30d: number
-  expected_balance_spend_30d: number
+  topup_amount_30d: EngagementInterval
+  spend_30d: EngagementInterval
+  balance_spend_30d: EngagementInterval
+  paid_last_30d: number
   balances: number
   likely_topup_7d: number
   deplete_7d: number
-  at_risk: number
+}
+
+export interface EngagementRegression<Feature extends string> {
+  features: Feature[]
+  /** Intercept first, then one per standardised feature. */
+  coefficients: number[]
+  standard_errors: number[]
+  mean: number[] | null
+  scale: number[] | null
+  rows: number
+  events: number
+  users: number
+  base_rate: number
+  full: boolean
+}
+
+/** A seven-day chance scored on past days against the plain base rate; low and high hold 90% of the resamples. */
+export interface EngagementScore {
+  predictions: number
+  events: number
+  customers: number
+  brier: number
+  base_brier: number
+  skill: number
+  skill_low: number
+  skill_high: number
+  auc: number
+  expected: number
+  observed: number
+}
+
+/** How often the truth fell inside the 80% intervals; checked is null with too little to check. */
+export interface EngagementIntervalScore {
+  windows: number
+  raw: number
+  checked: number | null
+  margin: { low: number; high: number }
 }
 
 export interface EngagementModel {
   fitted_at: string
-  activity: { alpha: number; beta: number; gamma: number; delta: number; log_likelihood: number; users: number; fitted: boolean }
-  spend: { p: number; q: number; gamma: number; zero_share: number; users: number; fitted: boolean }
-  topup: {
-    features: EngagementFeature[]
-    coefficients: number[]
-    mean: number[] | null
-    scale: number[] | null
-    rows: number
-    events: number
-    users: number
-    base_rate: number
-    full: boolean
-  }
-  backtest: { cutoffs: number; predictions: number; events: number; brier: number; base_brier: number; skill: number }
-  topup_amount: { median: number; count: number }
-  balance_share: number
-  typical_gap_days: number
   version: string
-  windows: { spend_days: number; spend_half_life_days: number; hazard_days: number; horizon_days: number; backtest_days: number }
+  activity: EngagementRegression<EngagementActivityFeature>
+  topup: EngagementRegression<EngagementTopupFeature>
+  start: EngagementRegression<EngagementStartFeature>
+  backtest: {
+    cutoffs: number
+    activity: EngagementScore
+    topup: EngagementScore
+    spend: EngagementIntervalScore
+    total_spend: EngagementIntervalScore
+    total_topup: EngagementIntervalScore
+  }
+  payments_since: string | null
+  typical_topup: number
+  balance_share: number
+  windows: { training_days: number; activity_half_life_days: number; spend_half_life_days: number; horizon_days: number }
 }
 
 export interface EngagementOverview {
@@ -147,19 +211,16 @@ export interface EngagementHistoryDay {
   balance_spend: number
   points: number
   topup: number
-  vitality: number
 }
 
 export interface EngagementDetail extends EngagementCustomer {
   history: EngagementHistoryDay[]
   hours: number[] | null
-  weekdays: number[] | null
   peak_hours: number[] | null
   models: Array<{ model: string; usd: number; share: number }> | null
-  momentum: { reserve: number; reserve_cap: number; upkeep: number; earned: number; kept: number; sustainable: number; condition: EngagementCondition }
-  activity: { x: number; tx: number; n: number }
-  spend: { p: number; shape: number; rate: number; zero_share: number; paid_days: number }
-  topup_history: Array<{ at: string; amount: number; source: 'payment' | 'admin' }> | null
+  clients: EngagementShare[] | null
+  /** Every recorded balance move; only a payment is a top-up, less what was refunded. */
+  topup_history: Array<{ at: string; amount: number; source: 'payment' | 'code' | 'admin' | 'affiliate' | 'refund' }> | null
 }
 
 function checked<T extends object>(data: T | null | undefined, field: keyof T): T {
@@ -173,7 +234,10 @@ export async function getOverview(signal?: AbortSignal): Promise<EngagementOverv
   return { ...overview, customers: Array.isArray(overview.customers) ? overview.customers : [] }
 }
 
-/** Recomputes now; refit also refits the population models. A refresh within ten seconds returns the last one. */
+/**
+ * Recomputes now; refit also refits the population models, and has the backtest run again in the background (a later
+ * refresh brings it). A refresh within ten seconds returns the last one.
+ */
 export async function refresh(refit = false): Promise<EngagementOverview> {
   const { data } = await apiClient.post<EngagementOverview>('/admin/engagement/refresh', null, { params: refit ? { refit: 1 } : undefined })
   const overview = checked(data, 'customers')

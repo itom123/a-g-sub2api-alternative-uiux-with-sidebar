@@ -448,22 +448,19 @@ PR 52's import, laid out in this system; its checks and logic (`utils/ccswitchIm
 The Usage Town retired on 10 December 2026 (internal beta failed; docs/fork/USAGE-TOWN-SUNSET.md). Its successor is an
 administrators' page, `/admin/engagement`:
 
-- **The header names the page** (its h1 on desktop); the page opens with one lede saying what it is and where it came
-  from, then 重新拟合模型 and the shared refresh glyph.
-- **Four stat cards** (the payment overview's): customers expected to top up within 7 days (with how many are more likely
-  than not), expected top-ups over 30 days, expected spend over 30 days (with the balance's part), balances running out
-  within 7 days. Amounts in yuan through `formatCny`; people as 人 in Chinese and bare figures in English.
-- **The model's line** states its version, fit time, the seven-day backtest (Brier against the base rate alone) and when
-  the figures were computed; 模型说明 opens the method and the standardised coefficients.
-- **The table**: a segmented filter (全部 / 可能充值 / 余额告急 / 可能流失, each with its count) and a search; the customer
-  with their strongest reason under the address (↑ raises the chance in ink, ↓ lowers it in ink 2), the condition's
-  signal with its word and level, the expected daily spend, the balance with its runway, the seven-day chance as a
-  figure over a meter (teal from 50%), and the next top-up with the usual amount and the last top-up. The figure columns
-  are fixed widths and the customer column takes the rest, so the table fits a desktop without scrolling; phones get
-  cards (title, chance in the corner, the condition as the lead line, figures in pairs).
-- **A customer** opens in an extra-wide dialog of two columns that fill independently: the top-up forecast (chances,
-  the 30-day curve, the reasons) and the balance (runway, depletion, the top-up history) beside the spending habits (the
-  cumulative-spend chart: the last 30 days solid, the next 30 dashed with the 80% band) and the engagement mathematics.
+- **Four figures**: customers expected to top up within 7 days (how many are more likely than not under it), top-ups and
+  spend over 30 days (each with its 80% interval under it), balances that run out within 7 days. Forecast amounts are
+  whole yuan; people are 人 in Chinese and bare figures in English.
+- **Two pairs of twins**: a plot beside seven rows, twice. 充值预期 beside 积极度分布, then 消费集中度 beside 客户分群. All four stand on
+  one floor line of figures. A state wears its mark (filled, triangle, cross, empty square); a segment is a plain word,
+  and both lists give their names one width, so all bars start on one line.
+- **The table**: five filters with their counts, a search; the way of paying and value class under the address, the state over
+  the days of use expected this week, the daily spend, the balance over its runway, the seven-day chance over a meter (its
+  interval and reasons in the tooltip), the next top-up over the last. Every row is two lines; phones get cards.
+- **A customer** opens in an extra-wide dialog: the same four readings, then four views of one height: 预测 (the top-up curve
+  and the cumulative spend, the last 30 days solid, the next 30 dashed with the 80% band, and the reasons), 画像, 余额, 指标.
+- **模型与可靠性** is folded at the foot: version and backtest on its title; inside, each error with its interval, the method,
+  the coefficients ± standard error and 重新拟合模型.
 
 ### Dashboard
 - One frame: eight figures in quarters, then one title card that drives every chart (range at the left, 按小时 or 按天 and refresh at the right), then the charts as twins. The page has no quick actions: the sidebar and Ctrl K already offer each page.
