@@ -55,6 +55,12 @@ function toggle() {
   extra = 0
   wake()
 }
+/**
+ * Whether the page stood at its top when it last said so. The browser scrolls on its own and tells of it afterwards: asked in the moment
+ * of a wheel event, `scrollY` is sometimes from before that scroll and sometimes from after it.
+ */
+let atTop = true
+const placed = () => { atTop = window.scrollY <= 0 }
 /** Down is positive, in pixels. */
 function scrolled(by: number) {
   const now = performance.now()
@@ -62,8 +68,9 @@ function scrolled(by: number) {
   pulled = now
   pull += by
   if (by > 0) { if (pull > 16) hurry(by / 90) }
-  // Going back up a page that was scrolled is only that.
-  else if (pull < -48 && window.scrollY <= 0 && !paused.value) { paused.value = true; extra = 0 }
+  // Going back up a page that was scrolled is only that: the pull counts from its top.
+  else if (!atTop) pull = 0
+  else if (pull < -48 && !paused.value) { paused.value = true; extra = 0 }
 }
 const wheel = (event: WheelEvent) => { if (!event.ctrlKey) scrolled(event.deltaMode === 1 ? event.deltaY * 32 : event.deltaMode === 2 ? event.deltaY * 600 : event.deltaY) }
 let finger: number | undefined
@@ -209,6 +216,8 @@ onMounted(async () => {
   canvas.addEventListener('webglcontextlost', lost)
   canvas.addEventListener('webglcontextrestored', start)
   start()
+  placed()
+  window.addEventListener('scroll', placed, { passive: true })
   window.addEventListener('wheel', wheel, { passive: true })
   window.addEventListener('touchstart', touch, { passive: true })
   window.addEventListener('touchmove', swipe, { passive: true })
@@ -238,6 +247,7 @@ onBeforeUnmount(() => {
   motion?.removeEventListener?.('change', calm)
   watchers.forEach((one) => one.disconnect())
   watchers = []
+  window.removeEventListener('scroll', placed)
   window.removeEventListener('wheel', wheel)
   window.removeEventListener('touchstart', touch)
   window.removeEventListener('touchmove', swipe)
