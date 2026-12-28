@@ -538,7 +538,7 @@ export default {
       title: 'User management',
       description: 'Manage users and their permissions',
       createUser: 'Create user',
-      sections: { account: 'Account', limits: 'Limits', balanceAndLimits: 'Balance and limits', attributes: 'Custom attributes' },
+      sections: { account: 'Account', access: 'Access', limits: 'Limits', balanceAndLimits: 'Balance and limits', attributes: 'Custom attributes' },
       optional: 'Optional',
       passwordUnchanged: 'Unchanged',
       bulkDelete: {

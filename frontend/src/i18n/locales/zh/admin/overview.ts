@@ -538,7 +538,7 @@ export default {
       title: '用户管理',
       description: '管理用户账户和权限',
       createUser: '创建用户',
-      sections: { account: '账户', limits: '限制', balanceAndLimits: '余额与限制', attributes: '自定义属性' },
+      sections: { account: '账户', access: '访问权限', limits: '限制', balanceAndLimits: '余额与限制', attributes: '自定义属性' },
       optional: '选填',
       passwordUnchanged: '不修改',
       bulkDelete: {
