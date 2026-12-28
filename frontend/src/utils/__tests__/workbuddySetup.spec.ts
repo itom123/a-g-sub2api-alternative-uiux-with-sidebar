@@ -5,6 +5,8 @@ describe('WorkBuddy setup guidance', () => {
   it('does not invent capabilities for unknown models or infer no tools from no parallel calls', () => {
     const unknown = getWorkBuddyCapabilities({ slug: 'unknown', supports_parallel_tool_calls: false })
     expect(unknown.toolCalling).toBeUndefined()
+    expect(unknown.reasoning).toBeUndefined()
+    expect(getWorkBuddyCapabilities({ slug: 'unknown', input_modalities: [] }).imageInput).toBeUndefined()
     expect(unknown.reasoningOnly).toBeUndefined()
     expect(unknown.allowDisablingReasoning).toBeUndefined()
     expect(unknown.imageInput).toBeUndefined()
@@ -56,5 +58,6 @@ describe('group-specific WorkBuddy guidance', () => {
     expect(parseWorkBuddyModelIds({ models: [{ slug: 'a-b' }] })).toEqual(['a-b'])
     expect(parseWorkBuddyModelIds({ data: { models: [{ slug: 'a-b' }] } })).toEqual(['a-b'])
     expect(parseWorkBuddyModelIds({ error: 'blocked' })).toEqual([])
+    expect(parseWorkBuddyModelIds({ data: [{ id: 'gpt-image-2' }, { id: 'wild*' }, { id: '__other__' }, { id: 'chat-test' }] })).toEqual(['chat-test'])
   })
 })

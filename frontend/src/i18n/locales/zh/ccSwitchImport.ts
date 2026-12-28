@@ -18,7 +18,7 @@ export default {
   roles: 'Claude 模型角色（可选）', rolesNote: '仅可选择此密钥可访问的模型。未指定的角色沿用客户端默认行为；后台任务可能使用不同角色。',
   inheritModel: '不指定此角色', preview: '导入预览', refresh: '刷新模型', import: '打开 CC Switch',
   previewProtocol: '应用 · 协议', previewEndpoint: '接入地址', previewRole: '{role} 角色', previewPending: '选好应用、线路和模型后显示',
-  keyUnavailable: '此密钥已停用、过期、被遮盖或缺少已核实的分组，请刷新密钥后重试。',
+  keyUnavailable: '请检查密钥状态、有效期及所属分组，刷新页面后再导入。',
   discoveryError: '无法核实此密钥的模型，请刷新重试；自动导入暂不可用。',
   keyLookupError: '无法从你的账户读取此密钥。请刷新页面或重新登录后重试。',
   discoveryUnauthorized: '所选线路拒绝了此 API 密钥（401）。请确认密钥仍然有效且属于此服务。',

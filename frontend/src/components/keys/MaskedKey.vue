@@ -4,11 +4,14 @@
     <button
       type="button"
       class="ag-row-action"
+      :disabled="refreshing"
+      :aria-busy="refreshing || undefined"
       :aria-label="`${action} · ${name}`"
       :title="action"
       @click="$emit('copy')"
     >
-      <Icon :name="copied ? 'check' : 'copy'" size="sm" />
+      <Icon v-if="refreshing" name="refresh" size="sm" class="animate-spin" />
+      <Icon v-else :name="copied ? 'check' : 'copy'" size="sm" />
     </button>
   </div>
 </template>
@@ -19,10 +22,10 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { maskApiKey } from '@/utils/maskApiKey'
 
-const props = defineProps<{ value: string; name: string; copied: boolean }>()
+const props = defineProps<{ value: string; name: string; copied: boolean; refreshing?: boolean }>()
 defineEmits<{ copy: [] }>()
 const { t } = useI18n()
-const action = computed(() => t(props.copied ? 'keys.copied' : 'keys.copyToClipboard'))
+const action = computed(() => t(props.refreshing ? 'keys.refreshKey' : props.copied ? 'keys.copied' : 'keys.copyToClipboard'))
 </script>
 
 <style scoped>

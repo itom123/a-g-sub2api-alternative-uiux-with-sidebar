@@ -43,6 +43,8 @@ export async function fetchCodexModelsManifest(
       Authorization: `Bearer ${apiKey}`
     },
     cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'error',
     signal
   })
 
