@@ -5,6 +5,16 @@ const base = { baseUrl: 'https://api.example.com', platform: 'openai', clientTyp
 const params = (input = base) => new URL(buildCcSwitchImportDeeplink(input)).searchParams
 
 describe('CC Switch credential routing and model policy', () => {
+  it.each(['https://jp.example/gateway', 'https://jp.example/gateway/v1/'])('keeps one v1 segment in the Codex link and config for %s', baseUrl => {
+    const result = params({ ...base, baseUrl, providerName: '东京 / AG & Co', apiKey: 'fixture+&=?' })
+    expect(result.get('endpoint')).toBe('https://jp.example/gateway/v1')
+    expect(JSON.parse(atob(result.get('config')!)).config).toContain('base_url = "https://jp.example/gateway/v1"')
+    expect(result.get('name')).toBe('东京 / AG & Co')
+    expect(result.get('apiKey')).toBe('fixture+&=?')
+  })
+  it('rejects routes that the receiver would split into multiple endpoints', () => {
+    expect(normalizeCcSwitchRoute('https://jp.example/path,https://other.example')).toBeNull()
+  })
   it.each(['http', 'websocket'] as const)('exports explicit %s transport without changing the scoped Codex model or auth', codexTransport => {
     const result = new URL(buildCcSwitchImportDeeplink({ ...base, codexTransport })).searchParams
     expect(result.get('app')).toBe('codex')
@@ -103,7 +113,7 @@ describe('CC Switch credential routing and model policy', () => {
   ] as const)('imports an eligible Composite model into %s', (clientType, model) => {
     const result = new URL(buildCcSwitchImportDeeplink({ ...base, platform: 'composite', clientType, model, allowedModels: [model] })).searchParams
     expect(result.get('app')).toBe(clientType)
-    expect(result.get('endpoint')).toBe(base.baseUrl)
+    expect(result.get('endpoint')).toBe(clientType === 'codex' ? base.baseUrl + '/v1' : base.baseUrl)
     expect(result.get('model')).toBe(model)
     if (clientType === 'codex') expect(JSON.parse(atob(result.get('config')!)).config).toContain('supports_websockets = false')
   })

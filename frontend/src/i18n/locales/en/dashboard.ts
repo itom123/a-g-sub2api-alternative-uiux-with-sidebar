@@ -115,6 +115,8 @@ export default {
     copyToClipboard: 'Copy to clipboard',
     copied: 'Copied',
     workBuddySetup: {
+      invalidRoute: 'Select a valid HTTPS route to connect WorkBuddy.',
+      keyUnavailable: 'Check that this key is active and has access to the selected route and group.',
       catalogFallback: "Gateway discovery is unavailable for this key. Showing the selected group’s model catalog; confirm the key with WorkBuddy’s connection test.",
       groupCeiling: "Group reasoning ceiling: {limit}",
       unlimited: "No group ceiling",
@@ -157,6 +159,11 @@ export default {
       "finish": "Save in WorkBuddy, test the connection, then select the custom model in a new conversation. These settings do not save automatically into WorkBuddy."
 },
     importToCcSwitch: 'Import to CCS',
+    refreshKey: 'Regenerate key',
+    refreshKeyHint: 'Revokes the current key immediately',
+    keyRefreshedSuccess: 'Key regenerated. Copy the new key to your clients.',
+    failedToRefreshKey: 'Could not confirm the change. Check the current key before retrying.',
+    keyAlreadyChanged: 'This key has already changed. Copy the current key to your clients.',
     enable: 'Enable',
     disable: 'Disable',
     nameLabel: 'Name',

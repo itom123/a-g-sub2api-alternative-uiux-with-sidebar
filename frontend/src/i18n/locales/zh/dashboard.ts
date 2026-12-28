@@ -115,6 +115,8 @@ export default {
     copyToClipboard: '复制到剪贴板',
     copied: '已复制',
     workBuddySetup: {
+      invalidRoute: '请选择有效的 HTTPS 线路来连接 WorkBuddy。',
+      keyUnavailable: '请检查密钥是否有效，以及是否有权使用所选线路和分组。',
       catalogFallback: "此密钥的网关发现暂时不可用，现显示所选分组的模型目录。请在 WorkBuddy 中测试连接以确认密钥可用。",
       groupCeiling: "分组推理强度上限：{limit}",
       unlimited: "分组未设置上限",
@@ -157,6 +159,11 @@ export default {
       "finish": "在 WorkBuddy 中保存并测试连接，然后在新对话中选择自定义模型。本指南不会自动写入 WorkBuddy。"
 },
     importToCcSwitch: '导入到 CCS',
+    refreshKey: '刷新密钥',
+    refreshKeyHint: '原密钥将立即失效',
+    keyRefreshedSuccess: '密钥已刷新，请将新密钥复制到客户端。',
+    failedToRefreshKey: '无法确认刷新结果，请先核对当前密钥再重试。',
+    keyAlreadyChanged: '密钥已变更，请将当前密钥复制到客户端。',
     enable: '启用',
     disable: '禁用',
     nameLabel: '名称',

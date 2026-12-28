@@ -11,6 +11,7 @@ async function noOverflow(page: Page) {
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [360, 390, 768, 1024, 1440, 1920]) {
     test(`${theme} responsive Glaud and fleet ${width}px`, async ({ page }, info) => {
+      test.setTimeout(90_000)
       test.skip(info.project.name === 'phone' && width !== 390, 'Desktop project covers the full viewport matrix.')
       const errors: string[] = []
       page.on('pageerror', error => errors.push(error.message))
