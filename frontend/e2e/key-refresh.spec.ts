@@ -76,7 +76,7 @@ test('the four key form switches fit and reveal only their own fields', async ({
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
     await expect(fields).toBeVisible()
     await expect(form.locator('[aria-checked="true"][role="switch"]')).toHaveCount(1)
-    await expect(form.evaluate(el => {
+    await expect.poll(() => form.evaluate(el => {
       const body = el.closest('.modal-body')!
       const bounds = body.getBoundingClientRect()
       const descendantsFit = Array.from(el.querySelectorAll<HTMLElement>('*')).every(child => {
