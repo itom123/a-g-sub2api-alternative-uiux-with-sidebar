@@ -8,7 +8,9 @@
       <SetSection :title="`2 · ${t('keys.workBuddySetup.stepConnect')}`" bare>
         <template #left><SetupRouteSelect v-model="chosenRoute" :routes="routes ?? []" /></template>
         <template #right><span class="ag-title-word">{{ t('keys.group') }} · {{ apiKey?.group?.name || '—' }}</span></template>
-        <div class="ag-sections">
+        <p v-if="!effectiveBaseUrl" class="wb-note wb-caution" role="alert">{{ t('keys.workBuddySetup.invalidRoute') }}</p>
+        <div v-else-if="unavailable" class="wb-note wb-caution" role="alert">{{ t('keys.workBuddySetup.keyUnavailable') }}</div>
+        <div v-else class="ag-sections">
           <div v-for="field in connectionFields" :key="field.label" class="ag-title-card">
             <div class="ag-title-side"><component :is="field.key === 'model' ? 'label' : 'span'" class="ag-title-word" :for="field.key === 'model' ? modelId : undefined">{{ field.label }}</component></div>
             <template v-if="field.key === 'model'">
@@ -30,7 +32,7 @@
         </div>
       </SetSection>
 
-      <SetSection :title="`3 · ${t('keys.workBuddySetup.advanced')}`" bare>
+      <SetSection v-if="effectiveBaseUrl && !unavailable" :title="`3 · ${t('keys.workBuddySetup.advanced')}`" bare>
         <!-- Which model these settings are for: a typed ID too is named here -->
         <template #left><span class="ag-title-word">{{ model || '—' }}</span></template>
         <template #right><span class="ag-title-word" :title="t('keys.workBuddySetup.catalogHint')">{{ t('keys.workBuddySetup.unknownNote') }}</span></template>
@@ -54,7 +56,7 @@
         </div>
       </SetSection>
 
-      <SetSection :title="`4 · ${t('keys.workBuddySetup.stepFinish')}`" />
+      <SetSection v-if="effectiveBaseUrl && !unavailable" :title="`4 · ${t('keys.workBuddySetup.stepFinish')}`" />
     </div>
   </BaseDialog>
 </template>
@@ -71,13 +73,19 @@ import { useClipboard } from '@/composables/useClipboard'
 import { buildCodexModelCatalogUrl, fetchCodexModelsManifest } from '@/api/codex'
 import { getWorkBuddyCapabilities, parseWorkBuddyModelIds, workBuddyEndpoint, workBuddyEffortLabels, type WorkBuddyModelMetadata } from '@/utils/workbuddySetup'
 import { getModelPlaza } from '@/api/modelPlaza'
+import { normalizeCcSwitchRoute } from '@/utils/ccswitchImport'
+import { usableSetupKey } from '@/utils/setupModels'
 import { maskApiKey } from '@/utils/maskApiKey'
 import type { ApiKey } from '@/types'
 
 const props = defineProps<{ apiKey: ApiKey | null; baseUrl: string; routes?: SetupRoute[] }>()
 // The route this set-up writes (SetupRouteSelect); empty keeps the page's default address and its own fallback.
 const chosenRoute = ref('')
-const effectiveBaseUrl = computed(() => chosenRoute.value || props.baseUrl)
+const effectiveBaseUrl = computed(() => {
+  const base = chosenRoute.value || props.baseUrl
+  return base === window.location.origin ? base : normalizeCcSwitchRoute(base)
+})
+const endpoint = computed(() => effectiveBaseUrl.value ? workBuddyEndpoint(effectiveBaseUrl.value) : '')
 watch(() => props.apiKey, () => { chosenRoute.value = '' })
 defineEmits<{ close: [] }>()
 const { t } = useI18n()
@@ -87,16 +95,17 @@ const model = ref('')
 const models = ref<string[]>([])
 const metadata = ref<WorkBuddyModelMetadata[]>([])
 const loading = ref(false)
+const unavailable = ref(false)
 const discoveryError = ref(false)
 const discoveryFallback = ref(false)
-const capabilities = computed(() => getWorkBuddyCapabilities(metadata.value.find(entry => entry.slug === model.value), props.apiKey?.group, model.value))
+const capabilities = computed(() => getWorkBuddyCapabilities(metadata.value.find(entry => entry?.slug === model.value), props.apiKey?.group, model.value))
 const connectionFields = computed(() => [
-  { key: 'url', label: t('keys.workBuddySetup.url'), value: workBuddyEndpoint(effectiveBaseUrl.value), display: workBuddyEndpoint(effectiveBaseUrl.value) },
+  { key: 'url', label: t('keys.workBuddySetup.url'), value: endpoint.value, display: endpoint.value || '—' },
   { key: 'model', label: t('keys.workBuddySetup.model'), value: model.value, display: model.value },
   { key: 'key', label: t('keys.apiKey'), value: props.apiKey?.key || '', display: maskApiKey(props.apiKey?.key || '') }
 ])
 const effortLabels = workBuddyEffortLabels
-const status = (value: boolean | undefined) => t(`keys.workBuddySetup.${value === undefined ? 'unknown' : value ? 'on' : 'off'}`)
+const status = (value: boolean | undefined) => t(`keys.workBuddySetup.${typeof value !== 'boolean' ? 'unknown' : value ? 'on' : 'off'}`)
 const settings = computed(() => {
   const cap = capabilities.value
   return [
@@ -112,14 +121,15 @@ const settings = computed(() => {
     { label: t('keys.workBuddySetup.output'), value: t('keys.workBuddySetup.providerDefault') }
   ]
 })
-watch(() => props.apiKey, async (key, _previous, onCleanup) => {
+watch([() => props.apiKey, effectiveBaseUrl], async ([key, gatewayBase], _previous, onCleanup) => {
   model.value = ''
   models.value = []
   metadata.value = []
   discoveryError.value = false
   discoveryFallback.value = false
-  loading.value = !!key
-  if (!key) return
+  unavailable.value = !!key && !usableSetupKey(key)
+  loading.value = !!key && !!gatewayBase && !unavailable.value
+  if (!key || !gatewayBase || unavailable.value) return
   let active = true
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 15000)
@@ -127,25 +137,30 @@ watch(() => props.apiKey, async (key, _previous, onCleanup) => {
   const discoveryTimeout = setTimeout(() => discoveryController.abort(), 8000)
   controller.signal.addEventListener('abort', () => discoveryController.abort(), { once: true })
   onCleanup(() => { active = false; clearTimeout(timeout); clearTimeout(discoveryTimeout); controller.abort() })
-  // Discovery stays on the portal origin to avoid cross-origin gateway restrictions.
-  // The configured public base URL is still used for the WorkBuddy connection form.
-  const gatewayBase = window.location.origin
+  // The displayed endpoint, model IDs and capability metadata share one route.
   const catalog = fetchCodexModelsManifest(gatewayBase, key.key, controller.signal)
     .then(result => JSON.parse(result.content).models as WorkBuddyModelMetadata[]).catch(() => [])
   try {
     let ids: string[] = []
     try {
       const response = await fetch(buildCodexModelCatalogUrl(gatewayBase), {
-        headers: { Authorization: `Bearer ${key.key}` }, cache: 'no-store', signal: discoveryController.signal
+        headers: { Authorization: `Bearer ${key.key}` }, cache: 'no-store', credentials: 'omit',
+        redirect: 'error', signal: discoveryController.signal
       })
+      if (response.status === 401 || response.status === 403) {
+        if (active) unavailable.value = true
+        controller.abort()
+        return
+      }
       if (!response.ok) throw new Error('Model discovery failed')
       ids = parseWorkBuddyModelIds(await response.json())
       if (!ids.length) throw new Error('Empty model list')
     } catch {
+      if (!active || controller.signal.aborted) return
       clearTimeout(discoveryTimeout)
       const plaza = await getModelPlaza({ signal: controller.signal })
       const group = plaza.groups.find(group => group.id === (key.group_id ?? key.group?.id))
-      ids = [...new Set(group?.models.map(entry => entry.name).filter(name => name && name !== '__other__') || [])]
+      ids = parseWorkBuddyModelIds({ data: group?.models.map(entry => ({ id: entry.name })) })
       if (active) discoveryFallback.value = ids.length > 0
     }
     if (!active) return
@@ -161,7 +176,7 @@ watch(() => props.apiKey, async (key, _previous, onCleanup) => {
     clearTimeout(discoveryTimeout)
     if (active) { loading.value = false; if (!models.value.length) discoveryError.value = true }
   }
-})
+}, { immediate: true })
 </script>
 
 <style scoped>
@@ -176,6 +191,7 @@ watch(() => props.apiKey, async (key, _previous, onCleanup) => {
 :root body .wb-caution:not(#ag) { color: var(--ag-warn-ink) !important; }
 .wb-caution::before { content: '▲ '; }
 .wb-settings { margin: 0; }
+.wb-settings :is(dt, dd), .wb-room { min-width: 0; overflow-wrap: anywhere; }
 .wb-settings > div { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-04); min-height: var(--ag-band); padding: var(--ag-space-03) var(--ag-space-06); }
 /* Read like every list of facts (FactList.vue): the name in a caption, the value in body type. */
 :root body .wb-settings dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }

@@ -6,7 +6,7 @@
          done afterwards is said once under it, and a failure stands in the foot, right above the button it disables.
          Choices stay native selects, like every form. -->
     <div class="ag-sections" data-zone="connect" data-testid="ccs-import-dialog">
-      <p class="ag-import-key ccs-key"><strong>{{ apiKey?.name }}</strong><span>{{ maskApiKey(apiKey?.key || '') }}</span></p>
+      <p class="ag-import-key ccs-key"><strong>{{ apiKey?.name }}</strong><span>{{ maskApiKey(verifiedKey?.key || apiKey?.key || '') }}</span></p>
 
       <ol class="ccs-steps">
         <li class="ccs-step" data-step="client">
@@ -40,7 +40,7 @@
             <div><dt>{{ t('ccSwitchImport.previewProtocol') }}</dt><dd>{{ t(`ccSwitchImport.clients.${preview.app}`) }} · {{ preview.apiFormat === 'anthropic' ? 'Anthropic Messages' : client === 'gemini' ? 'Gemini API' : 'OpenAI Responses' }}</dd></div>
             <div><dt>{{ t('ccSwitchImport.previewEndpoint') }}</dt><dd>{{ preview.endpoint }}</dd></div>
             <div><dt>{{ t('ccSwitchImport.model') }}</dt><dd>{{ preview.model }}</dd></div>
-            <div v-if="client === 'codex'"><dt>{{ t('ccSwitchImport.codexTransport') }}</dt><dd>{{ t(codexTransport === 'http' ? 'ccSwitchImport.codexTransportHttp' : codexTransport === 'websocket' ? 'ccSwitchImport.codexTransportWebSocket' : 'ccSwitchImport.codexTransportDefault') }}</dd></div>
+            <div v-if="client === 'codex'"><dt>{{ t('ccSwitchImport.codexTransport') }}</dt><dd>{{ t(chosenTransport === 'http' ? 'ccSwitchImport.codexTransportHttp' : chosenTransport === 'websocket' ? 'ccSwitchImport.codexTransportWebSocket' : 'ccSwitchImport.codexTransportDefault') }}</dd></div>
             <template v-if="client === 'claude'">
               <div data-testid="ccs-compaction-window"><dt>{{ t('ccSwitchImport.claudeCompactionWindow') }}</dt><dd>{{ claudeCompactionTokens }} tokens</dd><dd class="input-hint" data-testid="ccs-context-note">{{ t('ccSwitchImport.claudeContextNote') }}</dd></div>
               <div data-testid="ccs-model-context-limit"><dt>{{ t('ccSwitchImport.claudeModelContextLimit') }}</dt><dd>{{ t('ccSwitchImport.claudeModelContextLimitValue') }}</dd></div>
@@ -66,10 +66,10 @@
           </div>
         </div>
         <div v-else class="ccs-choices">
-          <NativeSelect v-model="chosenTransport" :aria-label="t('ccSwitchImport.codexTransport')" data-testid="ccs-transport" :disabled="busy">
-            <option value="">{{ t('ccSwitchImport.codexTransportDefault') }}</option>
+          <NativeSelect v-model="chosenTransport" :aria-label="t('ccSwitchImport.codexTransport')" data-testid="ccs-transport" :disabled="busy || composite">
+            <option v-if="!composite" value="">{{ t('ccSwitchImport.codexTransportDefault') }}</option>
             <option value="http">{{ t('ccSwitchImport.codexTransportHttp') }}</option>
-            <option v-if="verifiedKey?.group?.platform !== 'composite'" value="websocket">{{ t('ccSwitchImport.codexTransportWebSocket') }}</option>
+            <option v-if="!composite" value="websocket">{{ t('ccSwitchImport.codexTransportWebSocket') }}</option>
           </NativeSelect>
         </div>
       </details>
@@ -108,6 +108,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
 import NativeSelect from './NativeSelect.vue'
 import { maskApiKey } from '@/utils/maskApiKey'
+import { usableSetupKey } from '@/utils/setupModels'
 import { DEFAULT_SITE_NAME } from '@/utils/branding'
 import { CLAUDE_MODEL_ROLES, CC_SWITCH_CLAUDE_AUTO_COMPACT_WINDOW, buildCcSwitchImportDeeplink, ccSwitchClients, ccSwitchDiscoveryErrorCode, ccSwitchModelsForClient, configuredCcSwitchRoutes, fetchCcSwitchModels, resolveCcSwitchImportConfig, type CcSwitchClientType, type ClaudeModelRole } from '@/utils/ccswitchImport'
 
@@ -120,11 +121,12 @@ const client = ref<CcSwitchClientType>('claude')
 const codexTransport = ref<'' | 'http' | 'websocket'>('')
 // The native lists hand back strings; the options they offer are exactly these types.
 const chosenClient = computed<string>({ get: () => client.value, set: value => { client.value = value as CcSwitchClientType } })
-const chosenTransport = computed<string>({ get: () => codexTransport.value, set: value => { codexTransport.value = value as '' | 'http' | 'websocket' } })
+const chosenTransport = computed<string>({ get: () => composite.value ? 'http' : codexTransport.value, set: value => { codexTransport.value = value as '' | 'http' | 'websocket' } })
 const route = ref('')
 const model = ref('')
 const models = ref<string[]>([])
 const verifiedKey = ref<ApiKey | null>(null)
+const composite = computed(() => (verifiedKey.value || props.apiKey)?.group?.platform === 'composite')
 const roleModels = reactive<Record<ClaudeModelRole, string>>({ haiku: '', sonnet: '', opus: '' })
 const loading = ref(false)
 const submitting = ref(false)
@@ -134,28 +136,27 @@ let controller: AbortController | null = null
 const busy = computed(() => loading.value || submitting.value)
 const routes = computed(() => configuredCcSwitchRoutes(props.settings, t('ccSwitchImport.defaultRoute')))
 const selectedRoute = computed(() => routes.value.find(option => option.endpoint === route.value))
-const clients = computed(() => ccSwitchClients(verifiedKey.value?.group || props.apiKey?.group))
+const clients = computed(() => ccSwitchClients((verifiedKey.value || props.apiKey)?.group))
 const eligibleModels = computed(() => ccSwitchModelsForClient(models.value, verifiedKey.value?.group?.platform || '', client.value))
 const preview = computed(() => selectedRoute.value && eligibleModels.value.includes(model.value)
   ? resolveCcSwitchImportConfig(verifiedKey.value!.group!.platform, client.value, route.value, model.value) : null)
 const hasNotes = computed(() => !clients.value.length || (!routes.value.length && error.value !== 'noRoutes')
   || verifiedKey.value?.group?.platform === 'composite' || client.value === 'claude-desktop' || (client.value === 'claude' && Boolean(preview.value)))
 const canImport = computed(() => !error.value && Boolean(preview.value) && clients.value.includes(client.value))
-function usableKey(key: ApiKey) {
-  return key.status === 'active' && Boolean(key.group) && Boolean(key.key) && !/[*•…]/.test(key.key) && (!key.expires_at || Date.parse(key.expires_at) > Date.now())
-}
 watch(eligibleModels, choices => {
   if (!choices.includes(model.value)) model.value = choices[0] || ''
   for (const role of CLAUDE_MODEL_ROLES) if (!choices.includes(roleModels[role])) roleModels[role] = ''
 })
-watch(client, value => { if (value === 'claude-desktop') for (const role of CLAUDE_MODEL_ROLES) roleModels[role] = '' })
+watch(client, value => { if (value !== 'claude') for (const role of CLAUDE_MODEL_ROLES) roleModels[role] = '' })
 watch(routes, choices => { if (!choices.some(option => option.endpoint === route.value)) route.value = choices[0]?.endpoint || '' })
 async function loadModels() {
   const row = props.apiKey
   const request = ++generation
   controller?.abort()
   models.value = []; verifiedKey.value = null; error.value = ''
+  submitting.value = false
   if (!row) { loading.value = false; return }
+  if (props.settings?.hide_ccs_import_button) { loading.value = false; error.value = 'policyChanged'; return }
   if (!selectedRoute.value) { loading.value = false; error.value = 'noRoutes'; return }
   const chosenRoute = route.value
   loading.value = true
@@ -166,8 +167,9 @@ async function loadModels() {
   try {
     const key = await keysAPI.getById(row.id, { signal: requestController.signal })
     if (request !== generation) return
-    if (!usableKey(key)) { error.value = 'keyUnavailable'; return }
+    if (key.id !== row.id || !usableSetupKey(key)) { error.value = 'keyUnavailable'; return }
     verifiedKey.value = key
+    if (!clients.value.length) return
     if (!clients.value.includes(client.value)) client.value = clients.value[0] || 'claude'
     readingKey = false
     const list = await fetchCcSwitchModels(key.key, key.group!.platform, chosenRoute, requestController.signal, client.value)
@@ -175,7 +177,7 @@ async function loadModels() {
   } catch (failure) { if (request === generation) error.value = readingKey ? 'keyLookupError' : ccSwitchDiscoveryErrorCode(failure) }
   finally { clearTimeout(timer); if (request === generation) loading.value = false }
 }
-watch(route, () => { if (verifiedKey.value) void loadModels() })
+watch(route, () => { if (props.apiKey && !loading.value) void loadModels() })
 watch(client, () => { if (verifiedKey.value?.group?.platform === 'composite' && !loading.value) void loadModels() })
 watch(() => props.apiKey, () => {
   codexTransport.value = ''
@@ -190,12 +192,15 @@ async function importProvider() {
   submitting.value = true
   const request = generation
   const chosen = { client: client.value, transport: codexTransport.value, route: route.value, model: model.value, roles: { ...roleModels } }
-  const signal = AbortSignal.timeout(15000)
+  const check = new AbortController()
+  controller = check
+  const { signal } = check
+  const timer = setTimeout(() => check.abort(), 15000)
   try {
     // Recheck policy, key state and routes immediately before handing credentials to the client.
     const [key, settings] = await Promise.all([keysAPI.getById(previous.id, { signal }), authAPI.getPublicSettings()])
     if (request !== generation) return
-    if (!usableKey(key) || key.group_id !== previous.group_id || key.group?.platform !== previous.group?.platform || key.key !== previous.key || !ccSwitchClients(key.group).includes(chosen.client)) {
+    if (settings.hide_ccs_import_button || key.id !== previous.id || !usableSetupKey(key) || key.group_id !== previous.group_id || key.group?.platform !== previous.group?.platform || key.key !== previous.key || !ccSwitchClients(key.group).includes(chosen.client)) {
       error.value = 'policyChanged'; models.value = []; return
     }
     if (!configuredCcSwitchRoutes(settings, '').some(option => option.endpoint === chosen.route)) { error.value = 'policyChanged'; return }
@@ -220,7 +225,7 @@ async function importProvider() {
       error.value = code === 'discoveryError' ? 'importError' : code
     }
   }
-  finally { submitting.value = false }
+  finally { clearTimeout(timer); if (request === generation) submitting.value = false }
 }
 onBeforeUnmount(() => { ++generation; controller?.abort() })
 </script>
@@ -238,6 +243,9 @@ onBeforeUnmount(() => { ++generation; controller?.abort() })
 :root body .ccs-name > .ag-refresh:not(#ag) { position: absolute; top: calc(var(--ag-lead-reading) / 2); right: calc(var(--ag-space-03) * -1); transform: translateY(-50%); }
 /* What is handed over reads like every list of facts (FactList.vue): the name at the left, the value at the right. */
 .ccs-preview { margin: 0; }
+.ccs-key > *, .ccs-preview dt, .ccs-preview .input-hint { min-width: 0; overflow-wrap: anywhere; }
+.ccs-preview .input-hint { grid-column: 1 / -1; }
+.ccs-step[data-step='model'] .ccs-name { padding-inline-end: var(--ag-control); }
 :root body .ccs-preview:not(#ag) { border-block: 1px solid var(--ag-wall) !important; }
 .ccs-preview > div { display: grid; grid-template-columns: fit-content(50%) minmax(min-content, 1fr); align-items: center; column-gap: var(--ag-gap-group); min-height: var(--ag-control); padding-block: var(--ag-space-03); }
 :root body .ccs-preview > div + div:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }

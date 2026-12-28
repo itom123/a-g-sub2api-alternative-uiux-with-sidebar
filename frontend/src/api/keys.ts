@@ -157,12 +157,23 @@ export async function toggleStatus(id: number, status: 'active' | 'inactive'): P
   return update(id, { status })
 }
 
+// Bind the request to the credential on screen so a retry cannot rotate twice.
+export async function refresh(id: number, currentKey: string): Promise<Pick<ApiKey, 'id' | 'key' | 'updated_at'>> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(currentKey))
+  const expectedHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+  const { data } = await apiClient.post<Pick<ApiKey, 'id' | 'key' | 'updated_at'>>(`/keys/${id}/refresh`, {
+    expected_api_key_hash: expectedHash
+  })
+  return data
+}
+
 export const keysAPI = {
   list,
   getById,
   create,
   update,
   bulkUpdate,
+  refresh,
   delete: deleteKey,
   toggleStatus
 }

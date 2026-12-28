@@ -1,4 +1,5 @@
 import type { Group, ReasoningEffortMapping } from '@/types'
+import { isChatModelId, isConcreteModelId } from './setupModels'
 
 export interface WorkBuddyModelMetadata {
   slug: string
@@ -42,7 +43,8 @@ export function effectiveWorkBuddyEffort(effort: string, model: string, group?: 
 }
 
 export function getWorkBuddyCapabilities(model?: WorkBuddyModelMetadata, group?: Policy, modelId = model?.slug || '') {
-  const nativeEfforts = [...new Set((model?.supported_reasoning_levels || []).map(level => normalizeEffort(level.effort)))]
+  const levels = Array.isArray(model?.supported_reasoning_levels) ? model.supported_reasoning_levels : []
+  const nativeEfforts = [...new Set(levels.flatMap(level => typeof level?.effort === 'string' ? [normalizeEffort(level.effort)] : []))]
     .filter(effort => ['low', 'medium', 'high', 'xhigh', 'max'].includes(effort))
   const policyEfforts = [...new Set([...nativeEfforts, ...(group?.reasoning_effort_mappings || []).map(mapping => normalizeEffort(mapping.from))])]
   const changes = policyEfforts.flatMap(from => {
@@ -51,11 +53,14 @@ export function getWorkBuddyCapabilities(model?: WorkBuddyModelMetadata, group?:
   })
   const efforts = nativeEfforts.filter(effort => effectiveWorkBuddyEffort(effort, modelId, group) === effort)
   const constrained = !!group?.max_reasoning_effort || !!changes.length
-  const defaultEffort = constrained ? effectiveWorkBuddyEffort(model?.default_reasoning_level || '', modelId, group) : ''
+  const defaultEffort = constrained && typeof model?.default_reasoning_level === 'string'
+    ? effectiveWorkBuddyEffort(model.default_reasoning_level, modelId, group) : ''
+  const blocked = nativeEfforts.length > 0 && nativeEfforts.every(effort =>
+    ['deny', 'none'].includes(effectiveWorkBuddyEffort(effort, modelId, group)))
   return {
     toolCalling: model?.supports_tool_calls ?? (model?.supports_parallel_tool_calls === true ? true : undefined),
-    imageInput: model?.input_modalities ? model.input_modalities.includes('image') : undefined,
-    reasoning: nativeEfforts.length && nativeEfforts.every(effort => ['deny', 'none'].includes(effectiveWorkBuddyEffort(effort, modelId, group))) ? false : model?.supports_reasoning ?? (nativeEfforts.length ? true : undefined),
+    imageInput: Array.isArray(model?.input_modalities) && model.input_modalities.length ? model.input_modalities.includes('image') : undefined,
+    reasoning: blocked ? false : model?.supports_reasoning ?? (nativeEfforts.length ? true : undefined),
     reasoningOnly: model?.reasoning_only,
     allowDisablingReasoning: effectiveWorkBuddyEffort('none', modelId, group) !== 'none' ? false : model?.allow_disabling_reasoning,
     efforts,
@@ -73,7 +78,7 @@ export function parseWorkBuddyModelIds(payload: unknown): string[] {
     if (!row || typeof row !== 'object') return []
     const entry = row as { id?: unknown; slug?: unknown }
     const id = entry.id ?? entry.slug
-    return typeof id === 'string' && id.trim() ? [id.trim()] : []
+    return isConcreteModelId(id) && isChatModelId(id) ? [id] : []
   }))]
 }
 

@@ -29,6 +29,7 @@ import (
 
 var (
 	ErrAPIKeyNotFound  = infraerrors.NotFound("API_KEY_NOT_FOUND", "api key not found")
+	ErrAPIKeyChanged   = infraerrors.Conflict("API_KEY_CHANGED", "Reload the current API key")
 	ErrGroupNotAllowed = infraerrors.Forbidden("GROUP_NOT_ALLOWED", "user is not allowed to bind this group")
 	// ErrAPIKeyExists is internal only: it may describe a unique-constraint race
 	// or an existing key owned by another user. It must never reach API clients,
@@ -75,11 +76,13 @@ const (
 // 若编辑 Key 时无条件整行回写，并发累计的配额与限流计数就会被旧快照覆盖。
 // 因此调用方必须显式声明要改的列。
 type APIKeyUpdateFields struct {
-	Name      bool
-	Status    bool
-	Quota     bool
-	GroupID   bool
-	ExpiresAt bool
+	// RotateFrom makes a credential change conditional on the previous value.
+	RotateFrom string
+	Name       bool
+	Status     bool
+	Quota      bool
+	GroupID    bool
+	ExpiresAt  bool
 	// QuotaUsed 仅供"重置配额用量"路径声明；常规计费走 IncrementQuotaUsed。
 	QuotaUsed bool
 	// RateLimits 覆盖 rate_limit_5h / _1d / _7d 三个阈值。
@@ -1145,6 +1148,37 @@ func (s *APIKeyService) update(ctx context.Context, id int64, userID int64, req 
 	}
 
 	return apiKey, nil
+}
+
+// Rotate keeps the row and all billing references. A delayed retry or a second
+// tab must not invalidate a credential the owner has just started using.
+func (s *APIKeyService) Rotate(ctx context.Context, id, owner int64, expectedHash string) (*APIKey, error) {
+	key, err := s.apiKeyRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("get api key: %w", err)
+	}
+	if key.UserID != owner || isEmployeeLedger(key) || key.Group.IsManagedOpenClaw() {
+		return nil, ErrAPIKeyNotFound
+	}
+	previous := key.Key
+	if previous == "" || s.authCacheKey(previous) != expectedHash {
+		return nil, ErrAPIKeyChanged
+	}
+	key.Key, err = s.GenerateKey()
+	if err != nil {
+		return nil, err
+	}
+	if err := s.apiKeyRepo.Update(ctx, key, APIKeyUpdateFields{RotateFrom: previous}); err != nil {
+		return nil, fmt.Errorf("rotate api key: %w", err)
+	}
+	AfterAccountCommit(ctx, func(ctx context.Context) {
+		// A browser disconnect after commit must not cancel cache eviction.
+		evictCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		s.InvalidateAuthCacheByKey(evictCtx, previous)
+		s.InvalidateAuthCacheByKey(evictCtx, key.Key)
+	})
+	return key, nil
 }
 
 // Delete 删除API Key

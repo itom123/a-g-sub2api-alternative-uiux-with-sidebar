@@ -60,6 +60,7 @@ vi.mock('@/api', () => ({
     list: listKeys,
     create: vi.fn(),
     update: updateKey,
+    refresh: vi.fn(),
     delete: vi.fn(),
     toggleStatus: vi.fn(),
   },
@@ -283,6 +284,7 @@ describe('user KeysView column settings', () => {
     listKeys.mockReset()
     updateKey.mockReset()
     vi.mocked(keysAPI.create).mockReset()
+    vi.mocked(keysAPI.refresh).mockReset()
     getPublicSettings.mockReset()
     getDashboardApiKeysUsage.mockReset()
     getAvailableGroups.mockReset()
@@ -302,6 +304,53 @@ describe('user KeysView column settings', () => {
     getDashboardApiKeysUsage.mockResolvedValue({ stats: {} })
     getAvailableGroups.mockResolvedValue([])
     getUserGroupRates.mockResolvedValue({})
+  })
+
+  it('regenerates in place once, with the same ID, usage and list-only data', async () => {
+    const row = { ...createApiKey(), group_id: 12, quota_used: 8, status: 'inactive', usage_5h: 3 }
+    listKeys.mockResolvedValueOnce({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    const wrapper = await mountView()
+    const changed = { id: row.id, key: 'fixture-refreshed', updated_at: '2026-12-28T00:00:00Z' }
+    let complete!: (value: typeof changed) => void
+    vi.mocked(keysAPI.refresh).mockImplementation(() => new Promise(resolve => { complete = resolve }))
+    const expected = { ...row, ...changed }
+    await chooseRowAction(wrapper, 'keys.refreshKey')
+    expect(keysAPI.refresh).toHaveBeenCalledWith(1, 'sk-test-key')
+    await wrapper.get('[data-testid="row-actions-more"]').trigger('click')
+    const busy = wrapper.get('[data-testid="key-refresh"]')
+    expect(busy.attributes('disabled')).toBeDefined()
+    await busy.trigger('click')
+    expect(keysAPI.refresh).toHaveBeenCalledTimes(1)
+    complete(changed)
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'DataTable' }).props('data')).toEqual([expected])
+    expect(showSuccess).toHaveBeenCalledWith('keys.keyRefreshedSuccess')
+    expect(listKeys).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('recovers from a stale refresh using the current list and keeps any server details private', async () => {
+    const wrapper = await mountView()
+    const current = { ...createApiKey(), key: 'fixture-newer' }
+    listKeys.mockResolvedValueOnce({ items: [current], total: 1, pages: 1 })
+    vi.mocked(keysAPI.refresh).mockRejectedValueOnce({ status: 409, message: 'private' })
+    await chooseRowAction(wrapper, 'keys.refreshKey')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('keys.keyAlreadyChanged')
+    expect(showSuccess).not.toHaveBeenCalled()
+    expect(wrapper.getComponent({ name: 'DataTable' }).props('data')).toEqual([current])
+    wrapper.unmount()
+  })
+
+  it('omits regeneration for a managed workspace and honours the hide-CCS setting', async () => {
+    getPublicSettings.mockResolvedValue({ hide_ccs_import_button: true })
+    listKeys.mockResolvedValueOnce({ items: [{ ...createApiKey(), group: { name: 'CLAW' } }], total: 1, pages: 1 })
+    const wrapper = await mountView()
+    await wrapper.get('[data-testid="row-actions-more"]').trigger('click')
+    expect(wrapper.find('[data-testid="key-refresh"]').exists()).toBe(false)
+    expect(wrapper.html()).not.toContain('keys.importToCcSwitch')
+    expect(getButtonByText(wrapper, 'keys.workBuddySetup.title').exists()).toBe(true)
+    wrapper.unmount()
   })
 
   it('submits fractional limits with their USD originals and blocks stale resubmission', async () => {

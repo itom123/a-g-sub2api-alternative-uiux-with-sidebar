@@ -114,7 +114,7 @@
           </template>
 
           <template #cell-key="{ value, row }">
-            <MaskedKey :value="value" :name="row.name" :copied="copiedKeyId === row.id" @copy="copyToClipboard(value, row.id)" />
+            <MaskedKey :value="value" :name="row.name" :copied="copiedKeyId === row.id" :refreshing="refreshingKeyIds.has(row.id)" @copy="copyToClipboard(value, row.id)" />
           </template>
 
           <template #cell-name="{ value, row }">
@@ -133,6 +133,7 @@
               :value="row.key"
               :name="row.name"
               :copied="copiedKeyId === row.id"
+              :refreshing="refreshingKeyIds.has(row.id)"
               @copy="copyToClipboard(row.key, row.id)"
             />
           </template>
@@ -250,10 +251,13 @@
               :active="row.status === 'active'"
               :key-name="row.name"
               :hide-ccs="Boolean(publicSettings?.hide_ccs_import_button)"
+              :managed="isManagedOpenClawKey(row)"
+              :refreshing="refreshingKeyIds.has(row.id)"
               @use="openUseKeyModal(row)"
               @ccs="importToCcswitch(row)"
               @workbuddy="workBuddySetupKey = row"
               @edit="editKey(row)"
+              @refresh="refreshKey(row)"
               @toggle="toggleKeyStatus(row)"
               @delete="confirmDelete(row)"
             />
@@ -268,6 +272,10 @@
                 !publicSettings?.hide_ccs_import_button && { key: 'ccs', icon: 'upload', label: `${t('keys.importToCcSwitch')} · ${row.name}`, onSelect: () => importToCcswitch(row) },
                 { key: 'workbuddy', icon: 'cube', label: t('keys.workBuddySetup.title'), onSelect: () => { workBuddySetupKey = row } },
                 { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => editKey(row) },
+                !isManagedOpenClawKey(row) && {
+                  key: 'refresh', icon: 'refresh', testid: 'key-refresh', label: t('keys.refreshKey'),
+                  title: t('keys.refreshKeyHint'), busy: refreshingKeyIds.has(row.id), onSelect: () => refreshKey(row)
+                },
                 { key: 'toggle', icon: row.status === 'active' ? 'ban' : 'checkCircle', label: row.status === 'active' ? t('keys.disable') : t('keys.enable'), onSelect: () => toggleKeyStatus(row) },
                 { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => confirmDelete(row) }
               ]"
@@ -935,6 +943,7 @@ const showColumnDropdown = ref(false)
 const pendingCcsRow = ref<ApiKey | null>(null)
 const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
+const refreshingKeyIds = reactive(new Set<number>())
 const groupSelectorKeyId = ref<number | null>(null)
 const publicSettings = ref<PublicSettings | null>(null)
 const hasEndpoints = computed(() => Boolean(publicSettings.value?.api_base_url || publicSettings.value?.custom_endpoints?.length))
@@ -1348,6 +1357,32 @@ const editKey = (key: ApiKey) => {
     expiration_date: key.expires_at ? formatDateTimeLocal(key.expires_at) : ''
   }
   showEditModal.value = true
+}
+
+async function refreshKey(row: ApiKey) {
+  const { id, key } = row
+  if (refreshingKeyIds.has(id) || isManagedOpenClawKey(row)) return
+  refreshingKeyIds.add(id)
+  try {
+    const refreshed = await keysAPI.refresh(id, key)
+    if (refreshed.id !== id || !refreshed.key || refreshed.key === key) throw new Error('Invalid refresh response')
+    // Keep list-only fields and any concurrent status or spending updates.
+    const current = apiKeys.value.find(item => item.id === id)
+    if (current?.key === key) Object.assign(current, refreshed)
+    for (const dialog of [selectedKey, workBuddySetupKey, pendingCcsRow]) {
+      if (dialog.value?.id === id) dialog.value = { ...dialog.value, ...refreshed }
+    }
+    if (copiedKeyId.value === id) copiedKeyId.value = null
+    if (loading.value) void loadApiKeys()
+    appStore.showSuccess(t('keys.keyRefreshedSuccess'))
+  } catch (error) {
+    // The response may have been lost after commit. Read the current row before a retry.
+    const conflict = (error as { status?: number })?.status === 409
+    appStore.showError(t(conflict ? 'keys.keyAlreadyChanged' : 'keys.failedToRefreshKey'))
+    await loadApiKeys()
+  } finally {
+    refreshingKeyIds.delete(id)
+  }
 }
 
 const toggleKeyStatus = async (key: ApiKey) => {

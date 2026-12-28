@@ -121,5 +121,5 @@ test('composite import uses the selected gateway scoped Codex manifest', async (
   const params = new URL(await page.evaluate(() => (window as unknown as { __testHandoff: string }).__testHandoff)).searchParams
   expect(params.get('app')).toBe('codex')
   expect(params.get('model')).toBe('scoped-response-model')
-  expect(params.get('endpoint')).toBe('https://jp.example.invalid/gateway')
+  expect(params.get('endpoint')).toBe('https://jp.example.invalid/gateway/v1')
 })

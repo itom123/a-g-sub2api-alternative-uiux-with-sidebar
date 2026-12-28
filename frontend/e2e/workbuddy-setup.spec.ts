@@ -3,6 +3,36 @@ import { keySetupAction, keys, prepare, settings } from './fixtures'
 
 const selectedKey = keys[0]!
 
+test('switching routes refreshes both model lists and discards previous capability values', async ({ page }, info) => {
+  if (info.project.name === 'phone') await page.setViewportSize({ width: 320, height: 568 })
+  await prepare(page, 'light', true, 'user', 'en', [], {}, {
+    api_base_url: 'https://first.example.invalid',
+    custom_endpoints: [{ name: 'JP', endpoint: 'https://jp.example.invalid/gateway/v1/', description: '' }]
+  })
+  const requests: string[] = []
+  await page.route('**/v1/models*', route => {
+    const url = new URL(route.request().url())
+    requests.push(url.href)
+    const first = url.hostname === 'first.example.invalid'
+    const id = first ? 'initial' : 'a-long-regional-model-identifier-for-small-screens'
+    const metadata = { slug: id, supports_reasoning: first, supports_tool_calls: !first }
+    return route.fulfill({ json: url.searchParams.has('format') ? { models: [metadata] } : { data: [{ id }] } })
+  })
+  await page.goto('/keys')
+  await (await keySetupAction(page, 'WorkBuddy Setup')).click()
+  const dialog = page.getByRole('dialog')
+  const reasoning = dialog.locator('dl > div').filter({ has: page.getByText('Reasoning', { exact: true }) }).locator('dd')
+  await expect(reasoning).toHaveText('On')
+  await dialog.getByTestId('setup-route-select').locator('button').first().click()
+  await page.getByRole('option', { name: /JP/ }).click()
+  await expect(reasoning).toHaveText('Off')
+  await expect(dialog.getByRole('combobox', { name: 'Model ID' })).toHaveValue('a-long-regional-model-identifier-for-small-screens')
+  await expect(dialog).toContainText('https://jp.example.invalid/gateway/v1/chat/completions')
+  expect(requests.slice(-2).sort()).toEqual(['https://jp.example.invalid/gateway/v1/models', 'https://jp.example.invalid/gateway/v1/models?format=codex'])
+  expect(await dialog.locator('.modal-body').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  await page.screenshot({ path: info.outputPath('workbuddy-regional.png'), scale: 'css' })
+})
+
 test('setup guide shows exact IDs and model-specific settings without import actions', async ({ page }, info) => {
   await prepare(page, 'light')
   await page.route('**/v1/models*', route => {
@@ -54,7 +84,7 @@ for (const group of [
     await page.route('https://upstream.example.test/**', route => route.fulfill({ json: { status: 'ok' } }))
     await page.route('**/api/v1/keys*', route => route.fulfill({ json: { code: 0, data: { items: [{ id: 1, name: 'Group test key', key: 'fixture-group-key', status: 'active', group_id: group.id, group }], total: 1, pages: 1, page: 1, page_size: 20 } } }))
     await page.route('**/v1/models*', route => {
-      expect(new URL(route.request().url()).origin).toBe(new URL(page.url()).origin)
+      expect(new URL(route.request().url()).origin).toBe('https://upstream.example.test')
       const query = new URL(route.request().url()).searchParams
       const catalog = query.has('client_version') || query.get('format') === 'codex'
       return route.fulfill({ json: catalog ? { models: [{ slug: 'exact-model-id', default_reasoning_level: 'max', supported_reasoning_levels: ['low', 'medium', 'high', 'xhigh', 'max'].map(effort => ({ effort })) }] } : { models: [{ slug: 'exact-model-id' }] } })
