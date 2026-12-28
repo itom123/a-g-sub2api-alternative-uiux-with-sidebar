@@ -929,14 +929,13 @@ router.beforeEach(async (to, _from, next) => {
       next({ path: '/login', query: { redirect: to.fullPath } })
       return
     }
-    if (authStore.isAdmin) {
-      await authStore.awaitHarnessOwner()
-      if (!authStore.harnessOwnerId) {
-        next('/admin/dashboard')
-        return
-      }
-    } else if (authStore.user?.applications_enabled !== true) {
+    if (!authStore.isAdmin && authStore.user?.applications_enabled !== true) {
       next('/dashboard')
+      return
+    }
+    await authStore.awaitHarnessOwner()
+    if (!authStore.harnessOwnerId) {
+      next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
       return
     }
   }
