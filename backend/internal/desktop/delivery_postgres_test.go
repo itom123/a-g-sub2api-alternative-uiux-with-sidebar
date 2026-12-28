@@ -296,7 +296,7 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 	}
 	for _, file := range []string{"908_fork_managed_harness.sql", "909_fork_desktop_delivery_receipts.sql",
 		"910_fork_desktop_devices.sql", "911_fork_harness_device_pin_attempts.sql",
-		"912_fork_harness_device_keys.sql"} {
+		"912_fork_harness_device_keys.sql", "914_fork_application_access.sql", "915_fork_harness_access_applications.sql"} {
 		schema, err := os.ReadFile(filepath.Join("..", "..", "migrations", file))
 		require.NoError(t, err)
 		_, err = db.Exec(string(schema))
@@ -468,7 +468,7 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		t.Setenv("HARNESS_MANAGED_OWNER_IDS", "45")
 		l := newDeliveryLab(t, client, db)
 		ctx := t.Context()
-		_, err := db.Exec("UPDATE groups SET is_exclusive=true WHERE id=31")
+		_, err := db.Exec("UPDATE users SET applications_enabled=true WHERE id=45; UPDATE groups SET is_exclusive=true WHERE id=31")
 		require.NoError(t, err)
 		t.Cleanup(func() {
 			_, _ = db.Exec("DELETE FROM user_allowed_groups WHERE user_id=45 AND group_id=31; UPDATE groups SET is_exclusive=false WHERE id=31")

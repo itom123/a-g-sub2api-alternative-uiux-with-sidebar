@@ -3,6 +3,8 @@ export default {
   applicationDescription: '工作台采用申请制。管理员审核后，才会开放工作台内容。',
   applicationReason: '请说明你计划如何使用工作台',
   applicationError: '申请状态加载失败，请重试。',
+  applicationSubmitError: '申请提交失败，请重试。',
+  adminDecisionError: '审核结果保存失败，请刷新列表后重试。',
   apply: '提交申请',
   applicationStatus: { none: '尚未申请', pending: '申请审核中', approved: '已批准', rejected: '申请未通过，可重新申请', revoked: '访问已撤销，可重新申请' },
   adminTitle: '智能体工作台申请', adminDescription: '审核 AG_> 智能体工作台访问申请。', adminEmpty: '暂无申请', adminSearch: '按邮箱、用户名或理由搜索', adminFilter: '申请状态', requestedAt: '申请时间', user: '用户', status: '状态', reason: '理由', adminApprove: '批准', adminReject: '拒绝', adminRevoke: '撤销',

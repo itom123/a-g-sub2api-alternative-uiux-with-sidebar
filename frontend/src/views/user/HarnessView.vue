@@ -147,24 +147,8 @@
     <TotpStepUpDialog :controller="stepUp" />
   </AppLayout>
 
-  <AppLayout v-else-if="auth.isAuthenticated && auth.user?.applications_enabled" :key="'harness-application'">
-    <main class="harness-recheck" data-testid="harness-application">
-      <div class="ag-set">
-        <section class="ag-star">
-          <h1>{{ t('harness.applicationTitle') }}</h1>
-          <p>{{ t('harness.applicationDescription') }}</p>
-          <p v-if="application && application.status !== 'none'" role="status">{{ t('harness.applicationStatus.' + application.status) }}</p>
-          <textarea v-model="applicationReason" class="input" maxlength="500" rows="4" :placeholder="t('harness.applicationReason')" :disabled="application?.status === 'pending' || submittingApplication" />
-          <div class="ag-floor">
-            <button type="button" class="btn btn-primary" :disabled="submittingApplication || application?.status === 'pending' || application?.status === 'approved'" @click="submitApplication">
-              {{ submittingApplication ? t('common.saving') : t('harness.apply') }}
-            </button>
-            <button type="button" class="btn btn-secondary" :disabled="loadingApplication" @click="loadApplication">{{ t('common.refresh') }}</button>
-          </div>
-          <p v-if="applicationError" role="alert">{{ applicationError }}</p>
-        </section>
-      </div>
-    </main>
+  <AppLayout v-else-if="auth.harnessApplicantId" key="harness-application">
+    <HarnessApplicationForm :key="auth.harnessApplicantId" />
   </AppLayout>
 
   <!-- Access has to be checked again: nothing private is drawn, not even the shell. One frame in the middle of the screen. -->
@@ -190,6 +174,7 @@ import PageLoading from '@/components/common/PageLoading.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import Icon from '@/components/icons/Icon.vue'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
+import HarnessApplicationForm from '@/components/harness/HarnessApplicationForm.vue'
 import HarnessDirectory from '@/components/harness/HarnessDirectory.vue'
 import HarnessEmployeeForm from '@/components/harness/HarnessEmployeeForm.vue'
 import HarnessSentences from '@/components/harness/HarnessSentences.vue'
@@ -203,7 +188,6 @@ import {
   type HarnessDevice, type HarnessEmployee, type HarnessEmployeeEdit, type HarnessInvitation,
   type HarnessLimits, type HarnessState
 } from '@/api/harness'
-import { getHarnessApplication, requestHarnessApplication, type HarnessApplication } from '@/api/harness'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
@@ -221,23 +205,6 @@ const busy = ref(false)
 const blocked = computed(() => loading.value || busy.value || loadError.value || !state.value)
 const error = ref('')
 const report = ref('')
-const application = ref<HarnessApplication>()
-const applicationReason = ref('')
-const loadingApplication = ref(false)
-const submittingApplication = ref(false)
-const applicationError = ref('')
-async function loadApplication() {
-  if (auth.harnessOwnerId || !auth.user?.applications_enabled) return
-  loadingApplication.value = true
-  applicationError.value = ''
-  try { application.value = await getHarnessApplication() } catch (e: any) { applicationError.value = e?.message || t('harness.applicationError') } finally { loadingApplication.value = false }
-}
-async function submitApplication() {
-  submittingApplication.value = true
-  applicationError.value = ''
-  try { application.value = await requestHarnessApplication(applicationReason.value.trim()) } catch (e: any) { applicationError.value = e?.message || t('harness.applicationError') } finally { submittingApplication.value = false }
-}
-watch(() => [auth.harnessOwnerId, auth.user?.applications_enabled] as const, () => { void loadApplication() }, { immediate: true })
 const model = computed(() => state.value && workspaceOf(state.value))
 const requests = computed(() => {
   if (!state.value) return []

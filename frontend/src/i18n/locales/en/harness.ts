@@ -1,8 +1,10 @@
 export default {
   applicationTitle: 'Apply for AG_> Harness',
-  applicationDescription: 'The workbench is available by application. An administrator reviews each request before the owner workspace opens.',
+  applicationDescription: 'An administrator will review your request for access to the workspace.',
   applicationReason: 'Tell the administrator how you plan to use the workbench',
   applicationError: 'The application could not be loaded. Try again.',
+  applicationSubmitError: 'Could not submit your application. Try again.',
+  adminDecisionError: 'Could not save your decision. Refresh the list and try again.',
   apply: 'Submit application',
   applicationStatus: { none: 'No application yet', pending: 'Application pending review', approved: 'Approved', rejected: 'Application declined. You can apply again.', revoked: 'Access revoked. You can apply again.' },
   adminTitle: 'Harness applications', adminDescription: 'Review applications for AG_> Harness access.', adminEmpty: 'No applications', adminSearch: 'Search by email, username or reason', adminFilter: 'Application status', requestedAt: 'Requested', user: 'User', status: 'Status', reason: 'Reason', adminApprove: 'Approve', adminReject: 'Reject', adminRevoke: 'Revoke',

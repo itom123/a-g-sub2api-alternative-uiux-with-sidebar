@@ -929,12 +929,9 @@ router.beforeEach(async (to, _from, next) => {
       next({ path: '/login', query: { redirect: to.fullPath } })
       return
     }
-    if (!authStore.isAdmin && authStore.user?.applications_enabled !== true) {
-      next('/dashboard')
-      return
-    }
     await authStore.awaitHarnessOwner()
-    if (!authStore.harnessOwnerId) {
+    // The same route hosts the application form. Only the live owner signal opens the workspace.
+    if (!authStore.harnessOwnerId && !authStore.harnessApplicantId) {
       next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
       return
     }

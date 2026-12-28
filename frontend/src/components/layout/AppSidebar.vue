@@ -382,14 +382,14 @@ let extensionRevision=0
 let extensionTimer: ReturnType<typeof setInterval>
 async function refreshExtensionAccess() {
   const id=authStore.user?.id,revision=++extensionRevision
-  if (!authStore.isAdmin && authStore.user?.applications_enabled !== true) { extensionAccessCache.value = id ? { userId: id, glaud: false, clawhub: false } : null; return }
+  if (!applicationsEnabled.value) { extensionAccessCache.value = null; return }
   if(!id){extensionAccessCache.value=null;return}
   const [glaud,claw]=await Promise.allSettled([glaudAPI.state(),getOpenClawLifecycle()])
   if(revision!==extensionRevision || authStore.user?.id!==id)return
   extensionAccessCache.value={userId:id,glaud:glaud.status==='fulfilled' && glaud.value.access==='approved',clawhub:claw.status==='fulfilled' && claw.value.self_service_enabled===true}
 }
 function extensionLabel(key:string,approved:boolean){return approved ? t(key) : t('glaud.applyForTool',{tool:key === 'glaud.navTitle' ? 'Glaud' : 'ClawHub'})}
-watch(()=>authStore.user?.id,(id)=>{
+watch([() => authStore.user?.id, applicationsEnabled], ([id]) => {
   // A different (or no) user starts from nothing; the same user keeps what the last sidebar learnt.
   if(extensionAccessCache.value?.userId!==id){extensionAccessCache.value=null}
   void refreshExtensionAccess()
@@ -412,7 +412,8 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, featureFlag: flagMCP, section: 'connect' },
     ...(applicationsEnabled.value ? [{ path: '/connections', label: extensionLabel('nav.openclawWorkspace',extensionAccess.value.clawhub), icon: LinkIcon, section: 'apps' as const }] : []),
     ...(applicationsEnabled.value ? [{ path: '/glaud', label: extensionLabel('glaud.navTitle',extensionAccess.value.glaud), icon: GlaudIcon, section: 'apps' as const }] : []),
-    ...(applicationsEnabled.value ? [{ path: '/harness', label: t('harness.title'), icon: PluginIcon, section: 'apps' as const }] : []),
+    ...(applicationsEnabled.value ? [{ path: '/harness', label: t(authStore.harnessOwnerId ? 'harness.title' : 'harness.applicationTitle'), icon: PluginIcon, section: 'apps' as const,
+      featureFlag: () => Boolean(authStore.harnessOwnerId || authStore.harnessApplicantId) }] : []),
     ...(applicationsEnabled.value ? [{ path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess, section: 'apps' as const }] : []),
     ...(withDashboard ? [{ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon, section: 'usage' as const }] : []),
     { path: '/usage', label: t('nav.usage'), icon: UsageIcon, hideInSimpleMode: true, section: 'usage' },

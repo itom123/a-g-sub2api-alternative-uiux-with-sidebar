@@ -1,7 +1,7 @@
 import { gotoPortal, reloadPortal } from './page-readiness'
 import { test, expect, type Request } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { hasStoredHarnessOwner, mockHarnessOwner, prepare } from './fixtures'
+import { hasStoredHarnessOwner, mockHarnessOwner, prepare, user } from './fixtures'
 import { audit } from './audit'
 
 // Discover component routes so newly added portal pages automatically join the audit.
@@ -18,7 +18,12 @@ for (const theme of ['light', 'dark'] as const) {
       page.on('pageerror', error => errors.push(error.message))
       await prepare(page, theme, route.authenticated, route.path.startsWith('/admin') ? 'admin' : 'user')
       if (route.path === '/harness') {
-        await test.step('An ordinary direct visit returns to the dashboard without Harness access', async () => {
+        await test.step('A live profile with Applications disabled hides the entire section', async () => {
+          for (const path of ['/api/v1/auth/me', '/api/v1/user/profile']) {
+            await page.route(url => url.pathname === path, route => route.fulfill({
+              json: { code: 0, data: { ...user, applications_enabled: false } },
+            }), { times: 1 })
+          }
           let checkedProfile = false
           const managedReads: string[] = []
           const observe = (request: Request) => {
@@ -31,13 +36,39 @@ for (const theme of ['light', 'dark'] as const) {
             await gotoPortal(page, route.path)
             expect(new URL(page.url()).pathname).toBe('/dashboard')
             expect(checkedProfile).toBe(true)
-            await expect(page.locator('a[href="/harness"], [data-testid="harness-page"], [data-testid="harness-inbox"]')).toHaveCount(0)
+            await expect(page.locator('#nav-section-apps, a[href="/harness"], [data-testid="harness-application"], [data-testid="harness-page"], [data-testid="harness-inbox"]')).toHaveCount(0)
             expect(await hasStoredHarnessOwner(page)).toBe(false)
             expect(managedReads).toEqual([])
           } finally {
             page.off('request', observe)
           }
         }, { timeout: 12_000 })
+        await test.step('An enabled applicant can request access without loading the private workspace', async () => {
+          const managedReads: string[] = []
+          const observe = (request: Request) => {
+            if (request.url().includes('/api/v1/harness/managed/')) managedReads.push(request.url())
+          }
+          page.on('request', observe)
+          try {
+            await gotoPortal(page, route.path)
+            const form = page.getByTestId('harness-application')
+            await expect(form.getByRole('heading', { name: 'Apply for AG_> Harness' })).toBeVisible()
+            await expect(page.locator('#app-sidebar a[href="/harness"] .sidebar-label')).toHaveText('Apply for AG_> Harness')
+            await form.getByRole('textbox').fill('Team workspace')
+            await page.route('**/api/v1/harness/application', route => {
+              expect(route.request().method()).toBe('POST')
+              expect(route.request().postDataJSON()).toEqual({ reason: 'Team workspace' })
+              return route.fulfill({ json: { code: 0, data: { status: 'pending', revision: 1, reason: 'Team workspace' } } })
+            }, { times: 1 })
+            await form.getByRole('button', { name: 'Submit application' }).click()
+            await expect(form.getByRole('status')).toHaveText('Application pending review')
+            await expect(form.getByRole('textbox')).toHaveCount(0)
+            await expect(page.locator('[data-testid="harness-page"], [data-testid="harness-inbox"]')).toHaveCount(0)
+            expect(managedReads).toEqual([])
+          } finally {
+            page.off('request', observe)
+          }
+        })
         await mockHarnessOwner(page)
       }
       // Standalone auth/payment/setup pages share #app, not AppLayout's main.
