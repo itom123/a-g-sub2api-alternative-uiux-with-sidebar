@@ -35,7 +35,12 @@ describe('CC Switch import workflow', () => {
     const wrapper = render(row); await flushPromises()
     await wrapper.get('[data-testid="ccs-client"]').setValue(client); await flushPromises()
     await wrapper.get('[data-testid="ccs-model"]').setValue(model)
-    if (client === 'codex') expect(wrapper.get('[data-testid="ccs-transport"]').text()).not.toContain('ccSwitchImport.codexTransportWebSocket')
+    if (client === 'codex') {
+      const transport = wrapper.get<HTMLSelectElement>('[data-testid="ccs-transport"]')
+      expect(transport.element.disabled).toBe(true)
+      expect(transport.element.value).toBe('http')
+      expect(wrapper.get('[data-testid="ccs-preview"]').text()).toContain('ccSwitchImport.codexTransportHttp')
+    }
     await wrapper.get('[data-testid="ccs-submit"]').trigger('click'); await flushPromises()
     expect(mocks.models).toHaveBeenLastCalledWith(row.key, 'composite', 'https://default.example', expect.anything(), client)
     const params = new URL(vi.mocked(window.open).mock.calls[0][0] as string).searchParams
@@ -116,8 +121,10 @@ describe('CC Switch import workflow', () => {
     expect(params.get('haikuModel')).toBe('claude-haiku-4-5')
     expect(JSON.parse(atob(params.get('config')!)).env.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('1000000')
   })
-  it.each(['route', 'group', 'model', 'permission'])('blocks a changed %s policy before exporting credentials', async condition => {
+  it.each(['route', 'group', 'model', 'permission', 'key', 'visibility'])('blocks a changed %s policy before exporting credentials', async condition => {
     const wrapper = render(); await flushPromises()
+    if (condition === 'key') mocks.key.mockResolvedValue({ ...key(), key: 'fixture-rotated' })
+    if (condition === 'visibility') mocks.settings.mockResolvedValue({ ...settings, hide_ccs_import_button: true })
     if (condition === 'route') mocks.settings.mockResolvedValue({ ...settings, api_base_url: 'https://changed.example' })
     if (condition === 'group') mocks.key.mockResolvedValue({ ...key(), group_id: 99 })
     if (condition === 'model') mocks.models.mockResolvedValue(['claude-new-test'])
@@ -152,5 +159,23 @@ describe('CC Switch import workflow', () => {
     const wrapper = render(); await flushPromises()
     expect(mocks.models).not.toHaveBeenCalled()
     expect(wrapper.get('[data-testid="ccs-error"]').text()).toBe('ccSwitchImport.keyUnavailable')
+  })
+  it('starts discovery when routes arrive after the dialog opens', async () => {
+    const wrapper = render(key(), { ...settings, api_base_url: '', custom_endpoints: [] })
+    await flushPromises()
+    await wrapper.setProps({ settings }); await flushPromises()
+    expect(mocks.models).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-testid="ccs-submit"]').attributes('disabled')).toBeUndefined()
+  })
+  it('aborts final verification on close so a late result cannot open the client', async () => {
+    const wrapper = render(); await flushPromises()
+    let finish!: (models: string[]) => void
+    mocks.models.mockImplementationOnce(() => new Promise<string[]>(resolve => { finish = resolve }))
+    await wrapper.get('[data-testid="ccs-submit"]').trigger('click'); await flushPromises()
+    const signal = mocks.models.mock.calls.at(-1)![3] as AbortSignal
+    await wrapper.setProps({ apiKey: null })
+    expect(signal.aborted).toBe(true)
+    finish(['claude-sonnet-test']); await flushPromises()
+    expect(window.open).not.toHaveBeenCalled()
   })
 })

@@ -18,7 +18,7 @@ export default {
   roles: 'Claude model roles (optional)', rolesNote: 'Choose only models this key can access. An omitted role keeps the client’s default behavior; background tasks can use different roles.',
   inheritModel: 'Not specified', preview: 'Import preview', refresh: 'Refresh models', import: 'Open CC Switch',
   previewProtocol: 'Application · protocol', previewEndpoint: 'Endpoint', previewRole: '{role} role', previewPending: 'Shown once the application, route and model are chosen',
-  keyUnavailable: 'This key is inactive, expired, masked or has no verified group. Refresh the key before importing.',
+  keyUnavailable: 'Check the key’s status, expiry and group, then reload the page before importing.',
   discoveryError: 'Could not verify the key’s models. Refresh to retry; automatic import stays disabled.',
   keyLookupError: 'Could not read this key from your account. Refresh the page or sign in again, then retry.',
   discoveryUnauthorized: 'The selected route rejected this API key (401). Check that the key is still valid for this service.',

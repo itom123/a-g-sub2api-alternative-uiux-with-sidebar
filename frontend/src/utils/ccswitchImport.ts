@@ -1,6 +1,7 @@
 import type { Group, GroupPlatform, PublicSettings } from '@/types'
 import { getPlatformSpec } from '@/constants/platformCatalog'
 import { buildCodexApiKeyAuthConfig } from '@/utils/codexAuthConfig'
+import { isChatModelId, isConcreteModelId } from '@/utils/setupModels'
 
 export const CC_SWITCH_CLAUDE_AUTO_COMPACT_WINDOW = '1000000'
 
@@ -26,7 +27,8 @@ export interface CcSwitchImportDeeplinkInput {
 export function normalizeCcSwitchRoute(value: string): string | null {
   try {
     const url = new URL(value)
-    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return null
+    // CC Switch interprets a comma as the start of another provider endpoint.
+    if (url.protocol !== 'https:' || url.username || url.password || /[?#,]/.test(url.href)) return null
     return url.href.replace(/\/+$/, '')
   } catch { return null }
 }
@@ -62,8 +64,7 @@ export function ccSwitchClients(group: Pick<Group, 'platform' | 'claude_code_onl
 }
 
 export function ccSwitchModelsForClient(models: string[], platform: GroupPlatform, client: CcSwitchClientType): string[] {
-  // /models also lists dedicated media/embedding endpoints; these are not coding/chat defaults.
-  models = models.filter(model => !/(?:^|[\/_-])(?:image|imagine|video|embedding|embeddings|whisper|tts|stt|audio|realtime|moderation)(?:$|[\/_-])/i.test(model))
+  models = models.filter(isChatModelId)
   if (platform === 'composite' && client === 'claude') return models.filter(model => /^(?:anthropic\/)?claude-/i.test(model))
   if (platform === 'composite' && client === 'gemini') return models.filter(model => /^(?:models\/)?gemini-/i.test(model))
   if (client === 'claude-desktop') return models.filter(isClaudeDesktopModel)
@@ -77,7 +78,7 @@ export function parseCcSwitchModels(payload: unknown, codexManifest = false): st
   if (!Array.isArray(data)) throw new Error('Invalid model catalog')
   return [...new Set(data.flatMap(entry => {
     const id = entry && typeof entry === 'object' ? codexManifest ? (entry as { slug?: unknown }).slug : (entry as { id?: unknown }).id : null
-    return typeof id === 'string' && id.trim() && !/[\s*]/.test(id) && !Array.from(id).some(char => char.charCodeAt(0) < 32) && id !== '__other__' ? [id] : []
+    return isConcreteModelId(id) ? [id] : []
   }))]
 }
 
@@ -141,7 +142,8 @@ export function resolveCcSwitchImportConfig(platform: GroupPlatform, client: CcS
   // Claude Desktop and Code append /v1/messages; the configured route may already end in /v1.
   let endpoint = route.replace(/\/v1$/, '')
   if (platform === 'antigravity' && !endpoint.endsWith('/antigravity')) endpoint += '/antigravity'
-  if (client === 'grokbuild') endpoint += '/v1'
+  // Both clients append /responses to the provider base verbatim.
+  if (client === 'grokbuild' || client === 'codex') endpoint += '/v1'
   return { app: client, endpoint, model, ...(['claude', 'claude-desktop'].includes(client) ? { apiFormat: 'anthropic' } : {}) }
 }
 

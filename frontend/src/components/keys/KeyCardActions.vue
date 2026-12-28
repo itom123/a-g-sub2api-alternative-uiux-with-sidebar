@@ -44,6 +44,12 @@
         <button type="button" role="menuitem" class="ag-key-menu-item" @click="pick('edit')">
           <Icon name="edit" size="sm" aria-hidden="true" />{{ t('common.edit') }}
         </button>
+        <button v-if="!managed" type="button" role="menuitem" class="ag-row-menu-item" data-testid="key-refresh"
+          :disabled="refreshing" :aria-busy="refreshing" @click="pick('refresh')">
+          <Icon name="refresh" size="sm" aria-hidden="true" :class="{ 'animate-spin': refreshing }" />
+          <span>{{ t('keys.refreshKey') }}</span>
+          <small class="ag-row-menu-note">{{ t('keys.refreshKeyHint') }}</small>
+        </button>
         <button type="button" role="menuitem" class="ag-key-menu-item" @click="pick('toggle')">
           <Icon :name="active ? 'ban' : 'checkCircle'" size="sm" aria-hidden="true" />{{ active ? t('keys.disable') : t('keys.enable') }}
         </button>
@@ -61,15 +67,15 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 
-defineProps<{ active: boolean; keyName: string; hideCcs?: boolean }>()
-const emit = defineEmits<{ use: []; ccs: []; workbuddy: []; edit: []; toggle: []; delete: [] }>()
+defineProps<{ active: boolean; keyName: string; hideCcs?: boolean; managed?: boolean; refreshing?: boolean }>()
+const emit = defineEmits<{ use: []; ccs: []; workbuddy: []; edit: []; refresh: []; toggle: []; delete: [] }>()
 const { t } = useI18n()
 const setupOpen = ref(false)
 const manageOpen = ref(false)
 const setupAnchor = ref<HTMLElement | null>(null)
 const manageAnchor = ref<HTMLElement | null>(null)
 
-function pick(action: 'ccs' | 'workbuddy' | 'edit' | 'toggle' | 'delete') {
+function pick(action: 'ccs' | 'workbuddy' | 'edit' | 'refresh' | 'toggle' | 'delete') {
   // The menu item disappears with its menu: focus goes back to the menu's button first, so a dialog that opens from
   // here returns focus to something that is still on the card when it closes.
   const anchor = setupOpen.value ? setupAnchor.value : manageAnchor.value
@@ -79,6 +85,7 @@ function pick(action: 'ccs' | 'workbuddy' | 'edit' | 'toggle' | 'delete') {
   if (action === 'ccs') emit('ccs')
   else if (action === 'workbuddy') emit('workbuddy')
   else if (action === 'edit') emit('edit')
+  else if (action === 'refresh') emit('refresh')
   else if (action === 'toggle') emit('toggle')
   else emit('delete')
 }
