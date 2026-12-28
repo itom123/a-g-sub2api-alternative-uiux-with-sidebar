@@ -175,6 +175,23 @@ type usageRenewalRecoverer interface {
 
 // UsageRenewalRecoveryService also sets the priorities by pace (usage_pace_priority.go):
 // both read the same usage figures.
+type usageRenewalTimer interface {
+	C() <-chan time.Time
+	Stop()
+}
+
+type realUsageRenewalTimer struct {
+	*time.Timer
+}
+
+func (t realUsageRenewalTimer) C() <-chan time.Time { return t.Timer.C }
+
+func (t realUsageRenewalTimer) Stop() { t.Timer.Stop() }
+
+var newUsageRenewalTimer = func(interval time.Duration) usageRenewalTimer {
+	return realUsageRenewalTimer{Timer: time.NewTimer(interval)}
+}
+
 type UsageRenewalRecoveryService struct {
 	accounts    AccountRepository
 	openAIQuota usageRenewalOpenAIQuota
@@ -190,6 +207,9 @@ type UsageRenewalRecoveryService struct {
 	start  sync.Once
 	stop   sync.Once
 	wg     sync.WaitGroup
+
+	timerFactory func(time.Duration) usageRenewalTimer
+	tickFn       func(context.Context)
 }
 
 func NewUsageRenewalRecoveryService(
@@ -203,16 +223,17 @@ func NewUsageRenewalRecoveryService(
 ) *UsageRenewalRecoveryService {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &UsageRenewalRecoveryService{
-		accounts:    accounts,
-		openAIQuota: openAIQuota,
-		claudeUsage: claudeUsage,
-		recoverer:   recoverer,
-		settings:    settings,
-		audit:       audit,
-		leaderLock:  leaderLock,
-		owner:       uuid.NewString(),
-		ctx:         ctx,
-		cancel:      cancel,
+		accounts:     accounts,
+		openAIQuota:  openAIQuota,
+		claudeUsage:  claudeUsage,
+		recoverer:    recoverer,
+		settings:     settings,
+		audit:        audit,
+		leaderLock:   leaderLock,
+		owner:        uuid.NewString(),
+		ctx:          ctx,
+		cancel:       cancel,
+		timerFactory: newUsageRenewalTimer,
 	}
 }
 
@@ -224,15 +245,27 @@ func (s *UsageRenewalRecoveryService) Start() {
 		s.wg.Add(1)
 		go func() {
 			defer s.wg.Done()
-			ticker := time.NewTicker(usageRenewalScanInterval)
-			defer ticker.Stop()
+			run := s.tickFn
+			if run == nil {
+				run = s.tick
+			}
+			// Run once at startup. The old loop waited five minutes and could leave
+			// the first state unchanged until the next deployment.
+			run(s.ctx)
+			if s.ctx.Err() != nil {
+				return
+			}
 			for {
+				timer := s.timerFactory(usageRenewalScanInterval)
 				select {
 				case <-s.ctx.Done():
+					timer.Stop()
 					return
-				case <-ticker.C:
-					s.tick(s.ctx)
+				case <-timer.C():
 				}
+				// Run one complete pass before creating the next timer. This avoids
+				// overlapping provider calls and stops cleanly during a slow pass.
+				run(s.ctx)
 			}
 		}()
 	})
