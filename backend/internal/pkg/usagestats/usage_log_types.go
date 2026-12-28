@@ -388,7 +388,9 @@ type AccountUsageSummary struct {
 type AccountUsageStatsResponse struct {
 	History           []AccountUsageHistory `json:"history"`
 	Summary           AccountUsageSummary   `json:"summary"`
-	Models            []ModelStat           `json:"models"`
+	Models            []ModelStat           `json:"models"`          // by the name the client asked for
+	UpstreamModels    []ModelStat           `json:"upstream_models"` // by the model that was sent upstream
+	MappingModels     []ModelStat           `json:"mapping_models"`  // by the route, "requested -> upstream"
 	Endpoints         []EndpointStat        `json:"endpoints"`
 	UpstreamEndpoints []EndpointStat        `json:"upstream_endpoints"`
 }

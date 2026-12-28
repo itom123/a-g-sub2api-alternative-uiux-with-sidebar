@@ -538,7 +538,7 @@ export default {
       title: '用户管理',
       description: '管理用户账户和权限',
       createUser: '创建用户',
-      sections: { account: '账户', limits: '限制', balanceAndLimits: '余额与限制', attributes: '自定义属性' },
+      sections: { account: '账户', access: '访问权限', limits: '限制', balanceAndLimits: '余额与限制', attributes: '自定义属性' },
       optional: '选填',
       passwordUnchanged: '不修改',
       bulkDelete: {
@@ -708,7 +708,9 @@ export default {
         rpmLimitPlaceholder: '0 表示不限制',
         rpmLimitHint: '该用户每分钟最大请求数，0 = 不限制；仅在所用分组未设置 rpm_limit 时作为兜底生效',
         balanceOverflowAdminAllowed: '允许订阅额度用完后使用余额',
-        balanceOverflowAdminAllowedHint: '关闭后额度用完即暂停，用户无法自行开启；开启后由用户在「我的订阅」中决定。'
+        balanceOverflowAdminAllowedHint: '关闭后额度用完即暂停，用户无法自行开启；开启后由用户在「我的订阅」中决定。',
+        applicationsEnabled: '应用访问',
+        applicationsEnabledHint: '控制整个应用区域，包括 OpenClaw、Glaud 和 AG_> 智能体工作台。'
       },
       adjustBalance: '调整余额',
       adjustConcurrency: '调整并发数',

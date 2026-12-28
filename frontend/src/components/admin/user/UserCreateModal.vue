@@ -25,6 +25,11 @@
             <Select :id="`${fieldId}-role`" v-model="form.role" :options="roleOptions" :searchable="false" />
           </div>
         </SetSection>
+        <SetSection :title="t('admin.users.sections.access')" :level="4">
+          <SettingRow :label="t('admin.users.form.applicationsEnabled')" :hint="t('admin.users.form.applicationsEnabledHint')" control-id="create-applications-enabled">
+            <Toggle id="create-applications-enabled" compact :aria-label="t('admin.users.form.applicationsEnabled')" v-model="form.applications_enabled" />
+          </SettingRow>
+        </SetSection>
         <SetSection class="ag-thirds" :title="t('admin.users.sections.balanceAndLimits')" :level="4">
           <div>
             <label :for="`${fieldId}-balance`" class="input-label">{{ t('admin.users.columns.balance') }}</label>
@@ -65,6 +70,8 @@ import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
 import SetSection from '@/components/common/SetSection.vue'
+import SettingRow from '@/components/common/SettingRow.vue'
+import Toggle from '@/components/common/Toggle.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/composables/useStepUp'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
@@ -75,7 +82,7 @@ const props = defineProps<{ show: boolean }>()
 const emit = defineEmits(['close', 'success']); const { t } = useI18n()
 const appStore = useAppStore()
 
-const form = reactive({ email: '', password: '', username: '', notes: '', role: 'user' as 'user' | 'admin', balance: '', concurrency: 1, rpm_limit: 0 })
+const form = reactive({ email: '', password: '', username: '', notes: '', role: 'user' as 'user' | 'admin', balance: '', concurrency: 1, rpm_limit: 0, applications_enabled: false })
 
 const roleOptions = computed(() => [
   { value: 'user', label: t('admin.users.roles.user') },
@@ -95,6 +102,7 @@ const submit = async () => {
       payload.balance = Number(balance)
     }
     // 创建管理员属敏感操作：后端返回 STEP_UP_REQUIRED 时弹 TOTP 验证并重试
+    payload.applications_enabled = form.applications_enabled
     await stepUp.run(() => adminAPI.users.create(payload))
     appStore.showSuccess(t('admin.users.userCreated'))
     emit('success'); emit('close')
@@ -113,7 +121,7 @@ const submit = async () => {
   } finally { loading.value = false }
 }
 
-watch(() => props.show, (v) => { if(v) Object.assign(form, { email: '', password: '', username: '', notes: '', role: 'user', balance: '', concurrency: 1, rpm_limit: 0 }) })
+watch(() => props.show, (v) => { if(v) Object.assign(form, { email: '', password: '', username: '', notes: '', role: 'user', balance: '', concurrency: 1, rpm_limit: 0, applications_enabled: false }) })
 
 const generateRandomPassword = () => {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%^&*'

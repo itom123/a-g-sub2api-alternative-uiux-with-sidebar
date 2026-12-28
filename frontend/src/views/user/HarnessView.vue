@@ -147,6 +147,10 @@
     <TotpStepUpDialog :controller="stepUp" />
   </AppLayout>
 
+  <AppLayout v-else-if="auth.harnessApplicantId" key="harness-application">
+    <HarnessApplicationForm :key="auth.harnessApplicantId" />
+  </AppLayout>
+
   <!-- Access has to be checked again: nothing private is drawn, not even the shell. One frame in the middle of the screen. -->
   <main v-else-if="auth.isAuthenticated && auth.harnessRecheckNeeded" class="harness-recheck" data-testid="harness-recheck">
     <div class="ag-set">
@@ -170,6 +174,7 @@ import PageLoading from '@/components/common/PageLoading.vue'
 import SettingRow from '@/components/common/SettingRow.vue'
 import Icon from '@/components/icons/Icon.vue'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
+import HarnessApplicationForm from '@/components/harness/HarnessApplicationForm.vue'
 import HarnessDirectory from '@/components/harness/HarnessDirectory.vue'
 import HarnessEmployeeForm from '@/components/harness/HarnessEmployeeForm.vue'
 import HarnessSentences from '@/components/harness/HarnessSentences.vue'

@@ -424,13 +424,14 @@ func (b *Broker) EditLimits(ctx context.Context, owner int64, id string, in Limi
 	rows, err := client.QueryContext(ctx, `SELECT e.version,e.api_key_id,e.key_fingerprint,e.device_keys_only,
  k.quota=$4::numeric AND k.rate_limit_5h=$5::numeric AND k.rate_limit_1d=$6::numeric AND k.rate_limit_7d=$7::numeric
  FROM harness_employees e JOIN api_keys k ON k.id=e.api_key_id
- JOIN users u ON u.id=e.owner_id AND u.status='active' AND u.deleted_at IS NULL
+ JOIN users u ON u.id=e.owner_id AND u.applications_enabled AND u.status='active' AND u.deleted_at IS NULL
+ JOIN harness_access_applications h ON h.user_id=u.id AND h.status='approved'
  JOIN user_allowed_groups a ON a.user_id=u.id AND a.group_id=e.group_id
  JOIN groups g ON g.id=a.group_id AND g.status='active' AND g.deleted_at IS NULL
  WHERE e.id=$1 AND e.owner_id=$2 AND e.status<>'deleted' AND e.group_id=$3
  AND g.is_exclusive AND g.platform=$8 AND g.subscription_type=$9
  AND k.user_id=e.owner_id AND k.group_id=e.group_id AND k.deleted_at IS NULL
- AND`+desktopkeys.Unissued+` FOR UPDATE OF e,k FOR SHARE OF u,a,g`, id, owner, b.groupID,
+ AND`+desktopkeys.Unissued+` FOR UPDATE OF e,k FOR SHARE OF u,h,a,g`, id, owner, b.groupID,
 		expected.Quota, expected.RateLimit5h, expected.RateLimit1d, expected.RateLimit7d,
 		service.PlatformComposite, service.SubscriptionTypeStandard)
 	if err != nil {

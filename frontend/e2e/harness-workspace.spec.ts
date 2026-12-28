@@ -168,7 +168,7 @@ for (const theme of ['light', 'dark'] as const) {
       await peer.evaluate(profile => {
         localStorage.setItem('auth_user', JSON.stringify(profile))
         localStorage.setItem('auth_token', 'replacement-fixture')
-      }, { ...user, id: user.id + 1 })
+      }, { ...user, id: user.id + 1, applications_enabled: false })
       await expect(page).toHaveURL('/dashboard')
       await expect(workspace).toHaveCount(0)
       await expect(page.locator('a[href="/harness"], [data-testid="harness-inbox"]')).toHaveCount(0)
@@ -227,12 +227,17 @@ for (const result of ['transient', 'revoked', 'inbox-denied'] as const) {
     const pending = hold()
     let waiting = false
     const inbox = result === 'inbox-denied'
+    const disabledUser = { ...user, applications_enabled: false }
+    if (result === 'revoked') {
+      await page.route(url => url.pathname === '/api/v1/user/profile', route =>
+        route.fulfill({ json: { code: 0, data: disabledUser } }))
+    }
     await page.route(url => url.pathname === (inbox ? owner + 'requests' : '/api/v1/auth/me'), async route => {
       waiting = true
       await pending.wait
       if (inbox) return route.fulfill({ status: 403, json: { code: 'MANAGED_OWNER_DENIED' } })
       if (result === 'transient') return route.fulfill({ status: 503, json: { code: 'SERVICE_UNAVAILABLE' } })
-      return route.fulfill({ json: { code: 0, data: user } })
+      return route.fulfill({ json: { code: 0, data: disabledUser } })
     }, { times: 1 })
     try {
       await page.clock.fastForward(inbox ? 6000 : 61000)
@@ -244,14 +249,19 @@ for (const result of ['transient', 'revoked', 'inbox-denied'] as const) {
     }
     await expect(page.getByTestId('harness-page')).toHaveCount(0)
     await expect(page.getByTestId('harness-employee-form')).toHaveCount(0)
-    await expect(page.locator('a[href="/harness"], [data-testid="harness-inbox"]')).toHaveCount(0)
+    await expect(page.getByTestId('harness-inbox')).toHaveCount(0)
     if (result === 'transient') {
       await expect(page).toHaveURL('/harness')
+      await expect(page.locator('a[href="/harness"], [data-testid="harness-application"]')).toHaveCount(0)
       await page.getByTestId('harness-recheck').getByRole('button').click()
       await page.getByTestId('harness-add-employee').click()
       await expect(page.getByTestId('harness-employee-name')).toHaveValue('')
+    } else if (inbox) {
+      await expect(page.getByTestId('harness-application').getByRole('textbox')).toHaveValue('')
+      await expect(page.getByTestId('harness-recheck')).toHaveCount(0)
     } else {
       await expect(page).toHaveURL('/dashboard')
+      await expect(page.locator('#nav-section-apps, a[href="/harness"], [data-testid="harness-application"]')).toHaveCount(0)
       await expect(page.getByTestId('harness-recheck')).toHaveCount(0)
     }
     expect(await hasStoredHarnessOwner(page)).toBe(false)
@@ -350,7 +360,8 @@ for (const outcome of ['denied', 'access-unavailable', 'committed-then-denied'] 
     await page.getByTestId('harness-add-employee').click()
     await fillEmployee(page)
     await page.getByTestId('harness-employee-save').click()
-    await expect(page).toHaveURL('/dashboard')
+    await expect(page.getByTestId('harness-application').getByRole('textbox')).toHaveValue('')
+    await expect(page.getByTestId('harness-inbox')).toHaveCount(0)
     await expect(page.getByTestId('harness-employee-form')).toHaveCount(0)
     await expect(page.getByTestId('harness-page')).toHaveCount(0)
     await expect(page.getByTestId('harness-recheck')).toHaveCount(0)

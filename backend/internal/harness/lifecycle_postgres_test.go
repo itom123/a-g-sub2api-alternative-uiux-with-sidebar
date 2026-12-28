@@ -98,6 +98,16 @@ func localHarnessDatabase(t *testing.T, beforeDeviceKeys ...func(*sql.DB)) *sql.
 	require.NoError(t, err)
 	_, err = db.Exec(string(migration))
 	require.NoError(t, err)
+	applicationAccess, err := os.ReadFile(filepath.Join("..", "..", "migrations", "914_fork_application_access.sql"))
+	require.NoError(t, err)
+	_, err = db.Exec(string(applicationAccess))
+	require.NoError(t, err)
+	applications, err := os.ReadFile(filepath.Join("..", "..", "migrations", "915_fork_harness_access_applications.sql"))
+	require.NoError(t, err)
+	_, err = db.Exec(string(applications))
+	require.NoError(t, err)
+	_, err = db.Exec("INSERT INTO harness_access_applications(user_id,status) VALUES(1,'approved')")
+	require.NoError(t, err)
 	// The migration is restart-safe.
 	_, err = db.Exec(string(migration))
 	require.NoError(t, err)
@@ -368,12 +378,17 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	other, err := b.OwnerSnapshot(t.Context(), 2)
 	require.ErrorIs(t, err, Denied)
 	require.Nil(t, other)
-	// Only the independently admitted owner receives this fixture membership.
+	// Membership and approval are independent. Both must be current.
 	_, err = db.Exec("INSERT INTO user_allowed_groups(user_id,group_id) VALUES(2,31)")
 	require.NoError(t, err)
 	otherOwner := *b
-	otherOwner.owners = parseOwnerIDs("2")
 	otherOwner.keys = &fixtureKeys{key: &service.APIKey{UserID: 2}, group: group}
+	application, err := otherOwner.RequestApplication(t.Context(), 2, "Fixture owner")
+	require.NoError(t, err)
+	require.False(t, otherOwner.OwnerEligible(t.Context(), 2))
+	require.ErrorIs(t, otherOwner.lockOwner(t.Context(), db, 2), AccessUnavailable)
+	_, err = otherOwner.ReviewApplication(t.Context(), 2, 1, "approve", application.Revision)
+	require.NoError(t, err)
 	require.NoError(t, otherOwner.lockOwner(t.Context(), db, 2))
 	other, err = otherOwner.OwnerSnapshot(t.Context(), 2)
 	require.NoError(t, err)
@@ -398,7 +413,7 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 		require.ErrorIs(t, err, Denied)
 		group.IsExclusive = true
 		disabled := *b
-		disabled.owners = nil
+		disabled.groupID = 0
 		require.False(t, disabled.Enabled())
 		require.ErrorIs(t, accessFixture(t, &disabled, k1, s1.AccessToken), AccessUnavailable)
 		third, k3 := pairFixture(t, b, employee, "Retirement")
@@ -515,11 +530,14 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	t.Run("approved_pairing_cannot_release_after_owner_loss", func(t *testing.T) {
 		poll := PairPoll{ID: oldTicket.ID, Token: oldTicket.PollToken}
 		body := jsonFixture(t, poll)
-		disabled := *b
-		disabled.owners = parseOwnerIDs("2")
-		status, err := disabled.PairStatus(t.Context(), signedFixture(t, &disabled, k2, "POST", BasePath+"/device/pair-status", body), body, poll)
+		_, err := db.Exec("UPDATE harness_access_applications SET status='revoked' WHERE user_id=1")
+		require.NoError(t, err)
+		status, err := b.PairStatus(t.Context(), signedFixture(t, b, k2, "POST", BasePath+"/device/pair-status", body), body, poll)
 		require.ErrorIs(t, err, AccessUnavailable)
 		require.Nil(t, status)
+		require.ErrorIs(t, b.lockOwner(t.Context(), db, 1), AccessUnavailable)
+		_, err = db.Exec("UPDATE harness_access_applications SET status='approved' WHERE user_id=1")
+		require.NoError(t, err)
 		_, err = db.Exec("DELETE FROM user_allowed_groups WHERE user_id=1 AND group_id=31")
 		require.NoError(t, err)
 		enrollment, err := b.RedeemPair(t.Context(), signedFixture(t, b, k2, "POST", BasePath+"/device/pair-redeem", body), body, poll)

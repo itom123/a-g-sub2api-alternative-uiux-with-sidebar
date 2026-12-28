@@ -1669,3 +1669,17 @@ Owner, 26 December 2026. `usage_pace_priority.go`; the switch is 系统设置 �
 - The number and its mark are written in one update. Apart, the number would look like one set by hand.
 - Do not judge the rule by what is left over at a reset. That follows from the demand. Judge it by how long accounts stand empty (`TestAutoPriorityEvensOutAWeek`).
 - Guard: `usage_pace_priority_test.go`.
+
+## 52. The model tables count by the final model
+
+28 December 2026. A request has three names: the one that was asked for, the one that was sent upstream, and the route between them. The admin dashboard and the statistics window of an account showed only the first. A mapped request hid the model that answered it.
+
+- Both tables start with the final model (`upstream`). A switch in the title card shows the other two. The words are those of the chart (`usage.requestedModel`, `usage.upstreamModel`, `usage.mapping`): longer words are cut in English at 1024 px.
+- `GET /admin/dashboard/snapshot-v2` takes `model_source` (`requested`, `upstream`, `mapping`). Without it the answer is as before (`requested`). The name is part of the cache key.
+- `GET /admin/accounts/:id/stats` gives `upstream_models` and `mapping_models` beside `models`.
+- A model in the window of an account opens the users of that account and of the same days. Before, it opened those of all accounts.
+- Totals and billing are not touched. The usage page and the customer pages keep their own rule.
+
+**Rules that a merge can break without an error**
+- Do not take out `ModelSource` from `dashboardSnapshotV2CacheKey`. One name would then answer for another.
+- Guards: `dashboard_handler_request_type_test.go`, `DashboardView.spec.ts`, `AccountStatsModal.spec.ts`, `ModelDistributionChart.spec.ts`, `e2e/final-model.spec.ts`.
