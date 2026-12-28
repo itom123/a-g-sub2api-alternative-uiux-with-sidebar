@@ -162,7 +162,7 @@ func (b *Broker) AdminApplications(c *gin.Context) {
 			fail(c, Unavailable)
 			return
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 		out := make([]gin.H, 0)
 		for rows.Next() {
 			var uid, revision int64
