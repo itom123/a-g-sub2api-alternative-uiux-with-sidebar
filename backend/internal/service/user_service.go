@@ -118,6 +118,7 @@ type UserUpdateFields struct {
 	AllowedGroups bool
 	// RestrictPublicGroups 覆盖 restrict_public_groups 列。
 	RestrictPublicGroups        bool
+	ApplicationsEnabled         bool
 	BalanceOverflowAdminAllowed bool
 	BalanceOverflowEnabled      bool
 }

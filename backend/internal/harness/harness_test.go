@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
@@ -53,21 +54,26 @@ func (f *fixtureKeys) DesktopIdentity(_ context.Context, owner, group int64) (in
 
 func TestHarnessPrivateOwnerAdmissionRequiresCurrentExclusiveMembership(t *testing.T) {
 	b, _ := proofFixture(t)
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+	b.db = db
+	eligible := func(uid int64, approved bool) bool {
+		mock.ExpectQuery("JOIN harness_access_applications").WithArgs(uid).
+			WillReturnRows(sqlmock.NewRows([]string{"approved"}).AddRow(approved))
+		return b.OwnerEligible(t.Context(), uid)
+	}
 	group := &service.Group{ID: 31, Status: service.StatusActive, Platform: service.PlatformComposite,
 		IsExclusive: true, SubscriptionType: service.SubscriptionTypeStandard}
 	keys := &fixtureKeys{key: &service.APIKey{UserID: 1}, group: group}
 	b.keys = keys
 	for _, raw := range []string{"", "0", "-1", "01", "+1", "1, 2", "1,", "1,1", "1,x", "9007199254740992", strings.Repeat("1", 1025)} {
-		b.owners = parseOwnerIDs(raw)
-		require.False(t, b.Enabled())
-		require.False(t, b.OwnerEligible(t.Context(), 1))
+		require.Empty(t, parseOwnerIDs(raw))
 	}
-	b.owners = parseOwnerIDs("1,3")
-	require.True(t, b.OwnerEligible(t.Context(), 1))
-	require.False(t, b.OwnerEligible(t.Context(), 3), "private admission alone is insufficient")
-	b.owners = parseOwnerIDs("3")
-	require.False(t, b.OwnerEligible(t.Context(), 1), "group access alone is insufficient")
-	b.owners = parseOwnerIDs("1")
+	require.Len(t, parseOwnerIDs("1,3"), 2)
+	require.True(t, eligible(1, true))
+	require.False(t, eligible(3, true), "private admission alone is insufficient")
+	require.False(t, eligible(1, false), "group access alone is insufficient")
 	for _, change := range []func(*service.Group){
 		func(g *service.Group) { g.Status = "disabled" },
 		func(g *service.Group) { g.IsExclusive = false },
@@ -78,10 +84,11 @@ func TestHarnessPrivateOwnerAdmissionRequiresCurrentExclusiveMembership(t *testi
 		changed := *group
 		change(&changed)
 		keys.group = &changed
-		require.False(t, b.OwnerEligible(t.Context(), 1))
+		require.False(t, eligible(1, true))
 	}
 	keys.group = nil
-	require.False(t, b.OwnerEligible(t.Context(), 1))
+	require.False(t, eligible(1, true))
+	require.NoError(t, mock.ExpectationsWereMet())
 }
 
 func proofFixture(t *testing.T) (*Broker, ed25519.PrivateKey) {
@@ -91,7 +98,7 @@ func proofFixture(t *testing.T) (*Broker, ed25519.PrivateKey) {
 	t.Cleanup(func() { _ = client.Close() })
 	_, private, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
-	return &Broker{db: &sql.DB{}, cache: client, keys: &fixtureKeys{}, groupID: 31, owners: parseOwnerIDs("1"), pepper: strings.Repeat("synthetic-test-pepper-", 2), now: time.Now}, private
+	return &Broker{db: &sql.DB{}, cache: client, keys: &fixtureKeys{}, groupID: 31, pepper: strings.Repeat("synthetic-test-pepper-", 2), now: time.Now}, private
 }
 
 func fixturePublic(t *testing.T, private ed25519.PrivateKey) ed25519.PublicKey {

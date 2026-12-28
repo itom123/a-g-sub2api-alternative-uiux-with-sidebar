@@ -6,6 +6,7 @@ import type { PromptAuditConfig, PromptAuditRuntime } from '../src/features/prom
 
 export const user = {
   id: 42, username: 'Account fixture', email: 'account@example.invalid', role: 'user',
+  applications_enabled: true,
   balance: 100, frozen_balance: 10, concurrency: 5, status: 'active', allowed_groups: [],
   balance_notify_enabled: false, balance_notify_threshold: 10, balance_notify_extra_emails: [],
   created_at: '2026-01-01T09:00:00Z', updated_at: '2026-01-01T09:00:00Z',
@@ -345,6 +346,8 @@ export function response(path: string): unknown {
   if (path === '/glaud/storage') return { used_bytes: 0, limit_bytes: 4294967296, recordings: 0, recording_limit: 200 }
   if (path === '/admin/glaud/health') return { worker_configured: false, worker_reachable: false, engine_running: null, last_cleanup_at: null, last_reconciled_at: null, pending_purges: 0, usage: null, limits: null }
   if (path === '/admin/glaud') return { enabled: true, approved: 0, pending: 0, total: 0, page: 1, page_size: 20, entries: [] }
+  if (path === '/admin/harness/applications') return []
+  if (path === '/harness/application') return { revision: 0, status: 'none', reason: '' }
   if (path === '/openclaw/lifecycle') return { can_create: true, self_service_enabled: true, hub_name: 'Claw Hub I' }
   if (/\/openclaw\/(instances|catalog|access-requests)$/.test(path)) return empty
   if (path === '/admin/openclaw/members') return { items: [] }

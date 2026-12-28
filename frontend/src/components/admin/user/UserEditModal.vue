@@ -74,6 +74,9 @@
               v-model="form.balance_overflow_admin_allowed" data-test="balance-overflow-admin-toggle"
             />
           </SettingRow>
+          <SettingRow class="ag-wide" :label="t('admin.users.form.applicationsEnabled')" :hint="t('admin.users.form.applicationsEnabledHint')" :control-id="`${fieldId}-switch-applications-enabled`">
+            <Toggle :id="`${fieldId}-switch-applications-enabled`" compact :aria-label="t('admin.users.form.applicationsEnabled')" v-model="form.applications_enabled" />
+          </SettingRow>
         </SetSection>
         <UserAttributeForm v-model="form.customAttributes" :user-id="user?.id" :title="t('admin.users.sections.attributes')" />
       </div>
@@ -129,12 +132,13 @@ const form = reactive({
   concurrency: 1,
   rpm_limit: 0,
   balance_overflow_admin_allowed: true,
+  applications_enabled: false,
   customAttributes: {} as UserAttributeValuesMap
 })
 
 watch(() => props.user, (u) => {
   if (u) {
-    Object.assign(form, { email: u.email, password: '', username: u.username || '', notes: u.notes || '', role: u.role || 'user', concurrency: u.concurrency, rpm_limit: u.rpm_limit ?? 0, balance_overflow_admin_allowed: u.balance_overflow_admin_allowed ?? true, customAttributes: {} })
+    Object.assign(form, { email: u.email, password: '', username: u.username || '', notes: u.notes || '', role: u.role || 'user', concurrency: u.concurrency, rpm_limit: u.rpm_limit ?? 0, balance_overflow_admin_allowed: u.balance_overflow_admin_allowed ?? true, applications_enabled: u.applications_enabled ?? false, customAttributes: {} })
     passwordCopied.value = false
   }
 }, { immediate: true })
@@ -165,7 +169,7 @@ const handleUpdateUser = async () => {
   const userId = props.user.id
   submitting.value = true
   try {
-    const data: any = { email: form.email, username: form.username, notes: form.notes, role: form.role, concurrency: form.concurrency, rpm_limit: form.rpm_limit, balance_overflow_admin_allowed: form.balance_overflow_admin_allowed }
+    const data: any = { email: form.email, username: form.username, notes: form.notes, role: form.role, concurrency: form.concurrency, rpm_limit: form.rpm_limit, balance_overflow_admin_allowed: form.balance_overflow_admin_allowed, applications_enabled: form.applications_enabled }
     if (form.password.trim()) data.password = form.password.trim()
     // 提升为管理员属敏感操作：后端返回 STEP_UP_REQUIRED 时弹 TOTP 验证并重试
     await stepUp.run(() => adminAPI.users.update(userId, data))

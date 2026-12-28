@@ -24,6 +24,7 @@ vi.mock('@/api', () => ({
 
 const fakeUser = {
   id: 1,
+  applications_enabled: true,
   username: 'testuser',
   email: 'test@example.com',
   role: 'user' as const,

@@ -996,6 +996,7 @@ func userEntityToService(u *dbent.User) *service.User {
 		TotpEnabledAt:               u.TotpEnabledAt,
 		BalanceNotifyEnabled:        u.BalanceNotifyEnabled,
 		RestrictPublicGroups:        u.RestrictPublicGroups,
+		ApplicationsEnabled:         u.ApplicationsEnabled,
 		BalanceOverflowAdminAllowed: u.BalanceOverflowAdminAllowed,
 		BalanceOverflowEnabled:      u.BalanceOverflowEnabled,
 		BalanceNotifyThresholdType:  u.BalanceNotifyThresholdType,

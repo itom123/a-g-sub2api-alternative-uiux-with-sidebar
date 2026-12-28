@@ -1865,6 +1865,7 @@ var (
 		{Name: "last_login_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "last_active_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "restrict_public_groups", Type: field.TypeBool, Default: false},
+		{Name: "applications_enabled", Type: field.TypeBool, Default: false},
 		{Name: "balance_overflow_admin_allowed", Type: field.TypeBool, Default: true},
 		{Name: "balance_overflow_enabled", Type: field.TypeBool, Default: true},
 		{Name: "balance_notify_enabled", Type: field.TypeBool, Default: true},

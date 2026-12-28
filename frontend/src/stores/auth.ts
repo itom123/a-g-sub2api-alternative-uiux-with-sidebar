@@ -112,7 +112,11 @@ export const useAuthStore = defineStore('auth', () => {
   // removed. It never grants access, participates in routing in, or persists.
   const harnessRecheckNeeded = ref(false)
   const harnessOwnerId = computed(() =>
-    isAuthenticated.value && user.value?.id === admittedOwner.value ? admittedOwner.value : null)
+    isAuthenticated.value && user.value?.id === admittedOwner.value && user.value?.applications_enabled === true
+      ? admittedOwner.value : null)
+  const harnessApplicantId = computed(() =>
+    isAuthenticated.value && user.value?.applications_enabled === true && !harnessOwnerId.value && !harnessRecheckNeeded.value
+      ? user.value.id : null)
   let session = 0
   let profile = 0
   let admission = 0
@@ -670,6 +674,7 @@ export const useAuthStore = defineStore('auth', () => {
     // Computed
     isAuthenticated,
     harnessOwnerId,
+    harnessApplicantId,
     harnessRecheckNeeded,
     awaitHarnessOwner,
     clearHarnessOwner,

@@ -101,17 +101,22 @@ func RegisterUserRoutes(
 		}
 
 		if h.Glaud != nil {
-			glaud := authenticated.Group("/glaud", h.GlaudSession.RequireBrowserSession)
+			glaud := authenticated.Group("/glaud", h.User.RequireApplications, h.GlaudSession.RequireBrowserSession)
 			glaud.GET("/state", h.Glaud.State)
 			glaud.POST("/request", h.Glaud.Request)
 			glaud.PUT("/preferences", h.Glaud.Preferences)
 			h.GlaudMedia.Register(glaud)
 		}
+		if h.Harness != nil {
+			application := authenticated.Group("/harness/application", h.User.RequireApplications)
+			application.GET("", h.Harness.ApplicationHTTP)
+			application.POST("", h.Harness.ApplicationHTTP)
+		}
 
 		// OpenClaw tenant lifecycle and connection records. Every handler scopes
 		// its query by the authenticated user; no tenant path or credential is
 		// accepted from the browser.
-		openClaw := authenticated.Group("/openclaw")
+		openClaw := authenticated.Group("/openclaw", h.User.RequireApplications)
 		if h.GlaudSession != nil {
 			openClaw.Use(h.GlaudSession.RequireBrowserSession)
 		}

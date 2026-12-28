@@ -10,7 +10,7 @@ vi.mock('@/api', () => ({
 }))
 vi.mock('@/api/harness', () => ({ getHarnessCapabilities: api.caps, getHarnessInbox: api.inbox }))
 
-const profile = { id: 22, role: 'user' }
+const profile = { id: 22, role: 'user', applications_enabled: true }
 const capabilities = { enabled: true, protocol: 1, client_protocol_min: 1, pin_digits: 8, approval_poll_seconds: 5 }
 async function open() {
   const auth = useAuthStore()

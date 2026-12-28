@@ -79,8 +79,9 @@ describe('AppSidebar account usage entry', () => {
 })
 
 describe('AppSidebar Telegram entry', () => {
-  it('only includes the Harness navigation entry with private owner access', () => {
-    expect(componentSource).toContain("...(authStore.harnessOwnerId ? [{ path: '/harness'")
+  it('gates the Applications section on the admin or user access switch', () => {
+    expect(componentSource).toContain('const applicationsEnabled = computed(() => authStore.isAdmin || authStore.user?.applications_enabled === true)')
+    expect(componentSource).toContain("...(applicationsEnabled.value ? [{ path: '/harness'")
   })
 
   it('shows the user Telegram page only while the site bot is on', () => {

@@ -31,7 +31,7 @@ func legacyLocation(previous, employee string, group int64) string {
 // same transaction. A rewrite or logical restore can lose that corroboration,
 // in which case the optional hint is omitted and normal access is unaffected.
 func (b *Broker) historyLocator(ctx context.Context, d *deviceRecord, e *employeeRecord, token string) string {
-	if d.Generation == "" || e.GroupID != b.groupID || !b.admitted(e.OwnerID) || !validToken(token, "hga1.") {
+	if d.Generation == "" || e.GroupID != b.groupID || !b.Enabled() || !validToken(token, "hga1.") {
 		return ""
 	}
 	// This optional lookup must not hold up the signed allowance indefinitely.
@@ -50,7 +50,8 @@ func (b *Broker) historyLocator(ctx context.Context, d *deviceRecord, e *employe
    AND a.action='device.key.rotated' AND a.created_at=k.issued_at
  WHERE k.id=$1 AND k.employee_id=$2 AND k.device_id=$3 AND k.owner_id=$4 AND k.group_id=$5 AND k.billing_key_id=$6
  AND EXISTS (SELECT 1 FROM users u JOIN user_allowed_groups m ON m.user_id=u.id JOIN groups g ON g.id=m.group_id
-   WHERE u.id=e.owner_id AND g.id=e.group_id AND u.status='active' AND u.deleted_at IS NULL
+   JOIN harness_access_applications h ON h.user_id=u.id AND h.status='approved'
+   WHERE u.id=e.owner_id AND g.id=e.group_id AND u.applications_enabled AND u.status='active' AND u.deleted_at IS NULL
    AND g.status='active' AND g.deleted_at IS NULL AND g.is_exclusive AND g.platform=$9 AND g.subscription_type=$10)
  AND EXISTS (SELECT 1 FROM api_keys bill WHERE bill.id=k.billing_key_id AND bill.user_id=e.owner_id
    AND bill.group_id=e.group_id AND bill.deleted_at IS NULL AND (bill.expires_at IS NULL OR bill.expires_at>NOW())
