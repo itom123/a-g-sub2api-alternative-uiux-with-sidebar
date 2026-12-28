@@ -109,6 +109,11 @@ func RegisterAdminRoutes(
 			members.POST("/revoke", h.Glaud.Revoke)
 			members.POST("/retry-email", h.Glaud.RetryEmail)
 		}
+		if h.Harness != nil {
+			harness := admin.Group("/harness/applications")
+			harness.GET("", h.Harness.AdminApplications)
+			harness.POST("/decision", h.Harness.AdminApplications)
+		}
 
 		// OpenClaw customer fleet oversight and deletion
 		openClaw := admin.Group("/openclaw")

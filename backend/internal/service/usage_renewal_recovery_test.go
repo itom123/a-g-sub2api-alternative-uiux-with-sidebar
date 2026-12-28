@@ -5,6 +5,7 @@ package service
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -90,6 +91,32 @@ func (u *renewalUpstreamStub) QueryUsage(context.Context, int64) (*OpenAIQuotaUs
 func (u *renewalUpstreamStub) GetUsage(context.Context, int64, ...bool) (*UsageInfo, error) {
 	u.calls++
 	return u.claude, u.err
+}
+
+type testUsageRenewalTimer struct {
+	ch chan time.Time
+}
+
+func (t testUsageRenewalTimer) C() <-chan time.Time { return t.ch }
+func (testUsageRenewalTimer) Stop()                 {}
+
+func TestUsageRenewalStartRunsEachPassAfterCompletion(t *testing.T) {
+	service, _, _ := newRenewalService(limitedAccount(PlatformOpenAI), &renewalUpstreamStub{})
+	var passes atomic.Int32
+	ticker := testUsageRenewalTimer{ch: make(chan time.Time, 3)}
+	service.timerFactory = func(time.Duration) usageRenewalTimer { return ticker }
+	service.tickFn = func(context.Context) { passes.Add(1) }
+
+	service.Start()
+	require.Eventually(t, func() bool { return passes.Load() == 1 }, time.Second, time.Millisecond)
+	ticker.ch <- time.Time{}
+	require.Eventually(t, func() bool { return passes.Load() == 2 }, time.Second, time.Millisecond)
+	ticker.ch <- time.Time{}
+	require.Eventually(t, func() bool { return passes.Load() == 3 }, time.Second, time.Millisecond)
+	service.Stop()
+	ticker.ch <- time.Time{}
+	time.Sleep(10 * time.Millisecond)
+	require.Equal(t, int32(3), passes.Load())
 }
 
 func openAIUsageAt(fiveHour, sevenDay float64) *OpenAIQuotaUsage {

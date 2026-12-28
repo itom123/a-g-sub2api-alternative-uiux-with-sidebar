@@ -1139,9 +1139,15 @@ func (r *usageLogRepository) GetAccountUsageStats(ctx context.Context, accountID
 		}
 	}
 
-	models, err := r.GetModelStatsWithFilters(ctx, startTime, endTime, 0, 0, accountID, 0, nil, nil, nil)
-	if err != nil {
-		models = []ModelStat{}
+	// The same requests by each of their names: an account serves the final model, which a mapping hides from the requested one.
+	modelsBySource := make(map[string][]ModelStat, 3)
+	for _, source := range []string{usagestats.ModelSourceRequested, usagestats.ModelSourceUpstream, usagestats.ModelSourceMapping} {
+		models, modelErr := r.GetModelStatsWithFiltersBySource(ctx, startTime, endTime, 0, 0, accountID, 0, nil, nil, nil, source)
+		if modelErr != nil {
+			logger.LegacyPrintf("repository.usage_log", "GetModelStatsWithFiltersBySource(%s) failed in GetAccountUsageStats: %v", source, modelErr)
+			models = []ModelStat{}
+		}
+		modelsBySource[source] = models
 	}
 	endpoints, endpointErr := r.GetEndpointStatsWithFilters(ctx, startTime, endTime, 0, 0, accountID, 0, "", nil, nil, nil)
 	if endpointErr != nil {
@@ -1157,7 +1163,9 @@ func (r *usageLogRepository) GetAccountUsageStats(ctx context.Context, accountID
 	resp = &AccountUsageStatsResponse{
 		History:           history,
 		Summary:           summary,
-		Models:            models,
+		Models:            modelsBySource[usagestats.ModelSourceRequested],
+		UpstreamModels:    modelsBySource[usagestats.ModelSourceUpstream],
+		MappingModels:     modelsBySource[usagestats.ModelSourceMapping],
 		Endpoints:         endpoints,
 		UpstreamEndpoints: upstreamEndpoints,
 	}

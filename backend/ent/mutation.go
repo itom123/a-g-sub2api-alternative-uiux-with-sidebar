@@ -51467,6 +51467,7 @@ type UserMutation struct {
 	last_login_at                  *time.Time
 	last_active_at                 *time.Time
 	restrict_public_groups         *bool
+	applications_enabled           *bool
 	balance_overflow_admin_allowed *bool
 	balance_overflow_enabled       *bool
 	balance_notify_enabled         *bool
@@ -52428,6 +52429,42 @@ func (m *UserMutation) OldRestrictPublicGroups(ctx context.Context) (v bool, err
 // ResetRestrictPublicGroups resets all changes to the "restrict_public_groups" field.
 func (m *UserMutation) ResetRestrictPublicGroups() {
 	m.restrict_public_groups = nil
+}
+
+// SetApplicationsEnabled sets the "applications_enabled" field.
+func (m *UserMutation) SetApplicationsEnabled(b bool) {
+	m.applications_enabled = &b
+}
+
+// ApplicationsEnabled returns the value of the "applications_enabled" field in the mutation.
+func (m *UserMutation) ApplicationsEnabled() (r bool, exists bool) {
+	v := m.applications_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldApplicationsEnabled returns the old "applications_enabled" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldApplicationsEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldApplicationsEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldApplicationsEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldApplicationsEnabled: %w", err)
+	}
+	return oldValue.ApplicationsEnabled, nil
+}
+
+// ResetApplicationsEnabled resets all changes to the "applications_enabled" field.
+func (m *UserMutation) ResetApplicationsEnabled() {
+	m.applications_enabled = nil
 }
 
 // SetBalanceOverflowAdminAllowed sets the "balance_overflow_admin_allowed" field.
@@ -53528,7 +53565,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 27)
+	fields := make([]string, 0, 28)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -53585,6 +53622,9 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.restrict_public_groups != nil {
 		fields = append(fields, user.FieldRestrictPublicGroups)
+	}
+	if m.applications_enabled != nil {
+		fields = append(fields, user.FieldApplicationsEnabled)
 	}
 	if m.balance_overflow_admin_allowed != nil {
 		fields = append(fields, user.FieldBalanceOverflowAdminAllowed)
@@ -53656,6 +53696,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.LastActiveAt()
 	case user.FieldRestrictPublicGroups:
 		return m.RestrictPublicGroups()
+	case user.FieldApplicationsEnabled:
+		return m.ApplicationsEnabled()
 	case user.FieldBalanceOverflowAdminAllowed:
 		return m.BalanceOverflowAdminAllowed()
 	case user.FieldBalanceOverflowEnabled:
@@ -53719,6 +53761,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldLastActiveAt(ctx)
 	case user.FieldRestrictPublicGroups:
 		return m.OldRestrictPublicGroups(ctx)
+	case user.FieldApplicationsEnabled:
+		return m.OldApplicationsEnabled(ctx)
 	case user.FieldBalanceOverflowAdminAllowed:
 		return m.OldBalanceOverflowAdminAllowed(ctx)
 	case user.FieldBalanceOverflowEnabled:
@@ -53876,6 +53920,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRestrictPublicGroups(v)
+		return nil
+	case user.FieldApplicationsEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetApplicationsEnabled(v)
 		return nil
 	case user.FieldBalanceOverflowAdminAllowed:
 		v, ok := value.(bool)
@@ -54152,6 +54203,9 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldRestrictPublicGroups:
 		m.ResetRestrictPublicGroups()
+		return nil
+	case user.FieldApplicationsEnabled:
+		m.ResetApplicationsEnabled()
 		return nil
 	case user.FieldBalanceOverflowAdminAllowed:
 		m.ResetBalanceOverflowAdminAllowed()

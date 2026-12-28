@@ -14,10 +14,10 @@ type Place = Pick<RouteLocationNormalizedLoaded, 'name' | 'query'>
 export const standsAlone = (route: Place): boolean => !route.name || ALONE.has(String(route.name))
 
 /** Pages of the shell that draw their own frame for now: the wall of Ops, a payment window, the harness and the plaza of a visitor. */
-export function drawsOwnFrame(route: Place, account: { isAuthenticated: boolean; harnessOwnerId: unknown }): boolean {
+export function drawsOwnFrame(route: Place, account: { isAuthenticated: boolean; harnessOwnerId: unknown; harnessApplicantId?: number | null }): boolean {
   if (route.name === 'AdminOps') return route.query.fullscreen === '1' || route.query.fullscreen === 'true'
   if (route.name === 'StripePayment') return Boolean(route.query.method)
-  if (route.name === 'Harness') return !account.harnessOwnerId
+  if (route.name === 'Harness') return !account.harnessOwnerId && !account.harnessApplicantId
   return route.name === 'ModelPlaza' && !account.isAuthenticated
 }
 

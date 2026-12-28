@@ -284,6 +284,20 @@ func (_c *UserCreate) SetNillableRestrictPublicGroups(v *bool) *UserCreate {
 	return _c
 }
 
+// SetApplicationsEnabled sets the "applications_enabled" field.
+func (_c *UserCreate) SetApplicationsEnabled(v bool) *UserCreate {
+	_c.mutation.SetApplicationsEnabled(v)
+	return _c
+}
+
+// SetNillableApplicationsEnabled sets the "applications_enabled" field if the given value is not nil.
+func (_c *UserCreate) SetNillableApplicationsEnabled(v *bool) *UserCreate {
+	if v != nil {
+		_c.SetApplicationsEnabled(*v)
+	}
+	return _c
+}
+
 // SetBalanceOverflowAdminAllowed sets the "balance_overflow_admin_allowed" field.
 func (_c *UserCreate) SetBalanceOverflowAdminAllowed(v bool) *UserCreate {
 	_c.mutation.SetBalanceOverflowAdminAllowed(v)
@@ -682,6 +696,10 @@ func (_c *UserCreate) defaults() error {
 		v := user.DefaultRestrictPublicGroups
 		_c.mutation.SetRestrictPublicGroups(v)
 	}
+	if _, ok := _c.mutation.ApplicationsEnabled(); !ok {
+		v := user.DefaultApplicationsEnabled
+		_c.mutation.SetApplicationsEnabled(v)
+	}
 	if _, ok := _c.mutation.BalanceOverflowAdminAllowed(); !ok {
 		v := user.DefaultBalanceOverflowAdminAllowed
 		_c.mutation.SetBalanceOverflowAdminAllowed(v)
@@ -786,6 +804,9 @@ func (_c *UserCreate) check() error {
 	}
 	if _, ok := _c.mutation.RestrictPublicGroups(); !ok {
 		return &ValidationError{Name: "restrict_public_groups", err: errors.New(`ent: missing required field "User.restrict_public_groups"`)}
+	}
+	if _, ok := _c.mutation.ApplicationsEnabled(); !ok {
+		return &ValidationError{Name: "applications_enabled", err: errors.New(`ent: missing required field "User.applications_enabled"`)}
 	}
 	if _, ok := _c.mutation.BalanceOverflowAdminAllowed(); !ok {
 		return &ValidationError{Name: "balance_overflow_admin_allowed", err: errors.New(`ent: missing required field "User.balance_overflow_admin_allowed"`)}
@@ -910,6 +931,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.RestrictPublicGroups(); ok {
 		_spec.SetField(user.FieldRestrictPublicGroups, field.TypeBool, value)
 		_node.RestrictPublicGroups = value
+	}
+	if value, ok := _c.mutation.ApplicationsEnabled(); ok {
+		_spec.SetField(user.FieldApplicationsEnabled, field.TypeBool, value)
+		_node.ApplicationsEnabled = value
 	}
 	if value, ok := _c.mutation.BalanceOverflowAdminAllowed(); ok {
 		_spec.SetField(user.FieldBalanceOverflowAdminAllowed, field.TypeBool, value)
@@ -1471,6 +1496,18 @@ func (u *UserUpsert) UpdateRestrictPublicGroups() *UserUpsert {
 	return u
 }
 
+// SetApplicationsEnabled sets the "applications_enabled" field.
+func (u *UserUpsert) SetApplicationsEnabled(v bool) *UserUpsert {
+	u.Set(user.FieldApplicationsEnabled, v)
+	return u
+}
+
+// UpdateApplicationsEnabled sets the "applications_enabled" field to the value that was provided on create.
+func (u *UserUpsert) UpdateApplicationsEnabled() *UserUpsert {
+	u.SetExcluded(user.FieldApplicationsEnabled)
+	return u
+}
+
 // SetBalanceOverflowAdminAllowed sets the "balance_overflow_admin_allowed" field.
 func (u *UserUpsert) SetBalanceOverflowAdminAllowed(v bool) *UserUpsert {
 	u.Set(user.FieldBalanceOverflowAdminAllowed, v)
@@ -1941,6 +1978,20 @@ func (u *UserUpsertOne) SetRestrictPublicGroups(v bool) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateRestrictPublicGroups() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateRestrictPublicGroups()
+	})
+}
+
+// SetApplicationsEnabled sets the "applications_enabled" field.
+func (u *UserUpsertOne) SetApplicationsEnabled(v bool) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetApplicationsEnabled(v)
+	})
+}
+
+// UpdateApplicationsEnabled sets the "applications_enabled" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateApplicationsEnabled() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateApplicationsEnabled()
 	})
 }
 
@@ -2600,6 +2651,20 @@ func (u *UserUpsertBulk) SetRestrictPublicGroups(v bool) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateRestrictPublicGroups() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateRestrictPublicGroups()
+	})
+}
+
+// SetApplicationsEnabled sets the "applications_enabled" field.
+func (u *UserUpsertBulk) SetApplicationsEnabled(v bool) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetApplicationsEnabled(v)
+	})
+}
+
+// UpdateApplicationsEnabled sets the "applications_enabled" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateApplicationsEnabled() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateApplicationsEnabled()
 	})
 }
 

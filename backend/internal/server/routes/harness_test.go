@@ -41,9 +41,15 @@ func TestHarnessOwnerRoutesRequirePrivateAdmissionBeforeExpiryAndStepUp(t *testi
 	client := redis.NewClient(&redis.Options{Addr: cache.Addr()})
 	defer func() { _ = client.Close() }()
 	t.Setenv("HARNESS_MANAGED_OWNER_IDS", "7")
+	mock.ExpectExec("INSERT INTO harness_access_applications").WithArgs(int64(7)).WillReturnResult(sqlmock.NewResult(0, 1))
 	keys := &harnessRouteKeys{}
 	broker := harness.New(db, client, keys, nil)
+	require.True(t, broker.Enabled())
 	uid := int64(8)
+	expectApproval := func(approved bool) {
+		mock.ExpectQuery("JOIN harness_access_applications").WithArgs(uid).
+			WillReturnRows(sqlmock.NewRows([]string{"approved"}).AddRow(approved))
+	}
 	stepUps := 0
 	step := func(c *gin.Context) {
 		stepUps++
@@ -75,13 +81,22 @@ func TestHarnessOwnerRoutesRequirePrivateAdmissionBeforeExpiryAndStepUp(t *testi
 		router.ServeHTTP(rec, request)
 		return rec.Code
 	}
+	expectApproval(false)
 	require.Equal(t, 403, get("/owner/state").Code)
+	expectApproval(false)
 	require.Equal(t, 403, get("/owner/requests").Code)
+	expectApproval(false)
 	require.Equal(t, 403, post("8"))
 	require.Zero(t, keys.checks)
 	uid = 7
+	mock.ExpectQuery("JOIN harness_access_applications").WithArgs(uid).WillReturnError(errors.New("approval unavailable"))
+	require.Equal(t, 403, post("7"), "a configured owner still needs a current approval")
+	require.Zero(t, keys.checks)
+	expectApproval(true)
 	require.Equal(t, 403, get("/owner/requests").Code, "public group is insufficient")
+	expectApproval(true)
 	require.Equal(t, 403, post("7"))
+	require.Equal(t, 2, keys.checks)
 	keys.exclusive = true
 	before := keys.checks
 	require.Equal(t, 403, get("/owner/state", "8").Code)
@@ -90,12 +105,15 @@ func TestHarnessOwnerRoutesRequirePrivateAdmissionBeforeExpiryAndStepUp(t *testi
 	require.Equal(t, before, keys.checks)
 	require.Equal(t, 403, post("8"))
 	require.Zero(t, stepUps)
+	expectApproval(true)
 	mock.ExpectExec("UPDATE harness_requests").WithArgs(uid).WillReturnError(errors.New("fixture database unavailable"))
 	rec := get("/owner/state")
 	require.Equal(t, 503, rec.Code)
 	require.NotContains(t, rec.Body.String(), "fixture database unavailable")
+	expectApproval(true)
 	mock.ExpectExec("UPDATE harness_requests").WithArgs(uid).WillReturnError(errors.New("fixture database unavailable"))
 	require.Equal(t, 503, get("/owner/requests", "7").Code)
+	expectApproval(true)
 	require.Equal(t, 400, post("7"))
 	require.Equal(t, 1, stepUps)
 	require.NoError(t, mock.ExpectationsWereMet())

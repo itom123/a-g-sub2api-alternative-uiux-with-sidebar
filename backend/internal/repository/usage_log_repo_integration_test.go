@@ -1619,6 +1619,36 @@ func (s *UsageLogRepoSuite) TestGetAccountUsageStats() {
 	s.Require().Len(resp.Models, 2)
 }
 
+// A request that is mapped to another model counts under each of its names, and under each of them once.
+func (s *UsageLogRepoSuite) TestGetAccountUsageStats_ModelsByEveryName() {
+	user := mustCreateUser(s.T(), s.client, &service.User{Email: "accroute@test.com"})
+	apiKey := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: user.ID, Key: "sk-accroute", Name: "k"})
+	account := mustCreateAccount(s.T(), s.client, &service.Account{Name: "acc-accroute"})
+	base := time.Date(2025, 1, 15, 0, 0, 0, 0, time.UTC)
+	final := "served-model"
+	for i, asked := range []string{"asked-model", "asked-model", "served-model"} {
+		_, err := s.repo.Create(s.ctx, &service.UsageLog{
+			UserID: user.ID, APIKeyID: apiKey.ID, AccountID: account.ID, RequestID: fmt.Sprintf("accroute-%d", i),
+			Model: final, RequestedModel: asked, UpstreamModel: &final,
+			InputTokens: 10, OutputTokens: 20, TotalCost: 0.1, ActualCost: 0.1, CreatedAt: base.Add(time.Duration(i+1) * time.Hour),
+		})
+		s.Require().NoError(err)
+	}
+
+	resp, err := s.repo.GetAccountUsageStats(s.ctx, account.ID, base, base.Add(24*time.Hour))
+	s.Require().NoError(err)
+	counts := func(models []usagestats.ModelStat) map[string]int64 {
+		out := map[string]int64{}
+		for _, model := range models {
+			out[model.Model] = model.Requests
+		}
+		return out
+	}
+	s.Require().Equal(map[string]int64{"asked-model": 2, "served-model": 1}, counts(resp.Models))
+	s.Require().Equal(map[string]int64{"served-model": 3}, counts(resp.UpstreamModels))
+	s.Require().Equal(map[string]int64{"asked-model -> served-model": 2, "served-model -> served-model": 1}, counts(resp.MappingModels))
+}
+
 func (s *UsageLogRepoSuite) TestGetAccountUsageStats_EmptyRange() {
 	account := mustCreateAccount(s.T(), s.client, &service.Account{Name: "acc-emptystats"})
 

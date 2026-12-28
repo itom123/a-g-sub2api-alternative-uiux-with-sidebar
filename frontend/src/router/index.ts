@@ -262,6 +262,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/admin/GlaudAdminView.vue'),
     meta: { requiresAuth: true, requiresAdmin: true, title: 'Glaud access', titleKey: 'glaud.adminTitle' }
   },
+  { path: '/admin/harness-applications', name: 'AdminHarnessApplications', component: () => import('@/views/admin/HarnessApplicationsView.vue'), meta: { requiresAuth: true, requiresAdmin: true, title: 'Harness applications', titleKey: 'harness.adminTitle' } },
   {
     path: '/batch-image',
     name: 'BatchImageGuide',
@@ -929,10 +930,16 @@ router.beforeEach(async (to, _from, next) => {
       return
     }
     await authStore.awaitHarnessOwner()
-    if (!authStore.harnessOwnerId) {
+    // The same route hosts the application form. Only the live owner signal opens the workspace.
+    if (!authStore.harnessOwnerId && !authStore.harnessApplicantId) {
       next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
       return
     }
+  }
+
+  if (['Connections', 'Glaud', 'BatchImageGuide'].includes(String(to.name)) && !authStore.isAdmin && authStore.user?.applications_enabled !== true) {
+    next('/dashboard')
+    return
   }
 
   // Admin navigation and search can show account and settings titles.
