@@ -14,6 +14,8 @@ const authStore = vi.hoisted(() => ({
   checkAuth: vi.fn(),
   awaitHarnessOwner: vi.fn(),
   harnessOwnerId: null as number | null,
+  harnessApplicantId: null as number | null,
+  user: undefined as { applications_enabled?: boolean } | undefined,
   isAuthenticated: true,
   isAdmin: false,
   isSimpleMode: false,
@@ -122,6 +124,8 @@ describe('feature route guard', () => {
     authStore.isAuthenticated = true
     authStore.isAdmin = false
     authStore.harnessOwnerId = null
+    authStore.harnessApplicantId = null
+    authStore.user = undefined
     authStore.awaitHarnessOwner.mockReset()
     authStore.isSimpleMode = false
     appStore.publicSettingsLoaded = false
@@ -141,7 +145,8 @@ describe('feature route guard', () => {
     expect(subscriptionAccess).not.toHaveBeenCalled()
   })
 
-  it('waits for the existing live owner signal before admitting a Harness deep link', async () => {
+  it('waits for the live profile before showing the application or owner workspace', async () => {
+    authStore.user = { applications_enabled: true }
     const pending = createDeferred<void>()
     authStore.awaitHarnessOwner.mockReturnValueOnce(pending.promise)
     const { navigation, next } = runGuard({}, '/harness')
@@ -151,6 +156,12 @@ describe('feature route guard', () => {
     await navigation
     expect(next).toHaveBeenCalledWith()
     expect(appStore.fetchPublicSettings).not.toHaveBeenCalled()
+
+    authStore.harnessOwnerId = null
+    authStore.harnessApplicantId = 1
+    const applicant = runGuard({}, '/harness')
+    await applicant.navigation
+    expect(applicant.next).toHaveBeenCalledWith()
   })
 
   it('waits for the first public-settings request before deciding payment access', async () => {
@@ -250,6 +261,7 @@ describe('subscription account access', () => {
     authStore.isAuthenticated = true
     authStore.isAdmin = false
     authStore.harnessOwnerId = null
+    authStore.harnessApplicantId = null
     authStore.awaitHarnessOwner.mockReset()
     authStore.isSimpleMode = false
     appStore.publicSettingsLoaded = true

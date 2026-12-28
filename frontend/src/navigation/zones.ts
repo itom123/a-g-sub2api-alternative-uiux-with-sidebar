@@ -80,6 +80,7 @@ const RULES: Rule[] = [
   { prefix: '/admin/plugins', section: 'upstream' },
   { prefix: '/admin/openclaw', section: 'apps' },
   { prefix: '/admin/glaud', section: 'apps' },
+  { prefix: '/admin/harness-applications', section: 'apps' },
   { prefix: '/admin/telegram', section: 'apps' },
   { prefix: '/admin/orders', section: 'revenue' },
   { prefix: '/admin/subscriptions', section: 'revenue' },

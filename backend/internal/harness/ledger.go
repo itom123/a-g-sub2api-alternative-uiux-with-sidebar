@@ -56,7 +56,7 @@ func (b *Broker) createLedgerEmployee(ctx context.Context, owner int64, in Emplo
 		limits = *in.Limits
 	}
 	issuer, ok := b.keys.(ledgerIssuer)
-	if !ok || b.client == nil || !b.admitted(owner) {
+	if !ok || b.client == nil || !b.Enabled() {
 		return "", Unavailable
 	}
 	tx, err := b.client.Tx(ctx)

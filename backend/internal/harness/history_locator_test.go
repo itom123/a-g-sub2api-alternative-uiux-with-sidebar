@@ -64,7 +64,8 @@ func seedLegacyHistory(t *testing.T, db *sql.DB) (ed25519.PrivateKey, string) {
 	id, _, err := publicDeviceID(encoded)
 	require.NoError(t, err)
 	token := "hgd1." + randomSecret()
-	_, err = db.Exec(`INSERT INTO users(id) VALUES(3);
+	_, err = db.Exec(`INSERT INTO users(id,applications_enabled) VALUES(3,TRUE);
+ INSERT INTO harness_access_applications(user_id,status) VALUES(3,'approved');
  INSERT INTO user_allowed_groups VALUES(3,31);
  INSERT INTO api_keys(id,user_id,group_id,name,status,created_at)
  VALUES(73,3,31,'Legacy fixture','active',NOW()-INTERVAL '31 days'),(74,3,31,'Other fixture','active',NOW()-INTERVAL '31 days')`)
@@ -87,7 +88,7 @@ func verifyLegacyHistory(t *testing.T, db *sql.DB, key ed25519.PrivateKey, token
 	b, fresh := proofFixture(t)
 	group := &service.Group{ID: 31, Name: "fixture composite", Platform: service.PlatformComposite,
 		Status: service.StatusActive, IsExclusive: true, SubscriptionType: service.SubscriptionTypeStandard}
-	b.db, b.owners = db, parseOwnerIDs("3")
+	b.db = db
 	b.keys = &fixtureKeys{group: group, key: &service.APIKey{ID: 73, UserID: 3, GroupID: &group.ID,
 		Group: group, Key: "SYNTHETIC_KEY_ONLY", Status: service.StatusActive}}
 	pin := PINEdit{PIN: "00123456"}

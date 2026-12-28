@@ -24,6 +24,26 @@ type UserHandler struct {
 	userPlatformQuotaRepo service.UserPlatformQuotaRepository
 }
 
+// RequireApplications gates the Applications navigation and APIs from the
+// current database-backed user switch. Administrators keep access for review.
+func (h *UserHandler) RequireApplications(c *gin.Context) {
+	if role, _ := middleware2.GetUserRoleFromContext(c); role == service.RoleAdmin {
+		c.Next()
+		return
+	}
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok || subject.UserID <= 0 {
+		middleware2.AbortWithError(c, 401, "AUTH_REQUIRED", "User not authenticated")
+		return
+	}
+	user, err := h.userService.GetByID(c.Request.Context(), subject.UserID)
+	if err != nil || !user.ApplicationsEnabled {
+		middleware2.AbortWithError(c, 403, "APPLICATIONS_ACCESS_REQUIRED", "Applications access is disabled")
+		return
+	}
+	c.Next()
+}
+
 // NewUserHandler creates a new UserHandler
 func NewUserHandler(
 	userService *service.UserService,

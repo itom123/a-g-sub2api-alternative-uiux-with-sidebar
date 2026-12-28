@@ -335,6 +335,20 @@ func (_u *UserUpdate) SetNillableRestrictPublicGroups(v *bool) *UserUpdate {
 	return _u
 }
 
+// SetApplicationsEnabled sets the "applications_enabled" field.
+func (_u *UserUpdate) SetApplicationsEnabled(v bool) *UserUpdate {
+	_u.mutation.SetApplicationsEnabled(v)
+	return _u
+}
+
+// SetNillableApplicationsEnabled sets the "applications_enabled" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableApplicationsEnabled(v *bool) *UserUpdate {
+	if v != nil {
+		_u.SetApplicationsEnabled(*v)
+	}
+	return _u
+}
+
 // SetBalanceOverflowAdminAllowed sets the "balance_overflow_admin_allowed" field.
 func (_u *UserUpdate) SetBalanceOverflowAdminAllowed(v bool) *UserUpdate {
 	_u.mutation.SetBalanceOverflowAdminAllowed(v)
@@ -1113,6 +1127,9 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.RestrictPublicGroups(); ok {
 		_spec.SetField(user.FieldRestrictPublicGroups, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ApplicationsEnabled(); ok {
+		_spec.SetField(user.FieldApplicationsEnabled, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.BalanceOverflowAdminAllowed(); ok {
 		_spec.SetField(user.FieldBalanceOverflowAdminAllowed, field.TypeBool, value)
@@ -2062,6 +2079,20 @@ func (_u *UserUpdateOne) SetNillableRestrictPublicGroups(v *bool) *UserUpdateOne
 	return _u
 }
 
+// SetApplicationsEnabled sets the "applications_enabled" field.
+func (_u *UserUpdateOne) SetApplicationsEnabled(v bool) *UserUpdateOne {
+	_u.mutation.SetApplicationsEnabled(v)
+	return _u
+}
+
+// SetNillableApplicationsEnabled sets the "applications_enabled" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableApplicationsEnabled(v *bool) *UserUpdateOne {
+	if v != nil {
+		_u.SetApplicationsEnabled(*v)
+	}
+	return _u
+}
+
 // SetBalanceOverflowAdminAllowed sets the "balance_overflow_admin_allowed" field.
 func (_u *UserUpdateOne) SetBalanceOverflowAdminAllowed(v bool) *UserUpdateOne {
 	_u.mutation.SetBalanceOverflowAdminAllowed(v)
@@ -2870,6 +2901,9 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.RestrictPublicGroups(); ok {
 		_spec.SetField(user.FieldRestrictPublicGroups, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ApplicationsEnabled(); ok {
+		_spec.SetField(user.FieldApplicationsEnabled, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.BalanceOverflowAdminAllowed(); ok {
 		_spec.SetField(user.FieldBalanceOverflowAdminAllowed, field.TypeBool, value)

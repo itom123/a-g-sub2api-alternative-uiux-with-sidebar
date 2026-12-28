@@ -70,6 +70,7 @@ type CreateUserRequest struct {
 	RPMLimit                    int      `json:"rpm_limit"`
 	AllowedGroups               []int64  `json:"allowed_groups"`
 	RestrictPublicGroups        bool     `json:"restrict_public_groups"`
+	ApplicationsEnabled         bool     `json:"applications_enabled"`
 	BalanceOverflowAdminAllowed *bool    `json:"balance_overflow_admin_allowed"`
 	BalanceOverflowEnabled      *bool    `json:"balance_overflow_enabled"`
 }
@@ -88,6 +89,7 @@ type UpdateUserRequest struct {
 	Status                      string   `json:"status" binding:"omitempty,oneof=active disabled"`
 	AllowedGroups               *[]int64 `json:"allowed_groups"`
 	RestrictPublicGroups        *bool    `json:"restrict_public_groups"`
+	ApplicationsEnabled         *bool    `json:"applications_enabled"`
 	BalanceOverflowAdminAllowed *bool    `json:"balance_overflow_admin_allowed"`
 	BalanceOverflowEnabled      *bool    `json:"balance_overflow_enabled"`
 	// GroupRates 用户专属分组倍率配置
@@ -315,6 +317,7 @@ func (h *UserHandler) Create(c *gin.Context) {
 		RPMLimit:                    req.RPMLimit,
 		AllowedGroups:               req.AllowedGroups,
 		RestrictPublicGroups:        req.RestrictPublicGroups,
+		ApplicationsEnabled:         &req.ApplicationsEnabled,
 		BalanceOverflowAdminAllowed: req.BalanceOverflowAdminAllowed,
 		BalanceOverflowEnabled:      req.BalanceOverflowEnabled,
 		ActorAdminID:                getAdminIDFromContext(c),
@@ -377,6 +380,7 @@ func (h *UserHandler) Update(c *gin.Context) {
 		Status:                      req.Status,
 		AllowedGroups:               req.AllowedGroups,
 		RestrictPublicGroups:        req.RestrictPublicGroups,
+		ApplicationsEnabled:         req.ApplicationsEnabled,
 		BalanceOverflowAdminAllowed: req.BalanceOverflowAdminAllowed,
 		BalanceOverflowEnabled:      req.BalanceOverflowEnabled,
 		GroupRates:                  req.GroupRates,

@@ -155,6 +155,7 @@ func (r *userRepository) create(ctx context.Context, userIn *service.User, guard
 		SetNillableLastActiveAt(userIn.LastActiveAt).
 		SetRpmLimit(userIn.RPMLimit).
 		SetRestrictPublicGroups(userIn.RestrictPublicGroups).
+		SetApplicationsEnabled(userIn.ApplicationsEnabled).
 		// 新用户一律默认允许订阅额度用完后使用余额（注册、OAuth、邀请等创建路径都不设置这两个字段）；
 		// 管理员创建时显式关闭的，由 admin CreateUser 随后更新。
 		SetBalanceOverflowAdminAllowed(true).
@@ -324,6 +325,9 @@ func (r *userRepository) Update(ctx context.Context, userIn *service.User, field
 	}
 	if fields.RestrictPublicGroups {
 		updateOp = updateOp.SetRestrictPublicGroups(userIn.RestrictPublicGroups)
+	}
+	if fields.ApplicationsEnabled {
+		updateOp = updateOp.SetApplicationsEnabled(userIn.ApplicationsEnabled)
 	}
 	if fields.BalanceOverflowAdminAllowed {
 		updateOp = updateOp.SetBalanceOverflowAdminAllowed(userIn.BalanceOverflowAdminAllowed)
@@ -1630,6 +1634,7 @@ func applyUserEntityToService(dst *service.User, src *dbent.User) {
 	dst.LastActiveAt = src.LastActiveAt
 	dst.CreatedAt = src.CreatedAt
 	dst.UpdatedAt = src.UpdatedAt
+	dst.ApplicationsEnabled = src.ApplicationsEnabled
 	dst.BalanceOverflowAdminAllowed = src.BalanceOverflowAdminAllowed
 	dst.BalanceOverflowEnabled = src.BalanceOverflowEnabled
 }

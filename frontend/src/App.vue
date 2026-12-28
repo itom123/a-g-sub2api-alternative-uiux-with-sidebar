@@ -27,12 +27,12 @@ const announcementStore = useAnnouncementStore()
 const adminComplianceStore = useAdminComplianceStore()
 const adminSettingsStore = useAdminSettingsStore()
 
-watch(() => [route.name, authStore.harnessOwnerId, authStore.harnessRecheckNeeded] as const, async ([name, owner]) => {
-  if (name === 'Harness' && !owner) {
+watch(() => [route.name, authStore.harnessOwnerId, authStore.harnessApplicantId, authStore.harnessRecheckNeeded] as const, async ([name, owner, applicant]) => {
+  if (name === 'Harness' && !owner && !applicant) {
     // Private content disappears synchronously. A peer token rotation can
     // restore this same route after a fresh /auth/me starts during the event.
     await authStore.awaitHarnessOwner()
-    if (route.name !== 'Harness' || authStore.harnessOwnerId || (authStore.isAuthenticated && authStore.harnessRecheckNeeded)) return
+    if (route.name !== 'Harness' || authStore.harnessOwnerId || authStore.harnessApplicantId || authStore.harnessRecheckNeeded) return
     void router.replace(authStore.isAuthenticated ? (authStore.isAdmin ? '/admin/dashboard' : '/dashboard') : '/login')
   }
 }, { immediate: true })
@@ -101,6 +101,10 @@ watch(() => authStore.user?.id, (id, previous) => {
   subscriptionStore.clear()
   if (id != null && subscriptionFeatureEnabled.value) startSubscriptionSync()
 })
+
+watch(() => [route.name, authStore.user?.applications_enabled, authStore.isAdmin] as const, ([name, enabled, admin]) => {
+  if (['Connections', 'Glaud', 'BatchImageGuide'].includes(String(name)) && !admin && enabled !== true) void router.replace('/dashboard')
+}, { immediate: true })
 
 watch(subscriptionFeatureEnabled, (enabled) => {
   if (!authStore.isAuthenticated) return

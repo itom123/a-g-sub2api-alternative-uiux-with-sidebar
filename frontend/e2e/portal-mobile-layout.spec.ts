@@ -156,7 +156,14 @@ for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
       expect(saved?.platforms).toEqual(config.platforms)
       expect(saved?.ignored_error_categories).toEqual(config.ignored_error_categories)
       await expect(dialog.locator('.monitor-settings-floor button')).toBeDisabled()
-      await dialog.getByRole('button', { name: locale === 'zh' ? '关闭对话框' : 'Close modal' }).click()
+      const close = dialog.getByRole('button', { name: locale === 'zh' ? '关闭对话框' : 'Close modal' })
+      if (width < 480) {
+        const notice = page.locator('.ag-toast[data-type="success"]')
+        await expect(notice).toBeVisible()
+        const button = (await close.boundingBox())!
+        expect((await notice.boundingBox())!.y).toBeGreaterThanOrEqual(button.y + button.height)
+      }
+      await close.click()
       await expect(dialog).not.toBeVisible()
     })
   }

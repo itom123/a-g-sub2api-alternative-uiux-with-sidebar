@@ -66,7 +66,6 @@ type Broker struct {
 	cache   *redis.Client
 	keys    Keys
 	groupID int64
-	owners  map[int64]struct{}
 	cutover *time.Time
 	pepper  string
 	now     func() time.Time
@@ -74,8 +73,13 @@ type Broker struct {
 
 func New(db *sql.DB, cache *redis.Client, keys Keys, client *dbent.Client) *Broker {
 	gid, _ := strconv.ParseInt(os.Getenv("HARNESS_MANAGED_GROUP_ID"), 10, 64)
+	// Import existing owners once. A later review always takes precedence.
+	if db != nil {
+		for owner := range parseOwnerIDs(os.Getenv("HARNESS_MANAGED_OWNER_IDS")) {
+			_, _ = db.Exec("INSERT INTO harness_access_applications(user_id,status,reason) VALUES($1,'approved','migrated owner approval') ON CONFLICT(user_id) DO NOTHING", owner)
+		}
+	}
 	return &Broker{db: db, client: client, cache: cache, keys: keys, groupID: gid, cutover: desktopkeys.Cutover(),
-		owners: parseOwnerIDs(os.Getenv("HARNESS_MANAGED_OWNER_IDS")),
 		pepper: os.Getenv("HARNESS_MANAGED_PIN_PEPPER"), now: time.Now}
 }
 
@@ -84,8 +88,7 @@ func Provide(db *sql.DB, cache *redis.Client, keys *service.APIKeyService, clien
 	return New(db, cache, keys, client)
 }
 
-// Any malformed member disables admission for this entire process. Never log
-// or return the configured IDs. A reload requires replacing the instance.
+// A malformed list skips the entire import. Never log the configured IDs.
 func parseOwnerIDs(raw string) map[int64]struct{} {
 	if len(raw) == 0 || len(raw) > 1024 {
 		return nil
@@ -114,19 +117,18 @@ func (b *Broker) retirementReady() bool {
 
 func (b *Broker) Enabled() bool {
 	return b.retirementReady() && b.keys != nil && b.groupID > 0 && b.groupID <= 9007199254740991 &&
-		len(b.pepper) >= 32 && len(b.owners) > 0
-}
-
-func (b *Broker) admitted(uid int64) bool {
-	if !b.Enabled() {
-		return false
-	}
-	_, ok := b.owners[uid]
-	return ok
+		len(b.pepper) >= 32
 }
 
 func (b *Broker) ownerGroup(ctx context.Context, uid int64) *service.Group {
-	if !b.admitted(uid) {
+	if !b.Enabled() {
+		return nil
+	}
+	var approved bool
+	err := b.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users u
+ JOIN harness_access_applications h ON h.user_id=u.id AND h.status='approved'
+ WHERE u.id=$1 AND u.applications_enabled AND u.status='active' AND u.deleted_at IS NULL)`, uid).Scan(&approved)
+	if err != nil || !approved {
 		return nil
 	}
 	// For exclusive standard groups DesktopIdentity requires the current

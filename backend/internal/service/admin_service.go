@@ -174,6 +174,7 @@ type CreateUserInput struct {
 	RPMLimit                    int
 	AllowedGroups               []int64
 	RestrictPublicGroups        bool
+	ApplicationsEnabled         *bool
 	BalanceOverflowAdminAllowed *bool // nil = default (true)
 	BalanceOverflowEnabled      *bool // nil = default (true)
 	// ActorAdminID 执行本次操作的管理员ID(来自JWT)，仅用于权限敏感操作的审计日志。
@@ -193,6 +194,7 @@ type UpdateUserInput struct {
 	AllowedGroups *[]int64 // 使用指针区分"未提供"和"设置为空数组"
 	// RestrictPublicGroups 指针区分"未提供"和"显式开关"。
 	RestrictPublicGroups        *bool
+	ApplicationsEnabled         *bool
 	BalanceOverflowAdminAllowed *bool
 	BalanceOverflowEnabled      *bool
 	// GroupRates 用户专属分组倍率配置

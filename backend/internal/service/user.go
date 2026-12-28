@@ -27,6 +27,7 @@ type User struct {
 	// ones listed in AllowedGroups. False keeps the default, where every public
 	// group is bindable.
 	RestrictPublicGroups        bool
+	ApplicationsEnabled         bool
 	BalanceOverflowAdminAllowed bool
 	BalanceOverflowEnabled      bool
 	TokenVersion                int64 // Incremented on password change to invalidate existing tokens

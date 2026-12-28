@@ -31,6 +31,7 @@ type User struct {
 	BalanceNotifyExtraEmails    []NotifyEmailEntry `json:"balance_notify_extra_emails"`
 	BalanceOverflowEnabled      bool               `json:"balance_overflow_enabled"`
 	BalanceOverflowAdminAllowed bool               `json:"balance_overflow_admin_allowed"`
+	ApplicationsEnabled         bool               `json:"applications_enabled"`
 	TotalRecharged              float64            `json:"total_recharged"`
 
 	// RPMLimit 用户级每分钟请求数上限（0 = 不限制），仅在所用分组未设置 rpm_limit 时作为兜底生效。

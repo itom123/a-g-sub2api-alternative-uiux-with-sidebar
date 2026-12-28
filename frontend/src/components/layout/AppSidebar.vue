@@ -377,17 +377,19 @@ const flagBatchImageAccess = () => canUseBatchImage.value
 // it instead of "not approved" (owner, 6 December: OpenClaw 工作区 flashed to 申请 for ~50 ms on every click, and the
 // 用量小镇 entry blinked out). It is still re-checked in the background; only a different user starts from scratch.
 const extensionAccess = computed(()=>extensionAccessCache.value && extensionAccessCache.value.userId===authStore.user?.id ? extensionAccessCache.value : {glaud:false,clawhub:false})
+const applicationsEnabled = computed(() => authStore.isAdmin || authStore.user?.applications_enabled === true)
 let extensionRevision=0
 let extensionTimer: ReturnType<typeof setInterval>
 async function refreshExtensionAccess() {
   const id=authStore.user?.id,revision=++extensionRevision
+  if (!applicationsEnabled.value) { extensionAccessCache.value = null; return }
   if(!id){extensionAccessCache.value=null;return}
   const [glaud,claw]=await Promise.allSettled([glaudAPI.state(),getOpenClawLifecycle()])
   if(revision!==extensionRevision || authStore.user?.id!==id)return
   extensionAccessCache.value={userId:id,glaud:glaud.status==='fulfilled' && glaud.value.access==='approved',clawhub:claw.status==='fulfilled' && claw.value.self_service_enabled===true}
 }
 function extensionLabel(key:string,approved:boolean){return approved ? t(key) : t('glaud.applyForTool',{tool:key === 'glaud.navTitle' ? 'Glaud' : 'ClawHub'})}
-watch(()=>authStore.user?.id,(id)=>{
+watch([() => authStore.user?.id, applicationsEnabled], ([id]) => {
   // A different (or no) user starts from nothing; the same user keeps what the last sidebar learnt.
   if(extensionAccessCache.value?.userId!==id){extensionAccessCache.value=null}
   void refreshExtensionAccess()
@@ -408,10 +410,11 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/available-channels', label: t('nav.availableChannels'), icon: RouteIcon, featureFlag: flagAvailableChannels, section: 'connect' },
     { path: '/model-plaza', query: { embedded: '1' }, label: t('nav.modelPlaza'), icon: PlazaIcon, featureFlag: flagModelPlaza, section: 'connect' },
     { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, featureFlag: flagMCP, section: 'connect' },
-    { path: '/connections', label: extensionLabel('nav.openclawWorkspace',extensionAccess.value.clawhub), icon: LinkIcon, section: 'apps' },
-    { path: '/glaud', label: extensionLabel('glaud.navTitle',extensionAccess.value.glaud), icon: GlaudIcon, section: 'apps' },
-    ...(authStore.harnessOwnerId ? [{ path: '/harness', label: t('harness.title'), icon: PluginIcon, section: 'apps' as const }] : []),
-    { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess, section: 'apps' },
+    ...(applicationsEnabled.value ? [{ path: '/connections', label: extensionLabel('nav.openclawWorkspace',extensionAccess.value.clawhub), icon: LinkIcon, section: 'apps' as const }] : []),
+    ...(applicationsEnabled.value ? [{ path: '/glaud', label: extensionLabel('glaud.navTitle',extensionAccess.value.glaud), icon: GlaudIcon, section: 'apps' as const }] : []),
+    ...(applicationsEnabled.value ? [{ path: '/harness', label: t(authStore.harnessOwnerId ? 'harness.title' : 'harness.applicationTitle'), icon: PluginIcon, section: 'apps' as const,
+      featureFlag: () => Boolean(authStore.harnessOwnerId || authStore.harnessApplicantId) }] : []),
+    ...(applicationsEnabled.value ? [{ path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess, section: 'apps' as const }] : []),
     ...(withDashboard ? [{ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon, section: 'usage' as const }] : []),
     { path: '/usage', label: t('nav.usage'), icon: UsageIcon, hideInSimpleMode: true, section: 'usage' },
     { path: '/monitor', label: t('nav.channelStatus'), icon: ModelStatusIcon, featureFlag: flagChannelMonitor, section: 'usage' },
@@ -504,6 +507,7 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/admin/plugins', label: t('nav.plugins'), icon: PluginIcon, featureFlag: flagPluginManagement, section: 'upstream' },
     { path: '/admin/openclaw', label: t('nav.openclawFleet'), icon: TenantsIcon, section: 'apps' },
     { path: '/admin/glaud', label: t('glaud.adminTitle'), icon: GlaudIcon, section: 'apps' },
+    { path: '/admin/harness-applications', label: t('harness.adminTitle'), icon: PluginIcon, section: 'apps' },
     { path: '/admin/telegram', label: t('nav.telegramBot'), icon: ChatIcon, section: 'apps' },
     { path: '/admin/orders/dashboard', label: t('nav.ordersHub'), icon: OrdersIcon, activePaths: ['/admin/orders'], hideInSimpleMode: true, featureFlag: flagAdminPayment, section: 'revenue' },
     // 「仅充值」站点连管理端的「订阅」入口也一并收起（路由本身不拦截）。
