@@ -84,6 +84,40 @@ describe('ModelDistributionChart', () => {
     expect(wrapper.findAll('[role="img"]').every(e => e.attributes('aria-label')?.endsWith('0.0%'))).toBe(true)
   })
 
+  it('beside the choice of the list, names the models on the right by what was asked for or what answered', async () => {
+    const wrapper = mount(ModelDistributionChart, {
+      props: { modelStats, source: 'upstream', showSourceToggle: true, enableRankingView: true, enableBreakdown: false },
+      global: { stubs: { LoadingSpinner: true } }
+    })
+    // One list that already goes by the chosen name is enough.
+    expect(wrapper.findAll('[role="img"]')).toHaveLength(2)
+    const [view, source] = wrapper.findAllComponents(Select)
+    expect(source!.props('modelValue')).toBe('upstream')
+    expect((source!.props('options') as Array<{ value: string }>).map((option) => option.value)).toEqual(['requested', 'upstream', 'mapping'])
+    source!.vm.$emit('update:modelValue', 'requested')
+    expect(wrapper.emitted('update:source')).toEqual([['requested']])
+    expect(wrapper.emitted('update:metric')).toBeUndefined()
+    // Users have no model: there the choice is gone.
+    view!.vm.$emit('update:modelValue', 'spending_ranking')
+    await flushPromises()
+    expect(wrapper.findAllComponents(Select)).toHaveLength(1)
+  })
+
+  it('asks for the users of a model by the name it stands under, and closes them when the name changes', async () => {
+    getUserBreakdown.mockReset()
+    getUserBreakdown.mockResolvedValue({ users: [] })
+    const wrapper = mount(ModelDistributionChart, {
+      props: { modelStats: [], upstreamModelStats: modelStats, source: 'upstream', showSourceToggle: true, filters: { account_id: 7 }, startDate: '2026-11-29', endDate: '2026-12-28' },
+      global: { stubs: { LoadingSpinner: true } }
+    })
+    await wrapper.get('tbody button').trigger('click')
+    await flushPromises()
+    expect(getUserBreakdown).toHaveBeenCalledWith({ account_id: 7, start_date: '2026-11-29', end_date: '2026-12-28', model: 'model-a', model_source: 'upstream' })
+    expect(wrapper.find('tr.ag-breakdown-row').exists()).toBe(true)
+    await wrapper.setProps({ source: 'requested', modelStats })
+    expect(wrapper.find('tr.ag-breakdown-row').exists()).toBe(false)
+  })
+
   it('places user breakdown rows in the parent table columns', async () => {
     getUserBreakdown.mockResolvedValue({
       users: [{ user_id: 7, email: 'user@example.com', requests: 5, total_tokens: 600, cost: 1, actual_cost: 0.1, account_cost: 0.9 }],

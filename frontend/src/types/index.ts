@@ -2413,7 +2413,10 @@ export interface AccountUsageSummary {
 export interface AccountUsageStatsResponse {
   history: AccountUsageHistory[]
   summary: AccountUsageSummary
+  /** By the name the client asked for, by the model sent upstream, and by the route from one to the other. */
   models: ModelStat[]
+  upstream_models?: ModelStat[]
+  mapping_models?: ModelStat[]
   endpoints: EndpointStat[]
   upstream_endpoints: EndpointStat[]
 }

@@ -78,6 +78,8 @@
             <ModelDistributionChart
               data-testid="dashboard-model-distribution"
               :model-stats="modelStats"
+              :source="modelSource"
+              :show-source-toggle="true"
               :enable-ranking-view="true"
               :ranking-items="rankingItems"
               :ranking-total-actual-cost="rankingTotalActualCost"
@@ -88,6 +90,7 @@
               :ranking-error="rankingError"
               :start-date="startDate"
               :end-date="endDate"
+              @update:source="setModelSource"
               @ranking-click="goToUserUsage"
             />
           </div>
@@ -149,6 +152,9 @@ const rankingError = ref(false)
 // Chart data
 const trendData = ref<TrendDataPoint[]>([])
 const modelStats = ref<ModelStat[]>([])
+/** The table counts by the model that really answered: under the name that was asked for, a mapped request hides it. */
+const modelSource = ref<'requested' | 'upstream' | 'mapping'>('upstream')
+let modelLoadSeq = 0
 const userTrend = ref<UserUsageTrendPoint[]>([])
 const userTrendMetric = ref<'tokens' | 'actual_cost'>('tokens')
 const userTrendDataMetric = ref<'tokens' | 'actual_cost'>('tokens')
@@ -301,6 +307,7 @@ const onDateRangeChange = (range: {
 // Load data
 const loadDashboardSnapshot = async (includeStats: boolean, background = false) => {
   const currentSeq = ++chartLoadSeq
+  const source = modelSource.value
   if (includeStats && !stats.value) {
     loading.value = true
   }
@@ -316,6 +323,7 @@ const loadDashboardSnapshot = async (includeStats: boolean, background = false) 
       include_stats: includeStats,
       include_trend: true,
       include_model_stats: true,
+      model_source: source,
       include_group_stats: false,
       include_users_trend: false
     })
@@ -324,7 +332,11 @@ const loadDashboardSnapshot = async (includeStats: boolean, background = false) 
       stats.value = response.stats
     }
     trendData.value = response.trend || []
-    modelStats.value = response.models || []
+    // The basis may have been changed while this was under way; then its own answer counts.
+    if (source === modelSource.value) {
+      modelLoadSeq++
+      modelStats.value = response.models || []
+    }
   } catch (error) {
     if (currentSeq !== chartLoadSeq) return
     // With nothing on screen the page itself says so.
@@ -338,6 +350,21 @@ const loadDashboardSnapshot = async (includeStats: boolean, background = false) 
       chartsLoading.value = false
       chartsBusy.value = false
     }
+  }
+}
+
+/** The models by another name; the rows on screen stay until the new ones are there. */
+const setModelSource = async (source: typeof modelSource.value) => {
+  if (modelSource.value === source) return
+  modelSource.value = source
+  const currentSeq = ++modelLoadSeq
+  try {
+    const response = await adminAPI.dashboard.getModelStats({ start_date: startDate.value, end_date: endDate.value, model_source: source })
+    if (currentSeq === modelLoadSeq) modelStats.value = response.models || []
+  } catch (error) {
+    if (currentSeq !== modelLoadSeq) return
+    appStore.showError(t('admin.dashboard.failedToLoad'))
+    console.error('Error loading model statistics:', error)
   }
 }
 

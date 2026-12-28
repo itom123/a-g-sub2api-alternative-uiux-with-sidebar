@@ -82,6 +82,29 @@ const mountModal = async () => {
   return wrapper
 }
 
+describe('AccountStatsModal models', () => {
+  it('counts by the model the account really served, for the days of the window and this account only', async () => {
+    getStats.mockReset()
+    const asked = [{ model: 'asked-model' }] as AccountUsageStatsResponse['models']
+    const final = [{ model: 'served-model' }] as AccountUsageStatsResponse['models']
+    const route = [{ model: 'asked-model -> served-model' }] as AccountUsageStatsResponse['models']
+    getStats.mockResolvedValue({ ...makeStats(false), models: asked, upstream_models: final, mapping_models: route })
+    const wrapper = await mountModal()
+    const table = wrapper.getComponent({ name: 'ModelDistributionChart' })
+    expect(table.props()).toMatchObject({ source: 'upstream', showSourceToggle: true, modelStats: asked, upstreamModelStats: final, mappingModelStats: route, filters: { account_id: 1 } })
+    const [from, to] = [table.props('startDate'), table.props('endDate')].map((day) => Date.parse(`${day}T00:00:00Z`))
+    expect((to! - from!) / 86_400_000).toBe(29)
+
+    table.vm.$emit('update:source', 'requested')
+    await flushPromises()
+    expect(table.props('source')).toBe('requested')
+    await wrapper.setProps({ show: false })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'ModelDistributionChart' }).props('source')).toBe('upstream')
+  })
+})
+
 describe('AccountStatsModal upstream errors', () => {
   beforeEach(() => {
     getStats.mockReset()
