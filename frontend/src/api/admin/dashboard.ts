@@ -130,6 +130,8 @@ export interface GroupStatsResponse {
 }
 
 export interface DashboardSnapshotV2Params extends TrendParams {
+  /** Which name the model list goes by. */
+  model_source?: 'requested' | 'upstream' | 'mapping'
   include_stats?: boolean
   include_trend?: boolean
   include_model_stats?: boolean

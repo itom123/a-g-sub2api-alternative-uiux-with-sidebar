@@ -4,9 +4,9 @@
     <TitleCard
       :title="enableRankingView ? t('admin.dashboard.usageBreakdownTitle') : t('admin.dashboard.modelDistribution')"
       :left="leftChoice"
-      :right="showMetricToggle ? { value: metric, label: t('admin.dashboard.metricMeasure'), options: [{ value: 'tokens', label: t('admin.dashboard.metricTokens') }, { value: 'actual_cost', label: t('admin.dashboard.metricActualCost') }] } : undefined"
+      :right="sourceChoice && enableRankingView ? sourceChoice : showMetricToggle ? { value: metric, label: t('admin.dashboard.metricMeasure'), options: [{ value: 'tokens', label: t('admin.dashboard.metricTokens') }, { value: 'actual_cost', label: t('admin.dashboard.metricActualCost') }] } : undefined"
       @update:left="chooseLeft"
-      @update:right="emit('update:metric', $event as DistributionMetric)"
+      @update:right="chooseRight"
     />
     <div v-if="activeView === 'model_distribution' ? loading : rankingLoading" class="ag-room-state"><LoadingSpinner /></div>
     <p v-else-if="activeView === 'spending_ranking' && rankingError" class="ag-room-state">{{ t('admin.dashboard.failedToLoad') }}</p>
@@ -29,7 +29,7 @@
 import EmptyState from '@/components/common/EmptyState.vue'
 import { cnyCost } from '@/utils/currency'
 
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DistributionList from './DistributionList.vue'
 import TitleCard from '@/components/common/TitleCard.vue'
@@ -44,6 +44,7 @@ type DistributionMetric = 'tokens' | 'actual_cost'
 type ModelSource = 'requested' | 'upstream' | 'mapping'
 type RankingDisplayItem = UserSpendingRankingItem & { isOther?: boolean }
 const props = withDefaults(defineProps<{
+  /** The models by the name in `source`. Where a page holds all three lists it gives the other two as well. */
   modelStats: ModelStat[]
   upstreamModelStats?: ModelStat[]
   mappingModelStats?: ModelStat[]
@@ -65,8 +66,8 @@ const props = withDefaults(defineProps<{
   endDate?: string
   filters?: Record<string, any>
 }>(), {
-  upstreamModelStats: () => [],
-  mappingModelStats: () => [],
+  upstreamModelStats: undefined,
+  mappingModelStats: undefined,
   source: 'requested',
   enableRankingView: false,
   rankingItems: () => [],
@@ -86,6 +87,8 @@ const props = withDefaults(defineProps<{
 const expandedKey = ref<string | null>(null)
 const breakdownItems = ref<UserBreakdownItem[]>([])
 const breakdownLoading = ref(false)
+// An open row holds the users of a model by the old name.
+watch(() => props.source, () => { expandedKey.value = null })
 
 const toggleBreakdown = async (id: string) => {
   const key = `model-${id}`
@@ -122,9 +125,9 @@ const activeView = ref<'model_distribution' | 'spending_ranking'>('model_distrib
 
 const displayModelStats = computed(() => {
   const sourceStats = props.source === 'upstream'
-    ? props.upstreamModelStats
+    ? props.upstreamModelStats ?? props.modelStats
     : props.source === 'mapping'
-      ? props.mappingModelStats
+      ? props.mappingModelStats ?? props.modelStats
       : props.modelStats
   if (!sourceStats?.length) return []
 
@@ -170,15 +173,21 @@ const rankingDisplayItems = computed<RankingDisplayItem[]>(() => {
     : [...props.rankingItems]
 })
 
-/** One control on the left: which list, where there are two; else which name the models go by. */
+/** Which name the models go by. */
+const sourceChoice = computed(() => props.showSourceToggle && activeView.value === 'model_distribution'
+  ? { value: props.source as string, label: t('admin.dashboard.modelSource'), testid: 'model-source', options: [{ value: 'requested', label: t('usage.requestedModel') }, { value: 'upstream', label: t('usage.upstreamModel') }, { value: 'mapping', label: t('usage.mapping') }] }
+  : undefined)
+/** One control on the left: which list, where there are two; else which name the models go by. Beside the choice of the list that name stands on the right. */
 const leftChoice = computed(() => props.enableRankingView
   ? { value: activeView.value as string, label: t('admin.dashboard.viewSwitch'), options: [{ value: 'model_distribution', label: t('admin.dashboard.viewModelDistribution') }, { value: 'spending_ranking', label: t('admin.dashboard.viewSpendingRanking') }] }
-  : props.showSourceToggle
-    ? { value: props.source as string, label: t('admin.dashboard.modelSource'), options: [{ value: 'requested', label: t('usage.requestedModel') }, { value: 'upstream', label: t('usage.upstreamModel') }, { value: 'mapping', label: t('usage.mapping') }] }
-    : undefined)
+  : sourceChoice.value)
 function chooseLeft(value: string) {
   if (props.enableRankingView) activeView.value = value as typeof activeView.value
   else emit('update:source', value as ModelSource)
+}
+function chooseRight(value: string) {
+  if (sourceChoice.value && props.enableRankingView) emit('update:source', value as ModelSource)
+  else emit('update:metric', value as DistributionMetric)
 }
 const heads = computed(() => activeView.value === 'spending_ranking'
   ? [t('admin.dashboard.spendingRankingRequests'), t('admin.dashboard.spendingRankingTokens'), t('admin.dashboard.spendingRankingSpend')]

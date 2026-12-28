@@ -42,6 +42,7 @@ type dashboardSnapshotV2Filters struct {
 	AccountID             int64
 	GroupID               int64
 	Model                 string
+	ModelSource           string // which name the model list goes by: requested | upstream | mapping
 	RequestType           *int16
 	Stream                *bool
 	NativeCompactionV2    *bool
@@ -58,6 +59,7 @@ type dashboardSnapshotV2CacheKey struct {
 	AccountID             int64  `json:"account_id"`
 	GroupID               int64  `json:"group_id"`
 	Model                 string `json:"model"`
+	ModelSource           string `json:"model_source"`
 	RequestType           *int16 `json:"request_type"`
 	Stream                *bool  `json:"stream"`
 	NativeCompactionV2    *bool  `json:"native_compaction_v2"`
@@ -105,6 +107,7 @@ func (h *DashboardHandler) GetSnapshotV2(c *gin.Context) {
 		AccountID:             filters.AccountID,
 		GroupID:               filters.GroupID,
 		Model:                 filters.Model,
+		ModelSource:           filters.ModelSource,
 		RequestType:           filters.RequestType,
 		Stream:                filters.Stream,
 		NativeCompactionV2:    filters.NativeCompactionV2,
@@ -208,7 +211,7 @@ func (h *DashboardHandler) buildSnapshotV2Response(
 			filters.APIKeyID,
 			filters.AccountID,
 			filters.GroupID,
-			usagestats.ModelSourceRequested,
+			filters.ModelSource,
 			filters.RequestType,
 			filters.Stream,
 			filters.NativeCompactionV2,
@@ -255,7 +258,15 @@ func (h *DashboardHandler) buildSnapshotV2Response(
 
 func parseDashboardSnapshotV2Filters(c *gin.Context) (*dashboardSnapshotV2Filters, error) {
 	filters := &dashboardSnapshotV2Filters{
-		Model: strings.TrimSpace(c.Query("model")),
+		Model:       strings.TrimSpace(c.Query("model")),
+		ModelSource: usagestats.ModelSourceRequested,
+	}
+
+	if modelSource := strings.TrimSpace(c.Query("model_source")); modelSource != "" {
+		if !usagestats.IsValidModelSource(modelSource) {
+			return nil, errors.New("invalid model_source, use requested/upstream/mapping")
+		}
+		filters.ModelSource = modelSource
 	}
 
 	if userIDStr := strings.TrimSpace(c.Query("user_id")); userIDStr != "" {

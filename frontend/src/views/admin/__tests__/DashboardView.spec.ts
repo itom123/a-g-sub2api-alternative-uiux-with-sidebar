@@ -6,8 +6,9 @@ import type { DashboardStats } from '@/types'
 import AdminUserTrendPanel from '@/components/admin/dashboard/AdminUserTrendPanel.vue'
 import DashboardView from '../DashboardView.vue'
 
-const { getSnapshotV2, getUserUsageTrend, getUserSpendingRanking } = vi.hoisted(() => ({
+const { getSnapshotV2, getModelStats, getUserUsageTrend, getUserSpendingRanking } = vi.hoisted(() => ({
   getSnapshotV2: vi.fn(),
+  getModelStats: vi.fn(),
   getUserUsageTrend: vi.fn(),
   getUserSpendingRanking: vi.fn()
 }))
@@ -20,6 +21,7 @@ vi.mock('@/api/admin', () => ({
   adminAPI: {
     dashboard: {
       getSnapshotV2,
+      getModelStats,
       getUserUsageTrend,
       getUserSpendingRanking
     }
@@ -98,6 +100,7 @@ describe('admin DashboardView', () => {
     setActivePinia(createPinia())
 
     getSnapshotV2.mockReset()
+    getModelStats.mockReset()
     getUserUsageTrend.mockReset()
     getUserSpendingRanking.mockReset()
 
@@ -202,6 +205,48 @@ describe('admin DashboardView', () => {
     resolveTokens({ trend: [{ date: '2026-01-01', user_id: 1, username: 'tokens', email: '', requests: 1, tokens: 100, cost: 1, actual_cost: 1 }] })
     await flushPromises()
     expect(chart.props('data').datasets[0].data).toEqual([5])
+  })
+
+  describe('the names the models go by', () => {
+    const row = (model: string, requests: number) => ({ model, requests, input_tokens: 0, output_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0, total_tokens: requests, cost: 0, actual_cost: 0 })
+    const open = async () => {
+      const wrapper = mount(DashboardView, {
+        global: { stubs: {
+          RouterLink: RouterLinkStub,
+          AppLayout: { template: '<div><slot /></div>' }, LoadingSpinner: true,
+          Icon: true, DateRangePicker: true, Select: true, ModelDistributionChart: true,
+          TokenUsageTrend: true, Line: true
+        } }
+      })
+      await flushPromises()
+      return { wrapper, table: wrapper.getComponent({ name: 'ModelDistributionChart' }) }
+    }
+
+    it('starts with the model that answered, so a mapped request is not hidden', async () => {
+      getSnapshotV2.mockResolvedValue({ stats: createDashboardStats(), trend: [], models: [row('served-model', 34)] })
+      const { table } = await open()
+      expect(getSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ include_model_stats: true, model_source: 'upstream' }))
+      expect(table.props('source')).toBe('upstream')
+      expect(table.props('modelStats')).toEqual([row('served-model', 34)])
+    })
+
+    it('loads only the models for another name, keeps the rows until they come, and ignores a late answer', async () => {
+      getSnapshotV2.mockResolvedValue({ stats: createDashboardStats(), trend: [], models: [row('served-model', 34)] })
+      const { table } = await open()
+      const answers: Array<(value: unknown) => void> = []
+      getModelStats.mockImplementation(() => new Promise((resolve) => { answers.push(resolve) }))
+      table.vm.$emit('update:source', 'mapping')
+      table.vm.$emit('update:source', 'requested')
+      await flushPromises()
+      expect(getModelStats.mock.calls.map(([params]) => params.model_source)).toEqual(['mapping', 'requested'])
+      expect(getSnapshotV2).toHaveBeenCalledTimes(1)
+      expect(table.props('source')).toBe('requested')
+      expect(table.props('modelStats')).toEqual([row('served-model', 34)])
+      answers[1]!({ models: [row('asked-model', 15)] })
+      answers[0]!({ models: [row('asked-model -> served-model', 14)] })
+      await flushPromises()
+      expect(table.props('modelStats')).toEqual([row('asked-model', 15)])
+    })
   })
 
   it('says so when nothing came back, and asks again', async () => {

@@ -24,6 +24,7 @@ type dashboardUsageRepoCapture struct {
 	groupNativeCompaction *bool
 	trendMismatch         *bool
 	modelMismatch         *bool
+	modelSource           string
 	groupMismatch         *bool
 	rankingLimit          int
 	ranking               []usagestats.UserSpendingRankingItem
@@ -68,6 +69,7 @@ func (s *dashboardUsageRepoCapture) GetModelStatsWithUsageFiltersBySource(
 	s.modelStream = filters.Stream
 	s.modelNativeCompaction = filters.NativeCompactionV2
 	s.modelMismatch = filters.UpstreamModelMismatch
+	s.modelSource = source
 	return []usagestats.ModelStat{}, nil
 }
 
@@ -117,6 +119,7 @@ func newDashboardRequestTypeTestRouter(repo *dashboardUsageRepoCapture) *gin.Eng
 	router.GET("/admin/dashboard/models", handler.GetModelStats)
 	router.GET("/admin/dashboard/groups", handler.GetGroupStats)
 	router.GET("/admin/dashboard/users-ranking", handler.GetUserSpendingRanking)
+	router.GET("/admin/dashboard/snapshot-v2", handler.GetSnapshotV2)
 	return router
 }
 
@@ -212,6 +215,36 @@ func TestDashboardModelStatsValidModelSource(t *testing.T) {
 	router.ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusOK, rec.Code)
+}
+
+// The dashboard counts by the model that answered; each name is a list of its own, so none may come out of the cache for another.
+func TestDashboardSnapshotV2ModelSource(t *testing.T) {
+	for _, tc := range []struct{ query, want string }{
+		{"&model_source=upstream", usagestats.ModelSourceUpstream},
+		{"&model_source=mapping", usagestats.ModelSourceMapping},
+		{"&model_source=requested", usagestats.ModelSourceRequested},
+		{"", usagestats.ModelSourceRequested},
+	} {
+		t.Run(tc.want+tc.query, func(t *testing.T) {
+			dashboardModelStatsCache = newSnapshotCache(30 * time.Second)
+			repo := &dashboardUsageRepoCapture{}
+			router := newDashboardRequestTypeTestRouter(repo)
+			req := httptest.NewRequest(http.MethodGet, "/admin/dashboard/snapshot-v2?start_date=2026-12-27&end_date=2026-12-28&include_stats=false&include_trend=false&user_id=4711"+tc.query, nil)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			require.Equal(t, http.StatusOK, rec.Code)
+			if tc.query != "" { // without the parameter the answer is that of "requested", which may come from the cache
+				require.Equal(t, tc.want, repo.modelSource)
+			}
+		})
+	}
+}
+
+func TestDashboardSnapshotV2InvalidModelSource(t *testing.T) {
+	router := newDashboardRequestTypeTestRouter(&dashboardUsageRepoCapture{})
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/dashboard/snapshot-v2?include_stats=false&model_source=invalid", nil))
+	require.Equal(t, http.StatusBadRequest, rec.Code)
 }
 
 func TestDashboardNativeCompactionFilterPropagatesAlongsideTransport(t *testing.T) {
