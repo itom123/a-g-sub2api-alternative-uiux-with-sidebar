@@ -46,7 +46,16 @@
           <div v-else class="ag-room-state"><EmptyState shape="plot" compact :title="t('admin.dashboard.noDataAvailable')" /></div>
         </SetSection>
 
-        <ModelDistributionChart :model-stats="stats.models" :loading="false" />
+        <ModelDistributionChart
+          v-model:source="modelSource"
+          :model-stats="stats.models"
+          :upstream-model-stats="stats.upstream_models"
+          :mapping-model-stats="stats.mapping_models"
+          :show-source-toggle="true"
+          :loading="false"
+          v-bind="period"
+          :filters="{ account_id: account?.id }"
+        />
 
         <div class="ag-rooms" data-stack style="--ag-rooms: 2">
           <EndpointDistributionChart :endpoint-stats="stats.endpoints || []" :loading="false" :title="t('usage.inboundEndpoint')" />
@@ -94,7 +103,7 @@ import type { Column } from '@/components/common/types'
 import { useAgChartPalette } from '@/composables/useAgChartPalette'
 import { adminAPI } from '@/api/admin'
 import type { Account, AccountUsageStatsResponse } from '@/types'
-import { formatDateOnly } from '@/utils/format'
+import { formatDateLocalInput, formatDateOnly } from '@/utils/format'
 
 ChartJS.register(
   CategoryScale,
@@ -120,6 +129,13 @@ const emit = defineEmits<{
 
 const loading = ref(false)
 const stats = ref<AccountUsageStatsResponse | null>(null)
+/** An account serves the final model, whatever name was asked for. */
+const modelSource = ref<'requested' | 'upstream' | 'mapping'>('upstream')
+/** The days these figures cover, for the users of a model. */
+const period = computed(() => {
+  const day = (back: number) => { const date = new Date(); date.setDate(date.getDate() - back); return formatDateLocalInput(date) }
+  return { startDate: day((stats.value?.summary.days ?? 30) - 1), endDate: day(0) }
+})
 
 const palette = useAgChartPalette()
 
@@ -254,6 +270,7 @@ watch(
   () => props.show,
   async (newVal) => {
     if (newVal && props.account) {
+      modelSource.value = 'upstream'
       await loadStats()
     } else {
       stats.value = null
