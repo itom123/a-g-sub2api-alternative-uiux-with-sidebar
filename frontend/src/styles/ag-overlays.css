@@ -178,6 +178,10 @@
   /* Two lines of words still fit in that line. */
   :root body .ag-toast:not(#ag):not(#ag) { padding-block: var(--ag-space-02); }
 }
+@media (max-width: 479px) {
+  /* Keep the full-screen dialog's close button clear while a notice enters. */
+  :root body #ag-layer:has(> .modal-overlay) > .ag-toast-region:not(#ag) { top: calc(env(safe-area-inset-top, 0px) + var(--ag-band) + var(--ag-space-02)); }
+}
 @media (max-width: 767px) { :root body .ag-toast-close:not(#ag):not(#ag) { width: var(--ag-space-08); height: var(--ag-space-08); } }
 /* It tears in over a panel's time and folds away quicker (Carbon, Toast: moderate-02). */
 :root body .ag-toast-close:not(#ag) { cursor: pointer; }
