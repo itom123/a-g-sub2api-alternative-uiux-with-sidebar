@@ -53,6 +53,8 @@ const (
 	FieldLastActiveAt = "last_active_at"
 	// FieldRestrictPublicGroups holds the string denoting the restrict_public_groups field in the database.
 	FieldRestrictPublicGroups = "restrict_public_groups"
+	// FieldApplicationsEnabled holds the string denoting the applications_enabled field in the database.
+	FieldApplicationsEnabled = "applications_enabled"
 	// FieldBalanceOverflowAdminAllowed holds the string denoting the balance_overflow_admin_allowed field in the database.
 	FieldBalanceOverflowAdminAllowed = "balance_overflow_admin_allowed"
 	// FieldBalanceOverflowEnabled holds the string denoting the balance_overflow_enabled field in the database.
@@ -219,6 +221,7 @@ var Columns = []string{
 	FieldLastLoginAt,
 	FieldLastActiveAt,
 	FieldRestrictPublicGroups,
+	FieldApplicationsEnabled,
 	FieldBalanceOverflowAdminAllowed,
 	FieldBalanceOverflowEnabled,
 	FieldBalanceNotifyEnabled,
@@ -291,6 +294,8 @@ var (
 	SignupSourceValidator func(string) error
 	// DefaultRestrictPublicGroups holds the default value on creation for the "restrict_public_groups" field.
 	DefaultRestrictPublicGroups bool
+	// DefaultApplicationsEnabled holds the default value on creation for the "applications_enabled" field.
+	DefaultApplicationsEnabled bool
 	// DefaultBalanceOverflowAdminAllowed holds the default value on creation for the "balance_overflow_admin_allowed" field.
 	DefaultBalanceOverflowAdminAllowed bool
 	// DefaultBalanceOverflowEnabled holds the default value on creation for the "balance_overflow_enabled" field.
@@ -408,6 +413,11 @@ func ByLastActiveAt(opts ...sql.OrderTermOption) OrderOption {
 // ByRestrictPublicGroups orders the results by the restrict_public_groups field.
 func ByRestrictPublicGroups(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRestrictPublicGroups, opts...).ToFunc()
+}
+
+// ByApplicationsEnabled orders the results by the applications_enabled field.
+func ByApplicationsEnabled(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldApplicationsEnabled, opts...).ToFunc()
 }
 
 // ByBalanceOverflowAdminAllowed orders the results by the balance_overflow_admin_allowed field.

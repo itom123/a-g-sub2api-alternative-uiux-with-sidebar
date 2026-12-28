@@ -14,6 +14,7 @@ const authStore = vi.hoisted(() => ({
   checkAuth: vi.fn(),
   awaitHarnessOwner: vi.fn(),
   harnessOwnerId: null as number | null,
+  user: undefined as { applications_enabled?: boolean } | undefined,
   isAuthenticated: true,
   isAdmin: false,
   isSimpleMode: false,
@@ -122,6 +123,7 @@ describe('feature route guard', () => {
     authStore.isAuthenticated = true
     authStore.isAdmin = false
     authStore.harnessOwnerId = null
+    authStore.user = undefined
     authStore.awaitHarnessOwner.mockReset()
     authStore.isSimpleMode = false
     appStore.publicSettingsLoaded = false
@@ -142,6 +144,7 @@ describe('feature route guard', () => {
   })
 
   it('waits for the existing live owner signal before admitting a Harness deep link', async () => {
+    authStore.user = { applications_enabled: true }
     const pending = createDeferred<void>()
     authStore.awaitHarnessOwner.mockReturnValueOnce(pending.promise)
     const { navigation, next } = runGuard({}, '/harness')

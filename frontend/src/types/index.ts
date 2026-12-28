@@ -95,6 +95,7 @@ export interface User {
   // 订阅额度用完后是否允许使用余额：管理员许可 + 用户自己的开关，两者都开才生效
   balance_overflow_enabled?: boolean
   balance_overflow_admin_allowed?: boolean
+  applications_enabled?: boolean
   balance_notify_threshold: number | null
   balance_notify_extra_emails: NotifyEmailEntry[]
   subscriptions?: UserSubscription[] // User's active subscriptions
@@ -2223,6 +2224,7 @@ export interface UpdateUserRequest {
   allowed_groups?: number[] | null
   restrict_public_groups?: boolean
   balance_overflow_admin_allowed?: boolean
+  applications_enabled?: boolean
   balance_overflow_enabled?: boolean
   // 用户专属分组倍率配置 (group_id -> rate_multiplier | null)
   // null 表示删除该分组的专属倍率

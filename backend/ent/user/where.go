@@ -150,6 +150,11 @@ func RestrictPublicGroups(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldRestrictPublicGroups, v))
 }
 
+// ApplicationsEnabled applies equality check predicate on the "applications_enabled" field. It's identical to ApplicationsEnabledEQ.
+func ApplicationsEnabled(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldApplicationsEnabled, v))
+}
+
 // BalanceOverflowAdminAllowed applies equality check predicate on the "balance_overflow_admin_allowed" field. It's identical to BalanceOverflowAdminAllowedEQ.
 func BalanceOverflowAdminAllowed(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldBalanceOverflowAdminAllowed, v))
@@ -1138,6 +1143,16 @@ func RestrictPublicGroupsEQ(v bool) predicate.User {
 // RestrictPublicGroupsNEQ applies the NEQ predicate on the "restrict_public_groups" field.
 func RestrictPublicGroupsNEQ(v bool) predicate.User {
 	return predicate.User(sql.FieldNEQ(FieldRestrictPublicGroups, v))
+}
+
+// ApplicationsEnabledEQ applies the EQ predicate on the "applications_enabled" field.
+func ApplicationsEnabledEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldApplicationsEnabled, v))
+}
+
+// ApplicationsEnabledNEQ applies the NEQ predicate on the "applications_enabled" field.
+func ApplicationsEnabledNEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldApplicationsEnabled, v))
 }
 
 // BalanceOverflowAdminAllowedEQ applies the EQ predicate on the "balance_overflow_admin_allowed" field.

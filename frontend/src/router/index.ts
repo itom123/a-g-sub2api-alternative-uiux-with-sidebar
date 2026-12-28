@@ -262,6 +262,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/admin/GlaudAdminView.vue'),
     meta: { requiresAuth: true, requiresAdmin: true, title: 'Glaud access', titleKey: 'glaud.adminTitle' }
   },
+  { path: '/admin/harness-applications', name: 'AdminHarnessApplications', component: () => import('@/views/admin/HarnessApplicationsView.vue'), meta: { requiresAuth: true, requiresAdmin: true, title: 'Harness applications', titleKey: 'harness.adminTitle' } },
   {
     path: '/batch-image',
     name: 'BatchImageGuide',
@@ -928,11 +929,21 @@ router.beforeEach(async (to, _from, next) => {
       next({ path: '/login', query: { redirect: to.fullPath } })
       return
     }
-    await authStore.awaitHarnessOwner()
-    if (!authStore.harnessOwnerId) {
-      next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+    if (authStore.isAdmin) {
+      await authStore.awaitHarnessOwner()
+      if (!authStore.harnessOwnerId) {
+        next('/admin/dashboard')
+        return
+      }
+    } else if (authStore.user?.applications_enabled !== true) {
+      next('/dashboard')
       return
     }
+  }
+
+  if (['Connections', 'Glaud', 'BatchImageGuide'].includes(String(to.name)) && !authStore.isAdmin && authStore.user?.applications_enabled !== true) {
+    next('/dashboard')
+    return
   }
 
   // Admin navigation and search can show account and settings titles.

@@ -40,6 +40,7 @@ const ownerLockSQL = `SELECT 1 FROM users u
  JOIN user_allowed_groups a ON a.user_id=u.id
  JOIN groups g ON g.id=a.group_id
  WHERE u.id=$1 AND g.id=$2 AND u.status='active' AND u.deleted_at IS NULL
+ AND u.applications_enabled=TRUE
  AND g.status='active' AND g.deleted_at IS NULL AND g.is_exclusive
  AND g.platform=$3 AND g.subscription_type=$4 FOR SHARE OF u,a,g`
 

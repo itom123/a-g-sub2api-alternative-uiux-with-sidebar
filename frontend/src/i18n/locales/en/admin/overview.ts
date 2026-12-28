@@ -609,7 +609,9 @@ export default {
         rpmLimitPlaceholder: '0 = unlimited',
         rpmLimitHint: 'Max requests per minute for this user; 0 = unlimited. Acts as a fallback only when the group has no rpm_limit set.',
         balanceOverflowAdminAllowed: 'Allow balance after the subscription quota is used up',
-        balanceOverflowAdminAllowedHint: 'Off: usage stops at the quota and the user cannot change it. On: the user decides in My Subscriptions.'
+        balanceOverflowAdminAllowedHint: 'Off: usage stops at the quota and the user cannot change it. On: the user decides in My Subscriptions.',
+        applicationsEnabled: 'Applications access',
+        applicationsEnabledHint: 'Controls the entire Applications area, including OpenClaw, Glaud and AG_> Harness.'
       },
       columns: {
         user: 'User',

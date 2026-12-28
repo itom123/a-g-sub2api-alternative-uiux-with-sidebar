@@ -59,6 +59,7 @@ const editFields = computed<BulkField[]>(() => {
     { key: 'allowed_groups', kind: 'groups', label: t('admin.users.groups'), groups: standardGroups.value },
     { key: 'restrict_public_groups', kind: 'switch', label: t('admin.users.restrictPublicGroups'), hint: t('bulk.users.restrictHint'), initial: sharedValue(rows, (user) => user.restrict_public_groups ?? false) },
     { key: 'balance_overflow_admin_allowed', kind: 'switch', label: t('admin.users.form.balanceOverflowAdminAllowed'), initial: sharedValue(rows, (user) => user.balance_overflow_admin_allowed ?? true) },
+    { key: 'applications_enabled', kind: 'switch', label: t('admin.users.form.applicationsEnabled'), hint: t('admin.users.form.applicationsEnabledHint'), initial: sharedValue(rows, (user) => user.applications_enabled ?? false) },
     { key: 'notes', kind: 'text', lines: 2, none: t('bulk.empty'), label: t('admin.users.notes'), initial: sharedValue(rows, (user) => user.notes ?? '') }
   ]
 })

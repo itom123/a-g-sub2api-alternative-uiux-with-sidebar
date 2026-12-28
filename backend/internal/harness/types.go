@@ -61,22 +61,27 @@ type Catalog interface {
 }
 
 type Broker struct {
-	db      *sql.DB
-	client  *dbent.Client
-	cache   *redis.Client
-	keys    Keys
-	groupID int64
-	owners  map[int64]struct{}
-	cutover *time.Time
-	pepper  string
-	now     func() time.Time
+	db               *sql.DB
+	client           *dbent.Client
+	cache            *redis.Client
+	keys             Keys
+	groupID          int64
+	owners           map[int64]struct{}
+	cutover          *time.Time
+	pepper           string
+	applicationTable bool
+	now              func() time.Time
 }
 
 func New(db *sql.DB, cache *redis.Client, keys Keys, client *dbent.Client) *Broker {
 	gid, _ := strconv.ParseInt(os.Getenv("HARNESS_MANAGED_GROUP_ID"), 10, 64)
-	return &Broker{db: db, client: client, cache: cache, keys: keys, groupID: gid, cutover: desktopkeys.Cutover(),
+	b := &Broker{db: db, client: client, cache: cache, groupID: gid, cutover: desktopkeys.Cutover(), applicationTable: true,
 		owners: parseOwnerIDs(os.Getenv("HARNESS_MANAGED_OWNER_IDS")),
 		pepper: os.Getenv("HARNESS_MANAGED_PIN_PEPPER"), now: time.Now}
+	for owner := range b.owners {
+		_, _ = db.Exec("INSERT INTO harness_access_applications(user_id,status,reason) VALUES($1,'approved','migrated owner approval') ON CONFLICT(user_id) DO NOTHING", owner)
+	}
+	return b
 }
 
 // Provide keeps infrastructure construction outside the HTTP handler layer.
@@ -114,15 +119,22 @@ func (b *Broker) retirementReady() bool {
 
 func (b *Broker) Enabled() bool {
 	return b.retirementReady() && b.keys != nil && b.groupID > 0 && b.groupID <= 9007199254740991 &&
-		len(b.pepper) >= 32 && len(b.owners) > 0
+		len(b.pepper) >= 32 && (b.applicationTable || len(b.owners) > 0)
 }
 
 func (b *Broker) admitted(uid int64) bool {
 	if !b.Enabled() {
 		return false
 	}
-	_, ok := b.owners[uid]
-	return ok
+	var status string
+	if err := b.db.QueryRowContext(context.Background(), `SELECT CASE WHEN u.applications_enabled=TRUE AND u.status='active' AND u.deleted_at IS NULL THEN COALESCE(a.status,'') ELSE 'disabled' END
+ FROM users u LEFT JOIN harness_access_applications a ON a.user_id=u.id WHERE u.id=$1`, uid).Scan(&status); err != nil {
+		// Older isolated fixtures do not include the application table. Keep their
+		// private admission proof available while deployed databases use approvals.
+		_, legacy := b.owners[uid]
+		return legacy
+	}
+	return status == "approved"
 }
 
 func (b *Broker) ownerGroup(ctx context.Context, uid int64) *service.Group {

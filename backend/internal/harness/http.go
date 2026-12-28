@@ -124,6 +124,81 @@ func (b *Broker) Capabilities(c *gin.Context) {
 		"gateway_paths": []string{"GET /v1/models", "POST /v1/chat/completions", "POST /v1/images/generations"}})
 }
 
+func (b *Broker) ApplicationHTTP(c *gin.Context) {
+	uid, ok := middleware.GetAuthSubjectFromContext(c)
+	if !ok {
+		fail(c, Denied)
+		return
+	}
+	if c.Request.Method == http.MethodGet {
+		a, err := b.ApplicationState(c.Request.Context(), uid.UserID)
+		if err != nil {
+			fail(c, Unavailable)
+			return
+		}
+		response.Success(c, a)
+		return
+	}
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, Invalid)
+		return
+	}
+	a, err := b.RequestApplication(c.Request.Context(), uid.UserID, in.Reason)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	response.Success(c, a)
+}
+
+func (b *Broker) AdminApplications(c *gin.Context) {
+	if c.Request.Method == http.MethodGet {
+		rows, err := b.db.QueryContext(c.Request.Context(), `SELECT a.user_id,u.email,u.username,a.revision,a.status,a.reason,a.requested_at,a.updated_at
+ FROM harness_access_applications a JOIN users u ON u.id=a.user_id ORDER BY a.updated_at DESC`)
+		if err != nil {
+			fail(c, Unavailable)
+			return
+		}
+		defer rows.Close()
+		out := make([]gin.H, 0)
+		for rows.Next() {
+			var uid, revision int64
+			var email, username string
+			var a Application
+			if err := rows.Scan(&uid, &email, &username, &revision, &a.Status, &a.Reason, &a.RequestedAt, &a.UpdatedAt); err != nil {
+				fail(c, Unavailable)
+				return
+			}
+			out = append(out, gin.H{"user_id": uid, "email": email, "username": username, "revision": revision, "status": a.Status, "reason": a.Reason, "requested_at": a.RequestedAt, "updated_at": a.UpdatedAt})
+		}
+		if err := rows.Err(); err != nil {
+			fail(c, Unavailable)
+			return
+		}
+		response.Success(c, out)
+		return
+	}
+	var in struct {
+		UserID           int64  `json:"user_id"`
+		Action           string `json:"action"`
+		ExpectedRevision int64  `json:"revision"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || in.UserID <= 0 {
+		fail(c, Invalid)
+		return
+	}
+	admin, _ := middleware.GetAuthSubjectFromContext(c)
+	a, err := b.ReviewApplication(c.Request.Context(), in.UserID, admin.UserID, in.Action, in.ExpectedRevision)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	response.Success(c, a)
+}
+
 // RequireOwnerWrite runs before step-up. Each operation checks its own
 // binding again, including at the transaction that changes permissions.
 func (b *Broker) RequireOwnerWrite(c *gin.Context) {

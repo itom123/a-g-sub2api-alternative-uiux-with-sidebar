@@ -33,6 +33,7 @@ func UserFromServiceShallow(u *service.User) *User {
 		TotalRecharged:              u.TotalRecharged,
 		BalanceOverflowEnabled:      u.BalanceOverflowEnabled,
 		BalanceOverflowAdminAllowed: u.BalanceOverflowAdminAllowed,
+		ApplicationsEnabled:         u.ApplicationsEnabled,
 		RPMLimit:                    u.RPMLimit,
 		DeletedAt:                   u.DeletedAt,
 	}

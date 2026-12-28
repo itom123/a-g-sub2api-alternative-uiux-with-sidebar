@@ -1,6 +1,10 @@
 import { apiClient } from './client'
 
 export const harnessBase = '/harness/managed/v1'
+export const harnessApplicationBase = '/harness/application'
+export type HarnessApplication = { revision: number; status: 'none' | 'pending' | 'approved' | 'rejected' | 'revoked'; reason: string; requested_at?: string; updated_at?: string }
+export async function getHarnessApplication(signal?: AbortSignal) { return (await apiClient.get<HarnessApplication>(harnessApplicationBase, { signal })).data }
+export async function requestHarnessApplication(reason: string) { return (await apiClient.post<HarnessApplication>(harnessApplicationBase, { reason })).data }
 export type HarnessCapabilities = { protocol: number; enabled: boolean; client_protocol_min: number; pin_digits: number; approval_poll_seconds: number; features?: { device_keys_v2?: boolean; owner_inbox: boolean; employee_key_quota: boolean; images: boolean } }
 export type HarnessWindow = { name: string; used: number; limit: number; remaining: number }
 export type HarnessQuota = { employee_id: string; scope: 'employee_key'; shared_across_devices: true; unlimited: boolean; used: number; limit: number | null; remaining: number | null; windows: HarnessWindow[]; currency: 'USD'; observed_at: string }
