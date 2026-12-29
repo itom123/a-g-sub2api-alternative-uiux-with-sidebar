@@ -80,6 +80,20 @@ func snapshotPayloadAs[T any](payload any) (T, error) {
 	return typed, nil
 }
 
+// earnedMoney: the money of the admin statistics is what customers paid from their balance. Charges of a subscription and
+// the administrators' own use are left out, unless the reader asks for just that: one user, one key, one way of billing.
+// The answer depends only on what is part of the cache keys.
+func earnedMoney(ctx context.Context, userID, apiKeyID int64, billingType *int8) context.Context {
+	scope := usagestats.EarnedMoney()
+	if userID > 0 || apiKeyID > 0 {
+		scope.WithoutAdmins = false
+	}
+	if billingType != nil {
+		scope.WithoutSubscriptions = false
+	}
+	return usagestats.WithMoneyScope(ctx, scope)
+}
+
 func (h *DashboardHandler) getUsageTrendCached(
 	ctx context.Context,
 	startTime, endTime time.Time,
@@ -108,7 +122,7 @@ func (h *DashboardHandler) getUsageTrendCached(
 		UpstreamModelMismatch: upstreamModelMismatch,
 	})
 	entry, hit, err := dashboardTrendCache.GetOrLoad(key, func() (any, error) {
-		return h.dashboardService.GetUsageTrendWithUsageFilters(ctx, startTime, endTime, granularity, usagestats.UsageLogFilters{
+		return h.dashboardService.GetUsageTrendWithUsageFilters(earnedMoney(ctx, userID, apiKeyID, billingType), startTime, endTime, granularity, usagestats.UsageLogFilters{
 			UserID: userID, APIKeyID: apiKeyID, AccountID: accountID, GroupID: groupID,
 			Model: model, RequestType: requestType, Stream: stream, NativeCompactionV2: nativeCompactionV2, BillingType: billingType,
 			UpstreamModelMismatch: upstreamModelMismatch,
@@ -147,7 +161,7 @@ func (h *DashboardHandler) getModelStatsCached(
 		UpstreamModelMismatch: upstreamModelMismatch,
 	})
 	entry, hit, err := dashboardModelStatsCache.GetOrLoad(key, func() (any, error) {
-		return h.dashboardService.GetModelStatsWithUsageFiltersBySource(ctx, startTime, endTime, usagestats.UsageLogFilters{
+		return h.dashboardService.GetModelStatsWithUsageFiltersBySource(earnedMoney(ctx, userID, apiKeyID, billingType), startTime, endTime, usagestats.UsageLogFilters{
 			UserID: userID, APIKeyID: apiKeyID, AccountID: accountID, GroupID: groupID,
 			RequestType: requestType, Stream: stream, NativeCompactionV2: nativeCompactionV2, BillingType: billingType,
 			UpstreamModelMismatch: upstreamModelMismatch,
@@ -184,7 +198,7 @@ func (h *DashboardHandler) getGroupStatsCached(
 		UpstreamModelMismatch: upstreamModelMismatch,
 	})
 	entry, hit, err := dashboardGroupStatsCache.GetOrLoad(key, func() (any, error) {
-		return h.dashboardService.GetGroupStatsWithUsageFilters(ctx, startTime, endTime, usagestats.UsageLogFilters{
+		return h.dashboardService.GetGroupStatsWithUsageFilters(earnedMoney(ctx, userID, apiKeyID, billingType), startTime, endTime, usagestats.UsageLogFilters{
 			UserID: userID, APIKeyID: apiKeyID, AccountID: accountID, GroupID: groupID,
 			RequestType: requestType, Stream: stream, NativeCompactionV2: nativeCompactionV2, BillingType: billingType,
 			UpstreamModelMismatch: upstreamModelMismatch,
@@ -223,7 +237,7 @@ func (h *DashboardHandler) getUserUsageTrendCached(ctx context.Context, startTim
 		Metric:      metric,
 	})
 	entry, hit, err := dashboardUsersTrendCache.GetOrLoad(key, func() (any, error) {
-		return h.dashboardService.GetUserUsageTrend(ctx, startTime, endTime, granularity, limit, metric)
+		return h.dashboardService.GetUserUsageTrend(earnedMoney(ctx, 0, 0, nil), startTime, endTime, granularity, limit, metric)
 	})
 	if err != nil {
 		return nil, hit, err

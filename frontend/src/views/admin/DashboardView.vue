@@ -251,6 +251,8 @@ const figures = computed(() => {
     { label: t('admin.dashboard.actual'), value: moneyInFull(data[`${key}_actual_cost`]) },
     { label: t('admin.dashboard.accountCost'), value: moneyInFull(data[`${key}_account_cost`]) },
     { label: t('admin.dashboard.standard'), value: moneyInFull(data[`${key}_cost`]) },
+    // The money here is what customers paid from their balance; requests and tokens count everybody.
+    { label: t('admin.dashboard.leftOut'), value: t('admin.dashboard.leftOutBoth') },
   ]
   return [
     { key: 'requests', label: t('admin.dashboard.todayRequests'), value: formatNumber(data.today_requests), note: total(formatNumber(data.total_requests)) },

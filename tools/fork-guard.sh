@@ -616,6 +616,9 @@ else
 		backend/internal/handler/admin/claude_reset_handler_test.go
 		# 52. Models by the final name
 		backend/internal/handler/admin/dashboard_handler_request_type_test.go
+		# 53. The money of the admin statistics is what customers paid
+		backend/internal/handler/admin/dashboard_money_scope_test.go
+		backend/internal/repository/usage_log_money_scope_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
 		backend/internal/server/routes/glaud_session_test.go
 		backend/internal/openclawworker/worker_test.go
@@ -715,6 +718,7 @@ else
 		src/components/common/__tests__/Select.spec.ts \
 		src/components/user/dashboard/__tests__/UserDashboardBalanceWarning.layout.spec.ts \
 		src/views/admin/__tests__/DashboardView.spec.ts \
+		src/views/admin/__tests__/UsageView.spec.ts \
 		src/components/admin/account/__tests__/AccountStatsModal.spec.ts \
 		src/components/charts/__tests__/ModelDistributionChart.spec.ts); then
 		ok "frontend guard specs"

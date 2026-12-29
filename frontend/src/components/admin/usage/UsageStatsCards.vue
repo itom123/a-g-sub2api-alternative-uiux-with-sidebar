@@ -23,8 +23,11 @@ import { formatUsageDuration, formatUsageTokens } from '@/utils/usageDisplay'
 const props = withDefaults(defineProps<{
   stats: (AdminUsageStatsResponse | UsageStatsResponse) | null
   showAccountCost?: boolean
+  /** What the money of these figures does not count, in words; nothing when it counts all. */
+  leftOut?: string
 }>(), {
   showAccountCost: true,
+  leftOut: '',
 })
 
 const { t } = useI18n()
@@ -52,6 +55,7 @@ const figures = computed(() => {
         { label: t('usage.actualCost'), value: money(stats.total_actual_cost, 4) },
         ...(withAccountCost.value ? [{ label: t('usage.accountCost'), value: money(totalAccountCost.value, 4) }] : []),
         { label: t('usage.standardCost'), value: money(stats.total_cost, 4) },
+        ...(props.leftOut ? [{ label: t('admin.dashboard.leftOut'), value: props.leftOut }] : []),
       ] : undefined,
     },
     account: { label: t('usage.accountCost'), value: show(() => money(totalAccountCost.value)) },

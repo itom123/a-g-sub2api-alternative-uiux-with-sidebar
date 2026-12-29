@@ -6,7 +6,7 @@
       <UsageScope v-model:start-date="startDate" v-model:end-date="endDate" :active="filterCount" @change="onDateRangeChange">
         <UsageFilters ref="usageFiltersRef" v-model="filters" :mode="filterMode" :start-date="startDate" :end-date="endDate" :model-options="modelNameOptions" @change="applyFilters" @reset="resetFilters" />
       </UsageScope>
-      <UsageStatsCards :stats="usageStats" />
+      <UsageStatsCards :stats="usageStats" :left-out="leftOut" />
       <ViewTabs :model-value="activeTab" id-base="usage" :tabs="detailTabs" :label="t('admin.usage.title')" @update:model-value="switchTab" />
 
       <!-- What can be done with the view stands free under the tabs; each list or chart below it has its own frame. -->
@@ -237,6 +237,12 @@ const breakdownFilters = computed(() => {
   if (filters.value.native_compaction_v2 != null) f.native_compaction_v2 = filters.value.native_compaction_v2
   if (filters.value.billing_type != null) f.billing_type = filters.value.billing_type
   return f
+})
+
+/** The money of the figures and charts is what customers paid from their balance, unless the filters ask for one user, one key or one way of billing. */
+const leftOut = computed(() => {
+  const [admins, subscriptions] = [!filters.value.user_id && !filters.value.api_key_id, filters.value.billing_type == null]
+  return admins || subscriptions ? t(`admin.dashboard.leftOut${admins && subscriptions ? 'Both' : admins ? 'Admins' : 'Subscriptions'}`) : ''
 })
 
 const modelNameOptions = computed(() =>
