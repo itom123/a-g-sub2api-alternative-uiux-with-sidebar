@@ -56,7 +56,7 @@ func usageStatsCacheKey(filters usagestats.UsageLogFilters) string {
 func (h *UsageHandler) getStatsCached(ctx context.Context, filters usagestats.UsageLogFilters) (*usagestats.UsageStats, bool, error) {
 	key := usageStatsCacheKey(filters)
 	entry, hit, err := usageStatsCache.GetOrLoad(key, func() (any, error) {
-		return h.usageService.GetStatsWithFilters(ctx, filters)
+		return h.usageService.GetStatsWithFilters(earnedMoney(ctx, filters.UserID, filters.APIKeyID, filters.BillingType), filters)
 	})
 	if err != nil {
 		return nil, hit, err

@@ -203,6 +203,23 @@ describe('admin UsageView route filters', () => {
     vi.useRealTimers()
   })
 
+  it('says what the money leaves out for the filters', async () => {
+    const wrapper = mountRouteFilteredUsageView()
+    await flushPromises()
+    const words = async (filters: Record<string, unknown>) => {
+      const box = wrapper.getComponent(UsageFiltersStub)
+      box.vm.$emit('update:modelValue', filters)
+      await flushPromises()
+      return wrapper.getComponent({ name: 'UsageStatsCards' }).props('leftOut')
+    }
+    expect(await words({ billing_type: null })).toBe('admin.dashboard.leftOutBoth')
+    expect(await words({ user_id: 7, billing_type: null })).toBe('admin.dashboard.leftOutSubscriptions')
+    expect(await words({ api_key_id: 9, billing_type: null })).toBe('admin.dashboard.leftOutSubscriptions')
+    expect(await words({ billing_type: 0 })).toBe('admin.dashboard.leftOutAdmins')
+    expect(await words({ user_id: 7, billing_type: 1 })).toBe('')
+    wrapper.unmount()
+  })
+
   it('marks the fast list total as a lower bound and clears it on the last page', async () => {
     list.mockResolvedValueOnce({ items: [], total: 21, pages: 2, total_is_lower_bound: true })
       .mockResolvedValueOnce({ items: [], total: 37, pages: 2 })

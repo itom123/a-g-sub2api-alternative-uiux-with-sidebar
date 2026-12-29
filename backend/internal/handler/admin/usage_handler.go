@@ -229,7 +229,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 	var stats *usagestats.UsageStats
 	// nocache: 绕过缓存直接回源,刷新者本人拿最新;不回写缓存(管理台"我刷新我自己拿最新"语义,非全局失效)。
 	if parseBoolQueryWithDefault(c.Query("nocache"), false) {
-		s, err := h.usageService.GetStatsWithFilters(c.Request.Context(), filters)
+		s, err := h.usageService.GetStatsWithFilters(earnedMoney(c.Request.Context(), filters.UserID, filters.APIKeyID, filters.BillingType), filters)
 		if err != nil {
 			response.ErrorFrom(c, err)
 			return

@@ -1683,3 +1683,19 @@ Owner, 26 December 2026. `usage_pace_priority.go`; the switch is 系统设置 �
 **Rules that a merge can break without an error**
 - Do not take out `ModelSource` from `dashboardSnapshotV2CacheKey`. One name would then answer for another.
 - Guards: `dashboard_handler_request_type_test.go`, `DashboardView.spec.ts`, `AccountStatsModal.spec.ts`, `ModelDistributionChart.spec.ts`, `e2e/final-model.spec.ts`.
+
+## 53. The money of the admin statistics is what customers paid
+
+Owner, 29 December 2026: the overview shall not count what a subscription paid for (its price is a fixed fee) nor what the administrators used themselves.
+
+- `usagestats.MoneyScope` travels in the context of a read. `moneyInScope` (`usage_log_money_scope.go`) turns a cost outside the scope into zero. Without a scope the SQL is as before.
+- It covers the admin dashboard, the figures, charts and rankings of the admin usage page, and the administrator's report of the Telegram bot. **Requests and tokens count everybody.**
+- **Billing, balances, quotas, single usage rows and the customers' own pages are not touched.** They never set a scope. The statistics of an account keep all costs: they measure how much it carried.
+- A filter for one user or one key brings back the administrators' own use; a filter for the billing type brings back subscriptions (`earnedMoney`).
+- The daily aggregates do not know who paid. The trend reads the rows, and the total reads the closed days once a day (`closedDaysMoney`).
+- The details of a cost say what is not counted (`admin.dashboard.leftOut*`).
+
+**Rules that a merge can break without an error**
+- `earnedMoney` may look only at what is part of the cache keys.
+- Do not set a scope in a handler of customers.
+- Guards: `usage_log_money_scope_test.go`, `usage_log_money_scope_integration_test.go`, `dashboard_money_scope_test.go`, `UsageView.spec.ts`, `DashboardView.spec.ts`.

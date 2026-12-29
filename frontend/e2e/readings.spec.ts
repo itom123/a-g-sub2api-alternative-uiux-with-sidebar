@@ -161,8 +161,8 @@ for (const locale of ['en', 'zh'] as const) {
     for (const index of [0, 1]) {
       await cost.locator('.exact-figure').nth(index).focus()
       const exact = page.getByRole('tooltip')
-      await expect(exact.locator('dt')).toHaveText(locale === 'zh' ? ['实际', '成本', '标准'] : ['Actual', 'Cost', 'Standard'])
-      await expect(exact.locator('dd')).toHaveText(Array(3).fill('¥68,978,963,515.84'))
+      await expect(exact.locator('dt')).toHaveText(locale === 'zh' ? ['实际', '成本', '标准', '未计入'] : ['Actual', 'Cost', 'Standard', 'Not counted'])
+      await expect(exact.locator('dd')).toHaveText([...Array(3).fill('¥68,978,963,515.84'), locale === 'zh' ? '订阅用量、管理员用量' : 'Subscription and admin use'])
     }
   })
 }

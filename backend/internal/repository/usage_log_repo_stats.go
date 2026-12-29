@@ -779,9 +779,9 @@ func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters Us
 				output_tokens,
 				cache_creation_tokens,
 				cache_read_tokens,
-				total_cost,
-				actual_cost,
-				COALESCE(account_stats_cost, total_cost) * COALESCE(account_rate_multiplier, 1) AS account_cost,
+				%s AS total_cost,
+				%s AS actual_cost,
+				%s AS account_cost,
 				duration_ms
 			FROM usage_logs
 			%s
@@ -807,7 +807,7 @@ func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters Us
 			(upstream_endpoint),
 			(inbound_endpoint, upstream_endpoint)
 		)
-	`, buildWhere(conditions))
+	`, moneyInScope(ctx, "", "total_cost"), moneyInScope(ctx, "", "actual_cost"), moneyInScope(ctx, "", "COALESCE(account_stats_cost, total_cost) * COALESCE(account_rate_multiplier, 1)"), buildWhere(conditions))
 
 	stats := &UsageStats{}
 	var totalAccountCost float64

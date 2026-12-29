@@ -120,6 +120,8 @@ describe('UsageStatsCards', () => {
     await wrapper.get('[data-figure="cost"] [tabindex="0"]').trigger('focusin')
     const exact = Object.fromEntries(wrapper.findAll('[role="tooltip"] dl > div').map((line) => [line.get('dt').text(), line.get('dd').text()]))
     expect(exact).toEqual({ 'usage.actualCost': '¥847.3272', Cost: '¥3,804.6516', Standard: '¥3,804.6516' })
+    await wrapper.setProps({ leftOut: 'subscriptions' })
+    expect(wrapper.findAll('[role="tooltip"] dl > div').at(-1)!.text()).toBe('admin.dashboard.leftOutsubscriptions')
     wrapper.unmount()
   })
 

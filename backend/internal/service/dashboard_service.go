@@ -280,6 +280,8 @@ func (s *DashboardService) refreshDashboardStatsAsync() {
 }
 
 func (s *DashboardService) fetchDashboardStats(ctx context.Context) (*usagestats.DashboardStats, error) {
+	// The money of the overview is what customers paid from their balance (docs/fork/CUSTOMIZATIONS.md, section 53).
+	ctx = usagestats.WithMoneyScope(ctx, usagestats.EarnedMoney())
 	if !s.aggEnabled {
 		if fetcher, ok := s.usageRepo.(dashboardStatsRangeFetcher); ok {
 			now := time.Now().UTC()
