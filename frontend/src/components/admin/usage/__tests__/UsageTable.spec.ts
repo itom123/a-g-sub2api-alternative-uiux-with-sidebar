@@ -36,6 +36,9 @@ const messages: Record<string, string> = {
   'usage.outputTps': 'Output TPS',
   'admin.usage.userDeletedBadge': 'Deleted',
   'usage.costDetails': 'Cost Breakdown',
+  'usage.cacheTtlOverriddenLabel': 'TTL Override',
+  'usage.cacheTtlOverridden5m': 'Billed as 5m',
+  'usage.cacheTtlOverridden1h': 'Billed as 1h',
   'admin.usage.inputCost': 'Input Cost',
   'admin.usage.outputCost': 'Output Cost',
   'admin.usage.cacheCreationCost': 'Cache Creation Cost',
@@ -197,6 +200,36 @@ describe('admin UsageTable tooltip', () => {
       expect(text).toContain('2,390')
       expect(text).not.toContain('5m')
       expect(text).not.toMatch(/\b1h\b/)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  // Official case (v0.2.34: the R-5m / R-1H badge named the wrong lifetime). In this design the line has no badge:
+  // it names the billed lifetime once, as its value, and the breakdown opens at once on focus.
+  it.each([
+    ['5m', 10, 0, 'Billed as 5m', 'Billed as 1h'],
+    ['1h', 0, 10, 'Billed as 1h', 'Billed as 5m'],
+  ] as const)('labels the %s cache TTL override target', async (_ttl, cache5m, cache1h, billingLabel, otherLabel) => {
+    const row = {
+      ...baseImageRow,
+      image_count: 0,
+      billing_mode: 'token',
+      cache_creation_tokens: 10,
+      cache_creation_5m_tokens: cache5m,
+      cache_creation_1h_tokens: cache1h,
+      cache_ttl_overridden: true,
+    }
+    const wrapper = mount(UsageTable, {
+      props: { data: [row], loading: false, columns: [] },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    try {
+      await wrapper.find('.group.relative').trigger('focus')
+      await nextTick()
+      const line = wrapper.get('.fixed').findAll('.usage-breakdown-line').find((item) => item.text().includes('TTL Override'))
+      expect(line?.findAll('span').map((item) => item.text())).toEqual(['TTL Override', billingLabel])
+      expect(wrapper.get('.fixed').text()).not.toContain(otherLabel)
     } finally {
       wrapper.unmount()
     }
@@ -677,6 +710,10 @@ describe('admin UsageTable tooltip', () => {
 		{ sent: 'gemini-4-neon-xhigh', responseModel: 'gemini-4-neon', expectedBadge: 'Possible version variant' },
 		{ sent: 'gemini-4-neon-high', responseModel: 'gemini-4-neon-low', expectedBadge: 'Different model' },
 		{ sent: 'gemini-4-carbon-high', responseModel: 'gemini-4-neon', expectedBadge: 'Different model' },
+		{ sent: 'gemini-helium-high', responseModel: 'gemini-4-helium', expectedBadge: 'Possible version variant' },
+		{ sent: 'gemini-helium-xhigh', responseModel: 'gemini-4-helium', expectedBadge: 'Possible version variant' },
+		{ sent: 'gemini-helium-high', responseModel: 'gemini-4-helium-low', expectedBadge: 'Different model' },
+		{ sent: 'gemini-helium-high', responseModel: 'gemini-4-neon', expectedBadge: 'Different model' },
 	])('classifies legacy Gemini tier audit rows $sent -> $responseModel', ({ sent, responseModel, expectedBadge }) => {
 		const wrapper = mount(UsageTable, {
 			props: {

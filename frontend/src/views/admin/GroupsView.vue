@@ -616,6 +616,24 @@
               </SetSection>
             </SetSection>
 
+            <!-- Gemini: Google Search grounding, a fee for every 1,000 queries (official v0.2.34). It is Grok's search figure. -->
+            <SetSection v-if="dialog.form.platform === 'gemini'" :title="t('admin.groups.geminiGroundingPricing.title')" bare>
+              <FieldBand :rooms="1">
+                <FieldRoom :label="t('admin.groups.geminiGroundingPricing.price')" :hint="t('admin.groups.geminiGroundingPricing.description')" :control-id="`${fieldId}-${dialog.mode}-form-search-price-per-1k`">
+                  <CurrencyInput
+                    :id="`${fieldId}-${dialog.mode}-form-search-price-per-1k`"
+                    v-model.number="dialog.form.search_price_per_1k"
+                    type="number"
+                    step="any"
+                    min="0"
+                    class="input"
+                    placeholder="—"
+                    :data-testid="`${dialog.mode}-search-price`"
+                  />
+                </FieldRoom>
+              </FieldBand>
+            </SetSection>
+
             <!-- Grok Voice 显式定价（仅 grok 平台） -->
             <SetSection v-if="dialog.form.platform === 'grok'" :title="t('admin.groups.explicitPricing.title')" bare>
               <FieldBand :rooms="4">

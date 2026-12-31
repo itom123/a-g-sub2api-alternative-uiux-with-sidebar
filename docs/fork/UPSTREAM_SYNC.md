@@ -1,5 +1,12 @@
 # Syncing with upstream (Wei-Shaw/sub2api)
 
+See [v0.2.34](upgrades/v0.2.34/README.md) for the newest integration: the
+preservation ledger, the official defaults that are kept off (automatic ban,
+search limit), the core files that still differ, and migrations 254 and 255.
+Build the ledger again from the repository before each merge. A change with no
+proof gets a guard first. What the fork removed is listed in
+`removed-upstream-paths.txt` and checked by the fork guard.
+
 See [v0.2.32](upgrades/v0.2.32/README.md) for the production listener contract,
 8K pricing migration and preservation inventory.
 

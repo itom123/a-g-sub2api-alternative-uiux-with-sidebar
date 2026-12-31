@@ -529,6 +529,56 @@ require_text backend/internal/service/content_moderation_retry.go 'ContentModera
 	"a lost content check leaves a warning the alert can count"
 require_text backend/internal/service/ops_alert_evaluator_service.go 'content_audit_lost_count' "lost content checks can raise an alert"
 require_text frontend/src/views/admin/ops/components/OpsAlertRulesCard.vue 'content_audit_lost_count' "the lost check alert can be chosen in the rule editor"
+require_text backend/internal/config/config.go 'viper.SetDefault("gateway.alpha_search.max_concurrent_per_user", 0)' "the search endpoint has no per-user limit unless the owner sets one"
+
+# What the fork removed stays removed. An upstream merge can bring a file or a line back without a conflict.
+removed_back=0
+while IFS= read -r removed_path; do
+	[[ -z "$removed_path" ]] && continue
+	if [[ -e "$removed_path" ]]; then
+		fail "removed upstream file is back: $removed_path"
+		removed_back=1
+	fi
+done <docs/fork/removed-upstream-paths.txt
+[[ $removed_back -eq 0 ]] && ok "official files that the fork removed stay removed"
+for removed_path in \
+	backend/internal/service/device_slots.go \
+	backend/internal/config/device_slots_test.go \
+	backend/dev-docs/device-slots.md \
+	backend/internal/service/identity_service_request_headers_test.go \
+	frontend/src/components/account/CapacityBadge.vue \
+	frontend/src/components/account/QuotaBadge.vue \
+	frontend/src/components/user/BulkEditUserModal.vue \
+	frontend/src/components/home/ArcadeGame.vue \
+	frontend/src/features/arcade \
+	frontend/src/features/pricing-comparison/PriceComparisonExplorer.vue \
+	frontend/src/components/modelPlaza/PlazaFilterBar.vue \
+	frontend/src/components/admin/channel/StandardPricingCatalog.vue; do
+	if [[ -e "$removed_path" ]]; then
+		fail "removed fork file is back: $removed_path"
+	fi
+done
+forbid_grep() {
+	# forbid_grep <description> <extended pattern> <path>...
+	local description="$1" pattern="$2"
+	shift 2
+	if grep -rqE --include='*.go' --include='*.ts' --include='*.vue' --include='*.yml' --include='*.yaml' --include='*.md' --include='*.json' -- "$pattern" "$@" 2>/dev/null; then
+		fail "$description"
+	else
+		ok "$description"
+	fi
+}
+forbid_grep "device slots stay removed" 'device_slot|DeviceSlot' backend/internal backend/cmd frontend/src deploy
+forbid_grep "the tutorial marks and the upstream advert stay removed" 'data-tour|ProxyAdBanner' frontend/src
+forbid_grep "no OAuth client secret in the code" 'GOCSPX-[A-Za-z0-9_-]{20,}' backend/internal/pkg/antigravity backend/internal/pkg/geminicli
+forbid_grep "the README has no sponsor table" 'assets/partners/' README.md
+forbid_grep "the spreadsheet library needs no audit exception" 'xlsx' .github/audit-exceptions.yml
+require_text frontend/package.json 'xlsx-0.20.3.tgz' "the spreadsheet library comes from its vendor"
+if grep -A2 -E '^  xlsx@https://.*xlsx-0\.20\.3\.tgz:' frontend/pnpm-lock.yaml | grep -q 'integrity: sha512-'; then
+	ok "the lock file holds the hash of the spreadsheet library"
+else
+	fail "the lock file holds the hash of the spreadsheet library"
+fi
 
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo
@@ -621,6 +671,9 @@ else
 		backend/internal/repository/usage_log_money_scope_test.go
 		# 54. ChatGPT gets no thinking that another model signed
 		backend/internal/service/openai_foreign_thinking_signatures_test.go
+		# 55. Official defaults that must not change live behaviour (v0.2.34)
+		backend/internal/service/content_moderation_observe_only_fork_test.go
+		backend/internal/handler/no_account_message_fork_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
 		backend/internal/server/routes/glaud_session_test.go
 		backend/internal/openclawworker/worker_test.go

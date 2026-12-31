@@ -69,16 +69,16 @@
           <ProxySelector v-model="proxyId" :proxies="proxies" aria-labelledby="bulk-edit-proxy-label" />
         </BulkField>
         <BulkField v-model="enableConcurrency" name="concurrency" :label="t('admin.accounts.concurrency')">
-          <input v-model.number="concurrency" id="bulk-edit-concurrency" type="number" min="1" :disabled="!enableConcurrency" class="input" aria-labelledby="bulk-edit-concurrency-label" @input="concurrency = Math.max(1, concurrency || 1)" />
+          <input v-model.number="concurrency" id="bulk-edit-concurrency" type="number" inputmode="numeric" min="1" step="1" placeholder="1" :disabled="!enableConcurrency" class="input" aria-labelledby="bulk-edit-concurrency-label" @blur="concurrency = normalizePositiveIntOnBlur(concurrency)" />
         </BulkField>
         <BulkField v-model="enableLoadFactor" name="load-factor" :label="t('admin.accounts.loadFactor')" :hint="t('admin.accounts.loadFactorHint')">
-          <input v-model.number="loadFactor" id="bulk-edit-load-factor" type="number" min="1" :disabled="!enableLoadFactor" class="input" aria-labelledby="bulk-edit-load-factor-label" @input="loadFactor = (loadFactor &amp;&amp; loadFactor >= 1) ? loadFactor : null" />
+          <input v-model.number="loadFactor" id="bulk-edit-load-factor" type="number" inputmode="numeric" min="1" step="1" :placeholder="String(resolvedConcurrency)" :disabled="!enableLoadFactor" class="input" aria-labelledby="bulk-edit-load-factor-label" @blur="loadFactor = resolveOptionalPositiveIntInput(loadFactor)" />
         </BulkField>
         <BulkField v-model="enablePriority" name="priority" :label="t('admin.accounts.priority')">
-          <input v-model.number="priority" id="bulk-edit-priority" type="number" min="1" :disabled="!enablePriority" class="input" aria-labelledby="bulk-edit-priority-label" />
+          <input v-model.number="priority" id="bulk-edit-priority" type="number" inputmode="numeric" min="1" step="1" placeholder="1" :disabled="!enablePriority" class="input" aria-labelledby="bulk-edit-priority-label" @blur="priority = normalizePositiveIntOnBlur(priority)" />
         </BulkField>
         <BulkField v-model="enableRateMultiplier" name="rate-multiplier" :label="t('admin.accounts.billingRateMultiplier')">
-          <input v-model.number="rateMultiplier" id="bulk-edit-rate-multiplier" type="number" min="0" step="0.01" :disabled="!enableRateMultiplier" class="input" aria-labelledby="bulk-edit-rate-multiplier-label" />
+          <input v-model.number="rateMultiplier" id="bulk-edit-rate-multiplier" type="number" inputmode="decimal" min="0" step="0.01" placeholder="1" :disabled="!enableRateMultiplier" class="input" aria-labelledby="bulk-edit-rate-multiplier-label" @blur="rateMultiplier = normalizeNonNegativeNumberOnBlur(rateMultiplier)" />
           <template #hint>
             <p v-if="enableRateMultiplier" class="input-hint" data-keep data-testid="bulk-rate-sync-warning">{{ t('admin.accounts.bulkEdit.rateSyncWarning') }}</p>
             <p v-else class="input-hint">{{ t('admin.accounts.billingRateMultiplierHint') }}</p>
@@ -354,6 +354,14 @@ import {
   resolveOpenAIWSModeHintKey
 } from '@/utils/openaiWsMode'
 import type { OpenAIWSMode } from '@/utils/openaiWsMode'
+import {
+  normalizeNonNegativeNumberOnBlur,
+  normalizePositiveIntOnBlur,
+  resolveNonNegativeNumberInput,
+  resolveOptionalPositiveIntInput,
+  resolvePositiveIntInput,
+  type NumericInputValue
+} from '@/utils/numberInput'
 
 const fieldId = useId()
 interface Props {
@@ -549,10 +557,11 @@ const interceptWarmupRequests = ref(false)
 const headerOverrideEnabled = ref(false)
 const headerOverrideRows = ref<HeaderOverrideRow[]>([])
 const proxyId = ref<number | null>(null)
-const concurrency = ref(1)
-const loadFactor = ref<number | null>(null)
-const priority = ref(1)
-const rateMultiplier = ref(1)
+const concurrency = ref<NumericInputValue>(null)
+const loadFactor = ref<NumericInputValue>(null)
+const priority = ref<NumericInputValue>(null)
+const rateMultiplier = ref<NumericInputValue>(null)
+const resolvedConcurrency = computed(() => resolvePositiveIntInput(concurrency.value, 1))
 const status = ref<'active' | 'inactive'>('active')
 const groupIds = ref<number[]>([])
 const groupModes = ['add', 'remove', 'replace'] as const
@@ -778,21 +787,20 @@ const buildUpdatePayload = (): Record<string, unknown> | null => {
   }
 
   if (enableConcurrency.value) {
-    updates.concurrency = concurrency.value
+    updates.concurrency = resolvePositiveIntInput(concurrency.value, 1)
   }
 
   if (enableLoadFactor.value) {
     // 空值/NaN/0 时发送 0（后端约定 <= 0 表示清除）
-    const lf = loadFactor.value
-    updates.load_factor = (lf != null && !Number.isNaN(lf) && lf > 0) ? lf : 0
+    updates.load_factor = resolveOptionalPositiveIntInput(loadFactor.value) ?? 0
   }
 
   if (enablePriority.value) {
-    updates.priority = priority.value
+    updates.priority = resolvePositiveIntInput(priority.value, 1)
   }
 
   if (enableRateMultiplier.value) {
-    updates.rate_multiplier = rateMultiplier.value
+    updates.rate_multiplier = resolveNonNegativeNumberInput(rateMultiplier.value, 1)
   }
 
   if (enableStatus.value) {
@@ -1318,10 +1326,10 @@ watch(
       headerOverrideEnabled.value = false
       headerOverrideRows.value = []
       proxyId.value = null
-      concurrency.value = 1
+      concurrency.value = null
       loadFactor.value = null
-      priority.value = 1
-      rateMultiplier.value = 1
+      priority.value = null
+      rateMultiplier.value = null
       status.value = 'active'
       groupIds.value = []
       groupMode.value = 'replace'
