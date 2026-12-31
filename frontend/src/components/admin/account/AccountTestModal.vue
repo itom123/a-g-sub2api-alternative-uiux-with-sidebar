@@ -25,8 +25,13 @@
             :disabled="loadingModels || status === 'connecting'"
             value-key="id"
             label-key="display_name"
+            searchable
+            creatable
+            :creatable-prefix="t('admin.accounts.useCustomTestModel')"
             :placeholder="loadingModels ? t('common.loading') : t('admin.accounts.selectTestModel')"
           />
+          <!-- No list from upstream: the start button is off until a model id is typed -->
+          <p v-if="!loadingModels && modelOptionsForMode.length === 0" class="input-hint" data-keep>{{ t('admin.accounts.emptyTestModelsHint') }}</p>
         </div>
 
         <TextArea

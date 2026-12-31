@@ -1,0 +1,211 @@
+# overlap.txt - paths that both sides changed, and the danger lists
+# fork:     git diff --name-status v0.2.32 origin/main   (origin/main = a33a5339b)
+# upstream: git diff --name-status v0.2.32 v0.2.34       (v0.2.32 = 998890b2d, v0.2.34 = 73c6954c4)
+# Made 2026-12-31 from the fork's own diff of each path. Read in full: 52 of the 63 non-frontend paths and 5 frontend paths. Read in part (hunk headers, first part, or the
+# pull request text): the 3 READMEs, payment_handler.go, payment_fulfillment.go, pricing_service.go, content_moderation.go, content_moderation_input.go,
+# content_moderation_test.go, channel_monitor_v2_repo_test.go, the price JSON, and 40 frontend paths (there: upstream's hunks and the fork's pull request list).
+# 'ids' are the ids of ledger.tsv: C<n> = section n of docs/fork/CUSTOMIZATIONS.md (CA, CB, CG, CP, CM, CZ = its sections without a number);
+# P<n> = pull request n that the registry does not name; U* = an older change that the registry does not name; R* = a removal.
+# 'merge' is the state in conflicts.txt / merge.log of this folder (the s234 worktree was not opened).
+
+## A. Both sides changed: 108 paths (all are M|M; no path was added by both sides)
+# columns: merge <TAB> path <TAB> ids <TAB> our change <TAB> upstream's change (as far as read)
+CONFLICT	README.md	URDM	Own text for the private build (010f0a1ca, #1, #16, 3c5d0641a); no sponsor table.	Four new sponsor rows.
+CONFLICT	README_CN.md	URDM	Upstream README changes are not taken (older sponsor table kept, #16, #111).	Four new sponsor rows.
+CONFLICT	README_JA.md	URDM	As README_CN.md.	Four new sponsor rows.
+auto-merged	backend/internal/config/config.go	C40a C40e C07b	stream_client_disconnect_timeout 600 with validation; access token 120 min (#127); webauthn rp_display_name AG_>. The device-slot config of #156 is gone (#169).	Server options (frontend_url_allowlist and others), alpha_search limits, openai_first_output_timeout_max_switches, openai_request_filtered_hosts.
+auto-merged	backend/internal/config/config_test.go	C40e	Default access token life is 120 minutes (#127).	Tests of the new options.
+auto-merged	backend/internal/handler/admin/account_handler.go	C50 C43b	usageRenewal field for the coupon restore (#154); group_ids_mode on bulk update (#133).	Model list of an account built from its mapping (not read in full).
+auto-merged	backend/internal/handler/admin/setting_handler.go	C12	affiliate_rebate_recharge_limit in the settings answer (#47).	No fork line touched (1 line added).
+auto-merged	backend/internal/handler/admin/setting_handler_audit.go	C12	Audit of affiliate_rebate_recharge_limit (#47).	frontend_url_allowlist audit.
+auto-merged	backend/internal/handler/admin/setting_handler_update.go	C12	affiliate_rebate_recharge_limit accepts 3 or 5 only (#47).	frontend_url_allowlist.
+auto-merged	backend/internal/handler/auth_handler.go	C08 C38 CG1	Referral code accepted by the invitation check (#11); harness_owner flag (#116); requires_password in the login answer (#48).	Password reset link uses ResolvePasswordResetFrontendURL.
+CONFLICT	backend/internal/handler/composite_platform.go	U113	Global reasoning-effort mappings are added to the group's mappings (reasoningEffortMappingsForRequest, #113).	Reasoning-effort policy rework: persistent mode, chat-completions and composite-pool policy functions, changed signatures.
+auto-merged	backend/internal/handler/dto/mappers.go	C01 C38 P163	Balance-overflow and subscription-source fields (#3); key display name (#116/#118); applications_enabled (#163).	One line: ReasoningEffortValuesEqual.
+auto-merged	backend/internal/handler/dto/settings.go	C12	affiliate_rebate_recharge_limit field (#47).	frontend_url_allowlist field.
+auto-merged	backend/internal/handler/gateway_claude_safeguard_test.go	C49	Test double gets CountUpstreamRefusals (#148).	200 lines of new tests.
+CONFLICT	backend/internal/handler/gateway_handler.go	C03 C40g U113 C37a C38	Ops latency marks (#4); 'No available accounts' without account counts, 2 places (#127); context passed to the composite reasoning policy (#113); desktop and managed model catalogue branch (#110, #116).	No-account classification rewritten: the same lines carry 'No available accounts: ' + err.Error() again; composite reasoning policy call renamed; SSE error events.
+CONFLICT	backend/internal/handler/gateway_handler_chat_completions.go	C40g	'No available accounts' without account counts (#127).	No-account classification rewritten on the same lines; streaming-aware errors.
+CONFLICT	backend/internal/handler/gateway_handler_responses.go	C40g	'No available accounts' without account counts (#127).	No-account classification rewritten on the same lines; streaming-aware errors.
+CONFLICT	backend/internal/handler/openai_gateway_handler.go	C04	Keepalive pings do not block failover; errors after a committed stream are SSE events; overloaded_error 529 (#4).	request_filtered alternates, long-context model, no-account classification (+299/-45).
+auto-merged	backend/internal/handler/openai_gateway_handler_test.go	C49	Test double gets CountUpstreamRefusals (#148).	107 lines of new tests.
+auto-merged	backend/internal/handler/ops_error_logger.go	C03	Request timing, gateway overhead record, context-window errors attributed to the client (#4).	SSE error event writer.
+auto-merged	backend/internal/handler/payment_handler.go	C02	Subscription access check, plans of the user, fixed CNY price and instalment schedule, open payment sessions (#4).	RECHARGING counts as paid (1 line).
+auto-merged	backend/internal/pkg/adminaccess/catalog.go	C15b C24	Routes /dashboard/active-users and /usage/performance in the permission catalogue (#58, #60).	New permission claude.resets.read.
+auto-merged	backend/internal/pkg/antigravity/oauth.go	UOAUTH	OAuth client id and secret are not in the code; they come from the environment (010f0a1ca).	User agent 2.42.0 with build data. Does not touch the credential lines.
+auto-merged	backend/internal/pkg/antigravity/oauth_test.go	UOAUTH	Test demands that no client id or secret is embedded (010f0a1ca).	User-agent tests; the same test function TestConstants_值正确 is changed.
+auto-merged	backend/internal/repository/account_repo.go	C43b	BindGroups tells the scheduler when an account has no group left (#133).	New ClearAnthropicOAuthRateLimitIfObserved.
+auto-merged	backend/internal/repository/channel_monitor_v2_aggregation.go	C47	Coarse rollup constant; long windows read the running period from 1h rows (#139).	One error-class pattern.
+auto-merged	backend/internal/repository/channel_monitor_v2_repo_test.go	C47	130 lines of tests for the corrected windows (#139).	One line.
+auto-merged	backend/internal/repository/content_moderation_repo.go	C49	CountUpstreamRefusals for the refusal notice (#148).	Ban count leaves out image_safety and invalid_prompt; option covers all upstream refusals.
+auto-merged	backend/internal/server/api_contract_test.go	C01 C12 C07b P163	Contract carries balance_overflow fields, affiliate_rebate_recharge_limit, site name AG_>, applications_enabled; one repository stub (ListActive, origin not traced).	frontend_url_allowlist.
+auto-merged	backend/internal/service/account_test_service.go	C07b	Test sentence says AG_> (#9).	Test model list handling.
+auto-merged	backend/internal/service/admin_group.go	C01 C06	Validation of subscription sources (#3); managed ClawHub billing group is locked (#4).	Platform models for restricted admin keys.
+CONFLICT	backend/internal/service/billing_service.go	C48a P143 C06 UWS	DeepSeek standard price from the feed, public holidays (#141); Sonnet 5 fallback, pricedModelName, PriceModelID (#144, #145); official fallback prices (#119); 12 h cache-write price.	Gemini route price model, search cost, policy model.
+auto-merged	backend/internal/service/channel_monitor_v2_test.go	C47	Test that an observation survives redaction (#139).	One test case.
+auto-merged	backend/internal/service/composite_pool_attempt_policy_test.go	C01	Subscription fixture names its group; comment names SubscriptionBillingGroup (#111 merge).	New tryStickySessionHit signature.
+CONFLICT	backend/internal/service/content_moderation.go	C49	Refusal notice, retry of lost checks, daily counts, lost-check warning (#148).	RecordCyberPolicyEvent: allowlisted users are log-only; same function as our notice change.
+auto-merged	backend/internal/service/content_moderation_input.go	C49	Only a closed system-reminder block is left out of the check (#148).	Last Responses turn item skips configuration_update and system items.
+auto-merged	backend/internal/service/content_moderation_test.go	C49	Tests of #148.	New tests.
+auto-merged	backend/internal/service/domain_constants.go	C12 C50 C51	Setting keys: affiliate limit, usage renewal recovery, auto priority.	Setting key frontend_url_allowlist.
+auto-merged	backend/internal/service/gateway_usage_billing.go	C01 C48b C38	Billing mode by SubscriptionBillingGroup, usage cache by the subscription's group (#3); official-price providers at rate 1 (#147); employee ledger keys (#118).	Search (grounding) cost.
+auto-merged	backend/internal/service/openai_codex_model_metadata_test.go	C07b	Expected description says AG_> (#9).	105 lines of new tests.
+auto-merged	backend/internal/service/openai_codex_models_service.go	C07b C37a	Descriptions say AG_> (#9); desktop projection of the model cache (#110, #112).	base_instructions field.
+auto-merged	backend/internal/service/openai_codex_models_service_test.go	C07b	Expected descriptions say AG_>.	New tests.
+auto-merged	backend/internal/service/openai_gateway_chat_completions.go	C37a C38	Image-only models and image scope are refused on chat completions (#116).	Responses-lite payload, buffered terminal with images (+115/-49).
+auto-merged	backend/internal/service/openai_gateway_messages.go	C54 C04 U113	Foreign thinking signatures dropped for ChatGPT logins (#169); prompt-too-long 400 and overloaded 529 for Anthropic clients (#4); effort check previews the policy (#113).	Reasoning policy applied after conversion; Grok retry uses originalBody; safeguard hit (+87/-43).
+auto-merged	backend/internal/service/openai_gateway_messages_chat_fallback.go	U113	Effort check previews the policy; a denied effort is a 403 (#113).	Reasoning policy after conversion; GLM effort.
+auto-merged	backend/internal/service/openai_gateway_usage.go	C01 C48b	SubscriptionBillingGroup (#3); official-price providers at rate 1 (#147).	Image count.
+auto-merged	backend/internal/service/openai_models_list.go	C37a	Desktop catalogue keeps duplicate rows apart (#112).	API-key supplement image models.
+auto-merged	backend/internal/service/openai_reasoning_effort_policy.go	U113	Global mappings rank after group ones; validateGPT61RawEffortWithPolicy; WebSocket policy for the session model (#113).	Large rework (+249/-22): persistent mode, per-model policy, new signature of applyReasoningEffortPolicy.
+CONFLICT	backend/internal/service/openai_ws_forwarder_ingress.go	U113	WebSocket policy uses the session model (#113).	Invalid encrypted content handling, dial failover (+34/-49).
+CONFLICT	backend/internal/service/openai_ws_v2_passthrough_adapter.go	U113 UWS	WebSocket policy uses the session model (#113); 30 min and 12 h cache-write tokens reach billing (45942246c).	Image tracker (+79/-10).
+auto-merged	backend/internal/service/ops_alert_evaluator_service.go	C49 UTG	Metric content_audit_lost_count (#148); alerts also go to linked Telegram chats (#20).	Silence check simplified; our Telegram hook is next to it.
+auto-merged	backend/internal/service/payment_amounts.go	P121	Credit keeps 8 decimals (#121).	Tolerance helper in the refund amount.
+auto-merged	backend/internal/service/payment_fulfillment.go	C02 C12 UCNY	Instalment sessions and cancelled-session payments (#4); affiliate rebate limit (#47); recharge email in CNY (#30).	Decimal tolerance helpers replace paymentAmountToleranceForCurrency, which our session code calls.
+auto-merged	backend/internal/service/payment_fulfillment_test.go	C12 C02	AccrueQuota stub takes the recharge limit (#47); order number helper.	35 lines of new tests.
+auto-merged	backend/internal/service/payment_order_lifecycle.go	C02	Orders of a payment session are cancelled through the session; 15 s provider timeout (#4).	New result paid_unfulfilled.
+auto-merged	backend/internal/service/payment_refund.go	C02 P121	Instalment purchases need a full-session refund review (#4); refund query uses the gateway amount (#121).	Tolerance helper (1 line).
+CONFLICT	backend/internal/service/pricing_service.go	P143 C48a UWS	One model name, one price: bestPricingKeyLocked, alias_of, aliasNames (#143-#145); feed not overridden (#141); 12 h cache-write field.	Upstream adds its own alias_of resolution (AliasOf on the same struct, resolvePricingEntries, aliasTarget) and geminiRoutePriceModel.
+auto-merged	backend/internal/service/setting_parse.go	C07b C12	Default site name AG_>; affiliate limit parsed.	frontend_url_allowlist parsing.
+auto-merged	backend/internal/service/setting_public.go	C07b	Default site name AG_>.	frontend URL allowlist and password reset URL (+128/-4).
+auto-merged	backend/internal/service/setting_update.go	C12	Affiliate limit saved.	frontend_url_allowlist saved.
+auto-merged	backend/internal/service/settings_view.go	C12	Affiliate limit field.	frontend_url_allowlist field.
+auto-merged	backend/resources/model-pricing/model_prices_and_context_window.json	C48a	DeepSeek entries carry the peak price, as the feed does (#141).	New Gemini entries.
+auto-merged	deploy/config.example.yaml	C40a C40e C07b P151	stream_client_disconnect_timeout 600, access token 120 min (#127); rp_display_name AG_>; passkey notes (#151). Device-slot example gone (#169).	New gateway keys (alpha_search, first-output switches, request_filtered hosts).
+auto-merged	frontend/package.json	C07a C37b CZ1 P126b P121	driver.js removed (#9); payment-isolation check in the build (#110, #124); Noto Sans SC, Playwright, axe-core; xlsx 0.20.3 from the vendor (#126); axios, es-toolkit, dompurify bumps (#121).	axios ^1.21.0 (same as ours); es-toolkit override.
+CONFLICT	frontend/pnpm-lock.yaml	P126b P121 C07a CZ1	Lock of the above; the xlsx entry carries its integrity hash (#126).	axios 1.23.0, es-toolkit 1.54.0.
+auto-merged	frontend/src/__tests__/integration/usage-reasoning-effort.spec.ts	C41	Test follows the new markup (#55, #130).	42 lines of new tests.
+auto-merged	frontend/src/api/admin/settings.ts	C12 C50 C51 UCNY	affiliate_rebate_recharge_limit (#47); settings calls for usage renewal recovery and auto priority (#154, #155); yuan quota rounding; two payment rate fields are not sent.	frontend_url_allowlist fields.
+auto-merged	frontend/src/components/account/AccountUsageCell.vue	C50 UCQ CZ2 C41 C43a	Row updates after a coupon reset (#154); unreported Claude quota hidden (fc018591d); meters and layout of the redesign.	One line: batch usage is no longer forced for OpenAI.
+CONFLICT	frontend/src/components/account/BulkEditAccountModal.vue	C41 C43a	Redesign of every page: C41, C43a, CZ1 (#125, #130, #133).	Number fields are normalised on blur; grid classes.
+CONFLICT	frontend/src/components/account/CreateAccountModal.vue	C41 C43a P124	Redesign of every page: C41, C43a, CZ1 (#125, #130, #133); dialogs open on demand (#124). Device-slot field removed again (#169).	Number fields are normalised on blur (numberInput.ts).
+CONFLICT	frontend/src/components/account/EditAccountModal.vue	C41 C43a	Redesign of every page: C41, C43a, CZ1 (#125, #130, #133). Device-slot field removed again (#169).	Number fields normalised on blur; the scheduling-threshold block is removed here.
+auto-merged	frontend/src/components/account/__tests__/AccountUsageCell.spec.ts	C50 UCQ C41	Tests of #154 and fc018591d; new markup.	16 lines.
+CONFLICT	frontend/src/components/account/__tests__/BulkEditAccountModal.spec.ts	C41 C43a	Tests follow the new markup.	57 lines of new tests.
+CONFLICT	frontend/src/components/admin/account/AccountTestModal.vue	C41 C43a	Redesign of every page: C41, C43a, CZ1 (#125, #130, #133).	Test model can be searched and typed.
+auto-merged	frontend/src/components/admin/account/ReAuthAccountModal.vue	C41 C43a	Redesign of every page: C41, C43a, CZ1 (#125, #130, #133).	applyOAuthCredentials replaces update + clearError.
+auto-merged	frontend/src/components/admin/account/__tests__/AccountTestModal.spec.ts	C41	Tests follow the new markup (#125).	81 lines of new tests.
+CONFLICT	frontend/src/components/admin/usage/UsageTable.vue	C41 C43a C45	Redesign of every page: C41, C43a, CZ1 (#125, #130, #133); rows stay while a list loads again (#135).	Gemini Helium audit alias.
+auto-merged	frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts	C41	Tests follow the new markup.	34 lines of new tests.
+CONFLICT	frontend/src/components/common/Select.vue	CZ5 C45 C41	Positioned by useFloatingPanel inside the screen (#58); one floating layer (#135).	Creatable option; search also matches the value.
+auto-merged	frontend/src/components/common/__tests__/Select.spec.ts	CZ5	Tests of the floating placement.	70 lines of new tests.
+CONFLICT	frontend/src/i18n/locales/en/admin/accounts.ts	C07b C41 C46 C51	AG_> wording; redesign labels; shorter English labels (#142); automatic priority hint (#155). Device-slot words gone (#169).	Test-model words; auto-pause hint.
+CONFLICT	frontend/src/i18n/locales/en/admin/channels.ts	C07b C41 C46 C47 C49 CP	Redesign labels; model pages (#139); content audit counts (#148); pricing catalogue (#91, #96).	Wording of the upstream-refusal ban option.
+auto-merged	frontend/src/i18n/locales/en/admin/overview.ts	C07b C41 C46 C53 P163 C38	Redesign labels; money left out of the statistics (#168); application access words (#163); harness (#116).	geminiGroundingPricing block.
+CONFLICT	frontend/src/i18n/locales/en/admin/settings.ts	C07b C41 C46 C08 C12 C50 C51 U113	Redesign labels; invitation status (#22); affiliate limit (#47); renewal recovery and auto priority (#154, #155); global reasoning mappings (#113).	frontendUrlAllowlist words.
+auto-merged	frontend/src/i18n/locales/en/adminAccessKeys.ts	C41 C07b	Shorter labels and hints of the redesign (#130).	Permission label claude resets read.
+auto-merged	frontend/src/i18n/locales/zh/admin/accounts.ts	C07b C41 C51	As the English file.	Test-model words; auto-pause hint.
+CONFLICT	frontend/src/i18n/locales/zh/admin/channels.ts	C07b C41 C47 C49 CP	As the English file.	Wording of the upstream-refusal ban option.
+auto-merged	frontend/src/i18n/locales/zh/admin/overview.ts	C07b C41 C53 P163 C38	As the English file.	geminiGroundingPricing block.
+auto-merged	frontend/src/i18n/locales/zh/admin/settings.ts	C07b C41 C08 C12 C50 C51 U113	As the English file.	frontendUrlAllowlist words.
+auto-merged	frontend/src/i18n/locales/zh/adminAccessKeys.ts	C41 C07b	As the English file.	Permission label claude resets read.
+auto-merged	frontend/src/utils/__tests__/rechargeBonus.spec.ts	P121	Tests of the 8-decimal credit (#121).	13 lines of rounding tests.
+auto-merged	frontend/src/utils/format.ts	UCNY C41	formatCurrency shows USD ledger sums in yuan; cost figures in yuan; date and time without a comma (#130).	Label for the effort 'persistent'.
+auto-merged	frontend/src/utils/rechargeBonus.ts	P121	Credit, bonus and quote keep 8 decimals (#121).	roundRechargeAmount rewritten (toPrecision); pay percent rounded first.
+CONFLICT	frontend/src/views/admin/AccountsView.vue	C41 C43a C43b CZ3 CZ5 C22 C25 P124	Record toolbar, phone card roles, row actions, floating menus, bulk band; editors load on demand (#124).	Forced usage refresh has its own queue.
+CONFLICT	frontend/src/views/admin/GroupsView.vue	C01 CZ4 CZ3 CZ5 C25 C11b C41 C43a C43b C45 U113	Subscription source fields (#3); groups table of 6 December; weekly quota only; figures keep their place (#135, #136); reasoning-effort fields (#113).	Gemini grounding price fields beside the Grok ones.
+CONFLICT	frontend/src/views/admin/RiskControlView.vue	C49 C41 C43a	Daily counts of the content audit (#148); redesign.	Colours of upstream-refusal rows by mode.
+CONFLICT	frontend/src/views/admin/SettingsView.vue	C08 C12 C50 C51 C46 U113 C41 C43a	Invitation status line (#22); affiliate limit (#47); switches for renewal recovery and auto priority (#154, #155); payment providers three over two (#142); global reasoning mappings (#113); setting rows of the redesign.	Field for the frontend URL allowlist (+111).
+CONFLICT	frontend/src/views/admin/UsageView.vue	C24 C53 C41 C43a P124 R04	UsageStudy (#60); money scope notes (#168); spreadsheet library loads for an export only (#124); export progress dialog component retired (#130).	Export block rewritten; error tab ignores late answers.
+auto-merged	frontend/src/views/admin/__tests__/AccountsView.lite.spec.ts	P124 C41	Tests of on-demand dialogs (#124); new markup.	73 lines of new tests.
+CONFLICT	frontend/src/views/admin/__tests__/AccountsView.selectAllResults.spec.ts	C41	Tests follow the new markup.	9 lines.
+CONFLICT	frontend/src/views/admin/__tests__/RiskControlView.spec.ts	C49 C41	Tests of the daily counts (#148); new markup.	4 lines.
+auto-merged	frontend/src/views/admin/__tests__/SettingsView.spec.ts	C08 C12 C50 C51 U113	Guard spec: invitation status, affiliate limit, both switches, global mappings.	51 lines of new tests.
+auto-merged	frontend/src/views/admin/__tests__/UsageView.spec.ts	C53 C41	Guard spec of the money scope (#168); new markup.	179 lines of new tests.
+CONFLICT	frontend/src/views/admin/ops/components/OpsAlertEventsCard.vue	C41 C43a	Redesign of every page: C41, C43a, CZ1 (#125, #130, #133).	Severity legend from emailSeverity.ts.
+auto-merged	frontend/src/views/admin/ops/components/OpsEmailNotificationCard.vue	C41 CZ1	Icons and layout (#7, #125).	Severity options from emailSeverity.ts.
+CONFLICT	frontend/src/views/admin/ops/components/OpsSettingsDialog.vue	C41 C43a C03	Redesign of every page: C41, C43a, CZ1 (#125, #130, #133); ops thresholds (#4).	Severity options from emailSeverity.ts.
+auto-merged	frontend/src/views/user/PaymentResultView.vue	C41 C43a	Redesign of every page: C41, C43a, CZ1 (#125, #130, #133).	Subscriptions are refreshed after fulfilment; PAID and RECHARGING keep polling.
+auto-merged	frontend/src/views/user/__tests__/PaymentResultView.spec.ts	C41	Tests follow the new markup (#130).	98 lines of new tests.
+
+# Conflicts in conflicts.txt: 34; all of them are in list A: True.
+# No path of list A is UNEXPLAINED by a pull request or commit.
+# Not in docs/fork/CUSTOMIZATIONS.md (ledger ids U* and P*): see ledger-gaps.md part (b). The paths that only such ids explain are:
+#   README.md  (URDM)
+#   README_CN.md  (URDM)
+#   README_JA.md  (URDM)
+#   backend/internal/handler/composite_platform.go  (U113)
+#   backend/internal/pkg/antigravity/oauth.go  (UOAUTH)
+#   backend/internal/pkg/antigravity/oauth_test.go  (UOAUTH)
+#   backend/internal/service/openai_gateway_messages_chat_fallback.go  (U113)
+#   backend/internal/service/openai_reasoning_effort_policy.go  (U113)
+#   backend/internal/service/openai_ws_forwarder_ingress.go  (U113)
+#   backend/internal/service/openai_ws_v2_passthrough_adapter.go  (U113 UWS)
+#   backend/internal/service/payment_amounts.go  (P121)
+#   frontend/src/utils/__tests__/rechargeBonus.spec.ts  (P121)
+#   frontend/src/utils/rechargeBonus.ts  (P121)
+
+## B. Files WE DELETED that upstream modified or re-added (danger: a removal that comes back)
+
+### B1. At path level: NONE
+# 31 upstream files are deleted in the fork (status D in fork-delta.txt). Upstream's delta touches none of them.
+# None of upstream's 71 new paths was ever in the fork's history (git log origin/main -- <path> is empty for each).
+# The 31 deleted upstream files, with the ledger id that explains each:
+#   C07a  frontend/src/components/Guide/steps.ts, composables/useOnboardingTour.ts, stores/onboarding.ts, styles/onboarding.css,
+#         components/common/ProxyAdBanner.vue
+#   R04   components/common/AutoRefreshButton.vue, ExportProgressDialog.vue; components/user/PlatformUsageBreakdown.vue (+ spec);
+#         components/user/dashboard/UserDashboardQuickActions.vue, UserDashboardRecentUsage.vue; components/user/monitor/ProviderIcon.vue;
+#         views/admin/ops/components/OpsDashboardSkeleton.vue (#130); components/account/CapacityBadge.vue, QuotaBadge.vue (#125)
+#   R05   components/modelPlaza/PlazaFilterBar.vue, PlazaGroupSection.vue (+ spec), PlazaModelPricingTable.vue (+ spec) (#139)
+#   C43b  components/admin/user/BulkEditUserModal.vue (+ spec) (#133)
+#   C19b  views/__tests__/HomeView.compact.spec.ts (#58)
+#   UMON  views/admin/__tests__/ChannelMonitorView.checkModeBadge.spec.ts, ChannelMonitorView.duplicate.spec.ts (#93)
+#   URDM  assets/partners/banners/wandapi-{cn,cn-dark,en,en-dark}.svg, assets/partners/logos/DataEyesAI.png, soleapi.png
+#         (earlier upgrade merges did not take them; the fork's READMEs do not show them)
+# One renamed test in the fork (PricingEntryCard.modelDefaultPrice.spec.ts -> PricingEntryCard.noPriceCopy.spec.ts): upstream did not touch the old path.
+
+### B2. At content level: removed text that upstream's delta can bring back (7 places)
+# 1. C40g  'No available accounts' must not say how many accounts exist.
+#          backend/internal/handler/gateway_handler.go (2 places), gateway_handler_chat_completions.go, gateway_handler_responses.go.
+#          Upstream rewrote the lines round them and its new text is again: cls.Message = "No available accounts: " + err.Error().
+#          All three files are CONFLICT. No test and no guard check protects this rule. Highest risk of this merge.
+# 2. C49   One refusal email at the third refusal in 24 h, not one for each refusal.
+#          backend/internal/service/content_moderation.go (CONFLICT): upstream changed the email condition in RecordCyberPolicyEvent, the function we changed.
+#          Proof exists: content_moderation_refusal_notice_test.go (guard list).
+# 3. URDM  README.md has no sponsor table. Upstream adds four sponsor rows to README.md, README_CN.md, README_JA.md (all CONFLICT) and six new
+#          logo files: assets/partners/logos/apione.png, kfchost.svg, kfchost-dark.svg, modelgo.svg, modelgo-dark.svg, voyageage.jpg.
+#          The new files arrive without a conflict. No registry entry says what to do; the last upgrades left such files out.
+# 4. UOAUTH The OAuth client id and secret of Antigravity are not in the code. backend/internal/pkg/antigravity/oauth.go is auto-merged;
+#          upstream changed other lines of it and changed the test function that holds our check (oauth_test.go, auto-merged).
+#          Check after the merge: no 'GOCSPX-' and no '.apps.googleusercontent.com' in backend/internal/pkg/antigravity and backend/internal/pkg/geminicli.
+# 5. C07a  driver.js is not a dependency. frontend/package.json is auto-merged, frontend/pnpm-lock.yaml is CONFLICT. The guard checks package.json.
+#          A lock file made new must not list driver.js, and must keep the integrity hash of xlsx (P126b).
+# 6. R04   The export progress dialog component is retired. frontend/src/views/admin/UsageView.vue (CONFLICT): upstream rewrote the export block.
+#          Check: no import of ExportProgressDialog, AutoRefreshButton, UsageDetailTabs or UsageFilterLayout comes back.
+# 7. R01   Device slots (#156, #161) were taken out by #169. Upstream's delta has no device-slot text (0 matches). The eight gateway files of #156
+#          are equal to v0.2.32 in the fork, so upstream's new versions of five of them arrive unchanged
+#          (gateway_count_tokens.go, gateway_forward.go, gateway_service.go, gateway_upstream_request.go, identity_service.go).
+#          The danger is only an old branch: frontend/src/components/account/CreateAccountModal.vue and EditAccountModal.vue (both CONFLICT),
+#          i18n admin/accounts.ts, config.go, deploy/config.example.yaml and account_handler.go all had device-slot lines before #169.
+# Searched and found clean in upstream's delta: data-tour, ProxyAdBanner, useOnboardingTour, VersionBadge, canvas chart legends, FlipText,
+# new 'Sub2API' text in the zh/en locales and docs/legal (0 added lines each).
+
+## C. Files upstream deleted or renamed that we modified: NONE
+# upstream-delta.txt has 71 A and 331 M entries, no D and no R (default rename detection).
+
+## D. Other interactions seen while reading (not a path overlap, or an auto-merge that needs a look). Not analysed in depth.
+# 1. Migration numbers. Upstream adds backend/migrations/254_allow_8k_image_usage.sql and 255_recreate_ops_alert_silences.sql.
+#    The fork has 254_openclaw_claw_policy.sql and 255_openclaw_claw_finalize.sql (applied in production). The runner keys a migration by its
+#    file name and runs new files in name order (migrations_runner.go), as with the present pair 253_career_concierge.sql / 253_group_image_price_8k.sql.
+#    Not checked by me: what 255_recreate_ops_alert_silences.sql does to the production data.
+# 2. C02   backend/internal/service/payment_fulfillment.go is auto-merged, but upstream removed paymentAmountToleranceForCurrency from it
+#          (it is now a helper in the test file only) and our payment-session code still calls it (also payment_amounts.go and payment_refund.go
+#          on upstream's side are changed to the new helpers). Expect a build error until our call uses the new helper.
+# 3. U113  Upstream changed the signature of applyReasoningEffortPolicy and added per-model policy functions. Our WebSocket helper
+#          applyOpenAIWSReasoningEffortPolicyForModel calls the old signature (openai_reasoning_effort_policy.go is auto-merged).
+# 4. P143  Both sides added alias_of handling to LiteLLMRawEntry and parsePricingData (pricing_service.go, CONFLICT). Upstream also adds
+#          backend/internal/service/pricing_catalog_alias_test.go. One design must be chosen; both sets of tests must pass.
+# 5. C50   Upstream changed account_usage_service.go, ratelimit_service.go and claude_reset_credits.go and added
+#          ClearAnthropicOAuthRateLimitIfObserved. Our usage_renewal_recovery.go and the hook in claude_reset_handler.go are not in list A,
+#          but they call these services. Not checked: whether upstream now restores some accounts by itself.
+# 6. UTG   Upstream simplified the silence check in ops_alert_evaluator_service.go (auto-merged). Our Telegram alert uses isOpsAlertSilenced,
+#          which keeps its signature in v0.2.34.
+# 7. P126b frontend/pnpm-lock.yaml is CONFLICT. pnpm 9 writes no hash for a package from a URL: after the lock file is made new, the
+#          integrity line of xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz must still be there.
+# 8. P121  Upstream rewrote roundRechargeAmount in frontend/src/utils/rechargeBonus.ts (auto-merged). Our calls pass 8 digits to it.
+#          The fork's rechargeBonus.spec.ts cases (100, 200 and 1,000 yuan) must still pass.
+# 9. deploy/README.md of the fork still shows upstream's public sample OAuth values in its text (4 lines); the code does not. Not part of this delta.
+# 10. Pull request 165 (Applications access for batch images) is open and not on main. It is not in this ledger.
+# Note on D2 and D3: build1.log of this folder (the lead's first build of the merge) shows exactly these two errors and no other;
+# build2.log ends with exit 0. I did not check how they were repaired.

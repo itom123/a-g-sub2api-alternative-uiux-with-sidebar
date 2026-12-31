@@ -1794,9 +1794,13 @@ function resultLabel(row: ContentModerationLog): string {
 
 // Refused, noted, not judged, passed: four states, four marks.
 function resultTone(row: ContentModerationLog): string {
-  if (['block', 'keyword_block', 'cyber_policy', 'claude_safeguard'].includes(row.action)) return 'badge-danger'
-  // image_safety / openai_safety store the upstream rejection in `error`; they are log-only hits, not audit failures.
-  if (row.action === 'image_safety' || row.action === 'openai_safety') return 'badge-warning'
+  if (row.action === 'block' || row.action === 'keyword_block') return 'badge-danger'
+  // image_safety stores the upstream image rejection in `error`; it is always log-only evidence and never counts toward auto-ban.
+  if (row.action === 'image_safety') return 'badge-warning'
+  // A refusal by the provider counts as one, unless it was only kept as evidence (a trusted user, an invalid_prompt hit).
+  if (row.action === 'cyber_policy' || row.action === 'claude_safeguard' || row.action === 'openai_safety') {
+    return row.mode === 'risk_control_log_only' || row.mode === 'cyber_log_only' ? 'badge-warning' : 'badge-danger'
+  }
   if (row.action === 'error' || row.error) return 'badge-gray'
   return row.flagged ? 'badge-warning' : 'badge-success'
 }

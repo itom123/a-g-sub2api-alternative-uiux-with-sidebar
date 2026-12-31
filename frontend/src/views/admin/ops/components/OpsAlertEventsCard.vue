@@ -69,13 +69,19 @@ const timeRangeOptions = computed(() => [
   { value: '30d', label: t('admin.ops.timeRange.30d') }
 ])
 
+// The mail setting names its levels by these priorities (official v0.2.34, utils/emailSeverity.ts: critical is P0,
+// warning P1, info P2 and P3). Here a priority carries the name of its level where it is chosen and read; the
+// official line of text under a card title has no place in this layout.
+const EMAIL_LEVEL: Record<string, string> = { P0: 'common.critical', P1: 'common.warning', P2: 'common.info', P3: 'common.info' }
+function severityName(priority: string | undefined): string {
+  const p = String(priority || '').trim().toUpperCase()
+  return EMAIL_LEVEL[p] ? `${p} · ${t(EMAIL_LEVEL[p])}` : p
+}
+
 const severity = ref<string>('')
 const severityOptions = computed(() => [
   { value: '', label: t('admin.ops.alertEvents.all.severity') },
-  { value: 'P0', label: 'P0' },
-  { value: 'P1', label: 'P1' },
-  { value: 'P2', label: 'P2' },
-  { value: 'P3', label: 'P3' }
+  ...['P0', 'P1', 'P2', 'P3'].map((value) => ({ value, label: severityName(value) }))
 ])
 
 const status = ref<string>('')
@@ -396,7 +402,7 @@ const historyColumns = computed<Column[]>(() => [
           <span class="ops-line" :data-wrap="mobile || undefined" :title="row.title || undefined">{{ row.title || '—' }}</span>
           <small class="ops-line" :data-wrap="mobile || undefined" :title="row.description || undefined">#{{ row.rule_id }}<template v-if="row.description"> · {{ row.description }}</template></small>
         </template>
-        <template #cell-severity="{ row }">{{ row.severity || '—' }}</template>
+        <template #cell-severity="{ row }"><span :title="severityName(row.severity) || undefined">{{ row.severity || '—' }}</span></template>
         <template #cell-status="{ row }"><span class="badge" :class="statusBadge(row.status)">{{ formatStatusLabel(row.status) }}</span></template>
         <template #cell-fired_at="{ row }">{{ formatDateTime(row.fired_at || row.created_at) || '—' }}</template>
         <template #cell-duration="{ row }">{{ formatDuration(row) }}</template>
@@ -427,7 +433,7 @@ const historyColumns = computed<Column[]>(() => [
         </div>
         <dl class="ag-rooms ops-facts" data-pair style="--ag-rooms: 3">
           <div><dt>{{ t('admin.ops.alertEvents.table.status') }}</dt><dd><span class="badge" :class="statusBadge(selected.status)">{{ formatStatusLabel(selected.status) }}</span></dd></div>
-          <div><dt>{{ t('admin.ops.alertEvents.table.severity') }}</dt><dd>{{ selected.severity || '—' }}</dd></div>
+          <div><dt>{{ t('admin.ops.alertEvents.table.severity') }}</dt><dd>{{ severityName(selected.severity) || '—' }}</dd></div>
           <div><dt>{{ t('admin.ops.alertEvents.table.duration') }}</dt><dd>{{ formatDuration(selected) }}</dd></div>
           <div><dt>{{ t('admin.ops.alertEvents.detail.firedAt') }}</dt><dd>{{ formatDateTime(selected.fired_at || selected.created_at) }}</dd></div>
           <div><dt>{{ t('admin.ops.alertEvents.detail.resolvedAt') }}</dt><dd>{{ selected.resolved_at ? formatDateTime(selected.resolved_at) : '—' }}</dd></div>

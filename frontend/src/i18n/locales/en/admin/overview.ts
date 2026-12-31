@@ -1178,6 +1178,11 @@ export default {
         title: 'Grok search & voice pricing',
         searchPricePer1k: 'Search per 1,000 (¥)',
       },
+      geminiGroundingPricing: {
+        title: 'Gemini Google Search grounding',
+        description: 'Adds a fee for distinct Google Search queries returned by native Gemini 3 and newer text requests. Leave blank or enter zero to disable the fee.',
+        price: 'Search queries per 1,000 (¥)'
+      },
       modelPricing: {
         title: 'Per-model group pricing',
         description: 'Overrides channel and built-in prices for matching models. Long-context tiers come from official presets — do not enter custom intervals. Use per-request tiers such as realtime, tts, and stt for audio.',

@@ -95,6 +95,15 @@ func (s *PricingService) ListedModelName(model string) string {
 
 // listedKeyLocked is ListedModelName for a lower case name. The caller holds s.mu.
 func (s *PricingService) listedKeyLocked(model string) string {
+	key := s.listedKeyUnresolvedLocked(model)
+	if target := s.aliasTargetLocked(key); target != "" {
+		return target
+	}
+	return key
+}
+
+// listedKeyUnresolvedLocked finds the entry for a name. The entry can be an alias.
+func (s *PricingService) listedKeyUnresolvedLocked(model string) string {
 	if key := s.identifiedKeyLocked(s.buildModelLookupCandidates(model)); key != "" {
 		return key
 	}
@@ -141,14 +150,15 @@ func (s *PricingService) listedKeyLocked(model string) string {
 }
 
 // aliasTargetLocked returns the entry that the price list declares name to be an
-// alias of, or "". The caller holds s.mu.
+// alias of, or "". The official catalog loader resolves `alias_of` and records the
+// final entry on the alias. The caller holds s.mu.
 func (s *PricingService) aliasTargetLocked(name string) string {
-	target := ""
-	for key, pricing := range s.pricingData {
-		// Keep the same answer if two entries ever claim one alias.
-		if pricing != nil && key > target && slices.Contains(pricing.aliasNames, name) {
-			target = key
-		}
+	pricing := s.pricingData[name]
+	if pricing == nil || pricing.aliasTarget == "" {
+		return ""
 	}
-	return target
+	if _, ok := s.pricingData[pricing.aliasTarget]; !ok {
+		return ""
+	}
+	return pricing.aliasTarget
 }

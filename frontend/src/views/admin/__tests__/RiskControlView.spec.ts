@@ -384,15 +384,24 @@ describe('admin RiskControlView', () => {
       endpoint: '/v1/responses',
       provider: 'openai',
       model: 'gpt-5.4',
-      mode: 'risk_control_log_only',
+      mode: 'post_upstream',
       action: 'openai_safety',
       highest_category: 'openai_safety:invalid_prompt',
       input_excerpt: 'flagged reasoning prompt',
       error: 'upstream_status=400 code=invalid_prompt\nYour prompt was flagged as potentially violating our usage policy.',
+      violation_count: 2,
+      email_sent: true,
+    }
+    // Ours, beside the official case: the same refusal kept only as evidence is noted, not refused.
+    const oaiLogOnlyRow: ContentModerationLog = {
+      ...oaiSafetyRow,
+      id: 13,
+      request_id: 'req-oai-log-only',
+      mode: 'risk_control_log_only',
       violation_count: 0,
       email_sent: false,
     }
-    listLogs.mockResolvedValue({ items: [safeguardRow, oaiSafetyRow], total: 2, page: 1, page_size: 20, pages: 1 })
+    listLogs.mockResolvedValue({ items: [safeguardRow, oaiSafetyRow, oaiLogOnlyRow], total: 3, page: 1, page_size: 20, pages: 1 })
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
     await flushPromises()
 
@@ -400,9 +409,11 @@ describe('admin RiskControlView', () => {
     expect(sgBadge).toBeDefined()
     expect(sgBadge!.classes()).toContain('badge-danger')
 
-    const oaiBadge = resultBadge(wrapper, 'admin.riskControl.action.openaiSafety')
-    expect(oaiBadge).toBeDefined()
-    expect(oaiBadge!.classes()).toContain('badge-warning')
+    // Official v0.2.34: a counted openai_safety refusal is red (here the danger mark of this design).
+    const oaiBadges = wrapper.findAll('[data-test="risk-result"]').filter((el) => el.text() === 'admin.riskControl.action.openaiSafety')
+    expect(oaiBadges).toHaveLength(2)
+    expect(oaiBadges[0].classes()).toContain('badge-danger')
+    expect(oaiBadges[1].classes()).toContain('badge-warning')
 
     await wrapper.findAll('button[aria-label="common.view"]')[0].trigger('click')
     await flushPromises()
