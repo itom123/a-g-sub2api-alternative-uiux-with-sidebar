@@ -1699,3 +1699,14 @@ Owner, 29 December 2026: the overview shall not count what a subscription paid f
 - `earnedMoney` may look only at what is part of the cache keys.
 - Do not set a scope in a handler of customers.
 - Guards: `usage_log_money_scope_test.go`, `usage_log_money_scope_integration_test.go`, `dashboard_money_scope_test.go`, `UsageView.spec.ts`, `DashboardView.spec.ts`.
+
+## 54. ChatGPT gets no thinking that another model signed
+
+31 December 2026. A conversation can change its model. Claude Code then sends the old thinking blocks with their signatures. The converter of the Messages API (`anthropicAssistantToResponses`) replays each signature that is not OpenAI's own as encrypted reasoning, because Grok needs that. ChatGPT cannot read a signature of Claude or DeepSeek. It refused the whole request with `invalid_encrypted_content`, and all later requests of that conversation.
+
+- `ForwardAsAnthropic` takes these items out for ChatGPT logins. The texts, the tool calls and their results stay.
+- The official version has the same fault, also in v0.2.34.
+
+**Rules that a merge can break without an error**
+- Keep the call of `dropOpenAIEncryptedReasoningInputItems` before the Codex transform, and only for ChatGPT logins. Grok keeps its signatures.
+- Guard: `openai_foreign_thinking_signatures_test.go`.
