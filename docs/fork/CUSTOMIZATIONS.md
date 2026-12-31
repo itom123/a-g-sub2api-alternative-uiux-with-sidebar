@@ -1711,6 +1711,198 @@ Owner, 29 December 2026: the overview shall not count what a subscription paid f
 - Keep the call of `dropOpenAIEncryptedReasoningInputItems` before the Codex transform, and only for ChatGPT logins. Grok keeps its signatures.
 - Guard: `openai_foreign_thinking_signatures_test.go`.
 
+---
+
+## 55. Official defaults that must not change live behaviour (v0.2.34)
+
+An official version can change what customers get through a new default. Each default below is kept as it was live.
+
+- **No automatic ban.** The content audit only observes. Official versions from v0.2.33 on count OpenAI safety refusals and
+  model refusals toward the automatic ban by default. With "automatic ban" off, or with "upstream refusals do not count"
+  on, no refusal of any kind closes an account. Guard: `content_moderation_observe_only_fork_test.go`.
+- **No limit on the search endpoint.** `gateway.alpha_search.max_concurrent_per_user` is 0 here (official: 3, then a
+  15-second queue and a 429). Set 3 in the server config to follow the official value. Guard: `TestAlphaSearchConfig` and a
+  guard line.
+- **"No available accounts" says no more.** The official handlers add the selection error to the answer, and v0.2.34 has
+  three new places. All of them send the plain text; the reason is in the log (section 40). Guard:
+  `no_account_message_fork_test.go`.
+- **One alias design.** The official loader resolves `alias_of` since v0.2.33. The fork's own alias list is gone; the
+  listed name of an alias is still the entry it points to (`listedKeyLocked`). Guards: `pricing_name_resolution_test.go`,
+  `pricing_catalog_alias_test.go`.
+- **A usage read alone restores no account.** Official versions from v0.2.33 on clear the rate limit of a Claude login
+  inside each fresh usage read. Section 50 owns automatic restores (switch, margin, one try, audit line, plain cooldowns
+  stay). The official step is behind `usageReadLiftsAnthropicRateLimit` (off). Guard:
+  `usage_read_lifts_nothing_fork_test.go`.
+- **Refusals of OpenAI models** go through the official `RecordOpenAISafetyEvent`. They are in the daily figures of
+  section 49. They follow "email on hit", not the third-refusal notice.
+- **What the fork removed stays removed.** `docs/fork/removed-upstream-paths.txt` lists the official files that the fork
+  deleted. The guard fails if one of them, or one of the removed fork features, comes back.
+
+---
+
+## 56. Changes that had no entry before the v0.2.34 upgrade
+
+The preservation ledger of the v0.2.34 upgrade (`docs/fork/upgrades/v0.2.34/`) found these changes on `main` without an
+entry here. They are deliberate and must survive each upstream merge.
+
+### Top-ups in yuan keep the precision of the ledger (PR #121)
+
+- `calculateCreditedBalance` keeps 8 decimals (`rechargeLedgerDigits`), as `users.balance` does. With 2 decimals, 100 yuan read as 100.02.
+- Migration `913_fork_payment_order_credit_precision.sql` makes `amount`, `bonus_amount` and `refund_amount` of `payment_orders` numeric(20,8). The provider's `pay_amount` keeps the precision of its currency.
+- `frontend/src/utils/rechargeBonus.ts` uses the same 8 digits (`RECHARGE_LEDGER_DIGITS`).
+- Guards: `payment_credit_precision_test.go`, `payment_order_credit_precision_migration_test.go`, `rechargeBonus.spec.ts`, `AdminRefundDialog.balance.spec.ts`.
+
+### Heavy code loads only when it is needed (PR #124)
+
+- The spreadsheet library loads for an export. Chart.js loads when a chart mounts (`components/charts/runtime.ts`). Account editors and statistics open on demand.
+- `useRoutePrefetch.ts` waits for intent. It does nothing on a slow device, with data saving, or in a hidden tab.
+- A static import of `xlsx` or `chart.js` in a view brings the weight back. `frontend/tools/check-payment-isolation.mjs` checks the built import graph.
+- Guards: `useRoutePrefetch.spec.ts`, `AccountsView.lite.spec.ts`, `e2e/resource-lifetime.spec.ts`, `check-payment-isolation.test.mjs`.
+
+### An avatar picture has a size limit before it is decoded (PR #126)
+
+- `user_service.go` reads only the header of an uploaded avatar (`image.DecodeConfig`) and refuses more than 4 megapixels (`maxAvatarPixels`, `AVATAR_DIMENSIONS_TOO_LARGE`).
+- Guard: `TestNormalizeUserAvatarInput_RejectsOversizedDimensionsBeforeDecoding`.
+
+### The spreadsheet library comes from its vendor (PR #126)
+
+- `xlsx` is 0.20.3 from the vendor's own download address, because the npm registry has only 0.18.5. The lock file holds its SHA-512.
+- `.github/audit-exceptions.yml` has no exception for it.
+- pnpm 9 writes no hash for a package from a URL. When the lock file is made new, put the `integrity` line of `xlsx` back.
+
+### The closed sidebar comes to the mouse (PR #134)
+
+- From 1024px wide, a mouse that rests 160 ms in the left margin (32px) or on the AG mark shows the closed sidebar over the page. Nothing on the page moves.
+- It leaves with the mouse, with Escape, or when a row opens a page. A drag, a finger and an open dialog do not bring it in.
+- `composables/useSidebarPeek.ts`; hook in `AppSidebar.vue`. Guards: `useSidebarPeek.spec.ts`, `e2e/header-navigation.spec.ts`.
+
+### The thinking level reaches the models of ClawHub (PR #140; add to section 10)
+
+- For GPT-5 and later models, `completeCellModel` in `cell_models.go` writes `reasoning: true`, `compat.supportsReasoningEffort: true`, `compat.supportedReasoningEfforts: ["low", "medium", "high"]` and `maxTokens: 32768`. It fills in only what is missing.
+- The list ends at "high" on purpose, so that chats set to "ultra" do not go to the most expensive level.
+- Guard: `TestApplyModelsLetsTheThinkingLevelReachTheModel`.
+
+### A model costs the same however its name is written (PR #143, #144, #145)
+
+- `bestPricingKeyLocked` picks one entry by name. The lookup never takes the first key of a map range.
+- `pricing_name_resolution.go` reads a name before any guess: `alias_of` entries, a name with no version as `<name>-latest`, endings that select how a model runs (`-thinking`, `-latest`, effort levels, `[1m]`, dates), and other spellings of a Claude name. `-fast`, `-mini` and `-pro` stay, because they name another price.
+- `claude.IsSonnet5` and `claude.PriceModelID` give the spellings of Sonnet 5, 5.5, 5.6 and 5.2 their own price, also without a price list. Price rules that read a model name read the listed name (`pricedModelName`).
+- **Rule that a merge can break:** official v0.2.34 has its own `alias_of` resolution in `pricing_service.go`. Keep one.
+- Guards: `pricing_lookup_order_test.go`, `pricing_sonnet5_test.go`, `pricing_name_resolution_test.go`, `pricing_claude55_test.go`, `effort_catalog_test.go`.
+
+### A phone opens its authenticator app; passkey faults in our words (PR #151)
+
+- `TotpSetupModal.vue` has a button (`profile.totp.openApp`) that hands the standard `otpauth://` link to the phone. The QR code and the key stay.
+- `ProfilePasskeyCard.vue` and `LoginView.vue` say a closed prompt, or a device that is added twice, in the site's own words.
+- Passkeys need the `webauthn` block of the server config and the admin switch. Do not change `rp_id` later: each registered passkey would stop.
+- Guards: `TotpSetupModal.inputs.spec.ts`, `ProfilePasskeyCard.spec.ts`, `LoginView.spec.ts`, `e2e/profile-security.spec.ts`.
+
+### The support contact is a named link (PR #153)
+
+- `SupportContact.vue` and `utils/supportContact.ts` show the contact with a name, not as a bare address, in the account menu and on the profile, redeem and 404 pages.
+- Guard: `supportContact.spec.ts`.
+
+### The release trial brings its own admin key (PR #157)
+
+- `deploy/production/prepare_canary.py` writes a random admin key into its throw-away copy of the database and uses it for its admin reads. The key never leaves that copy.
+- Guard: `deploy/production/tests/test_canary.py`.
+
+### A release is rehearsed as soon as it is packaged (PR #160)
+
+- Outside the window, the poller runs the same gates and one trial on a fresh database copy for each new version, then closes it untouched. A passed rehearsal authorizes nothing.
+- A failed rehearsal shows as `candidate-blocked`, reason `canary-failed`, and gets one more trial when the window opens.
+- Guards: `tests/test_activation_window.py`, `tests/test_retention.py`.
+
+### One press gives an API key a new secret (PR #162, #166)
+
+- `keys.POST("/:id/refresh", h.APIKey.Rotate)` in `routes/user.go`. The key keeps its id, owner, group, limits, status, usage and expiry. The old secret stops.
+- Keys that ClawHub or the Harness ledger manage cannot be refreshed by hand.
+- Guards: `api_key_rotate_test.go`, `KeysView.spec.ts`, `e2e/key-refresh.spec.ts`.
+
+### The Applications pages need an application (PR #163)
+
+- `users.applications_enabled` (migration `914_fork_application_access.sql`): users that existed keep access, a new user has it off, and an administrator turns it on for one user or for many.
+- With it off, the Applications pages are hidden and their routes are guarded.
+- Harness owners are admitted by approved applications (`backend/internal/harness/application.go`, migration `915_fork_harness_access_applications.sql`).
+- Guards: `routes/harness_test.go`, `router/__tests__/feature-access.spec.ts`, `AppSidebar.spec.ts`, `e2e/harness-workspace.spec.ts`.
+
+### Reasoning-effort mappings for all groups (PR #113)
+
+- An administrator saves ordered mappings for all groups (`setting_reasoning_effort.go`, `GlobalReasoningEffortSettings.vue`). `InheritGlobalReasoningEffortMappings` adds them to a group's own mappings. Each group mapping wins; among the global ones only the saved order counts.
+- A mapping can deny an effort. The request then ends with 403.
+- A WebSocket turn that names no model uses the model of its session.
+- Hook points: `composite_platform.go` (`reasoningEffortMappingsForRequest`), `openai_reasoning_effort_policy.go`, `openai_gateway_messages.go` and its chat fallback, both WebSocket files.
+- **Rule that a merge can break:** official v0.2.34 reworked this policy (new signature of `applyReasoningEffortPolicy`, persistent mode). Put the global mappings into the new functions.
+- Guards: `setting_reasoning_effort_test.go`, `global_reasoning_effort_test.go` (handler and middleware), `GlobalReasoningEffortSettings.spec.ts`, `e2e/global-reasoning-effort.spec.ts`. Design note: `docs/development/global-reasoning-effort-mappings.md`.
+
+### The Telegram bot (PR #20, #28)
+
+- Fork-owned: `telegram_service.go`, `telegram_bot_service.go`, `backend/internal/pkg/telegram`, migration `256_telegram_bot.sql`.
+- Hook point: `SetTelegramService` and `maybeSendAlertTelegram` in `ops_alert_evaluator_service.go`. A rule that sends email also goes to linked administrator chats. A silenced rule stays quiet.
+- The bot shows money in yuan. Its administrator report follows the money rule of section 53.
+- Guards: `telegram_service_test.go`, `pkg/telegram/client_test.go`, `ConnectionsView.telegram.spec.ts`.
+
+### Money is shown in yuan (PR #18, #28, #29, #30, #56)
+
+- The ledger is in dollars. `frontend/src/utils/currency.ts` and `formatCurrency` in `utils/format.ts` show it in yuan at the site's rate. The recharge email, the balance alerts and the Telegram bot use `cny_display_money.go`.
+- The settings page does not send `payment_balance_recharge_multiplier` and `payment_subscription_usd_to_cny_rate` with the other settings.
+- A new upstream page that prints money with its own format shows dollars. Use `formatCurrency`.
+- Guards: `currency.spec.ts`, `balance_notify_cny_test.go`, `payment_recharge_email_cny_test.go`.
+
+### No OAuth client secret in the repository (first public release)
+
+- Upstream has the client id and secret of the Antigravity and Gemini CLI sign-in in its code. This repository does not. The server reads `ANTIGRAVITY_OAUTH_CLIENT_ID`, `ANTIGRAVITY_OAUTH_CLIENT_SECRET`, `GEMINI_CLI_OAUTH_CLIENT_ID` and `GEMINI_CLI_OAUTH_CLIENT_SECRET` from its environment.
+- When upstream changes `pkg/antigravity/oauth.go` or `pkg/geminicli/constants.go`, take its other lines and never its default values.
+- Guards: `TestConstants_值正确` in `antigravity/oauth_test.go`, the missing-secret cases of `geminicli/oauth_test.go`.
+
+### README without a sponsor table
+
+- `README.md` is this fork's own text. It has no sponsor table. `README_CN.md` and `README_JA.md` hold an older upstream text.
+- An upstream merge keeps our three README files. Guard: `README.md` does not name `assets/partners/`.
+- New official pictures under `assets/partners` arrive with a merge. No page of the fork shows them.
+
+### Cache-write tiers reach billing through WebSocket (commit 45942246c)
+
+- `openai_ws_v2/passthrough_relay.go` and `openai_ws_v2_passthrough_adapter.go` carry the 30-minute and 12-hour cache-write tokens of a turn to billing.
+- Guards: `passthrough_relay_internal_test.go`, `openai_gateway_record_usage_test.go`.
+- Not traced: which commit added the 12-hour price field (`CacheCreationInputTokenCostAbove12hr`) to `pricing_service.go`.
+
+### A Claude quota that was not reported (commit fc018591d)
+
+- `AccountUsageCell.vue` hides a Claude quota that the provider did not report, and lets stale weekly usage expire.
+- Guard: `AccountUsageCell.spec.ts`.
+
+### Channel monitor and payment analytics pages (PR #93)
+
+- The fork redesigned upstream's `frontend/src/features/channel-monitor-v2` and added `features/admin-analytics` (fork-owned), both on upstream's monitor and payment data. Design: `MONITOR-PAYMENT-ANALYTICS-DESIGN.md`.
+- Upstream's two `ChannelMonitorView` specs are deleted. Do not restore them.
+- Guards: the specs in both `__tests__` folders, `e2e/admin-analytics.spec.ts`.
+
+### A release check is not user activity (PR #80)
+
+- `middleware/jwt_auth.go` sends `X-AG-Activity-Tracking: signed-opt-out-v1`, and a token with the signed claim `SuppressActivityTracking` does not move the user's last-active time.
+- Guard: `TestJWTAuth_VerificationActivityTracking`.
+
+### The base of ClawHub (first release; PR #12, #18, #19, #21)
+
+- Fork-owned: `service/openclaw.go`, `backend/internal/openclawworker`, `backend/cmd/openclaw-worker`, and 13 migrations `2NN_openclaw_*.sql` (246 to 252, 254, 255, 260, 261, 264; two files have the number 250). They are applied in production. Never edit or renumber them.
+- Upstream uses the same numbers for its own files (253 today; 254 and 255 in v0.2.34). The runner keys a migration by its file name, so both stay.
+- `259_enable_gemini_image_generation_groups.sql` is this fork's copy of upstream's `246_...`. The upstream test reads the copy.
+
+### Device slots stay out (PR #169)
+
+- PR #156 and #161 gave Anthropic OAuth accounts fixed device identities. Nobody used them. PR #169 removed them: `device_slots.go`, the `gateway.device_slots` config, `extra.device_slot`, the admin route and the fields of the account forms.
+- The eight gateway files that they changed are equal to the official version again. Do not merge an older branch that has them.
+
+### Registry text that is out of date (not counted)
+
+- **Section 30** describes the 3D comparison and names the `PlazaFilterBar` specs. PR #139 removed both. Only `pricingComparison.ts` and its spec are left.
+- **Section 21** names quick actions, and **"AG ink-and-zones"** lists `AdminQuickActions.vue` and `quickActions.ts` as fork-owned. Section 41 says that they are retired.
+- **Section 38** names migrations 908 and 911. Migration `912_fork_harness_device_keys.sql` is not named.
+- **Section 42** says to delete the Christmas code after the event. The event ended on 1 January 2027, 00:00 China time. The code is still on main.
+- **Section 41** lists 17 retired files. `CapacityBadge.vue` and `QuotaBadge.vue` (PR #125) are not in the list.
+- **Section 13** does not say that PR #162 changed the set-up of CC Switch and WorkBuddy (`setupModels.ts`).
+
 ## 57. The weekly model check (模型周检)
 
 Owner, 31 December 2026. Once a week the server tests our main models through our own gateway: a fingerprint and 12 questions. The page is `/weekly-check`. Code: `backend/internal/modelcheck`, `frontend/src/features/model-check`, migration `916_fork_model_check.sql`.

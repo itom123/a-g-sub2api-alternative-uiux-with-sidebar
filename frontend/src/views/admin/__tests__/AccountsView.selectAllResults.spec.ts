@@ -172,6 +172,7 @@ describe('admin AccountsView select all filtered results', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -244,12 +245,19 @@ describe('admin AccountsView select all filtered results', () => {
       include_scheduler_score: '0'
     }))
 
+    vi.useFakeTimers()
+    listAccounts.mockResolvedValueOnce({ items: makeAccounts(1), total: 1, page: 1, page_size: 20, pages: 1 })
     await wrapper.findAll('[data-test="change-filter"]')[0].trigger('click')
 
     expect(wrapper.find('[data-test="selected-count"]').exists()).toBe(false)
     expect(wrapper.findAll<HTMLInputElement>('[data-test="data-table"] input').some(input => input.element.checked)).toBe(false)
     await selectFirstRow(wrapper)
     expect(wrapper.get('[data-test="all-results-selected"]').text()).toBe('false')
+
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(wrapper.get('[data-test="total-results"]').text()).toBe('1')
+    wrapper.unmount()
   })
 
   it('keeps the original page selection when loading all results fails', async () => {
@@ -280,5 +288,6 @@ describe('admin AccountsView select all filtered results', () => {
     expect(wrapper.get('[data-test="selected-count"]').text()).toBe('20')
     expect(wrapper.get('[data-test="all-results-selected"]').text()).toBe('false')
     expect(showError).toHaveBeenCalledWith('admin.accounts.bulkActions.selectAllFailed')
+    wrapper.unmount()
   })
 })
