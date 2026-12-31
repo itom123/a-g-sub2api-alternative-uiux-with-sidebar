@@ -107,7 +107,13 @@ func (b *Books) Sync(ctx context.Context, saved []library.Saved, last SyncState)
 		return state, false
 	}
 
-	report, candidate := library.Verify(ctx, files, current, saved)
+	var report *library.Report
+	var candidate *library.Library
+	if err := guard(b.log, func() error { report, candidate = library.Verify(ctx, files, current, saved); return nil }); err != nil {
+		state.Commit = latest
+		state.Problem = syncProblem("verification failed", err)
+		return state, false
+	}
 	if !report.OK || candidate == nil {
 		state.Commit = latest
 		state.Problem = reportProblem(report)

@@ -14,8 +14,10 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -392,6 +394,58 @@ func TestRestart(t *testing.T) {
 	require.Len(t, replies, 30)
 	// Only what is missing is asked: requests that were on their way when the server stopped, and the rest.
 	require.Equal(t, 30-len(saved), h.gate.total)
+}
+
+// The check runs inside the gateway. A crash in one of its goroutines ends the run and nothing else.
+func TestCrashEndsOnlyTheRun(t *testing.T) {
+	for _, at := range []int32{1, 2, 5} { // while it picks a model; at the first request; in the middle
+		h := newHouse(t, "claude-opus-5-6")
+		var calls atomic.Int32
+		h.room = func(string) bool {
+			if calls.Add(1) == at {
+				panic("a fault in the check")
+			}
+			return true
+		}
+		h.service().pass(t.Context())
+		run := h.last()
+		require.Equal(t, Failed, run.State, at)
+		require.Contains(t, run.Note, "crashed")
+		require.Len(t, h.told, 1, "the administrators hear of it")
+	}
+}
+
+// Odd replies reach the scoring code of dubias as they are. None may crash it.
+func TestOddRepliesAreScoredOrRefused(t *testing.T) {
+	lib, err := library.BuiltIn()
+	require.NoError(t, err)
+	list := func(n int, f func(i int) int) string {
+		words := make([]string, n)
+		for i := range words {
+			words[i] = strconv.Itoa(f(i))
+		}
+		return strings.Join(words, ", ")
+	}
+	for name, text := range map[string]string{
+		"always one number": list(300, func(int) int { return 7 }),
+		"two in turn":       list(300, func(i int) int { return 1 + i%2*354 }),
+		"counting up":       list(300, func(i int) int { return 1 + i }),
+		"counting down":     list(300, func(i int) int { return 355 - i }),
+		"outside the range": list(300, func(i int) int { return i * 1000 }),
+		"the fewest":        list(165, func(i int) int { return 1 + i*37%355 }),
+		"no numbers":        strings.Repeat("no ", 300),
+		"nothing":           "",
+	} {
+		replies := make([]Reply, slots)
+		for i := range replies {
+			replies[i] = Reply{Part: PartNumbers, Round: 1, Slot: i, Status: ask.OK, Text: text, Challenge: json.RawMessage(`{"expected_count":300}`)}
+		}
+		require.NotPanics(t, func() {
+			s, err := score(lib, replies, 1)
+			judge(&Result{}, Choice{Model: "claude-opus-5-6"}, lib, []scored{s}, replies)
+			t.Logf("%s: valid %d, replay %v, %v", name, s.Valid, s.Replay, err)
+		}, name)
+	}
 }
 
 // Two processes look at the same plan at the same moment.

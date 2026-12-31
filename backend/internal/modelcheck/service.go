@@ -265,7 +265,9 @@ func (s *Service) work(ctx context.Context, lock *Lock, cfg Config, run *Run) {
 		at := s.Now()
 		run.StartedAt = &at
 	}
-	go s.watch(runCtx, lock, run.ID, cancel)
+	go func() {
+		_ = guard(s.Log, func() error { s.watch(runCtx, lock, run.ID, cancel); return nil })
+	}()
 
 	r := &runner{
 		run: run, store: s.Store, lib: lib, purse: newPurse(run, spent), client: s.Client, baseURL: s.BaseURL, key: key.Secret,
@@ -279,7 +281,11 @@ func (s *Service) work(ctx context.Context, lock *Lock, cfg Config, run *Run) {
 	case runCtx.Err() != nil: // an administrator stopped it, or the lock is gone; the table knows which
 	case err != nil:
 		s.Log.Error("model_check_run_failed", "run", run.ID, "error", err)
-		end(Failed, "the run could not go on: a result could not be stored or scored")
+		note := "the run could not go on: a result could not be stored or scored"
+		if errors.Is(err, errCrashed) {
+			note = "the run could not go on: " + err.Error()
+		}
+		end(Failed, note)
 	default:
 		end(Finished, strings.Join(r.notes, "\n"))
 	}

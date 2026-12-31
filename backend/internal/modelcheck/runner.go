@@ -81,43 +81,47 @@ func (r *runner) all(ctx context.Context) error {
 		}
 		return nil, len(waiting) > 0
 	}
+	line := func() error {
+		for ctx.Err() == nil {
+			res, more := next()
+			if !more {
+				return nil
+			}
+			if res == nil {
+				if r.now().Sub(start) > roomPatience {
+					mu.Lock()
+					rest := waiting
+					waiting = nil
+					mu.Unlock()
+					for _, res := range rest {
+						if err := r.close(ctx, res, StopNoRoom); err != nil {
+							return err
+						}
+					}
+					return nil
+				}
+				r.sleep(ctx, roomWait)
+				continue
+			}
+			err := r.model(ctx, res)
+			if errors.Is(err, errNoRoom) {
+				mu.Lock()
+				waiting = append(waiting, res)
+				mu.Unlock()
+				continue
+			}
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	fail := make(chan error, modelsAtOnce)
 	var group sync.WaitGroup
 	for range modelsAtOnce {
 		group.Go(func() {
-			for ctx.Err() == nil {
-				res, more := next()
-				if !more {
-					return
-				}
-				if res == nil {
-					if r.now().Sub(start) > roomPatience {
-						mu.Lock()
-						rest := waiting
-						waiting = nil
-						mu.Unlock()
-						for _, res := range rest {
-							if err := r.close(ctx, res, StopNoRoom); err != nil {
-								fail <- err
-								return
-							}
-						}
-						return
-					}
-					r.sleep(ctx, roomWait)
-					continue
-				}
-				err := r.model(ctx, res)
-				if errors.Is(err, errNoRoom) {
-					mu.Lock()
-					waiting = append(waiting, res)
-					mu.Unlock()
-					continue
-				}
-				if err != nil {
-					fail <- err
-					return
-				}
+			if err := guard(r.log, line); err != nil {
+				fail <- err
 			}
 		})
 	}
@@ -303,7 +307,11 @@ func (t *test) do(ctx context.Context, jobs []job) error {
 	for range requestsAtOnce {
 		group.Go(func() {
 			for j := range line {
-				t.one(ctx, j)
+				if err := guard(t.log, func() error { t.one(ctx, j); return nil }); err != nil {
+					t.mu.Lock()
+					t.err = err
+					t.mu.Unlock()
+				}
 			}
 		})
 	}
