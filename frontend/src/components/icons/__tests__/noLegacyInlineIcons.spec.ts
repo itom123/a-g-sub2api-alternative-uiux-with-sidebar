@@ -31,9 +31,9 @@ function isComparisonDataSvg(path: string, svg: string) {
     && root.includes('class="cmp-canvas"') && root.includes('data-testid="comparison-chart"')
 }
 
-/** The rulers, dials, clocks and wires of the model pages are drawn from prices and states; their glyphs stay <Icon>. */
+/** The rulers, dials, clocks and wires of the model pages are drawn from prices, states and test results; their glyphs stay <Icon>. */
 function isInstrumentPlot(path: string, svg: string) {
-  return path.includes('/features/model-instruments/') && /^<svg class="ins-plot"/.test(svg)
+  return /\/features\/(model-instruments|model-check)\//.test(path) && /^<svg class="ins-plot"/.test(svg)
 }
 
 describe('interface icons', () => {
@@ -46,6 +46,7 @@ describe('interface icons', () => {
     expect(isComparisonDataSvg(path, '<svg><g class="cmp-canvas" data-testid="comparison-chart" /></svg>')).toBe(false)
     expect(isInstrumentPlot('/src/features/model-instruments/views/PlazaRuler.vue', '<svg class="ins-plot"><path /></svg>')).toBe(true)
     expect(isInstrumentPlot('/src/features/model-instruments/views/PlazaRuler.vue', '<svg viewBox="0 0 24 24"><path /></svg>')).toBe(false)
+    expect(isInstrumentPlot('/src/features/model-check/CheckDial.vue', '<svg class="ins-plot"><path /></svg>')).toBe(true)
     expect(isInstrumentPlot('/src/components/common/Button.vue', '<svg class="ins-plot"><path /></svg>')).toBe(false)
   })
 

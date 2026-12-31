@@ -659,6 +659,115 @@ describe("admin SettingsView email domain quota copy", () => {
   });
 });
 
+describe("admin SettingsView weekly model check visibility", () => {
+  beforeEach(() => {
+    getSettings.mockReset();
+    updateSettings.mockReset();
+    getWebSearchEmulationConfig.mockReset();
+    updateWebSearchEmulationConfig.mockReset();
+    getAdminApiKey.mockReset();
+    getOverloadCooldownSettings.mockReset();
+    getRateLimit429CooldownSettings.mockReset();
+    updateRateLimit429CooldownSettings.mockReset();
+    getStreamTimeoutSettings.mockReset();
+    getRectifierSettings.mockReset();
+    getBetaPolicySettings.mockReset();
+    getGroups.mockReset();
+    listProxies.mockReset();
+    getProviders.mockReset();
+    updateProvider.mockReset();
+    createProvider.mockReset();
+    deleteProvider.mockReset();
+    fetchPublicSettings.mockReset();
+    adminSettingsFetch.mockReset();
+    showError.mockReset();
+    showSuccess.mockReset();
+    localeRef.value = "zh-CN";
+
+    getSettings.mockResolvedValue({ ...baseSettingsResponse });
+    updateSettings.mockImplementation(async (payload) => ({
+      ...baseSettingsResponse,
+      ...payload,
+    }));
+    getWebSearchEmulationConfig.mockResolvedValue({ enabled: false, providers: [] });
+    updateWebSearchEmulationConfig.mockResolvedValue({ enabled: false, providers: [] });
+    getAdminApiKey.mockResolvedValue({ exists: false, masked_key: "" });
+    getOverloadCooldownSettings.mockResolvedValue({ enabled: true, cooldown_minutes: 10 });
+    getRateLimit429CooldownSettings.mockResolvedValue({ enabled: true, cooldown_seconds: 5 });
+    updateRateLimit429CooldownSettings.mockImplementation(async (payload) => payload);
+    getStreamTimeoutSettings.mockResolvedValue({
+      enabled: true,
+      action: "temp_unsched",
+      temp_unsched_minutes: 5,
+      threshold_count: 3,
+      threshold_window_minutes: 10,
+    });
+    getRectifierSettings.mockResolvedValue({
+      enabled: true,
+      thinking_signature_enabled: true,
+      thinking_budget_enabled: true,
+      apikey_signature_enabled: false,
+      apikey_signature_patterns: [],
+    });
+    getBetaPolicySettings.mockResolvedValue({ rules: [] });
+    getGroups.mockResolvedValue([]);
+    listProxies.mockResolvedValue({ items: [] });
+    getProviders.mockResolvedValue({ data: [] });
+    fetchPublicSettings.mockResolvedValue(undefined);
+    adminSettingsFetch.mockResolvedValue(undefined);
+  });
+
+  it("keeps the weekly check section after Model Plaza and saves its switch", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      model_plaza_enabled: true,
+      model_check_page_enabled: false,
+    });
+    const wrapper = mountView();
+    await flushPromises();
+
+    const featuresTab = wrapper
+      .findAll("button")
+      .find((node) => node.text().includes("admin.settings.tabs.features"));
+    expect(featuresTab).toBeDefined();
+    await featuresTab?.trigger("click");
+    await flushPromises();
+
+    const titles = wrapper.findAll("section h2").map((node) => node.text());
+    expect(titles.indexOf("admin.settings.features.modelCheck.title")).toBe(
+      titles.indexOf("admin.settings.features.modelPlaza.title") + 1,
+    );
+    const toggle = wrapper.get<HTMLInputElement>(
+      'input[id$="-switch-model-check-page-enabled"]',
+    );
+    expect(toggle.element.checked).toBe(false);
+
+    await toggle.setValue(true);
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ model_check_page_enabled: true }),
+    );
+  });
+
+  it("defaults a missing admin setting to off", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const featuresTab = wrapper
+      .findAll("button")
+      .find((node) => node.text().includes("admin.settings.tabs.features"));
+    await featuresTab?.trigger("click");
+    await flushPromises();
+
+    expect(
+      wrapper.get<HTMLInputElement>('input[id$="-switch-model-check-page-enabled"]').element.checked,
+    ).toBe(false);
+    expect(zhSettings.settings.features.modelCheck.enabledHint).toContain("关闭时只有管理员能看到");
+    expect(enSettings.settings.features.modelCheck.enabledHint).toContain("only administrators see it");
+  });
+});
+
 describe("admin SettingsView payment visible method controls", () => {
   beforeEach(() => {
     getSettings.mockReset();

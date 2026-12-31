@@ -74,6 +74,11 @@ export default {
           priceDescription: '价格说明（Markdown）',
           priceDescriptionHint: '展示在模型广场页面顶部，可用于说明计费规则、汇率、优惠活动等。',
         },
+        modelCheck: {
+          title: '模型周检',
+          enabled: '对所有登录用户显示',
+          enabledHint: '关闭时只有管理员能看到。每周测试本身在页面上开关。',
+        },
         pluginManagement: {
           title: '插件管理',
           enabled: '显示插件管理菜单',

@@ -16,6 +16,7 @@ import { paymentAPI } from '@/api/payment'
 import { getSetupStatus } from '@/api/setup'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
+import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 
 /**
  * Route definitions with lazy loading
@@ -286,6 +287,17 @@ const routes: RouteRecordRaw[] = [
       title: 'Usage Records',
       titleKey: 'usage.title',
       descriptionKey: 'usage.description'
+    }
+  },
+  {
+    path: '/weekly-check',
+    name: 'ModelCheck',
+    component: () => import('@/views/user/ModelCheckView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Weekly check',
+      titleKey: 'modelCheck.title'
     }
   },
   // The Usage Town game was retired on 10 December 2026 (internal beta failed); its old addresses land on the
@@ -1035,6 +1047,20 @@ router.beforeEach(async (to, _from, next) => {
       query: { redirect: to.fullPath } // Save intended destination
     })
     return
+  }
+
+  if (to.name === 'ModelCheck' && !authStore.isAdmin) {
+    if (!appStore.publicSettingsLoaded) {
+      try {
+        await appStore.fetchPublicSettings()
+      } catch (error) {
+        console.warn('Failed to load public settings in route guard', error)
+      }
+    }
+    if (!resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.modelCheckPage)) {
+      next('/dashboard')
+      return
+    }
   }
 
   // Check admin requirement.

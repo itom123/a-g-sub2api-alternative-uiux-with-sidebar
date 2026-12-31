@@ -108,6 +108,19 @@ describe('AppSidebar subscription feature flag', () => {
   })
 })
 
+describe('AppSidebar weekly model check entry', () => {
+  it('keeps one personal entry after monitor and excludes it from the command palette', () => {
+    expect(componentSource.match(/\{ path: '\/weekly-check'/g)).toHaveLength(1)
+    expect(componentSource).toContain("{ path: '/monitor', label: t('nav.channelStatus')")
+    expect(componentSource.indexOf("{ path: '/monitor', label: t('nav.channelStatus')")).toBeLessThan(
+      componentSource.indexOf("{ path: '/weekly-check', label: t('nav.modelCheck')"),
+    )
+    expect(componentSource).toContain('const flagModelCheckPage = () => isAdmin.value || isFeatureFlagEnabled(FeatureFlags.modelCheckPage)')
+    expect(componentSource).toContain("if (item.path === '/weekly-check') continue")
+    expect(componentSource).not.toContain("path: '/weekly-check', query:")
+  })
+})
+
 describe('AppSidebar after the Usage Town', () => {
   it('offers no town entries (internal beta retired, 10 December 2026) and lists the engagement forecasts for administrators', () => {
     expect(componentSource).not.toMatch(/path: '\/town'|path: '\/admin\/town'|getTownState|townEnabled/)

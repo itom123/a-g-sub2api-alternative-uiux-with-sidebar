@@ -724,6 +724,9 @@ export default {
   },
 
   // Model Plaza (public group/model pricing showcase)
+  modelCheck: {
+    title: 'Weekly check',
+  },
   modelPlaza: {
     title: 'Model Plaza',
     description: 'Browse available models and pricing by group',

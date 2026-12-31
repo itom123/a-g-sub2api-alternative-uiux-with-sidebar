@@ -47,6 +47,14 @@ require_text backend/internal/service/openai_gateway_usage.go 'accountBillsAtOff
 require_text backend/internal/service/gateway_usage_billing.go 'accountBillsAtOfficialPrice(account)' 'Kimi and DeepSeek bill at exactly x1.0 (gateway path)'
 require_text .github/workflows/price-check.yml 'tools/price-check/check.py' 'the feed is compared with the provider pages every day'
 
+# 57. The weekly model check.
+require_text backend/internal/server/routes/admin.go 'admin.Use(h.ModelCheck.HideFromCustomers)' 'customers get "not found" from the administrators addresses of the weekly check'
+require_text backend/internal/server/routes/user.go 'h.ModelCheck.RegisterUser(authenticated.Group("/model-check"))' 'the weekly check is behind the sign-in'
+require_text backend/internal/modelcheck/read_test.go 'TestPublicFields' 'customers get only the listed fields of the weekly check'
+require_text backend/internal/repository/channel_monitor_v2_aggregation.go 'model_check_config' 'the public model status leaves out our own test requests'
+require_text backend/third_party/dubias/LICENSE 'MIT License' 'the vendored fingerprint code keeps its licence'
+require_text .github/workflows/backend-ci.yml 'MODEL_CHECK_TEST_DATABASE_URL' 'the weekly check is tested as a whole on PostgreSQL'
+
 # 27. Bounded upload measurement sink; separate from inference and opt-in only.
 require_text tools/upload-sink/sink.go 'StateCapacity' 'upload sink retains bounded admission state'
 require_text tools/upload-sink/sink.go 'idleEnd' 'upload sink retains progress-based idle deadlines'
@@ -621,6 +629,11 @@ else
 		backend/internal/repository/usage_log_money_scope_test.go
 		# 54. ChatGPT gets no thinking that another model signed
 		backend/internal/service/openai_foreign_thinking_signatures_test.go
+		# 57. The weekly model check
+		backend/internal/modelcheck/fingerprint/verdict_test.go
+		backend/internal/modelcheck/quiz/quiz_test.go
+		backend/internal/modelcheck/http_test.go
+		backend/internal/modelcheck/read_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
 		backend/internal/server/routes/glaud_session_test.go
 		backend/internal/openclawworker/worker_test.go
@@ -675,6 +688,8 @@ else
         src/features/pricing-controls/__tests__/referenceImport.spec.ts \
         src/features/pricing-controls/__tests__/controls.spec.ts \
         src/features/model-instruments/__tests__/PricingBoard.spec.ts \
+        src/features/model-check/__tests__/modelCheck.spec.ts \
+        src/features/model-check/__tests__/entrance.spec.ts \
         src/views/admin/__tests__/ChannelsView.modelSync.spec.ts \
         src/stores/__tests__/pricingCatalog.spec.ts \
         src/views/user/__tests__/AvailableChannelsView.pricing.spec.ts \

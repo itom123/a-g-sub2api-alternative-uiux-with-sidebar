@@ -5,6 +5,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/engagement"
 	"github.com/Wei-Shaw/sub2api/internal/handler/admin"
 	"github.com/Wei-Shaw/sub2api/internal/harness"
+	"github.com/Wei-Shaw/sub2api/internal/modelcheck"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
@@ -217,6 +218,7 @@ func ProvideHandlers(
 	openClawHandler *OpenClawHandler,
 	telegramHandler *TelegramHandler,
 	engagementHandler *engagement.Handler,
+	modelCheckHandler *modelcheck.Handler,
 	harnessBroker *harness.Broker,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
@@ -260,6 +262,7 @@ func ProvideHandlers(
 		OpenClaw:         openClawHandler,
 		Telegram:         telegramHandler,
 		Engagement:       engagementHandler,
+		ModelCheck:       modelCheckHandler,
 	}
 }
 
@@ -268,6 +271,7 @@ var ProviderSet = wire.NewSet(
 	harness.Provide,
 	// Top-level handlers
 	ProvideEngagementHandler,
+	ProvideModelCheckHandler,
 	NewAuthHandler,
 	NewUserHandler,
 	NewMCPOAuthHandler,

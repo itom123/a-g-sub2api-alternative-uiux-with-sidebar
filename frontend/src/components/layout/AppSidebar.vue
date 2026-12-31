@@ -187,7 +187,7 @@ import { extensionAccessCache } from './extensionAccess'
 import { useAdminSettingsStore, useAppStore, useAuthStore } from '@/stores'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
-import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
+import { FeatureFlags, isFeatureFlagEnabled, makeSidebarFlag } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { paymentAPI } from '@/api/payment'
@@ -311,6 +311,7 @@ const LinkIcon = { render: () => h(Icon, { name: 'link' }) }
 const BatchImageIcon = { render: () => h(Icon, { name: 'camera' }) }
 const OpsIcon = { render: () => h(Icon, { name: 'navOps' }) }
 const UsageIcon = { render: () => h(Icon, { name: 'navUsage' }) }
+const ModelCheckIcon = { render: () => h(Icon, { name: 'navModelCheck' }) }
 const ForecastIcon = { render: () => h(Icon, { name: 'trendingUp' }) }
 const GroupsIcon = { render: () => h(Icon, { name: 'navGroups' }) }
 const ModelStatusIcon = { render: () => h(Icon, { name: 'navModelStatus' }) }
@@ -352,6 +353,7 @@ const flagPayment = makeSidebarFlag(FeatureFlags.payment)
 const flagAvailableChannels = makeSidebarFlag(FeatureFlags.availableChannels)
 const flagSubscription = makeSidebarFlag(FeatureFlags.subscription)
 const flagModelPlaza = makeSidebarFlag(FeatureFlags.modelPlaza)
+const flagModelCheckPage = () => isAdmin.value || isFeatureFlagEnabled(FeatureFlags.modelCheckPage)
 
 // 购买入口文案随站点计费模式切换：仅充值 → 「充值」，仅订阅 → 「订阅」，否则「充值与套餐」。
 const purchaseNavLabel = computed(() => {
@@ -418,6 +420,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     ...(withDashboard ? [{ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon, section: 'usage' as const }] : []),
     { path: '/usage', label: t('nav.usage'), icon: UsageIcon, hideInSimpleMode: true, section: 'usage' },
     { path: '/monitor', label: t('nav.channelStatus'), icon: ModelStatusIcon, featureFlag: flagChannelMonitor, section: 'usage' },
+    { path: '/weekly-check', label: t('nav.modelCheck'), icon: ModelCheckIcon, featureFlag: flagModelCheckPage, section: 'usage' },
     { path: '/purchase', label: purchaseNavLabel.value, icon: TopUpIcon, activePaths: ['/purchase', '/subscription'], hideInSimpleMode: true, featureFlag: flagPayment, section: 'wallet' },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: PlanIcon, hideInSimpleMode: true, featureFlag: flagSubscription, section: 'wallet' },
     { path: '/orders', label: t('nav.myOrders'), icon: OrdersIcon, hideInSimpleMode: true, featureFlag: flagPayment, section: 'wallet' },
@@ -529,7 +532,7 @@ const adminNavItems = computed((): NavItem[] => {
     const filtered = visible.filter(item => !item.hideInSimpleMode)
     filtered.push({ path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon, section: 'connect' })
     filtered.push(...applyFeatureFlags(buildSelfNavItems(false).filter(item =>
-      item.path === '/available-channels' || item.path === '/monitor')))
+      item.path === '/available-channels' || item.path === '/monitor' || item.path === '/weekly-check')))
     if (flagMCP()) filtered.push({ path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, section: 'connect' })
     filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon, section: 'system' })
     for (const cm of customMenuItemsForAdmin.value) {
@@ -589,6 +592,7 @@ watchEffect(() => {
   const entries: PaletteEntry[] = []
   const add = (items: NavItem[], view: PaletteEntry['view'], fallback: NavSection) => {
     for (const item of items) {
+      if (item.path === '/weekly-check') continue
       if (item.children?.length) {
         for (const child of item.children) entries.push({ path: child.path, label: child.label, section: item.section ?? fallback, icon: child.icon, view })
       } else {

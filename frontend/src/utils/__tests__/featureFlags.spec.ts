@@ -79,3 +79,30 @@ describe('FeatureFlags.mcp', () => {
     expect(resolveFeatureFlag({ mcp_enabled: true } as PublicSettings, FeatureFlags.mcp)).toBe(true)
   })
 })
+
+describe('FeatureFlags.modelCheckPage', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    delete (window as any).__APP_CONFIG__
+  })
+
+  it('is opt-in and fails closed when the public setting is missing or false', () => {
+    expect(FeatureFlags.modelCheckPage.key).toBe('model_check_page_enabled')
+    expect(FeatureFlags.modelCheckPage.mode).toBe('opt-in')
+    expect(resolveFeatureFlag(undefined, FeatureFlags.modelCheckPage)).toBe(false)
+    expect(resolveFeatureFlag({}, FeatureFlags.modelCheckPage)).toBe(false)
+    expect(resolveFeatureFlag({ model_check_page_enabled: false } as PublicSettings, FeatureFlags.modelCheckPage)).toBe(false)
+  })
+
+  it('shows only when the public setting is explicitly true', () => {
+    const store = useAppStore()
+    const sidebarFlag = makeSidebarFlag(FeatureFlags.modelCheckPage)
+
+    store.cachedPublicSettings = { model_check_page_enabled: true } as PublicSettings
+    expect(resolveFeatureFlag(store.cachedPublicSettings, FeatureFlags.modelCheckPage)).toBe(true)
+    expect(sidebarFlag()).toBe(true)
+
+    store.cachedPublicSettings = {} as PublicSettings
+    expect(sidebarFlag()).toBe(false)
+  })
+})

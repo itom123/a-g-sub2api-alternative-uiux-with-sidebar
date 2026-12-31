@@ -4,6 +4,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/engagement"
 	"github.com/Wei-Shaw/sub2api/internal/handler/admin"
 	"github.com/Wei-Shaw/sub2api/internal/harness"
+	"github.com/Wei-Shaw/sub2api/internal/modelcheck"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 )
 
@@ -79,6 +80,7 @@ type Handlers struct {
 	OpenClaw         *OpenClawHandler
 	Telegram         *TelegramHandler
 	Engagement       *engagement.Handler
+	ModelCheck       *modelcheck.Handler
 }
 
 // BuildInfo contains build-time information

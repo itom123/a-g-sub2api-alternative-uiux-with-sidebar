@@ -59,6 +59,7 @@ const RULES: Rule[] = [
   { prefix: '/batch-image', section: 'apps' },
   { prefix: '/usage', section: 'usage' },
   { prefix: '/monitor', section: 'usage' },
+  { prefix: '/weekly-check', section: 'usage' },
   { prefix: '/purchase', section: 'wallet' },
   { prefix: '/subscription', section: 'wallet' },
   { prefix: '/subscriptions', section: 'wallet' },

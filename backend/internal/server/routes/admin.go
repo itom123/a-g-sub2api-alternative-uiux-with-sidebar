@@ -26,6 +26,9 @@ func RegisterAdminRoutes(
 	v1.GET("/plugin-ui/:token/*path", h.Admin.Plugin.ServeUIAsset)
 
 	admin := v1.Group("/admin")
+	if h.ModelCheck != nil {
+		admin.Use(h.ModelCheck.HideFromCustomers)
+	}
 	admin.Use(gin.HandlerFunc(adminAuth))
 	// 面板全局按用户限流（默认管理员豁免，可在系统设置中关闭豁免）
 	admin.Use(panelRateLimiter.Global())
@@ -41,6 +44,9 @@ func RegisterAdminRoutes(
 	{
 		if h.Engagement != nil {
 			h.Engagement.RegisterAdmin(admin.Group("/engagement", panelRateLimiter.Heavy()))
+		}
+		if h.ModelCheck != nil {
+			h.ModelCheck.RegisterAdmin(admin.Group("/model-check"))
 		}
 		// 部署与运营合规确认
 		registerAdminComplianceRoutes(admin, h)

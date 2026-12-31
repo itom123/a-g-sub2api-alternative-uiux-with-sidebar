@@ -729,6 +729,9 @@ export default {
   },
 
   // Model Plaza (public group/model pricing showcase)
+  modelCheck: {
+    title: '模型周检',
+  },
   modelPlaza: {
     title: '模型广场',
     description: '按分组浏览可用模型与价格',

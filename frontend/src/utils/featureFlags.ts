@@ -114,6 +114,11 @@ export const FeatureFlags = {
     mode: 'opt-in',
     label: 'Model Plaza',
   }),
+  modelCheckPage: defineFlag({
+    key: 'model_check_page_enabled',
+    mode: 'opt-in',
+    label: 'Weekly check',
+  }),
   pluginManagement: defineFlag({
     key: 'plugin_management_enabled',
     mode: 'opt-in',

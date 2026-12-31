@@ -5,6 +5,9 @@ backend/migrations/*.sql text eol=lf
 deploy/glaud/worker/** text eol=lf
 deploy/glaud/systemd/* text eol=lf
 
+# The vendored fingerprint code is checked by its sums, byte for byte
+backend/third_party/dubias/** -text
+
 # Go 源代码文件
 *.go text eol=lf
 
@@ -27,3 +30,7 @@ Dockerfile text eol=lf
 
 # Frozen Harness protocol artifacts have reproducible cross-platform hashes.
 docs/fork/HARNESS-* text eol=lf
+
+# Third-party files stay byte for byte as published; SHA256SUMS checks them.
+backend/third_party/dubias/** -text
+backend/internal/modelcheck/library/data/** -text

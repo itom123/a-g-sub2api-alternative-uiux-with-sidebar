@@ -2613,6 +2613,12 @@
               </SettingRow>
             </template>
           </SetSection>
+          <SetSection :level="2" :title="t('admin.settings.features.modelCheck.title')">
+            <template #right>
+              <Toggle :id="`${fieldId}-switch-model-check-page-enabled`" v-model="form.model_check_page_enabled" compact :aria-label="t('admin.settings.features.modelCheck.enabled')" />
+              <p class="input-hint">{{ t("admin.settings.features.modelCheck.enabledHint") }}</p>
+            </template>
+          </SetSection>
           </div>
 
           <!-- Two switches of the whole site, each a name and its choice. -->
@@ -4534,6 +4540,7 @@ const form = reactive<SettingsForm>({
   model_plaza_enabled: false,
   model_plaza_require_auth: false,
   model_plaza_description: '',
+  model_check_page_enabled: false,
   // Plugin management menu visibility; plugin runtime is unaffected.
   plugin_management_enabled: false,
   // Affiliate (邀请返利) feature switch
@@ -6396,6 +6403,7 @@ async function saveSettings() {
       model_plaza_enabled: form.model_plaza_enabled,
       model_plaza_require_auth: form.model_plaza_require_auth,
       model_plaza_description: form.model_plaza_description,
+      model_check_page_enabled: form.model_check_page_enabled,
       plugin_management_enabled: form.plugin_management_enabled,
       // Affiliate (邀请返利) feature switch
       affiliate_enabled: form.affiliate_enabled,

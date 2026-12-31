@@ -1,6 +1,8 @@
 .PHONY: build build-backend build-frontend test test-backend test-frontend test-frontend-critical
 
 FRONTEND_CRITICAL_VITEST := \
+	src/features/model-check/__tests__/modelCheck.spec.ts \
+	src/features/model-check/__tests__/entrance.spec.ts \
 	src/views/user/__tests__/DashboardView.spec.ts \
 	src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts \
 	src/components/user/dashboard/core/__tests__/UserDashboardDatePresets.spec.ts \

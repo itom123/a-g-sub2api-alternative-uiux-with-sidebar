@@ -1710,3 +1710,25 @@ Owner, 29 December 2026: the overview shall not count what a subscription paid f
 **Rules that a merge can break without an error**
 - Keep the call of `dropOpenAIEncryptedReasoningInputItems` before the Codex transform, and only for ChatGPT logins. Grok keeps its signatures.
 - Guard: `openai_foreign_thinking_signatures_test.go`.
+
+## 57. The weekly model check (模型周检)
+
+Owner, 31 December 2026. Once a week the server tests our main models through our own gateway: a fingerprint and 12 questions. The page is `/weekly-check`. Code: `backend/internal/modelcheck`, `frontend/src/features/model-check`, migration `916_fork_model_check.sql`.
+
+- **It is a customer of the gateway.** It asks `127.0.0.1` with an API key that belongs to an administrator. It changes nothing in the request path, the choice of accounts or streaming.
+- **Fingerprint:** the vendored Go SDK of dubias (`backend/third_party/dubias`, MIT, pinned by `SHA256SUMS`). One round is three replies with about 300 numbers. The rules are in `fingerprint/verdict.go`, with tests that were written before any live result: 一致, 相近版本, 未确认, 不在指纹库, 未完成. At most three rounds. An exact replay is no result. It is a statistical match. It is no proof, and it does not see the thinking effort. Never write 已验证为正品 or "verified genuine".
+- **Questions:** `quiz` makes 12 questions from a saved seed and marks the answers by code. No model is a judge. A refusal, a timeout or a lost connection is not a wrong answer. Raise `quiz.Version` when a generator, a level or the marking changes; the page marks the change.
+- **The run** (`service.go`, `runner.go`): one at a time in the whole installation (a PostgreSQL lock and two unique indexes). Each reply is stored when it ends, so a restart asks only what is missing. It waits while every account of a model is busy or near its limit (`service/model_check.go`), and from 21:20 to 22:35 UTC, when releases go live. Token budgets hold for each model and each run.
+- **Its requests do not count** in the public model status (`channel_monitor_v2_aggregation.go` leaves out the key of the setting `model_check_config`), nor in money, customers and engagement, which leave administrators out.
+- **Two switches.** 系统设置 → 功能 → 模型周检 (`model_check_page_enabled`, off by default) decides who sees the page. The weekly run has its own switch on the page. While the first is off, administrators still see the page, and customers get "not found" from every address and find no trace. The addresses under `/admin/model-check` say "not found" to customers at all times (`HideFromCustomers`, before the check for administrators in `routes/admin.go`). A setting that cannot be read counts as off.
+- **One entrance:** the sidebar, under 用量, directly after 模型状态, with its own mark (`navModelCheck`). Not in the top bar, the command search, the home page or the model plaza: `entrance.spec.ts` reads every source file for it. A customer whose page is open when the switch goes off lands on the dashboard.
+- **What customers get** is the list of fields in `view.go` and nothing else. No account, group, host, route, amount of traffic or technical error. Published replies are cleaned.
+- **The page** (`features/model-check`): one dial for one model at a time (owner's choice A). It uses the frame, corners, lamps and foot of `model-instruments` and adds only its marks: 355 ticks for the numbers, the library as a grey shape, a thin line for the model that came closer, one field for each question. `CheckAdmin.vue` is a second tab for administrators; the first tab is what a customer sees.
+- **Library data:** the server looks at the fork `itom123/dubias` once a week. Newer data is adopted only when checksums, the checks of dubias and a replay of our own saved rounds pass. A run never needs the network. New code comes as a pull request from `.github/workflows/dubias-update.yml` (Mondays, `tools/dubias/update.py`) and never goes live by itself. The fork follows the original by its own workflow, `tools/dubias/fork-sync.yml`, on the fork's default branch `sync`.
+- **Messages:** Telegram tells the administrators about a run that failed or did not start, about every model that is not 一致, and about library data that was refused.
+
+**Rules that a merge can break without an error**
+- Do not add a field to `Page`, `Week` or `Detail` without the owner. `TestPublicFields` holds the list.
+- Do not hide a bad or missing result. Only the owner takes a week off the page.
+- Keep the key's exclusion in all public statements of the model status.
+- Guards: `internal/modelcheck/*_test.go` (the week on PostgreSQL needs `MODEL_CHECK_TEST_DATABASE_URL`, set in `backend-ci.yml`), `third_party/dubias/checksums_test.go`, the specs in `features/model-check` (in the critical list of the `Makefile`), `AppSidebar.spec.ts`, `feature-access.spec.ts`.

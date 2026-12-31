@@ -30,6 +30,7 @@ const appStore = vi.hoisted(() => ({
     payment_enabled?: boolean
     risk_control_enabled?: boolean
     subscription_enabled?: boolean
+    model_check_page_enabled?: boolean
     custom_menu_items?: []
   },
   fetchPublicSettings: vi.fn(),
@@ -95,7 +96,7 @@ function createDeferred<T>() {
   return { promise, resolve }
 }
 
-function runGuard(meta: Record<string, unknown>, path: string) {
+function runGuard(meta: Record<string, unknown>, path: string, name = path === '/harness' ? 'Harness' : 'FeatureRoute') {
   if (!routerHarness.guard) {
     throw new Error('router guard was not registered')
   }
@@ -105,7 +106,7 @@ function runGuard(meta: Record<string, unknown>, path: string) {
     {
       path,
       fullPath: path,
-      name: path === '/harness' ? 'Harness' : 'FeatureRoute',
+      name,
       params: {},
       meta: { requiresAuth: true, ...meta },
     },
@@ -252,6 +253,53 @@ describe('subscription route guard (opt-out flag)', () => {
     await navigation
 
     expect(next).toHaveBeenCalledWith('/admin/dashboard')
+  })
+})
+
+describe('weekly model check route guard (opt-in flag)', () => {
+  beforeEach(() => {
+    authStore.isAuthenticated = true
+    authStore.isAdmin = false
+    appStore.publicSettingsLoaded = true
+    appStore.cachedPublicSettings = null
+    appStore.fetchPublicSettings.mockReset()
+  })
+
+  it.each([
+    ['missing', {}, '/dashboard'],
+    ['false', { model_check_page_enabled: false }, '/dashboard'],
+    ['true', { model_check_page_enabled: true }, undefined],
+  ])('handles a regular user when the setting is %s', async (_name, settings, target) => {
+    appStore.cachedPublicSettings = settings
+
+    const { navigation, next } = runGuard({}, '/weekly-check', 'ModelCheck')
+    await navigation
+
+    expect(next).toHaveBeenCalledOnce()
+    if (target) expect(next).toHaveBeenCalledWith(target)
+    else expect(next).toHaveBeenCalledWith()
+  })
+
+  it('lets an administrator through with the setting missing or disabled', async () => {
+    authStore.isAdmin = true
+
+    for (const settings of [null, {}, { model_check_page_enabled: false }]) {
+      appStore.cachedPublicSettings = settings
+      const { navigation, next } = runGuard({}, '/weekly-check', 'ModelCheck')
+      await navigation
+      expect(next).toHaveBeenCalledWith()
+    }
+  })
+
+  it('requires sign-in before checking the visibility setting', async () => {
+    authStore.isAuthenticated = false
+    appStore.publicSettingsLoaded = false
+
+    const { navigation, next } = runGuard({}, '/weekly-check', 'ModelCheck')
+    await navigation
+
+    expect(next).toHaveBeenCalledWith({ path: '/login', query: { redirect: '/weekly-check' } })
+    expect(appStore.fetchPublicSettings).not.toHaveBeenCalled()
   })
 })
 
