@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
 	"github.com/stretchr/testify/require"
 )
 
@@ -92,6 +93,9 @@ func TestModelCheckPageEnabledReadsTheStoreAndFailsClosed(t *testing.T) {
 }
 
 func TestModelCheckPageEnabledIsPersistedAndParsedAsFalseByDefault(t *testing.T) {
+	// Reading settings sets the model mapping of the whole process. The next tests need it as it was.
+	original := xai.RuntimeModelMappingOptions()
+	t.Cleanup(func() { xai.SetRuntimeModelMappingOptions(original) })
 	repo := &modelCheckPageSettingRepo{values: map[string]string{}}
 	service := NewSettingService(repo, &config.Config{})
 	ctx := context.Background()
