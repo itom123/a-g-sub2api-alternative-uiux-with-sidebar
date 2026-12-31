@@ -10,6 +10,7 @@ The annotated tag `883cdf07634dbb985a933f94047716bd94c2425b` resolves to
 `ledger.tsv` has one line for each deliberate change of the fork: what it does,
 its files, its proof, and its state after this merge (last column). It was made
 from the repository: the difference between v0.2.32 and main (`fork-delta.txt`),
+with renames followed,
 the merged pull requests, `CUSTOMIZATIONS.md`, the fork guard and the tests.
 `upstream-delta.txt` is the official difference. `overlap.txt` lists the 108
 paths that both sides changed.
@@ -17,7 +18,7 @@ paths that both sides changed.
 - 115 lines. 60 have no file in the official difference. 55 have one.
 - 34 paths had a conflict. No file was resolved to one side as a whole, except
   the three README files, which are the fork's own text.
-- No official file was deleted or renamed. None of the 31 official files that the
+- No official file was deleted or renamed. None of the 32 official files that the
   fork deleted came back (`docs/fork/removed-upstream-paths.txt`, new guard).
 - 5 lines had no proof. Each has one now (fork guard, section 55 of the registry).
 - 24 lines had no entry in the registry. They are in section 56 now.
@@ -25,10 +26,16 @@ paths that both sides changed.
 ### Kept as a hook on new official code
 
 - **Plain "No available accounts".** v0.2.34 adds three places that send the
-  selection error to the client. All places send the plain text.
+  selection error to the client. No place sends it. A 429 keeps the official
+  sentence "All available accounts are currently rate-limited", which has no
+  detail of the pool.
 - **One model, one price.** The official loader now resolves `alias_of`. The
   fork's own alias list is removed. The listed name of an alias is still the
-  entry it points to, and price rules read that name.
+  entry it points to, and price rules read that name. The price of an alias is
+  its own entry, so an override of the alias works as in the official version.
+  The official loader keeps the letter case of an alias name; the fork's list
+  wrote lower case. The price feed has had no `alias_of` entry since
+  26 December 2026.
 - **Global reasoning-effort mappings.** Two new official call sites for composite
   pools inherit the global mappings. The WebSocket calls keep the model-scoped form.
 - **Quiet content audit.** One email at the third refusal. The official
@@ -73,6 +80,21 @@ Kept as it was live (section 55 of the registry):
   refusal closes an account with these settings.
 - **No per-user limit on `/alpha/search`.** The official default is 3 concurrent
   requests, a 15-second queue, then 429. The fork default is 0.
+- **A usage read alone restores no account.** From v0.2.33 on, each fresh usage
+  answer of a Claude login clears its rate limit when the 5-hour and the 7-day
+  figure are under 100 %. Section 50 of the registry does this job with the
+  owner's switch, a margin, one try for each window and an audit line, and it
+  leaves a plain cooldown alone. The official step is behind
+  `usageReadLiftsAnthropicRateLimit`, which is off. Guard:
+  `usage_read_lifts_nothing_fork_test.go`. To follow the official version, set
+  the constant and change section 50.
+
+Open for the January review of the content audit:
+
+- Refusals of OpenAI models use the official recorder `RecordOpenAISafetyEvent`.
+  It is in the daily figures now. It does not use the fork's "one email at the
+  third refusal": with "email on hit" on, it sends the violation email at each
+  refusal. "Email on hit" is off today.
 
 ## Core files that still differ from v0.2.34
 
@@ -94,6 +116,9 @@ Each difference was on main before this merge. No new behaviour of the fork was 
 | `handler/gateway_handler_responses.go`, `gateway_handler_chat_completions.go` | 2 / 2 each | plain no-account text |
 | `service/openai_ws_forwarder_ingress.go` | 2 / 1 | model-scoped mappings |
 | `handler/gateway_inflight_reservation.go` | 1 / 1 | subscription sharing |
+| `handler/openai_models_handler.go`, `service/openai_models_list.go`, `service/openai_model_alias.go`, `service/openai_live_attestation.go` | small | customer model access and model names, on main before |
+| `service/account_usage_service.go` | 3 / 1 | a usage read alone restores no account (new hook) |
+| `service/content_moderation_openai_safety.go` | 1 / 0 | daily refusal figure (new hook) |
 
 The eight gateway files of the removed device slots stay equal to the official
 version.
@@ -117,3 +142,12 @@ backup, a private restored copy, the exact list through `backend/cmd/migrate`,
 both versions against the migrated copy, then production with bounded lock and
 statement timeouts. Ent and Wire inputs did not change in the official
 difference.
+
+## Independent review
+
+A reviewer that did not do the merge compared the ledger with the diff. It
+repeated the merge: the same 34 conflicts, 63 clean files equal to the automatic
+merge, 2,182 fork-only files equal to main. Its findings are fixed in this pull
+request: the usage-read restore, the daily refusal figure, a dead alias loop, the
+price of an alias, the model name of the "none" preview, the removed-path list
+and the config example.

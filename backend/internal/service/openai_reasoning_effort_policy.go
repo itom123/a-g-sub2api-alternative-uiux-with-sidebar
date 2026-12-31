@@ -714,7 +714,11 @@ func validateGPT61RawEffortWithPolicy(ctx context.Context, body []byte, model st
 	}
 	if ctx != nil {
 		if policy, ok := ctx.Value(openAIReasoningEffortPolicyContextKey{}).(openAIReasoningEffortPolicy); ok {
-			effective, mapped := mapReasoningEffort("none", policy.mappings, model)
+			mappingModel := model
+			if policy.model != "" {
+				mappingModel = policy.model
+			}
+			effective, mapped := mapReasoningEffort("none", policy.mappings, mappingModel)
 			if mapped {
 				if isReasoningEffortMappingDeny(effective) {
 					return &ReasoningEffortMappingDeniedError{Requested: "none"}

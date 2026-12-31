@@ -851,6 +851,7 @@ func (s *ContentModerationService) RecordOpenAISafetyEvent(ctx context.Context, 
 		logPersisted = false
 		slog.Warn("content_moderation.openai_safety_create_log_failed", "user_id", in.UserID, "endpoint", in.Endpoint, "error", err)
 	}
+	s.countDaily(contentModerationDailyRefused, 1) // AG section 49: the daily figures show each refusal
 	emailSent := false
 	if !logOnly && s.emailService != nil && strings.TrimSpace(log.UserEmail) != "" {
 		if cfg.EmailOnHit {

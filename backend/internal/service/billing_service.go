@@ -1934,7 +1934,7 @@ func (s *BillingService) getModelPricingAtOnce(model string, pricingAt time.Time
 		}
 		if litellmPricing != nil {
 			if litellmPricing.aliasTarget != "" {
-				model = litellmPricing.aliasTarget
+				priced = strings.ToLower(litellmPricing.aliasTarget)
 			}
 			// 启用 5m/1h 分类计费的条件：
 			// 1. 存在 1h 价格
@@ -2170,6 +2170,9 @@ func (s *BillingService) calculateTokenCost(resolved *ResolvedPricing, input Cos
 	// 默认价卡（Source=LiteLLM）应用 DeepSeek 官方价强制覆盖（幂等，GetModelPricing
 	// 内部已强制过）；分组/渠道自定义定价保留运营者配置，不强制覆盖官方价。
 	priced := s.pricedModelName(input.Model)
+	if resolved.Source == PricingSourceLiteLLM && pricing.aliasTarget != "" {
+		priced = strings.ToLower(pricing.aliasTarget)
+	}
 	pricing = s.applyModelSpecificPricingPolicyEx(priced, pricing, resolved.Source == PricingSourceLiteLLM, pricingAt)
 
 	// DeepSeek 模型默认价卡按官方峰谷口径调整：高峰时段（01:00–04:00 与

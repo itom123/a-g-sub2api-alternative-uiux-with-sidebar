@@ -1386,7 +1386,10 @@ func (s *PricingService) GetModelPricing(modelName string) *LiteLLMModelPricing 
 	lookupCandidates := s.buildModelLookupCandidates(modelLower)
 
 	// 1~3. 确定性识别，以及同一型号的其他写法（见 pricing_name_resolution.go）
-	if key := s.listedKeyLocked(modelLower); key != "" {
+	// An alias is an entry of its own since the official loader resolves alias_of,
+	// and an override can give it its own figures. Its listed name is still the
+	// entry it points to (ListedModelName).
+	if key := s.listedKeyUnresolvedLocked(modelLower); key != "" {
 		return s.pricingData[key]
 	}
 
@@ -1425,11 +1428,6 @@ func (s *PricingService) identifiedKeyLocked(lookupCandidates []string) string {
 		}
 		if _, ok := s.pricingData[candidate]; ok {
 			return candidate
-		}
-	}
-	for _, candidate := range lookupCandidates {
-		if key := s.aliasTargetLocked(candidate); key != "" {
-			return key
 		}
 	}
 

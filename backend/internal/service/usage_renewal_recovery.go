@@ -21,6 +21,13 @@ import (
 	"github.com/google/uuid"
 )
 
+// usageReadLiftsAnthropicRateLimit is the official behaviour since v0.2.33: each fresh
+// usage answer of a Claude login clears its rate limit when the 5-hour and the 7-day
+// figure are under 100 %. It has no switch, no margin, no "one try" rule and no audit
+// line, and it ends a plain cooldown. The restorer of this file does that job by the
+// owner's rules, so the official step stays off.
+const usageReadLiftsAnthropicRateLimit = false
+
 const (
 	usageRenewalScanInterval = 5 * time.Minute
 	usageRenewalQueryTimeout = 45 * time.Second

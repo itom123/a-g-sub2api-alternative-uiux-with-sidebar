@@ -1729,6 +1729,12 @@ An official version can change what customers get through a new default. Each de
 - **One alias design.** The official loader resolves `alias_of` since v0.2.33. The fork's own alias list is gone; the
   listed name of an alias is still the entry it points to (`listedKeyLocked`). Guards: `pricing_name_resolution_test.go`,
   `pricing_catalog_alias_test.go`.
+- **A usage read alone restores no account.** Official versions from v0.2.33 on clear the rate limit of a Claude login
+  inside each fresh usage read. Section 50 owns automatic restores (switch, margin, one try, audit line, plain cooldowns
+  stay). The official step is behind `usageReadLiftsAnthropicRateLimit` (off). Guard:
+  `usage_read_lifts_nothing_fork_test.go`.
+- **Refusals of OpenAI models** go through the official `RecordOpenAISafetyEvent`. They are in the daily figures of
+  section 49. They follow "email on hit", not the third-refusal notice.
 - **What the fork removed stays removed.** `docs/fork/removed-upstream-paths.txt` lists the official files that the fork
   deleted. The guard fails if one of them, or one of the removed fork features, comes back.
 

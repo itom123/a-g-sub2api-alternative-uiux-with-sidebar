@@ -7,6 +7,7 @@ assets/partners/logos/soleapi.png
 frontend/src/components/Guide/steps.ts
 frontend/src/components/account/CapacityBadge.vue
 frontend/src/components/account/QuotaBadge.vue
+frontend/src/components/admin/channel/__tests__/PricingEntryCard.modelDefaultPrice.spec.ts
 frontend/src/components/admin/user/BulkEditUserModal.vue
 frontend/src/components/admin/user/__tests__/BulkEditUserModal.spec.ts
 frontend/src/components/common/AutoRefreshButton.vue
