@@ -333,12 +333,8 @@ func (s *GatewayService) buildOAuthMetadataUserID(parsed *ParsedRequest, account
 	if parsed.MetadataUserID != "" {
 		return ""
 	}
-	fp, entrypoint := s.metadataFingerprintForAccount(account, fp)
 
 	userID := strings.TrimSpace(account.GetClaudeUserID())
-	if entrypoint != "" && fp != nil {
-		userID = fp.ClientID
-	}
 	if userID == "" && fp != nil {
 		userID = fp.ClientID
 	}
@@ -364,7 +360,7 @@ func (s *GatewayService) buildOAuthMetadataUserID(parsed *ParsedRequest, account
 		uaVersion = ExtractCLIVersion(fp.UserAgent)
 	}
 	accountUUID := strings.TrimSpace(account.GetExtraString("account_uuid"))
-	return FormatMetadataUserIDWithEntrypoint(userID, accountUUID, sessionID, uaVersion, entrypoint)
+	return FormatMetadataUserID(userID, accountUUID, sessionID, uaVersion)
 }
 
 // applyClaudeCodeOAuthMimicryToBody 将"非 Claude Code 客户端 + Claude OAuth 账号"
@@ -407,22 +403,12 @@ func (s *GatewayService) applyClaudeCodeOAuthMimicryToBody(
 	normalizeOpts := claudeOAuthNormalizeOptions{}
 
 	if s.identityService != nil && c != nil && c.Request != nil {
-		slot, slotFP, slotErr := s.resolveDeviceSlot(account)
-		if slotErr != nil {
-			return body
-		}
-		var fp *Fingerprint
-		if slot != nil {
-			fp = slotFP
-		} else if cached, err := s.identityService.GetOrCreateFingerprint(ctx, account.ID, c.Request.Header); err == nil {
-			fp = cached
-		}
-		if fp != nil {
+		if fp, err := s.identityService.GetOrCreateFingerprint(ctx, account.ID, c.Request.Header); err == nil && fp != nil {
 			mimicMPT := false
 			if s.settingService != nil {
 				_, mimicMPT, _ = s.settingService.GetGatewayForwardingSettings(ctx)
 			}
-			if !mimicMPT || slot != nil {
+			if !mimicMPT {
 				if uid := s.buildOAuthMetadataUserIDFromBody(ctx, account, fp, body); uid != "" {
 					normalizeOpts.injectMetadata = true
 					normalizeOpts.metadataUserID = uid
@@ -472,12 +458,8 @@ func (s *GatewayService) buildOAuthMetadataUserIDFromBody(
 	if existing := gjson.GetBytes(body, "metadata.user_id").String(); existing != "" {
 		return ""
 	}
-	fp, entrypoint := s.metadataFingerprintForAccount(account, fp)
 
 	userID := strings.TrimSpace(account.GetClaudeUserID())
-	if entrypoint != "" && fp != nil {
-		userID = fp.ClientID
-	}
 	if userID == "" && fp != nil {
 		userID = fp.ClientID
 	}
@@ -499,7 +481,7 @@ func (s *GatewayService) buildOAuthMetadataUserIDFromBody(
 		uaVersion = ExtractCLIVersion(fp.UserAgent)
 	}
 	accountUUID := strings.TrimSpace(account.GetExtraString("account_uuid"))
-	return FormatMetadataUserIDWithEntrypoint(userID, accountUUID, sessionID, uaVersion, entrypoint)
+	return FormatMetadataUserID(userID, accountUUID, sessionID, uaVersion)
 }
 
 // buildStableSessionSeed 为伪装路径合成的 metadata.user_id session_id 生成"会话级稳定"种子。

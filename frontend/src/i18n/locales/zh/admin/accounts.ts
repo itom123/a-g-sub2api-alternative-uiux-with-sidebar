@@ -1459,14 +1459,6 @@ export default {
           label: '会话 ID 伪装',
           hint: '15 分钟内固定 metadata.user_id 中的 session ID，上游视为同一会话。'
         },
-        deviceSlot: {
-          label: '设备槽位',
-          hint: '为此 Anthropic 账号使用已配置的设备身份。',
-          slot: '槽位名称',
-          missingUUID: '缺少账号 UUID。请重新授权账号或关闭设备槽位。',
-          unavailable: '不可用',
-          required: '请选择可用设备槽位，或关闭开关。'
-        },
         cacheTTLOverride: {
           label: '缓存 TTL 强制替换',
           hint: '将所有缓存创建 token 强制按指定的 TTL 类型（5 分钟或 1 小时）计费',

@@ -247,6 +247,11 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 		if err := json.Unmarshal(responsesBody, &reqBody); err != nil {
 			return nil, fmt.Errorf("unmarshal for codex transform: %w", err)
 		}
+		// The converter replays the thinking signatures of the conversation as
+		// encrypted reasoning, except OpenAI's own. What is left was signed by
+		// another model earlier in the conversation, such as Claude or DeepSeek.
+		// OpenAI cannot read it and refuses the whole request, every time.
+		dropOpenAIEncryptedReasoningInputItems(reqBody)
 		codexResult := applyCodexOAuthTransformWithOptions(reqBody, codexOAuthTransformOptions{
 			SkipDefaultInstructions: true,
 			PreserveToolCallIDs:     true,

@@ -7,8 +7,7 @@ import {
   setPlatformCatalog
 } from '@/constants/platformCatalog'
 
-const { updateAccountMock, listDeviceSlots, checkMixedChannelRiskMock, previewUpstreamGroup, authIsSimpleMode } = vi.hoisted(() => ({
-  listDeviceSlots: vi.fn().mockResolvedValue([]),
+const { updateAccountMock, checkMixedChannelRiskMock, previewUpstreamGroup, authIsSimpleMode } = vi.hoisted(() => ({
   updateAccountMock: vi.fn(),
   previewUpstreamGroup: vi.fn(),
   checkMixedChannelRiskMock: vi.fn(),
@@ -35,7 +34,6 @@ vi.mock('@/api/admin', () => ({
   adminAPI: {
     accounts: {
       update: updateAccountMock,
-      listDeviceSlots,
       previewUpstreamGroup,
       checkMixedChannelRisk: checkMixedChannelRiskMock
     },
@@ -339,37 +337,6 @@ describe('EditAccountModal', () => {
   })
 
   afterEach(() => vi.useRealTimers())
-
-  it.each(['lookup failure', 'empty list', 'replacement'])('keeps an unavailable device slot recoverable on %s', async (scenario) => {
-    const account = {
-      ...buildAccount(), platform: 'anthropic', type: 'setup-token', credentials: {},
-      extra: { account_uuid: 'example-account', device_slot: 'retired' }
-    }
-    if (scenario === 'lookup failure') listDeviceSlots.mockRejectedValueOnce(new Error('offline'))
-    else listDeviceSlots.mockResolvedValueOnce(scenario === 'replacement' ? ['available'] : [])
-    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
-    updateAccountMock.mockReset().mockResolvedValue(account)
-    const wrapper = mountModal(account)
-    await flushPromises()
-    const toggle = wrapper.get('[id$="-device-slot-enabled"]')
-    expect(toggle.attributes('aria-checked')).toBe('true')
-    const select = wrapper.get<HTMLSelectElement>('select[id$="-device-slot"]')
-    expect(select.element.value).toBe('retired')
-    expect(select.text()).toContain('deviceSlot.unavailable')
-    const form = wrapper.get('#edit-account-form')
-    await form.trigger('submit.prevent')
-    expect(updateAccountMock).not.toHaveBeenCalled()
-    if (scenario === 'replacement') await select.setValue('available')
-    else await toggle.trigger('click')
-    await form.trigger('submit.prevent')
-    await flushPromises()
-    expect(updateAccountMock).toHaveBeenCalledTimes(1)
-    const extra = updateAccountMock.mock.calls[0][1].extra
-    expect(extra.account_uuid).toBe('example-account')
-    if (scenario === 'replacement') expect(extra.device_slot).toBe('available')
-    else expect(extra).not.toHaveProperty('device_slot')
-    wrapper.unmount()
-  })
 
   it('uses the saved connection until the administrator changes the upstream', async () => {
     const account = buildAccount()

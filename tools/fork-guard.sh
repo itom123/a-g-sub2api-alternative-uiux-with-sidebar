@@ -619,6 +619,8 @@ else
 		# 53. The money of the admin statistics is what customers paid
 		backend/internal/handler/admin/dashboard_money_scope_test.go
 		backend/internal/repository/usage_log_money_scope_test.go
+		# 54. ChatGPT gets no thinking that another model signed
+		backend/internal/service/openai_foreign_thinking_signatures_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
 		backend/internal/server/routes/glaud_session_test.go
 		backend/internal/openclawworker/worker_test.go

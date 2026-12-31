@@ -541,17 +541,7 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 		ctEnableFP, ctEnableMPT, _ = s.settingService.GetGatewayForwardingSettings(ctx)
 	}
 	var ctFingerprint *Fingerprint
-	deviceSlot, slotFP, err := s.resolveDeviceSlot(account)
-	if err != nil {
-		return nil, nil, err
-	}
-	if deviceSlot != nil {
-		ctFingerprint = slotFP
-		body, err = s.rewriteDeviceSlotMetadata(ctx, account, body, slotFP, deviceSlot.CCEntrypoint, false)
-		if err != nil {
-			return nil, nil, err
-		}
-	} else if account.IsOAuth() && s.identityService != nil {
+	if account.IsOAuth() && s.identityService != nil {
 		fp, err := s.identityService.GetOrCreateFingerprint(ctx, account.ID, clientHeaders)
 		if err == nil {
 			ctFingerprint = fp
@@ -568,16 +558,13 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 
 	// Disabled fingerprint unification does not disable forced mimicry headers.
 	var billingFingerprint *Fingerprint
-	if ctEnableFP || deviceSlot != nil {
+	if ctEnableFP {
 		billingFingerprint = ctFingerprint
 	}
 	// 一致性铁律：同一次请求内只取一次 mimic UA，billing cc_version 与出站
 	// User-Agent 头共用这一个字符串（同 buildUpstreamRequest）。
 	ctMimicUserAgent := claude.DefaultUserAgent()
-	if deviceSlot != nil {
-		ctMimicUserAgent = deviceSlot.UserAgent
-	}
-	body = syncOAuthBillingHeader(body, ctMimicUserAgent, tokenType, mimicClaudeCode, billingFingerprint, clientHeaders.Get("User-Agent"), deviceSlot)
+	body = syncOAuthBillingHeader(body, ctMimicUserAgent, tokenType, mimicClaudeCode, billingFingerprint, clientHeaders.Get("User-Agent"))
 
 	// === 计算最终 anthropic-beta header（先于 body sanitize 与 CCH 签名）===
 	// 顺序约束同 buildUpstreamRequest。
@@ -625,7 +612,7 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 	}
 
 	// OAuth 账号：应用指纹到请求头（受设置开关控制）
-	if (ctEnableFP || deviceSlot != nil) && ctFingerprint != nil {
+	if ctEnableFP && ctFingerprint != nil {
 		s.identityService.ApplyFingerprint(req, ctFingerprint)
 	}
 
@@ -644,9 +631,6 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 	if tokenType == "oauth" && mimicClaudeCode {
 		applyClaudeCodeMimicHeaders(req, false, ctMimicUserAgent)
 	}
-	if deviceSlot != nil && ctFingerprint != nil {
-		s.identityService.ApplyFingerprint(req, ctFingerprint)
-	}
 
 	// 写入最终 anthropic-beta header（Del 一次避免白名单透传值残留）
 	deleteHeaderAllForms(req.Header, "anthropic-beta")
@@ -660,11 +644,6 @@ func (s *GatewayService) buildCountTokensRequest(ctx context.Context, c *gin.Con
 			if parsed := ParseMetadataUserID(uid); parsed != nil {
 				setHeaderRaw(req.Header, "X-Claude-Code-Session-Id", parsed.SessionID)
 			}
-		} else if deviceSlot != nil {
-			// A count request can carry only the session header. Never forward the
-			// original client session across accounts or add an unsupported body field.
-			sessionID := s.identityService.remapSessionID(ctx, account, sessionHeader)
-			setHeaderRaw(req.Header, "X-Claude-Code-Session-Id", sessionID)
 		}
 	}
 

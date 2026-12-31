@@ -11,7 +11,6 @@ import (
 	"log"
 	"log/slog"
 	"net/http"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -368,19 +367,6 @@ func (h *AccountHandler) accountListResponseFromService(account *service.Account
 
 func (h *AccountHandler) isSimpleMode() bool {
 	return h != nil && h.cfg != nil && h.cfg.RunMode == config.RunModeSimple
-}
-
-// DeviceSlots returns configured slot names only. Slot identities stay in the
-// server configuration and are never sent to the admin frontend.
-func (h *AccountHandler) DeviceSlots(c *gin.Context) {
-	result := make([]string, 0)
-	if h != nil && h.cfg != nil {
-		for name := range h.cfg.Gateway.DeviceSlots.Slots {
-			result = append(result, name)
-		}
-		slices.Sort(result)
-	}
-	response.Success(c, result)
 }
 
 func (h *AccountHandler) buildAccountResponseWithRuntime(ctx context.Context, account *service.Account) AccountWithConcurrency {
