@@ -11,7 +11,6 @@ import (
 	"net/textproto"
 	"net/url"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -19,7 +18,6 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/sysutil"
 	"github.com/spf13/viper"
-	"golang.org/x/mod/semver"
 	"golang.org/x/net/http/httpguts"
 )
 
@@ -1239,9 +1237,6 @@ type GatewayConfig struct {
 	// TLSFingerprint: TLS指纹伪装配置
 	TLSFingerprint TLSFingerprintConfig `mapstructure:"tls_fingerprint"`
 
-	// DeviceSlots: 设备槽位身份池。Anthropic OAuth 账号通过 extra.device_slot 绑定槽位。
-	DeviceSlots DeviceSlotsConfig `mapstructure:"device_slots"`
-
 	// UsageRecord: 使用量记录异步队列配置（有界队列 + 固定 worker）
 	UsageRecord GatewayUsageRecordConfig `mapstructure:"usage_record"`
 
@@ -1617,106 +1612,6 @@ type TLSProfileConfig struct {
 	// 空则使用内置默认顺序 [0,11,10,35,16,22,23,13,43,45,51]
 	// GREASE值(如0x0a0a)会自动插入GREASE扩展
 	Extensions []uint16 `mapstructure:"extensions"`
-}
-
-// DeviceSlotsConfig 设备槽位身份池配置。
-// 同一槽位可绑定多个 Anthropic OAuth/SetupToken 账号。绑定账号的出站
-// device_id、cc_entrypoint、User-Agent 与 X-Stainless-* 均取自槽位，而不是
-// 账号级随机指纹缓存。
-type DeviceSlotsConfig struct {
-	Slots map[string]DeviceSlotConfig `mapstructure:"slots"`
-}
-
-// DeviceSlotConfig 单个设备槽位的固定客户端身份。
-type DeviceSlotConfig struct {
-	DeviceID                string `mapstructure:"device_id"`
-	CCEntrypoint            string `mapstructure:"cc_entrypoint"`
-	UserAgent               string `mapstructure:"user_agent"`
-	StainlessLang           string `mapstructure:"stainless_lang"`
-	StainlessPackageVersion string `mapstructure:"stainless_package_version"`
-	StainlessOS             string `mapstructure:"stainless_os"`
-	StainlessArch           string `mapstructure:"stainless_arch"`
-	StainlessRuntime        string `mapstructure:"stainless_runtime"`
-	StainlessRuntimeVersion string `mapstructure:"stainless_runtime_version"`
-	StainlessRetryCount     string `mapstructure:"stainless_retry_count"`
-	StainlessTimeout        string `mapstructure:"stainless_timeout"`
-}
-
-var (
-	deviceSlotNamePattern       = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-	deviceSlotEntrypointPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
-	deviceSlotUserAgentPattern  = regexp.MustCompile(`(?i)^claude-cli/(\d+\.\d+\.\d+)(\s|$)`)
-)
-
-func validDeviceSlotHeaderValue(value string) bool {
-	if value == "" || len(value) > 128 {
-		return false
-	}
-	return httpguts.ValidHeaderFieldValue(value)
-}
-
-// NormalizeAndValidate 规范化并校验所有设备槽位。
-// 槽位名统一为小写；字段错误直接阻止服务启动，避免账号在运行期静默回退到错误身份。
-func (c *DeviceSlotsConfig) NormalizeAndValidate() error {
-	if len(c.Slots) == 0 {
-		return nil
-	}
-	normalized := make(map[string]DeviceSlotConfig, len(c.Slots))
-	for rawName, slot := range c.Slots {
-		name := strings.ToLower(strings.TrimSpace(rawName))
-		if !deviceSlotNamePattern.MatchString(name) {
-			return fmt.Errorf("gateway.device_slots.slots: invalid slot name %q (must match %s)", rawName, deviceSlotNamePattern.String())
-		}
-		if _, exists := normalized[name]; exists {
-			return fmt.Errorf("gateway.device_slots.slots: duplicate slot name %q after normalization", name)
-		}
-		slot.DeviceID = strings.ToLower(strings.TrimSpace(slot.DeviceID))
-		decodedID, err := hex.DecodeString(slot.DeviceID)
-		if err != nil || len(decodedID) != 32 {
-			return fmt.Errorf("gateway.device_slots.slots.%s.device_id: must be 64 hex characters", name)
-		}
-		slot.CCEntrypoint = strings.TrimSpace(slot.CCEntrypoint)
-		if !deviceSlotEntrypointPattern.MatchString(slot.CCEntrypoint) {
-			return fmt.Errorf("gateway.device_slots.slots.%s.cc_entrypoint: invalid value %q", name, slot.CCEntrypoint)
-		}
-		slot.UserAgent = strings.TrimSpace(slot.UserAgent)
-		// Older clients cannot represent cc_entrypoint in metadata.user_id.
-		version := deviceSlotUserAgentPattern.FindStringSubmatch(slot.UserAgent)
-		if len(slot.UserAgent) > 256 || !httpguts.ValidHeaderFieldValue(slot.UserAgent) || version == nil || semver.Compare("v"+version[1], "v2.1.78") < 0 {
-			return fmt.Errorf("gateway.device_slots.slots.%s.user_agent: requires a valid claude-cli version >= 2.1.78", name)
-		}
-		required := map[string]*string{
-			"stainless_lang":            &slot.StainlessLang,
-			"stainless_package_version": &slot.StainlessPackageVersion,
-			"stainless_os":              &slot.StainlessOS,
-			"stainless_arch":            &slot.StainlessArch,
-			"stainless_runtime":         &slot.StainlessRuntime,
-			"stainless_runtime_version": &slot.StainlessRuntimeVersion,
-		}
-		for field, target := range required {
-			*target = strings.TrimSpace(*target)
-			if !validDeviceSlotHeaderValue(*target) {
-				return fmt.Errorf("gateway.device_slots.slots.%s.%s: required non-empty header value (max 128 bytes)", name, field)
-			}
-		}
-		slot.StainlessRetryCount = strings.TrimSpace(slot.StainlessRetryCount)
-		if slot.StainlessRetryCount == "" {
-			slot.StainlessRetryCount = "0"
-		}
-		if !validDeviceSlotHeaderValue(slot.StainlessRetryCount) {
-			return fmt.Errorf("gateway.device_slots.slots.%s.stainless_retry_count: invalid header value", name)
-		}
-		slot.StainlessTimeout = strings.TrimSpace(slot.StainlessTimeout)
-		if slot.StainlessTimeout == "" {
-			slot.StainlessTimeout = "600"
-		}
-		if !validDeviceSlotHeaderValue(slot.StainlessTimeout) {
-			return fmt.Errorf("gateway.device_slots.slots.%s.stainless_timeout: invalid header value", name)
-		}
-		normalized[name] = slot
-	}
-	c.Slots = normalized
-	return nil
 }
 
 // GatewaySchedulingConfig accounts scheduling configuration.
@@ -2994,9 +2889,6 @@ func setEnvReachableDefaults() {
 func (c *Config) Validate() error {
 	if c.Gateway.MinOutputTokens < 16 {
 		return fmt.Errorf("gateway.min_output_tokens must be at least 16")
-	}
-	if err := c.Gateway.DeviceSlots.NormalizeAndValidate(); err != nil {
-		return err
 	}
 	forwardedClientIPHeaders, err := NormalizeForwardedClientIPHeaders(c.Security.ForwardedClientIPHeaders)
 	if err != nil {

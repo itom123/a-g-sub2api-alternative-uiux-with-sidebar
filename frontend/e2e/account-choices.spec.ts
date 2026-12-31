@@ -180,33 +180,16 @@ for (const locale of ['en', 'zh'] as const) {
     const phone = info.project.name === 'phone'
     await page.setViewportSize({ width: phone ? 320 : 1440, height: 890 })
     await prepare(page, phone ? 'light' : 'dark', true, 'admin', locale)
-    await page.route(url => url.pathname === '/api/v1/admin/accounts/device-slots', route =>
-      route.fulfill({ json: { code: 0, data: ['alpha', 'beta'] } }))
     await gotoPortal(page, '/admin/accounts')
     await page.locator('.btn-primary').filter({ hasText: /添加账号|Add Account|Create Account/i }).first().click()
     const form = page.locator('#create-account-form')
     const types = form.locator('.ag-choice-grid').first().locator('button')
     const advanced = form.getByTestId('account-advanced')
     await advanced.locator('[data-fold]').click()
-    const slot = advanced.getByRole('switch', { name: locale === 'zh' ? '设备槽位' : 'Device slot', exact: true })
-    const selection = advanced.getByRole('combobox', { name: locale === 'zh' ? '槽位名称' : 'Slot name', exact: true })
-    await expect(slot).not.toBeChecked()
-    await slot.press('Space')
-    await expect(slot).toBeChecked()
-    await slot.press('Tab')
-    await expect(selection).toBeFocused()
-    await expect(selection).toHaveValue('alpha')
-    await selection.selectOption('beta')
-    await expect(selection).toHaveValue('beta')
-    expect(await cutChoices(selection)).toEqual([])
-    expect(await labelIssues(advanced)).toEqual([])
-    await slot.press('Space')
-    await expect(selection).toHaveCount(0)
     for (const [name, type] of [['Anthropic', 1], ['OpenAI', 0], ['OpenAI', 1], ['Gemini', 1]] as const) {
       await form.locator('.ag-platform-grid button').filter({ hasText: name }).click()
       await types.nth(type).click()
       await expect(types.nth(type)).toHaveAttribute('aria-pressed', 'true')
-      await expect(slot).toHaveCount(0)
       if (name === 'OpenAI') {
         await expect(advanced.locator('.select-trigger').first()).toBeVisible()
       } else {

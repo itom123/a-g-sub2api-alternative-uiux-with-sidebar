@@ -181,11 +181,7 @@ type Fingerprint struct {
 	StainlessArch           string
 	StainlessRuntime        string
 	StainlessRuntimeVersion string
-	// 以下两项是单次请求的值，只由设备槽位填写。不得从客户端请求头写入账号级缓存，
-	// 否则一个客户的重试次数和超时会发给同账号的所有客户。
-	StainlessRetryCount string
-	StainlessTimeout    string
-	UpdatedAt           int64 `json:",omitempty"` // Unix timestamp，用于判断是否需要续期TTL
+	UpdatedAt               int64 `json:",omitempty"` // Unix timestamp，用于判断是否需要续期TTL
 }
 
 // IdentityCache defines cache operations for identity service
@@ -398,12 +394,6 @@ func (s *IdentityService) ApplyFingerprint(req *http.Request, fp *Fingerprint) {
 	if fp.StainlessRuntimeVersion != "" {
 		setHeaderRaw(req.Header, "X-Stainless-Runtime-Version", fp.StainlessRuntimeVersion)
 	}
-	if fp.StainlessRetryCount != "" {
-		setHeaderRaw(req.Header, "X-Stainless-Retry-Count", fp.StainlessRetryCount)
-	}
-	if fp.StainlessTimeout != "" {
-		setHeaderRaw(req.Header, "X-Stainless-Timeout", fp.StainlessTimeout)
-	}
 }
 
 // RewriteUserID 重写body中的metadata.user_id
@@ -413,11 +403,6 @@ func (s *IdentityService) ApplyFingerprint(req *http.Request, fp *Fingerprint) {
 // 重要：此函数使用 json.RawMessage 保留其他字段的原始字节，
 // 避免重新序列化导致 thinking 块等内容被修改。
 func (s *IdentityService) RewriteUserID(body []byte, accountID int64, accountUUID, cachedClientID, fingerprintUA string) ([]byte, error) {
-	return s.RewriteUserIDWithEntrypoint(body, accountID, accountUUID, cachedClientID, fingerprintUA, "")
-}
-
-// RewriteUserIDWithEntrypoint is RewriteUserID with JSON cc_entrypoint preservation.
-func (s *IdentityService) RewriteUserIDWithEntrypoint(body []byte, accountID int64, accountUUID, cachedClientID, fingerprintUA, entrypoint string) ([]byte, error) {
 	if len(body) == 0 || accountUUID == "" || cachedClientID == "" {
 		return body, nil
 	}
@@ -453,7 +438,7 @@ func (s *IdentityService) RewriteUserIDWithEntrypoint(body []byte, accountID int
 
 	// 根据客户端版本选择输出格式
 	version := ExtractCLIVersion(fingerprintUA)
-	newUserID := FormatMetadataUserIDWithEntrypoint(cachedClientID, accountUUID, newSessionHash, version, entrypoint)
+	newUserID := FormatMetadataUserID(cachedClientID, accountUUID, newSessionHash, version)
 	if newUserID == userID {
 		return body, nil
 	}
@@ -472,14 +457,8 @@ func (s *IdentityService) RewriteUserIDWithEntrypoint(body []byte, accountID int
 // 重要：此函数使用 json.RawMessage 保留其他字段的原始字节，
 // 避免重新序列化导致 thinking 块等内容被修改。
 func (s *IdentityService) RewriteUserIDWithMasking(ctx context.Context, body []byte, account *Account, accountUUID, cachedClientID, fingerprintUA string) ([]byte, error) {
-	return s.RewriteUserIDWithMaskingAndEntrypoint(ctx, body, account, accountUUID, cachedClientID, fingerprintUA, "")
-}
-
-// RewriteUserIDWithMaskingAndEntrypoint is RewriteUserIDWithMasking with JSON
-// cc_entrypoint preservation.
-func (s *IdentityService) RewriteUserIDWithMaskingAndEntrypoint(ctx context.Context, body []byte, account *Account, accountUUID, cachedClientID, fingerprintUA, entrypoint string) ([]byte, error) {
 	// 先执行常规的 RewriteUserID 逻辑
-	newBody, err := s.RewriteUserIDWithEntrypoint(body, account.ID, accountUUID, cachedClientID, fingerprintUA, entrypoint)
+	newBody, err := s.RewriteUserID(body, account.ID, accountUUID, cachedClientID, fingerprintUA)
 	if err != nil {
 		return newBody, err
 	}
@@ -512,39 +491,17 @@ func (s *IdentityService) RewriteUserIDWithMaskingAndEntrypoint(ctx context.Cont
 		return newBody, nil
 	}
 
-	maskedSessionID := s.maskedSessionID(ctx, account, uidParsed.SessionID)
-	if maskedSessionID == uidParsed.SessionID {
-		return newBody, nil
-	}
-	version := ExtractCLIVersion(fingerprintUA)
-	newUserID := FormatMetadataUserIDWithEntrypoint(uidParsed.DeviceID, uidParsed.AccountUUID, maskedSessionID, version, uidParsed.Entrypoint)
-	slog.Debug("session_id_masking_applied", "account_id", account.ID)
-	maskedBody, setErr := sjson.SetBytes(newBody, "metadata.user_id", newUserID)
-	if setErr != nil {
-		return newBody, nil
-	}
-	return maskedBody, nil
-}
-
-func (s *IdentityService) remapSessionID(ctx context.Context, account *Account, session string) string {
-	mapped := generateUUIDFromSeed(fmt.Sprintf("%d::%s", account.ID, session))
-	if account.IsSessionIDMaskingEnabled() {
-		return s.maskedSessionID(ctx, account, mapped)
-	}
-	return mapped
-}
-
-func (s *IdentityService) maskedSessionID(ctx context.Context, account *Account, fallback string) string {
+	// 获取或生成固定的伪装 session ID
 	maskedSessionID, err := s.cache.GetMaskedSessionID(ctx, account.ID)
 	if err != nil {
 		logger.LegacyPrintf("service.identity", "Warning: failed to get masked session ID for account %d: %v", account.ID, err)
-		return fallback
+		return newBody, nil
 	}
 
 	if maskedSessionID == "" {
 		// 首次或已过期，生成新的伪装 session ID
 		maskedSessionID = generateRandomUUID()
-		logger.LegacyPrintf("service.identity", "Generated new masked session ID for account %d", account.ID)
+		logger.LegacyPrintf("service.identity", "Generated new masked session ID for account %d: %s", account.ID, maskedSessionID)
 	}
 
 	// 刷新 TTL（每次请求都刷新，保持 15 分钟有效期）
@@ -552,7 +509,25 @@ func (s *IdentityService) maskedSessionID(ctx context.Context, account *Account,
 		logger.LegacyPrintf("service.identity", "Warning: failed to set masked session ID for account %d: %v", account.ID, err)
 	}
 
-	return maskedSessionID
+	// 用 FormatMetadataUserID 重建（保持与 RewriteUserID 相同的格式）
+	version := ExtractCLIVersion(fingerprintUA)
+	newUserID := FormatMetadataUserID(uidParsed.DeviceID, uidParsed.AccountUUID, maskedSessionID, version)
+
+	slog.Debug("session_id_masking_applied",
+		"account_id", account.ID,
+		"before", userID,
+		"after", newUserID,
+	)
+
+	if newUserID == userID {
+		return newBody, nil
+	}
+
+	maskedBody, setErr := sjson.SetBytes(newBody, "metadata.user_id", newUserID)
+	if setErr != nil {
+		return newBody, nil
+	}
+	return maskedBody, nil
 }
 
 // generateRandomUUID 生成随机 UUID v4 格式字符串

@@ -4,7 +4,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/tidwall/gjson"
 )
 
@@ -14,7 +13,6 @@ var ccVersionInBillingRe = regexp.MustCompile(`cc_version=\d+\.\d+\.\d+`)
 var ccVersionWithFingerprintInBillingRe = regexp.MustCompile(`cc_version=\d+\.\d+\.\d+\.[0-9a-fA-F]{3}\b`)
 
 var ccThirdPartyEntrypointInBillingRe = regexp.MustCompile(`(?i)\bcc_entrypoint=claude-(?:[a-z0-9]+-)+3p([;\s]|$)`)
-var ccEntrypointInBillingRe = regexp.MustCompile(`(?i)\bcc_entrypoint=[^;\s]*`)
 
 // effectiveBillingUserAgent 选择写进 x-anthropic-billing-header 的 User-Agent。
 // OAuth mimicry 强制使用调用方传入的 mimicUserAgent（与出站 User-Agent 头同源、
@@ -33,17 +31,14 @@ func effectiveBillingUserAgent(mimicUserAgent, tokenType string, mimicClaudeCode
 // syncOAuthBillingHeader aligns x-anthropic-billing-header in system blocks
 // with the effective outbound User-Agent and normalizes third-party
 // cc_entrypoint markers to cli on OAuth requests in a single pass.
-func syncOAuthBillingHeader(body []byte, mimicUserAgent, tokenType string, mimicClaudeCode bool, fingerprint *Fingerprint, clientUA string, slot *config.DeviceSlotConfig) []byte {
-	if slot != nil {
-		return rewriteBillingHeaderBlocks(body, ExtractCLIVersion(slot.UserAgent), false, slot.CCEntrypoint)
-	}
+func syncOAuthBillingHeader(body []byte, mimicUserAgent, tokenType string, mimicClaudeCode bool, fingerprint *Fingerprint, clientUA string) []byte {
 	billingUA := effectiveBillingUserAgent(mimicUserAgent, tokenType, mimicClaudeCode, fingerprint)
 	if billingUA == "" && tokenType == "oauth" && hasClaudeCLIThirdPartyMarker(clientUA) {
 		if sanitized, usedFallback := sanitizeClaudeOAuthUserAgentWithFallback(clientUA, mimicUserAgent); usedFallback {
 			billingUA = sanitized
 		}
 	}
-	return rewriteBillingHeaderBlocks(body, ExtractCLIVersion(billingUA), tokenType == "oauth", "")
+	return rewriteBillingHeaderBlocks(body, ExtractCLIVersion(billingUA), tokenType == "oauth")
 }
 
 // syncBillingHeaderVersion rewrites cc_version in x-anthropic-billing-header
@@ -51,10 +46,10 @@ func syncOAuthBillingHeader(body []byte, mimicUserAgent, tokenType string, mimic
 // Recompute any recognized fingerprint suffix because its input includes the version.
 // Only touches system array blocks whose text starts with "x-anthropic-billing-header".
 func syncBillingHeaderVersion(body []byte, userAgent string) []byte {
-	return rewriteBillingHeaderBlocks(body, ExtractCLIVersion(userAgent), false, "")
+	return rewriteBillingHeaderBlocks(body, ExtractCLIVersion(userAgent), false)
 }
 
-func rewriteBillingHeaderBlocks(body []byte, version string, sanitizeThirdPartyEntrypoint bool, entrypoint string) []byte {
+func rewriteBillingHeaderBlocks(body []byte, version string, sanitizeThirdPartyEntrypoint bool) []byte {
 	if len(body) == 0 || (version == "" && !sanitizeThirdPartyEntrypoint) {
 		return body
 	}
@@ -89,9 +84,7 @@ func rewriteBillingHeaderBlocks(body []byte, version string, sanitizeThirdPartyE
 			newText = ccVersionWithFingerprintInBillingRe.ReplaceAllString(newText, fingerprintedReplacement)
 			newText = ccVersionInBillingRe.ReplaceAllString(newText, replacement)
 		}
-		if entrypoint != "" {
-			newText = ccEntrypointInBillingRe.ReplaceAllLiteralString(newText, "cc_entrypoint="+entrypoint)
-		} else if sanitizeThirdPartyEntrypoint {
+		if sanitizeThirdPartyEntrypoint {
 			newText = ccThirdPartyEntrypointInBillingRe.ReplaceAllString(newText, "cc_entrypoint=cli$1")
 		}
 		if newText != rawText {

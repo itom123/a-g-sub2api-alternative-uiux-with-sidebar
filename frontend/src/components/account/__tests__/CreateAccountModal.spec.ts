@@ -8,8 +8,6 @@ import {
 } from '@/constants/platformCatalog'
 
 const {
-  listDeviceSlots,
-  exchangeCode,
   createAccountMock,
   probeUpstreamBillingMock,
   previewUpstreamGroup,
@@ -19,8 +17,6 @@ const {
   createOpenAICodexPATMock,
   authIsSimpleMode,
 } = vi.hoisted(() => ({
-  listDeviceSlots: vi.fn().mockResolvedValue([]),
-  exchangeCode: vi.fn(),
   createAccountMock: vi.fn(),
   probeUpstreamBillingMock: vi.fn(),
   previewUpstreamGroup: vi.fn(),
@@ -50,8 +46,6 @@ vi.mock('@/stores/auth', () => ({
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     accounts: {
-      listDeviceSlots,
-      exchangeCode,
       create: createAccountMock,
       probeUpstreamBilling: probeUpstreamBillingMock,
       previewUpstreamGroup,
@@ -104,7 +98,7 @@ const OAuthAuthorizationFlowStub = defineComponent({
     initialInputMethod: String,
   },
   data: () => ({ inputMethod: 'manual' }),
-  emits: ['import-codex-session', 'import-codex-pat', 'validate-refresh-token', 'cookie-auth'],
+  emits: ['import-codex-session', 'import-codex-pat', 'validate-refresh-token'],
   template: `
     <div>
       <button data-testid="import-codex-session" @click="$emit('import-codex-session', 'session-json')">session</button>
@@ -230,31 +224,6 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
   })
 
   afterEach(() => vi.useRealTimers())
-
-  it.each(['oauth', 'setup-token'])('binds only %s accounts with their own UUID to the selected device slot', async (type) => {
-    listDeviceSlots.mockResolvedValueOnce(['alpha', 'beta'])
-    exchangeCode.mockResolvedValueOnce({ account_uuid: 'example-account' }).mockResolvedValueOnce({})
-    const wrapper = mountModal()
-    await flushPromises()
-    const form = wrapper.get('#create-account-form')
-    await form.get('input[type="text"]').setValue('Example')
-    await form.get(`input[type="radio"][value="${type}"]`).setValue(true)
-    const toggle = form.get('[id$="-device-slot-enabled"]')
-    expect(toggle.attributes('aria-checked')).toBe('false')
-    await toggle.trigger('click')
-    const select = form.get<HTMLSelectElement>('select[id$="-device-slot"]')
-    expect(select.element.value).toBe('alpha')
-    await select.setValue('beta')
-    await form.trigger('submit.prevent')
-    await flushPromises()
-    wrapper.getComponent(OAuthAuthorizationFlowStub).vm.$emit('cookie-auth', 'example-one\nexample-two')
-    await flushPromises()
-    expect(createAccountMock).toHaveBeenCalledTimes(1)
-    expect(createAccountMock.mock.calls[0][0]).toMatchObject({
-      platform: 'anthropic', type, extra: { account_uuid: 'example-account', device_slot: 'beta' }
-    })
-    wrapper.unmount()
-  })
 
   it('fills the name and notes from the unsaved API key and its adaptive Chat URL', async () => {
     const wrapper = mountModal()
