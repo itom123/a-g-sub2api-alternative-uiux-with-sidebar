@@ -1648,6 +1648,13 @@ Owner, 26 December 2026. `usage_renewal_recovery.go`; the switch is 系统设置
 - **Only a stop by usage is lifted** (`usageStopOf`): a rate limit, a pause by the scheduling threshold, or a used-up Fable window. The button 恢复状态 clears every pause; this does not. A custom rule on one model stays, and so does the plain cooldown after a 429 without a reset time. An account that a person switched off, that stands in error, has expired, is overloaded or is paused for another reason is left alone.
 - **One try per window:** the end of a lifted stop is kept in `extra.usage_renewal_lifted_until`. The same end again means that the usage figures did not explain the stop, so it waits for its timer. A lift that failed is tried again.
 
+**The official restore for Claude (owner, 1 January 2027).** Official versions from v0.2.33 on clear the rate limit of a
+Claude login inside each fresh usage read, when the 5-hour and the 7-day figure are each under 100%. The owner chose to
+follow it: "overall the official way is way better". `account_usage_service.go` is the official file. For a Claude rate
+limit the official step is therefore the faster one: it has no switch, no 95% margin, no "one try" rule and no audit
+line, and it also ends a plain cooldown. This service still does what the official step does not do: OpenAI logins,
+pauses by the scheduling threshold, used-up Fable windows, and Claude logins without a 7-day figure.
+
 **Rules that a merge can break without an error**
 - Do not lift a stop because the provider did not answer.
 - Do not set `schedulable` here. It is the person's switch.
@@ -1729,10 +1736,6 @@ An official version can change what customers get through a new default. Each de
 - **One alias design.** The official loader resolves `alias_of` since v0.2.33. The fork's own alias list is gone; the
   listed name of an alias is still the entry it points to (`listedKeyLocked`). Guards: `pricing_name_resolution_test.go`,
   `pricing_catalog_alias_test.go`.
-- **A usage read alone restores no account.** Official versions from v0.2.33 on clear the rate limit of a Claude login
-  inside each fresh usage read. Section 50 owns automatic restores (switch, margin, one try, audit line, plain cooldowns
-  stay). The official step is behind `usageReadLiftsAnthropicRateLimit` (off). Guard:
-  `usage_read_lifts_nothing_fork_test.go`.
 - **Refusals of OpenAI models** go through the official `RecordOpenAISafetyEvent`. They are in the daily figures of
   section 49. They follow "email on hit", not the third-refusal notice.
 - **What the fork removed stays removed.** `docs/fork/removed-upstream-paths.txt` lists the official files that the fork
