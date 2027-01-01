@@ -14,7 +14,7 @@ vi.mock('@/utils/featureFlags', () => ({ FeatureFlags: { subscription: 'subscrip
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string, args?: Record<string, unknown>) => `${key}${args ? JSON.stringify(args) : ''}`, locale: { value: 'en' } }) }))
 const user = (over: Partial<User> = {}) => ({ id: 7, balance: 20, frozen_balance: 0, balance_notify_threshold: 10, balance_overflow_enabled: true, balance_overflow_admin_allowed: true, ...over }) as User
-const sub = (id: number, used: number) => ({ id, user_id: 7, group_id: id, status: 'active', weekly_usage_usd: used, daily_usage_usd: 0, monthly_usage_usd: 0, weekly_window_start: '2026-12-01T00:00:00Z', expires_at: '2027-01-01T00:00:00Z', group: { name: `Plan ${id}`, weekly_limit_usd: 100, daily_limit_usd: null, monthly_limit_usd: null } }) as UserSubscription
+const sub = (id: number, used: number) => ({ id, user_id: 7, group_id: id, status: 'active', weekly_usage_usd: used, daily_usage_usd: 0, monthly_usage_usd: 0, weekly_window_start: '2026-12-01T00:00:00Z', expires_at: '2099-01-01T00:00:00Z', group: { name: `Plan ${id}`, weekly_limit_usd: 100, daily_limit_usd: null, monthly_limit_usd: null } }) as UserSubscription
 const wrappers: ReturnType<typeof mount>[] = []
 function render(profile = user()) { const wrapper = mount(UserDashboardBalanceWarning, { props: { profile }, global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot/></a>' } } } }); wrappers.push(wrapper); return wrapper }
 beforeEach(() => {
