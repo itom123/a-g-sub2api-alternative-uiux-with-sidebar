@@ -80,14 +80,14 @@ Kept as it was live (section 55 of the registry):
   refusal closes an account with these settings.
 - **No per-user limit on `/alpha/search`.** The official default is 3 concurrent
   requests, a 15-second queue, then 429. The fork default is 0.
-- **A usage read alone restores no account.** From v0.2.33 on, each fresh usage
-  answer of a Claude login clears its rate limit when the 5-hour and the 7-day
-  figure are under 100 %. Section 50 of the registry does this job with the
-  owner's switch, a margin, one try for each window and an audit line, and it
-  leaves a plain cooldown alone. The official step is behind
-  `usageReadLiftsAnthropicRateLimit`, which is off. Guard:
-  `usage_read_lifts_nothing_fork_test.go`. To follow the official version, set
-  the constant and change section 50.
+
+Taken after the owner's word (1 January 2027):
+
+- **The official restore of Claude logins.** Each fresh usage answer of a Claude
+  login clears its rate limit when the 5-hour and the 7-day figure are under
+  100 %. The upgrade first kept this off for the rules of section 50. The owner
+  chose the official way. Section 50 keeps its work for OpenAI logins, threshold
+  pauses and Fable windows.
 
 Open for the January review of the content audit:
 
@@ -117,7 +117,6 @@ Each difference was on main before this merge. No new behaviour of the fork was 
 | `service/openai_ws_forwarder_ingress.go` | 2 / 1 | model-scoped mappings |
 | `handler/gateway_inflight_reservation.go` | 1 / 1 | subscription sharing |
 | `handler/openai_models_handler.go`, `service/openai_models_list.go`, `service/openai_model_alias.go`, `service/openai_live_attestation.go` | small | customer model access and model names, on main before |
-| `service/account_usage_service.go` | 3 / 1 | a usage read alone restores no account (new hook) |
 | `service/content_moderation_openai_safety.go` | 1 / 0 | daily refusal figure (new hook) |
 
 The eight gateway files of the removed device slots stay equal to the official
@@ -148,6 +147,6 @@ difference.
 A reviewer that did not do the merge compared the ledger with the diff. It
 repeated the merge: the same 34 conflicts, 63 clean files equal to the automatic
 merge, 2,182 fork-only files equal to main. Its findings are fixed in this pull
-request: the usage-read restore, the daily refusal figure, a dead alias loop, the
+request (the usage-read restore was later set to the official way by the owner): the daily refusal figure, a dead alias loop, the
 price of an alias, the model name of the "none" preview, the removed-path list
 and the config example.
