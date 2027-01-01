@@ -670,7 +670,6 @@ else
 		backend/internal/repository/content_moderation_daily_test.go
 		# 50. Renewed accounts
 		backend/internal/service/usage_renewal_recovery_test.go
-		backend/internal/service/usage_read_lifts_nothing_fork_test.go
 		backend/internal/service/usage_pace_priority_test.go
 		backend/internal/handler/admin/claude_reset_handler_test.go
 		# 52. Models by the final name

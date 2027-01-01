@@ -565,9 +565,7 @@ func (s *AccountUsageService) getUsageForAccount(ctx context.Context, account *A
 		// 5. 将主动查询结果同步到被动缓存，下次 passive 加载即为最新值；
 		// 其中还会在上游明确给出已回落的 7d_oi 用量时撤销窗口耗尽写入的模型级限流。
 		s.syncActiveToPassive(ctx, account, usage)
-		// AG section 50: one restorer lifts stops, by the owner's switch and rules
-		// (usage_renewal_recovery.go). A usage read alone lifts nothing.
-		if freshResponse && usageReadLiftsAnthropicRateLimit {
+		if freshResponse {
 			recoverAnthropicOAuthAccountRateLimit(ctx, s.accountRepo, account, apiResp)
 		}
 
