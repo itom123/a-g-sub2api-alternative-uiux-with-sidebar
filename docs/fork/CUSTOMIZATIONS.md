@@ -1660,11 +1660,12 @@ pauses by the scheduling threshold, used-up Fable windows, and Claude logins wit
 - Do not set `schedulable` here. It is the person's switch.
 - Guards: `usage_renewal_recovery_test.go`, `TestClaudeResetHandlerRestoresOnlyAfterAFreshReset`.
 
-## 51. Account priorities follow the weekly pace
+## 51. Account priorities follow the weekly reset and pace
 
 Owner, 26 December 2026. `usage_pace_priority.go`; the switch is 系统设置 → 网关服务 → 按周用量自动调整优先级 (setting `auto_priority_settings`, on by default). It runs every five minutes in the service of section 50.
 
-- **Measure:** the room is the share of the week's allowance that is left, over the share of the week that is left. 1 is on pace. Bounds 2.5, 1.25, 0.8 and 0.4 give the priorities 1 to 5; 3 is on pace. A change needs 10 % past a bound.
+- **Soonest reset first** (owner, 1 January 2027): a week with allowance left that resets within 24 hours gets 1, within 48 hours gets 2. All other accounts get 3 to 5. The official `prefer_soonest_reset` looks at the 5h window only.
+- **Measure for the others:** the room is the share of the week's allowance that is left, over the share of the week that is left. 1 is on pace. Room from 0.8 gives 3, from 0.4 gives 4, else 5. A change needs 10 % past a bound.
 - **Only the number `priority` changes.** The schedulers are not touched: they already take the lowest number first and share the work among equals.
 - **5h window:** from 80 % used an account goes to 4 or lower, until it is under 70 %.
 - **A person's number stands:** one set by hand is kept for 24 hours, one above 5 for good. The mark is `extra.auto_priority` (`own`, `set`, `held_until`). Turning the switch off brings `own` back.
@@ -1674,7 +1675,7 @@ Owner, 26 December 2026. `usage_pace_priority.go`; the switch is 系统设置 �
 
 **Rules that a merge can break without an error**
 - The number and its mark are written in one update. Apart, the number would look like one set by hand.
-- Do not judge the rule by what is left over at a reset. That follows from the demand. Judge it by how long accounts stand empty (`TestAutoPriorityEvensOutAWeek`).
+- Do not judge the rule by what is left over at a reset. That follows from the demand. Judge it by refused requests (`TestAutoPriorityEvensOutAWeek`). An account that resets soon may stand empty until its reset: the owner wants its allowance used first.
 - Guard: `usage_pace_priority_test.go`.
 
 ## 52. The model tables count by the final model
@@ -1896,6 +1897,14 @@ entry here. They are deliberate and must survive each upstream merge.
 
 - PR #156 and #161 gave Anthropic OAuth accounts fixed device identities. Nobody used them. PR #169 removed them: `device_slots.go`, the `gateway.device_slots` config, `extra.device_slot`, the admin route and the fields of the account forms.
 - The eight gateway files that they changed are equal to the official version again. Do not merge an older branch that has them.
+
+### Admin popout for an ended or ending login
+
+- `frontend/src/features/account-login` shows a popout on the admin pages. It lists each account whose login ended, and each Claude sign-in that is 26 days old or more.
+- `Re-authorize` in the popout opens the usual re-authorization dialog. No backend change.
+- The sign-in date comes from the audit log. The estimate of 29 days comes from three observed expiries.
+- `App.vue` mounts it. Keep that line when you merge the official version.
+- Guards: `features/account-login/__tests__/loginReminder.spec.ts`, `e2e/login-reminder.spec.ts`.
 
 ### Registry text that is out of date (not counted)
 

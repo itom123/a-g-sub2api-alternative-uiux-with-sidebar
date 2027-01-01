@@ -105,7 +105,10 @@ func TestAutoPriorityFollowsTheWeeklyPace(t *testing.T) {
 		want int
 	}{
 		"much left, reset near":   {46, 9 * time.Hour, 1},
-		"behind its pace":         {30, 3 * paceDay, 2},
+		"little left, reset near": {95, 9 * time.Hour, 1},
+		"resets within two days":  {85, 36 * time.Hour, 2},
+		"much left, three days":   {2, 60 * time.Hour, 3},
+		"behind its pace":         {30, 3 * paceDay, 3},
 		"on pace":                 {50, 84 * time.Hour, 3},
 		"new week":                {0, 7 * paceDay, 3},
 		"ahead of its pace":       {30, 6 * paceDay, 3},
@@ -135,6 +138,19 @@ func TestAutoPriorityStaysAtABound(t *testing.T) {
 	require.Equal(t, 4, autoPriorityFor(weeklyPace{room: 9, fiveHour: 72}, 4))
 	require.Equal(t, 1, autoPriorityFor(weeklyPace{room: 9, fiveHour: 72}, 1))
 	require.Equal(t, 1, autoPriorityFor(weeklyPace{room: 9, fiveHour: 60}, 4))
+}
+
+// The sooner the reset, the sooner an account is used, however little is left of it.
+func TestAutoPriorityUsesTheSoonestResetFirst(t *testing.T) {
+	first := paceAccount(1, PlatformAnthropic, 3, 95, 9*time.Hour)
+	second := paceAccount(2, PlatformAnthropic, 4, 85, 36*time.Hour)
+	third := paceAccount(3, PlatformAnthropic, 1, 2, 60*time.Hour)
+	svc, _ := newPaceService(&renewalUpstreamStub{}, first, second, third)
+	svc.balance(context.Background())
+	require.Equal(t, []int{1, 2, 3}, []int{first.Priority, second.Priority, third.Priority})
+
+	// Near the end of its 5h window even the account that resets first steps back.
+	require.Equal(t, 4, autoPriorityFor(weeklyPace{used: 50, left: 9 * time.Hour, room: 9, fiveHour: 85}, 1))
 }
 
 func TestAutoPriorityLeavesHandSetNumbers(t *testing.T) {
@@ -297,8 +313,12 @@ func TestAutoPriorityEvensOutAWeek(t *testing.T) {
 					l.start, l.used = l.start+7, 0
 				}
 				if auto {
-					room := (1 - l.used/l.size) / ((l.start + 7 - now) / 7)
-					if number := autoPriorityFor(weeklyPace{room: room}, numbers[i]); number != numbers[i] {
+					pace := weeklyPace{
+						used: 100 * l.used / l.size,
+						left: time.Duration((l.start + 7 - now) * float64(paceDay)),
+						room: (1 - l.used/l.size) / ((l.start + 7 - now) / 7),
+					}
+					if number := autoPriorityFor(pace, numbers[i]); number != numbers[i] {
 						numbers[i] = number
 						changes++
 					}
@@ -326,9 +346,11 @@ func TestAutoPriorityEvensOutAWeek(t *testing.T) {
 	}
 	_, equalEmpty, _ := run(false)
 	refused, empty, changes := run(true)
-	t.Logf("hours empty in 28 days: %.0f with equal numbers, %.0f by pace; %d changes", equalEmpty, empty, changes)
+	t.Logf("hours empty in 28 days: %.0f with equal numbers, %.0f with the rule; %d changes", equalEmpty, empty, changes)
+	// The account that resets first is drained first, so it may wait empty for its reset.
+	// No request is refused for it, and it waits far less than with equal numbers.
 	require.Zero(t, refused)
 	require.Greater(t, equalEmpty, 24.0)
-	require.Less(t, empty, 1.0)
+	require.Less(t, empty, equalEmpty/2)
 	require.Less(t, changes, 28*3*2, "no going back and forth")
 }

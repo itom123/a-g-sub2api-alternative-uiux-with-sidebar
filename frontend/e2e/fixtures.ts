@@ -394,6 +394,8 @@ export async function prepare(page: Page, theme: 'light' | 'dark', authenticated
   // The suite describes the everyday pages, whatever the date. christmas.spec.ts asks for the real snow; remove this
   // route with the event (docs/fork/CUSTOMIZATIONS.md, section 42).
   if (!process.env.PORTAL_WITH_SNOW) await page.route('**/ChristmasSnow*', route => route.fulfill({ contentType: 'text/javascript', body: 'export default { render: () => null }' }))
+  // The login popout warns by the date, and made-up accounts grow old. login-reminder.spec.ts asks for the real one.
+  await page.route('**/LoginReminder*', route => route.fulfill({ contentType: 'text/javascript', body: 'export default { render: () => null }' }))
   const currentUser = { ...user, ...profileOverrides, role }
   const currentSettings = { ...settings, ...publicSettingsOverrides }
   await page.addInitScript(({ theme, authenticated, user, settings, locale }) => {
