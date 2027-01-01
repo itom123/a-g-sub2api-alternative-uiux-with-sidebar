@@ -187,6 +187,7 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 				user.FieldConcurrency,
 				user.FieldBalanceNotifyEnabled,
 				user.FieldRestrictPublicGroups,
+				user.FieldApplicationsEnabled,
 				user.FieldBalanceOverflowAdminAllowed,
 				user.FieldBalanceOverflowEnabled,
 				user.FieldBalanceNotifyThresholdType,

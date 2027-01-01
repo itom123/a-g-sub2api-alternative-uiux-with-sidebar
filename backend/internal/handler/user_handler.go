@@ -44,6 +44,22 @@ func (h *UserHandler) RequireApplications(c *gin.Context) {
 	c.Next()
 }
 
+// RequireApplicationsAPIKey applies the same Applications switch to API-key
+// routes that expose an application feature. API-key authentication loads the
+// user record before this route-level middleware runs.
+func (h *UserHandler) RequireApplicationsAPIKey(c *gin.Context) {
+	apiKey, ok := middleware2.GetAPIKeyFromContext(c)
+	if !ok || apiKey == nil || apiKey.User == nil {
+		middleware2.AbortWithError(c, 401, "AUTH_REQUIRED", "API key not authenticated")
+		return
+	}
+	if apiKey.User.Role == service.RoleAdmin || apiKey.User.ApplicationsEnabled {
+		c.Next()
+		return
+	}
+	middleware2.AbortWithError(c, 403, "APPLICATIONS_ACCESS_REQUIRED", "Applications access is disabled")
+}
+
 // NewUserHandler creates a new UserHandler
 func NewUserHandler(
 	userService *service.UserService,
