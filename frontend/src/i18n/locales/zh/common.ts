@@ -235,6 +235,7 @@ export default {
     channels: '渠道管理',
     availableChannels: '模型与分组',
     modelPlaza: '模型广场',
+    modelCheck: '模型周检',
     subscriptions: '订阅',
     accounts: '上游账号',
     plugins: '插件',

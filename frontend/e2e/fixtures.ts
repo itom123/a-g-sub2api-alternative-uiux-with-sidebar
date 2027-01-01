@@ -17,7 +17,7 @@ export const settings = {
   registration_enabled: true, password_reset_enabled: true, email_verify_enabled: false,
   turnstile_enabled: false, tencent_captcha_enabled: false, aliyun_captcha_enabled: false,
   backend_mode_enabled: false, compact_home_enabled: true, payment_enabled: true,
-  affiliate_enabled: true, subscription_enabled: true, model_plaza_enabled: true,
+  affiliate_enabled: true, subscription_enabled: true, model_plaza_enabled: true, model_check_page_enabled: true,
   plugin_management_enabled: true, service_quota_enabled: true, available_channels_enabled: true,
   channel_monitor_enabled: true, channel_monitor_mode: 'v2', ops_monitoring_enabled: true,
   ops_realtime_monitoring_enabled: false, custom_menu_items: [{ id: 'theme-example', label: 'Example guide', icon_svg: '', url: 'md:theme-example', visibility: 'user', sort_order: 1 }], custom_endpoints: [],

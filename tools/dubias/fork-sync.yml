@@ -1,0 +1,24 @@
+# This file does not run here. It belongs in the fork itom123/dubias, on its own branch `sync`, which must be the default
+# branch there: `main` then stays equal to the original and can always be moved forward. GitHub reads schedules only from
+# the default branch, so the original's own scheduled jobs do not run in the fork.
+name: Sync with the original
+
+on:
+  schedule:
+    - cron: '0 6 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # Fails, and GitHub then sends a mail, when the original changed one of its own workflows: GitHub lets a workflow
+      # change no workflow. Then press "Sync fork" once by hand.
+      - name: Move main forward
+        run: gh repo sync "$GITHUB_REPOSITORY" --source Ikaleio/dubias --branch main

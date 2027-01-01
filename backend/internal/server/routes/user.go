@@ -207,6 +207,11 @@ func RegisterUserRoutes(
 			monitors.GET("/:id/status", h.ChannelMonitor.GetStatus)
 		}
 
+		// The weekly model check. Its handler answers customers with "not found" while the page's switch is off.
+		if h.ModelCheck != nil {
+			h.ModelCheck.RegisterUser(authenticated.Group("/model-check"))
+		}
+
 		// V2 passive views require feature on + mode=v2.
 		monitorV2 := authenticated.Group("/channel-monitor-v2")
 		monitorV2.Use(panelRateLimiter.Heavy())

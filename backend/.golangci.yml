@@ -122,6 +122,8 @@ linters:
       generated-is-used: true
 
   exclusions:
+    paths:
+      - '^third_party/'
     rules:
       # x/net v0.60 deprecated the HTTP/2 compatibility adapters. Keep their
       # existing per-protocol idle timeout and PING configuration in this CI fix.

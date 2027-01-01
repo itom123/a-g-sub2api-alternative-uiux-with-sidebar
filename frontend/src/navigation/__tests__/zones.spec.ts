@@ -13,6 +13,7 @@ describe('zone registry', () => {
     ['/batch-image', 'apps'],
     ['/usage', 'usage'],
     ['/monitor', 'usage'],
+    ['/weekly-check', 'usage'],
     ['/purchase', 'wallet'],
     ['/subscription', 'wallet'],
     ['/subscriptions', 'wallet'],

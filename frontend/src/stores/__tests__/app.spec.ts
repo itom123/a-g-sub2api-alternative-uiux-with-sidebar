@@ -418,6 +418,7 @@ describe('useAppStore', () => {
         contact_info: 'test@test.com',
         api_base_url: 'https://api.test.com',
         doc_url: 'https://docs.test.com',
+        model_check_page_enabled: true,
       }
 
       const store = useAppStore()
@@ -428,6 +429,7 @@ describe('useAppStore', () => {
       expect(store.siteLogo).toBe('/logo.png')
       expect(store.siteVersion).toBe('1.0.0')
       expect(store.publicSettingsLoaded).toBe(true)
+      expect(store.cachedPublicSettings?.model_check_page_enabled).toBe(true)
     })
 
     it('无注入配置时返回 false', () => {
@@ -489,6 +491,16 @@ describe('useAppStore', () => {
       expect((window as any).__APP_CONFIG__.table_page_size_options).toEqual([20, 100, 1000])
       expect(localStorage.getItem('table-page-size')).toBeNull()
       expect(localStorage.getItem('table-page-size-source')).toBeNull()
+    })
+
+    it('uses the false default when a loaded cache has no weekly check setting', async () => {
+      const store = useAppStore()
+      store.publicSettingsLoaded = true
+
+      await expect(store.fetchPublicSettings()).resolves.toMatchObject({
+        model_check_page_enabled: false,
+      })
+      expect(store.cachedPublicSettings).toBeNull()
     })
   })
 })

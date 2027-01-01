@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"time"
 )
@@ -10,6 +11,23 @@ import (
 // Platform is derived from group/account (usage_logs has no provider column on upstream schema).
 const channelMonitorV2PlatformSQL = `lower(` + usageLogEffectivePlatformExpr + `)`
 const channelMonitorV2ModelSQL = `COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), ''), 'unknown')`
+
+// Keep this string in sync with modelcheck.SettingConfig without importing that package here.
+const channelMonitorV2ModelCheckSettingKey = "model_check_config"
+
+func channelMonitorV2ModelCheckKeyID(ctx context.Context, db *sql.DB) int64 {
+	var raw string
+	if err := db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = $1`, channelMonitorV2ModelCheckSettingKey).Scan(&raw); err != nil {
+		return 0
+	}
+	var config struct {
+		KeyID int64 `json:"key_id"`
+	}
+	if err := json.Unmarshal([]byte(raw), &config); err != nil || config.KeyID <= 0 {
+		return 0
+	}
+	return config.KeyID
+}
 
 // Tiered retention balances UI windows against storage:
 //
@@ -117,6 +135,7 @@ func (r *channelMonitorV2Repository) RecomputeRange(ctx context.Context, start, 
 			_ = tx.Rollback()
 		}
 	}()
+	modelCheckKeyID := channelMonitorV2ModelCheckKeyID(ctx, r.db)
 
 	// Idempotent window rewrite: drop existing facts/rollups in [start,end) then re-insert.
 	for _, table := range []string{
@@ -134,16 +153,16 @@ func (r *channelMonitorV2Repository) RecomputeRange(ctx context.Context, start, 
 		}
 	}
 
-	if _, err = tx.ExecContext(ctx, fmt.Sprintf(channelMonitorV2UsageMetricsSQL, channelMonitorV2PlatformSQL, channelMonitorV2ModelSQL), start, end); err != nil {
+	if _, err = tx.ExecContext(ctx, fmt.Sprintf(channelMonitorV2UsageMetricsSQL, channelMonitorV2PlatformSQL, channelMonitorV2ModelSQL), start, end, modelCheckKeyID); err != nil {
 		return fmt.Errorf("aggregate channel monitor v2 usage: %w", err)
 	}
-	if _, err = tx.ExecContext(ctx, fmt.Sprintf(channelMonitorV2UserMetricsSQL, channelMonitorV2PlatformSQL, channelMonitorV2ModelSQL), start, end); err != nil {
+	if _, err = tx.ExecContext(ctx, fmt.Sprintf(channelMonitorV2UserMetricsSQL, channelMonitorV2PlatformSQL, channelMonitorV2ModelSQL), start, end, modelCheckKeyID); err != nil {
 		return fmt.Errorf("aggregate channel monitor v2 users: %w", err)
 	}
-	if _, err = tx.ExecContext(ctx, fmt.Sprintf(channelMonitorV2HistogramSQL, channelMonitorV2PlatformSQL, channelMonitorV2ModelSQL, channelMonitorV2HistogramBoundSQL("latency.value_ms")), start, end); err != nil {
+	if _, err = tx.ExecContext(ctx, fmt.Sprintf(channelMonitorV2HistogramSQL, channelMonitorV2PlatformSQL, channelMonitorV2ModelSQL, channelMonitorV2HistogramBoundSQL("latency.value_ms")), start, end, modelCheckKeyID); err != nil {
 		return fmt.Errorf("aggregate channel monitor v2 histograms: %w", err)
 	}
-	if _, err = tx.ExecContext(ctx, channelMonitorV2ErrorAggregationSQL, start, end); err != nil {
+	if _, err = tx.ExecContext(ctx, channelMonitorV2ErrorAggregationSQL, start, end, modelCheckKeyID); err != nil {
 		return fmt.Errorf("aggregate channel monitor v2 errors: %w", err)
 	}
 	if err = r.recomputeFixedRollups(ctx, tx, start, end); err != nil {
@@ -184,6 +203,7 @@ FROM usage_logs ul
 LEFT JOIN groups g ON g.id = ul.group_id
 LEFT JOIN accounts a ON a.id = ul.account_id
 WHERE ul.created_at >= $1 AND ul.created_at < $2
+  AND (ul.api_key_id IS DISTINCT FROM $3)
 GROUP BY 1, 2, 3, 4`
 
 const channelMonitorV2UserMetricsSQL = `
@@ -206,7 +226,9 @@ SELECT date_trunc('minute', ul.created_at), %s, COALESCE(ul.group_id, 0), %s, ul
 FROM usage_logs ul
 LEFT JOIN groups g ON g.id = ul.group_id
 LEFT JOIN accounts a ON a.id = ul.account_id
-WHERE ul.created_at >= $1 AND ul.created_at < $2 AND ul.user_id IS NOT NULL
+WHERE ul.created_at >= $1 AND ul.created_at < $2
+  AND (ul.api_key_id IS DISTINCT FROM $3)
+  AND ul.user_id IS NOT NULL
 GROUP BY 1, 2, 3, 4, 5`
 
 const channelMonitorV2HistogramSQL = `
@@ -221,6 +243,7 @@ LEFT JOIN accounts a ON a.id = ul.account_id
 CROSS JOIN LATERAL (VALUES (0::bigint), (ul.user_id)) audience(user_id)
 CROSS JOIN LATERAL (VALUES ('ttft'::text, ul.first_token_ms), ('duration'::text, ul.duration_ms)) latency(metric, value_ms)
 WHERE ul.created_at >= $1 AND ul.created_at < $2
+  AND (ul.api_key_id IS DISTINCT FROM $3)
   AND audience.user_id IS NOT NULL AND latency.value_ms IS NOT NULL AND latency.value_ms >= 0
   AND ` + usageLogSuccessFilterUL + `
 GROUP BY 1, 2, 3, 4, 5, 6, 7`
@@ -245,7 +268,9 @@ WITH dedup AS (
   WITH candidate_ids AS MATERIALIZED (
     SELECT DISTINCT request_id
     FROM ops_error_logs
-    WHERE created_at >= $1 AND created_at < $2 AND NULLIF(request_id, '') IS NOT NULL
+    WHERE created_at >= $1 AND created_at < $2
+      AND (api_key_id IS DISTINCT FROM $3)
+      AND NULLIF(request_id, '') IS NOT NULL
   )
   SELECT DISTINCT ON (COALESCE(NULLIF(current_error.request_id, ''), 'error:' || current_error.id::text))
     date_trunc('minute', current_error.created_at) AS bucket_start,
@@ -278,6 +303,7 @@ WITH dedup AS (
       )
     )
     AND NOT current_error.is_count_tokens
+    AND (current_error.api_key_id IS DISTINCT FROM $3)
     AND (COALESCE(current_error.status_code, 0) >= 400 OR current_error.error_type = 'cyber_policy')
   ORDER BY COALESCE(NULLIF(current_error.request_id, ''), 'error:' || current_error.id::text), current_error.created_at DESC, current_error.id DESC
 ), classified AS (

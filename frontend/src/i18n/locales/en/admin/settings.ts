@@ -74,6 +74,11 @@ export default {
           priceDescription: 'Pricing notes (Markdown)',
           priceDescriptionHint: 'Rendered at the top of the plaza page. Use it for billing rules, exchange rates, promotions, etc.',
         },
+        modelCheck: {
+          title: 'Weekly check',
+          enabled: 'Show to all signed-in users',
+          enabledHint: 'While this is off, only administrators see it. The weekly test itself is switched on its page.',
+        },
         pluginManagement: {
           title: 'Plugin management',
           enabled: 'Show plugin management',

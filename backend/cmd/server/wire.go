@@ -13,6 +13,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/desktop"
 	"github.com/Wei-Shaw/sub2api/internal/engagement"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
+	"github.com/Wei-Shaw/sub2api/internal/modelcheck"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	"github.com/Wei-Shaw/sub2api/internal/repository"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
@@ -44,6 +45,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 		middleware.ProviderSet,
 		handler.ProviderSet,
 		engagement.ProviderSet,
+		modelcheck.ProviderSet,
 
 		// Server layer ProviderSet
 		server.ProviderSet,
@@ -140,6 +142,7 @@ func provideCleanup(
 	telegramBot *service.TelegramBotService,
 	glaudMedia *handler.GlaudMediaHandler,
 	engagementService *engagement.Service,
+	modelCheck *modelcheck.Service,
 ) *applicationCleanup {
 	workerCtx, stopWorker := context.WithCancel(context.Background())
 	workerDone := make(chan struct{})
@@ -264,6 +267,10 @@ func provideCleanup(
 				if engagementService != nil {
 					engagementService.Stop()
 				}
+				return nil
+			}},
+			{"ModelCheckService", func() error {
+				modelCheck.Stop()
 				return nil
 			}},
 			{"BackupService", func() error {

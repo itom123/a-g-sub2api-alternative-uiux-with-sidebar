@@ -235,6 +235,7 @@ export default {
     channels: 'Channels',
     availableChannels: 'Models & groups',
     modelPlaza: 'Model Plaza',
+    modelCheck: 'Weekly check',
     subscriptions: 'Subscriptions',
     accounts: 'Upstream accounts',
     plugins: 'Plugins',

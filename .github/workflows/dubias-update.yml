@@ -1,0 +1,42 @@
+name: Dubias update
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: dubias-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: backend/go.mod
+          check-latest: false
+          cache: false
+      - name: Name the author of the commit
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Update the vendored SDK and scoring data
+        id: update
+        run: python3 -B tools/dubias/update.py --upstream-repo itom123/dubias --push --branch bot/dubias-update --body-file "$RUNNER_TEMP/dubias-update.md"
+      - name: Open the update pull request
+        if: steps.update.outputs.changed == 'true' && steps.update.outputs.pr_exists != 'true'
+        run: gh pr create --base main --head bot/dubias-update --title "Update vendored dubias SDK and scoring data" --body-file "$RUNNER_TEMP/dubias-update.md"
