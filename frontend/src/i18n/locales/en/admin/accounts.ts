@@ -1,5 +1,12 @@
 export default {
     accounts: {
+      loginReminder: {
+        title: 'Accounts need re-authorization',
+        ended: 'Login ended, account stopped',
+        ending: 'Login ends around {date}',
+        onlySignIn: 'Refreshing, testing and unlocking do not fix this. Only re-authorizing does.',
+        later: 'Later',
+      },
       title: 'Account management',
       description: 'Manage AI platform accounts and credentials',
       createAccount: 'Create account',

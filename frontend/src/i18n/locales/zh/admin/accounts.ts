@@ -1,5 +1,12 @@
 export default {
     accounts: {
+      loginReminder: {
+        title: '账号需要重新授权',
+        ended: '登录已结束，现已停用',
+        ending: '登录预计 {date} 结束',
+        onlySignIn: '刷新令牌、测试连接和恢复状态都无效，只有重新授权有效。',
+        later: '稍后提醒',
+      },
       title: '账号管理',
       description: '管理 AI 平台账号和 Cookie',
       createAccount: '添加账号',

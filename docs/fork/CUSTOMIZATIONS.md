@@ -1897,6 +1897,14 @@ entry here. They are deliberate and must survive each upstream merge.
 - PR #156 and #161 gave Anthropic OAuth accounts fixed device identities. Nobody used them. PR #169 removed them: `device_slots.go`, the `gateway.device_slots` config, `extra.device_slot`, the admin route and the fields of the account forms.
 - The eight gateway files that they changed are equal to the official version again. Do not merge an older branch that has them.
 
+### Admin popout for an ended or ending login
+
+- `frontend/src/features/account-login` shows a popout on the admin pages. It lists each account whose login ended, and each Claude sign-in that is 26 days old or more.
+- `Re-authorize` in the popout opens the usual re-authorization dialog. No backend change.
+- The sign-in date comes from the audit log. The estimate of 29 days comes from three observed expiries.
+- `App.vue` mounts it. Keep that line when you merge the official version.
+- Guards: `features/account-login/__tests__/loginReminder.spec.ts`, `e2e/login-reminder.spec.ts`.
+
 ### Registry text that is out of date (not counted)
 
 - **Section 30** describes the 3D comparison and names the `PlazaFilterBar` specs. PR #139 removed both. Only `pricingComparison.ts` and its spec are left.
