@@ -1,12 +1,16 @@
 package service
 
-// Sets the priority of OpenAI and Claude logins by their weekly pace, so that every
-// allowance lasts to its own reset and none is left over. Runs with the renewal check.
+// Sets the priority of OpenAI and Claude logins by their weekly reset and pace. Runs with
+// the renewal check.
+//
+// An allowance that resets soon is lost if it is not used, so it goes first: 1 within a
+// day, 2 within two. The others are ranked by pace, from 3 on, so that their allowance
+// lasts to their own reset.
 //
 // The measure is the room: the share of the week's allowance that is left, over the
 // share of the week that is left. 1 is exactly on pace. An account that used too much
 // has less and goes back in the queue; one with plenty left and its reset near has
-// more and goes first.
+// more and goes further forward.
 
 import (
 	"context"
@@ -28,6 +32,9 @@ const (
 	// Older figures are asked for again: the login may also be in use elsewhere.
 	autoPriorityFigureAge = time.Hour
 	autoPriorityWeek      = 7 * 24 * time.Hour
+	// A week that ends within these goes to 1 and 2, however little is left of it.
+	autoPrioritySoon = 24 * time.Hour
+	autoPriorityNear = 48 * time.Hour
 
 	// Near the end of the 5h window an account steps back before the provider refuses
 	// it, and returns only well below that.
@@ -82,6 +89,7 @@ func (s *SettingService) SetAutoPrioritySettings(ctx context.Context, settings A
 type weeklyPace struct {
 	used     float64 // percent of the week's allowance
 	resetsAt time.Time
+	left     time.Duration // to that reset, 0 when no week runs
 	room     float64
 	fiveHour float64 // percent, 0 when no 5h window runs
 	sampled  time.Time
@@ -128,6 +136,7 @@ func weeklyPaceOf(account *Account, now time.Time) (weeklyPace, bool) {
 		pace.used, pace.room = 0, 1
 		return pace, true
 	}
+	pace.left = left
 	pace.room = (1 - clamp01(pace.used/100)) / clamp01(left.Seconds()/autoPriorityWeek.Seconds())
 	return pace, true
 }
@@ -146,6 +155,17 @@ func autoPriorityFor(pace weeklyPace, current int) int {
 		if pace.room >= bound {
 			target = i + 1
 			break
+		}
+	}
+	if pace.left > 0 && pace.used < 100 {
+		switch {
+		case pace.left <= autoPrioritySoon:
+			target = 1
+		case pace.left <= autoPriorityNear:
+			target = 2
+		default:
+			// 1 and 2 are kept for the weeks that are about to end.
+			target = max(target, autoPriorityOnPace)
 		}
 	}
 	if pace.fiveHour >= autoPriorityFiveHourHigh || current >= autoPriorityFiveHourStep && pace.fiveHour >= autoPriorityFiveHourClear {

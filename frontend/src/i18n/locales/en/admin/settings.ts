@@ -1098,7 +1098,7 @@ export default {
       autoPriority: {
         title: 'Priority by weekly pace',
         enabled: 'Set priority by weekly pace',
-        enabledHint: 'Ranks OpenAI and Claude accounts 1 to 5 by what is left of the week; a number set by hand stands for 24 hours, above 5 always',
+        enabledHint: 'Ranks OpenAI and Claude accounts 1 to 5: a week resetting within 24 hours is 1, within 48 hours 2, the rest 3 to 5 by what is left; a number set by hand stands for 24 hours, above 5 always',
         saved: 'Priority settings saved',
         saveFailed: 'Failed to save the priority settings'
       },
