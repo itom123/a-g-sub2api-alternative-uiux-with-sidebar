@@ -8,7 +8,7 @@
         <DataTable :lines="1" :columns="results" :data="detail?.run.results ?? []" :loading="!detail" row-key="model">
           <template #cell-result="{ row }"><span class="check-whole" :title="row.done ? `${copy.confidence}: ${percent(row.confidence)}` : undefined">{{ row.done ? words.results[row.result as 'match'] : '–' }}</span></template>
           <template #cell-closest="{ row }"><span class="check-whole">{{ row.closest ? `${row.closest} ${percent(row.closest_by)}` : '–' }}</span></template>
-          <template #cell-score="{ row }">{{ row.right }}/{{ row.asked }}</template>
+          <template #cell-score="{ row }">{{ row.asked ? `${row.right}/${row.asked}` : '–' }}</template>
           <template #cell-output_tokens="{ row }">{{ row.output_tokens.toLocaleString() }}</template>
           <template #cell-stop="{ row }">{{ row.stop ? word(copy.stops, row.stop) : '–' }}</template>
         </DataTable>

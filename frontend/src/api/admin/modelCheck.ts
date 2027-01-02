@@ -33,6 +33,8 @@ export interface ModelCheckAdminResult {
 export interface ModelCheckAdminRun {
   id: number
   kind: 'weekly' | 'single'
+  /** The account that this run tests. */
+  account?: number
   state: 'queued' | 'running' | 'finished' | 'stopped' | 'failed' | 'skipped'
   hidden: boolean
   note?: string
@@ -105,5 +107,103 @@ export async function setModelCheckRunHidden(id: number | string, hidden: boolea
 
 export async function getModelCheckAdminDetail(id: number | string): Promise<ModelCheckAdminDetail> {
   const { data } = await apiClient.get<ModelCheckAdminDetail>(`/admin/model-check/runs/${encodeURIComponent(String(id))}`)
+  return data
+}
+
+/** What the numbers say: the model that was asked for, surely another one, or nothing sure. */
+export type ModelCheckLook = 'same' | 'other' | 'unclear'
+
+export interface ModelCheckAccountResult {
+  model: string
+  look: ModelCheckLook
+  entry: string
+  confidence: number
+  closest?: string
+  closest_by: number
+  rounds: number
+  numbers: number
+  now?: number[]
+  stop?: string
+}
+
+export interface ModelCheckAccountTest {
+  id: number
+  at: string
+  results: ModelCheckAccountResult[]
+}
+
+export interface ModelCheckAccount {
+  id: number
+  name: string
+  platform: string
+  plan?: string
+  serving: boolean
+  /** It lately looked like another model, so it has the time for that. */
+  strange: boolean
+  /** From one test to the next; 0 when it is never tested by itself. */
+  hours: number
+  next_at?: string
+  /** `queued`: its turn comes. `waiting`: it has no room. */
+  stage?: 'testing' | 'queued' | 'waiting'
+  /** An administrator put it in the queue. */
+  asked: boolean
+  warning?: ModelCheckWarning
+  models: { name: string; requests: number }[]
+  tests: ModelCheckAccountTest[]
+}
+
+/** How often the accounts are tested by themselves, in hours. `own`: accounts with a time of their own; 0 is never. */
+export interface ModelCheckAccountPlan {
+  enabled: boolean
+  every: number
+  strange: number
+  own: Record<string, number>
+}
+
+/** An account that needs a look: it looks like another model, its last test brought no word about some models, it could not
+ *  be tested for a day, or the gateway switched it off after an error. */
+export interface ModelCheckWarning {
+  account: number
+  name: string
+  kind: 'other' | 'silent' | 'late' | 'off'
+  serving: boolean
+  models: { model: string; closest?: string }[]
+}
+
+/** `shapes`: the library's counts of every name in the newest tests. */
+export interface ModelCheckAccountsView {
+  since: string
+  accounts: ModelCheckAccount[]
+  shapes: Record<string, number[]>
+  busy: boolean
+  plan: ModelCheckAccountPlan
+}
+
+export async function getModelCheckAccounts(): Promise<ModelCheckAccountsView> {
+  const { data } = await apiClient.get<ModelCheckAccountsView>('/admin/model-check/accounts')
+  return data
+}
+
+export async function getModelCheckAccountTest(id: number): Promise<{ test: ModelCheckAccountTest; shapes: Record<string, number[]> }> {
+  const { data } = await apiClient.get<{ test: ModelCheckAccountTest; shapes: Record<string, number[]> }>(`/admin/model-check/accounts/tests/${id}`)
+  return data
+}
+
+/** Puts accounts in front of all others. */
+export async function runModelCheckAccounts(accounts: number[]): Promise<void> {
+  await apiClient.post('/admin/model-check/accounts/run', { accounts })
+}
+
+/** Takes accounts out of the queue again. A test that runs goes on. */
+export async function leaveModelCheckAccounts(accounts: number[]): Promise<void> {
+  await apiClient.post('/admin/model-check/accounts/leave', { accounts })
+}
+
+export async function updateModelCheckAccountPlan(plan: ModelCheckAccountPlan): Promise<void> {
+  await apiClient.put('/admin/model-check/accounts/plan', plan)
+}
+
+export async function getModelCheckWarnings(): Promise<ModelCheckWarning[]> {
+  const { data } = await apiClient.get<ModelCheckWarning[]>('/admin/model-check/accounts/warnings')
   return data
 }

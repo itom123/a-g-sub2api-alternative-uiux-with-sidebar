@@ -22,7 +22,7 @@ var ProviderSet = wire.NewSet(ProvideService)
 
 // ProvideService makes and starts the check. Until an administrator turns the weekly run on, it only looks at its plan.
 func ProvideService(db *sql.DB, cfg *config.Config, repo service.SettingRepository, settings *service.SettingService, accounts service.AccountRepository,
-	load *service.ConcurrencyService, gateway *service.GatewayService, telegram *service.TelegramService,
+	load *service.ConcurrencyService, gateway *service.GatewayService, openai *service.OpenAIGatewayService, telegram *service.TelegramService,
 ) *Service {
 	log := slog.Default().With("component", "model_check")
 	dir := strings.TrimSpace(cfg.Pricing.DataDir)
@@ -37,6 +37,7 @@ func ProvideService(db *sql.DB, cfg *config.Config, repo service.SettingReposito
 		Room: func(ctx context.Context, groupID int64, model string) (bool, error) {
 			return service.ModelCheckHasRoom(ctx, accounts, load, groupID, model)
 		},
+		Accounts: &service.ModelCheckGateway{Accounts: accounts, Load: load, OpenAI: openai, Generic: gateway},
 		Names: func(ctx context.Context, groupID int64) []string {
 			return gateway.GetAvailableModels(ctx, &groupID, "")
 		},

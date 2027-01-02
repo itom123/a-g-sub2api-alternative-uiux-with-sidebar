@@ -396,6 +396,8 @@ export async function prepare(page: Page, theme: 'light' | 'dark', authenticated
   if (!process.env.PORTAL_WITH_SNOW) await page.route('**/ChristmasSnow*', route => route.fulfill({ contentType: 'text/javascript', body: 'export default { render: () => null }' }))
   // The login popout warns by the date, and made-up accounts grow old. login-reminder.spec.ts asks for the real one.
   await page.route('**/LoginReminder*', route => route.fulfill({ contentType: 'text/javascript', body: 'export default { render: () => null }' }))
+  // The popout for an account test with a problem asks the server on every admin page; its own test asks for the real one.
+  await page.route('**/CheckWarning*', route => route.fulfill({ contentType: 'text/javascript', body: 'export default { render: () => null }' }))
   const currentUser = { ...user, ...profileOverrides, role }
   const currentSettings = { ...settings, ...publicSettingsOverrides }
   await page.addInitScript(({ theme, authenticated, user, settings, locale }) => {

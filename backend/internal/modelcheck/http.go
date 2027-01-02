@@ -23,6 +23,12 @@ type Backend interface {
 	AdminRunDetail(ctx context.Context, id int64) (*AdminDetail, error)
 	SetConfig(ctx context.Context, c Config) error
 	RunNow(ctx context.Context, model string) error
+	AccountsPage(ctx context.Context) (*AccountsView, error)
+	AccountTest(ctx context.Context, id int64) (*AccountTestView, error)
+	RunAccounts(ctx context.Context, ids []int64) error
+	LeaveAccounts(ctx context.Context, ids []int64) error
+	SetAccountPlan(ctx context.Context, plan AccountPlan) error
+	Warnings(ctx context.Context) ([]Warning, error)
 	StopRun(ctx context.Context) error
 	SetHidden(ctx context.Context, id int64, hidden bool) error
 	Visible(ctx context.Context) bool
@@ -52,6 +58,12 @@ func (h *Handler) RegisterAdmin(g *gin.RouterGroup) {
 	g.PUT("/config", h.setConfig)
 	g.POST("/run", h.runNow)
 	g.POST("/stop", h.stopRun)
+	g.GET("/accounts", h.accounts)
+	g.GET("/accounts/tests/:id", h.accountTest)
+	g.GET("/accounts/warnings", h.warnings)
+	g.PUT("/accounts/plan", h.setAccountPlan)
+	g.POST("/accounts/run", h.queueAccounts(Backend.RunAccounts))
+	g.POST("/accounts/leave", h.queueAccounts(Backend.LeaveAccounts))
 	g.PUT("/runs/:id", h.setHidden)
 	g.GET("/runs/:id", h.adminRunDetail)
 }
@@ -195,6 +207,83 @@ func (h *Handler) runNow(c *gin.Context) {
 		return
 	}
 	response.Success(c, nil)
+}
+
+func (h *Handler) accounts(c *gin.Context) {
+	if !h.adminAllowed(c) {
+		return
+	}
+	view, err := h.backend.AccountsPage(c.Request.Context())
+	if err != nil {
+		adminError(c, err)
+		return
+	}
+	response.Success(c, view)
+}
+
+func (h *Handler) accountTest(c *gin.Context) {
+	if !h.adminAllowed(c) {
+		return
+	}
+	id, ok := adminID(c)
+	if !ok {
+		response.BadRequest(c, "Invalid test id")
+		return
+	}
+	test, err := h.backend.AccountTest(c.Request.Context(), id)
+	if err != nil {
+		adminError(c, err)
+		return
+	}
+	response.Success(c, test)
+}
+
+func (h *Handler) warnings(c *gin.Context) {
+	if !h.adminAllowed(c) {
+		return
+	}
+	list, err := h.backend.Warnings(c.Request.Context())
+	if err != nil {
+		adminError(c, err)
+		return
+	}
+	response.Success(c, list)
+}
+
+func (h *Handler) setAccountPlan(c *gin.Context) {
+	if !h.adminAllowed(c) {
+		return
+	}
+	var plan *AccountPlan
+	if err := decodeJSON(c, &plan); err != nil || plan == nil {
+		response.BadRequest(c, "Invalid plan")
+		return
+	}
+	if err := h.backend.SetAccountPlan(c.Request.Context(), *plan); err != nil {
+		adminError(c, err)
+		return
+	}
+	response.Success(c, nil)
+}
+
+func (h *Handler) queueAccounts(change func(Backend, context.Context, []int64) error) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !h.adminAllowed(c) {
+			return
+		}
+		var request struct {
+			Accounts []int64 `json:"accounts"`
+		}
+		if err := decodeJSON(c, &request); err != nil || len(request.Accounts) == 0 || len(request.Accounts) > maxOwn {
+			response.BadRequest(c, "Invalid accounts")
+			return
+		}
+		if err := change(h.backend, c.Request.Context(), request.Accounts); err != nil {
+			adminError(c, err)
+			return
+		}
+		response.Success(c, nil)
+	}
 }
 
 func (h *Handler) stopRun(c *gin.Context) {

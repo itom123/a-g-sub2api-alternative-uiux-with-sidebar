@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/modelcheck/ask"
@@ -31,6 +32,8 @@ const (
 	attempts       = 2 // for a request that brought nothing and cost nothing
 	roomWait       = 5 * time.Minute
 	roomPatience   = 12 * time.Hour // after that a model without room stays untested this week
+	accountWait    = time.Minute    // the same two for the run of one account: the next account is waiting
+	accountTime    = 2 * time.Hour  // longer than the release window
 )
 
 // The questions are asked in this order, so that the long ones about space do not follow each other.
@@ -49,10 +52,27 @@ type runner struct {
 	now     func() time.Time
 	sleep   func(ctx context.Context, d time.Duration)
 	log     *slog.Logger
+	lanes   lanes
+
+	// refused is set when the provider turned the account of this run away. The gateway counts such answers and takes an
+	// account from the customers after some of them, so the run ends with the first one.
+	refused atomic.Bool
 
 	mu    sync.Mutex
 	notes []string
 }
+
+// lanes says how much a run asks side by side and how long it waits for room.
+type lanes struct {
+	models, requests int
+	wait, patience   time.Duration
+}
+
+var (
+	weekLanes = lanes{modelsAtOnce, requestsAtOnce, roomWait, roomPatience}
+	// One request at a time: the account's customers keep their places, and a small account is not full of our own request.
+	accountLanes = lanes{1, 1, accountWait, accountTime}
+)
 
 var errNoRoom = errors.New("modelcheck: no room")
 
@@ -81,29 +101,41 @@ func (r *runner) all(ctx context.Context) error {
 		}
 		return nil, len(waiting) > 0
 	}
+	// rest ends the models that were not asked, or not to the end. What their replies say still counts.
+	rest := func(stop Stop) error {
+		mu.Lock()
+		left := waiting
+		waiting = nil
+		mu.Unlock()
+		for _, res := range left {
+			if err := r.model(ctx, res, stop); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	line := func() error {
+		start := start
 		for ctx.Err() == nil {
+			if r.refused.Load() {
+				return rest(StopFailures)
+			}
 			res, more := next()
 			if !more {
 				return nil
 			}
 			if res == nil {
-				if r.now().Sub(start) > roomPatience {
-					mu.Lock()
-					rest := waiting
-					waiting = nil
-					mu.Unlock()
-					for _, res := range rest {
-						if err := r.close(ctx, res, StopNoRoom); err != nil {
-							return err
-						}
-					}
-					return nil
+				now := r.now()
+				if !inRelease(now) && now.Sub(start) > r.lanes.patience {
+					return rest(StopNoRoom)
 				}
-				r.sleep(ctx, roomWait)
+				r.sleep(ctx, r.lanes.wait)
+				if inRelease(now) { // a release is no lack of room
+					start = start.Add(r.now().Sub(now))
+				}
 				continue
 			}
-			err := r.model(ctx, res)
+			err := r.model(ctx, res, "")
 			if errors.Is(err, errNoRoom) {
 				mu.Lock()
 				waiting = append(waiting, res)
@@ -116,9 +148,9 @@ func (r *runner) all(ctx context.Context) error {
 		}
 		return nil
 	}
-	fail := make(chan error, modelsAtOnce)
+	fail := make(chan error, r.lanes.models)
 	var group sync.WaitGroup
-	for range modelsAtOnce {
+	for range r.lanes.models {
 		group.Go(func() {
 			if err := guard(r.log, line); err != nil {
 				fail <- err
@@ -174,12 +206,13 @@ type test struct {
 }
 
 // model runs the numbers and the questions of one model. What an earlier start has paid for is read, not asked again.
-func (r *runner) model(ctx context.Context, res *Result) error {
+// With a reason to stop it asks nothing and only judges what is there.
+func (r *runner) model(ctx context.Context, res *Result, stop Stop) error {
 	replies, err := r.store.Replies(ctx, r.run.ID, res.Model)
 	if err != nil {
 		return err
 	}
-	t := &test{runner: r, res: res, choice: r.run.Models[res.Place], replies: replies}
+	t := &test{runner: r, res: res, choice: r.run.Models[res.Place], replies: replies, stop: stop}
 	if err := t.numbers(ctx); err != nil {
 		return err
 	}
@@ -304,7 +337,7 @@ func (t *test) of(part Part, round int) (list []Reply) {
 func (t *test) do(ctx context.Context, jobs []job) error {
 	line := make(chan job)
 	var group sync.WaitGroup
-	for range requestsAtOnce {
+	for range t.lanes.requests {
 		group.Go(func() {
 			for j := range line {
 				if err := guard(t.log, func() error { t.one(ctx, j); return nil }); err != nil {
@@ -393,6 +426,10 @@ func (t *test) one(ctx context.Context, j job) {
 	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	err := t.store.SaveReply(saveCtx, reply)
+	if t.run.Account() != 0 && unpaid(got.Status) {
+		// A customer would get another account now. This one gets a moment, outside the lock.
+		defer t.sleep(ctx, t.lanes.wait)
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.keep(reply)
@@ -403,6 +440,13 @@ func (t *test) one(ctx context.Context, j job) {
 		t.failed = 0
 	} else if t.failed++; t.failed >= failuresToStop && t.stop == "" {
 		t.stop = StopFailures
+	}
+	if t.run.Account() != 0 && got.Status == ask.Rejected {
+		// The provider does not give this account the model. To ask again would only add to the gateway's count.
+		t.stop = StopFailures
+		if got.Code == http.StatusUnauthorized || got.Code == http.StatusPaymentRequired || got.Code == http.StatusForbidden {
+			t.refused.Store(true)
+		}
 	}
 	if j.part == PartQuestion {
 		t.count()

@@ -25,6 +25,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/modelcheck/fingerprint"
 	"github.com/Wei-Shaw/sub2api/internal/modelcheck/library"
 	"github.com/Wei-Shaw/sub2api/internal/modelcheck/quiz"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -67,6 +68,7 @@ func testDB(t *testing.T) *sql.DB {
 	}
 	_, err = db.Exec(`CREATE TABLE users (id BIGINT PRIMARY KEY, role TEXT, status TEXT, deleted_at TIMESTAMPTZ);
 		CREATE TABLE api_keys (id BIGINT PRIMARY KEY, user_id BIGINT, name TEXT, key TEXT, group_id BIGINT, status TEXT, expires_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ);
+		CREATE TABLE usage_logs (account_id BIGINT, requested_model TEXT, api_key_id BIGINT, created_at TIMESTAMPTZ);
 		INSERT INTO users VALUES (1,'admin','active'), (2,'user','active');
 		INSERT INTO api_keys VALUES (7,1,'weekly check','internal',3,'active'), (8,2,'a customer','other',3,'active'), (9,1,'old','old',3,'disabled'), (10,1,'no group','x',NULL,'active')`)
 	require.NoError(t, err)
@@ -107,10 +109,13 @@ type gateway struct {
 	total  int
 }
 
+// mismatch is another model of the library, for the cases in which a name does not match.
+const mismatch = "gpt-5.6-luna"
+
 func (g *gateway) as(model string) string {
 	switch {
 	case strings.HasPrefix(model, "gpt-"):
-		return "gpt-5.6-luna" // the mismatch of these tests: another model of the library
+		return mismatch
 	case strings.HasPrefix(model, "deepseek"):
 		return "deepseek-v4.1-flash-1214"
 	}
@@ -208,6 +213,7 @@ type house struct {
 	settings *memorySettings
 	now      time.Time
 	room     func(model string) bool
+	accounts Accounts // nil: none to test
 
 	mu   sync.Mutex
 	told []string
@@ -247,7 +253,8 @@ func (h *house) service() *Service {
 			require.EqualValues(h.t, 3, group)
 			return h.room(model), nil
 		},
-		Names: func(context.Context, int64) []string { return nil },
+		Accounts: h.accounts,
+		Names:    func(context.Context, int64) []string { return nil },
 		Tell: func(_ context.Context, render func(string) string) {
 			h.mu.Lock()
 			defer h.mu.Unlock()
@@ -257,7 +264,7 @@ func (h *house) service() *Service {
 		Now: func() time.Time { h.mu.Lock(); defer h.mu.Unlock(); return h.now },
 		// A long wait moves the clock of the house and takes no time.
 		Sleep: func(ctx context.Context, d time.Duration) {
-			if d >= roomWait {
+			if d >= accountWait {
 				h.mu.Lock()
 				h.now = h.now.Add(d)
 				h.mu.Unlock()
@@ -303,11 +310,11 @@ func TestWeek(t *testing.T) {
 	require.Equal(t, 15*1000, opus.Output)
 
 	require.Equal(t, fingerprint.Unconfirmed, astra.Outcome)
-	require.Equal(t, "gpt-5.6-luna", astra.Closest)
+	require.Equal(t, mismatch, astra.Closest)
 	require.Greater(t, astra.ClosestBy, 0.99)
 	require.Less(t, astra.Confidence, 0.01)
 	require.Equal(t, 3, astra.Rounds)
-	require.Equal(t, "gpt-5.6-luna", astra.Drawing.Other)
+	require.Equal(t, mismatch, astra.Drawing.Other)
 	require.Len(t, astra.Drawing.OtherNow, highest)
 	require.Equal(t, 6, astra.Right())
 	require.Equal(t, 12, astra.Answered())
@@ -332,7 +339,7 @@ func TestWeek(t *testing.T) {
 	require.Equal(t, 2, h.gate.asked["deepseek-v4-flash "+run.Questions[2].Prompt])
 
 	require.Len(t, h.told, 1)
-	require.Contains(t, h.told[0], "gpt-6.3-astra: not confirmed, closer to gpt-5.6-luna >99%")
+	require.Contains(t, h.told[0], "gpt-6.3-astra: not confirmed, closer to "+mismatch+" >99%")
 	require.Contains(t, h.told[0], "claude-sonnet-5-6: not completed")
 	require.NotContains(t, h.told[0], "opus")
 
@@ -473,9 +480,19 @@ func TestStopAndRunNow(t *testing.T) {
 	require.Error(t, s.RunNow(t.Context(), " "))
 	require.NoError(t, s.RunNow(t.Context(), "deepseek-flash"))
 	require.ErrorIs(t, s.RunNow(t.Context(), "claude-opus-5-6"), ErrBusy)
+	stopped := make(chan struct{})
 	h.gate.after = func(total int) {
 		if total == 5 {
-			require.NoError(t, s.StopRun(t.Context()))
+			assert.NoError(t, s.StopRun(t.Context()))
+			close(stopped)
+		}
+	}
+	h.gate.onAsk = func(*http.Request) { // later requests wait, so that they cannot all be answered before the stop
+		h.gate.mu.Lock()
+		late := h.gate.total > 5
+		h.gate.mu.Unlock()
+		if late {
+			<-stopped
 		}
 	}
 	s.pass(t.Context())

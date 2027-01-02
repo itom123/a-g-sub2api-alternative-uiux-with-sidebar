@@ -26,6 +26,7 @@ type modelCheckHTTPTestBackend struct {
 	adminErr       error
 	adminDetail    *AdminDetail
 	adminDetailErr error
+	accountErr     error
 	configErr      error
 	runErr         error
 	stopErr        error
@@ -40,6 +41,7 @@ type modelCheckHTTPTestBackend struct {
 	stopCalls        int
 	hiddenCalls      int
 	adminDetailCalls int
+	accountCalls     int
 }
 
 func newModelCheckHTTPTestBackend() *modelCheckHTTPTestBackend {
@@ -86,6 +88,36 @@ func (f *modelCheckHTTPTestBackend) SetConfig(context.Context, Config) error {
 func (f *modelCheckHTTPTestBackend) RunNow(context.Context, string) error {
 	f.runCalls++
 	return f.runErr
+}
+
+func (f *modelCheckHTTPTestBackend) AccountsPage(context.Context) (*AccountsView, error) {
+	f.accountCalls++
+	return &AccountsView{Accounts: []AccountView{}}, f.accountErr
+}
+
+func (f *modelCheckHTTPTestBackend) AccountTest(context.Context, int64) (*AccountTestView, error) {
+	f.accountCalls++
+	return &AccountTestView{}, f.accountErr
+}
+
+func (f *modelCheckHTTPTestBackend) RunAccounts(context.Context, []int64) error {
+	f.accountCalls++
+	return f.accountErr
+}
+
+func (f *modelCheckHTTPTestBackend) LeaveAccounts(context.Context, []int64) error {
+	f.accountCalls++
+	return f.accountErr
+}
+
+func (f *modelCheckHTTPTestBackend) SetAccountPlan(context.Context, AccountPlan) error {
+	f.accountCalls++
+	return f.accountErr
+}
+
+func (f *modelCheckHTTPTestBackend) Warnings(context.Context) ([]Warning, error) {
+	f.accountCalls++
+	return []Warning{}, f.accountErr
 }
 
 func (f *modelCheckHTTPTestBackend) StopRun(context.Context) error {
@@ -188,6 +220,12 @@ func TestEveryAdminAddressRequiresAdministrator(t *testing.T) {
 		{http.MethodPost, "/admin/model-check/stop", ""},
 		{http.MethodPut, "/admin/model-check/runs/1", `{"hidden":true}`},
 		{http.MethodGet, "/admin/model-check/runs/1", ""},
+		{http.MethodGet, "/admin/model-check/accounts", ""},
+		{http.MethodGet, "/admin/model-check/accounts/tests/1", ""},
+		{http.MethodGet, "/admin/model-check/accounts/warnings", ""},
+		{http.MethodPut, "/admin/model-check/accounts/plan", `{"enabled":true,"every":24,"strange":24,"own":{}}`},
+		{http.MethodPost, "/admin/model-check/accounts/run", `{"accounts":[1]}`},
+		{http.MethodPost, "/admin/model-check/accounts/leave", `{"accounts":[1]}`},
 	}
 	for _, route := range paths {
 		w := serveModelCheckHTTPTest(t, newModelCheckHTTPTestBackend(), false, true, route.method, route.path, strings.NewReader(route.body))
@@ -223,6 +261,14 @@ func TestAdminRoutesDecodeStrictJSON(t *testing.T) {
 	badHidden := serveModelCheckHTTPTest(t, backend, true, true, http.MethodPut, "/admin/model-check/runs/1", strings.NewReader(`{"hidden":true,"extra":false}`))
 	require.Equal(t, http.StatusBadRequest, badHidden.Code)
 	require.Zero(t, backend.hiddenCalls)
+
+	for path, body := range map[string]string{"POST /admin/model-check/accounts/run": `{"accounts":[]}`, "PUT /admin/model-check/accounts/plan": `{"every":24,"extra":1}`} {
+		method, path, _ := strings.Cut(path, " ")
+		require.Equal(t, http.StatusBadRequest, serveModelCheckHTTPTest(t, backend, true, true, method, path, strings.NewReader(body)).Code)
+	}
+	require.Zero(t, backend.accountCalls)
+	plan := serveModelCheckHTTPTest(t, backend, true, true, http.MethodPut, "/admin/model-check/accounts/plan", strings.NewReader(`{"enabled":true,"every":24,"strange":6,"own":{"4":0}}`))
+	require.Equal(t, http.StatusOK, plan.Code, plan.Body.String())
 
 	badStop := serveModelCheckHTTPTest(t, backend, true, true, http.MethodPost, "/admin/model-check/stop", strings.NewReader(`{"extra":false}`))
 	require.Equal(t, http.StatusBadRequest, badStop.Code)

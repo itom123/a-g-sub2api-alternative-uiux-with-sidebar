@@ -116,6 +116,7 @@ type LibraryView struct {
 type AdminRun struct {
 	ID          int64         `json:"id"`
 	Kind        Kind          `json:"kind"`
+	Account     int64         `json:"account,omitempty"` // the account that this run tests
 	State       State         `json:"state"`
 	Hidden      bool          `json:"hidden"`
 	Note        string        `json:"note,omitempty"`
@@ -166,4 +167,80 @@ type AdminReply struct {
 	Thinking   *int      `json:"thinking_tokens"`
 	Attempts   int       `json:"attempts"`
 	At         time.Time `json:"at"`
+}
+
+// AccountsView is GET /admin/model-check/accounts.
+type AccountsView struct {
+	Since    time.Time        `json:"since"` // the requests are counted from here
+	Accounts []AccountView    `json:"accounts"`
+	Shapes   map[string][]int `json:"shapes"` // the library's 355 counts of every name that the newest tests speak of
+	Busy     bool             `json:"busy"`   // a test runs or is about to: the page reads again soon
+	Plan     AccountPlan      `json:"plan"`
+}
+
+type AccountView struct {
+	ID       int64          `json:"id"`
+	Name     string         `json:"name"`
+	Platform string         `json:"platform"`
+	Plan     string         `json:"plan,omitempty"`
+	Serving  bool           `json:"serving"`           // customers may be sent to it
+	Strange  bool           `json:"strange"`           // it lately looked like another model, so it has the time for that
+	Hours    int            `json:"hours"`             // from one test to the next; 0 when it is never tested by itself
+	NextAt   *time.Time     `json:"next_at,omitempty"` // missing when it has a stage, or is never tested by itself
+	Stage    string         `json:"stage,omitempty"`   // testing; queued: its turn comes; waiting: it has no room
+	Asked    bool           `json:"asked"`             // an administrator put it in the queue
+	Warning  *Warning       `json:"warning,omitempty"`
+	Models   []AccountModel `json:"models"`
+	Tests    []AccountTest  `json:"tests"` // newest first; only the newest has its numbers; AccountTestView gives those of the others
+}
+
+const (
+	WarnOther  = "other"  // it looks like another model
+	WarnSilent = "silent" // its last test brought no sure word about these models
+	WarnLate   = "late"   // it could not be tested for a day
+	WarnOff    = "off"    // the gateway switched it off, and its last test failed
+)
+
+// Warning is an account that needs a look. GET /admin/model-check/accounts/warnings lists them.
+type Warning struct {
+	Account int64         `json:"account"`
+	Name    string        `json:"name"`
+	Kind    string        `json:"kind"`
+	Serving bool          `json:"serving"`
+	Models  []WarnedModel `json:"models"`
+}
+
+type WarnedModel struct {
+	Model   string `json:"model"`
+	Closest string `json:"closest,omitempty"` // what it looks like, for other
+}
+
+type AccountModel struct {
+	Name     string `json:"name"`
+	Requests int    `json:"requests"` // from customers
+}
+
+type AccountTest struct {
+	ID      int64           `json:"id"`
+	At      time.Time       `json:"at"`
+	Results []AccountResult `json:"results"`
+}
+
+// AccountTestView is GET /admin/model-check/accounts/tests/:id: an earlier test with its numbers.
+type AccountTestView struct {
+	Test   AccountTest      `json:"test"`
+	Shapes map[string][]int `json:"shapes"`
+}
+
+type AccountResult struct {
+	Model      string  `json:"model"`
+	Look       Look    `json:"look"`
+	Entry      string  `json:"entry"`
+	Confidence float64 `json:"confidence"` // for Entry
+	Closest    string  `json:"closest,omitempty"`
+	ClosestBy  float64 `json:"closest_by"`
+	Rounds     int     `json:"rounds"`
+	Numbers    int     `json:"numbers"`
+	Now        []int   `json:"now,omitempty"` // how often each number from 1 to 355 came
+	Stop       Stop    `json:"stop,omitempty"`
 }

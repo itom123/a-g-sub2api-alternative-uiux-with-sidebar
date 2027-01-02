@@ -1,6 +1,6 @@
 <template>
   <!-- 模型周检. Customers get the results. An administrator gets the same results under a tab that shows them as a customer
-       sees them, and the running of the test under another. -->
+       sees them; the single accounts and the running of the test stand under two others. -->
   <AppLayout>
     <div class="ag-set" :aria-busy="loading || undefined">
       <p v-if="page?.admin_only" class="ag-frameless check-private"><Icon name="eyeOff" size="sm" aria-hidden="true" />{{ copy.adminOnly }}</p>
@@ -9,9 +9,9 @@
         <EmptyState v-if="failed" role="alert" :title="copy.failed" retry @retry="load" />
         <CheckWaiting v-else-if="!page" />
         <EmptyState v-else-if="!week?.models.length" :title="copy.empty" :description="copy.emptyHint" />
-        <CheckDial v-else v-model:name="name" :week="week" :weeks="page.weeks" :open="open" @week="choose" @open="open ? open = false : show()" @question="ask" />
+        <CheckResults v-else v-model:name="name" :week="week" :weeks="page.weeks" @week="choose" />
       </div>
-      <CheckQuestions v-if="view === 'results' && open && week && model" ref="behind" v-model:question="question" :week="week.id" :model="model" @ready="arrived" />
+      <CheckAccounts v-if="view === 'accounts'" :first="account" :id="`${uid}-panel-accounts`" role="tabpanel" :aria-labelledby="`${uid}-tab-accounts`" />
       <CheckAdmin v-if="view === 'manage'" :id="`${uid}-panel-manage`" role="tabpanel" :aria-labelledby="`${uid}-tab-manage`" @changed="load" />
     </div>
   </AppLayout>
@@ -19,8 +19,8 @@
 <script setup lang="ts">
 import '@/features/model-instruments/instruments.css'
 import './check.css'
-import { computed, defineAsyncComponent, nextTick, onMounted, ref, useId } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, defineAsyncComponent, onMounted, ref, useId } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { getModelCheck, getModelCheckWeek, type ModelCheckPage, type ModelCheckWeek } from '@/api/modelCheck'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ViewTabs from '@/components/common/ViewTabs.vue'
@@ -28,28 +28,26 @@ import Icon from '@/components/icons/Icon.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
-import CheckDial from './CheckDial.vue'
-import CheckQuestions from './CheckQuestions.vue'
+import CheckResults from './CheckResults.vue'
 import CheckWaiting from './CheckWaiting.vue'
 import { useCopy } from './messages'
 
+const CheckAccounts = defineAsyncComponent(() => import('./admin/CheckAccounts.vue'))
 const CheckAdmin = defineAsyncComponent(() => import('./admin/CheckAdmin.vue'))
 const copy = useCopy()
 const uid = useId()
 const app = useAppStore()
 const auth = useAuthStore()
 const router = useRouter()
-const view = ref<'results' | 'manage'>('results')
-const tabs = computed(() => [{ value: 'results' as const, label: copy.value.customer }, { value: 'manage' as const, label: copy.value.manage }])
+/** A warning leads an administrator to its account. */
+const account = Number(useRoute().query.account) || undefined
+const view = ref<'results' | 'accounts' | 'manage'>(auth.isAdmin && account ? 'accounts' : 'results')
+const tabs = computed(() => [{ value: 'results' as const, label: copy.value.customer }, { value: 'accounts' as const, label: copy.value.accounts }, { value: 'manage' as const, label: copy.value.manage }])
 const page = ref<ModelCheckPage | null>(null)
 const week = ref<ModelCheckWeek | null>(null)
 const loading = ref(false)
 const failed = ref(false)
 const name = ref('')
-const open = ref(false)
-const question = ref('')
-const behind = ref<InstanceType<typeof CheckQuestions> | null>(null)
-const model = computed(() => week.value?.models.find(entry => entry.name === name.value))
 
 async function load() {
   loading.value = true
@@ -67,29 +65,13 @@ async function load() {
     } else failed.value = !page.value
   } finally { loading.value = false }
 }
-/** Another week keeps the model and the open questions; the old one stays until the new one is there. */
+/** The old week stays until the new one is there, so that nothing blinks. */
+let wanted = 0
 async function choose(id: number) {
+  wanted = id
   loading.value = true
-  try { week.value = await getModelCheckWeek(id) } catch { app.showError(copy.value.failed) } finally { loading.value = false }
+  try { const answer = await getModelCheckWeek(id); if (id === wanted) week.value = answer } catch { if (id === wanted) app.showError(copy.value.failed) } finally { if (id === wanted) loading.value = false }
 }
-/** What opens stands under the dial, mostly below the screen: it comes into view, and the keyboard goes with it. */
-let fresh = false
-function bring() { (behind.value?.$el as HTMLElement | undefined)?.scrollIntoView?.({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }
-async function show() {
-  fresh = true
-  open.value = true
-  await nextTick()
-  ;(behind.value?.$el as HTMLElement | undefined)?.focus({ preventScroll: true })
-  bring()
-}
-/** Only now the section has its whole height, so only now its head can stand at the top. */
-async function arrived() {
-  if (!fresh) return
-  fresh = false
-  await nextTick()
-  bring()
-}
-function ask(id: string) { question.value = id; void show() }
 onMounted(load)
 </script>
 <style scoped>

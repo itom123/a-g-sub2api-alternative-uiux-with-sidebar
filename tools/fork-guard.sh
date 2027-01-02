@@ -352,6 +352,7 @@ require_text frontend/src/main.ts "./styles/ag-tokens.css" "one file holds every
 require_text frontend/src/styles/ag-tokens.css "--ag-gap-section: var(--ag-space-07)" "sections of a page stand 32px apart"
 require_text frontend/tailwind.config.js "var(--ag-space-" "utility classes of upstream markup land on the published scale"
 require_text frontend/src/App.vue "<LoginReminder v-if=" "the admin popout for an ended login stays mounted"
+require_text frontend/src/App.vue "<CheckWarning v-if=" "the admin popout for an account test with a problem stays mounted"
 require_text frontend/src/styles/__tests__/agTokens.spec.ts "spaces are steps of the scale" "a test refuses a number that is not a token"
 require_text frontend/src/components/layout/AuthLayout.vue "ag-sheet ag-auth-frame" "sign-in is one sheet with its fields on the axis (owner, 24 December)"
 require_text frontend/src/components/home/networkGlobe.ts "code: 'SIN'" "the earth of the landing page turns between six planned cities (owner, 24 December)"

@@ -1,5 +1,6 @@
 // Package modelcheck tests our main models once a week through our own gateway: a statistical fingerprint, and a small
-// question set. It is a customer of the gateway and changes nothing in it.
+// question set. It is a customer of the gateway and changes nothing in it. For administrators it also takes the fingerprint
+// of every single account, because one account can answer with another model while the others are fine.
 package modelcheck
 
 import (
@@ -16,7 +17,7 @@ type Kind string
 
 const (
 	Weekly Kind = "weekly"
-	Single Kind = "single" // an administrator tested one model now
+	Single Kind = "single" // one model that an administrator chose, or one account (Run.Account)
 )
 
 // State is where a run stands. At most one run is queued or running at a time; the database enforces it.
@@ -65,6 +66,15 @@ type Run struct {
 	StartedAt   *time.Time
 	FinishedAt  *time.Time
 	Results     []Result // in the order of Models
+}
+
+// Account is the account that this run tests, or 0. Such a run asks for numbers only, and its answers come from this one
+// account. A weekly run has none: there the gateway chooses, as for a customer.
+func (r *Run) Account() int64 {
+	if len(r.Models) == 0 {
+		return 0
+	}
+	return r.Models[0].Account
 }
 
 // Marks has one letter for each question, in the order of the set.

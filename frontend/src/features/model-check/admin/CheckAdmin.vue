@@ -37,7 +37,7 @@
       <div ref="list">
         <DataTable :columns="columns" :data="runs" :loading="loading && !view" :cards="compact" row-key="id" :error="stored.lost && !view ? copy.loadFailed : undefined" @retry="load">
           <template #cell-due_at="{ row }"><span class="ag-cell-lines"><span>{{ moment(new Date(row.started_at ?? row.due_at)) }}</span></span></template>
-          <template #cell-kind="{ row }">{{ copy.kinds[row.kind as 'weekly'] }}</template>
+          <template #cell-kind="{ row }">{{ copy.kinds[row.account ? 'account' : row.kind as 'weekly'] }}</template>
           <template #cell-state="{ row }"><span class="badge" :class="TONES[row.state as State]" :title="row.note || undefined">{{ copy.runStates[row.state as State] }}</span></template>
           <template #cell-outcome="{ row }"><span v-if="outcome(row).length" class="ins check-tally"><span v-for="part in outcome(row)" :key="part.lamp" :title="part.words"><i class="ins-lamp" :data-state="part.lamp" aria-hidden="true" /><span aria-hidden="true">{{ part.count }}</span><span class="sr-only">{{ part.words }}</span></span></span><template v-else>–</template></template>
           <template #cell-tokens="{ row }">{{ row.input_tokens.toLocaleString() }} / {{ row.output_tokens.toLocaleString() }}</template>
@@ -101,6 +101,7 @@ const compact = useCompactCards(list)
 
 /** While a run is open the list is read again; what was typed into the plan stays. */
 let timer: ReturnType<typeof setTimeout> | undefined
+let left = false
 async function load() {
   clearTimeout(timer)
   loading.value = true
@@ -109,11 +110,11 @@ async function load() {
     if (view.value?.current && !answer.current) emit('changed')
     view.value = answer
     if (!stored.changed) { form.value = JSON.parse(JSON.stringify(answer.config)); stored.keep() }
-    if (answer.current) timer = setTimeout(load, 15_000)
+    if (answer.current && !left) timer = setTimeout(load, 15_000)
   } catch { if (!view.value) stored.lose(); else app.showError(copy.value.loadFailed) } finally { loading.value = false }
 }
 onMounted(load)
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => { left = true; clearTimeout(timer) })
 
 const time = computed({
   get: () => [form.value.hour, form.value.minute].map(part => String(part).padStart(2, '0')).join(':'),

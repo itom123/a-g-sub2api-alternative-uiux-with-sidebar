@@ -62,10 +62,10 @@ describe('the entrance of the weekly check', () => {
     expect((await all(sidebar())).filter(path => path === PAGE)).toHaveLength(1)
     expect(paletteEntries.value.map(entry => entry.path)).not.toContain(PAGE)
   })
-  it('stands in the sidebar and nowhere else: not in the top bar, on the home page or in the model plaza', () => {
+  it('stands in the sidebar and nowhere else: not in the top bar, on the home page or in the model plaza; only a warning to an administrator leads there too', () => {
     const sources = import.meta.glob(['/src/**/*.{ts,vue}', '!/src/**/__tests__/**'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
     const naming = (word: RegExp) => Object.keys(sources).filter(path => word.test(sources[path]!)).sort()
-    expect(naming(/weekly-check|['"]ModelCheck['"]/)).toEqual(['/src/components/layout/AppSidebar.vue', '/src/navigation/zones.ts', '/src/router/index.ts'])
+    expect(naming(/weekly-check|['"]ModelCheck['"]/)).toEqual(['/src/components/layout/AppSidebar.vue', '/src/features/model-check/admin/CheckWarning.vue', '/src/navigation/zones.ts', '/src/router/index.ts'])
     expect(naming(/nav\.modelCheck/)).toEqual(['/src/components/layout/AppSidebar.vue'])
   })
 })

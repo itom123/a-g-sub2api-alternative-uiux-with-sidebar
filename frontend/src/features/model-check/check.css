@@ -1,138 +1,195 @@
-/* 模型周检: the dial and what stands behind it. The frame, the corners, the lamps and the foot are those of the model
-   dials (features/model-instruments/instruments.css); here is only what they do not have. `--k` is the number of units of
-   the drawing for one pixel. */
-:is(.check, .check-detail) { scroll-margin-top: calc(var(--ag-header-height, 64px) + var(--ag-space-05)); }
-.check-dial { cursor: default; }
-:root body .check svg text:not(#ag) { font-size: calc(var(--ag-type-caption) * var(--k)); }
-.check-library { fill: var(--ag-ink); fill-opacity: 0.2; stroke: none; }
-.check-base { fill: none; stroke: var(--ag-ink); stroke-width: calc(0.5px * var(--k)); }
-.check-now { fill: none; stroke: var(--ag-ink); stroke-width: calc(1.5px * var(--k)); stroke-linecap: butt !important; }
-.check-other { fill: none; stroke: var(--ag-ink); stroke-width: calc(1px * var(--k)); }
-/* It crosses the marks, which are ink as well: a line of paper under it keeps the two apart. */
-.check-other[data-ground] { stroke: var(--ag-paper); stroke-width: calc(4px * var(--k)); }
-:root body .check .check-scale > text:not(#ag) { fill: var(--ins-soft); transition: opacity var(--ag-fast-02) var(--ag-ease); }
-.check-scale > text[data-off] { opacity: 0; }
-.check-hand { fill: none; stroke: var(--ag-zone); stroke-width: calc(2px * var(--k)); }
-.check-flag { fill: var(--ag-ink); }
-:root body .check .check-flag-word:not(#ag) { fill: var(--ag-paper); font-weight: 600; font-variant-numeric: tabular-nums; }
-:root body .check .check-flag-word[data-share]:not(#ag) { font-weight: 400; }
-.check[data-wide] .check-field { cursor: pointer; }
-.check-field-room { fill: var(--ag-paper); stroke: var(--ag-ink); stroke-width: calc(1px * var(--k)); transition: fill var(--ag-fast-01) var(--ag-ease); }
-.check-field[data-state='right'] > .check-field-room { fill: var(--ag-ink); }
-.check-field[data-state='none'] > .check-field-room { stroke-dasharray: calc(2px * var(--k)) calc(3px * var(--k)); }
-.check[data-wide] .check-field:not([data-state='right']):hover > .check-field-room { fill: var(--ag-hover); }
-.check-field-cross { fill: none; stroke: var(--ag-ink); stroke-width: calc(1px * var(--k)); pointer-events: none; }
-:root body .check .check-hub > .check-hub-figure:not(#ag) { font-size: calc(var(--check-figure, var(--ag-type-hero)) * var(--k)); font-weight: 600; }
-:root body .check .check-hub > .check-hub-small:not(#ag) { fill: var(--ins-soft); }
-.check[data-set='no'] :is(.check-hand, .check-flag, .check-flag-word) { opacity: 0; }
-.check-room { outline: none !important; cursor: pointer; }
-.check-room-floor { fill: var(--ag-paper); stroke: var(--ag-ink); stroke-width: calc(1px * var(--k)); transition: fill var(--ag-fast-01) var(--ag-ease); }
-.check-room:hover > .check-room-floor { fill: var(--ag-hover); }
-.check-room[data-on] > .check-room-floor { fill: var(--ag-ink); }
-:root body .check .check-room > text:not(#ag) { font-weight: 600; font-variant-ligatures: none; }
-:root body .check .check-room[data-on] > text:not(#ag) { fill: var(--ag-paper); }
-.check-room-lamp { fill: var(--ag-ink); }
-.check-room-lamp[data-state='warn'] { fill: var(--ag-warn); }
-.check-room-lamp[data-state='issue'] { fill: var(--ag-crit); }
-.check-room-lamp[data-state='none'] { fill: var(--ins-quiet); }
-.check-room[data-on] > .check-room-lamp { fill: var(--ag-paper); }
-:is(.check-room-path, .check-room-focus) { fill: none; stroke: none; }
-.check-room:focus-visible > .check-room-focus { stroke: var(--ag-paper); stroke-width: calc(2px * var(--k)); }
-
-/* ----- The corners. A line without words keeps its height, so nothing moves from model to model. */
-:root body .ins .check-line:not(#ag) { margin: 0; min-height: var(--ag-lead-caption); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: var(--ins-soft) !important; font-variant-numeric: tabular-nums; }
+/* 模型周检. The frame, the lamps and the foot are those of the model instruments (features/model-instruments/instruments.css);
+   here is what they do not have. Every part stands on one axis, and a line that can be empty keeps its height: nothing
+   moves when a model, an account or a week is chosen. */
+.check { container: check / inline-size; }
+.check :is(.check-board, .check-fingers) { min-width: 0; }
+:root body .check .check-part:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
+:root body .check > .check-part:first-child:not(#ag) { border-top: 0 !important; }
+:root body .check-title:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--ag-space-05); min-height: var(--ag-size-xl); padding: var(--ag-space-03) var(--ag-space-06); }
+:root body .check-title > h3:not(#ag) { margin: 0; font-size: var(--ag-type-subtitle); font-weight: 600; line-height: var(--ag-lead-subtitle); text-align: center; }
+:root body .check-title > :last-child:not(#ag) { text-align: right; }
+:root body .check-title > b:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
+:root body .check .check-say:not(#ag) { display: grid; place-content: center; margin: 0; min-height: var(--ag-band); padding: var(--ag-space-04) var(--ag-space-06); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; text-wrap: balance; font-variant-numeric: tabular-nums; }
+:root body .check .check-say[data-strong]:not(#ag) { font-weight: 600; }
+.check-foot { display: grid; justify-items: center; gap: var(--ag-space-03); padding: var(--ag-space-05) var(--ag-space-06); text-align: center; }
+:root body .check-about:not(#ag) { color: var(--ins-soft) !important; text-align: center; text-wrap: balance; }
 /* A name is never broken at one of its hyphens. */
 .check-whole { white-space: nowrap; }
-:root body .check-corner > .ins-state:not(#ag) { justify-content: flex-start; font-weight: 600; }
-.check-corner[data-place='groups'] { text-align: right; }
-:root body .check-score:not(#ag) { font-size: var(--ag-type-title); font-weight: 600; line-height: var(--ag-lead-title); font-variant-numeric: tabular-nums; }
-:root body .check-day:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
-:root body .check-corner > .btn:not(#ag) { margin-top: var(--ag-space-04); white-space: nowrap; }
-.check-date { display: block; width: 128px; min-height: var(--ag-size-sm); margin-inline-start: auto; }
-:root body .check-date .select-trigger:not(#ag):not(#ag) { min-height: var(--ag-size-sm); height: var(--ag-size-sm); padding-inline: 0; border: 0 !important; background: transparent !important; font-variant-numeric: tabular-nums; }
-:root body .ins .check-weeks:not(#ag) { display: grid; grid-template-columns: repeat(12, 12px); gap: var(--ag-space-02); margin-top: var(--ag-space-03); }
-.check-weeks > li { position: relative; display: grid; grid-template-rows: 48px 24px; justify-items: center; }
-.check-weeks-bar { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; height: 48px; box-sizing: border-box; border-bottom: 1px solid var(--ins-quiet) !important; }
-.check-weeks-bar > i { display: block; box-sizing: border-box; background: var(--ag-ink); }
-.check-weeks-bar > i[data-open] { background: transparent; border: 1px solid var(--ins-quiet) !important; border-bottom: 0 !important; }
-.check-weeks > li[data-on]::after { content: ''; position: absolute; top: calc(48px + var(--ag-space-01)); left: 0; right: 0; height: var(--ag-line-selected); background: var(--ag-zone); }
-.check-weeks > li > .ins-lamp { align-self: end; }
-.check-weeks > li > .ins-lamp:is([data-state='none'], [data-state='warn']) { align-self: center; margin-top: var(--ag-space-03); }
-/* Another set of questions: a dashed line before its first week. */
-.check-weeks > li > b { position: absolute; top: 0; bottom: 0; left: -3px; border-left: 1px dashed var(--ag-ink) !important; }
 
-/* ----- The foot: what the marks mean, drawn like the marks */
-.check-key i { width: 16px; height: 12px; box-sizing: border-box; }
-.check-key i[data-key='now'] { background: repeating-linear-gradient(to right, var(--ag-ink) 0 1.5px, transparent 1.5px 4px); }
-.check-key i[data-key='library'] { background: color-mix(in srgb, var(--ag-ink) 20%, transparent); }
-.check-key i[data-key='other'] { height: 1px; background: var(--ag-ink); }
-.check-key i[data-key='renewed'] { width: 0; border-left: 1px dashed var(--ag-ink) !important; }
-/* A question right, wrong or not completed. On a selected tab the same mark stands in paper on ink. */
-:is(.check-key i, .check-hole) { --mark: var(--ag-ink); --ground: var(--ag-paper); }
-:root body :is(.check-key i[data-key='field'], .check-hole):not(#ag) { border: 1px solid var(--mark) !important; }
-:root body :is(.check-key i, .check-hole)[data-state='right']:not(#ag) { background: var(--mark) !important; }
-:root body :is(.check-key i, .check-hole)[data-state='wrong']:not(#ag) { background: linear-gradient(to top right, transparent calc(50% - 0.7px), var(--mark) calc(50% - 0.7px) calc(50% + 0.7px), transparent calc(50% + 0.7px)), linear-gradient(to bottom right, transparent calc(50% - 0.7px), var(--mark) calc(50% - 0.7px) calc(50% + 0.7px), transparent calc(50% + 0.7px)), var(--ground) !important; }
-:root body :is(.check-key i, .check-hole)[data-state='none']:not(#ag) { background: var(--ground) !important; border-style: dashed !important; }
-:root body .check-about:not(#ag) { color: var(--ins-soft) !important; text-align: center; text-wrap: balance; }
+/* ----- The providers and the accounts */
+.check-segment { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--ag-gap-wall); background: var(--ag-wall); }
+:root body .check .check-segment > button:not(#ag) { min-height: var(--ag-size-lg); background: var(--ag-paper); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; transition: background-color var(--ag-fast-01) var(--ag-ease); }
+:root body .check .check-segment > button[aria-selected='true']:not(#ag) { background: var(--ag-ink); color: var(--ag-paper) !important; font-weight: 600; }
+.check-accounts { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: var(--ag-gap-wall); background: var(--ag-wall); }
+.check-accounts > button:last-child { grid-column-end: span var(--last); }
+:root body .check .check-accounts > button:not(#ag) { position: relative; display: grid; justify-items: center; align-content: center; gap: var(--ag-space-02); min-height: 136px; padding: var(--ag-space-05) var(--ag-space-03); text-align: center; transition: background-color var(--ag-fast-01) var(--ag-ease); }
+.check-accounts > button::before { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: var(--ag-zone); transform: scaleX(0); transition: transform var(--ag-moderate-01) var(--ag-ease); }
+.check-accounts > button[aria-selected='true']::before { transform: none; }
+:root body .check .check-accounts > button > b:not(#ag) { max-width: 100%; font-size: var(--ag-type-body); font-weight: 400; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+:root body .check .check-accounts > button > strong:not(#ag) { font-size: var(--ag-type-figure); font-weight: 400; line-height: var(--ag-lead-figure); font-variant-numeric: tabular-nums; }
+:root body .check .check-accounts > button[aria-selected='true'] > :is(b, strong):not(#ag) { font-weight: 600; }
+.check-accounts > button > small { min-height: var(--ag-lead-caption); }
+.check-lamps { display: flex; align-items: center; gap: var(--ag-space-03); height: 16px; }
+:root body .check .check-lamps > i:not(#ag):not(#ag) { background: var(--ag-ink) !important; }
+:root body .check .check-lamps > i[data-state='issue']:not(#ag):not(#ag) { background: var(--ag-crit) !important; }
+:root body .check .check-lamps > i[data-state='none']:not(#ag):not(#ag) { background: var(--ins-quiet) !important; }
+.check-lamps > i { transition: opacity var(--ag-fast-02) var(--ag-ease); }
+.check-lamps > i[data-dim] { opacity: 0.29; }
 
-/* Beside the ring there is room for a whole name. */
-@container ins-stage (min-width: 920px) {
-  .ins-stage .check-corner.check-corner[data-place='who'] { width: 250px; }
-  :root body .check-corner > h3:not(#ag):not(#ag) { display: block; overflow: visible; white-space: nowrap; }
+/* ----- The patch bay */
+.check-bay { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(56px, 3fr) minmax(max-content, 1fr); padding: 0 var(--ag-space-06) var(--ag-space-05); }
+:root body .check .check-bay > small:not(#ag) { padding-bottom: var(--ag-space-03); text-align: center; }
+:root body .check .check-bay > small:nth-child(1):not(#ag) { padding-right: var(--ag-space-06); text-align: right; }
+:root body .check .check-bay > small:nth-child(3):not(#ag) { padding-left: var(--ag-space-06); text-align: left; }
+.check-side { display: grid; grid-template-rows: repeat(var(--rows), var(--ag-size-lg)); min-width: 0; }
+:root body .check .check-side > :is(button, em):not(#ag) { display: flex; align-items: center; justify-content: flex-end; gap: var(--ag-space-04); width: 100%; min-width: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); white-space: nowrap; transition: opacity var(--ag-fast-02) var(--ag-ease), background-color var(--ag-fast-01) var(--ag-ease); }
+:root body .check .check-side[data-side='out'] > button:not(#ag) { flex-direction: row-reverse; }
+:root body .check .check-side > button[aria-pressed='true']:not(#ag) { font-weight: 600; }
+:root body .check .check-side > em:not(#ag) { padding-right: var(--ag-space-06); font-size: var(--ag-type-caption); font-style: normal; color: var(--ins-soft) !important; }
+.check-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-ligatures: none; }
+.check-jack { flex: none; width: 12px; height: 12px; border: 1px solid var(--ag-ink) !important; background: var(--ag-paper); transition: background-color var(--ag-fast-01) var(--ag-ease); }
+.check-jack[data-tall] { height: 32px; }
+.check-side > :is([data-lit], [aria-pressed='true']) > .check-jack { background: var(--ag-ink); }
+.check-wires { min-width: 0; }
+/* The wires run in once, when the page is first seen. */
+.check-wires > svg { display: block; width: 100%; overflow: visible; clip-path: inset(-8px 0 -8px 0); transition: clip-path var(--ag-slow-01) var(--ag-ease); }
+.check-board[data-set='no'] .check-wires > svg { clip-path: inset(-8px 100% -8px 0); }
+.check-wire { fill: none; stroke: var(--ag-ink); stroke-width: 1; pointer-events: none; transition: stroke-width var(--ag-fast-01) var(--ag-ease), opacity var(--ag-fast-02) var(--ag-ease); }
+.check-wire[data-look='issue'] { stroke: var(--ag-crit); stroke-dasharray: 9 4; }
+.check-wire[data-look='none'] { stroke: var(--ins-quiet); stroke-dasharray: 2 4; }
+.check-wire[data-mine] { stroke-width: 2; }
+.check-wire[data-on] { stroke-width: 4; }
+.check-wire[data-off] { opacity: 0.2; }
+.check-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+
+/* ----- What is read now */
+.check-read { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--ag-space-05); min-height: var(--ag-size-xl); padding: var(--ag-space-03) var(--ag-space-06); }
+:root body .check-read > span:not(#ag) { min-width: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
+:root body .check-read b:not(#ag) { font-weight: 600; }
+:root body .check-read small:not(#ag) { display: block; min-height: var(--ag-lead-caption); }
+:root body .check-read > :nth-child(2):not(#ag) { display: inline-flex; align-items: center; justify-content: center; gap: var(--ag-gap-icon); font-size: var(--ag-type-subtitle); font-weight: 600; line-height: var(--ag-lead-subtitle); text-align: center; }
+:root body .check-read > [data-look='issue']:not(#ag) { color: var(--ag-crit-ink) !important; }
+.check-read > :nth-child(3) { text-align: right; }
+/* A long list of names stays on its line, so that the page does not move. */
+:root body .check-read .check-one:not(#ag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ----- The two mirrors */
+.check-twins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); touch-action: pan-y; cursor: crosshair; user-select: none; }
+:root body .check-twins:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(var(--ag-focus) * -1); }
+.check-twins > figure { min-width: 0; margin: 0; padding: var(--ag-space-05) var(--ag-space-06) var(--ag-space-03); }
+:root body .check-twins > figure + figure:not(#ag) { border-left: 1px solid var(--ag-wall) !important; }
+:root body .check-twins figcaption:not(#ag) { display: grid; text-wrap: balance; margin: 0 0 var(--ag-space-03); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; }
+:root body .check-twins figcaption > b:not(#ag) { font-weight: 600; font-variant-ligatures: none; }
+.check-twins svg { display: block; width: 100%; overflow: hidden; }
+:root body .check .check-twins text:not(#ag) { fill: var(--ins-soft); }
+.check-came { fill: var(--ag-ink); }
+.check-library { fill: color-mix(in srgb, var(--ag-ink) 20%, var(--ag-paper)); }
+.check-gap { fill: var(--ag-zone); }
+.check-edge { fill: none; stroke: var(--ag-ink); stroke-width: 1; }
+.check-axis { stroke: var(--ag-paper); stroke-width: 2; }
+.check-hand { stroke: var(--ag-zone); stroke-width: 2; }
+.check-flag { fill: var(--ag-ink); }
+:root body .check .check-twins .check-flag-word:not(#ag) { fill: var(--ag-paper); font-weight: 600; }
+.check-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ag-gap-wall); background: var(--ag-wall); }
+:root body .check-figures > div:not(#ag) { display: grid; justify-items: center; align-content: center; gap: var(--ag-space-02); min-width: 0; min-height: var(--ag-size-2xl); padding: var(--ag-space-03); background: var(--ag-paper); }
+:root body .check-figures small:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-gap-icon); white-space: nowrap; }
+.check-figures i { flex: none; width: 12px; height: 12px; background: var(--ag-ink); }
+.check-figures i:is([data-key='library'], [data-key='other']) { background: color-mix(in srgb, var(--ag-ink) 20%, var(--ag-paper)); box-shadow: inset 0 -1px var(--ag-ink); }
+.check-figures i[data-key='gap'] { background: var(--ag-zone); }
+:root body .check-figures b:not(#ag) { font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
+
+/* ----- Twelve rooms: the questions, and the weeks */
+.check-twelve { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--ag-gap-wall); background: var(--ag-wall); }
+:root body .check .check-twelve > button:not(#ag) { position: relative; display: grid; justify-items: center; align-content: center; gap: var(--ag-space-03); min-height: var(--ag-size-2xl); padding: var(--ag-space-03) 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; transition: background-color var(--ag-fast-01) var(--ag-ease); }
+:root body .check .check-twelve[data-weeks] > button:not(#ag) { align-content: end; min-height: var(--ag-space-12); }
+:root body .check .check-twelve > button[aria-pressed='true']:not(#ag) { font-weight: 600; }
+.check-twelve[data-weeks] > button::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; background: var(--ag-zone); transform: scaleX(0); transition: transform var(--ag-moderate-01) var(--ag-ease); }
+.check-twelve[data-weeks] > button[aria-pressed='true']::after { transform: none; }
+.check-hole { box-sizing: border-box; width: 20px; height: 20px; border: 1px solid var(--ag-ink) !important; background: var(--ag-paper); }
+.check-hole[data-state='right'] { background: var(--ag-ink); }
+.check-hole[data-state='wrong'] { background: linear-gradient(to top right, transparent calc(50% - 0.7px), var(--ag-ink) calc(50% - 0.7px) calc(50% + 0.7px), transparent calc(50% + 0.7px)), linear-gradient(to bottom right, transparent calc(50% - 0.7px), var(--ag-ink) calc(50% - 0.7px) calc(50% + 0.7px), transparent calc(50% + 0.7px)), var(--ag-paper); }
+.check-hole[data-state='none'] { border-style: dashed !important; }
+.check-stack { display: grid; gap: var(--ag-space-01); width: 24px; }
+.check-stack > i { height: 4px; background: var(--ag-ink); }
+.check-stack > i[data-look='issue'] { background: linear-gradient(90deg, var(--ag-crit) 0 42%, transparent 42% 58%, var(--ag-crit) 58%); }
+.check-stack > i[data-look='none'] { height: 2px; margin-block: 1px; background: var(--ins-quiet); }
+.check-stack > i[data-look='blank'] { background: var(--ag-wall); }
+
+/* ----- One answer to every pointer: a light under the mouse, a darker one under the press. What is chosen stays paper, with
+   a line and a stronger word, because lamps, bars and jacks must keep their colours; only a provider turns to ink. */
+:root body .check :is(.check-accounts, .check-side, .check-twelve) > button:not(#ag):not(#ag) { background: var(--room, var(--ag-paper)) !important; color: var(--ag-ink) !important; opacity: 1 !important; }
+:root body .check :is(.check-accounts, .check-side, .check-twelve) > button > :is(b, strong, span):not(#ag):not(#ag) { color: inherit !important; }
+:root body .check .check-side > button[data-off]:not(#ag):not(#ag):not(#ag) { opacity: 0.38 !important; }
+:root body .check .check-twelve > button:disabled:not(#ag):not(#ag) { color: var(--ins-quiet) !important; cursor: default; }
+.check :is(.check-accounts, .check-side) > button[data-lit] { --room: var(--ag-hover); }
+@media (hover: hover) { .check :is(.check-accounts, .check-side, .check-twelve) > button:hover:not(:disabled) { --room: var(--ag-hover); } :root body .check .check-segment > button:hover:not([aria-selected='true']):not(#ag) { background: var(--ag-hover); } }
+.check :is(.check-accounts, .check-side, .check-twelve) > button:active:not(:disabled) { --room: var(--ag-active); }
+:root body .check .check-segment > button:active:not([aria-selected='true']):not(#ag) { background: var(--ag-active); }
+:root body .check :is(.check-segment, .check-accounts, .check-side, .check-twelve) > button:focus-visible:not(#ag) { outline: var(--ag-focus) solid var(--ag-ink); outline-offset: calc(var(--ag-focus) * -2); }
+:root body .check .check-segment > button[aria-selected='true']:focus-visible:not(#ag) { outline-color: var(--ag-paper); }
+
+/* ----- A question, and the numbers, over the page */
+.check-question { touch-action: pan-y; }
+.check-ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-space-05); min-height: 160px; align-content: start; }
+:root body .check-question pre:not(#ag) { margin: 0; padding: 0; background: transparent; font: inherit; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); white-space: pre-wrap; overflow-wrap: anywhere; }
+:root body .check-question pre[data-table]:not(#ag) { white-space: pre; overflow-x: auto; font-size: var(--ag-type-caption); }
+.check-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--ag-space-05); }
+.check-answers > div { min-width: 0; min-height: var(--ag-size-2xl); padding: var(--ag-space-05) var(--ag-space-05) var(--ag-space-05) 0; }
+:root body .check-answers > div + div:not(#ag) { padding-left: var(--ag-space-05); border-left: 1px solid var(--ag-wall) !important; }
+.check-question details { padding-top: var(--ag-space-04); }
+:root body .check-question summary:not(#ag) { min-height: var(--ag-control); font-size: var(--ag-type-body); line-height: var(--ag-control); cursor: pointer; }
+/* One row on every screen: the site's dialogs put the buttons of a foot under each other on a phone. */
+:root body .modal-footer > .check-steps:not(#ag):not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 1px; width: 100%; font-variant-numeric: tabular-nums; }
+:root body .modal-footer > .check-steps > .btn:not(#ag):not(#ag) { width: auto; min-width: 0; }
+.check-steps > span { display: grid; place-items: center; padding: 0 var(--ag-space-05); background: var(--ag-paper); }
+.check-reply + .check-reply { margin-top: var(--ag-space-06); }
+:root body .check-reply > p:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+
+/* ----- Before the results */
+.check-rooms-waiting { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 232px; }
+.check-rooms-waiting > span { display: grid; align-content: center; padding: var(--ag-space-05); }
+.check-rows-waiting { padding: var(--ag-space-06); }
+.check-rows-waiting > span { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 48%; height: var(--ag-size-lg); }
+.check-twins[data-waiting] { height: 288px; }
+
+@container check (max-width: 760px) {
+  :root body .check-title:not(#ag), .check-read, .check-foot { padding-inline: var(--ag-space-05); }
+  /* Room for two lines, whether the words need them or not. */
+  :root body .check .check-say:not(#ag) { min-height: calc(2 * var(--ag-lead-body) + 2 * var(--ag-space-04) + 1px); }
+  .check-accounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .check-accounts > button:last-child { grid-column-end: auto; }
+  .check-accounts > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  :root body .check .check-accounts > button:not(#ag) { min-height: 120px; }
+  .check-bay { grid-template-columns: fit-content(42%) minmax(48px, 1fr) fit-content(42%); padding-inline: var(--ag-space-04); }
+  .check-bay > :nth-child(1) { grid-area: 2 / 1; }
+  .check-bay > :nth-child(2) { grid-area: 1 / 1 / 2 / -1; }
+  .check-bay > :nth-child(3) { grid-area: 2 / 3; }
+  .check-bay > :nth-child(4) { grid-area: 3 / 1; }
+  .check-bay > :nth-child(5) { grid-area: 3 / 2; }
+  .check-bay > :nth-child(6) { grid-area: 3 / 3; }
+  :root body .check .check-bay > small:nth-child(2):not(#ag) { padding-bottom: var(--ag-space-05); text-wrap: balance; }
+  :root body .check .check-bay > small:nth-child(1):not(#ag) { padding-right: var(--ag-space-05); }
+  :root body .check .check-bay > small:nth-child(3):not(#ag) { padding-left: var(--ag-space-05); }
+  :root body .check .check-side > :is(button, em):not(#ag) { gap: var(--ag-space-03); font-size: var(--ag-type-caption); }
+  :root body .check .check-side > em:not(#ag) { padding-right: var(--ag-space-05); }
+  .check-maker { display: none; }
+  .check-read { grid-template-columns: minmax(0, 1fr); gap: var(--ag-space-02); min-height: 144px; align-content: center; text-align: center; }
+  .check-read > :nth-child(2) { order: -1; }
+  .check-read > :nth-child(3) { text-align: center; }
+  .check-twins { grid-template-columns: minmax(0, 1fr); }
+  .check-twins > figure { padding-inline: var(--ag-space-05); }
+  :root body .check-twins > figure + figure:not(#ag) { border-left: 0 !important; border-top: 1px solid var(--ag-wall) !important; }
+  .check-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .check-twelve { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  :root body .check .check-twelve:not([data-weeks]) > button:not(#ag) { min-height: var(--ag-size-xl); }
+  .check-rooms-waiting { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-/* ----- On a narrow screen: the corners in two pairs under the dial. On a phone the name and the date take a line of their
-   own above and below the two figures, and the models follow as a list. */
-@container ins-stage (max-width: 919px) {
-  .ins-stage-room > .check-corner.check-corner { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: start; padding: var(--ag-space-05) var(--ag-space-06); background: none; box-shadow: none; }
-  :root body .ins-stage-room > .check-corner:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
-  :root body .ins-stage-room > .check-corner:is([data-place='pay'], [data-place='groups']):not(#ag) { justify-items: end; border-left: 1px solid var(--ag-wall) !important; text-align: right; }
+/* The dialog is no part of the page's frame, so it asks the window. */
+@media (max-width: 767px) {
+  .check-answers { grid-template-columns: minmax(0, 1fr); }
+  :root body .check-answers > div + div:not(#ag) { padding-left: 0; border-left: 0 !important; border-top: 1px solid var(--ag-wall) !important; }
 }
-@container ins-stage (max-width: 599px) {
-  .ins-stage-room:has(> .check-dial) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ins-stage-room > .check-corner.check-corner { padding: var(--ag-space-05); }
-  .ins-stage-room > .check-corner.check-corner:is([data-place='who'], [data-place='groups']) { grid-column: 1 / -1; }
-  .ins-stage-room > .check-list { grid-column: 1 / -1; }
-  .ins-stage-room > .check-corner.check-corner[data-place='groups'] { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  :root body .ins-stage-room > .check-corner[data-place='pay']:not(#ag):not(#ag) { order: 1; justify-items: start; border-left: 0 !important; text-align: left; }
-  :root body .ins-stage-room > .check-corner[data-place='sheet']:not(#ag):not(#ag) { order: 2; border-left: 1px solid var(--ag-wall) !important; }
-  :root body .ins-stage-room > .check-corner[data-place='groups']:not(#ag):not(#ag) { order: 3; justify-items: start; border-left: 0 !important; text-align: left; }
-  :root body .ins-stage-room > .check-corner > .btn:not(#ag) { grid-area: 1 / 2 / span 2; min-height: var(--ag-control); margin: 0; }
-  :root body .ins .check-weeks:not(#ag) { grid-template-columns: repeat(12, 8px); gap: var(--ag-space-02); }
-  .check-date { min-height: var(--ag-control); margin: 0; }
-  :root body .check-date .select-trigger:not(#ag):not(#ag) { min-height: var(--ag-control); height: var(--ag-control); }
-}
-:root body .ins .check-list:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
-:root body .ins .check-list > li + li:not(#ag) { border-top: 1px solid var(--ag-wall) !important; }
-.check-list > li > .ag-waiting { display: block; margin: calc((var(--ag-control) - var(--ag-lead-caption)) / 2) var(--ag-space-05); height: var(--ag-lead-caption); }
-.check-unseen { visibility: hidden; }
-:root body .ins .check-list button:not(#ag) { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; justify-items: start; gap: var(--ag-space-03); width: 100%; min-height: var(--ag-control); padding-inline: var(--ag-space-05); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-:root body .ins .check-list button > b:not(#ag) { font-weight: 400; font-variant-ligatures: none; }
-:root body .ins .check-list button[aria-pressed='true']:not(#ag) { background: var(--ag-ink); }
-:root body .ins .check-list button[aria-pressed='true'] > :is(b, span):not(#ag) { color: var(--ag-paper) !important; font-weight: 600; }
-:root body .ins .check-list button[aria-pressed='true'] > .ins-lamp:not(#ag):not(#ag) { background: var(--ag-paper); }
-
-/* ----- Questions and answers */
-.check-tape { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--ag-gap-wall); background: var(--ag-wall); border-bottom: 1px solid var(--ag-wall) !important; }
-:root body .check-tape > button:not(#ag) { display: grid; justify-items: center; align-content: center; gap: var(--ag-space-03); min-height: var(--ag-space-12); background: var(--ag-paper); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; }
-:root body .check-tape > button:hover:not(#ag) { background: var(--ag-hover); }
-:root body .check-tape > button[aria-selected='true']:not(#ag) { background: var(--ag-ink); font-weight: 600; }
-:root body .check-tape > button[aria-selected='true'] :not(#ag) { color: var(--ag-paper) !important; }
-:root body .check-tape > button:focus-visible:not(#ag) { outline-offset: calc(var(--ag-focus) * -2); }
-.check-hole { width: 24px; height: 24px; box-sizing: border-box; }
-.check-tape > button[aria-selected='true'] > .check-hole { --mark: var(--ag-paper); --ground: var(--ag-ink); }
-.check-rooms > div { padding: var(--ag-space-05) var(--ag-space-06) var(--ag-space-06); }
-:root body .check-rooms h4:not(#ag) { margin: 0 0 var(--ag-space-02); font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); color: var(--ins-soft) !important; }
-:root body .check-rooms :is(pre, .check-reading):not(#ag) { margin: 0 0 var(--ag-space-05); padding: 0; background: transparent; font: inherit; font-size: var(--ag-type-reading); line-height: var(--ag-lead-reading); white-space: pre-wrap; overflow-wrap: anywhere; }
-.check-rooms details { margin-top: var(--ag-space-05); }
-:root body .check-rooms summary:not(#ag) { min-height: var(--ag-size-xs); font-size: var(--ag-type-body); cursor: pointer; }
-:root body .check-numbers:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
-.check-waiting { display: grid; align-content: start; gap: var(--ag-space-04); min-height: 240px; }
-/* The width of the frame decides, not that of the window: the index can stand beside it. */
-.check-detail { container: check-detail / inline-size; }
-@container check-detail (max-width: 919px) { .check-tape { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 767px) { .check { --check-figure: var(--ag-type-figure); } .check-rooms > div { padding: var(--ag-space-05); } }
-@media (forced-colors: active) { .check :is(i, .check-weeks-bar), .check-hole { forced-color-adjust: none; } }
+@media (forced-colors: active) { .check :is(.check-jack, .check-hole, .check-stack > i, .check-figures i) { forced-color-adjust: none; } }
 
 /* ----- What an administrator sets: one line for each model, its controls in the columns of the head. */
 .check-plan { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1.4fr) auto; column-gap: var(--ag-space-05); padding: 0 var(--ag-pad-room) var(--ag-space-05); }
@@ -142,6 +199,13 @@
 :root body .check-effect:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; }
 :root body .check-effect[role='alert']:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-gap-icon); color: var(--ag-crit-ink) !important; font-weight: 600; }
 :root body .check-plan-label:not(#ag) { display: none; margin-bottom: var(--ag-gap-help); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* The accounts: a mark to choose, the name, how often, and when next. */
+.check-plan[data-accounts] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.3fr) max-content; }
+:root body .check-plan[data-accounts] > li:first-child:not(#ag) { border-top: 0 !important; }
+.check-every { display: grid; grid-template-columns: minmax(48px, 1fr) minmax(96px, 1fr); gap: var(--ag-gap-wall); }
+.check-pick { display: flex; align-items: center; gap: var(--ag-space-05); min-width: 0; min-height: var(--ag-size-lg); cursor: pointer; }
+.check-pick > input { flex: none; }
+:root body .check-state:not(#ag) { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--ag-gap-icon); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .check-tally { display: inline-flex; gap: var(--ag-space-05); }
 .check-tally > span { display: inline-flex; align-items: center; gap: var(--ag-gap-icon); font-variant-numeric: tabular-nums; }
 @media (max-width: 767px) {
@@ -151,4 +215,5 @@
   :root body .check-plan > li:not(#ag) { row-gap: var(--ag-space-03); padding-block: var(--ag-space-05); }
   .check-plan > li > b { grid-column: 1; }
   .check-plan > li > :last-child { grid-area: 1 / 2; justify-self: end; }
+  .check-plan[data-accounts] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
