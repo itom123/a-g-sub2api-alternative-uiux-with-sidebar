@@ -1421,20 +1421,6 @@ rule about secondary labels and descriptions.
 The redesign changed no API call and no stored value. Recorded payloads of the
 account, group and channel forms are equal before and after.
 
-## 42. Christmas event, 25 to 31 December 2026 (temporary)
-
-- The owner asked for it on 24 December 2026: ASCII snow for each visitor, and hats
-  on the AG mark.
-- It starts on 25 December 2026 at 00:00 and ends on 1 January 2027 at 00:00, China
-  time. `components/seasonal/christmas.ts` holds both times. The year is fixed, so
-  the event does not come back.
-- The snow lies behind the page. Frames filled with paper cover it. It uses the
-  clock of the mark (`glitchClock.ts`). With reduced motion there is no snow.
-- The hats are a layer on the mark. `agMark.ts` does not change.
-- After the event, remove it: delete `components/seasonal` and
-  `e2e/christmas.spec.ts`. Then remove its lines from `App.vue`,
-  `AgGlitchMark.vue` and `e2e/fixtures.ts`, and this section.
-
 ## 43. One scale: the AG_> system
 
 The owner asked on 24 December 2026 to follow the logic of Carbon and Atlassian
@@ -1911,7 +1897,6 @@ entry here. They are deliberate and must survive each upstream merge.
 - **Section 30** describes the 3D comparison and names the `PlazaFilterBar` specs. PR #139 removed both. Only `pricingComparison.ts` and its spec are left.
 - **Section 21** names quick actions, and **"AG ink-and-zones"** lists `AdminQuickActions.vue` and `quickActions.ts` as fork-owned. Section 41 says that they are retired.
 - **Section 38** names migrations 908 and 911. Migration `912_fork_harness_device_keys.sql` is not named.
-- **Section 42** says to delete the Christmas code after the event. The event ended on 1 January 2027, 00:00 China time. The code is still on main.
 - **Section 41** lists 17 retired files. `CapacityBadge.vue` and `QuotaBadge.vue` (PR #125) are not in the list.
 - **Section 13** does not say that PR #162 changed the set-up of CC Switch and WorkBuddy (`setupModels.ts`).
 

@@ -12,11 +12,7 @@ import { getSetupStatus } from '@/api/setup'
 import { updateFavicon } from '@/utils/branding'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
-import { christmas, useChristmasTimer } from '@/components/seasonal/christmas'
 
-const ChristmasSnow = defineAsyncComponent(() => import('@/components/seasonal/ChristmasSnow.vue'))
-useChristmasTimer()
-const SIGN_IN_ROUTES = new Set(['Login', 'Register', 'EmailVerify', 'ForgotPassword', 'ResetPassword'])
 const LoginReminder = defineAsyncComponent(() => import('@/features/account-login/LoginReminder.vue'))
 const CheckWarning = defineAsyncComponent(() => import('@/features/model-check/admin/CheckWarning.vue'))
 const HarnessInbox = defineAsyncComponent(() => import('@/components/harness/HarnessInbox.vue'))
@@ -207,7 +203,6 @@ onMounted(async () => {
     />
     <component :is="Component" v-else />
   </RouterView>
-  <ChristmasSnow v-if="christmas" :sparse="SIGN_IN_ROUTES.has(String(route.name))" />
   <Toast />
   <AnnouncementPopup />
   <LoginReminder v-if="authStore.isAuthenticated && authStore.isAdmin && route.path.startsWith('/admin') && !adminComplianceStore.shouldShow" />
