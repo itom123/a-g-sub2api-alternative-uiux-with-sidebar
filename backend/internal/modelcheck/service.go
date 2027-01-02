@@ -74,7 +74,7 @@ type Service struct {
 	mu     sync.Mutex
 	active context.CancelFunc // stops the run of this process
 
-	queueMu sync.Mutex // one change of the stored queue at a time
+	settingsMu sync.Mutex // one change of a stored setting at a time
 }
 
 // New prepares the service; Start runs it.
@@ -157,7 +157,7 @@ func (s *Service) pass(ctx context.Context) {
 			return
 		}
 	}
-	if open == nil && cfg.Enabled && s.syncDue(ctx) {
+	if open == nil && (cfg.Enabled || cfg.Accounts.Enabled) && s.syncDue(ctx) {
 		s.sync(ctx)
 		return
 	}
@@ -174,7 +174,9 @@ func (s *Service) pass(ctx context.Context) {
 	if open != nil {
 		s.work(ctx, lock, cfg, open)
 		if open.Account() != 0 {
-			s.hurry() // the next account need not wait for the next minute
+			if open, err = s.Store.Open(ctx); err == nil && open == nil {
+				s.hurry() // the next account need not wait for the next minute; a run that could not end must
+			}
 		}
 	}
 }
@@ -359,6 +361,8 @@ func (s *Service) SetConfig(ctx context.Context, cfg Config) error {
 			return &Invalid{Reason: err.Error()}
 		}
 	}
+	s.settingsMu.Lock()
+	defer s.settingsMu.Unlock()
 	old, err := s.config(ctx)
 	if err != nil {
 		s.warn(ctx, "model_check_config_failed", err)
@@ -375,6 +379,8 @@ func (s *Service) SetAccountPlan(ctx context.Context, plan AccountPlan) error {
 	if err := plan.Check(); err != nil {
 		return &Invalid{Reason: err.Error()}
 	}
+	s.settingsMu.Lock()
+	defer s.settingsMu.Unlock()
 	cfg, err := s.config(ctx)
 	if err != nil {
 		return err // the plan of the week would be lost

@@ -26,6 +26,7 @@ type Backend interface {
 	AccountsPage(ctx context.Context) (*AccountsView, error)
 	AccountTest(ctx context.Context, id int64) (*AccountTestView, error)
 	RunAccounts(ctx context.Context, ids []int64) error
+	LeaveAccounts(ctx context.Context, ids []int64) error
 	SetAccountPlan(ctx context.Context, plan AccountPlan) error
 	Warnings(ctx context.Context) ([]Warning, error)
 	StopRun(ctx context.Context) error
@@ -61,7 +62,8 @@ func (h *Handler) RegisterAdmin(g *gin.RouterGroup) {
 	g.GET("/accounts/tests/:id", h.accountTest)
 	g.GET("/accounts/warnings", h.warnings)
 	g.PUT("/accounts/plan", h.setAccountPlan)
-	g.POST("/accounts/run", h.runAccounts)
+	g.POST("/accounts/run", h.queueAccounts(Backend.RunAccounts))
+	g.POST("/accounts/leave", h.queueAccounts(Backend.LeaveAccounts))
 	g.PUT("/runs/:id", h.setHidden)
 	g.GET("/runs/:id", h.adminRunDetail)
 }
@@ -264,22 +266,24 @@ func (h *Handler) setAccountPlan(c *gin.Context) {
 	response.Success(c, nil)
 }
 
-func (h *Handler) runAccounts(c *gin.Context) {
-	if !h.adminAllowed(c) {
-		return
+func (h *Handler) queueAccounts(change func(Backend, context.Context, []int64) error) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !h.adminAllowed(c) {
+			return
+		}
+		var request struct {
+			Accounts []int64 `json:"accounts"`
+		}
+		if err := decodeJSON(c, &request); err != nil || len(request.Accounts) == 0 || len(request.Accounts) > maxOwn {
+			response.BadRequest(c, "Invalid accounts")
+			return
+		}
+		if err := change(h.backend, c.Request.Context(), request.Accounts); err != nil {
+			adminError(c, err)
+			return
+		}
+		response.Success(c, nil)
 	}
-	var request struct {
-		Accounts []int64 `json:"accounts"`
-	}
-	if err := decodeJSON(c, &request); err != nil || len(request.Accounts) == 0 || len(request.Accounts) > maxOwn {
-		response.BadRequest(c, "Invalid accounts")
-		return
-	}
-	if err := h.backend.RunAccounts(c.Request.Context(), request.Accounts); err != nil {
-		adminError(c, err)
-		return
-	}
-	response.Success(c, nil)
 }
 
 func (h *Handler) stopRun(c *gin.Context) {

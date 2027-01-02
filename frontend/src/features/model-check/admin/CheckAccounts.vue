@@ -19,7 +19,7 @@
         </button>
       </div>
       <CheckBoard v-model:group="group" v-model:model="model" v-model:peek="peek" class="check-part" :lines="lines" :models="models" :groups="list.length" :also="also" :left="when" :about="about" />
-      <div class="check-foot check-part"><button type="button" class="btn btn-secondary" :aria-disabled="Boolean(account.stage) || starting || undefined" data-testid="model-check-retest" @click="retest">{{ account.stage ? `${account.name} · ${copy.stages[account.stage]}` : fill(copy.retest, { name: account.name }) }}</button><small aria-live="polite" data-testid="model-check-next">{{ account.stage === 'waiting' ? copy.waitingFor : rhythm(account) }}</small></div>
+      <div class="check-foot check-part"><button type="button" class="btn btn-secondary" :aria-disabled="account.stage === 'testing' || starting || undefined" data-testid="model-check-retest" @click="retest">{{ account.stage === 'testing' ? `${account.name} · ${copy.stages.testing}` : fill(account.asked ? copy.leave : copy.retest, { name: account.name }) }}</button><small aria-live="polite" data-testid="model-check-next">{{ account.stage === 'waiting' ? copy.waitingFor : account.stage ? copy.stages[account.stage] : rhythm(account) }}</small></div>
       <CheckWeeks :tests="past" :shown="tested?.id ?? 0" :title="`${account.name} · ${fill(copy.past, { n: 12 })}`" @choose="choose" />
       <p class="ins-foot check-about">{{ copy.accountsAbout }}</p>
     </div>
@@ -29,7 +29,7 @@
 </template>
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { getModelCheckAccounts, getModelCheckAccountTest, runModelCheckAccounts, type ModelCheckAccount, type ModelCheckAccountsView, type ModelCheckAccountTest } from '@/api/admin/modelCheck'
+import { getModelCheckAccounts, getModelCheckAccountTest, leaveModelCheckAccounts, runModelCheckAccounts, type ModelCheckAccount, type ModelCheckAccountsView, type ModelCheckAccountTest } from '@/api/admin/modelCheck'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { useAppStore } from '@/stores/app'
 import { formatDateTimeToMinute as moment } from '@/utils/format'
@@ -76,6 +76,7 @@ async function load() {
     failed.value = false
     if (!platforms.value.includes(platform.value)) platform.value = answer.accounts.find(one => one.id === chosen.value)?.platform ?? platforms.value[0] ?? ''
     if (answer.busy) again(10_000)
+    else if (answer.accounts.some(one => one.stage)) again(60_000)
   } catch { failed.value = !view.value; if (view.value) again(30_000) }
 }
 onMounted(load)
@@ -146,11 +147,12 @@ const rhythm = (one: ModelCheckAccount) => !one.hours ? copy.value.modes.never :
   one.hours === 1 ? copy.value.everyHour : one.hours % 24 ? fill(copy.value.everyHours, { n: one.hours }) : one.hours === 24 ? copy.value.everyDay : fill(copy.value.everyDays, { n: one.hours / 24 }), one.next_at ? fill(copy.value.upcoming, { time: moment(new Date(one.next_at)) }) : '',
 ].filter(Boolean).join(' · ')
 async function retest() {
-  if (account.value.stage || starting.value) return
+  const one = account.value
+  if (one.stage === 'testing' || starting.value) return
   starting.value = true
   wanted = 0
   older.value = null
-  try { await runModelCheckAccounts([account.value.id]) } catch (error) {
+  try { await (one.asked ? leaveModelCheckAccounts : runModelCheckAccounts)([one.id]) } catch (error) {
     app.showError((error as { status?: number }).status === 400 ? copy.value.gone : copy.value.accountsFailed)
   } finally { starting.value = false; if (!left) await load() }
 }

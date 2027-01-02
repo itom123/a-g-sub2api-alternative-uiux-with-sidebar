@@ -188,6 +188,7 @@ type AccountView struct {
 	Hours    int            `json:"hours"`             // from one test to the next; 0 when it is never tested by itself
 	NextAt   *time.Time     `json:"next_at,omitempty"` // missing when it has a stage, or is never tested by itself
 	Stage    string         `json:"stage,omitempty"`   // testing; queued: its turn comes; waiting: it has no room
+	Asked    bool           `json:"asked"`             // an administrator put it in the queue
 	Warning  *Warning       `json:"warning,omitempty"`
 	Models   []AccountModel `json:"models"`
 	Tests    []AccountTest  `json:"tests"` // newest first; only the newest has its numbers; AccountTestView gives those of the others
@@ -195,8 +196,9 @@ type AccountView struct {
 
 const (
 	WarnOther  = "other"  // it looks like another model
-	WarnSilent = "silent" // its last test brought no result
+	WarnSilent = "silent" // its last test brought no sure word about these models
 	WarnLate   = "late"   // it could not be tested for a day
+	WarnOff    = "off"    // the gateway switched it off, and its last test failed
 )
 
 // Warning is an account that needs a look. GET /admin/model-check/accounts/warnings lists them.
@@ -205,12 +207,12 @@ type Warning struct {
 	Name    string        `json:"name"`
 	Kind    string        `json:"kind"`
 	Serving bool          `json:"serving"`
-	Models  []WarnedModel `json:"models"` // for other: what was asked for, and what it looks like
+	Models  []WarnedModel `json:"models"`
 }
 
 type WarnedModel struct {
 	Model   string `json:"model"`
-	Closest string `json:"closest"`
+	Closest string `json:"closest,omitempty"` // what it looks like, for other
 }
 
 type AccountModel struct {

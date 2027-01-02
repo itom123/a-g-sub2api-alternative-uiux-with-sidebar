@@ -20,6 +20,8 @@ import (
 type Accounts interface {
 	// List returns the active accounts, and a function that says which models an account answers.
 	List(ctx context.Context) ([]service.ModelCheckAccount, func(id int64, model string) bool, error)
+	// Find returns an account in any state.
+	Find(ctx context.Context, id int64) (service.ModelCheckAccount, error)
 	HasRoom(ctx context.Context, id int64, model string) (bool, error)
 	Client(id int64) *http.Client
 }
@@ -30,6 +32,9 @@ const (
 	testsShown     = 12             // of each account
 	testsRead      = 30             // a test without a sure result must not make the plan forget the one before it
 	lateAfter      = 24 * time.Hour // an account that could not be tested for so long is worth a warning
+	// After a test that failed, or that found no room, the next one waits this long. The gateway switches an account off
+	// after three refusals within three hours, whoever asked: tests alone must not bring that about.
+	restAfter = 4 * time.Hour
 )
 
 // queue is what the plan of the accounts must remember between two looks at it.
@@ -56,8 +61,8 @@ func (s *Service) readQueue(ctx context.Context) (q queue, err error) {
 
 // changeQueue stores the queue when change says that it did something.
 func (s *Service) changeQueue(ctx context.Context, change func(*queue) bool) error {
-	s.queueMu.Lock()
-	defer s.queueMu.Unlock()
+	s.settingsMu.Lock()
+	defer s.settingsMu.Unlock()
 	q, err := s.readQueue(ctx)
 	if err != nil || !change(&q) {
 		return err
@@ -76,13 +81,26 @@ type turn struct {
 	service.ModelCheckAccount
 	choices []Choice
 	strange bool
-	hours   int       // from one test to the next; 0 when it is never tested by itself
-	at      time.Time // when it is due by itself; zero when it was never tested
-	asked   time.Time // when an administrator asked for it
+	hours   int           // from one test to the next; 0 when it is never tested by itself
+	step    time.Duration // the same after this newest test
+	last    time.Time     // the newest test; zero when there was none
+	full    bool          // the newest test found no room, so it does not count and must be made again
+	asked   time.Time     // when an administrator asked for it
+}
+
+// at is when the account is due by itself.
+func (t turn) at() time.Time {
+	if t.last.IsZero() {
+		return t.last
+	}
+	return t.last.Add(t.step)
 }
 
 func (t turn) due(now time.Time) bool {
-	return !t.asked.IsZero() || t.hours > 0 && !t.at.After(now)
+	if !t.asked.IsZero() {
+		return t.asked.After(t.last) || !t.last.Add(restAfter).After(now)
+	}
+	return t.hours > 0 && !t.at().After(now)
 }
 
 // turns lists every account that the library can read, in the order of the accounts, with the newest tests of all.
@@ -110,17 +128,51 @@ func (s *Service) turns(ctx context.Context, cfg Config) (list []turn, runs []*R
 		if len(t.choices) == 0 {
 			continue
 		}
-		t.hours = cfg.Accounts.hours(a.ID, t.strange)
-		last := tested[a.ID]
-		if !last.IsZero() {
-			t.at = last.Add(time.Duration(t.hours) * time.Hour)
+		t.hours, t.last = cfg.Accounts.hours(a.ID, t.strange), tested[a.ID]
+		t.step = time.Duration(t.hours) * time.Hour
+		if newest := newestOf(runs, a.ID); newest != nil && newest.State != Stopped {
+			switch {
+			case noRoom(newest):
+				_, asked := q.Asked[a.ID]
+				t.full, t.step = asked || t.hours > 0, min(t.step, restAfter)
+			case len(failed(newest)) > 0:
+				t.step = max(t.step, restAfter)
+			}
 		}
-		if asked := q.Asked[a.ID]; asked.After(last) {
+		if asked := q.Asked[a.ID]; asked.After(t.last) || t.full {
 			t.asked = asked
 		}
 		list = append(list, t)
 	}
 	return list, runs, q, nil
+}
+
+func newestOf(runs []*Run, id int64) *Run {
+	if i := slices.IndexFunc(runs, func(r *Run) bool { return r.Account() == id }); i >= 0 {
+		return runs[i]
+	}
+	return nil
+}
+
+// noRoom says that the account was too busy for any sure word. Such a test does not count.
+func noRoom(r *Run) bool {
+	return r.State == Finished && slices.ContainsFunc(r.Results, func(res Result) bool { return res.Stop == StopNoRoom }) &&
+		!slices.ContainsFunc(r.Results, func(res Result) bool { return lookOf(res) != LookUnclear })
+}
+
+// failed lists the models that brought no sure word although they were asked: every one of a run that broke off, those
+// that gave no answers or reached their budget, and all of them when none is sure.
+func failed(r *Run) (models []string) {
+	if noRoom(r) {
+		return nil
+	}
+	none := !slices.ContainsFunc(r.Results, func(res Result) bool { return lookOf(res) != LookUnclear })
+	for _, res := range r.Results {
+		if lookOf(res) == LookUnclear && res.Stop != StopNoRoom && (none || r.State == Failed || res.Stop != "") {
+			models = append(models, res.Model)
+		}
+	}
+	return models
 }
 
 // nextAccount returns the plan for the next account, or nil: first those that an administrator asked for, then those that
@@ -131,23 +183,23 @@ func (s *Service) nextAccount(ctx context.Context, cfg Config) ([]Choice, error)
 	if s.Accounts == nil || inRelease(now) {
 		return nil, nil
 	}
-	list, _, _, err := s.turns(ctx, cfg)
+	all, _, _, err := s.turns(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	list = slices.DeleteFunc(list, func(t turn) bool { return !t.due(now) })
+	list := slices.DeleteFunc(slices.Clone(all), func(t turn) bool { return !t.due(now) })
 	slices.SortStableFunc(list, func(a, b turn) int {
 		if a.asked.IsZero() != b.asked.IsZero() {
 			return cmp.Compare(b.asked.Unix(), a.asked.Unix()) // the zero time is the earliest
 		}
-		return cmp.Or(a.asked.Compare(b.asked), a.at.Compare(b.at))
+		return cmp.Or(a.asked.Compare(b.asked), a.at().Compare(b.at()))
 	})
 	var next []Choice
 	full := map[int64]bool{}
 	for _, t := range list {
 		choices := s.withRoom(ctx, slices.Clone(t.choices))
 		// A model that rests for some minutes must not stay out until the next test; one at its weekly limit may.
-		patient := t.asked.IsZero() && !t.at.IsZero() && now.Sub(t.at) < roomPatience
+		patient := t.asked.IsZero() && !t.last.IsZero() && now.Sub(t.at()) < min(roomPatience, t.step/2)
 		if len(choices) == 0 || patient && len(choices) < len(t.choices) {
 			full[t.ID] = true
 			continue
@@ -157,18 +209,27 @@ func (s *Service) nextAccount(ctx context.Context, cfg Config) ([]Choice, error)
 	}
 	late := []turn{}
 	err = s.changeQueue(ctx, func(q *queue) (changed bool) {
+		at := func(id int64) int { return slices.IndexFunc(all, func(t turn) bool { return t.ID == id }) }
+		for id, asked := range q.Asked { // answered, or gone
+			if i := at(id); i < 0 || all[i].asked.IsZero() && !asked.After(all[i].last) {
+				delete(q.Asked, id)
+				changed = true
+			}
+		}
 		for id := range q.Waiting {
-			if i := slices.IndexFunc(list, func(t turn) bool { return t.ID == id }); i < 0 || next != nil && next[0].Account == id {
+			if i := at(id); i < 0 || !all[i].due(now) && !all[i].full {
 				delete(q.Waiting, id)
 				changed = true
 			}
 		}
-		for _, t := range list {
+		for _, t := range all {
 			w, waits := q.Waiting[t.ID]
 			switch {
+			case !waits && t.full:
+				w = wait{Since: t.last}
 			case !waits && full[t.ID]:
 				w = wait{Since: now}
-			case waits && !w.Told && now.Sub(w.Since) >= lateAfter:
+			case waits && !w.Told && now.Sub(w.Since) >= lateAfter && (next == nil || next[0].Account != t.ID):
 				w.Told = true
 				late = append(late, t)
 			default:
@@ -269,18 +330,15 @@ func (s *Service) RunAccounts(ctx context.Context, ids []int64) error {
 		}
 	}
 	err = s.changeQueue(ctx, func(q *queue) bool {
-		asked := map[int64]time.Time{}
-		for _, t := range list { // what was tested meanwhile, or is gone, leaves the queue
-			if !t.asked.IsZero() {
-				asked[t.ID] = t.asked
-			}
+		if q.Asked == nil {
+			q.Asked = map[int64]time.Time{}
 		}
 		for _, id := range ids {
-			if _, waits := asked[id]; !waits && (open == nil || open.Account() != id) {
-				asked[id] = s.Now().Truncate(time.Second) // surely before the run that answers it
+			waits := slices.ContainsFunc(list, func(t turn) bool { return t.ID == id && t.asked.After(t.last) })
+			if !waits && (open == nil || open.Account() != id) {
+				q.Asked[id] = s.Now().Truncate(time.Second) // surely before the run that answers it
 			}
 		}
-		q.Asked = asked
 		return true
 	})
 	if err != nil {
@@ -288,6 +346,19 @@ func (s *Service) RunAccounts(ctx context.Context, ids []int64) error {
 	}
 	s.hurry()
 	return nil
+}
+
+// LeaveAccounts takes accounts out of the queue again. A test that runs goes on.
+func (s *Service) LeaveAccounts(ctx context.Context, ids []int64) error {
+	return s.changeQueue(ctx, func(q *queue) (changed bool) {
+		for _, id := range ids {
+			if _, waits := q.Asked[id]; waits {
+				delete(q.Asked, id)
+				changed = true
+			}
+		}
+		return changed
+	})
 }
 
 // Look is what the numbers say about one model of one account.
@@ -339,7 +410,7 @@ func (s *Service) AccountsPage(ctx context.Context) (*AccountsView, error) {
 	}
 	v.Busy = open != nil
 	for _, a := range list {
-		view := AccountView{ID: a.ID, Name: a.Name, Platform: a.Platform, Plan: a.Plan, Serving: a.Serving, Strange: a.strange, Hours: a.hours, Warning: warningOf(a, runs, q, now), Models: []AccountModel{}, Tests: []AccountTest{}}
+		view := AccountView{ID: a.ID, Name: a.Name, Platform: a.Platform, Plan: a.Plan, Serving: a.Serving, Strange: a.strange, Hours: a.hours, Asked: !a.asked.IsZero(), Warning: warningOf(a, runs, q), Models: []AccountModel{}, Tests: []AccountTest{}}
 		_, waits := q.Waiting[a.ID]
 		switch {
 		case open != nil && open.Account() == a.ID:
@@ -349,7 +420,8 @@ func (s *Service) AccountsPage(ctx context.Context) (*AccountsView, error) {
 		case a.due(now):
 			view.Stage = "queued"
 		case a.hours > 0:
-			view.NextAt = &a.at
+			at := a.at()
+			view.NextAt = &at
 		}
 		v.Busy = v.Busy || view.Stage == "queued"
 		for _, c := range a.choices {
@@ -417,11 +489,9 @@ func (s *Service) tellAccount(ctx context.Context, r *Run) {
 	if r.State == Stopped {
 		return
 	}
-	a := service.ModelCheckAccount{Name: fmt.Sprintf("#%d", r.Account())}
-	if list, _, err := s.Accounts.List(ctx); err == nil {
-		if i := slices.IndexFunc(list, func(a service.ModelCheckAccount) bool { return a.ID == r.Account() }); i >= 0 {
-			a = list[i]
-		}
+	a, err := s.Accounts.Find(ctx, r.Account())
+	if err != nil {
+		a.Name = fmt.Sprintf("#%d", r.Account())
 	}
 	if r.State != Finished {
 		s.Tell(ctx, func(lang string) string {
@@ -429,22 +499,38 @@ func (s *Service) tellAccount(ctx context.Context, r *Run) {
 		})
 		return
 	}
-	before := map[string]string{} // the newest earlier word about each model
 	runs, err := s.Store.OfAccounts(ctx, testsRead)
 	s.warn(ctx, "model_check_read_failed", err)
+	sure, last, unclear := map[string]string{}, map[string]Look{}, map[string]time.Time{} // the newest earlier ones
 	for _, old := range runs {
 		if old.ID >= r.ID || old.Account() != r.Account() || old.State != Finished {
 			continue
 		}
 		for _, res := range old.Results {
-			if _, ok := before[res.Model]; !ok && res.Stop != StopNoRoom {
-				before[res.Model] = verdict(res)
+			if res.Stop == StopNoRoom {
+				continue // a busy account says nothing
+			}
+			look := lookOf(res)
+			if _, ok := last[res.Model]; !ok {
+				last[res.Model] = look
+			}
+			if look == LookUnclear {
+				if unclear[res.Model].IsZero() {
+					unclear[res.Model] = old.CreatedAt
+				}
+			} else if sure[res.Model] == "" {
+				sure[res.Model] = verdict(res)
 			}
 		}
 	}
 	changed := slices.DeleteFunc(slices.Clone(r.Results), func(res Result) bool {
-		return res.Stop == StopNoRoom || // a busy account says nothing
-			cmp.Or(before[res.Model], string(LookSame)) == verdict(res)
+		switch {
+		case res.Stop == StopNoRoom:
+			return true
+		case lookOf(res) == LookUnclear: // news after a sure word, and at most once a day
+			return last[res.Model] == LookUnclear || r.CreatedAt.Sub(unclear[res.Model]) < 24*time.Hour
+		}
+		return cmp.Or(sure[res.Model], string(LookSame)) == verdict(res)
 	})
 	if len(changed) == 0 {
 		return
@@ -490,9 +576,9 @@ func serving(lang string, yes bool) string {
 	return "\n" + say(lang, "这个账号现在不接客户。", "No customers are sent to this account now.")
 }
 
-// warningOf says what is wrong with an account, or nil: it looks like another model, its last test brought nothing, or it
-// could not be tested for a day.
-func warningOf(a turn, runs []*Run, q queue, now time.Time) *Warning {
+// warningOf says what is wrong with an account, or nil: it looks like another model, its last test brought no word about
+// a model, or it could not be tested for a day.
+func warningOf(a turn, runs []*Run, q queue) *Warning {
 	w := &Warning{Account: a.ID, Name: a.Name, Serving: a.Serving, Models: []WarnedModel{}}
 	seen := map[string]bool{}
 	var last *Run
@@ -500,7 +586,7 @@ func warningOf(a turn, runs []*Run, q queue, now time.Time) *Warning {
 		if r.Account() != a.ID || r.State == Stopped {
 			continue
 		}
-		if last == nil {
+		if last == nil && !noRoom(r) {
 			last = r
 		}
 		for _, res := range r.Results {
@@ -514,10 +600,17 @@ func warningOf(a turn, runs []*Run, q queue, now time.Time) *Warning {
 			}
 		}
 	}
+	if len(w.Models) > 0 {
+		w.Kind = WarnOther
+		return w
+	}
+	if last != nil {
+		for _, model := range failed(last) {
+			w.Models = append(w.Models, WarnedModel{Model: model})
+		}
+	}
 	switch {
 	case len(w.Models) > 0:
-		w.Kind = WarnOther
-	case last != nil && silent(last):
 		w.Kind = WarnSilent
 	case q.Waiting[a.ID].Told:
 		w.Kind = WarnLate
@@ -525,11 +618,6 @@ func warningOf(a turn, runs []*Run, q queue, now time.Time) *Warning {
 		return nil
 	}
 	return w
-}
-
-// silent says that a test brought no sure word about any model, and not because the account was busy.
-func silent(r *Run) bool {
-	return r.State != Finished || !slices.ContainsFunc(r.Results, func(res Result) bool { return res.Stop == StopNoRoom || lookOf(res) != LookUnclear })
 }
 
 // Warnings is what the administrator's pages show without being asked.
@@ -547,8 +635,23 @@ func (s *Service) Warnings(ctx context.Context) ([]Warning, error) {
 		return nil, err
 	}
 	for _, a := range list {
-		if w := warningOf(a, runs, q, s.Now()); w != nil {
+		if w := warningOf(a, runs, q); w != nil {
 			found = append(found, *w)
+		}
+	}
+	// The gateway switches an account off after some refusals. It is then in no list, and its last test says why.
+	gone := map[int64]bool{}
+	for _, r := range runs {
+		id := r.Account()
+		if gone[id] || slices.ContainsFunc(list, func(t turn) bool { return t.ID == id }) {
+			continue
+		}
+		gone[id] = true
+		if len(failed(r)) == 0 {
+			continue
+		}
+		if a, err := s.Accounts.Find(ctx, id); err == nil && a.Broken {
+			found = append(found, Warning{Account: id, Name: a.Name, Kind: WarnOff, Models: []WarnedModel{}})
 		}
 	}
 	return found, nil

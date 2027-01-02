@@ -105,6 +105,11 @@ func (f *modelCheckHTTPTestBackend) RunAccounts(context.Context, []int64) error 
 	return f.accountErr
 }
 
+func (f *modelCheckHTTPTestBackend) LeaveAccounts(context.Context, []int64) error {
+	f.accountCalls++
+	return f.accountErr
+}
+
 func (f *modelCheckHTTPTestBackend) SetAccountPlan(context.Context, AccountPlan) error {
 	f.accountCalls++
 	return f.accountErr
@@ -220,6 +225,7 @@ func TestEveryAdminAddressRequiresAdministrator(t *testing.T) {
 		{http.MethodGet, "/admin/model-check/accounts/warnings", ""},
 		{http.MethodPut, "/admin/model-check/accounts/plan", `{"enabled":true,"every":24,"strange":24,"own":{}}`},
 		{http.MethodPost, "/admin/model-check/accounts/run", `{"accounts":[1]}`},
+		{http.MethodPost, "/admin/model-check/accounts/leave", `{"accounts":[1]}`},
 	}
 	for _, route := range paths {
 		w := serveModelCheckHTTPTest(t, newModelCheckHTTPTestBackend(), false, true, route.method, route.path, strings.NewReader(route.body))

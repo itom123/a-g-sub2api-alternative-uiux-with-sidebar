@@ -15,10 +15,10 @@ import { checkMessages } from '../messages'
 import ModelCheckPageView from '../ModelCheckPage.vue'
 import { NUMBERS, percent, shape, signed } from '../shape'
 
-const api = vi.hoisted(() => ({ page: vi.fn(), week: vi.fn(), detail: vi.fn(), admin: vi.fn(), save: vi.fn(), run: vi.fn(), stop: vi.fn(), hide: vi.fn(), run_detail: vi.fn(), accounts: vi.fn(), test: vi.fn(), retest: vi.fn(), plan: vi.fn(), warnings: vi.fn() }))
+const api = vi.hoisted(() => ({ page: vi.fn(), week: vi.fn(), detail: vi.fn(), admin: vi.fn(), save: vi.fn(), run: vi.fn(), stop: vi.fn(), hide: vi.fn(), run_detail: vi.fn(), accounts: vi.fn(), test: vi.fn(), retest: vi.fn(), leave: vi.fn(), plan: vi.fn(), warnings: vi.fn() }))
 const auth = vi.hoisted(() => ({ isAdmin: false }))
 vi.mock('@/api/modelCheck', () => ({ getModelCheck: api.page, getModelCheckWeek: api.week, getModelCheckDetail: api.detail }))
-vi.mock('@/api/admin/modelCheck', () => ({ getAdminModelCheck: api.admin, updateModelCheckConfig: api.save, runModelCheckModel: api.run, stopModelCheck: api.stop, setModelCheckRunHidden: api.hide, getModelCheckAdminDetail: api.run_detail, getModelCheckAccounts: api.accounts, getModelCheckAccountTest: api.test, runModelCheckAccounts: api.retest, updateModelCheckAccountPlan: api.plan, getModelCheckWarnings: api.warnings }))
+vi.mock('@/api/admin/modelCheck', () => ({ getAdminModelCheck: api.admin, updateModelCheckConfig: api.save, runModelCheckModel: api.run, stopModelCheck: api.stop, setModelCheckRunHidden: api.hide, getModelCheckAdminDetail: api.run_detail, getModelCheckAccounts: api.accounts, getModelCheckAccountTest: api.test, runModelCheckAccounts: api.retest, leaveModelCheckAccounts: api.leave, updateModelCheckAccountPlan: api.plan, getModelCheckWarnings: api.warnings }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
 const app = vi.hoisted(() => ({ showError: vi.fn(), showSuccess: vi.fn(), fetchPublicSettings: vi.fn() }))
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }))
@@ -292,7 +292,7 @@ describe('the page', () => {
 describe('the accounts', () => {
   const result = (name: string, look: ModelCheckAccountResult['look'], more: Partial<ModelCheckAccountResult> = {}): ModelCheckAccountResult => ({ model: name, look, entry: name, confidence: 0.97, closest: look === 'other' ? 'small' : name, closest_by: 0.99, rounds: 1, numbers: 900, now: counts(look === 'other' ? 250 : 100), ...more })
   const test = (id: number, at: string, look: ModelCheckAccountResult['look']): ModelCheckAccountTest => ({ id, at, results: [result('large', look), result('middle', look)] })
-  const account = (id: number, more: Partial<ModelCheckAccount> = {}): ModelCheckAccount => ({ id, name: `Account ${id}`, platform: 'openai', plan: 'Plus', serving: true, strange: false, hours: 168, models: [{ name: 'large', requests: 100 }, { name: 'middle', requests: 0 }], tests: [], ...more })
+  const account = (id: number, more: Partial<ModelCheckAccount> = {}): ModelCheckAccount => ({ id, name: `Account ${id}`, platform: 'openai', plan: 'Plus', serving: true, strange: false, hours: 168, asked: false, models: [{ name: 'large', requests: 100 }, { name: 'middle', requests: 0 }], tests: [], ...more })
   const view = (more: Partial<ModelCheckAccountsView> = {}): ModelCheckAccountsView => ({
     since: '2027-01-12T00:00:00Z', busy: false, plan: { enabled: true, every: 168, strange: 24, own: {} }, shapes: { large: counts(100), middle: counts(180), small: counts(250) },
     accounts: [account(1, { tests: [test(12, '2027-01-19T12:00:00Z', 'same')] }), account(2, { strange: true, hours: 24, next_at: '2027-01-20T12:00:00Z', models: [{ name: 'large', requests: 300 }, { name: 'middle', requests: 0 }], tests: [test(13, '2027-01-19T12:00:00Z', 'other'), test(11, '2027-01-12T12:00:00Z', 'same')] }), account(3, { serving: false, plan: undefined }), account(4, { platform: 'anthropic' })], ...more,
@@ -371,16 +371,24 @@ describe('the accounts', () => {
     const wrapper = await open()
     await rooms(wrapper)[1]!.trigger('click')
     expect(press(wrapper).text()).toBe('测试 Account 2')
-    const stage = (stage: ModelCheckAccount['stage']) => view({ busy: true, accounts: view().accounts.map(one => one.id === 2 ? { ...one, stage, next_at: undefined } : one) })
+    const stage = (stage: ModelCheckAccount['stage'], asked = true) => view({ busy: stage !== 'waiting', accounts: view().accounts.map(one => one.id === 2 ? { ...one, stage, asked, next_at: undefined } : one) })
     api.accounts.mockResolvedValue(stage('queued'))
     await press(wrapper).trigger('click')
     await flushPromises()
     expect(api.retest).toHaveBeenCalledWith([2])
-    expect(press(wrapper).text()).toBe('Account 2 · 排队中')
+    expect(press(wrapper).text()).toBe('Account 2 取消排队')
     expect(rooms(wrapper)[1]!.text()).toContain('排队中')
+    api.accounts.mockResolvedValue(stage('testing', false))
+    await press(wrapper).trigger('click')
+    await flushPromises()
+    expect(api.leave).toHaveBeenCalledWith([2])
+    expect(press(wrapper).text()).toBe('Account 2 · 正在测试')
     expect(press(wrapper).attributes('aria-disabled'), 'the focus stays on it').toBe('true')
     await press(wrapper).trigger('click')
     expect(api.retest).toHaveBeenCalledTimes(1)
+    const due = await open({ accounts: stage('queued', false).accounts })
+    await rooms(due)[1]!.trigger('click')
+    expect(press(due).text(), 'one that is due by itself can be put in front').toBe('测试 Account 2')
     await rooms(wrapper)[0]!.trigger('click')
     expect(press(wrapper).attributes('aria-disabled'), 'another account can join the queue').toBeUndefined()
     api.accounts.mockResolvedValue(stage('waiting'))
@@ -429,6 +437,15 @@ describe('the accounts', () => {
       wrapper.unmount()
       await vi.advanceTimersByTimeAsync(60_000)
       expect(api.accounts).toHaveBeenCalledTimes(2)
+    } finally { vi.useRealTimers() }
+  })
+  it('reads the page again each minute while an account waits for room', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = await open({ accounts: [account(1, { stage: 'waiting' })] })
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(api.accounts).toHaveBeenCalledTimes(2)
+      wrapper.unmount()
     } finally { vi.useRealTimers() }
   })
   it('says that there is no account, and offers to read again what failed', async () => {
@@ -486,6 +503,30 @@ describe('the accounts', () => {
       expect(numbers(wrapper)[0]!.element.value).toBe('5')
       expect(save(wrapper).attributes('disabled')).toBeUndefined()
     })
+    it('keeps the unit while a number is typed anew, also in the row of an account', async () => {
+      const wrapper = await schedule({ plan: { enabled: true, every: 6, strange: 24, own: { 1: 6 } } })
+      for (const [place, key] of [[0, 'every'], [2, 'own']] as const) {
+        await numbers(wrapper)[place]!.setValue('')
+        expect(numbers(wrapper)[place]!.element.value).toBe('')
+        await numbers(wrapper)[place]!.setValue('12')
+        expect(numbers(wrapper)[place]!.element.value, key).toBe('12')
+      }
+      await save(wrapper).trigger('click')
+      expect(api.plan).toHaveBeenCalledWith({ enabled: true, every: 12, strange: 24, own: { 1: 12 } })
+    })
+    it('does not lose what is typed while the plan is on its way', async () => {
+      const wrapper = await schedule()
+      let arrive = () => {}
+      api.plan.mockReturnValueOnce(new Promise<void>(resolve => { arrive = resolve }))
+      await numbers(wrapper)[0]!.setValue('3')
+      await save(wrapper).trigger('click')
+      await numbers(wrapper)[0]!.setValue('4')
+      arrive()
+      await flushPromises()
+      await wrapper.setProps({ view: view({ plan: { enabled: true, every: 72, strange: 24, own: {} } }) })
+      expect(numbers(wrapper)[0]!.element.value).toBe('4')
+      expect(save(wrapper).attributes('disabled')).toBeUndefined()
+    })
     it('tests the accounts that were chosen', async () => {
       const wrapper = await schedule(), test = wrapper.get('[data-testid=model-check-test-chosen]')
       expect(test.text()).toBe('选择账号来测试')
@@ -498,8 +539,8 @@ describe('the accounts', () => {
       await flushPromises()
       expect(api.retest).toHaveBeenCalledWith([1, 4])
       expect(test.text()).toBe('选择账号来测试')
-      await wrapper.setProps({ view: view({ busy: true, accounts: [account(1, { stage: 'testing' })] }) })
-      expect(wrapper.get('input[type=checkbox]').attributes('disabled')).toBeDefined()
+      await wrapper.setProps({ view: view({ busy: true, accounts: [account(1, { stage: 'testing' }), account(2, { stage: 'queued', asked: true }), account(3, { stage: 'queued' })] }) })
+      expect(wrapper.findAll<HTMLInputElement>('input[type=checkbox]').map(mark => mark.element.disabled)).toEqual([true, true, false])
       expect(wrapper.text()).toContain('正在测试')
     })
   })
@@ -537,6 +578,12 @@ describe('the warning on the admin pages', () => {
     await (await open(other)).get('li button').trigger('click')
     expect(router.push).toHaveBeenCalledWith({ path: '/weekly-check', query: { account: 2 } })
     expect(popout(await open(other)).exists()).toBe(false)
+  })
+  it('leads to the list of accounts when the account was switched off', async () => {
+    const wrapper = await open({ account: 3, name: 'Account 3', kind: 'off', serving: false, models: [] })
+    expect(wrapper.get('.warn-name').text()).toContain('出错后已停用')
+    await wrapper.get('li button').trigger('click')
+    expect(router.push).toHaveBeenCalledWith('/admin/accounts')
   })
   it('never stands over another dialog, and a failed look says nothing', async () => {
     const overlay = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'modal-overlay' }))

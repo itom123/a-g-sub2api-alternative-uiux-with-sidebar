@@ -201,4 +201,11 @@ func TestModelCheckListsAccounts(t *testing.T) {
 	repo.accountsByID[3].Concurrency = 1
 	g.Load = NewConcurrencyService(&modelCheckSlots{})
 	require.False(t, room(3), "every place of the account is taken")
+
+	repo.accountsByID[1].Status = StatusError
+	found, err := g.Find(t.Context(), 1)
+	require.NoError(t, err)
+	require.Equal(t, ModelCheckAccount{ID: 1, Name: "openai", Platform: PlatformOpenAI, Plan: "plus", Broken: true}, found, "switched off: no customers, whatever its switch says")
+	_, err = g.Find(t.Context(), 99)
+	require.Error(t, err)
 }

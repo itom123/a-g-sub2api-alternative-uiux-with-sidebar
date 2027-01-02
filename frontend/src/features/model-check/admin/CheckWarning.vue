@@ -1,14 +1,14 @@
 <template>
-  <!-- On the admin pages: an account looks like another model, brought no result, or could not be tested for a day (owner,
-       2 January 2027). What was read stays away until something new is wrong. Made like the popout for an ended login. -->
+  <!-- On the admin pages: an account looks like another model, brought no result, could not be tested for a day, or was
+       switched off after an error (owner, 2 January 2027). What was read stays away until something new is wrong. Made like the popout for an ended login. -->
   <BaseDialog :show="shown" :title="copy.warnTitle" :z-index="60" @close="read">
     <ul class="warn-list">
       <li v-for="one in list" :key="one.account" class="warn-row">
         <span class="warn-name">
           <strong>{{ one.name }}</strong>
-          <span class="warn-state" :data-tone="one.kind === 'other' ? 'crit' : undefined"><Icon :name="one.kind === 'other' ? 'exclamationTriangle' : 'clock'" size="sm" aria-hidden="true" /><span class="warn-words"><span>{{ fill(copy.warnings[one.kind], { n: one.models.length }) }} ·</span> <span>{{ one.serving ? copy.withCustomers : copy.noCustomers }}</span></span></span>
+          <span class="warn-state" :data-tone="grave(one) ? 'crit' : undefined"><Icon :name="grave(one) ? 'exclamationTriangle' : 'clock'" size="sm" aria-hidden="true" /><span class="warn-words"><span>{{ fill(copy.warnings[one.kind], { n: one.models.length }) }} ·</span> <span>{{ one.serving ? copy.withCustomers : copy.noCustomers }}</span></span></span>
         </span>
-        <button type="button" class="btn btn-secondary warn-look" @click="look(one.account)">{{ copy.look }}</button>
+        <button type="button" class="btn btn-secondary warn-look" @click="look(one)">{{ copy.look }}</button>
       </li>
     </ul>
     <template #footer><button type="button" class="btn btn-secondary" @click="read">{{ copy.gotIt }}</button></template>
@@ -31,13 +31,15 @@ const list = ref<ModelCheckWarning[]>([])
 const shown = ref(false)
 
 /** One key for each thing that is wrong, so that another model of the same account is news. */
-const keys = () => list.value.flatMap(one => one.models.length ? one.models.map(pair => `${one.account}:${pair.model}>${pair.closest}`) : [`${one.account}:${one.kind}`])
+const keys = () => list.value.flatMap(one => one.models.length ? one.models.map(pair => `${one.account}:${pair.model}>${pair.closest ?? ''}`) : [`${one.account}:${one.kind}`])
 function known(): string[] {
   try { const saved: unknown = JSON.parse(localStorage.getItem(READ) ?? '[]'); return Array.isArray(saved) ? saved : [] } catch { return [] }
 }
 const keep = (read: string[]) => localStorage.setItem(READ, JSON.stringify(read))
 function read() { shown.value = false; keep(keys()) }
-function look(account: number) { read(); void router.push({ path: '/weekly-check', query: { account } }) }
+const grave = (one: ModelCheckWarning) => one.kind === 'other' || one.kind === 'off'
+/** An account that is switched off stands only in the list of accounts. */
+function look(one: ModelCheckWarning) { read(); void router.push(one.kind === 'off' ? '/admin/accounts' : { path: '/weekly-check', query: { account: one.account } }) }
 
 async function check() {
   if (document.visibilityState === 'hidden' || shown.value) return

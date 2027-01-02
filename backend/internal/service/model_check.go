@@ -88,6 +88,7 @@ type ModelCheckAccount struct {
 	Platform string
 	Plan     string // what the provider calls the subscription; empty for an API key
 	Serving  bool   // customers may be sent to it
+	Broken   bool   // the gateway switched it off after an error
 }
 
 // ModelCheckGateway lets the model check ask one given account. A request takes the same way to the provider as a
@@ -113,12 +114,27 @@ func (g *ModelCheckGateway) List(ctx context.Context) ([]ModelCheckAccount, func
 			continue // these accounts do not take our requests
 		}
 		byID[a.ID] = a
-		list = append(list, ModelCheckAccount{ID: a.ID, Name: a.Name, Platform: a.Platform, Plan: a.GetCredential("plan_type"), Serving: a.Schedulable})
+		list = append(list, modelCheckAccount(a))
 	}
 	slices.SortFunc(list, func(a, b ModelCheckAccount) int { return cmp.Compare(a.ID, b.ID) })
 	return list, func(id int64, model string) bool {
 		return CompositeAccountClaimStrength(byID[id], model) != CompositeClaimNone
 	}, nil
+}
+
+func modelCheckAccount(a *Account) ModelCheckAccount {
+	return ModelCheckAccount{
+		ID: a.ID, Name: a.Name, Platform: a.Platform, Plan: a.GetCredential("plan_type"), Serving: a.Schedulable && a.Status == StatusActive, Broken: a.Status == StatusError,
+	}
+}
+
+// Find returns an account in any state.
+func (g *ModelCheckGateway) Find(ctx context.Context, id int64) (ModelCheckAccount, error) {
+	a, err := g.Accounts.GetByID(ctx, id)
+	if err != nil {
+		return ModelCheckAccount{}, err
+	}
+	return modelCheckAccount(a), nil
 }
 
 // HasRoom says whether the account may be tested now: it works, it is half free and not near a limit.

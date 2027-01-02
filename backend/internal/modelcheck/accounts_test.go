@@ -23,6 +23,7 @@ import (
 type fakeAccounts struct {
 	h      *house
 	list   []service.ModelCheckAccount
+	broken []service.ModelCheckAccount // switched off by the gateway
 	models map[int64][]string
 
 	mu    sync.Mutex
@@ -33,6 +34,17 @@ type fakeAccounts struct {
 	after map[int64]int // no room after so many requests
 	rests map[string]bool
 	asked map[int64]int
+
+	rejects string // the provider does not know this model
+}
+
+func (f *fakeAccounts) Find(_ context.Context, id int64) (service.ModelCheckAccount, error) {
+	for _, a := range append(slices.Clone(f.list), f.broken...) {
+		if a.ID == id {
+			return a, nil
+		}
+	}
+	return service.ModelCheckAccount{}, errors.New("no such account")
 }
 
 func (f *fakeAccounts) List(context.Context) ([]service.ModelCheckAccount, func(int64, string) bool, error) {
@@ -64,6 +76,9 @@ func (f fakeTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	f.asked[f.id]++
 	other, down, code := f.other[f.id], f.down[f.id], f.code[f.id]
 	f.mu.Unlock()
+	if f.rejects != "" && bytes.Contains(body, []byte(f.rejects)) {
+		code = http.StatusNotFound
+	}
 	if code != 0 {
 		return &http.Response{StatusCode: code, Header: http.Header{}, Body: http.NoBody, Request: r}, nil
 	}
@@ -436,7 +451,7 @@ func TestWarnings(t *testing.T) {
 	f.down[6] = true
 	h.pass(s, 5)
 	other := Warning{Account: 5, Name: "strange", Kind: WarnOther, Serving: true, Models: []WarnedModel{{Model: "claude-opus-5-6", Closest: mismatch}}}
-	require.Equal(t, []Warning{other, {Account: 6, Name: "new", Kind: WarnSilent, Models: []WarnedModel{}}}, h.warnings())
+	require.Equal(t, []Warning{other, {Account: 6, Name: "new", Kind: WarnSilent, Models: []WarnedModel{{Model: "deepseek-flash"}}}}, h.warnings())
 	good, strange, _ := h.view()
 	require.Nil(t, good.Warning)
 	require.Equal(t, &other, strange.Warning)
@@ -453,12 +468,134 @@ func TestWarnings(t *testing.T) {
 	f.down[5], f.other[5] = false, false
 	ask()
 	require.Empty(t, h.warnings())
-	// A busy account says nothing about itself.
-	f.after[4] = f.asked[4] + 1
+	// One model that no longer answers is said, although the other one still matches.
+	f.models[4], f.rejects = []string{"claude-opus-5-6", "deepseek-flash"}, "deepseek-flash"
+	h.now = h.now.Add(time.Minute)
 	require.NoError(t, s.RunAccounts(t.Context(), []int64{4}))
 	h.pass(s, 1)
-	require.Equal(t, StopNoRoom, h.accountRuns()[0].Results[0].Stop)
+	require.Equal(t, []Warning{{Account: 4, Name: "good", Kind: WarnSilent, Serving: true, Models: []WarnedModel{{Model: "deepseek-flash"}}}}, h.warnings())
+	// The gateway switches an account off after some refusals: it leaves the list, and is not forgotten.
+	gone := f.list[0]
+	gone.Broken, gone.Serving = true, false
+	f.list, f.broken = f.list[1:], []service.ModelCheckAccount{gone}
+	require.Equal(t, []Warning{{Account: 4, Name: "good", Kind: WarnOff, Models: []WarnedModel{}}}, h.warnings())
+	f.broken[0].Broken = false // an administrator did it
 	require.Empty(t, h.warnings())
+}
+
+// A test that finds no room in the middle does not count: it is made again after some hours, and after a day it is said.
+func TestATestWithoutRoomIsMadeAgain(t *testing.T) {
+	h, f := newAccounts(t)
+	s := h.service()
+	h.pass(s, 5)
+	h.plan(func(p *AccountPlan) { p.Every, p.Strange = 168, 168 })
+	h.told = nil
+	h.now = h.now.Add(4 * time.Hour)
+	require.NoError(t, s.RunAccounts(t.Context(), []int64{4}))
+	h.plan(func(p *AccountPlan) { p.Own = map[int64]int{4: 0} }) // what was asked for does not depend on the plan
+	tests, start := 0, h.now
+	for h.now.Sub(start) < lateAfter+4*time.Hour {
+		f.after[4] = f.asked[4] + 1
+		before := len(h.accountRuns())
+		h.pass(s, 2)
+		tests += len(h.accountRuns()) - before
+		require.Empty(t, warningsOf(h, WarnSilent))
+		h.now = h.now.Add(time.Hour)
+	}
+	require.InDelta(t, float64(h.now.Sub(start)/restAfter), tests, 2)
+	require.Len(t, h.told, 1)
+	require.Contains(t, h.told[0], "good\nnot tested for a day")
+	require.Len(t, warningsOf(h, WarnLate), 1)
+	good, _, _ := h.view()
+	require.Equal(t, "waiting", good.Stage)
+	require.True(t, good.Asked)
+	delete(f.after, 4)
+	h.now = h.now.Add(restAfter)
+	h.pass(s, 2)
+	good, _, _ = h.view()
+	require.Empty(t, good.Stage)
+	require.False(t, good.Asked)
+	require.Empty(t, warningsOf(h, WarnLate))
+}
+
+func warningsOf(h *house, kind string) []Warning {
+	return slices.DeleteFunc(h.warnings(), func(w Warning) bool { return w.Kind != kind })
+}
+
+// Three refusals within three hours switch an account off in the gateway. A plan of one test an hour must not do that.
+func TestAnAccountThatRefusesRestsForSomeHours(t *testing.T) {
+	h, f := newAccounts(t)
+	s := h.service()
+	h.plan(func(p *AccountPlan) { p.Every, p.Strange, p.Own = 1, 1, map[int64]int{5: 0, 6: 0} })
+	f.code[4] = http.StatusForbidden
+	for range 12 {
+		h.pass(s, 2)
+		h.now = h.now.Add(time.Hour)
+	}
+	require.InDelta(t, 3, f.asked[4], 1)
+	f.code[4] = 0
+	h.now = h.now.Add(restAfter)
+	h.pass(s, 2)
+	before := len(h.accountRuns())
+	for range 4 {
+		h.now = h.now.Add(time.Hour)
+		h.pass(s, 2)
+	}
+	require.GreaterOrEqual(t, len(h.accountRuns())-before, 3, "every hour again once it answers")
+}
+
+func TestAnUnclearTestDoesNotRepeatTheNews(t *testing.T) {
+	h, f := newAccounts(t)
+	s := h.service()
+	h.pass(s, 5)
+	h.told = nil
+	for range 3 {
+		for _, down := range []bool{true, false} {
+			h.now = h.now.Add(time.Hour)
+			f.down[5] = down
+			require.NoError(t, s.RunAccounts(t.Context(), []int64{5}))
+			h.pass(s, 1)
+		}
+	}
+	require.Len(t, h.told, 1, "it gave no answer once; that it looks like another model is known")
+	require.Contains(t, h.told[0], "not completed")
+}
+
+func TestWhatIsAskedForComesFirst(t *testing.T) {
+	h, _ := newAccounts(t)
+	s := h.service()
+	require.NoError(t, s.RunAccounts(t.Context(), []int64{6}))
+	require.NoError(t, s.RunAccounts(t.Context(), []int64{5}))
+	_, strange, fresh := h.view()
+	require.True(t, strange.Asked && fresh.Asked)
+	require.NoError(t, s.LeaveAccounts(t.Context(), []int64{5}))
+	good, strange, fresh := h.view()
+	require.Equal(t, []bool{false, false, true}, []bool{good.Asked, strange.Asked, fresh.Asked})
+	h.pass(s, 1)
+	require.EqualValues(t, 6, h.accountRuns()[0].Account())
+	h.pass(s, 1)
+	q, err := s.readQueue(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, q.Asked, "what was answered leaves the queue")
+}
+
+// The database answers, and takes no change: the run stays open, and the next try waits for the next minute.
+func TestARunThatCannotStartIsNotTriedAtOnce(t *testing.T) {
+	h, _ := newAccounts(t)
+	s := h.service()
+	_, err := h.db.Exec(`CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'read only'; END $$;
+		CREATE TRIGGER refuse BEFORE UPDATE ON model_check_runs FOR EACH STATEMENT EXECUTE FUNCTION refuse()`)
+	require.NoError(t, err)
+	for len(s.wake) > 0 {
+		<-s.wake
+	}
+	s.pass(t.Context())
+	require.Empty(t, s.wake)
+	_, err = h.db.Exec(`DROP TRIGGER refuse ON model_check_runs`)
+	require.NoError(t, err)
+	s.pass(t.Context())
+	require.Len(t, s.wake, 1)
+	require.Len(t, h.accountRuns(), 1)
 }
 
 func TestOldTestsOfAccountsAreForgotten(t *testing.T) {

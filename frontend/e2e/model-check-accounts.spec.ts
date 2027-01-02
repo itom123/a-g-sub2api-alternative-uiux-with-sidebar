@@ -5,7 +5,7 @@ const counts = (peak: number) => Array.from({ length: 355 }, (_, place) => Math.
 const result = (look: 'same' | 'other') => ({ model: 'large', look, entry: 'large', confidence: 0.97, closest: look === 'same' ? 'large' : 'small', closest_by: 0.99, rounds: 1, numbers: 900, now: counts(look === 'same' ? 100 : 250) })
 const warning = { account: 2, name: 'Account B', kind: 'other', serving: true, models: [{ model: 'large', closest: 'small' }] }
 const account = (id: number, name: string, look: 'same' | 'other', more = {}) => ({
-  id, name, platform: 'openai', plan: 'Plus', serving: true, strange: look === 'other', hours: look === 'other' ? 24 : 168, next_at: '2027-01-20T12:00:00Z',
+  id, name, platform: 'openai', plan: 'Plus', serving: true, strange: look === 'other', hours: look === 'other' ? 24 : 168, asked: false, next_at: '2027-01-20T12:00:00Z',
   models: [{ name: 'large', requests: 100 }], tests: [{ id: id + 10, at: '2027-01-19T12:00:00Z', results: [result(look)] }], ...more,
 })
 const accounts = {

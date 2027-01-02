@@ -17,7 +17,7 @@ const copy = useAdminCopy()
 const unit = ref(1)
 /** Whole days stand as days, unless the unit was chosen by hand. */
 let written: number | undefined
-watch(hours, value => { if (value !== written) unit.value = value % 24 ? 1 : 24 }, { immediate: true })
+watch(hours, value => { if (!Object.is(value, written)) unit.value = value % 24 ? 1 : 24 }, { immediate: true })
 /** What is no whole number becomes NaN, and the section says what is wrong. */
 function set(text: string, by: number) {
   const number = Number(text)

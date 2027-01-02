@@ -12,9 +12,9 @@
       <p v-else class="check-effect" aria-live="polite">{{ form.enabled ? fill(copy.work, { n: view.accounts.length, m: testsInAWeek(form, view.accounts) }) : copy.modes.never }}</p>
       <ol class="check-plan" data-accounts>
         <li v-for="one in view.accounts" :key="one.id">
-          <label class="check-pick"><input v-model="picked" type="checkbox" :value="one.id" :disabled="Boolean(one.stage)" :aria-label="fill(copy.chooseOne, { name: one.name })" /><b>{{ one.name }}</b></label>
+          <label class="check-pick"><input v-model="picked" type="checkbox" :value="one.id" :disabled="busy(one)" :aria-label="fill(copy.chooseOne, { name: one.name })" /><b>{{ one.name }}</b></label>
           <Select :model-value="modeOf(form, one.id)" :options="modes" :aria-label="fill(copy.timeOf, { name: one.name })" @update:model-value="setMode(one, $event as Mode)" />
-          <CheckEvery :model-value="hoursOf(form, one) || form.every" :disabled="modeOf(form, one.id) !== 'own'" :label="fill(copy.timeOf, { name: one.name })" @update:model-value="form.own[one.id] = $event" />
+          <CheckEvery :model-value="modeOf(form, one.id) === 'never' ? form.every : hoursOf(form, one)" :disabled="modeOf(form, one.id) !== 'own'" :label="fill(copy.timeOf, { name: one.name })" @update:model-value="form.own[one.id] = $event" />
           <span class="check-state"><i v-if="one.warning" class="ins-lamp" :data-state="one.warning.kind === 'other' ? 'issue' : 'warn'" aria-hidden="true" /><span v-if="one.warning" class="sr-only">{{ fill(copy.warnings[one.warning.kind], { n: one.warning.models.length }) }}</span><span>{{ one.stage ? copy.stages[one.stage] : one.next_at ? moment(new Date(one.next_at)) : '–' }}</span></span>
         </li>
       </ol>
@@ -51,10 +51,12 @@ const stored = useSavedCopy(() => form.value)
 const saving = ref(false)
 const starting = ref(false)
 const picked = ref<number[]>([])
+/** It is under test, or asked for already. */
+const busy = (one: ModelCheckAccount) => one.asked || one.stage === 'testing'
 /** The page is read again while a test runs; what was changed here and not saved yet stays. */
 watch(() => props.view, view => {
   if (!stored.changed) { form.value = JSON.parse(JSON.stringify(view.plan)); stored.keep() }
-  picked.value = picked.value.filter(id => view.accounts.some(one => one.id === id && !one.stage))
+  picked.value = picked.value.filter(id => view.accounts.some(one => one.id === id && !busy(one)))
 }, { immediate: true })
 
 const good = computed(() => isValid(form.value))
@@ -66,7 +68,9 @@ function setMode(one: ModelCheckAccount, mode: Mode) {
 }
 async function save() {
   saving.value = true
-  try { await updateModelCheckAccountPlan(form.value); stored.keep(); app.showSuccess(copy.value.saved); emit('changed') } catch { app.showError(copy.value.accountsFailed) } finally { saving.value = false }
+  const sent = JSON.stringify(form.value)
+  // What was typed while it was on its way is not saved yet.
+  try { await updateModelCheckAccountPlan(JSON.parse(sent)); if (JSON.stringify(form.value) === sent) stored.keep(); app.showSuccess(copy.value.saved); emit('changed') } catch { app.showError(copy.value.accountsFailed) } finally { saving.value = false }
 }
 async function test() {
   starting.value = true
