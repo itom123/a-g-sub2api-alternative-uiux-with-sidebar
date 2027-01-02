@@ -95,6 +95,11 @@ func (f *modelCheckHTTPTestBackend) AccountsPage(context.Context) (*AccountsView
 	return &AccountsView{Accounts: []AccountView{}}, f.accountErr
 }
 
+func (f *modelCheckHTTPTestBackend) AccountTest(context.Context, int64) (*AccountTestView, error) {
+	f.accountCalls++
+	return &AccountTestView{}, f.accountErr
+}
+
 func (f *modelCheckHTTPTestBackend) RunAccount(context.Context, int64) error {
 	f.accountCalls++
 	return f.accountErr
@@ -201,6 +206,7 @@ func TestEveryAdminAddressRequiresAdministrator(t *testing.T) {
 		{http.MethodPut, "/admin/model-check/runs/1", `{"hidden":true}`},
 		{http.MethodGet, "/admin/model-check/runs/1", ""},
 		{http.MethodGet, "/admin/model-check/accounts", ""},
+		{http.MethodGet, "/admin/model-check/accounts/tests/1", ""},
 		{http.MethodPost, "/admin/model-check/accounts/1/run", ""},
 	}
 	for _, route := range paths {

@@ -33,6 +33,8 @@ export interface ModelCheckAdminResult {
 export interface ModelCheckAdminRun {
   id: number
   kind: 'weekly' | 'single'
+  /** The account that this run tests. */
+  account?: number
   state: 'queued' | 'running' | 'finished' | 'stopped' | 'failed' | 'skipped'
   hidden: boolean
   note?: string
@@ -106,4 +108,59 @@ export async function setModelCheckRunHidden(id: number | string, hidden: boolea
 export async function getModelCheckAdminDetail(id: number | string): Promise<ModelCheckAdminDetail> {
   const { data } = await apiClient.get<ModelCheckAdminDetail>(`/admin/model-check/runs/${encodeURIComponent(String(id))}`)
   return data
+}
+
+/** What the numbers say: the model that was asked for, surely another one, or nothing sure. */
+export type ModelCheckLook = 'same' | 'other' | 'unclear'
+
+export interface ModelCheckAccountResult {
+  model: string
+  look: ModelCheckLook
+  entry: string
+  confidence: number
+  closest?: string
+  closest_by: number
+  rounds: number
+  numbers: number
+  now?: number[]
+  stop?: string
+}
+
+export interface ModelCheckAccountTest {
+  id: number
+  at: string
+  results: ModelCheckAccountResult[]
+}
+
+export interface ModelCheckAccount {
+  id: number
+  name: string
+  platform: string
+  plan?: string
+  serving: boolean
+  models: { name: string; requests: number }[]
+  tests: ModelCheckAccountTest[]
+}
+
+/** `shapes`: the library's counts of every name in the newest tests. */
+export interface ModelCheckAccountsView {
+  since: string
+  accounts: ModelCheckAccount[]
+  shapes: Record<string, number[]>
+  busy: boolean
+  testing?: number
+}
+
+export async function getModelCheckAccounts(): Promise<ModelCheckAccountsView> {
+  const { data } = await apiClient.get<ModelCheckAccountsView>('/admin/model-check/accounts')
+  return data
+}
+
+export async function getModelCheckAccountTest(id: number): Promise<{ test: ModelCheckAccountTest; shapes: Record<string, number[]> }> {
+  const { data } = await apiClient.get<{ test: ModelCheckAccountTest; shapes: Record<string, number[]> }>(`/admin/model-check/accounts/tests/${id}`)
+  return data
+}
+
+export async function runModelCheckAccount(id: number): Promise<void> {
+  await apiClient.post(`/admin/model-check/accounts/${id}/run`)
 }

@@ -153,7 +153,7 @@ func TestEveryAccountIsTestedOnceAWeek(t *testing.T) {
 	}
 	require.Equal(t, fingerprint.Match, runs[2].Results[0].Outcome)
 	require.Equal(t, fingerprint.Unconfirmed, runs[1].Results[0].Outcome)
-	require.Equal(t, []string{"Account test: a result changed · strange\nclaude-opus-5-6: not confirmed, closer to gpt-5.6-luna >99%"}, h.told)
+	require.Equal(t, []string{"Account test: a result changed · strange\nclaude-opus-5-6: not confirmed, closer to " + mismatch + " >99%"}, h.told)
 
 	// Neither the customers' page nor the list of runs takes notice of them.
 	page, err := s.Page(t.Context())
@@ -205,11 +205,17 @@ func TestAccountsPage(t *testing.T) {
 	require.Equal(t, LookSame, good.Tests[0].Results[0].Look)
 	require.Len(t, good.Tests[0].Results[0].Now, highest)
 	require.Empty(t, good.Tests[1].Results[0].Now, "only the newest test has its numbers")
+	older, err := s.AccountTest(t.Context(), good.Tests[1].ID)
+	require.NoError(t, err)
+	require.Len(t, older.Test.Results[0].Now, highest)
+	require.Len(t, older.Shapes["claude-opus-5.6"], highest)
+	_, err = s.AccountTest(t.Context(), h.last().ID)
+	require.ErrorIs(t, err, ErrNotFound, "the run of a week is no test of an account")
 	require.Equal(t, LookOther, strange.Tests[0].Results[0].Look)
-	require.Equal(t, "gpt-5.6-luna", strange.Tests[0].Results[0].Closest)
+	require.Equal(t, mismatch, strange.Tests[0].Results[0].Closest)
 	require.False(t, fresh.Serving)
 	require.Len(t, v.Shapes["claude-opus-5.6"], highest)
-	require.Len(t, v.Shapes["gpt-5.6-luna"], highest)
+	require.Len(t, v.Shapes[mismatch], highest)
 	require.Equal(t, []AccountModel{{Name: "claude-opus-5-6"}}, good.Models, "a week later these requests are too old")
 }
 

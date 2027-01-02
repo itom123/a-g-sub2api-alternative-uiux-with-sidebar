@@ -37,7 +37,7 @@
       <div ref="list">
         <DataTable :columns="columns" :data="runs" :loading="loading && !view" :cards="compact" row-key="id" :error="stored.lost && !view ? copy.loadFailed : undefined" @retry="load">
           <template #cell-due_at="{ row }"><span class="ag-cell-lines"><span>{{ moment(new Date(row.started_at ?? row.due_at)) }}</span></span></template>
-          <template #cell-kind="{ row }">{{ copy.kinds[row.kind as 'weekly'] }}</template>
+          <template #cell-kind="{ row }">{{ copy.kinds[row.account ? 'account' : row.kind as 'weekly'] }}</template>
           <template #cell-state="{ row }"><span class="badge" :class="TONES[row.state as State]" :title="row.note || undefined">{{ copy.runStates[row.state as State] }}</span></template>
           <template #cell-outcome="{ row }"><span v-if="outcome(row).length" class="ins check-tally"><span v-for="part in outcome(row)" :key="part.lamp" :title="part.words"><i class="ins-lamp" :data-state="part.lamp" aria-hidden="true" /><span aria-hidden="true">{{ part.count }}</span><span class="sr-only">{{ part.words }}</span></span></span><template v-else>–</template></template>
           <template #cell-tokens="{ row }">{{ row.input_tokens.toLocaleString() }} / {{ row.output_tokens.toLocaleString() }}</template>

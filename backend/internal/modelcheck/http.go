@@ -24,6 +24,7 @@ type Backend interface {
 	SetConfig(ctx context.Context, c Config) error
 	RunNow(ctx context.Context, model string) error
 	AccountsPage(ctx context.Context) (*AccountsView, error)
+	AccountTest(ctx context.Context, id int64) (*AccountTestView, error)
 	RunAccount(ctx context.Context, id int64) error
 	StopRun(ctx context.Context) error
 	SetHidden(ctx context.Context, id int64, hidden bool) error
@@ -55,6 +56,7 @@ func (h *Handler) RegisterAdmin(g *gin.RouterGroup) {
 	g.POST("/run", h.runNow)
 	g.POST("/stop", h.stopRun)
 	g.GET("/accounts", h.accounts)
+	g.GET("/accounts/tests/:id", h.accountTest)
 	g.POST("/accounts/:id/run", h.runAccount)
 	g.PUT("/runs/:id", h.setHidden)
 	g.GET("/runs/:id", h.adminRunDetail)
@@ -211,6 +213,23 @@ func (h *Handler) accounts(c *gin.Context) {
 		return
 	}
 	response.Success(c, view)
+}
+
+func (h *Handler) accountTest(c *gin.Context) {
+	if !h.adminAllowed(c) {
+		return
+	}
+	id, ok := adminID(c)
+	if !ok {
+		response.BadRequest(c, "Invalid test id")
+		return
+	}
+	test, err := h.backend.AccountTest(c.Request.Context(), id)
+	if err != nil {
+		adminError(c, err)
+		return
+	}
+	response.Success(c, test)
 }
 
 func (h *Handler) runAccount(c *gin.Context) {

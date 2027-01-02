@@ -185,7 +185,7 @@ type AccountView struct {
 	Plan     string         `json:"plan,omitempty"`
 	Serving  bool           `json:"serving"` // customers may be sent to it
 	Models   []AccountModel `json:"models"`
-	Tests    []AccountTest  `json:"tests"` // newest first; only the newest has its numbers
+	Tests    []AccountTest  `json:"tests"` // newest first; only the newest has its numbers; AccountTestView gives those of the others
 }
 
 type AccountModel struct {
@@ -197,6 +197,12 @@ type AccountTest struct {
 	ID      int64           `json:"id"`
 	At      time.Time       `json:"at"`
 	Results []AccountResult `json:"results"`
+}
+
+// AccountTestView is GET /admin/model-check/accounts/tests/:id: an earlier test with its numbers.
+type AccountTestView struct {
+	Test   AccountTest      `json:"test"`
+	Shapes map[string][]int `json:"shapes"`
 }
 
 type AccountResult struct {

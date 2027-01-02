@@ -109,10 +109,13 @@ type gateway struct {
 	total  int
 }
 
+// mismatch is another model of the library, for the cases in which a name does not match.
+const mismatch = "gpt-5.6-luna"
+
 func (g *gateway) as(model string) string {
 	switch {
 	case strings.HasPrefix(model, "gpt-"):
-		return "gpt-5.6-luna" // the mismatch of these tests: another model of the library
+		return mismatch
 	case strings.HasPrefix(model, "deepseek"):
 		return "deepseek-v4.1-flash-1214"
 	}
@@ -307,11 +310,11 @@ func TestWeek(t *testing.T) {
 	require.Equal(t, 15*1000, opus.Output)
 
 	require.Equal(t, fingerprint.Unconfirmed, astra.Outcome)
-	require.Equal(t, "gpt-5.6-luna", astra.Closest)
+	require.Equal(t, mismatch, astra.Closest)
 	require.Greater(t, astra.ClosestBy, 0.99)
 	require.Less(t, astra.Confidence, 0.01)
 	require.Equal(t, 3, astra.Rounds)
-	require.Equal(t, "gpt-5.6-luna", astra.Drawing.Other)
+	require.Equal(t, mismatch, astra.Drawing.Other)
 	require.Len(t, astra.Drawing.OtherNow, highest)
 	require.Equal(t, 6, astra.Right())
 	require.Equal(t, 12, astra.Answered())
@@ -336,7 +339,7 @@ func TestWeek(t *testing.T) {
 	require.Equal(t, 2, h.gate.asked["deepseek-v4-flash "+run.Questions[2].Prompt])
 
 	require.Len(t, h.told, 1)
-	require.Contains(t, h.told[0], "gpt-6.3-astra: not confirmed, closer to gpt-5.6-luna >99%")
+	require.Contains(t, h.told[0], "gpt-6.3-astra: not confirmed, closer to "+mismatch+" >99%")
 	require.Contains(t, h.told[0], "claude-sonnet-5-6: not completed")
 	require.NotContains(t, h.told[0], "opus")
 

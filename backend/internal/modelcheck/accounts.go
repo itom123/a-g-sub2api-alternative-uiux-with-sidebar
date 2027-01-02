@@ -213,6 +213,20 @@ func (s *Service) AccountsPage(ctx context.Context) (*AccountsView, error) {
 	return v, nil
 }
 
+// AccountTest is one earlier test of an account with its numbers.
+func (s *Service) AccountTest(ctx context.Context, id int64) (*AccountTestView, error) {
+	r, err := s.Store.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if r.Account() == 0 || r.State != Finished {
+		return nil, ErrNotFound
+	}
+	v := &AccountTestView{Shapes: map[string][]int{}}
+	v.Test = accountTest(r, true, v.Shapes)
+	return v, nil
+}
+
 // accountTest puts a run into the page. The library's shapes are collected once for all accounts.
 func accountTest(r *Run, drawing bool, shapes map[string][]int) AccountTest {
 	t := AccountTest{ID: r.ID, At: r.CreatedAt, Results: make([]AccountResult, len(r.Results))}
