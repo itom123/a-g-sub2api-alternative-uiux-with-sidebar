@@ -23,6 +23,8 @@ type Backend interface {
 	AdminRunDetail(ctx context.Context, id int64) (*AdminDetail, error)
 	SetConfig(ctx context.Context, c Config) error
 	RunNow(ctx context.Context, model string) error
+	AccountsPage(ctx context.Context) (*AccountsView, error)
+	RunAccount(ctx context.Context, id int64) error
 	StopRun(ctx context.Context) error
 	SetHidden(ctx context.Context, id int64, hidden bool) error
 	Visible(ctx context.Context) bool
@@ -52,6 +54,8 @@ func (h *Handler) RegisterAdmin(g *gin.RouterGroup) {
 	g.PUT("/config", h.setConfig)
 	g.POST("/run", h.runNow)
 	g.POST("/stop", h.stopRun)
+	g.GET("/accounts", h.accounts)
+	g.POST("/accounts/:id/run", h.runAccount)
 	g.PUT("/runs/:id", h.setHidden)
 	g.GET("/runs/:id", h.adminRunDetail)
 }
@@ -191,6 +195,38 @@ func (h *Handler) runNow(c *gin.Context) {
 		return
 	}
 	if err := h.backend.RunNow(c.Request.Context(), strings.TrimSpace(*request.Model)); err != nil {
+		adminError(c, err)
+		return
+	}
+	response.Success(c, nil)
+}
+
+func (h *Handler) accounts(c *gin.Context) {
+	if !h.adminAllowed(c) {
+		return
+	}
+	view, err := h.backend.AccountsPage(c.Request.Context())
+	if err != nil {
+		adminError(c, err)
+		return
+	}
+	response.Success(c, view)
+}
+
+func (h *Handler) runAccount(c *gin.Context) {
+	if !h.adminAllowed(c) {
+		return
+	}
+	id, ok := adminID(c)
+	if !ok {
+		response.BadRequest(c, "Invalid account id")
+		return
+	}
+	if err := validateOptionalJSON(c); err != nil {
+		response.BadRequest(c, "Invalid request body")
+		return
+	}
+	if err := h.backend.RunAccount(c.Request.Context(), id); err != nil {
 		adminError(c, err)
 		return
 	}

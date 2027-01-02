@@ -31,6 +31,8 @@ const (
 	attempts       = 2 // for a request that brought nothing and cost nothing
 	roomWait       = 5 * time.Minute
 	roomPatience   = 12 * time.Hour // after that a model without room stays untested this week
+	accountWait    = time.Minute    // the same two for the run of one account: the next account is waiting
+	accountTime    = 2 * time.Hour  // longer than the release window
 )
 
 // The questions are asked in this order, so that the long ones about space do not follow each other.
@@ -49,10 +51,23 @@ type runner struct {
 	now     func() time.Time
 	sleep   func(ctx context.Context, d time.Duration)
 	log     *slog.Logger
+	lanes   lanes
 
 	mu    sync.Mutex
 	notes []string
 }
+
+// lanes says how much a run asks side by side and how long it waits for room.
+type lanes struct {
+	models, requests int
+	wait, patience   time.Duration
+}
+
+var (
+	weekLanes = lanes{modelsAtOnce, requestsAtOnce, roomWait, roomPatience}
+	// One request at a time: the account's customers keep their places, and a small account is not full of our own request.
+	accountLanes = lanes{1, 1, accountWait, accountTime}
+)
 
 var errNoRoom = errors.New("modelcheck: no room")
 
@@ -88,7 +103,7 @@ func (r *runner) all(ctx context.Context) error {
 				return nil
 			}
 			if res == nil {
-				if r.now().Sub(start) > roomPatience {
+				if r.now().Sub(start) > r.lanes.patience {
 					mu.Lock()
 					rest := waiting
 					waiting = nil
@@ -100,7 +115,7 @@ func (r *runner) all(ctx context.Context) error {
 					}
 					return nil
 				}
-				r.sleep(ctx, roomWait)
+				r.sleep(ctx, r.lanes.wait)
 				continue
 			}
 			err := r.model(ctx, res)
@@ -116,9 +131,9 @@ func (r *runner) all(ctx context.Context) error {
 		}
 		return nil
 	}
-	fail := make(chan error, modelsAtOnce)
+	fail := make(chan error, r.lanes.models)
 	var group sync.WaitGroup
-	for range modelsAtOnce {
+	for range r.lanes.models {
 		group.Go(func() {
 			if err := guard(r.log, line); err != nil {
 				fail <- err
@@ -304,7 +319,7 @@ func (t *test) of(part Part, round int) (list []Reply) {
 func (t *test) do(ctx context.Context, jobs []job) error {
 	line := make(chan job)
 	var group sync.WaitGroup
-	for range requestsAtOnce {
+	for range t.lanes.requests {
 		group.Go(func() {
 			for j := range line {
 				if err := guard(t.log, func() error { t.one(ctx, j); return nil }); err != nil {

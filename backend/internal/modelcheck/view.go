@@ -116,6 +116,7 @@ type LibraryView struct {
 type AdminRun struct {
 	ID          int64         `json:"id"`
 	Kind        Kind          `json:"kind"`
+	Account     int64         `json:"account,omitempty"` // the account that this run tests
 	State       State         `json:"state"`
 	Hidden      bool          `json:"hidden"`
 	Note        string        `json:"note,omitempty"`
@@ -166,4 +167,47 @@ type AdminReply struct {
 	Thinking   *int      `json:"thinking_tokens"`
 	Attempts   int       `json:"attempts"`
 	At         time.Time `json:"at"`
+}
+
+// AccountsView is GET /admin/model-check/accounts.
+type AccountsView struct {
+	Since    time.Time        `json:"since"` // the requests are counted from here
+	Accounts []AccountView    `json:"accounts"`
+	Shapes   map[string][]int `json:"shapes"`            // the library's 355 counts of every name that the newest tests speak of
+	Busy     bool             `json:"busy"`              // some run is open: no other test can start
+	Testing  int64            `json:"testing,omitempty"` // the account that is under test
+}
+
+type AccountView struct {
+	ID       int64          `json:"id"`
+	Name     string         `json:"name"`
+	Platform string         `json:"platform"`
+	Plan     string         `json:"plan,omitempty"`
+	Serving  bool           `json:"serving"` // customers may be sent to it
+	Models   []AccountModel `json:"models"`
+	Tests    []AccountTest  `json:"tests"` // newest first; only the newest has its numbers
+}
+
+type AccountModel struct {
+	Name     string `json:"name"`
+	Requests int    `json:"requests"` // from customers
+}
+
+type AccountTest struct {
+	ID      int64           `json:"id"`
+	At      time.Time       `json:"at"`
+	Results []AccountResult `json:"results"`
+}
+
+type AccountResult struct {
+	Model      string  `json:"model"`
+	Look       Look    `json:"look"`
+	Entry      string  `json:"entry"`
+	Confidence float64 `json:"confidence"` // for Entry
+	Closest    string  `json:"closest,omitempty"`
+	ClosestBy  float64 `json:"closest_by"`
+	Rounds     int     `json:"rounds"`
+	Numbers    int     `json:"numbers"`
+	Now        []int   `json:"now,omitempty"` // how often each number from 1 to 355 came
+	Stop       Stop    `json:"stop,omitempty"`
 }

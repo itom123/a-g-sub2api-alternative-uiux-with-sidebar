@@ -144,7 +144,7 @@ func adminRun(r *Run) AdminRun {
 		return view
 	}
 	view.ID, view.Kind, view.State, view.Hidden = r.ID, r.Kind, r.State, r.Hidden
-	view.Note, view.DueAt = r.Note, r.DueAt
+	view.Account, view.Note, view.DueAt = r.Account(), r.Note, r.DueAt
 	view.StartedAt, view.FinishedAt = r.StartedAt, r.FinishedAt
 	view.TestVersion = r.TestVersion
 	view.Results = make([]AdminResult, 0, len(r.Results))

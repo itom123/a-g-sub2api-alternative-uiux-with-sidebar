@@ -350,7 +350,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	handlerTelegramHandler := handler.NewTelegramHandler(telegramService)
 	engagementService := engagement.ProvideService(db)
 	engagementHandler := handler.ProvideEngagementHandler(engagementService)
-	modelcheckService := modelcheck.ProvideService(db, configConfig, settingRepository, settingService, accountRepository, concurrencyService, gatewayService, telegramService)
+	modelcheckService := modelcheck.ProvideService(db, configConfig, settingRepository, settingService, accountRepository, concurrencyService, gatewayService, openAIGatewayService, telegramService)
 	modelcheckHandler := handler.ProvideModelCheckHandler(modelcheckService)
 	broker := harness.Provide(db, redisClient, apiKeyService, client)
 	idempotencyCleanupService := service.ProvideIdempotencyCleanupService(idempotencyRepository, configConfig)

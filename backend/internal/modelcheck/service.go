@@ -28,7 +28,8 @@ const (
 	syncRetry  = 6 * time.Hour // after the fork could not be reached
 	weeksShown = 26
 	runsShown  = 30
-	savedShown = 12 // rounds of ours that newer library data must still recognise
+	pastShown  = 26 * 7 * 24 * time.Hour // tests of single accounts
+	savedShown = 12                      // rounds of ours that newer library data must still recognise
 
 	settingLibrary = "model_check_library" // SyncState as JSON
 )
@@ -47,6 +48,8 @@ type Deps struct {
 	Visible  func(ctx context.Context) bool
 	// Room says whether an account that may answer this model for this group is free enough.
 	Room func(ctx context.Context, groupID int64, model string) (bool, error)
+	// Accounts gives the test of single accounts its way around the choice of an account.
+	Accounts Accounts
 	// Names lists the models that a key of this group may ask for.
 	Names func(ctx context.Context, groupID int64) []string
 	// Tell sends a message to the administrators. render gets the language, "zh" or "en".
@@ -140,7 +143,13 @@ func (s *Service) pass(ctx context.Context) {
 		return
 	}
 	due, sync := s.due(ctx, cfg), cfg.Enabled && s.syncDue(ctx)
-	if open == nil && !due && !sync {
+	var account []Choice
+	if open == nil && !due {
+		if account, err = s.nextAccount(ctx, cfg); err != nil {
+			s.warn(ctx, "model_check_accounts_failed", err)
+		}
+	}
+	if open == nil && !due && !sync && account == nil {
 		return
 	}
 	lock, err := s.Store.Lock(ctx)
@@ -160,12 +169,29 @@ func (s *Service) pass(ctx context.Context) {
 			return
 		}
 	}
-	if open != nil {
-		s.work(ctx, lock, cfg, open)
+	if open == nil && sync {
+		s.sync(ctx)
 		return
 	}
-	if sync {
-		s.sync(ctx)
+	if open == nil && account != nil {
+		if open, err = s.planAccount(ctx, cfg, account); err != nil {
+			s.warn(ctx, "model_check_plan_failed", err)
+			return
+		}
+	}
+	if open != nil {
+		s.work(ctx, lock, cfg, open)
+	}
+	if account != nil {
+		s.hurry() // the next account need not wait for the next minute
+	}
+}
+
+// hurry makes the next look at the plan happen at once.
+func (s *Service) hurry() {
+	select {
+	case s.wake <- struct{}{}:
+	default:
 	}
 }
 
@@ -241,12 +267,19 @@ func (s *Service) work(ctx context.Context, lock *Lock, cfg Config, run *Run) {
 			s.tell(endCtx, ended)
 		}
 	}
-	key, err := s.Store.Key(runCtx, cfg.KeyID)
-	if err != nil {
-		if ctx.Err() == nil {
-			end(Failed, err.Error())
+	r := &runner{run: run, store: s.Store, now: s.Now, sleep: s.Sleep, log: s.Log}
+	if id := run.Account(); id != 0 {
+		s.forAccount(r, id)
+	} else {
+		key, err := s.Store.Key(runCtx, cfg.KeyID)
+		if err != nil {
+			if ctx.Err() == nil {
+				end(Failed, err.Error())
+			}
+			return
 		}
-		return
+		r.client, r.baseURL, r.key, r.lanes = s.Client, s.BaseURL, key.Secret, weekLanes
+		r.room = func(ctx context.Context, model string) (bool, error) { return s.Room(ctx, key.GroupID, model) }
 	}
 	lib, err := s.Books.Current()
 	if err != nil {
@@ -269,12 +302,8 @@ func (s *Service) work(ctx context.Context, lock *Lock, cfg Config, run *Run) {
 		_ = guard(s.Log, func() error { s.watch(runCtx, lock, run.ID, cancel); return nil })
 	}()
 
-	r := &runner{
-		run: run, store: s.Store, lib: lib, purse: newPurse(run, spent), client: s.Client, baseURL: s.BaseURL, key: key.Secret,
-		room: func(ctx context.Context, model string) (bool, error) { return s.Room(ctx, key.GroupID, model) },
-		now:  s.Now, sleep: s.Sleep, log: s.Log,
-	}
-	s.Log.Info("model_check_run", "run", run.ID, "kind", run.Kind, "models", len(run.Models))
+	r.lib, r.purse = lib, newPurse(run, spent)
+	s.Log.Info("model_check_run", "run", run.ID, "kind", run.Kind, "account", run.Account(), "models", len(run.Models))
 	err = r.all(runCtx)
 	switch {
 	case ctx.Err() != nil: // the server stops; the run stays open
@@ -373,10 +402,7 @@ func (s *Service) RunNow(ctx context.Context, model string) error {
 	if err := s.Store.Create(ctx, run); err != nil {
 		return err
 	}
-	select {
-	case s.wake <- struct{}{}:
-	default:
-	}
+	s.hurry()
 	return nil
 }
 

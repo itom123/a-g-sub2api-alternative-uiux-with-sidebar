@@ -26,6 +26,7 @@ type modelCheckHTTPTestBackend struct {
 	adminErr       error
 	adminDetail    *AdminDetail
 	adminDetailErr error
+	accountErr     error
 	configErr      error
 	runErr         error
 	stopErr        error
@@ -40,6 +41,7 @@ type modelCheckHTTPTestBackend struct {
 	stopCalls        int
 	hiddenCalls      int
 	adminDetailCalls int
+	accountCalls     int
 }
 
 func newModelCheckHTTPTestBackend() *modelCheckHTTPTestBackend {
@@ -86,6 +88,16 @@ func (f *modelCheckHTTPTestBackend) SetConfig(context.Context, Config) error {
 func (f *modelCheckHTTPTestBackend) RunNow(context.Context, string) error {
 	f.runCalls++
 	return f.runErr
+}
+
+func (f *modelCheckHTTPTestBackend) AccountsPage(context.Context) (*AccountsView, error) {
+	f.accountCalls++
+	return &AccountsView{Accounts: []AccountView{}}, f.accountErr
+}
+
+func (f *modelCheckHTTPTestBackend) RunAccount(context.Context, int64) error {
+	f.accountCalls++
+	return f.accountErr
 }
 
 func (f *modelCheckHTTPTestBackend) StopRun(context.Context) error {
@@ -188,6 +200,8 @@ func TestEveryAdminAddressRequiresAdministrator(t *testing.T) {
 		{http.MethodPost, "/admin/model-check/stop", ""},
 		{http.MethodPut, "/admin/model-check/runs/1", `{"hidden":true}`},
 		{http.MethodGet, "/admin/model-check/runs/1", ""},
+		{http.MethodGet, "/admin/model-check/accounts", ""},
+		{http.MethodPost, "/admin/model-check/accounts/1/run", ""},
 	}
 	for _, route := range paths {
 		w := serveModelCheckHTTPTest(t, newModelCheckHTTPTestBackend(), false, true, route.method, route.path, strings.NewReader(route.body))

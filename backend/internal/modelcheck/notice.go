@@ -17,6 +17,10 @@ var outcomeWords = map[fingerprint.Outcome][2]string{
 
 // tell reports a run that failed or was skipped, and every model that is not a match. A clean run is not worth a message.
 func (s *Service) tell(ctx context.Context, r *Run) {
+	if r.Account() != 0 {
+		s.tellAccount(ctx, r)
+		return
+	}
 	if r.State == Stopped || r.State == Finished && !strange(r) {
 		return
 	}
@@ -54,22 +58,26 @@ func runNotice(lang string, r *Run) string {
 		return b.String()
 	}
 	for _, res := range r.Results {
-		if res.Outcome == fingerprint.Match && res.Stop == "" {
-			continue
+		if res.Outcome != fingerprint.Match || res.Stop != "" {
+			_, _ = b.WriteString("\n" + res.Model + ": " + resultWords(lang, res))
 		}
-		words := []string{}
-		if w, ok := outcomeWords[res.Outcome]; ok {
-			words = append(words, say(lang, w[0], w[1]))
-		}
-		if res.Closest != "" && res.Closest != res.Entry {
-			words = append(words, fmt.Sprintf("%s %s %s", say(lang, "更像", "closer to"), res.Closest, percent(res.ClosestBy)))
-		}
-		if res.Stop != "" {
-			words = append(words, say(lang, "提前停止: ", "stopped early: ")+string(res.Stop))
-		}
-		fmt.Fprintf(&b, "\n%s: %s", res.Model, strings.Join(words, say(lang, "，", ", ")))
 	}
 	return b.String()
+}
+
+// resultWords says what is strange about a result.
+func resultWords(lang string, res Result) string {
+	words := []string{}
+	if w, ok := outcomeWords[res.Outcome]; ok {
+		words = append(words, say(lang, w[0], w[1]))
+	}
+	if res.Closest != "" && res.Closest != res.Entry {
+		words = append(words, fmt.Sprintf("%s %s %s", say(lang, "更像", "closer to"), res.Closest, percent(res.ClosestBy)))
+	}
+	if res.Stop != "" {
+		words = append(words, say(lang, "提前停止: ", "stopped early: ")+string(res.Stop))
+	}
+	return strings.Join(words, say(lang, "，", ", "))
 }
 
 // percent never says 0 or 100: the match is statistical.

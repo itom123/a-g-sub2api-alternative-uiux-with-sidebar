@@ -25,6 +25,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/modelcheck/fingerprint"
 	"github.com/Wei-Shaw/sub2api/internal/modelcheck/library"
 	"github.com/Wei-Shaw/sub2api/internal/modelcheck/quiz"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -67,6 +68,7 @@ func testDB(t *testing.T) *sql.DB {
 	}
 	_, err = db.Exec(`CREATE TABLE users (id BIGINT PRIMARY KEY, role TEXT, status TEXT, deleted_at TIMESTAMPTZ);
 		CREATE TABLE api_keys (id BIGINT PRIMARY KEY, user_id BIGINT, name TEXT, key TEXT, group_id BIGINT, status TEXT, expires_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ);
+		CREATE TABLE usage_logs (account_id BIGINT, requested_model TEXT, api_key_id BIGINT, created_at TIMESTAMPTZ);
 		INSERT INTO users VALUES (1,'admin','active'), (2,'user','active');
 		INSERT INTO api_keys VALUES (7,1,'weekly check','internal',3,'active'), (8,2,'a customer','other',3,'active'), (9,1,'old','old',3,'disabled'), (10,1,'no group','x',NULL,'active')`)
 	require.NoError(t, err)
@@ -208,6 +210,7 @@ type house struct {
 	settings *memorySettings
 	now      time.Time
 	room     func(model string) bool
+	accounts Accounts // nil: none to test
 
 	mu   sync.Mutex
 	told []string
@@ -247,7 +250,8 @@ func (h *house) service() *Service {
 			require.EqualValues(h.t, 3, group)
 			return h.room(model), nil
 		},
-		Names: func(context.Context, int64) []string { return nil },
+		Accounts: h.accounts,
+		Names:    func(context.Context, int64) []string { return nil },
 		Tell: func(_ context.Context, render func(string) string) {
 			h.mu.Lock()
 			defer h.mu.Unlock()
@@ -473,9 +477,19 @@ func TestStopAndRunNow(t *testing.T) {
 	require.Error(t, s.RunNow(t.Context(), " "))
 	require.NoError(t, s.RunNow(t.Context(), "deepseek-flash"))
 	require.ErrorIs(t, s.RunNow(t.Context(), "claude-opus-5-6"), ErrBusy)
+	stopped := make(chan struct{})
 	h.gate.after = func(total int) {
 		if total == 5 {
-			require.NoError(t, s.StopRun(t.Context()))
+			assert.NoError(t, s.StopRun(t.Context()))
+			close(stopped)
+		}
+	}
+	h.gate.onAsk = func(*http.Request) { // later requests wait, so that they cannot all be answered before the stop
+		h.gate.mu.Lock()
+		late := h.gate.total > 5
+		h.gate.mu.Unlock()
+		if late {
+			<-stopped
 		}
 	}
 	s.pass(t.Context())

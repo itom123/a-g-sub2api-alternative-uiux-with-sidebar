@@ -29,6 +29,8 @@ type Choice struct {
 	Model  string `json:"model"`
 	Effort string `json:"effort"`          // for the questions; the numbers always run at low effort
 	Entry  string `json:"entry,omitempty"` // library entry, when the name does not say it
+	// Account is set only in the run of one account, never in the plan.
+	Account int64 `json:"account,omitempty"`
 }
 
 // SettingConfig is the key of Config in the settings table. The public model status reads key_id from it to leave our
@@ -78,6 +80,9 @@ func (c *Config) Check() error {
 			return fmt.Errorf("%s is in the list twice", m.Model)
 		}
 		seen[m.Model] = true
+		if m.Account != 0 {
+			return errors.New("the plan names models, not accounts")
+		}
 		if !slices.Contains(Efforts, m.Effort) {
 			return fmt.Errorf("%s has no valid effort", m.Model)
 		}

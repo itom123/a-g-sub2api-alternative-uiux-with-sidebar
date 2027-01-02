@@ -156,10 +156,62 @@ func (s Store) Get(ctx context.Context, id int64) (*Run, error) {
 }
 
 // Ended returns the newest ended runs with their results but without drawings, newest first. With public it leaves out single runs and hidden
-// weeks: what customers may see.
+// weeks: what customers may see. The runs of single accounts are never in it; OfAccounts has them.
 func (s Store) Ended(ctx context.Context, public bool, limit int) ([]*Run, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+runColumns+` FROM model_check_runs
-		WHERE state NOT IN ('queued','running') AND (NOT $1 OR (kind = 'weekly' AND NOT hidden)) ORDER BY due_at DESC, id DESC LIMIT $2`, public, limit)
+	return s.list(ctx, `models->0->'account' IS NULL AND (NOT $1 OR (kind = 'weekly' AND NOT hidden)) ORDER BY due_at DESC, id DESC LIMIT $2`, public, limit)
+}
+
+// OfAccounts returns the ended runs of single accounts since a time, without drawings, newest first.
+func (s Store) OfAccounts(ctx context.Context, since time.Time) ([]*Run, error) {
+	return s.list(ctx, `models->0->'account' IS NOT NULL AND created_at >= $1 ORDER BY id DESC`, since)
+}
+
+// Tested says when the newest run of each account was made, whatever came of it.
+func (s Store) Tested(ctx context.Context) (map[int64]time.Time, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT (models->0->>'account')::bigint, MAX(created_at) FROM model_check_runs WHERE models->0->'account' IS NOT NULL GROUP BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	tested := map[int64]time.Time{}
+	for rows.Next() {
+		var id int64
+		var at time.Time
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		tested[id] = at
+	}
+	return tested, rows.Err()
+}
+
+// Traffic counts what customers asked each account since a time, for each of these models. Requests with our own key do
+// not count.
+func (s Store) Traffic(ctx context.Context, since time.Time, models []string, ownKey int64) (map[int64]map[string]int, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT account_id, requested_model, COUNT(*) FROM usage_logs
+		WHERE created_at >= $1 AND requested_model = ANY($2) AND api_key_id <> $3 GROUP BY 1, 2`, since, pq.Array(models), ownKey)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	traffic := map[int64]map[string]int{}
+	for rows.Next() {
+		var id int64
+		var model string
+		var n int
+		if err := rows.Scan(&id, &model, &n); err != nil {
+			return nil, err
+		}
+		if traffic[id] == nil {
+			traffic[id] = map[string]int{}
+		}
+		traffic[id][model] = n
+	}
+	return traffic, rows.Err()
+}
+
+func (s Store) list(ctx context.Context, which string, args ...any) ([]*Run, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+runColumns+` FROM model_check_runs WHERE state NOT IN ('queued','running') AND `+which, args...)
 	if err != nil {
 		return nil, err
 	}
