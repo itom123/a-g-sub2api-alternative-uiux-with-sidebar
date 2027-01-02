@@ -18,6 +18,7 @@ const ChristmasSnow = defineAsyncComponent(() => import('@/components/seasonal/C
 useChristmasTimer()
 const SIGN_IN_ROUTES = new Set(['Login', 'Register', 'EmailVerify', 'ForgotPassword', 'ResetPassword'])
 const LoginReminder = defineAsyncComponent(() => import('@/features/account-login/LoginReminder.vue'))
+const CheckWarning = defineAsyncComponent(() => import('@/features/model-check/admin/CheckWarning.vue'))
 const HarnessInbox = defineAsyncComponent(() => import('@/components/harness/HarnessInbox.vue'))
 const router = useRouter()
 const route = useRoute()
@@ -210,6 +211,7 @@ onMounted(async () => {
   <Toast />
   <AnnouncementPopup />
   <LoginReminder v-if="authStore.isAuthenticated && authStore.isAdmin && route.path.startsWith('/admin') && !adminComplianceStore.shouldShow" />
+  <CheckWarning v-if="authStore.isAuthenticated && authStore.isAdmin && route.path.startsWith('/admin') && !adminComplianceStore.shouldShow" />
   <HarnessInbox v-if="authStore.harnessOwnerId" />
   <AdminComplianceDialog />
 </template>

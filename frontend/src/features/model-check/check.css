@@ -199,6 +199,13 @@
 :root body .check-effect:not(#ag) { margin: 0; padding: var(--ag-space-04) var(--ag-pad-room); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; }
 :root body .check-effect[role='alert']:not(#ag) { display: flex; align-items: center; justify-content: center; gap: var(--ag-gap-icon); color: var(--ag-crit-ink) !important; font-weight: 600; }
 :root body .check-plan-label:not(#ag) { display: none; margin-bottom: var(--ag-gap-help); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* The accounts: a mark to choose, the name, how often, and when next. */
+.check-plan[data-accounts] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.3fr) max-content; }
+:root body .check-plan[data-accounts] > li:first-child:not(#ag) { border-top: 0 !important; }
+.check-every { display: grid; grid-template-columns: minmax(48px, 1fr) minmax(96px, 1fr); gap: var(--ag-gap-wall); }
+.check-pick { display: flex; align-items: center; gap: var(--ag-space-05); min-width: 0; min-height: var(--ag-size-lg); cursor: pointer; }
+.check-pick > input { flex: none; }
+:root body .check-state:not(#ag) { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--ag-gap-icon); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .check-tally { display: inline-flex; gap: var(--ag-space-05); }
 .check-tally > span { display: inline-flex; align-items: center; gap: var(--ag-gap-icon); font-variant-numeric: tabular-nums; }
 @media (max-width: 767px) {
@@ -208,4 +215,5 @@
   :root body .check-plan > li:not(#ag) { row-gap: var(--ag-space-03); padding-block: var(--ag-space-05); }
   .check-plan > li > b { grid-column: 1; }
   .check-plan > li > :last-child { grid-area: 1 / 2; justify-self: end; }
+  .check-plan[data-accounts] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

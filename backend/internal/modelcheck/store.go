@@ -161,9 +161,16 @@ func (s Store) Ended(ctx context.Context, public bool, limit int) ([]*Run, error
 	return s.list(ctx, `models->0->'account' IS NULL AND (NOT $1 OR (kind = 'weekly' AND NOT hidden)) ORDER BY due_at DESC, id DESC LIMIT $2`, public, limit)
 }
 
-// OfAccounts returns the ended runs of single accounts since a time, without drawings, newest first.
-func (s Store) OfAccounts(ctx context.Context, since time.Time) ([]*Run, error) {
-	return s.list(ctx, `models->0->'account' IS NOT NULL AND created_at >= $1 ORDER BY id DESC`, since)
+// OfAccounts returns the newest ended runs of every single account, without drawings, newest first.
+func (s Store) OfAccounts(ctx context.Context, each int) ([]*Run, error) {
+	return s.list(ctx, `id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY models->0->>'account' ORDER BY id DESC) AS place FROM model_check_runs
+		WHERE models->0->'account' IS NOT NULL AND state NOT IN ('queued','running')) newest WHERE place <= $1) ORDER BY id DESC`, each)
+}
+
+// Forget deletes the runs of single accounts from before a time. An account can be tested every hour, and each reply is kept.
+func (s Store) Forget(ctx context.Context, before time.Time) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM model_check_runs WHERE models->0->'account' IS NOT NULL AND state NOT IN ('queued','running') AND created_at < $1`, before)
+	return err
 }
 
 // Tested says when the newest run of each account was made, whatever came of it.

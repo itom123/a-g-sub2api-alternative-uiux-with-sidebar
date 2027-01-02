@@ -2,10 +2,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ModelCheckAccount, ModelCheckAccountResult, ModelCheckAccountsView, ModelCheckAccountTest, ModelCheckAdminView } from '@/api/admin/modelCheck'
+import type { ModelCheckAccount, ModelCheckAccountResult, ModelCheckAccountsView, ModelCheckAccountTest, ModelCheckAdminView, ModelCheckWarning } from '@/api/admin/modelCheck'
 import type { ModelCheckMarkState, ModelCheckPage, ModelCheckResult, ModelCheckWeek, ModelCheckWeekModel } from '@/api/modelCheck'
 import CheckAccounts from '../admin/CheckAccounts.vue'
 import CheckAdmin from '../admin/CheckAdmin.vue'
+import CheckSchedule from '../admin/CheckSchedule.vue'
+import CheckWarning from '../admin/CheckWarning.vue'
 import { adminMessages } from '../admin/messages'
 import { endOf, endsOf, lineKey, ofAccount, ofWeek, seen, summary } from '../board'
 import CheckResults from '../CheckResults.vue'
@@ -13,15 +15,16 @@ import { checkMessages } from '../messages'
 import ModelCheckPageView from '../ModelCheckPage.vue'
 import { NUMBERS, percent, shape, signed } from '../shape'
 
-const api = vi.hoisted(() => ({ page: vi.fn(), week: vi.fn(), detail: vi.fn(), admin: vi.fn(), save: vi.fn(), run: vi.fn(), stop: vi.fn(), hide: vi.fn(), run_detail: vi.fn(), accounts: vi.fn(), test: vi.fn(), retest: vi.fn() }))
+const api = vi.hoisted(() => ({ page: vi.fn(), week: vi.fn(), detail: vi.fn(), admin: vi.fn(), save: vi.fn(), run: vi.fn(), stop: vi.fn(), hide: vi.fn(), run_detail: vi.fn(), accounts: vi.fn(), test: vi.fn(), retest: vi.fn(), plan: vi.fn(), warnings: vi.fn() }))
 const auth = vi.hoisted(() => ({ isAdmin: false }))
 vi.mock('@/api/modelCheck', () => ({ getModelCheck: api.page, getModelCheckWeek: api.week, getModelCheckDetail: api.detail }))
-vi.mock('@/api/admin/modelCheck', () => ({ getAdminModelCheck: api.admin, updateModelCheckConfig: api.save, runModelCheckModel: api.run, stopModelCheck: api.stop, setModelCheckRunHidden: api.hide, getModelCheckAdminDetail: api.run_detail, getModelCheckAccounts: api.accounts, getModelCheckAccountTest: api.test, runModelCheckAccount: api.retest }))
+vi.mock('@/api/admin/modelCheck', () => ({ getAdminModelCheck: api.admin, updateModelCheckConfig: api.save, runModelCheckModel: api.run, stopModelCheck: api.stop, setModelCheckRunHidden: api.hide, getModelCheckAdminDetail: api.run_detail, getModelCheckAccounts: api.accounts, getModelCheckAccountTest: api.test, runModelCheckAccounts: api.retest, updateModelCheckAccountPlan: api.plan, getModelCheckWarnings: api.warnings }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
 const app = vi.hoisted(() => ({ showError: vi.fn(), showSuccess: vi.fn(), fetchPublicSettings: vi.fn() }))
-const router = vi.hoisted(() => ({ replace: vi.fn() }))
+const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }))
+const route = vi.hoisted(() => ({ query: {} as Record<string, string> }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => app }))
-vi.mock('vue-router', () => ({ useRouter: () => router }))
+vi.mock('vue-router', () => ({ useRouter: () => router, useRoute: () => route }))
 vi.mock('@/components/layout/AppLayout.vue', () => ({ default: { template: '<main><slot /></main>' } }))
 
 const IDS = ['order', 'liars', 'chain', 'pack', 'trace', 'calls', 'tour', 'slide', 'lamps', 'words', 'choose', 'chinese']
@@ -46,7 +49,7 @@ const mouse = (wrapper: View, selector: string, type: string, place = 0) => poin
 /** jsdom has no pointer events of its own. */
 function pointer(target: EventTarget, type: string, pointerType: string, x = 0, y = 0) { target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }), { pointerType })); return nextTick() }
 
-beforeEach(() => { vi.clearAllMocks(); auth.isAdmin = false })
+beforeEach(() => { vi.clearAllMocks(); auth.isAdmin = false; route.query = {} })
 
 describe('the figures', () => {
   it('never says 0% or 100%', () => {
@@ -289,10 +292,10 @@ describe('the page', () => {
 describe('the accounts', () => {
   const result = (name: string, look: ModelCheckAccountResult['look'], more: Partial<ModelCheckAccountResult> = {}): ModelCheckAccountResult => ({ model: name, look, entry: name, confidence: 0.97, closest: look === 'other' ? 'small' : name, closest_by: 0.99, rounds: 1, numbers: 900, now: counts(look === 'other' ? 250 : 100), ...more })
   const test = (id: number, at: string, look: ModelCheckAccountResult['look']): ModelCheckAccountTest => ({ id, at, results: [result('large', look), result('middle', look)] })
-  const account = (id: number, more: Partial<ModelCheckAccount> = {}): ModelCheckAccount => ({ id, name: `Account ${id}`, platform: 'openai', plan: 'Plus', serving: true, daily: false, models: [{ name: 'large', requests: 100 }, { name: 'middle', requests: 0 }], tests: [], ...more })
+  const account = (id: number, more: Partial<ModelCheckAccount> = {}): ModelCheckAccount => ({ id, name: `Account ${id}`, platform: 'openai', plan: 'Plus', serving: true, strange: false, hours: 168, models: [{ name: 'large', requests: 100 }, { name: 'middle', requests: 0 }], tests: [], ...more })
   const view = (more: Partial<ModelCheckAccountsView> = {}): ModelCheckAccountsView => ({
-    since: '2027-01-12T00:00:00Z', busy: false, shapes: { large: counts(100), middle: counts(180), small: counts(250) },
-    accounts: [account(1, { tests: [test(12, '2027-01-19T12:00:00Z', 'same')] }), account(2, { daily: true, models: [{ name: 'large', requests: 300 }, { name: 'middle', requests: 0 }], tests: [test(13, '2027-01-19T12:00:00Z', 'other'), test(11, '2027-01-12T12:00:00Z', 'same')] }), account(3, { serving: false, plan: undefined }), account(4, { platform: 'anthropic' })], ...more,
+    since: '2027-01-12T00:00:00Z', busy: false, plan: { enabled: true, every: 168, strange: 24, own: {} }, shapes: { large: counts(100), middle: counts(180), small: counts(250) },
+    accounts: [account(1, { tests: [test(12, '2027-01-19T12:00:00Z', 'same')] }), account(2, { strange: true, hours: 24, next_at: '2027-01-20T12:00:00Z', models: [{ name: 'large', requests: 300 }, { name: 'middle', requests: 0 }], tests: [test(13, '2027-01-19T12:00:00Z', 'other'), test(11, '2027-01-12T12:00:00Z', 'same')] }), account(3, { serving: false, plan: undefined }), account(4, { platform: 'anthropic' })], ...more,
   })
   const open = async (more: Partial<ModelCheckAccountsView> = {}) => { api.accounts.mockResolvedValue(view(more)); const wrapper = mount(CheckAccounts, options()); await flushPromises(); return wrapper }
   const rooms = (wrapper: View) => wrapper.findAll('.check-accounts > button')
@@ -301,7 +304,7 @@ describe('the accounts', () => {
   it('says at once how much of the work went to accounts that answer with another model', async () => {
     const wrapper = await open()
     expect(wrapper.get('[data-testid=model-check-share]').text()).toBe('过去 7 天，60% 的请求由不一致的账号回答')
-    expect(rooms(wrapper).map(room => room.text())).toEqual(['Account 12/2Plus', 'Account 20/2Plus · 每天测试', 'Account 3–不接客户'])
+    expect(rooms(wrapper).map(room => room.text())).toEqual(['Account 12/2Plus', 'Account 20/2Plus', 'Account 3–不接客户'])
     expect(wrapper.findAll('.check-wire')).toHaveLength(4)
     expect((await open({ accounts: [account(1, { tests: [test(12, '2027-01-19T12:00:00Z', 'same')] })] })).get('[data-testid=model-check-share]').text()).toBe('每个测过的账号都一致')
     const unused = account(2, { models: [{ name: 'large', requests: 0 }, { name: 'middle', requests: 0 }], tests: [test(12, '2027-01-19T12:00:00Z', 'other')] })
@@ -356,7 +359,7 @@ describe('the accounts', () => {
   it('keeps the chosen account when another one leaves the list', async () => {
     vi.useFakeTimers()
     try {
-      const wrapper = await open({ busy: true, testing: 3 })
+      const wrapper = await open({ busy: true })
       await rooms(wrapper)[1]!.trigger('click')
       api.accounts.mockResolvedValue(view({ accounts: view().accounts.slice(1) }))
       await vi.advanceTimersByTimeAsync(10_000)
@@ -364,26 +367,58 @@ describe('the accounts', () => {
       wrapper.unmount()
     } finally { vi.useRealTimers() }
   })
-  it('tests the chosen account now, and says why it cannot', async () => {
+  it('tests the chosen account now, puts it in the queue, and says what it waits for', async () => {
     const wrapper = await open()
     await rooms(wrapper)[1]!.trigger('click')
     expect(press(wrapper).text()).toBe('测试 Account 2')
-    api.accounts.mockResolvedValue(view({ busy: true, testing: 2 }))
+    const stage = (stage: ModelCheckAccount['stage']) => view({ busy: true, accounts: view().accounts.map(one => one.id === 2 ? { ...one, stage, next_at: undefined } : one) })
+    api.accounts.mockResolvedValue(stage('queued'))
     await press(wrapper).trigger('click')
     await flushPromises()
-    expect(api.retest).toHaveBeenCalledWith(2)
-    expect(press(wrapper).text()).toBe('正在测试 Account 2…')
+    expect(api.retest).toHaveBeenCalledWith([2])
+    expect(press(wrapper).text()).toBe('Account 2 · 排队中')
+    expect(rooms(wrapper)[1]!.text()).toContain('排队中')
     expect(press(wrapper).attributes('aria-disabled'), 'the focus stays on it').toBe('true')
     await press(wrapper).trigger('click')
     expect(api.retest).toHaveBeenCalledTimes(1)
+    await rooms(wrapper)[0]!.trigger('click')
+    expect(press(wrapper).attributes('aria-disabled'), 'another account can join the queue').toBeUndefined()
+    api.accounts.mockResolvedValue(stage('waiting'))
+    const waiting = await open({ accounts: stage('waiting').accounts })
+    await rooms(waiting)[1]!.trigger('click')
+    expect(waiting.get('[data-testid=model-check-next]').text()).toContain('有空闲就测试')
     const other = await open()
-    for (const [status, words] of [[400, adminMessages.zh.noRoom], [409, adminMessages.zh.otherRun], [500, adminMessages.zh.accountsFailed]] as const) {
+    for (const [status, words] of [[400, adminMessages.zh.gone], [500, adminMessages.zh.accountsFailed]] as const) {
       api.retest.mockRejectedValueOnce({ status })
       await press(other).trigger('click')
       await flushPromises()
       expect(app.showError).toHaveBeenLastCalledWith(words)
     }
-    wrapper.unmount()
+  })
+  it('says how often the chosen account is tested, and when next', async () => {
+    const next = async (more: Partial<ModelCheckAccount>) => (await open({ accounts: [account(1, more)] })).get('[data-testid=model-check-next]').text()
+    expect(await next({ hours: 168, next_at: '2027-01-20T12:00:00Z' })).toMatch(/^每 7 天测试一次 · 下次 .+/)
+    expect(await next({ hours: 6 })).toBe('每 6 小时测试一次')
+    expect(await next({ hours: 0 })).toBe('不自动测试')
+  })
+  it('opens the account that a warning led to, also of another provider', async () => {
+    api.accounts.mockResolvedValue(view())
+    const wrapper = mount(CheckAccounts, { props: { first: 4 }, ...options() })
+    await flushPromises()
+    expect(press(wrapper).text()).toBe('测试 Account 4')
+    await wrapper.findAll('.check-segment > button')[0]!.trigger('click')
+    expect(press(wrapper).text()).toBe('测试 Account 1')
+    auth.isAdmin = true
+    route.query = { account: '4' }
+    api.page.mockResolvedValue(page())
+    const whole = mount(ModelCheckPageView, options())
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(whole.find('[data-testid=model-check-accounts]').exists()).toBe(true)
+    auth.isAdmin = false
+    const customer = mount(ModelCheckPageView, options())
+    await flushPromises()
+    expect(customer.find('[data-testid=model-check-accounts]').exists()).toBe(false)
   })
   it('reads the page again while a test runs, and stops when it is left', async () => {
     vi.useFakeTimers()
@@ -406,6 +441,114 @@ describe('the accounts', () => {
     await failed.get('[data-testid=empty-retry]').trigger('click')
     await flushPromises()
     expect(rooms(failed)).toHaveLength(3)
+  })
+
+  describe('how often they are tested', () => {
+    const schedule = async (more: Partial<ModelCheckAccountsView> = {}) => { const wrapper = mount(CheckSchedule, { props: { view: view(more) }, ...options() }); await flushPromises(); return wrapper }
+    const save = (wrapper: View) => wrapper.get('button.btn-primary')
+    const numbers = (wrapper: View) => wrapper.findAll<HTMLInputElement>('input[type=number]')
+    const choose = async (wrapper: View, label: string, words: string) => {
+      await wrapper.get(`button[aria-label="${label}"]`).trigger('click')
+      const option = [...document.querySelectorAll<HTMLElement>('[role=option]')].find(one => one.textContent?.trim() === words)!
+      option.click()
+      await nextTick()
+    }
+    it('shows days and hours as they are easiest to read, and how much work the plan is', async () => {
+      const wrapper = await schedule({ plan: { enabled: true, every: 168, strange: 6, own: { 3: 36, 4: 0 } } })
+      expect(numbers(wrapper).map(input => input.element.value)).toEqual(['7', '6', '7', '6', '36', '7'])
+      expect(numbers(wrapper).map(input => input.element.disabled)).toEqual([false, false, true, true, false, true])
+      expect(wrapper.text()).toContain('4 个账号\u00a0· 每周约 34 次测试')
+      await wrapper.get('[data-testid=model-check-accounts-on]').trigger('click')
+      expect(wrapper.get('.check-effect').text()).toBe('不自动测试')
+    })
+    it('saves the time of all accounts and of one', async () => {
+      const wrapper = await schedule()
+      expect(save(wrapper).attributes('disabled')).toBeDefined()
+      await numbers(wrapper)[0]!.setValue('3')
+      await choose(wrapper, 'Account 1 的频率', '单独设置')
+      await numbers(wrapper)[2]!.setValue('12')
+      await choose(wrapper, 'Account 3 的频率', '不自动测试')
+      await save(wrapper).trigger('click')
+      await flushPromises()
+      expect(api.plan).toHaveBeenCalledWith({ enabled: true, every: 72, strange: 24, own: { 1: 288, 3: 0 } })
+      expect(wrapper.emitted('changed')).toHaveLength(1)
+      expect(save(wrapper).attributes('disabled')).toBeDefined()
+    })
+    it('refuses what is no time, and keeps what was typed while the page is read again', async () => {
+      const wrapper = await schedule()
+      for (const wrong of ['', '0', '1.5', '91']) {
+        await numbers(wrapper)[0]!.setValue(wrong)
+        expect(wrapper.get('[role=alert]').text(), wrong).toContain('90 天')
+        expect(save(wrapper).attributes('disabled')).toBeDefined()
+      }
+      await numbers(wrapper)[0]!.setValue('5')
+      await wrapper.setProps({ view: view({ busy: true }) })
+      expect(numbers(wrapper)[0]!.element.value).toBe('5')
+      expect(save(wrapper).attributes('disabled')).toBeUndefined()
+    })
+    it('tests the accounts that were chosen', async () => {
+      const wrapper = await schedule(), test = wrapper.get('[data-testid=model-check-test-chosen]')
+      expect(test.text()).toBe('选择账号来测试')
+      expect(test.attributes('disabled')).toBeDefined()
+      const marks = wrapper.findAll('input[type=checkbox]')
+      await marks[0]!.setValue(true)
+      await marks[3]!.setValue(true)
+      expect(test.text()).toBe('现在测试 2 个')
+      await test.trigger('click')
+      await flushPromises()
+      expect(api.retest).toHaveBeenCalledWith([1, 4])
+      expect(test.text()).toBe('选择账号来测试')
+      await wrapper.setProps({ view: view({ busy: true, accounts: [account(1, { stage: 'testing' })] }) })
+      expect(wrapper.get('input[type=checkbox]').attributes('disabled')).toBeDefined()
+      expect(wrapper.text()).toContain('正在测试')
+    })
+  })
+})
+
+describe('the warning on the admin pages', () => {
+  const other: ModelCheckWarning = { account: 2, name: 'Account 2', kind: 'other', serving: true, models: [{ model: 'large', closest: 'small' }] }
+  const late: ModelCheckWarning = { account: 3, name: 'Account 3', kind: 'late', serving: false, models: [] }
+  const stubs = { BaseDialog: { props: ['show'], emits: ['close'], template: '<div v-if="show" data-test="popout"><slot /><slot name="footer" /></div>' }, Icon: true }
+  const open = async (...list: ModelCheckWarning[]) => {
+    api.warnings.mockResolvedValue(list)
+    const wrapper = mount(CheckWarning, { global: { ...options().global, stubs } })
+    await flushPromises()
+    return wrapper
+  }
+  const popout = (wrapper: View) => wrapper.find('[data-test=popout]')
+  beforeEach(() => localStorage.clear())
+
+  it('says what is wrong, and is quiet when nothing is', async () => {
+    expect(popout(await open()).exists()).toBe(false)
+    const rows = (await open(other, late)).findAll('li').map(row => row.get('.warn-name').text())
+    expect(rows).toEqual(['Account 21 个模型不一致 · 正在接客户', 'Account 3一天没有测成 · 不接客户'])
+  })
+  it('stays away once it was read, until something new is wrong or the same comes back', async () => {
+    const first = await open(other)
+    await first.get('[data-test=popout] > button').trigger('click')
+    expect(popout(first).exists()).toBe(false)
+    expect(popout(await open(other)).exists()).toBe(false)
+    expect(popout(await open(other, late)).exists()).toBe(true)
+    expect(popout(await open({ ...other, models: [...other.models, { model: 'middle', closest: 'small' }] })).exists()).toBe(true)
+    expect(popout(await open()).exists()).toBe(false)
+    expect(popout(await open(other)).exists()).toBe(true)
+  })
+  it('leads to the account', async () => {
+    await (await open(other)).get('li button').trigger('click')
+    expect(router.push).toHaveBeenCalledWith({ path: '/weekly-check', query: { account: 2 } })
+    expect(popout(await open(other)).exists()).toBe(false)
+  })
+  it('never stands over another dialog, and a failed look says nothing', async () => {
+    const overlay = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'modal-overlay' }))
+    expect(popout(await open(other)).exists()).toBe(false)
+    overlay.remove()
+    api.warnings.mockRejectedValueOnce(new Error('down'))
+    const wrapper = mount(CheckWarning, { global: { ...options().global, stubs } })
+    await flushPromises()
+    expect(popout(wrapper).exists()).toBe(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(popout(wrapper).exists(), 'the next look finds it').toBe(true)
   })
 })
 

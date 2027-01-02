@@ -138,10 +138,33 @@ export interface ModelCheckAccount {
   platform: string
   plan?: string
   serving: boolean
-  /** It lately answered with another model, so it is tested every day. */
-  daily: boolean
+  /** It lately looked like another model, so it has the time for that. */
+  strange: boolean
+  /** From one test to the next; 0 when it is never tested by itself. */
+  hours: number
+  next_at?: string
+  /** `queued`: its turn comes. `waiting`: it has no room. */
+  stage?: 'testing' | 'queued' | 'waiting'
+  warning?: ModelCheckWarning
   models: { name: string; requests: number }[]
   tests: ModelCheckAccountTest[]
+}
+
+/** How often the accounts are tested by themselves, in hours. `own`: accounts with a time of their own; 0 is never. */
+export interface ModelCheckAccountPlan {
+  enabled: boolean
+  every: number
+  strange: number
+  own: Record<string, number>
+}
+
+/** An account that needs a look: it looks like another model, its last test brought nothing, or it could not be tested for a day. */
+export interface ModelCheckWarning {
+  account: number
+  name: string
+  kind: 'other' | 'silent' | 'late'
+  serving: boolean
+  models: { model: string; closest: string }[]
 }
 
 /** `shapes`: the library's counts of every name in the newest tests. */
@@ -150,7 +173,7 @@ export interface ModelCheckAccountsView {
   accounts: ModelCheckAccount[]
   shapes: Record<string, number[]>
   busy: boolean
-  testing?: number
+  plan: ModelCheckAccountPlan
 }
 
 export async function getModelCheckAccounts(): Promise<ModelCheckAccountsView> {
@@ -163,6 +186,16 @@ export async function getModelCheckAccountTest(id: number): Promise<{ test: Mode
   return data
 }
 
-export async function runModelCheckAccount(id: number): Promise<void> {
-  await apiClient.post(`/admin/model-check/accounts/${id}/run`)
+/** Puts accounts in front of all others. */
+export async function runModelCheckAccounts(accounts: number[]): Promise<void> {
+  await apiClient.post('/admin/model-check/accounts/run', { accounts })
+}
+
+export async function updateModelCheckAccountPlan(plan: ModelCheckAccountPlan): Promise<void> {
+  await apiClient.put('/admin/model-check/accounts/plan', plan)
+}
+
+export async function getModelCheckWarnings(): Promise<ModelCheckWarning[]> {
+  const { data } = await apiClient.get<ModelCheckWarning[]>('/admin/model-check/accounts/warnings')
+  return data
 }

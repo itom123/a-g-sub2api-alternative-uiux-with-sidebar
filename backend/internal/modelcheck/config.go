@@ -21,7 +21,51 @@ type Config struct {
 	RunBudget   int      `json:"run_budget"`
 	KeyID       int64    `json:"key_id"` // the internal API key
 	// Since is when the plan last changed. A time before it is never made up for.
-	Since time.Time `json:"since"`
+	Since    time.Time   `json:"since"`
+	Accounts AccountPlan `json:"accounts"`
+}
+
+// AccountPlan says how often every single account is tested by itself (owner, 2 January 2027: freely, and each account in
+// its own way).
+type AccountPlan struct {
+	Enabled bool          `json:"enabled"`
+	Every   int           `json:"every"`   // hours from one test of an account to the next
+	Strange int           `json:"strange"` // the same, while the account looks like another model
+	Own     map[int64]int `json:"own"`     // accounts with hours of their own, whatever their result; 0 is never
+}
+
+// hours is the time between two tests of an account, 0 for never.
+func (p AccountPlan) hours(id int64, strange bool) int {
+	own, has := p.Own[id]
+	switch {
+	case !p.Enabled:
+		return 0
+	case has:
+		return own
+	case strange:
+		return p.Strange
+	}
+	return p.Every
+}
+
+// Check says what is wrong with the plan, in words for the administrator.
+func (p *AccountPlan) Check() error {
+	valid := func(hours int) bool { return hours >= 1 && hours <= maxHours }
+	if !valid(p.Every) || !valid(p.Strange) {
+		return fmt.Errorf("the time between two tests must be 1 to %d hours", maxHours)
+	}
+	if len(p.Own) > maxOwn {
+		return fmt.Errorf("at most %d accounts can have a time of their own", maxOwn)
+	}
+	for id, hours := range p.Own {
+		if id <= 0 || hours != 0 && !valid(hours) {
+			return fmt.Errorf("the time of an account must be 0 (never) or 1 to %d hours", maxHours)
+		}
+	}
+	if p.Own == nil {
+		p.Own = map[int64]int{}
+	}
+	return nil
 }
 
 // Choice is one model of the list.
@@ -39,7 +83,7 @@ const SettingConfig = "model_check_config"
 
 // DefaultConfig is the plan that the owner agreed to on 31 December 2026. The weekly run is off until a key is chosen.
 func DefaultConfig() Config {
-	c := Config{Weekday: int(time.Tuesday), Hour: 19, ModelBudget: 150_000, RunBudget: 1_000_000}
+	c := Config{Weekday: int(time.Tuesday), Hour: 19, ModelBudget: 150_000, RunBudget: 1_000_000, Accounts: AccountPlan{Every: 7 * 24, Strange: 24, Own: map[int64]int{}}}
 	for _, m := range []string{"claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6-luna", "deepseek-flash"} {
 		c.Models = append(c.Models, Choice{Model: m, Effort: "high"})
 	}
@@ -54,6 +98,8 @@ const (
 	maxModels      = 13    // as many names as the ring holds
 	maxModelBudget = 1_000_000
 	maxRunBudget   = 5_000_000
+	maxHours       = 90 * 24 // well within pastShown, or the last test would be forgotten before the next one
+	maxOwn         = 500
 	releaseStart   = 21*60 + 20 // minutes of the day, UTC: five minutes for the last answer before the window
 	releaseEnd     = 22*60 + 35
 )

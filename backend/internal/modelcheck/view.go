@@ -173,9 +173,9 @@ type AdminReply struct {
 type AccountsView struct {
 	Since    time.Time        `json:"since"` // the requests are counted from here
 	Accounts []AccountView    `json:"accounts"`
-	Shapes   map[string][]int `json:"shapes"`            // the library's 355 counts of every name that the newest tests speak of
-	Busy     bool             `json:"busy"`              // some run is open: no other test can start
-	Testing  int64            `json:"testing,omitempty"` // the account that is under test
+	Shapes   map[string][]int `json:"shapes"` // the library's 355 counts of every name that the newest tests speak of
+	Busy     bool             `json:"busy"`   // a test runs or is about to: the page reads again soon
+	Plan     AccountPlan      `json:"plan"`
 }
 
 type AccountView struct {
@@ -183,10 +183,34 @@ type AccountView struct {
 	Name     string         `json:"name"`
 	Platform string         `json:"platform"`
 	Plan     string         `json:"plan,omitempty"`
-	Serving  bool           `json:"serving"` // customers may be sent to it
-	Daily    bool           `json:"daily"`   // it lately answered with another model, so it is tested every day
+	Serving  bool           `json:"serving"`           // customers may be sent to it
+	Strange  bool           `json:"strange"`           // it lately looked like another model, so it has the time for that
+	Hours    int            `json:"hours"`             // from one test to the next; 0 when it is never tested by itself
+	NextAt   *time.Time     `json:"next_at,omitempty"` // missing when it has a stage, or is never tested by itself
+	Stage    string         `json:"stage,omitempty"`   // testing; queued: its turn comes; waiting: it has no room
+	Warning  *Warning       `json:"warning,omitempty"`
 	Models   []AccountModel `json:"models"`
 	Tests    []AccountTest  `json:"tests"` // newest first; only the newest has its numbers; AccountTestView gives those of the others
+}
+
+const (
+	WarnOther  = "other"  // it looks like another model
+	WarnSilent = "silent" // its last test brought no result
+	WarnLate   = "late"   // it could not be tested for a day
+)
+
+// Warning is an account that needs a look. GET /admin/model-check/accounts/warnings lists them.
+type Warning struct {
+	Account int64         `json:"account"`
+	Name    string        `json:"name"`
+	Kind    string        `json:"kind"`
+	Serving bool          `json:"serving"`
+	Models  []WarnedModel `json:"models"` // for other: what was asked for, and what it looks like
+}
+
+type WarnedModel struct {
+	Model   string `json:"model"`
+	Closest string `json:"closest"`
 }
 
 type AccountModel struct {

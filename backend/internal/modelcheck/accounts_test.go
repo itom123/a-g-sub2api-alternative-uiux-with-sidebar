@@ -105,9 +105,32 @@ func newAccounts(t *testing.T) (*house, *fakeAccounts) {
 	h.service().pass(t.Context())
 	require.Equal(t, Weekly, h.last().Kind)
 	h.accounts, h.told = f, nil
+	h.plan(func(p *AccountPlan) { p.Enabled = true })
 	h.now = h.now.Add(time.Hour)
 	h.dateRuns()
 	return h, f
+}
+
+// plan changes how often the accounts are tested.
+func (h *house) plan(change func(*AccountPlan)) {
+	s := h.service()
+	cfg, err := s.config(h.t.Context())
+	require.NoError(h.t, err)
+	change(&cfg.Accounts)
+	require.NoError(h.t, s.SetAccountPlan(h.t.Context(), cfg.Accounts))
+}
+
+func (h *house) view() (good, strange, fresh AccountView) {
+	v, err := h.service().AccountsPage(h.t.Context())
+	require.NoError(h.t, err)
+	require.Len(h.t, v.Accounts, 3)
+	return v.Accounts[0], v.Accounts[1], v.Accounts[2]
+}
+
+func (h *house) warnings() []Warning {
+	list, err := h.service().Warnings(h.t.Context())
+	require.NoError(h.t, err)
+	return list
 }
 
 // dateRuns gives the runs the date of the house: the database writes the date of this PC.
@@ -140,12 +163,12 @@ func (h *house) aboutAccounts() (list []string) {
 }
 
 func (h *house) accountRuns() []*Run {
-	runs, err := Store{h.db}.OfAccounts(h.t.Context(), time.Time{})
+	runs, err := Store{h.db}.OfAccounts(h.t.Context(), 100)
 	require.NoError(h.t, err)
 	return runs
 }
 
-func TestEveryAccountIsTestedOnceAWeek(t *testing.T) {
+func TestEveryAccountIsTestedAfterItsTime(t *testing.T) {
 	h, f := newAccounts(t)
 	s := h.service()
 	h.pass(s, 5)
@@ -160,7 +183,7 @@ func TestEveryAccountIsTestedOnceAWeek(t *testing.T) {
 	}
 	require.Equal(t, fingerprint.Match, runs[2].Results[0].Outcome)
 	require.Equal(t, fingerprint.Unconfirmed, runs[1].Results[0].Outcome)
-	require.Equal(t, []string{"Account test: a result changed · strange\nclaude-opus-5-6: not confirmed, closer to " + mismatch + " >99%"}, h.told)
+	require.Equal(t, []string{"Account test warning · strange\nclaude-opus-5-6: not confirmed, closer to " + mismatch + " >99%\nCustomers are sent to this account."}, h.told)
 
 	// Neither the customers' page nor the list of runs takes notice of them.
 	page, err := s.Page(t.Context())
@@ -183,7 +206,7 @@ func TestEveryAccountIsTestedOnceAWeek(t *testing.T) {
 	h.nextWeek()
 	f.other[5] = false
 	h.pass(s, 5)
-	require.Equal(t, []string{"Account test: a result changed · strange\nclaude-opus-5-6: matches again"}, h.aboutAccounts())
+	require.Equal(t, []string{"Account test: matches again · strange\nclaude-opus-5-6: match"}, h.aboutAccounts())
 }
 
 func TestAccountsPage(t *testing.T) {
@@ -237,51 +260,66 @@ func TestAnAccountWithoutRoomKeepsItsTurn(t *testing.T) {
 	h.pass(s, 1)
 	require.EqualValues(t, 4, h.accountRuns()[0].Account())
 
-	// Not while the server takes releases, and not while the weekly run is off.
+	// Not while the server takes releases, and not while the plan of the accounts is off.
 	h.nextWeek()
 	h.pass(s, 1) // the week itself
 	h.now = time.Date(2027, 1, 12, 21, 30, 0, 0, time.UTC)
 	h.pass(s, 1)
 	require.Len(t, h.accountRuns(), 3)
 	h.now = h.now.Add(2 * time.Hour)
-	cfg, err := s.config(t.Context())
-	require.NoError(t, err)
-	cfg.Enabled = false
-	require.NoError(t, s.SetConfig(t.Context(), cfg))
+	h.plan(func(p *AccountPlan) { p.Enabled = false })
 	h.pass(s, 1)
 	require.Len(t, h.accountRuns(), 3)
+	h.plan(func(p *AccountPlan) { p.Enabled = true })
+	h.pass(s, 1)
+	require.Len(t, h.accountRuns(), 4)
 }
 
-func TestRunAccount(t *testing.T) {
+func TestRunAccounts(t *testing.T) {
 	h, f := newAccounts(t)
 	s := h.service()
+	h.plan(func(p *AccountPlan) { p.Enabled = false }) // what is asked for is tested all the same
 	var invalid *Invalid
-	require.ErrorIs(t, s.RunAccount(t.Context(), 99), ErrNotFound)
-	require.ErrorAs(t, s.RunAccount(t.Context(), 7), &invalid)
-	f.full[5] = true
-	require.ErrorAs(t, s.RunAccount(t.Context(), 5), &invalid)
-	f.full[5] = false
-	require.NoError(t, s.RunAccount(t.Context(), 5))
-	v, err := s.AccountsPage(t.Context())
-	require.NoError(t, err)
-	require.True(t, v.Busy)
-	require.EqualValues(t, 5, v.Testing)
-	require.ErrorIs(t, s.RunAccount(t.Context(), 4), ErrBusy)
-	require.ErrorIs(t, s.RunNow(t.Context(), "claude-opus-5-6"), ErrBusy)
-	s.pass(t.Context())
-	require.Len(t, h.accountRuns(), 1)
+	require.ErrorAs(t, s.RunAccounts(t.Context(), []int64{99}), &invalid)
+	require.ErrorAs(t, s.RunAccounts(t.Context(), []int64{5, 7}), &invalid)
+	require.NoError(t, s.RunAccounts(t.Context(), []int64{5}))
+	good, strange, _ := h.view()
+	require.Empty(t, good.Stage)
+	require.Equal(t, "queued", strange.Stage)
+
+	// Another account may be asked for while one is under test, and twice is once.
+	sleep := s.Sleep
+	asked := false
+	s.Sleep = func(ctx context.Context, d time.Duration) {
+		if run, _ := s.Store.Open(t.Context()); !asked && run != nil {
+			asked = true
+			_, strange, _ := h.view()
+			require.Equal(t, "testing", strange.Stage)
+			require.NoError(t, s.RunAccounts(t.Context(), []int64{4, 5}))
+			require.NoError(t, s.RunAccounts(t.Context(), []int64{4}))
+		}
+		sleep(ctx, d)
+	}
+	h.pass(s, 4)
+	require.True(t, asked)
+	runs := h.accountRuns()
+	require.Len(t, runs, 2)
+	require.EqualValues(t, 4, runs[0].Account())
+	require.EqualValues(t, 5, runs[1].Account())
 	require.Len(t, h.told, 1)
 
 	// An account that does not answer is no other model, and an administrator hears about it once.
+	h.now = h.now.Add(time.Minute)
 	f.down[4] = true
-	require.NoError(t, s.RunAccount(t.Context(), 4))
-	s.pass(t.Context())
+	before := f.asked[4]
+	require.NoError(t, s.RunAccounts(t.Context(), []int64{4}))
+	h.pass(s, 2)
 	res := h.accountRuns()[0].Results[0]
 	require.Equal(t, fingerprint.Incomplete, res.Outcome)
 	require.Equal(t, LookUnclear, lookOf(res))
-	require.Equal(t, failuresToStop, f.asked[4])
+	require.Equal(t, failuresToStop, f.asked[4]-before)
 	require.Len(t, h.told, 2)
-	require.True(t, strings.HasPrefix(h.told[1], "Account test: a result changed · good\nclaude-opus-5-6: not completed"), h.told[1])
+	require.True(t, strings.HasPrefix(h.told[1], "Account test warning · good\nclaude-opus-5-6: not completed"), h.told[1])
 
 	// The plan of the week never names an account.
 	cfg := DefaultConfig()
@@ -289,38 +327,154 @@ func TestRunAccount(t *testing.T) {
 	require.ErrorAs(t, s.SetConfig(t.Context(), cfg), &invalid)
 }
 
-func TestAnAccountThatAnswersWithAnotherModelIsTestedEveryDay(t *testing.T) {
+func TestStopEmptiesTheQueue(t *testing.T) {
+	h, _ := newAccounts(t)
+	s := h.service()
+	h.plan(func(p *AccountPlan) { p.Enabled = false })
+	require.ErrorIs(t, s.StopRun(t.Context()), ErrNotFound)
+	require.NoError(t, s.RunAccounts(t.Context(), []int64{4, 5, 6}))
+	require.NoError(t, s.StopRun(t.Context()))
+	h.pass(s, 2)
+	require.Empty(t, h.accountRuns())
+}
+
+// The owner chooses the time for all accounts, for those that look like another model, and for each account alone.
+func TestEachAccountHasItsOwnTime(t *testing.T) {
 	h, f := newAccounts(t)
 	s := h.service()
-	daily := func() bool {
-		v, err := s.AccountsPage(t.Context())
-		require.NoError(t, err)
-		require.False(t, v.Accounts[0].Daily, "the good account waits for its week")
-		return v.Accounts[1].Daily
-	}
+	h.plan(func(p *AccountPlan) { p.Every, p.Strange, p.Own = 48, 6, map[int64]int{6: 0} })
 	h.pass(s, 5)
-	require.Len(t, h.accountRuns(), 3)
-	require.True(t, daily())
-	h.now = h.now.Add(again - time.Hour)
-	h.pass(s, 2)
-	require.Len(t, h.accountRuns(), 3)
+	require.Len(t, h.accountRuns(), 2, "account 6 is never tested by itself")
+	good, strange, fresh := h.view()
+	require.Equal(t, []int{48, 6, 0}, []int{good.Hours, strange.Hours, fresh.Hours})
+	require.Nil(t, fresh.NextAt)
+	require.Empty(t, fresh.Stage)
+	require.WithinDuration(t, h.now.Add(6*time.Hour), *strange.NextAt, time.Hour)
+
+	count := func(hours int) map[int64]int {
+		before, n := len(h.accountRuns()), map[int64]int{}
+		for range hours {
+			h.now = h.now.Add(time.Hour)
+			h.pass(s, 2)
+		}
+		runs := h.accountRuns()
+		for _, r := range runs[:len(runs)-before] {
+			n[r.Account()]++
+		}
+		return n
+	}
+	require.Equal(t, map[int64]int{5: 4}, count(25))
+	// It answers like the others again. One good test is not enough, two are: then it has the time of all.
+	f.other[5] = false
+	require.Equal(t, map[int64]int{5: 2, 4: 1}, count(25))
+	_, strange, _ = h.view()
+	require.Equal(t, 48, strange.Hours)
+	// A time of its own counts whatever the result says.
+	f.other[5] = true
+	h.plan(func(p *AccountPlan) { p.Own = map[int64]int{5: 12, 6: 24} })
+	require.Equal(t, map[int64]int{5: 2, 6: 1}, count(24))
+}
+
+// The setting was stored before the accounts had a plan, and the two parts of it are saved apart.
+func TestThePlanOfTheAccountsIsSavedApart(t *testing.T) {
+	h := newHouse(t, "claude-opus-5-6")
+	s := h.service()
+	var invalid *Invalid
+	for on, stored := range map[bool]string{true: `{"enabled":true,"weekday":5,"hour":23,"key_id":7}`, false: `{"enabled":false,"weekday":5,"hour":23,"key_id":7}`} {
+		require.NoError(t, s.Settings.Set(t.Context(), SettingConfig, stored))
+		cfg, err := s.config(t.Context())
+		require.NoError(t, err)
+		require.Equal(t, AccountPlan{Enabled: on, Every: 168, Strange: 24, Own: map[int64]int{}}, cfg.Accounts)
+	}
+	plan := AccountPlan{Every: 3, Strange: 1, Own: map[int64]int{4: 0, 5: maxHours}}
+	require.NoError(t, s.SetAccountPlan(t.Context(), plan))
+	cfg, err := s.config(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, plan, cfg.Accounts)
+	require.Equal(t, 23, cfg.Hour)
+	cfg.Hour, cfg.Accounts = 20, AccountPlan{}
+	require.NoError(t, s.SetConfig(t.Context(), cfg))
+	cfg, err = s.config(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, plan, cfg.Accounts)
+	require.Equal(t, 20, cfg.Hour)
+	for _, wrong := range []AccountPlan{{}, {Every: 1}, {Every: maxHours + 1, Strange: 1}, {Every: 1, Strange: 1, Own: map[int64]int{4: -1}}, {Every: 1, Strange: 1, Own: map[int64]int{0: 1}}} {
+		require.ErrorAs(t, s.SetAccountPlan(t.Context(), wrong), &invalid)
+	}
+	// A plan that cannot be read is not written over.
+	require.NoError(t, s.Settings.Set(t.Context(), SettingConfig, `{`))
+	require.Error(t, s.SetAccountPlan(t.Context(), plan))
+}
+
+func TestAnAccountThatCannotBeTestedForADayIsReported(t *testing.T) {
+	h, f := newAccounts(t)
+	s := h.service()
+	f.other[5], f.full[4] = false, true
+	h.pass(s, 4)
+	require.Empty(t, h.told)
+	good, _, _ := h.view()
+	require.Equal(t, "waiting", good.Stage)
+	h.now = h.now.Add(lateAfter - time.Hour)
+	h.pass(s, 1)
+	require.Empty(t, h.told)
+	require.Empty(t, h.warnings())
 	h.now = h.now.Add(time.Hour)
 	h.pass(s, 3)
-	runs := h.accountRuns()
-	require.Len(t, runs, 4, "only this account, and only once a day")
-	require.EqualValues(t, 5, runs[0].Account())
-
-	// It answers like the others again. One good day is not enough, two are.
-	f.other[5] = false
-	for day, more := range []bool{true, false} {
-		h.now = h.now.Add(again)
-		h.pass(s, 2)
-		require.Len(t, h.accountRuns(), 5+day)
-		require.Equal(t, more, daily())
-	}
-	h.now = h.now.Add(again)
+	require.Equal(t, []string{"Account test warning · good\nnot tested for a day: too busy, near its limit or stopped\nCustomers are sent to this account."}, h.told, "once")
+	require.Equal(t, []Warning{{Account: 4, Name: "good", Kind: WarnLate, Serving: true, Models: []WarnedModel{}}}, h.warnings())
+	f.full[4] = false
 	h.pass(s, 2)
-	require.Len(t, h.accountRuns(), 6)
+	require.EqualValues(t, 4, h.accountRuns()[0].Account())
+	require.Empty(t, h.warnings())
+	require.Len(t, h.told, 1)
+}
+
+func TestWarnings(t *testing.T) {
+	h, f := newAccounts(t)
+	s := h.service()
+	require.Empty(t, h.warnings())
+	f.down[6] = true
+	h.pass(s, 5)
+	other := Warning{Account: 5, Name: "strange", Kind: WarnOther, Serving: true, Models: []WarnedModel{{Model: "claude-opus-5-6", Closest: mismatch}}}
+	require.Equal(t, []Warning{other, {Account: 6, Name: "new", Kind: WarnSilent, Models: []WarnedModel{}}}, h.warnings())
+	good, strange, _ := h.view()
+	require.Nil(t, good.Warning)
+	require.Equal(t, &other, strange.Warning)
+
+	// A test without a sure word takes no warning back, a match does.
+	ask := func() {
+		h.now = h.now.Add(time.Minute)
+		require.NoError(t, s.RunAccounts(t.Context(), []int64{5, 6}))
+		h.pass(s, 3)
+	}
+	f.down[5], f.down[6] = true, false
+	ask()
+	require.Equal(t, []Warning{other}, h.warnings())
+	f.down[5], f.other[5] = false, false
+	ask()
+	require.Empty(t, h.warnings())
+	// A busy account says nothing about itself.
+	f.after[4] = f.asked[4] + 1
+	require.NoError(t, s.RunAccounts(t.Context(), []int64{4}))
+	h.pass(s, 1)
+	require.Equal(t, StopNoRoom, h.accountRuns()[0].Results[0].Stop)
+	require.Empty(t, h.warnings())
+}
+
+func TestOldTestsOfAccountsAreForgotten(t *testing.T) {
+	h, _ := newAccounts(t)
+	s := h.service()
+	h.pass(s, 4)
+	weekly := 0
+	require.NoError(t, h.db.QueryRow(`SELECT COUNT(*) FROM model_check_runs WHERE kind = 'weekly'`).Scan(&weekly))
+	h.now = h.now.Add(pastShown + time.Hour)
+	require.NoError(t, h.settings.Set(t.Context(), settingLibrary, `{"checked_at":"`+h.now.Format(time.RFC3339)+`","commit":"x"}`))
+	require.NoError(t, s.RunAccounts(t.Context(), []int64{4}))
+	h.pass(s, 2)
+	left, all := 0, 0
+	require.NoError(t, h.db.QueryRow(`SELECT COUNT(*) FILTER (WHERE created_at < $1 AND kind <> 'weekly'), COUNT(*) FILTER (WHERE kind = 'weekly') FROM model_check_runs`, h.now.Add(-pastShown)).Scan(&left, &all))
+	require.Zero(t, left)
+	require.GreaterOrEqual(t, all, weekly, "the weeks stay")
 }
 
 func TestTwoSureResultsEndAMismatch(t *testing.T) {
@@ -351,8 +505,8 @@ func TestARefusedAccountIsNotAskedAgain(t *testing.T) {
 		h, f := newAccounts(t)
 		s := h.service()
 		f.models[4], f.code[4] = []string{"claude-opus-5-6", "deepseek-flash"}, code
-		require.NoError(t, s.RunAccount(t.Context(), 4))
-		s.pass(t.Context())
+		require.NoError(t, s.RunAccounts(t.Context(), []int64{4}))
+		h.pass(s, 1)
 		run := h.accountRuns()[0]
 		require.Equal(t, Finished, run.State)
 		require.Len(t, run.Results, 2)
@@ -370,17 +524,18 @@ func TestABusyAccountIsNoNews(t *testing.T) {
 	s := h.service()
 	h.pass(s, 5)
 	h.told = nil
+	h.now = h.now.Add(time.Minute)
 	f.after[5] = f.asked[5] + 4 // it fills up in the second round
-	require.NoError(t, s.RunAccount(t.Context(), 5))
-	s.pass(t.Context())
+	require.NoError(t, s.RunAccounts(t.Context(), []int64{5}))
+	h.pass(s, 1)
 	res := h.accountRuns()[0].Results[0]
 	require.Equal(t, StopNoRoom, res.Stop)
 	require.Positive(t, res.Numbers, "what was answered is not lost")
 	require.Equal(t, LookOther, lookOf(res))
 	delete(f.after, 5)
 	f.after[4] = f.asked[4] + 1
-	require.NoError(t, s.RunAccount(t.Context(), 4))
-	s.pass(t.Context())
+	require.NoError(t, s.RunAccounts(t.Context(), []int64{4}))
+	h.pass(s, 1)
 	require.Equal(t, LookUnclear, lookOf(h.accountRuns()[0].Results[0]))
 	require.Empty(t, h.told)
 }
@@ -389,18 +544,18 @@ func TestAReleaseIsNoLackOfRoom(t *testing.T) {
 	h, f := newAccounts(t)
 	s := h.service()
 	h.now = time.Date(2027, 1, 5, 20, 40, 0, 0, time.UTC)
-	require.NoError(t, s.RunAccount(t.Context(), 4))
-	f.full[4] = true
+	require.NoError(t, s.RunAccounts(t.Context(), []int64{4}))
+	f.after[4] = 1 // it fills up at once
 	sleep := s.Sleep
 	s.Sleep = func(ctx context.Context, d time.Duration) {
 		sleep(ctx, d)
 		if s.Now().After(time.Date(2027, 1, 5, 23, 0, 0, 0, time.UTC)) { // 2 h 20 min after the start
 			f.mu.Lock()
-			f.full[4] = false
+			delete(f.after, 4)
 			f.mu.Unlock()
 		}
 	}
-	s.pass(t.Context())
+	h.pass(s, 1)
 	require.Equal(t, LookSame, lookOf(h.accountRuns()[0].Results[0]))
 }
 

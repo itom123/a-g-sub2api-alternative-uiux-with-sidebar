@@ -28,10 +28,11 @@ const (
 	syncRetry  = 6 * time.Hour // after the fork could not be reached
 	weeksShown = 26
 	runsShown  = 30
-	pastShown  = 26 * 7 * 24 * time.Hour // tests of single accounts
+	pastShown  = 26 * 7 * 24 * time.Hour // tests of single accounts are kept this long
 	savedShown = 12                      // rounds of ours that newer library data must still recognise
 
-	settingLibrary = "model_check_library" // SyncState as JSON
+	settingLibrary = "model_check_library"  // SyncState as JSON
+	settingQueue   = "model_check_accounts" // queue as JSON
 )
 
 // Settings is the part of the settings table that the check uses. An unknown key gives an empty value.
@@ -72,6 +73,8 @@ type Service struct {
 
 	mu     sync.Mutex
 	active context.CancelFunc // stops the run of this process
+
+	queueMu sync.Mutex // one change of the stored queue at a time
 }
 
 // New prepares the service; Start runs it.
@@ -137,29 +140,14 @@ func (s *Service) pass(ctx context.Context) {
 		s.warn(ctx, "model_check_config_failed", err)
 		return
 	}
-	open, err := s.Store.Open(ctx)
-	if err != nil {
-		s.warn(ctx, "model_check_read_failed", err)
-		return
-	}
-	due, sync := s.due(ctx, cfg), cfg.Enabled && s.syncDue(ctx)
-	var account []Choice
-	if open == nil && !due {
-		if account, err = s.nextAccount(ctx, cfg); err != nil {
-			s.warn(ctx, "model_check_accounts_failed", err)
-		}
-	}
-	if open == nil && !due && !sync && account == nil {
-		return
-	}
 	lock, err := s.Store.Lock(ctx)
-	if err != nil || lock == nil {
+	if err != nil || lock == nil { // nil: another process is at work
 		s.warn(ctx, "model_check_lock_failed", err)
 		return
 	}
 	defer lock.Release()
-	// Another process may have finished the work while this one waited for the lock.
-	if open, err = s.Store.Open(ctx); err != nil {
+	open, err := s.Store.Open(ctx)
+	if err != nil {
 		s.warn(ctx, "model_check_read_failed", err)
 		return
 	}
@@ -169,21 +157,25 @@ func (s *Service) pass(ctx context.Context) {
 			return
 		}
 	}
-	if open == nil && sync {
+	if open == nil && cfg.Enabled && s.syncDue(ctx) {
 		s.sync(ctx)
 		return
 	}
-	if open == nil && account != nil {
-		if open, err = s.planAccount(ctx, cfg, account); err != nil {
-			s.warn(ctx, "model_check_plan_failed", err)
+	if open == nil {
+		choices, err := s.nextAccount(ctx, cfg)
+		if err == nil && choices != nil {
+			open, err = s.planAccount(ctx, cfg, choices)
+		}
+		if err != nil {
+			s.warn(ctx, "model_check_accounts_failed", err)
 			return
 		}
 	}
 	if open != nil {
 		s.work(ctx, lock, cfg, open)
-	}
-	if account != nil {
-		s.hurry() // the next account need not wait for the next minute
+		if open.Account() != 0 {
+			s.hurry() // the next account need not wait for the next minute
+		}
 	}
 }
 
@@ -342,13 +334,17 @@ func (s *Service) config(ctx context.Context) (Config, error) {
 	if err != nil || value == "" {
 		return cfg, err
 	}
-	models := cfg.Models
-	cfg.Models = nil
+	models, accounts := cfg.Models, cfg.Accounts
+	cfg.Models, cfg.Accounts = nil, AccountPlan{}
 	if err := json.Unmarshal([]byte(value), &cfg); err != nil {
 		return DefaultConfig(), fmt.Errorf("the stored plan is not valid: %w", err)
 	}
 	if cfg.Models == nil {
 		cfg.Models = models
+	}
+	if cfg.Accounts.Every == 0 { // stored before the accounts had a plan: they follow the switch of the week
+		accounts.Enabled = cfg.Enabled
+		cfg.Accounts = accounts
 	}
 	return cfg, nil
 }
@@ -370,11 +366,33 @@ func (s *Service) SetConfig(ctx context.Context, cfg Config) error {
 	if cfg.Since = old.Since; err != nil || !cfg.SamePlan(old) {
 		cfg.Since = s.Now().UTC().Truncate(time.Second)
 	}
-	data, err := json.Marshal(cfg)
+	cfg.Accounts = old.Accounts // SetAccountPlan changes it
+	return s.store(ctx, SettingConfig, cfg)
+}
+
+// SetAccountPlan stores how often the accounts are tested.
+func (s *Service) SetAccountPlan(ctx context.Context, plan AccountPlan) error {
+	if err := plan.Check(); err != nil {
+		return &Invalid{Reason: err.Error()}
+	}
+	cfg, err := s.config(ctx)
+	if err != nil {
+		return err // the plan of the week would be lost
+	}
+	cfg.Accounts = plan
+	if err := s.store(ctx, SettingConfig, cfg); err != nil {
+		return err
+	}
+	s.hurry()
+	return nil
+}
+
+func (s *Service) store(ctx context.Context, key string, value any) error {
+	data, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
-	return s.Settings.Set(ctx, SettingConfig, string(data))
+	return s.Settings.Set(ctx, key, string(data))
 }
 
 // RunNow queues a test of one model outside the week. It takes the effort of the list when the model is on it.
@@ -406,13 +424,25 @@ func (s *Service) RunNow(ctx context.Context, model string) error {
 	return nil
 }
 
-// StopRun ends the open run. What it has is kept.
+// StopRun ends the open run and empties the queue of the accounts. What the run has is kept.
 func (s *Service) StopRun(ctx context.Context) error {
+	waited := false
+	err := s.changeQueue(ctx, func(q *queue) bool {
+		waited = len(q.Asked) > 0
+		q.Asked = nil
+		return waited
+	})
+	if err != nil {
+		return err
+	}
 	run, err := s.Store.Open(ctx)
 	if err != nil {
 		return err
 	}
 	if run == nil {
+		if waited {
+			return nil
+		}
 		return ErrNotFound
 	}
 	if err := s.Store.End(ctx, run.ID, Stopped, "stopped by an administrator"); err != nil {

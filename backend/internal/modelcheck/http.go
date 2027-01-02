@@ -25,7 +25,9 @@ type Backend interface {
 	RunNow(ctx context.Context, model string) error
 	AccountsPage(ctx context.Context) (*AccountsView, error)
 	AccountTest(ctx context.Context, id int64) (*AccountTestView, error)
-	RunAccount(ctx context.Context, id int64) error
+	RunAccounts(ctx context.Context, ids []int64) error
+	SetAccountPlan(ctx context.Context, plan AccountPlan) error
+	Warnings(ctx context.Context) ([]Warning, error)
 	StopRun(ctx context.Context) error
 	SetHidden(ctx context.Context, id int64, hidden bool) error
 	Visible(ctx context.Context) bool
@@ -57,7 +59,9 @@ func (h *Handler) RegisterAdmin(g *gin.RouterGroup) {
 	g.POST("/stop", h.stopRun)
 	g.GET("/accounts", h.accounts)
 	g.GET("/accounts/tests/:id", h.accountTest)
-	g.POST("/accounts/:id/run", h.runAccount)
+	g.GET("/accounts/warnings", h.warnings)
+	g.PUT("/accounts/plan", h.setAccountPlan)
+	g.POST("/accounts/run", h.runAccounts)
 	g.PUT("/runs/:id", h.setHidden)
 	g.GET("/runs/:id", h.adminRunDetail)
 }
@@ -232,20 +236,46 @@ func (h *Handler) accountTest(c *gin.Context) {
 	response.Success(c, test)
 }
 
-func (h *Handler) runAccount(c *gin.Context) {
+func (h *Handler) warnings(c *gin.Context) {
 	if !h.adminAllowed(c) {
 		return
 	}
-	id, ok := adminID(c)
-	if !ok {
-		response.BadRequest(c, "Invalid account id")
+	list, err := h.backend.Warnings(c.Request.Context())
+	if err != nil {
+		adminError(c, err)
 		return
 	}
-	if err := validateOptionalJSON(c); err != nil {
-		response.BadRequest(c, "Invalid request body")
+	response.Success(c, list)
+}
+
+func (h *Handler) setAccountPlan(c *gin.Context) {
+	if !h.adminAllowed(c) {
 		return
 	}
-	if err := h.backend.RunAccount(c.Request.Context(), id); err != nil {
+	var plan *AccountPlan
+	if err := decodeJSON(c, &plan); err != nil || plan == nil {
+		response.BadRequest(c, "Invalid plan")
+		return
+	}
+	if err := h.backend.SetAccountPlan(c.Request.Context(), *plan); err != nil {
+		adminError(c, err)
+		return
+	}
+	response.Success(c, nil)
+}
+
+func (h *Handler) runAccounts(c *gin.Context) {
+	if !h.adminAllowed(c) {
+		return
+	}
+	var request struct {
+		Accounts []int64 `json:"accounts"`
+	}
+	if err := decodeJSON(c, &request); err != nil || len(request.Accounts) == 0 || len(request.Accounts) > maxOwn {
+		response.BadRequest(c, "Invalid accounts")
+		return
+	}
+	if err := h.backend.RunAccounts(c.Request.Context(), request.Accounts); err != nil {
 		adminError(c, err)
 		return
 	}

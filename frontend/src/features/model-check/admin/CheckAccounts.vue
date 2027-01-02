@@ -5,7 +5,8 @@
     <EmptyState v-if="failed" role="alert" :title="copy.accountsFailed" retry @retry="load" />
     <CheckWaiting v-else-if="!view" accounts />
     <EmptyState v-else-if="!view.accounts.length" :title="copy.accountsEmpty" />
-    <div v-else class="ins check">
+    <div v-else class="ag-sections">
+    <div class="ins check">
       <div v-if="platforms.length > 1" class="check-segment" role="tablist" :aria-label="copy.provider" @keydown="navigateOptions">
         <button v-for="name in platforms" :key="name" type="button" role="tab" :aria-selected="name === platform" :tabindex="name === platform ? 0 : -1" @click="platform = name">{{ TITLES[name] ?? platformLabel(name) }}</button>
       </div>
@@ -18,15 +19,17 @@
         </button>
       </div>
       <CheckBoard v-model:group="group" v-model:model="model" v-model:peek="peek" class="check-part" :lines="lines" :models="models" :groups="list.length" :also="also" :left="when" :about="about" />
-      <div class="check-foot check-part"><button type="button" class="btn btn-secondary" :aria-disabled="view.busy || starting || undefined" data-testid="model-check-retest" @click="retest">{{ testing ? fill(copy.testing, { name: testing }) : fill(copy.retest, { name: account.name }) }}</button><small aria-live="polite">{{ view.busy && !testing ? copy.otherRun : copy.retestHint }}</small></div>
+      <div class="check-foot check-part"><button type="button" class="btn btn-secondary" :aria-disabled="Boolean(account.stage) || starting || undefined" data-testid="model-check-retest" @click="retest">{{ account.stage ? `${account.name} · ${copy.stages[account.stage]}` : fill(copy.retest, { name: account.name }) }}</button><small aria-live="polite" data-testid="model-check-next">{{ account.stage === 'waiting' ? copy.waitingFor : rhythm(account) }}</small></div>
       <CheckWeeks :tests="past" :shown="tested?.id ?? 0" :title="`${account.name} · ${fill(copy.past, { n: 12 })}`" @choose="choose" />
       <p class="ins-foot check-about">{{ copy.accountsAbout }}</p>
+    </div>
+    <CheckSchedule :view="view" @changed="load" />
     </div>
   </div>
 </template>
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { getModelCheckAccounts, getModelCheckAccountTest, runModelCheckAccount, type ModelCheckAccount, type ModelCheckAccountsView, type ModelCheckAccountTest } from '@/api/admin/modelCheck'
+import { getModelCheckAccounts, getModelCheckAccountTest, runModelCheckAccounts, type ModelCheckAccount, type ModelCheckAccountsView, type ModelCheckAccountTest } from '@/api/admin/modelCheck'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { useAppStore } from '@/stores/app'
 import { formatDateTimeToMinute as moment } from '@/utils/format'
@@ -38,7 +41,11 @@ import CheckWaiting from '../CheckWaiting.vue'
 import CheckWeeks from '../CheckWeeks.vue'
 import { fill, useCopy } from '../messages'
 import { percent } from '../shape'
+import CheckSchedule from './CheckSchedule.vue'
 import { useAdminCopy } from './messages'
+
+/** The account that a warning led to. */
+const props = defineProps<{ first?: number }>()
 
 /** The product that the accounts belong to, as customers know it. */
 const TITLES: Record<string, string> = { openai: 'ChatGPT', anthropic: 'Claude', deepseek: 'DeepSeek' }
@@ -52,7 +59,7 @@ const failed = ref(false)
 const starting = ref(false)
 const platform = ref('')
 /** The chosen account by its number, so that it stays chosen when another one leaves the list. */
-const chosen = ref(0)
+const chosen = ref(props.first ?? 0)
 const model = ref('')
 const peek = ref<Peek>(null)
 
@@ -67,7 +74,7 @@ async function load() {
     peek.value = null
     view.value = answer
     failed.value = false
-    if (!platforms.value.includes(platform.value)) platform.value = platforms.value[0] ?? ''
+    if (!platforms.value.includes(platform.value)) platform.value = answer.accounts.find(one => one.id === chosen.value)?.platform ?? platforms.value[0] ?? ''
     if (answer.busy) again(10_000)
   } catch { failed.value = !view.value; if (view.value) again(30_000) }
 }
@@ -81,7 +88,7 @@ const group = computed({ get: () => Math.max(0, list.value.findIndex(one => one.
 const account = computed(() => list.value[group.value]!)
 const models = computed(() => [...new Set(list.value.flatMap(one => one.models.map(entry => entry.name)))])
 const columns = computed(() => list.value.length <= IN_A_ROW ? list.value.length : Math.ceil(list.value.length / Math.ceil(list.value.length / IN_A_ROW)))
-watch(platform, () => { chosen.value = 0; peek.value = null })
+watch(platform, () => { if (!list.value.some(one => one.id === chosen.value)) chosen.value = 0; peek.value = null })
 watch(models, () => { if (!models.value.includes(model.value)) model.value = models.value[0] ?? '' }, { immediate: true })
 
 /* ----- An earlier test of the chosen account. Its numbers are read when it is chosen. */
@@ -121,28 +128,30 @@ const rooms = computed(() => list.value.map((one, place) => {
   return {
     id: one.id, name: one.name, figure: mine.length ? `${good}/${mine.length}` : '–', lamps: models.value.map(name => ({ model: name, look: mine.find(line => line.cell.model === name)?.cell.look ?? 'none' })),
     said: mine.length ? fill(copy.value.matched, { k: good, n: mine.length }) : words.value.untested,
-    note: [view.value?.testing === one.id ? copy.value.testing.replace('{name}', '').trim() : one.plan, one.serving ? '' : copy.value.noCustomers, one.daily ? copy.value.daily : ''].filter(Boolean).join(' · '),
+    note: [one.stage ? copy.value.stages[one.stage] : one.plan, one.serving ? '' : copy.value.noCustomers].filter(Boolean).join(' · '),
   }
 }))
 function about(place: number) {
   const one = list.value[place]
   if (!one) return { who: '', what: '', result: '', use: '' }
   const asked = one.models.reduce((sum, entry) => sum + entry.requests, 0)
-  return { who: one.name, what: [one.plan, one.serving ? '' : copy.value.noCustomers, one.daily ? copy.value.daily : ''].filter(Boolean).join(' · '), result: rooms.value[place]!.said, use: fill(words.value.requests, { n: asked.toLocaleString() }) }
+  return { who: one.name, what: [one.plan, one.serving ? '' : copy.value.noCustomers].filter(Boolean).join(' · '), result: rooms.value[place]!.said, use: fill(words.value.requests, { n: asked.toLocaleString() }) }
 }
 /** Under a wire its account lights up, and only the lamp of its model stays. */
 const near = (place: number) => Boolean(peek.value && ('group' in peek.value ? peek.value.group === place : 'line' in peek.value && peek.value.line.startsWith(`${place}/`)))
 const dim = (place: number, name: string) => Boolean(peek.value && ('row' in peek.value ? models.value[peek.value.row] !== name : 'line' in peek.value && peek.value.line !== lineKey(place, name)))
 
-const testing = computed(() => view.value?.accounts.find(one => one.id === view.value?.testing)?.name ?? '')
+/** How often the account is tested, and when next. */
+const rhythm = (one: ModelCheckAccount) => !one.hours ? copy.value.modes.never : [
+  one.hours === 1 ? copy.value.everyHour : one.hours % 24 ? fill(copy.value.everyHours, { n: one.hours }) : one.hours === 24 ? copy.value.everyDay : fill(copy.value.everyDays, { n: one.hours / 24 }), one.next_at ? fill(copy.value.upcoming, { time: moment(new Date(one.next_at)) }) : '',
+].filter(Boolean).join(' · ')
 async function retest() {
-  if (view.value?.busy || starting.value) return
+  if (account.value.stage || starting.value) return
   starting.value = true
   wanted = 0
   older.value = null
-  try { await runModelCheckAccount(account.value.id) } catch (error) {
-    const status = (error as { status?: number }).status
-    app.showError(status === 400 ? copy.value.noRoom : status === 409 ? copy.value.otherRun : copy.value.accountsFailed)
+  try { await runModelCheckAccounts([account.value.id]) } catch (error) {
+    app.showError((error as { status?: number }).status === 400 ? copy.value.gone : copy.value.accountsFailed)
   } finally { starting.value = false; if (!left) await load() }
 }
 </script>

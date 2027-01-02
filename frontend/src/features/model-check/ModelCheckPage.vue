@@ -11,7 +11,7 @@
         <EmptyState v-else-if="!week?.models.length" :title="copy.empty" :description="copy.emptyHint" />
         <CheckResults v-else v-model:name="name" :week="week" :weeks="page.weeks" @week="choose" />
       </div>
-      <CheckAccounts v-if="view === 'accounts'" :id="`${uid}-panel-accounts`" role="tabpanel" :aria-labelledby="`${uid}-tab-accounts`" />
+      <CheckAccounts v-if="view === 'accounts'" :first="account" :id="`${uid}-panel-accounts`" role="tabpanel" :aria-labelledby="`${uid}-tab-accounts`" />
       <CheckAdmin v-if="view === 'manage'" :id="`${uid}-panel-manage`" role="tabpanel" :aria-labelledby="`${uid}-tab-manage`" @changed="load" />
     </div>
   </AppLayout>
@@ -20,7 +20,7 @@
 import '@/features/model-instruments/instruments.css'
 import './check.css'
 import { computed, defineAsyncComponent, onMounted, ref, useId } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { getModelCheck, getModelCheckWeek, type ModelCheckPage, type ModelCheckWeek } from '@/api/modelCheck'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ViewTabs from '@/components/common/ViewTabs.vue'
@@ -39,7 +39,9 @@ const uid = useId()
 const app = useAppStore()
 const auth = useAuthStore()
 const router = useRouter()
-const view = ref<'results' | 'accounts' | 'manage'>('results')
+/** A warning leads an administrator to its account. */
+const account = Number(useRoute().query.account) || undefined
+const view = ref<'results' | 'accounts' | 'manage'>(auth.isAdmin && account ? 'accounts' : 'results')
 const tabs = computed(() => [{ value: 'results' as const, label: copy.value.customer }, { value: 'accounts' as const, label: copy.value.accounts }, { value: 'manage' as const, label: copy.value.manage }])
 const page = ref<ModelCheckPage | null>(null)
 const week = ref<ModelCheckWeek | null>(null)
