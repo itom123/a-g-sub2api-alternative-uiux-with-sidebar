@@ -26,6 +26,8 @@ type Accounts interface {
 const (
 	accountURL     = "http://account" // never dialled: the client of an account answers inside this process
 	accountTraffic = 7 * 24 * time.Hour
+	again          = 24 * time.Hour      // an account that answers with another model is tested again after this time
+	watched        = 30 * 24 * time.Hour // how far back such an answer is looked for
 )
 
 // forAccount points a run at its account.
@@ -35,7 +37,8 @@ func (s *Service) forAccount(r *runner, id int64) {
 }
 
 // nextAccount returns the plan for the next account that is due, or nil. Each account is due once after every planned
-// time; one that was never tested is due at once, and comes first. An account without room keeps its turn.
+// time; one that was never tested is due at once, and comes first. One that answers with another model is due every day
+// until it stops to do so (owner, 2 January 2027). An account without room keeps its turn.
 func (s *Service) nextAccount(ctx context.Context, cfg Config) ([]Choice, error) {
 	if !cfg.Enabled || s.Accounts == nil || inRelease(s.Now()) {
 		return nil, nil
@@ -52,17 +55,57 @@ func (s *Service) nextAccount(ctx context.Context, cfg Config) ([]Choice, error)
 	if err != nil {
 		return nil, err
 	}
+	runs, err := s.Store.OfAccounts(ctx, s.Now().Add(-watched))
+	if err != nil {
+		return nil, err
+	}
 	last, _ := cfg.Due(s.Now())
+	if last.Before(cfg.Since) {
+		last = time.Time{} // as for the week: a time before the plan is never made up for
+	}
 	slices.SortStableFunc(list, func(a, b service.ModelCheckAccount) int { return tested[a.ID].Compare(tested[b.ID]) })
 	for _, a := range list {
-		if !tested[a.ID].Before(last) {
-			break // so are all after it
+		at := tested[a.ID]
+		due := last
+		switch {
+		case at.IsZero() || at.Before(last):
+		case s.Now().Sub(at) >= again && mismatched(runs, a.ID):
+			due = at.Add(again)
+		default:
+			continue
 		}
-		if choices := s.withRoom(ctx, readable(cfg, lib, a.ID, answers)); len(choices) > 0 {
+		all := readable(cfg, lib, a.ID, answers)
+		choices := s.withRoom(ctx, slices.Clone(all))
+		if len(choices) < len(all) && !at.IsZero() && s.Now().Sub(due) < roomPatience {
+			continue // a model that rests for some minutes must not stay out for a week; one at its weekly limit may
+		}
+		if len(choices) > 0 {
 			return choices, nil
 		}
 	}
 	return nil, nil
+}
+
+// mismatched says that an account lately answered with another model: one of the two newest sure results of a model says so.
+// A result that is not sure ends nothing. The runs are the newest first.
+func mismatched(runs []*Run, id int64) bool {
+	sure := map[string]int{}
+	for _, r := range runs {
+		if r.Account() != id || r.State != Finished {
+			continue
+		}
+		for _, res := range r.Results {
+			look := lookOf(res)
+			if look == LookUnclear || sure[res.Model] == 2 {
+				continue
+			}
+			if look == LookOther {
+				return true
+			}
+			sure[res.Model]++
+		}
+	}
+	return false
 }
 
 // readable lists the models of the plan that this account answers and that the library knows.
@@ -192,7 +235,7 @@ func (s *Service) AccountsPage(ctx context.Context) (*AccountsView, error) {
 		if len(choices) == 0 {
 			continue
 		}
-		view := AccountView{ID: a.ID, Name: a.Name, Platform: a.Platform, Plan: a.Plan, Serving: a.Serving, Models: []AccountModel{}, Tests: []AccountTest{}}
+		view := AccountView{ID: a.ID, Name: a.Name, Platform: a.Platform, Plan: a.Plan, Serving: a.Serving, Daily: mismatched(runs, a.ID), Models: []AccountModel{}, Tests: []AccountTest{}}
 		for _, c := range choices {
 			view.Models = append(view.Models, AccountModel{Name: c.Model, Requests: traffic[a.ID][c.Model]})
 		}
@@ -275,13 +318,14 @@ func (s *Service) tellAccount(ctx context.Context, r *Run) {
 			continue
 		}
 		for _, res := range old.Results {
-			if _, ok := before[res.Model]; !ok {
+			if _, ok := before[res.Model]; !ok && res.Stop != StopNoRoom {
 				before[res.Model] = verdict(res)
 			}
 		}
 	}
 	changed := slices.DeleteFunc(slices.Clone(r.Results), func(res Result) bool {
-		return cmp.Or(before[res.Model], string(LookSame)) == verdict(res)
+		return res.Stop == StopNoRoom || // a busy account says nothing
+			cmp.Or(before[res.Model], string(LookSame)) == verdict(res)
 	})
 	if len(changed) == 0 {
 		return

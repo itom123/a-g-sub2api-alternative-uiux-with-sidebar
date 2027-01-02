@@ -109,8 +109,8 @@ func (g *ModelCheckGateway) List(ctx context.Context) ([]ModelCheckAccount, func
 	list, byID := []ModelCheckAccount{}, map[int64]*Account{}
 	for i := range all {
 		a := &all[i]
-		if a.IsSyntheticUITest() {
-			continue
+		if a.IsSyntheticUITest() || a.Platform == PlatformAntigravity || a.IsCodexCLIOnlyEnabled() {
+			continue // these accounts do not take our requests
 		}
 		byID[a.ID] = a
 		list = append(list, ModelCheckAccount{ID: a.ID, Name: a.Name, Platform: a.Platform, Plan: a.GetCredential("plan_type"), Serving: a.Schedulable})

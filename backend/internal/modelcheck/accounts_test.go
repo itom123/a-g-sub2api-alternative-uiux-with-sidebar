@@ -29,6 +29,9 @@ type fakeAccounts struct {
 	full  map[int64]bool
 	other map[int64]bool // answers with another model than the one that was asked for
 	down  map[int64]bool
+	code  map[int64]int // the provider turns every request away
+	after map[int64]int // no room after so many requests
+	rests map[string]bool
 	asked map[int64]int
 }
 
@@ -36,10 +39,11 @@ func (f *fakeAccounts) List(context.Context) ([]service.ModelCheckAccount, func(
 	return slices.Clone(f.list), func(id int64, model string) bool { return slices.Contains(f.models[id], model) }, nil
 }
 
-func (f *fakeAccounts) HasRoom(_ context.Context, id int64, _ string) (bool, error) {
+func (f *fakeAccounts) HasRoom(_ context.Context, id int64, model string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return !f.full[id], nil
+	after, ends := f.after[id]
+	return !f.full[id] && !f.rests[model] && (!ends || f.asked[id] < after), nil
 }
 
 func (f *fakeAccounts) Client(id int64) *http.Client {
@@ -58,8 +62,11 @@ func (f fakeTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	f.mu.Lock()
 	f.asked[f.id]++
-	other, down := f.other[f.id], f.down[f.id]
+	other, down, code := f.other[f.id], f.down[f.id], f.code[f.id]
 	f.mu.Unlock()
+	if code != 0 {
+		return &http.Response{StatusCode: code, Header: http.Header{}, Body: http.NoBody, Request: r}, nil
+	}
 	if down {
 		return nil, errors.New("down")
 	}
@@ -88,7 +95,7 @@ func (f fakeTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 // that gets no customers, and one whose only model the library does not know.
 func newAccounts(t *testing.T) (*house, *fakeAccounts) {
 	h := newHouse(t, "claude-opus-5-6", "deepseek-flash", "house-model-1")
-	f := &fakeAccounts{h: h, full: map[int64]bool{}, other: map[int64]bool{5: true}, down: map[int64]bool{}, asked: map[int64]int{}, models: map[int64][]string{
+	f := &fakeAccounts{h: h, full: map[int64]bool{}, other: map[int64]bool{5: true}, down: map[int64]bool{}, code: map[int64]int{}, after: map[int64]int{}, rests: map[string]bool{}, asked: map[int64]int{}, models: map[int64][]string{
 		4: {"claude-opus-5-6", "house-model-1"}, 5: {"claude-opus-5-6"}, 6: {"deepseek-flash"}, 7: {"house-model-1"},
 	}}
 	for id, name := range map[int64]string{4: "good", 5: "strange", 6: "new", 7: "unreadable"} {
@@ -280,4 +287,137 @@ func TestRunAccount(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Models[0].Account = 4
 	require.ErrorAs(t, s.SetConfig(t.Context(), cfg), &invalid)
+}
+
+func TestAnAccountThatAnswersWithAnotherModelIsTestedEveryDay(t *testing.T) {
+	h, f := newAccounts(t)
+	s := h.service()
+	daily := func() bool {
+		v, err := s.AccountsPage(t.Context())
+		require.NoError(t, err)
+		require.False(t, v.Accounts[0].Daily, "the good account waits for its week")
+		return v.Accounts[1].Daily
+	}
+	h.pass(s, 5)
+	require.Len(t, h.accountRuns(), 3)
+	require.True(t, daily())
+	h.now = h.now.Add(again - time.Hour)
+	h.pass(s, 2)
+	require.Len(t, h.accountRuns(), 3)
+	h.now = h.now.Add(time.Hour)
+	h.pass(s, 3)
+	runs := h.accountRuns()
+	require.Len(t, runs, 4, "only this account, and only once a day")
+	require.EqualValues(t, 5, runs[0].Account())
+
+	// It answers like the others again. One good day is not enough, two are.
+	f.other[5] = false
+	for day, more := range []bool{true, false} {
+		h.now = h.now.Add(again)
+		h.pass(s, 2)
+		require.Len(t, h.accountRuns(), 5+day)
+		require.Equal(t, more, daily())
+	}
+	h.now = h.now.Add(again)
+	h.pass(s, 2)
+	require.Len(t, h.accountRuns(), 6)
+}
+
+func TestTwoSureResultsEndAMismatch(t *testing.T) {
+	run := func(account int64, r Result) *Run {
+		r.Model = "m"
+		return &Run{State: Finished, Models: []Choice{{Model: "m", Account: account}}, Results: []Result{r}}
+	}
+	same, other, unclear := Result{Outcome: fingerprint.Match}, Result{Entry: "a", Closest: "b", ClosestBy: 1}, Result{}
+	for name, c := range map[string]struct {
+		newest []Result
+		want   bool
+	}{
+		"never tested": {nil, false}, "nothing sure": {[]Result{unclear}, false}, "another model": {[]Result{other}, true},
+		"one good day": {[]Result{same, other}, true}, "two good days": {[]Result{same, same, other}, false},
+		"an unclear day proves nothing": {[]Result{unclear, same, unclear, other}, true}, "again": {[]Result{other, same, same}, true},
+	} {
+		runs := []*Run{run(2, other)}
+		for _, r := range c.newest {
+			runs = append(runs, run(1, r))
+		}
+		require.Equal(t, c.want, mismatched(runs, 1), name)
+	}
+}
+
+// The gateway takes an account from the customers after some answers such as 403. A test must not bring that about.
+func TestARefusedAccountIsNotAskedAgain(t *testing.T) {
+	for code, want := range map[int]int{http.StatusForbidden: 1, http.StatusNotFound: 2} {
+		h, f := newAccounts(t)
+		s := h.service()
+		f.models[4], f.code[4] = []string{"claude-opus-5-6", "deepseek-flash"}, code
+		require.NoError(t, s.RunAccount(t.Context(), 4))
+		s.pass(t.Context())
+		run := h.accountRuns()[0]
+		require.Equal(t, Finished, run.State)
+		require.Len(t, run.Results, 2)
+		for _, res := range run.Results {
+			require.True(t, res.Done)
+			require.Equal(t, StopFailures, res.Stop)
+			require.Equal(t, LookUnclear, lookOf(res))
+		}
+		require.Equal(t, want, f.asked[4], "%d: the first 403 ends the run, another refusal only the model", code)
+	}
+}
+
+func TestABusyAccountIsNoNews(t *testing.T) {
+	h, f := newAccounts(t)
+	s := h.service()
+	h.pass(s, 5)
+	h.told = nil
+	f.after[5] = f.asked[5] + 4 // it fills up in the second round
+	require.NoError(t, s.RunAccount(t.Context(), 5))
+	s.pass(t.Context())
+	res := h.accountRuns()[0].Results[0]
+	require.Equal(t, StopNoRoom, res.Stop)
+	require.Positive(t, res.Numbers, "what was answered is not lost")
+	require.Equal(t, LookOther, lookOf(res))
+	delete(f.after, 5)
+	f.after[4] = f.asked[4] + 1
+	require.NoError(t, s.RunAccount(t.Context(), 4))
+	s.pass(t.Context())
+	require.Equal(t, LookUnclear, lookOf(h.accountRuns()[0].Results[0]))
+	require.Empty(t, h.told)
+}
+
+func TestAReleaseIsNoLackOfRoom(t *testing.T) {
+	h, f := newAccounts(t)
+	s := h.service()
+	h.now = time.Date(2027, 1, 5, 20, 40, 0, 0, time.UTC)
+	require.NoError(t, s.RunAccount(t.Context(), 4))
+	f.full[4] = true
+	sleep := s.Sleep
+	s.Sleep = func(ctx context.Context, d time.Duration) {
+		sleep(ctx, d)
+		if s.Now().After(time.Date(2027, 1, 5, 23, 0, 0, 0, time.UTC)) { // 2 h 20 min after the start
+			f.mu.Lock()
+			f.full[4] = false
+			f.mu.Unlock()
+		}
+	}
+	s.pass(t.Context())
+	require.Equal(t, LookSame, lookOf(h.accountRuns()[0].Results[0]))
+}
+
+// A model that rests for some minutes does not stay out for a week, and one at its weekly limit does not hold up the rest.
+func TestAModelThatRestsIsWaitedForHalfADay(t *testing.T) {
+	h, f := newAccounts(t)
+	s := h.service()
+	f.models[4] = []string{"claude-opus-5-6", "deepseek-flash"}
+	h.pass(s, 5)
+	require.Len(t, h.accountRuns(), 3)
+	h.nextWeek()
+	f.models[5], f.models[6] = nil, nil
+	f.rests["deepseek-flash"] = true
+	h.pass(s, 3)
+	require.Len(t, h.accountRuns(), 3)
+	h.now = h.now.Add(roomPatience)
+	h.pass(s, 2)
+	require.Len(t, h.accountRuns(), 4)
+	require.Len(t, h.accountRuns()[0].Results, 1)
 }

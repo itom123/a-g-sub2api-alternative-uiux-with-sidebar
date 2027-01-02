@@ -66,6 +66,7 @@ type Usage struct {
 type Reply struct {
 	Text      string
 	Status    Status
+	Code      int    // the HTTP status, when it was not 200
 	Detail    string // for the administrator; never the key, an address or text from the provider
 	Model     string // the model name in the reply
 	RequestID string
@@ -102,7 +103,7 @@ func Do(ctx context.Context, client *http.Client, r Request) (reply Reply) {
 	defer func() { _ = res.Body.Close() }()
 	reply.RequestID = res.Header.Get("X-Request-Id")
 	if res.StatusCode != http.StatusOK {
-		reply.Status, reply.Detail = statusOf(res.StatusCode), fmt.Sprintf("HTTP %d", res.StatusCode)
+		reply.Status, reply.Code, reply.Detail = statusOf(res.StatusCode), res.StatusCode, fmt.Sprintf("HTTP %d", res.StatusCode)
 		return reply
 	}
 

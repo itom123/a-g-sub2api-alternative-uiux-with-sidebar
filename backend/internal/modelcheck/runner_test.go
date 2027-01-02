@@ -264,7 +264,7 @@ func (h *house) service() *Service {
 		Now: func() time.Time { h.mu.Lock(); defer h.mu.Unlock(); return h.now },
 		// A long wait moves the clock of the house and takes no time.
 		Sleep: func(ctx context.Context, d time.Duration) {
-			if d >= roomWait {
+			if d >= accountWait {
 				h.mu.Lock()
 				h.now = h.now.Add(d)
 				h.mu.Unlock()

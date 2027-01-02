@@ -184,6 +184,7 @@ type AccountView struct {
 	Platform string         `json:"platform"`
 	Plan     string         `json:"plan,omitempty"`
 	Serving  bool           `json:"serving"` // customers may be sent to it
+	Daily    bool           `json:"daily"`   // it lately answered with another model, so it is tested every day
 	Models   []AccountModel `json:"models"`
 	Tests    []AccountTest  `json:"tests"` // newest first; only the newest has its numbers; AccountTestView gives those of the others
 }
