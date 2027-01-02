@@ -5,7 +5,7 @@
     <div ref="root" class="check-twins" role="slider" tabindex="0" :aria-label="copy.numberLabel" aria-valuemin="1" :aria-valuemax="NUMBERS" :aria-valuenow="number ?? 1" :aria-valuetext="spoken" :aria-disabled="!goal || undefined" @pointermove="follow" @pointerdown="follow" @pointerleave="$event.pointerType === 'mouse' && (own = null)" @keydown="step">
       <figure v-for="(side, place) in sides" :key="place">
         <figcaption><b>{{ side.name }}</b><small>{{ side.word }}</small></figcaption>
-        <svg aria-hidden="true" :ref="element => { if (!place) plate = element as SVGSVGElement }" :viewBox="`0 0 ${width} ${high}`" :style="{ height: `${high}px` }">
+        <svg class="ins-plot" aria-hidden="true" :ref="element => { if (!place) plate = element as SVGSVGElement }" :viewBox="`0 0 ${width} ${high}`" :style="{ height: `${high}px` }">
           <template v-if="goal">
             <path class="check-came" :d="side.came" /><path class="check-library" :d="side.library" /><path class="check-gap" :d="side.gap" /><path class="check-edge" :d="side.edge" />
             <path class="check-axis" :d="`M0 ${mid}H${width}`" /><path class="check-hand" :d="`M${hand} ${FLAG}V${2 * mid}`" />

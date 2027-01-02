@@ -10,7 +10,7 @@
         <em v-for="(end, place) in ends.slice(models.length)" :key="end.name">{{ place ? '' : copy.others }}</em>
       </div>
       <div ref="room" class="check-wires" aria-hidden="true">
-        <svg :viewBox="`0 0 ${width} ${ends.length * ROW}`" :style="{ height: `${ends.length * ROW}px` }">
+        <svg class="ins-plot" :viewBox="`0 0 ${width} ${ends.length * ROW}`" :style="{ height: `${ends.length * ROW}px` }">
           <path v-for="wire in wires" :key="wire.key" class="check-wire" :d="wire.d" :data-look="wire.cell.look" :data-mine="lit.keys.has(wire.key) || undefined" :data-on="wire.key === lit.one?.key || undefined" :data-off="!lit.keys.has(wire.key) || undefined" />
           <path v-for="wire in wires" :key="`hit-${wire.key}`" class="check-hit" :d="wire.d" :data-line="wire.key" />
         </svg>

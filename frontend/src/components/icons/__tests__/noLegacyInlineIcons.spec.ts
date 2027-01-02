@@ -46,7 +46,7 @@ describe('interface icons', () => {
     expect(isComparisonDataSvg(path, '<svg><g class="cmp-canvas" data-testid="comparison-chart" /></svg>')).toBe(false)
     expect(isInstrumentPlot('/src/features/model-instruments/views/PlazaRuler.vue', '<svg class="ins-plot"><path /></svg>')).toBe(true)
     expect(isInstrumentPlot('/src/features/model-instruments/views/PlazaRuler.vue', '<svg viewBox="0 0 24 24"><path /></svg>')).toBe(false)
-    expect(isInstrumentPlot('/src/features/model-check/CheckDial.vue', '<svg class="ins-plot"><path /></svg>')).toBe(true)
+    expect(isInstrumentPlot('/src/features/model-check/CheckBoard.vue', '<svg class="ins-plot"><path /></svg>')).toBe(true)
     expect(isInstrumentPlot('/src/components/common/Button.vue', '<svg class="ins-plot"><path /></svg>')).toBe(false)
   })
 

@@ -107,7 +107,7 @@
 .check-hole[data-state='right'] { background: var(--ag-ink); }
 .check-hole[data-state='wrong'] { background: linear-gradient(to top right, transparent calc(50% - 0.7px), var(--ag-ink) calc(50% - 0.7px) calc(50% + 0.7px), transparent calc(50% + 0.7px)), linear-gradient(to bottom right, transparent calc(50% - 0.7px), var(--ag-ink) calc(50% - 0.7px) calc(50% + 0.7px), transparent calc(50% + 0.7px)), var(--ag-paper); }
 .check-hole[data-state='none'] { border-style: dashed !important; }
-.check-stack { display: grid; gap: 2px; width: 24px; }
+.check-stack { display: grid; gap: var(--ag-space-01); width: 24px; }
 .check-stack > i { height: 4px; background: var(--ag-ink); }
 .check-stack > i[data-look='issue'] { background: linear-gradient(90deg, var(--ag-crit) 0 42%, transparent 42% 58%, var(--ag-crit) 58%); }
 .check-stack > i[data-look='none'] { height: 2px; margin-block: 1px; background: var(--ins-quiet); }
