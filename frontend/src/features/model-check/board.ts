@@ -49,10 +49,14 @@ export function ofAccount(result: ModelCheckAccountResult, shapes: Record<string
   }
 }
 
-/** The right side: the models in their own rows, then every other name that was seen. */
+/** How the library writes a name of ours. A result says it better; this is for a model without one. */
+const spelled = (name: string) => name.startsWith('claude-') ? name.replace(/(\d)-(?=\d)/g, '$1.') : name
+
+/** The right side: the models in their own rows, then every other name that was seen. Names of other tests come first,
+ *  so that a row keeps its place whatever test is shown. */
 export function endsOf(models: string[], lines: Line[], also: string[] = []): End[] {
-  const ends: End[] = models.map(name => ({ name, entry: lines.find(line => line.cell.model === name)?.cell.entry }))
-  for (const near of [...lines.map(line => line.cell.near), ...also]) if (near && !ends.some(end => end.entry === near)) ends.push({ name: near, entry: near })
+  const ends: End[] = models.map(name => ({ name, entry: lines.find(line => line.cell.model === name && line.cell.entry)?.cell.entry ?? spelled(name) }))
+  for (const near of [...also, ...lines.map(line => line.cell.near)]) if (near && !ends.some(end => end.entry === near)) ends.push({ name: near, entry: near })
   return ends
 }
 /** The row at which a wire ends, or -1 when nothing is sure. */
@@ -61,9 +65,14 @@ export const endOf = (ends: End[], cell: Cell) => cell.look === 'ok' ? ends.find
 /** Names that the results of earlier weeks resembled. They keep their rows, so that nothing moves from week to week. */
 export const seen = (weeks: ModelCheckWeek[]) => [...new Set(weeks.flatMap(week => week.models.map(model => ofWeek(model).near ?? '')).filter(Boolean))]
 
-/** The part of the customers' requests that went to an account whose test shows another model; nothing while no test is there. */
-export function strangeShare(lines: Line[]): number | null {
-  const sum = (list: Line[]) => list.reduce((total, line) => total + (line.cell.requests ?? 0), 0)
-  const known = lines.filter(line => line.cell.look !== 'none'), all = sum(known)
-  return known.length ? all ? sum(known.filter(line => line.cell.look === 'issue')) / all : 0 : null
+/**
+ * What the newest tests say about all accounts together. `share` is the part of all requests, also of those to accounts
+ * without a result, that went to an account whose test shows another model.
+ */
+export function summary(lines: Line[], requests: number): { strange: number; unclear: number; known: boolean; share: number } {
+  const of = (look: Look) => lines.filter(line => line.cell.look === look), strange = of('issue')
+  return {
+    strange: new Set(strange.map(line => line.group)).size, unclear: new Set(of('none').map(line => line.group)).size, known: lines.some(line => line.cell.look !== 'none'),
+    share: requests ? strange.reduce((sum, line) => sum + (line.cell.requests ?? 0), 0) / requests : 0,
+  }
 }

@@ -46,7 +46,7 @@
 :root body .check .check-side[data-side='out'] > button:not(#ag) { flex-direction: row-reverse; }
 :root body .check .check-side > button[aria-pressed='true']:not(#ag) { font-weight: 600; }
 :root body .check .check-side > em:not(#ag) { padding-right: var(--ag-space-06); font-size: var(--ag-type-caption); font-style: normal; color: var(--ins-soft) !important; }
-.check-name { font-variant-ligatures: none; }
+.check-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-ligatures: none; }
 .check-jack { flex: none; width: 12px; height: 12px; border: 1px solid var(--ag-ink) !important; background: var(--ag-paper); transition: background-color var(--ag-fast-01) var(--ag-ease); }
 .check-jack[data-tall] { height: 32px; }
 .check-side > :is([data-lit], [aria-pressed='true']) > .check-jack { background: var(--ag-ink); }
@@ -70,6 +70,8 @@
 :root body .check-read > :nth-child(2):not(#ag) { display: inline-flex; align-items: center; justify-content: center; gap: var(--ag-gap-icon); font-size: var(--ag-type-subtitle); font-weight: 600; line-height: var(--ag-lead-subtitle); text-align: center; }
 :root body .check-read > [data-look='issue']:not(#ag) { color: var(--ag-crit-ink) !important; }
 .check-read > :nth-child(3) { text-align: right; }
+/* A long list of names stays on its line, so that the page does not move. */
+:root body .check-read .check-one:not(#ag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ----- The two mirrors */
 .check-twins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); touch-action: pan-y; cursor: crosshair; user-select: none; }
@@ -152,11 +154,13 @@
 
 @container check (max-width: 760px) {
   :root body .check-title:not(#ag), .check-read, .check-foot { padding-inline: var(--ag-space-05); }
+  /* Room for two lines, whether the words need them or not. */
+  :root body .check .check-say:not(#ag) { min-height: calc(2 * var(--ag-lead-body) + 2 * var(--ag-space-04) + 1px); }
   .check-accounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .check-accounts > button:last-child { grid-column-end: auto; }
   .check-accounts > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
   :root body .check .check-accounts > button:not(#ag) { min-height: 120px; }
-  .check-bay { grid-template-columns: max-content minmax(48px, 1fr) max-content; padding-inline: var(--ag-space-04); }
+  .check-bay { grid-template-columns: fit-content(42%) minmax(48px, 1fr) fit-content(42%); padding-inline: var(--ag-space-04); }
   .check-bay > :nth-child(1) { grid-area: 2 / 1; }
   .check-bay > :nth-child(2) { grid-area: 1 / 1 / 2 / -1; }
   .check-bay > :nth-child(3) { grid-area: 2 / 3; }
@@ -178,9 +182,12 @@
   .check-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .check-twelve { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   :root body .check .check-twelve:not([data-weeks]) > button:not(#ag) { min-height: var(--ag-size-xl); }
+  .check-rooms-waiting { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* The dialog is no part of the page's frame, so it asks the window. */
+@media (max-width: 767px) {
   .check-answers { grid-template-columns: minmax(0, 1fr); }
   :root body .check-answers > div + div:not(#ag) { padding-left: 0; border-left: 0 !important; border-top: 1px solid var(--ag-wall) !important; }
-  .check-rooms-waiting { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (forced-colors: active) { .check :is(.check-jack, .check-hole, .check-stack > i, .check-figures i) { forced-color-adjust: none; } }
 

@@ -101,6 +101,7 @@ const compact = useCompactCards(list)
 
 /** While a run is open the list is read again; what was typed into the plan stays. */
 let timer: ReturnType<typeof setTimeout> | undefined
+let left = false
 async function load() {
   clearTimeout(timer)
   loading.value = true
@@ -109,11 +110,11 @@ async function load() {
     if (view.value?.current && !answer.current) emit('changed')
     view.value = answer
     if (!stored.changed) { form.value = JSON.parse(JSON.stringify(answer.config)); stored.keep() }
-    if (answer.current) timer = setTimeout(load, 15_000)
+    if (answer.current && !left) timer = setTimeout(load, 15_000)
   } catch { if (!view.value) stored.lose(); else app.showError(copy.value.loadFailed) } finally { loading.value = false }
 }
 onMounted(load)
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => { left = true; clearTimeout(timer) })
 
 const time = computed({
   get: () => [form.value.hour, form.value.minute].map(part => String(part).padStart(2, '0')).join(':'),

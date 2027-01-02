@@ -64,9 +64,11 @@ async function load() {
   } finally { loading.value = false }
 }
 /** The old week stays until the new one is there, so that nothing blinks. */
+let wanted = 0
 async function choose(id: number) {
+  wanted = id
   loading.value = true
-  try { week.value = await getModelCheckWeek(id) } catch { app.showError(copy.value.failed) } finally { loading.value = false }
+  try { const answer = await getModelCheckWeek(id); if (id === wanted) week.value = answer } catch { if (id === wanted) app.showError(copy.value.failed) } finally { if (id === wanted) loading.value = false }
 }
 onMounted(load)
 </script>

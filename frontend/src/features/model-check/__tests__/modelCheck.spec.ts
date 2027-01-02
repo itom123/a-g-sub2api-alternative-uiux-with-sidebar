@@ -7,7 +7,7 @@ import type { ModelCheckMarkState, ModelCheckPage, ModelCheckResult, ModelCheckW
 import CheckAccounts from '../admin/CheckAccounts.vue'
 import CheckAdmin from '../admin/CheckAdmin.vue'
 import { adminMessages } from '../admin/messages'
-import { endOf, endsOf, lineKey, ofAccount, ofWeek, seen, strangeShare } from '../board'
+import { endOf, endsOf, lineKey, ofAccount, ofWeek, seen, summary } from '../board'
 import CheckResults from '../CheckResults.vue'
 import { checkMessages } from '../messages'
 import ModelCheckPageView from '../ModelCheckPage.vue'
@@ -85,11 +85,17 @@ describe('the wires', () => {
     expect(seen(page().weeks)).toEqual(['other-model'])
     expect(endsOf(['a'], [], ['other-model']).map(end => end.name)).toEqual(['a', 'other-model'])
   })
-  it('weighs the accounts by the requests they answered, and says nothing before the first test', () => {
+  it('keeps one row for a model whose library name no result has said yet', () => {
+    const lines = [line(0, ofWeek(model('claude-big-1-2', 'incomplete', '', { entry: undefined, closest: undefined }))), line(0, ofWeek(model('a', 'unconfirmed', '', { closest: 'claude-big-1.2' })))]
+    const ends = endsOf(['claude-big-1-2', 'a'], lines)
+    expect(ends.map(end => end.name)).toEqual(['claude-big-1-2', 'a'])
+    expect(endOf(ends, lines[1]!.cell)).toBe(0)
+  })
+  it('weighs the accounts by all requests, also by those without a result', () => {
     const cell = (look: ModelCheckAccountResult['look'], requests: number) => ofAccount({ model: 'a', look, entry: 'a', closest: 'b', confidence: 0.9, closest_by: 0.9, rounds: 1, numbers: 900 }, {}, requests)
-    expect(strangeShare([line(0, cell('same', 100)), line(1, cell('other', 300)), line(2, cell('unclear', 600))])).toBe(0.75)
-    expect(strangeShare([line(0, cell('unclear', 600))])).toBeNull()
-    expect(strangeShare([line(0, cell('same', 0))])).toBe(0)
+    expect(summary([line(0, cell('same', 100)), line(1, cell('other', 300)), line(2, cell('unclear', 600))], 1200)).toEqual({ strange: 1, unclear: 1, known: true, share: 0.25 })
+    expect(summary([line(0, cell('unclear', 600))], 600)).toEqual({ strange: 0, unclear: 1, known: false, share: 0 })
+    expect(summary([line(0, cell('other', 0))], 0)).toEqual({ strange: 1, unclear: 0, known: true, share: 0 })
   })
 })
 
@@ -163,6 +169,12 @@ describe('what a customer sees', () => {
     expect(wrapper.findAll('.check-title b').map(score => score.text())).toEqual(['–'])
     expect(mount(CheckResults, { props: { week: { ...page().week!, models: [model('none', 'incomplete', 'uuuuuuuuuuuu', { numbers: 0, drawing: undefined, closest: undefined })] }, weeks: [], name: 'none' }, ...options() }).get('.check-foot button').attributes('disabled')).toBeDefined()
   })
+  it('says why there is no result: too few numbers, or not sure', () => {
+    const one = (more: Partial<ModelCheckWeekModel>) => reading(mount(CheckResults, { props: { week: { ...page().week!, models: [model('m', 'unconfirmed', '', { closest: undefined, ...more })] }, weeks: [], name: 'm' }, ...options() }))
+    expect(one({})).toBe('m请求的模型还不能判断置信度不够')
+    expect(one({ numbers: 0, drawing: undefined })).toBe('m请求的模型还不能判断有效的回答太少')
+    expect(one({ result: 'not_in_library' })).toBe('m请求的模型不在指纹库')
+  })
   it('shows the first model of a week that did not test the chosen one', () => {
     expect(results('fourth').emitted('update:name')).toEqual([['first']])
   })
@@ -221,6 +233,19 @@ describe('the page', () => {
     expect(api.detail).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
+  it('shows the week that was pressed last, whichever answer comes first', async () => {
+    api.page.mockResolvedValue(page())
+    let late = (_: unknown) => {}
+    api.week.mockReturnValueOnce(new Promise(resolve => { late = resolve })).mockResolvedValueOnce(week(2, '2027-01-12', 2))
+    const wrapper = mount(ModelCheckPageView, options())
+    await flushPromises()
+    await wrapper.findAll('[data-weeks] > button')[9]!.trigger('click')
+    await wrapper.findAll('[data-weeks] > button')[10]!.trigger('click')
+    await flushPromises()
+    late(week(1, '2027-01-05'))
+    await flushPromises()
+    expect(wrapper.get('[data-weeks] > [aria-pressed=true]').text()).toBe('1/12')
+  })
   it('keeps the chosen model in another week', async () => {
     api.page.mockResolvedValue(page())
     api.week.mockResolvedValue(week(1, '2027-01-05'))
@@ -264,10 +289,10 @@ describe('the page', () => {
 describe('the accounts', () => {
   const result = (name: string, look: ModelCheckAccountResult['look'], more: Partial<ModelCheckAccountResult> = {}): ModelCheckAccountResult => ({ model: name, look, entry: name, confidence: 0.97, closest: look === 'other' ? 'small' : name, closest_by: 0.99, rounds: 1, numbers: 900, now: counts(look === 'other' ? 250 : 100), ...more })
   const test = (id: number, at: string, look: ModelCheckAccountResult['look']): ModelCheckAccountTest => ({ id, at, results: [result('large', look), result('middle', look)] })
-  const account = (id: number, more: Partial<ModelCheckAccount> = {}): ModelCheckAccount => ({ id, name: `Account ${id}`, platform: 'openai', plan: 'Plus', serving: true, models: [{ name: 'large', requests: 100 }, { name: 'middle', requests: 0 }], tests: [], ...more })
+  const account = (id: number, more: Partial<ModelCheckAccount> = {}): ModelCheckAccount => ({ id, name: `Account ${id}`, platform: 'openai', plan: 'Plus', serving: true, daily: false, models: [{ name: 'large', requests: 100 }, { name: 'middle', requests: 0 }], tests: [], ...more })
   const view = (more: Partial<ModelCheckAccountsView> = {}): ModelCheckAccountsView => ({
     since: '2027-01-12T00:00:00Z', busy: false, shapes: { large: counts(100), middle: counts(180), small: counts(250) },
-    accounts: [account(1, { tests: [test(12, '2027-01-19T12:00:00Z', 'same')] }), account(2, { models: [{ name: 'large', requests: 300 }, { name: 'middle', requests: 0 }], tests: [test(13, '2027-01-19T12:00:00Z', 'other'), test(11, '2027-01-12T12:00:00Z', 'same')] }), account(3, { serving: false, plan: undefined }), account(4, { platform: 'anthropic' })], ...more,
+    accounts: [account(1, { tests: [test(12, '2027-01-19T12:00:00Z', 'same')] }), account(2, { daily: true, models: [{ name: 'large', requests: 300 }, { name: 'middle', requests: 0 }], tests: [test(13, '2027-01-19T12:00:00Z', 'other'), test(11, '2027-01-12T12:00:00Z', 'same')] }), account(3, { serving: false, plan: undefined }), account(4, { platform: 'anthropic' })], ...more,
   })
   const open = async (more: Partial<ModelCheckAccountsView> = {}) => { api.accounts.mockResolvedValue(view(more)); const wrapper = mount(CheckAccounts, options()); await flushPromises(); return wrapper }
   const rooms = (wrapper: View) => wrapper.findAll('.check-accounts > button')
@@ -275,10 +300,14 @@ describe('the accounts', () => {
 
   it('says at once how much of the work went to accounts that answer with another model', async () => {
     const wrapper = await open()
-    expect(wrapper.get('[data-testid=model-check-share]').text()).toBe('过去 7 天，75% 的请求由不一致的账号回答')
-    expect(rooms(wrapper).map(room => room.text())).toEqual(['Account 12/2Plus', 'Account 20/2Plus', 'Account 3–不接客户'])
+    expect(wrapper.get('[data-testid=model-check-share]').text()).toBe('过去 7 天，60% 的请求由不一致的账号回答')
+    expect(rooms(wrapper).map(room => room.text())).toEqual(['Account 12/2Plus', 'Account 20/2Plus · 每天测试', 'Account 3–不接客户'])
     expect(wrapper.findAll('.check-wire')).toHaveLength(4)
     expect((await open({ accounts: [account(1, { tests: [test(12, '2027-01-19T12:00:00Z', 'same')] })] })).get('[data-testid=model-check-share]').text()).toBe('每个测过的账号都一致')
+    const unused = account(2, { models: [{ name: 'large', requests: 0 }, { name: 'middle', requests: 0 }], tests: [test(12, '2027-01-19T12:00:00Z', 'other')] })
+    expect((await open({ accounts: [unused] })).get('[data-testid=model-check-share]').text()).toBe('1 个账号像别的模型，过去 7 天没有客户请求')
+    const half = account(1, { tests: [{ ...test(12, '2027-01-19T12:00:00Z', 'same'), results: [result('large', 'same'), result('middle', 'unclear')] }] })
+    expect((await open({ accounts: [half] })).get('[data-testid=model-check-share]').text()).toBe('没有账号像别的模型，1 个还不能判断')
     expect((await open({ accounts: [account(3)] })).get('[data-testid=model-check-share]').text()).toBe('还没有账号的测试结果')
   })
   it('reads an account under the mouse, and its fingerprint after a press', async () => {
@@ -306,9 +335,34 @@ describe('the accounts', () => {
     await flushPromises()
     expect(api.test).toHaveBeenCalledWith(11)
     expect(reading(wrapper)).toContain('Account 2请求 large一致')
+    expect(wrapper.get('[data-testid=model-check-share]').text(), 'the headline speaks of the newest tests').toContain('60%')
+    expect(rooms(wrapper)[1]!.text()).toContain('0/2')
     await rooms(wrapper)[0]!.trigger('click')
     await rooms(wrapper)[1]!.trigger('click')
     expect(reading(wrapper)).toContain('像 small')
+  })
+  it('takes the last press when an earlier answer comes late', async () => {
+    const wrapper = await open()
+    await rooms(wrapper)[1]!.trigger('click')
+    let late = (_: unknown) => {}
+    api.test.mockReturnValueOnce(new Promise(resolve => { late = resolve }))
+    const tests = wrapper.findAll('[data-weeks] > button:not([disabled])')
+    await tests[0]!.trigger('click')
+    await tests[1]!.trigger('click')
+    late({ test: test(11, '2027-01-12T12:00:00Z', 'same'), shapes: view().shapes })
+    await flushPromises()
+    expect(reading(wrapper)).toContain('像 small')
+  })
+  it('keeps the chosen account when another one leaves the list', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = await open({ busy: true, testing: 3 })
+      await rooms(wrapper)[1]!.trigger('click')
+      api.accounts.mockResolvedValue(view({ accounts: view().accounts.slice(1) }))
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(press(wrapper).text()).toBe('测试 Account 2')
+      wrapper.unmount()
+    } finally { vi.useRealTimers() }
   })
   it('tests the chosen account now, and says why it cannot', async () => {
     const wrapper = await open()
@@ -319,7 +373,9 @@ describe('the accounts', () => {
     await flushPromises()
     expect(api.retest).toHaveBeenCalledWith(2)
     expect(press(wrapper).text()).toBe('正在测试 Account 2…')
-    expect(press(wrapper).attributes('disabled')).toBeDefined()
+    expect(press(wrapper).attributes('aria-disabled'), 'the focus stays on it').toBe('true')
+    await press(wrapper).trigger('click')
+    expect(api.retest).toHaveBeenCalledTimes(1)
     const other = await open()
     for (const [status, words] of [[400, adminMessages.zh.noRoom], [409, adminMessages.zh.otherRun], [500, adminMessages.zh.accountsFailed]] as const) {
       api.retest.mockRejectedValueOnce({ status })

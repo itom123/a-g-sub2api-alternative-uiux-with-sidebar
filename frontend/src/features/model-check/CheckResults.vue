@@ -33,7 +33,7 @@ const lines = computed(() => props.week.models.map(model => ({ key: lineKey(0, m
 const also = computed(() => seen(props.weeks.slice(0, 12)))
 const model = computed(() => props.week.models.find(entry => entry.name === name.value))
 const past = computed(() => props.weeks.map(week => ({ id: week.id, date: new Date(`${week.date.slice(0, 10)}T00:00`), looks: week.models.map(entry => ofWeek(entry).look) })))
-// A week that did not test the chosen model shows its first one; the name of the other week comes back with that week.
+// A week that did not test the chosen model shows its first one.
 watch(models, list => { if (list.length && !list.includes(name.value)) name.value = list[0]! }, { immediate: true })
 
 /* ----- What stands behind a result */

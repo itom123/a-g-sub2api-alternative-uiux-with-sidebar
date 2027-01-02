@@ -138,6 +138,8 @@ export interface ModelCheckAccount {
   platform: string
   plan?: string
   serving: boolean
+  /** It lately answered with another model, so it is tested every day. */
+  daily: boolean
   models: { name: string; requests: number }[]
   tests: ModelCheckAccountTest[]
 }

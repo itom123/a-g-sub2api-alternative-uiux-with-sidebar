@@ -2,7 +2,7 @@
   <!-- A patch bay: at the left what was asked for, at the right what the answers look like. A straight wire is a match, a
        slanted one is not. Under it, always in the same place, what the chosen wire says, and its fingerprint. -->
   <div ref="root" class="check-board" :data-set="phase" @pointerover="over" @pointerleave="leave" @focusin="arrive" @focusout="depart" @click="press" @keydown="walk">
-    <div class="check-title"><small>{{ left }}</small><h3>{{ copy.fingerprint }}</h3><small>{{ fill(copy.numbers, { n: near?.cell.numbers ?? 0 }) }}</small></div>
+    <div class="check-title"><small>{{ typeof left === 'string' ? left : near ? left(near.group) : '' }}</small><h3>{{ copy.fingerprint }}</h3><small>{{ fill(copy.numbers, { n: near?.cell.numbers ?? 0 }) }}</small></div>
     <div class="check-bay" :style="{ '--rows': ends.length }">
       <small>{{ copy.asked }}</small><small>{{ copy.wires }}</small><small>{{ copy.found }}</small>
       <div class="check-side" data-side="in" role="group" :aria-label="copy.asked">
@@ -20,7 +20,7 @@
       </div>
     </div>
     <div class="check-read check-part" aria-live="polite" data-testid="model-check-reading">
-      <span><b>{{ said.who }}</b><small>{{ said.what }}</small></span>
+      <span><b>{{ said.who }}</b><small class="check-one">{{ said.what }}</small></span>
       <span :data-look="said.look"><i v-if="said.look" class="ins-lamp" :data-state="said.look" aria-hidden="true" />{{ said.result }}</span>
       <span><small>{{ said.sure }}</small><small>{{ said.use }}</small></span>
     </div>
@@ -42,7 +42,8 @@ const props = withDefaults(defineProps<{
   models: string[]
   groups?: number
   also?: string[]
-  left?: string
+  /** When the answers came: for all of them, or for each account. */
+  left?: string | ((group: number) => string)
   /** What to say about a whole account. */
   about?: (group: number) => { who: string; what: string; result: string; use: string }
 }>(), { groups: 1, also: () => [], left: '', about: undefined })
@@ -108,7 +109,7 @@ const said = computed(() => {
   return {
     look: cell.look, who: who ?? cell.model, what: who ? fill(copy.value.askedFor, { name: cell.model }) : copy.value.asked,
     result: cell.look === 'ok' ? copy.value.results.match : cell.look === 'issue' ? fill(copy.value.like, { name: nameOf(cell.near) }) : cell.result && cell.result !== 'unconfirmed' ? copy.value.results[cell.result] : copy.value.unclear,
-    sure: cell.sure == null ? copy.value.nothing : fill(copy.value.sure, { share: percent(cell.sure) }),
+    sure: cell.sure == null ? cell.numbers ? cell.result === 'not_in_library' ? '' : copy.value.low : copy.value.nothing : fill(copy.value.sure, { share: percent(cell.sure) }),
     use: cell.requests == null ? cell.look === 'issue' && cell.result ? copy.value.results[cell.result] : '' : fill(copy.value.requests, { n: cell.requests.toLocaleString() }),
   }
 })

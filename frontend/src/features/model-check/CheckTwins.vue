@@ -67,8 +67,8 @@ const sides = computed(() => {
   const axis = mid.value, base = axis * 0.42, reach = axis * 0.44
   const edge = (list: number[], way: 1 | -1) => list.map((value, at) => `${x(at).toFixed(1)} ${(axis + way * (base + value * reach)).toFixed(1)}`)
   const area = (list: number[], way: 1 | -1) => `M0 ${axis}L${edge(list, way).join('L')}L${width.value} ${axis}Z`
-  return [{ key: 'asked', name: props.cell?.model ?? '', head: copy.value.twinAsked, same: look === 'ok' }, { key: 'other', name: props.contrast ? nameOf(props.contrast.name) : '–', head: look === 'issue' ? copy.value.twinFound : copy.value.twinOther, same: look === 'issue' }].map(({ key, name, head, same }) => ({
-    name, word: goal.value ? look === 'none' ? head : `${head}\u00a0· ${same ? copy.value.same : copy.value.notSame}` : copy.value.nothing,
+  return [{ key: 'asked', name: props.cell?.model ?? '–', head: copy.value.twinAsked }, { key: 'other', name: props.contrast ? nameOf(props.contrast.name) : '–', head: look === 'issue' ? copy.value.twinFound : copy.value.twinOther }].map(({ key, name, head }) => ({
+    name, word: goal.value ? head : props.cell ? copy.value.nothing : '\u00a0',
     came: area(of('now'), -1), library: area(of(key), 1), edge: `M${edge(of(key), 1).join('L')}`, gap: `M${edge(of('now'), 1).join('L')}L${edge(of(key), 1).reverse().join('L')}Z`,
   }))
 })
@@ -78,7 +78,7 @@ const figures = computed(() => [
   { key: 'other', name: props.contrast ? nameOf(props.contrast.name) : '–', value: props.contrast ? read('other') : '–' },
   { key: 'gap', name: copy.value.gap, value: goal.value ? fill(copy.value.points, { n: Math.abs(Math.round(goal.value.now[number.value! - 1]! * 100) - Math.round(goal.value.asked[number.value! - 1]! * 100)) }) : '–' },
 ])
-const spoken = computed(() => goal.value ? `${fill(copy.value.number, { n: number.value! })}: ${figures.value.map(figure => `${figure.name} ${figure.value}`).join(', ')}` : copy.value.nothing)
+const spoken = computed(() => goal.value ? `${fill(copy.value.number, { n: number.value! })}: ${figures.value.map(figure => `${figure.name} ${figure.value}`).join(', ')}` : props.cell ? copy.value.nothing : copy.value.untested)
 
 function follow(event: PointerEvent) {
   const box = (event.target as Element).closest('figure')?.querySelector('svg')?.getBoundingClientRect()
